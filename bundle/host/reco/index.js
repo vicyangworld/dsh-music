@@ -578,7 +578,7 @@ export function createReco({ history, library, storage, config = {}, logger, ver
    *  - 游标 state.cursors.new 传给 discover，错开种子/关系歌手/流派专辑的取样窗口；
    *  - 排除 = 防重复名单 ∪ 今日栏 ∪ 当前展示批（currentItems）∪ 最近几批（state.recentNew）；
    *  - 候选不足 NEW_COLUMN_MIN_CANDS 时逐级放宽：先忘掉更早批次，再允许与当前批重合（宁重不空）。 */
-  async function computeNewColumn({ taste, profile, seedArtists, libraryKeys, recentKeys, tracks, todayItems, state, currentItems = [] }) {
+  async function computeNewColumn({ taste, profile, seedArtists, libraryKeys, recentKeys, tracks, todayItems, state, currentItems = [], sameDayColumn = null }) {
     const base = new Set([
       ...(Array.isArray(state.recentRecommended) ? state.recentRecommended : []),
       ...todayItems.map((i) => normKey(i.artist, i.title)),
@@ -611,6 +611,22 @@ export function createReco({ history, library, storage, config = {}, logger, ver
       recentNew: [...recentNew, ...items.map((i) => normKey(i.artist, i.title))].slice(-RECENT_NEW_MAX),
       updatedAt: now(),
     })
+    // 原始候选够多不代表核实后有结果；只复用当日仍符合硬性条件的已核实曲目。
+    if (items.length === 0 && sameDayColumn?.items?.length) {
+      const latestDislikes = await readDislikes()
+      const kept = new Set()
+      const eligible = sameDayColumn.items.filter((item) => {
+        if (!item?.artist || !item.title || !item.verification?.source || !item.verification?.url) return false
+        const key = normKey(item.artist, item.title)
+        const baseKey = normKey(item.artist, item.title.replace(/[（(].*?[)）]/g, ''))
+        if (!key || kept.has(baseKey) || latestDislikes.keys.has(key)
+          || latestDislikes.artists.has(item.artist.trim().toLowerCase())
+          || [key, baseKey].some((k) => base.has(k) || libraryKeys.has(k) || recentKeys.has(k))) return false
+        kept.add(baseKey)
+        return true
+      })
+      if (eligible.length) return { items: eligible, generatedAt: sameDayColumn.generatedAt }
+    }
     return { items, generatedAt: now() }
   }
 
@@ -670,6 +686,7 @@ export function createReco({ history, library, storage, config = {}, logger, ver
       newColumn = await computeNewColumn({
         taste, profile, seedArtists, libraryKeys, recentKeys, tracks, todayItems: today.items, state,
         currentItems: Array.isArray(snapshot?.new?.items) ? snapshot.new.items : [],
+        sameDayColumn: Array.isArray(daily?.new?.items) ? daily.new : null,
       })
     }
 
