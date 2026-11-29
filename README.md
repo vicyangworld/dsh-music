@@ -13,10 +13,10 @@ DeepSeek Harness Desktop 的音乐插件：播放本地曲库、同步歌词与�
 | <img src="https://raw.githubusercontent.com/vicyangworld/dsh-music/main/bundle/docs/assets/library-shelf.webp" width="280" alt="曲库卡片架"> | <img src="https://raw.githubusercontent.com/vicyangworld/dsh-music/main/bundle/docs/assets/reco-columns.webp" width="280" alt="推荐三栏"> | <img src="https://raw.githubusercontent.com/vicyangworld/dsh-music/main/bundle/docs/assets/artist-page.webp" width="280" alt="歌手页"> |
 | <img src="https://raw.githubusercontent.com/vicyangworld/dsh-music/main/bundle/docs/assets/liked-full.webp" width="280" alt="我喜欢完整列表"> | <img src="https://raw.githubusercontent.com/vicyangworld/dsh-music/main/bundle/docs/assets/shelf-synced.webp" width="280" alt="跨页喜欢同步"> | <img src="https://raw.githubusercontent.com/vicyangworld/dsh-music/main/bundle/docs/assets/library-toolbar.webp" width="280" alt="曲库工具栏"> |
 
-- npm 包名：`@vicyangorg/dsh-music`（v0.8.5）；品牌名与 GitHub 仓库仍为 `dsh-music`（原名 `dsh-music` 在 npm 被占位包占用，故用 scoped 名，见 `docs/publishing.md`）
+- npm 包名：`@vicyangorg/dsh-music`（v0.8.6）；品牌名与 GitHub 仓库仍为 `dsh-music`（原名 `dsh-music` 在 npm 被占位包占用，故用 scoped 名，见 `docs/publishing.md`）
 - 形态：DSH bundle（Host 服务 + Web 客户端面板）
-- 验证状态：一期～十四期均已验收通过（验收证据为内部文档，含本机数据，不随公开仓库发布）；`v0.8.5` 的设置页改版（两列清单 / 自动保存 / 对比度）、`v0.8.4` 的背景预设重做 / 设置页即时背景 / 历史页透明卡片与 `v0.8.2` 的历史实时刷新、桌面歌词跳转修复均通过全套自动化测试（歌词跳转经真实桌面端复验），详见 `docs/publishing.md` §12–§17
-- 分发状态：`@vicyangorg/dsh-music@0.8.5` 已发布 GitHub Release + npm（MIT/engines.dsh/8 语 meta/DETAIL+截图/README，打包守门+冷装冒烟通过）
+- 验证状态：一期～十四期均已验收通过（验收证据为内部文档，含本机数据，不随公开仓库发布）；`v0.8.6` 的新歌推荐重推换批 / 试听播放体验、`v0.8.5` 的设置页改版（两列清单 / 自动保存 / 对比度）、`v0.8.4` 的背景预设重做 / 设置页即时背景 / 历史页透明卡片与 `v0.8.2` 的历史实时刷新、桌面歌词跳转修复均通过全套自动化测试（歌词跳转经真实桌面端复验），详见 `docs/publishing.md` §12–§18
+- 分发状态：`@vicyangorg/dsh-music@0.8.6` 已发布 GitHub Release + npm（MIT/engines.dsh/8 语 meta/DETAIL+截图/README，打包守门+冷装冒烟通过）
 
 ## 功能
 | 模块 | 说明 |
@@ -164,6 +164,15 @@ DeepSeek Harness Desktop 的音乐插件：播放本地曲库、同步歌词与�
 | 历史页滚动修复 | 历史页改为自滚动容器：长历史不再被裁掉、可正常滚动，日期分组标签正确吸顶 |
 | 入库图标对齐 | 「我喜欢」行「入库」按钮改纯图标实心圆（32px，与行尾时长 / ♥ / 👎 各列逐行垂直对齐），已在曲库的行留同宽空位、列不跳动（详见十三期表） |
 
+## 0.8.6 新增（新歌推荐重推换批 / 试听播放体验）
+| 模块 | 说明 |
+|---|---|
+| 新歌推荐「重新推荐一批」真正换批 | 修复新歌栏右上角的 ⟳ 点了没反应（今日栏 / 歌手栏一直正常）。根因：新歌候选生成完全确定性——固定取前 3 个种子歌手 × 最近 2 张发行、前 3 个口味流派 × 检索结果前 3 张专辑，MusicBrainz 结果又缓存 7 天；而重推的排除集只有今日栏 + 常听，**不含当前正在展示的新歌批**，于是每次都返回字节级相同的列表（实测 11ms、JSON 一致）。现在：三处取样窗口按游标轮换（种子歌手轮换 + 发行张数 2→最多 8、关系歌手起点错开、每个流派的专辑窗口每次错开 3 张），排除集加上当前展示批 + 最近 60 首新歌（`state.recentNew`，`cursors.new` 落盘）；候选不足 12 首时逐级放宽——先忘更早批次、再允许与当前批重合，宁重不空；跨天首次打开同样避开昨日那批。近期发行检索改为缓存完整过滤列表（≤25 张，cache key 升 `rgsearch-v2-`，旧的只存 6 张的缓存自然失效）。注意换出来的新批次要逐首过 MusicBrainz 核实（限速约 1 次/秒），前几次重推约 35–50 秒、按钮有转圈与横幅提示，缓存填满后变快 |
+| 试听播放体验 | 推荐列表里点**当前正在播放**的那一行 = 暂停 / 继续（之前会从头重播）；点列表里还没缓存的歌直接走单曲试听（就绪后替换当前曲目），不再先把列表里的本地曲播起来；另一首试听正在准备时再点，提示「正在准备其他试听，请稍候…」而不是静默忽略；整栏播放时本地曲先起播、远程曲就绪后接进队列 |
+| 三栏刷新互不干扰 | 三栏 ⟳ 各自独立记忙闲，重推一栏不再把另外两栏的转圈一起清掉；「生成推荐」成功后同步更新三栏视图里的今日栏并清掉其缓存标记；队列自动续播只对曲库曲目走宿主 `playbackNext`，试听队列由客户端自己接续；同步到宿主的曲目 / 队列仍只含曲库曲目 |
+| 歌手卡流派标签 | 从 MusicBrainz 歌手标签取 `genreHint` 时跳过「seen live / grammy / award / born in」等噪音标签（取首个 ≤24 字符的非噪音标签） |
+| 回归测试 | `reco-test` 178/178：新增 S1–S8（确定性候选池下连续重推三批零重合、池耗尽仍换批、状态落盘、跨天续推）与 F5–F7（近期发行检索完整缓存），把旧版 `index.js` 换回去 S2/S3/S4/S5/S8 必挂；其余门禁见 `docs/publishing.md` §18 |
+
 ## 0.8.5 新增（设置页改版）
 | 模块 | 说明 |
 |---|---|
@@ -184,7 +193,7 @@ DeepSeek Harness Desktop 的音乐插件：播放本地曲库、同步歌词与�
 ## 安装
 插件以 bundle 形式安装在 desktop profile，**只用 `plugin_manager install_bundle`**（不手写 profile 配置）：
 ```
-plugin_manager install_bundle  target=@vicyangorg/dsh-music@0.8.5
+plugin_manager install_bundle  target=@vicyangorg/dsh-music@0.8.6
 # 或本地源码：target=<项目>/bundle
 ```
 以返回 `application: applied` 为准。安装后刷新现有 GUI 页面，左侧栏出现「音乐」面板。

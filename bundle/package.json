@@ -3,7 +3,7 @@
   "publishConfig": {
     "access": "public"
   },
-  "version": "0.8.5",
+  "version": "0.8.6",
   "private": false,
   "license": "MIT",
   "author": "vicyangworld",
