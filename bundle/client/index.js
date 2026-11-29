@@ -147,6 +147,8 @@ window.__ModuleLoader__.load({
       rescan: '重新扫描',
       rescanning: '扫描中…',
       tracksUnit: '首',
+      artistsUnit: '位',
+      previewBusy: '正在准备其他试听，请稍候…',
       playAll: '播放全部',
       shufflePlay: '随机播放',
       loading: '正在扫描曲库…',
@@ -544,6 +546,8 @@ window.__ModuleLoader__.load({
       rescan: 'Rescan',
       rescanning: 'Scanning…',
       tracksUnit: 'tracks',
+      artistsUnit: 'artists',
+      previewBusy: 'Another preview is preparing, please wait…',
       playAll: 'Play all',
       shufflePlay: 'Shuffle',
       loading: 'Scanning your library…',
@@ -2413,10 +2417,17 @@ window.__ModuleLoader__.load({
         store.set({ status: 'generating', error: null });
         try {
           const data = await api.reco(readPrefs().taste || null);
+          const nextItems = (data && data.items) || [];
+          const prev = store.getSnapshot();
+          const nextSections = prev.sections
+            ? { ...prev.sections, today: nextItems }
+            : null;
           store.set({
-            status: 'ready', items: (data && data.items) || [], generatedAt: (data && data.generatedAt) || Date.now(),
+            status: 'ready', items: nextItems, sections: nextSections,
+            generatedAt: (data && data.generatedAt) || Date.now(),
             stats: (data && data.stats) || null,
             bootstrapNote: data && data.bootstrap ? (data.note || null) : null,
+            fromCache: { ...(prev.fromCache || { today: false, artist: false, new: false }), today: false },
           });
         } catch (err) {
           const msg = (err && err.message) || String(err);
@@ -2424,7 +2435,9 @@ window.__ModuleLoader__.load({
           if (msg.indexOf('409') >= 0 || msg.indexOf('生成中') >= 0 || msg.indexOf('正在生成') >= 0) {
             const s = await pollUntilIdle();
             if (s && s.items && s.items.length) {
-              store.set({ status: 'ready', items: s.items, generatedAt: s.generatedAt || Date.now(), stats: s.stats || null });
+              const prev = store.getSnapshot();
+              const nextSections = prev.sections ? { ...prev.sections, today: s.items } : null;
+              store.set({ status: 'ready', items: s.items, sections: nextSections, generatedAt: s.generatedAt || Date.now(), stats: s.stats || null });
             } else {
               store.set({ status: 'error', error: msg });
             }
@@ -2488,14 +2501,15 @@ window.__ModuleLoader__.load({
             status: 'ready', sections, items: sections.today, error: null,
             generatedAt: (data && data.generatedAt) || prev.generatedAt,
             fromCache: (data && data.fromCache) || prev.fromCache,
-            refreshing: { today: false, artist: false, new: false },
+            refreshing: Object.assign({}, prev.refreshing, { [axis]: false }),
             refreshError: null, refreshBusy: false,
           });
         } catch (err) {
           const msg = (err && err.message) || String(err);
           const busy = /409|正在|生成中/.test(msg);
+          const prev = store.getSnapshot();
           store.set({
-            refreshing: { today: false, artist: false, new: false },
+            refreshing: Object.assign({}, prev.refreshing, { [axis]: false }),
             refreshError: busy ? 'busy' : msg, refreshBusy: busy,
           });
         }
@@ -3012,15 +3026,16 @@ window.__ModuleLoader__.load({
       function warmOne(item) {
         return new Promise((resolve) => { preview.start(item, (res) => resolve(res || {})); });
       }
-      function handle(item, res) {
-        if (!res || !res.audioUrl) return;
+      function handle(item, res, replace) {
+        if (!res || !res.audioUrl) return false;
         const tr = trackOf(item, res.audioUrl);
-        if (!player.source.getSnapshot().track) player.playTracks([tr], 0);
+        if (replace || !player.source.getSnapshot().track) player.playTracks([tr], 0);
         else player.appendTrack(tr);
+        return true;
       }
       /* Whole column: local hits start instantly, the rest warm serially. */
       async function playList(items, findLocal) {
-        if (store.getSnapshot().running) return;
+        if (store.getSnapshot().running) return { busy: true };
         const list = items || [];
         const localTracks = [];
         const remote = [];
@@ -3033,7 +3048,11 @@ window.__ModuleLoader__.load({
             remote.push(it);
           }
         }
-        if (localTracks.length) player.playTracks(localTracks, 0);
+        let started = false;
+        if (localTracks.length) {
+          player.playTracks(localTracks, 0);
+          started = true;
+        }
         if (!remote.length) return;
         mark(remote, true);
         store.set({ running: true });
@@ -3043,7 +3062,7 @@ window.__ModuleLoader__.load({
             const res = await warmOne(it);
             mark([it], false);
             if (!res.audioUrl && res.error && !firstError) firstError = res.error;
-            handle(it, res);
+            if (handle(it, res, !started)) started = true;
           }
         } finally {
           mark(remote, false);
@@ -3051,16 +3070,18 @@ window.__ModuleLoader__.load({
         }
         return { error: firstError };
       }
-      /* Single row: only that row spins. */
+      /* Single row: only that row spins, and replaces current track on ready. */
       async function playOne(item) {
-        if (store.getSnapshot().running) return null;
+        if (store.getSnapshot().running) {
+          return isPending(item) ? null : { busy: true };
+        }
         mark([item], true);
         store.set({ running: true });
         let err = null;
         try {
           const res = await warmOne(item);
           if (res && res.error) err = res.error;
-          handle(item, res);
+          handle(item, res, true);
         } finally {
           mark([item], false);
           store.set({ running: false });
@@ -3173,11 +3194,16 @@ window.__ModuleLoader__.load({
       function syncHost(extra) {
         if (!api || !api.playback) return;
         const s = snap();
-        const patch = {
+        const merged = {
           mode: hostMode(),
-          trackId: s.track && isLibraryId(s.track.id) ? s.track.id : null,
-          queue: (s.queue || []).map((tr) => tr && tr.id).filter((id) => id && isLibraryId(id)),
+          trackId: s.track ? s.track.id : null,
+          queue: (s.queue || []).map((tr) => tr && tr.id).filter(Boolean),
           ...extra,
+        };
+        const patch = {
+          ...merged,
+          trackId: merged.trackId && isLibraryId(merged.trackId) ? merged.trackId : null,
+          queue: Array.isArray(merged.queue) ? merged.queue.filter((id) => id && isLibraryId(id)) : [],
         };
         api.playback(patch).catch(() => { /* Host not installed yet — local playback still works */ });
       }
@@ -3276,7 +3302,7 @@ window.__ModuleLoader__.load({
       async function advance(auto) {
         const cur = snap().track;
         if (cur) report(cur, !auto);
-        if (auto && cur && api && api.playbackNext) {
+        if (auto && cur && isLibraryId(cur.id) && api && api.playbackNext) {
           try {
             const data = await api.playbackNext(cur.id);
             if (!data || !data.trackId) { set({ playing: false }); return; }
@@ -4722,9 +4748,10 @@ window.__ModuleLoader__.load({
       if (!item.verification) { setNotice(t('previewNoVerify')); return; }
       setNotice('');
       if (warm) {
-        /* 十期②：该行 ▶ 变转圈直到缓存就绪；运行中再点被 warm 内部忽略。 */
+        /* 十期②：该行 ▶ 变转圈直到缓存就绪；其他预热运行中则提示稍候。 */
         warm.playOne(item).then((res) => {
-          if (res && res.error) setNotice(t('previewFail') + '：' + res.error);
+          if (res && res.busy) setNotice(t('previewBusy'));
+          else if (res && res.error) setNotice(t('previewFail') + '：' + res.error);
         });
         return;
       }
@@ -4775,11 +4802,15 @@ window.__ModuleLoader__.load({
       return h(Thumb, { src: url || null, size: size || 20, round: true, glyph: IconNote });
     }
 
-    function SongRow({ t, item, likes, useLikes, onPlay, onOpenArtist, isCurrent, playing, showReason, warm, useWarm }) {
+    function SongRow({ t, item, likes, useLikes, onPlay, onToggle, onOpenArtist, isCurrent, playing, showReason, warm, useWarm }) {
       const liked = useLikes((st) => !!st.keys[likeKey(item)]);
       /* 十期②：该行的缓存转圈态由 warm store 驱动（整栏播放时整栏一起转）。 */
       const pending = warm && useWarm ? !!useWarm((st) => !!(st.pending && st.pending[likeKey(item)])) : false;
       const playLabel = pending ? t('previewLoading') : (isCurrent && playing ? t('pause') : t('previewLabel'));
+      const handleRowPlay = () => {
+        if (isCurrent && onToggle) onToggle();
+        else onPlay(item);
+      };
       /* 播放键隐入封面：整行不再以实心黑圆结尾，封面 hover / 当前播放时才浮出播放标。 */
       return h('div', { className: cx('dshm-srow', isCurrent && 'dshm-row-current') },
         h('button', {
@@ -4789,7 +4820,7 @@ window.__ModuleLoader__.load({
           'aria-busy': pending ? 'true' : undefined,
           disabled: !!pending,
           title: playLabel,
-          onClick: () => onPlay(item),
+          onClick: handleRowPlay,
         },
           h(Thumb, { src: item.coverUrl, size: 40 }),
           pending
@@ -4798,7 +4829,7 @@ window.__ModuleLoader__.load({
         h('div', {
           className: 'dshm-srow-main', role: 'group',
           'aria-label': (item.title || t('untitled')) + (item.artist ? ' · ' + item.artist : ''),
-          onClick: () => onPlay(item),
+          onClick: handleRowPlay,
         },
           h('span', { className: 'dshm-srow-title dshm-ellipsis' }, item.title || t('untitled')),
           h('span', { className: 'dshm-srow-sub dshm-ellipsis' },
@@ -4881,6 +4912,10 @@ window.__ModuleLoader__.load({
        * and jumps straight to the clicked song; preview-only items fall back
        * to the single-song preview flow. */
       function playListFrom(list, item) {
+        if (item && !findLocal(item)) {
+          onPlay(item);
+          return;
+        }
         const localTracks = [];
         let at = 0;
         for (const it of list) {
@@ -4897,7 +4932,8 @@ window.__ModuleLoader__.load({
       function playColumn(list) {
         if (!warm) { playListFrom(list, null); return; }
         warm.playList(list, findLocal).then((res) => {
-          if (res && res.error) setNotice(t('previewFail') + '：' + res.error);
+          if (res && res.busy) setNotice(t('previewBusy'));
+          else if (res && res.error) setNotice(t('previewFail') + '：' + res.error);
         });
       }
 
@@ -4911,7 +4947,10 @@ window.__ModuleLoader__.load({
       function songRows(list, showReason) {
         if (!list.length) return h('div', { className: 'dshm-lyrics-hint' }, t('recoSectionEmpty'));
         return list.map((item, i) => h(SongRow, {
-          key: i, t, item, likes, useLikes, onPlay: (it) => playListFrom(list, it), onOpenArtist: openArtistPage, showReason,
+          key: i, t, item, likes, useLikes,
+          onPlay: (it) => playListFrom(list, it),
+          onToggle: () => player.toggle(),
+          onOpenArtist: openArtistPage, showReason,
           isCurrent: isCur(item), playing, warm, useWarm,
         }));
       }
@@ -4953,7 +4992,7 @@ window.__ModuleLoader__.load({
             onChange: (e) => setStyleQ(e.target.value),
             onKeyDown: (e) => { if (e.key === 'Enter') runStyle(); },
           })),
-        h('button', { type: 'button', className: 'dshm-chipbtn', disabled: !styleQ.trim(), onClick: runStyle }, t('styleBtn')),
+        h('button', { type: 'button', className: 'dshm-chipbtn', disabled: !styleQ.trim() || styleState.status === 'loading', onClick: runStyle }, t('styleBtn')),
         notice ? h('span', { className: 'dshm-mode-hint', style: { margin: '0 0 0 8px', flex: '1', minWidth: '120px' } }, notice) : null,
         h('button', {
           type: 'button', className: 'dshm-chipbtn', style: { marginLeft: 'auto' },
@@ -5000,7 +5039,7 @@ window.__ModuleLoader__.load({
                       type: 'button', className: 'dshm-chipbtn dshm-chipbtn-primary',
                       disabled: styleState.items.length === 0,
                       title: t('playList'),
-                      onClick: () => playListFrom(styleState.items, null),
+                      onClick: () => playColumn(styleState.items),
                     }, h(IconPlay, { size: 12 }), t('playList')),
                     styleState.interpretedTags.length
                       ? h('span', null, t('interpretedAs') + '：'
@@ -5037,7 +5076,7 @@ window.__ModuleLoader__.load({
           h('section', { className: 'dshm-column', key: 'colArtist' },
             h('div', { className: 'dshm-col-head' },
               h('div', { className: 'dshm-col-title' }, h(IconNote, { size: 14 }), t('colArtist')),
-              h('span', { className: 'dshm-col-count' }, (sections.artist || []).length + ' ' + t('tracksUnit')),
+              h('span', { className: 'dshm-col-count' }, (sections.artist || []).length + ' ' + t('artistsUnit')),
               h('div', { className: 'dshm-col-actions' }, colRefresh('artist'))),
             colRefreshBanner('artist'),
             h('div', { className: 'dshm-col-list' },
@@ -5144,12 +5183,19 @@ window.__ModuleLoader__.load({
       const songs = data.songs || [];
       const ready = st.status === 'ready';
       /* Row click queues the whole artist song list and jumps to that song. */
+      function findLocalSong(it) {
+        return (it.trackId && tracks.find((tr) => tr.id === it.trackId))
+          || tracks.find((tr) => normalizeZh(tr.artist) === normalizeZh(it.artist) && normalizeZh(tr.title) === normalizeZh(it.title));
+      }
       function playListFrom(list, item) {
+        if (item && !findLocalSong(item)) {
+          onPlaySong(item);
+          return;
+        }
         const localTracks = [];
         let at = 0;
         for (const it of list) {
-          const lc = (it.trackId && tracks.find((tr) => tr.id === it.trackId))
-            || tracks.find((tr) => normalizeZh(tr.artist) === normalizeZh(it.artist) && normalizeZh(tr.title) === normalizeZh(it.title));
+          const lc = findLocalSong(it);
           if (!lc || localTracks.some((tr) => tr.id === lc.id)) continue;
           if (it === item) at = localTracks.length;
           localTracks.push(lc);
@@ -5199,7 +5245,9 @@ window.__ModuleLoader__.load({
                     : h('div', { className: 'dshm-col-list', style: { maxHeight: 'none' } },
                         songs.map((item, i) => h(SongRow, {
                           key: i, t, item, likes, useLikes,
-                          onPlay: (it) => playListFrom(songs, it), onOpenArtist: openArtistPage, showReason: false,
+                          onPlay: (it) => playListFrom(songs, it),
+                          onToggle: () => player.toggle(),
+                          onOpenArtist: openArtistPage, showReason: false,
                           isCurrent: isCur(item), playing,
                         }))))));
     }
