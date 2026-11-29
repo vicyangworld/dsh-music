@@ -284,3 +284,17 @@ Release 说明至少写：七期变更（悬浮标/应用内顶层与跨应用�
 - 视觉验证：`visual-check/settings-audit/harness.mjs`（`before|after|first` 三相，从 index.js 抽真实 CSS，亮暗各一张）+ `shoot.sh`（无头 Chrome 按 scrollHeight 出图）→ `before.png`（1316px）/ `after.png`（830px）/ `first.png`（1218px，首启向导回归）与 `compare.png` / `compare-dark.png` 并排图；对比度用 PIL 取文字区域最深像素算。该目录含 mock 截图，不进公开仓库。
 - `before` 相必须在改动前的 index.js 上出图，发版后再跑 `before` 会得到新 CSS（本次 before 图是改代码前留的）。
 - 注意：本机 profile 的 `@vicyangorg/dsh-music` 是 `link:` 到仓库 `bundle/` 的开发链接安装，发版不影响它；`install_bundle` 对同一 link 目标会返回 `already-installed`。
+
+## 18. v0.8.6 实际发布记录（2026-11-29）
+
+| 通道 | 状态 | 说明 |
+|---|---|---|
+| main 提交 | ✅ | `cc8ee78` `feat(player)`（推荐列表当前行暂停 / 继续、未缓存曲直接单曲试听并在就绪后替换当前曲目、另一首试听准备中提示「正在准备其他试听，请稍候…」、三栏 ⟳ 各自记忙闲、「生成推荐」后同步今日栏、自动续播只对曲库曲走宿主 `playbackNext`）→ `e33799f` `fix(reco)`（新歌推荐「重新推荐一批」真正换批：`buildNewCandidates` 加 cursor——种子歌手轮换 / 发行张数 2→≤8 / 关系歌手起点错开 / 流派专辑窗口每次错开 3 张；`searchRecentReleaseGroups` 改缓存完整过滤列表 ≤25 张、key 升 `rgsearch-v2-`、limit 只在返回时截取；`computeNewColumn` 排除集加当前批 + `state.recentNew`（≤60），`cursors.new` / `recentNew` 落盘，候选 <12 逐级放宽宁重不空；`computeSections` 加 `previous` 快照让跨天首次打开也避开昨日批；`pickGenreTag` 跳过 seen live / grammy 等噪音标签；reco-test 新增 S1–S8 / F5–F7，旧 `index.js` 换回去 S2/S3/S4/S5/S8 必挂）→ 发版提交 `6165333` |
+| 发布前门禁 | ✅ | `packaging-check` 14/14、`import-smoke` 34 模块、`client-render-smoke` 255/255、`reco-test` 178/178、`liked-sync-test` 31/31、`liked-sync-client-test` 21/21、`download-queue-test` / `source-scan-test` 7/7 / `icon-route-test` 4/4 / `v6b4-test` / `v8-taste-test`、真实 tgz `cold-install-smoke` 20/20（65 文件，无测试产物） |
+| 修复前实测 | ✅ | 运行中的 DSH（link 安装）`POST /reco/sections/refresh {axis:"new"}` 修复前 200 / 11ms、`new` 数组 JSON 与刷新前完全一致、无 `cursors.new`；修复后重推 ×3 → 48.5s / 50.0s / 34.8s，三批 11 / 9 / 10 首两两零重合，`cursors.new=3`、`recentNew=30`；GET 走当日快照 2ms。慢在 `verifyToItems` 逐首过 MusicBrainz（限速约 1 次/秒），缓存填满后变快 |
+| GitHub tag | ✅ | `v0.8.6` 指向 `6165333`（附注标签 `a0eec59`，`https://github.com/vicyangworld/dsh-music/releases/tag/v0.8.6`） |
+| GitHub Release | ✅ | 资产 `vicyangorg-dsh-music-0.8.6.tgz`（531582B，shasum `81ee47acb9418ea870a60ac9b4ab7e144942d56d`，`gh release download` 回算一致）；说明含修复 / 改进 / 安装命令 / 数据位置 / 已知限制（写明前几次重推 35–50 秒、修复前展示批可能再出现一次） |
+| npm | ✅ | `npm publish --access public` → `+ @vicyangorg/dsh-music@0.8.6`；`npm view` 直查 `version=0.8.6`、shasum `81ee47ac…` 与 Release 资产 / 本地 dist tgz 三方一致；`npm pack @vicyangorg/dsh-music@0.8.6 --prefer-online` 回下同 shasum、65 文件。注意：发布后几分钟内不带 `--prefer-online` 的 `npm pack` 会因本机缓存的旧 packument 报 `notarget`，加 `--prefer-online` 即可 |
+| 目录 PR | ✅ 已提交 | #19511 已被维护者合并（0.8.5），0.8.6 新开 https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/19696 「Update dsh-music to 0.8.6」（fork 分支 `bump-dsh-music-0.8.6` 自 upstream/main `72c0d125` 切出，commit `8879ef24`，只改 `data/plugins/vicyangworld__dsh-music--bundle.yml`：tarball → `v0.8.6`，中英描述各补一句新歌重推换批 / 当前行暂停继续），OPEN / MERGEABLE，CI `check` 跑中，候维护者审核 |
+
+- 本机 profile 的 `@vicyangorg/dsh-music` 仍是 `link:` 到仓库 `bundle/` 的开发链接安装；link 安装下 `install_bundle` 同一目标返回 `already-installed`，要让宿主重新加载改过的 host 模块需先 `remove_bundle` 再 `install_bundle`（源码目录不受影响；本次重装耗时 3m44s 是 npm registry ECONNRESET 重试所致）。
