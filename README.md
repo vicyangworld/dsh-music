@@ -15,8 +15,8 @@ DeepSeek Harness Desktop 的音乐插件：播放本地曲库、同步歌词与�
 
 - npm 包名：`@vicyangorg/dsh-music`；品牌名与 GitHub 仓库仍为 `dsh-music`（原名 `dsh-music` 在 npm 被占位包占用，故用 scoped 名，见 `docs/publishing.md`）
 - 形态：DSH bundle（Host 服务 + Web 客户端面板）
-- 验证状态：一期～十四期均已验收通过（验收证据为内部文档，含本机数据，不随公开仓库发布）；`v0.8.6` 的新歌推荐重推换批 / 试听播放体验、`v0.8.5` 的设置页改版（两列清单 / 自动保存 / 对比度）、`v0.8.4` 的背景预设重做 / 设置页即时背景 / 历史页透明卡片与 `v0.8.2` 的历史实时刷新、桌面歌词跳转修复均通过全套自动化测试（歌词跳转经真实桌面端复验），详见 `docs/publishing.md` §12–§18
-- 分发：v0.8.7 见 [GitHub Releases](https://github.com/vicyangworld/dsh-music/releases/tag/v0.8.7)；npm 安装示例仍为 0.8.6。
+- 验证状态：一期～十四期均已验收通过（验收证据为内部文档，含本机数据，不随公开仓库发布）；`v0.8.7` 的新歌刷新兜底（6 个 HTTP 路由回归测试）、`v0.8.6` 的新歌推荐重推换批 / 试听播放体验、`v0.8.5` 的设置页改版（两列清单 / 自动保存 / 对比度）、`v0.8.4` 的背景预设重做 / 设置页即时背景 / 历史页透明卡片与 `v0.8.2` 的历史实时刷新、桌面歌词跳转修复均通过全套自动化测试（歌词跳转经真实桌面端复验），详见 `docs/publishing.md` §12–§19
+- 分发：`@vicyangorg/dsh-music@0.8.7` 已发布 GitHub Release + npm（https://github.com/vicyangworld/dsh-music/releases/tag/v0.8.7 ；npm `latest`）
 
 ## 功能
 | 模块 | 说明 |
@@ -198,8 +198,8 @@ DeepSeek Harness Desktop 的音乐插件：播放本地曲库、同步歌词与�
 ## 安装
 插件以 bundle 形式安装在 desktop profile，**只用 `plugin_manager install_bundle`**（不手写 profile 配置）：
 ```
-plugin_manager install_bundle  target=https://github.com/vicyangworld/dsh-music/releases/download/v0.8.7/vicyangorg-dsh-music-0.8.7.tgz
-# 或安装上一版 npm 包：target=@vicyangorg/dsh-music@0.8.6
+plugin_manager install_bundle  target=@vicyangorg/dsh-music@0.8.7
+# 或 GitHub Release 附件：target=https://github.com/vicyangworld/dsh-music/releases/download/v0.8.7/vicyangorg-dsh-music-0.8.7.tgz
 # 或本地源码：target=<项目>/bundle
 ```
 以返回 `application: applied` 为准。安装后刷新现有 GUI 页面，左侧栏出现「音乐」面板。

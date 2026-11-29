@@ -2,7 +2,7 @@
 
 本文件说明 dsh-music 如何从仓库发到 GitHub、npm 与 DSH 插件目录（market / awesome-dsh-plugin）。**发布动作只在用户提供凭据后执行**，仓库内不保存任何 token。
 
-版本：`0.8.6`（2026-11-29）。发布前请先读「发布前检查」。
+版本：`0.8.7`（2026-11-29）。发布前请先读「发布前检查」。
 
 ## 包名约定（批5 改名）
 
@@ -298,3 +298,19 @@ Release 说明至少写：七期变更（悬浮标/应用内顶层与跨应用�
 | 目录 PR | ✅ 已提交 | #19511 已被维护者合并（0.8.5），0.8.6 新开 https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/19696 「Update dsh-music to 0.8.6」（fork 分支 `bump-dsh-music-0.8.6` 自 upstream/main `72c0d125` 切出，commit `8879ef24`，只改 `data/plugins/vicyangworld__dsh-music--bundle.yml`：tarball → `v0.8.6`，中英描述各补一句新歌重推换批 / 当前行暂停继续），OPEN / MERGEABLE，CI `check` 跑中，候维护者审核 |
 
 - 本机 profile 的 `@vicyangorg/dsh-music` 仍是 `link:` 到仓库 `bundle/` 的开发链接安装；link 安装下 `install_bundle` 同一目标返回 `already-installed`，要让宿主重新加载改过的 host 模块需先 `remove_bundle` 再 `install_bundle`（源码目录不受影响；本次重装耗时 3m44s 是 npm registry ECONNRESET 重试所致）。
+
+## 19. v0.8.7 实际发布记录（2026-11-29）
+
+| 通道 | 状态 | 说明 |
+|---|---|---|
+| main 提交 | ✅ | `c8eeebe` `fix(reco): retain verified New Releases on empty refresh (v0.8.7)`：`computeNewColumn` 加 `sameDayColumn` 参数——本轮核实后为空且当天上一批有内容时，按最新不喜欢名单 / 近期播放 / 曲库 / 今日栏 / 去重重新过滤上一批，只保留仍符合条件的已核实曲目并沿用原 `generatedAt`，前一天批次不作兜底；调用处传 `sameDayColumn: daily?.new`；`tests/new-releases-refresh.test.mjs` 新增 6 个 HTTP 路由回归（空批保留 / 兜底重查排除项 / 部分核实只发新结果 / 全量核实替换旧批 / 无前批不出结果 / 前一天批次不重发）；版本 0.8.7 + README 0.8.7 节。**该提交、tag 与 Release 由另一台机器完成**，本机 `git pull --ff-only` 同步后只补 npm 与目录 PR |
+| 发布前门禁 | ✅ | `packaging-check` 14/14、`import-smoke` 34 模块、`client-render-smoke` 255/255、`reco-test` 178/178、`new-releases-refresh` 6/6（对源码与真实 tgz 解包目录 `DSH_MUSIC_TEST_BUNDLE=` 各跑一遍）、`liked-sync-test` 31/31、`liked-sync-client-test` 21/21、`download-queue-test` / `source-scan-test` 7/7 / `icon-route-test` 4/4 / `v6b4-test` / `v8-taste-test` 全绿、真实 tgz `cold-install-smoke` 20/20（65 文件，无测试产物 / baseline / .smoke 泄漏） |
+| GitHub tag | ✅ | `v0.8.7` 指向 `c8eeebe`（`https://github.com/vicyangworld/dsh-music/releases/tag/v0.8.7`） |
+| GitHub Release | ✅ | 资产 `vicyangorg-dsh-music-0.8.7.tgz`（531980B，shasum `4596b38f4d072cf6008e61060d1ecbbe24adfbba`，published 2026-11-29T13:49:41Z，`gh release download` 回算一致）——在另一台机器打包 |
+| npm | ✅ | `npm publish --access public` → 202 异步处理 → `+ @vicyangorg/dsh-music@0.8.7`（约 2 分钟后 `npm view --prefer-online` 可见）；`dist-tags.latest=0.8.7`、shasum `cb734f77273c4e1e883c71e64be5620420c64651`（532032B）与本机 `npm pack` 一致、65 文件 / 解包 1138777B；tarball https://registry.npmjs.org/@vicyangorg/dsh-music/-/dsh-music-0.8.7.tgz |
+| 目录 PR | ✅ 已更新 | 上一条 #19696（0.8.6）仍 OPEN / MERGEABLE / CI 绿，按 §13/§15/§16 惯例在原 fork 分支 `bump-dsh-music-0.8.6` 追加 commit `6fed76ed`「Update dsh-music to 0.8.7」（只改 `data/plugins/vicyangworld__dsh-music--bundle.yml`：tarball → `v0.8.7`，中英描述各补一句空刷新兜底），PR 标题改为「Update dsh-music to 0.8.7」https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/19696 ；推送前本地 `node scripts/check-submission.mjs --base upstream/main` 通过；CI 重跑中，候维护者审核 |
+
+- **npm 与 Release 资产 shasum 不同但内容一致**：Release 资产在另一台机器 `npm pack` 产出，gzip 字节不同（531980B vs 532032B）；`gh release download` 回下解包后与本地 pack `diff -rq` 65 文件逐一 byte-equal。此前「三方 shasum 一致」的前提是同一台机器打包；跨机器发版时以内容比对为准，两个 shasum 都记录。
+- 目录条目的 `description` 是 YAML **单引号标量，英文里不能出现 `'`**：本次 `yesterday's` 让 `yaml.safe_load` 报 `expected <block end>, but found '<scalar>'`，改为 "a batch from the previous day" 后通过。改条目后先本地跑 `node scripts/check-submission.mjs --base upstream/main`（需 `export GITHUB_TOKEN=$(gh auth token)`，否则 `tree enumeration exceeds the anonymous quota`）再推。
+- 本机网络：`gh release download` 首次对 `release-assets.githubusercontent.com` 超时（`dial tcp … i/o timeout`），原样重试一次即成功；发布后 `npm pack @vicyangorg/dsh-music@0.8.7` 对 tarball 报 404 是 CDN 传播滞后（packument 已可见），等几分钟再试，不要据此重发。
+- `bundle/README.md` 安装示例已改回 npm 为主（`target: "@vicyangorg/dsh-music@0.8.7"`）；该文件随包发布，**已发布的 0.8.7 包内 README 仍是 `c8eeebe` 时「Release tgz 为主」的版本**，自 0.8.8 起才带上本次修订。
