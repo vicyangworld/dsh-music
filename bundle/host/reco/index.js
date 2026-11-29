@@ -23,6 +23,8 @@ const SIMILAR_SLOTS = 14
 const EXPLORE_SLOTS = 6
 const HISTORY_LIMIT = 500
 const RECENT_RECOMMENDED_MAX = 40 // 防重复：最近 2 批（20 首/批）推荐过的歌不再进候选
+const RECENT_NEW_MAX = 60 // 新歌栏防回跳：最近 3 批（20 首/批）展示过的新歌不再进候选
+const NEW_COLUMN_MIN_CANDS = 12 // 新歌栏候选少于此数就逐级放宽排除（宁重不空）
 const STYLE_LIMIT = 8 // 风格搜索结果上限
 const BOOTSTRAP_HISTORY_EVENTS = 3 // 播放事件少于此值视为历史不足（D3 冷启动探索批次）
 
@@ -570,17 +572,45 @@ export function createReco({ history, library, storage, config = {}, logger, ver
     return { items, generatedAt: now() }
   }
 
-  /** new 栏：近 180 天真新发行，逐首核实；排除防重复名单与不喜欢。 */
-  async function computeNewColumn({ taste, profile, seedArtists, libraryKeys, recentKeys, tracks, todayItems, state }) {
-    const recentRecommended = new Set(Array.isArray(state.recentRecommended) ? state.recentRecommended : [])
-    const used = new Set([...recentRecommended, ...todayItems.map((i) => normKey(i.artist, i.title))])
+  /** new 栏：近 180 天真新发行，逐首核实；排除防重复名单、今日栏、近期新歌批次与不喜欢。
+   * 十一期①：候选发现是确定性的（MB 结果 7 天缓存），重推时若不排除当前展示的一批，
+   * 返回的就是原列表（已实测 11ms 内字节级相同）。现在：
+   *  - 游标 state.cursors.new 传给 discover，错开种子/关系歌手/流派专辑的取样窗口；
+   *  - 排除 = 防重复名单 ∪ 今日栏 ∪ 当前展示批（currentItems）∪ 最近几批（state.recentNew）；
+   *  - 候选不足 NEW_COLUMN_MIN_CANDS 时逐级放宽：先忘掉更早批次，再允许与当前批重合（宁重不空）。 */
+  async function computeNewColumn({ taste, profile, seedArtists, libraryKeys, recentKeys, tracks, todayItems, state, currentItems = [] }) {
+    const base = new Set([
+      ...(Array.isArray(state.recentRecommended) ? state.recentRecommended : []),
+      ...todayItems.map((i) => normKey(i.artist, i.title)),
+    ])
+    const recentNew = (Array.isArray(state.recentNew) ? state.recentNew : []).slice(-RECENT_NEW_MAX)
+    const current = currentItems.map((i) => normKey(i.artist, i.title)).filter(Boolean)
+    const cursor = Number(state.cursors?.new) || 0
     const disliked = await readDislikes()
     const tasteGenres = (taste?.genres?.length ? taste.genres : profile.genres).slice(0, 4)
-    const newCands = (await discover.buildNewCandidates({
-      tracks, getRecord: (id) => library.getRecord(id), seedArtists, libraryKeys, recentKeys,
-      extraKeys: used, tasteGenres, dislikedKeys: disliked.keys, dislikedArtists: disliked.artists, limit: 20,
-    })).filter((c) => !disliked.keys.has(normKey(c.artist, c.title)))
+    const tiers = [
+      [...base, ...recentNew, ...current],
+      [...base, ...current],
+      [...base],
+    ]
+    let newCands = []
+    let used = new Set(tiers[0])
+    for (const keys of tiers) {
+      const exclude = new Set(keys)
+      const cands = (await discover.buildNewCandidates({
+        tracks, getRecord: (id) => library.getRecord(id), seedArtists, libraryKeys, recentKeys,
+        extraKeys: exclude, tasteGenres, dislikedKeys: disliked.keys, dislikedArtists: disliked.artists, limit: 20, cursor,
+      })).filter((c) => !disliked.keys.has(normKey(c.artist, c.title)))
+      if (cands.length > newCands.length) { newCands = cands; used = exclude }
+      if (cands.length >= NEW_COLUMN_MIN_CANDS) break
+    }
     const items = await verifyToItems(newCands, { limit: 20, category: 'new', usedKeys: used })
+    await writeJson(stateFile, {
+      ...state,
+      cursors: { ...(state.cursors ?? {}), new: cursor + 1 },
+      recentNew: [...recentNew, ...items.map((i) => normKey(i.artist, i.title))].slice(-RECENT_NEW_MAX),
+      updatedAt: now(),
+    })
     return { items, generatedAt: now() }
   }
 
@@ -601,8 +631,9 @@ export function createReco({ history, library, storage, config = {}, logger, ver
   }
 
   /** 计算三栏（sections 首调与 refresh 共用）；force=指定栏强制重算，其余取当日快照。
+   * previous=非当日的上一份快照（跨天首调时用来排除昨日新歌批，避免第二天打开看到的还是昨晚那一批）。
    * 任一步抛错都不会写当日快照——失败当日可重试。 */
-  async function computeSections({ taste, daily = null, force = null } = {}) {
+  async function computeSections({ taste, daily = null, force = null, previous = null } = {}) {
     const { events } = await history.read({ limit: HISTORY_LIMIT })
     if (typeof library.ensureScanned === 'function') await library.ensureScanned()
     const snap = library.snapshot()
@@ -634,7 +665,12 @@ export function createReco({ history, library, storage, config = {}, logger, ver
     let newColumn = daily?.new
     if (force === 'new' || !fromCache.new) {
       fromCache.new = false
-      newColumn = await computeNewColumn({ taste, profile, seedArtists, libraryKeys, recentKeys, tracks, todayItems: today.items, state })
+      // 把快照里的新歌批（重推时=当前展示批；跨天首调=昨日批）一并排除，否则确定性候选池会原样返回
+      const snapshot = daily ?? previous
+      newColumn = await computeNewColumn({
+        taste, profile, seedArtists, libraryKeys, recentKeys, tracks, todayItems: today.items, state,
+        currentItems: Array.isArray(snapshot?.new?.items) ? snapshot.new.items : [],
+      })
     }
 
     const saved = { date: localDateKey(now()), generatedAt: now(), today, artist, new: newColumn }
@@ -659,7 +695,7 @@ export function createReco({ history, library, storage, config = {}, logger, ver
           fromCache: { today: true, artist: true, new: true }, generatedAt: daily.generatedAt,
         })
       }
-      return await computeSections({ taste, daily })
+      return await computeSections({ taste, daily, previous: daily ? null : await readJson(dailyFile, null) })
     } finally {
       sectionsBusy = false
     }
@@ -680,7 +716,7 @@ export function createReco({ history, library, storage, config = {}, logger, ver
     sectionsBusy = true
     try {
       const daily = await readDailySections()
-      return await computeSections({ taste: options?.taste, daily, force: axis })
+      return await computeSections({ taste: options?.taste, daily, force: axis, previous: daily ? null : await readJson(dailyFile, null) })
     } finally {
       sectionsBusy = false
     }

@@ -393,6 +393,15 @@ const fakeImages = {
         }),
       }
     }
+    if (String(url).includes('/ws/2/release-group')) {
+      const day = (offset) => new Date(Date.now() - offset * 24 * 3600 * 1000).toISOString().slice(0, 10)
+      const groups = [
+        ...Array.from({ length: 10 }, (_, i) => ({ id: `rg${i}`, title: `G${i}`, 'first-release-date': day(31 + i), 'primary-type': 'Album' })),
+        { id: 'rgLive', title: 'Live', 'first-release-date': day(1), 'primary-type': 'Album', 'secondary-types': ['Live'] },
+        { id: 'rgComp', title: 'Comp', 'first-release-date': day(1), 'primary-type': 'Compilation' },
+      ].reverse()
+      return { ok: true, status: 200, json: async () => ({ 'release-groups': groups }) }
+    }
     throw new Error('network down')
   }
   try {
@@ -407,6 +416,14 @@ const fakeImages = {
     let cachedBad = true
     try { await readFile(join(tmp, 'cache', 'reco', 'recordings-mbid-bad.json'), 'utf8') } catch { cachedBad = false }
     t('F4 失败不写缓存（下次可重试）', !cachedBad)
+    // 十一期①：缓存完整过滤列表（剔 Live/精选），limit 只在返回时截取——新歌重推窗口轮换依赖于此
+    const rgAll = await d.searchRecentReleaseGroups('jazz', { limit: 0 })
+    t('F5 近期发行检索 limit=0 返回完整过滤列表（12→10，按首发日降序）', rgAll.length === 10 && rgAll[0].rgid === 'rg0' && !rgAll.some((g) => g.rgid === 'rgLive' || g.rgid === 'rgComp'))
+    const callsAfterRg = calls
+    const rg6 = await d.searchRecentReleaseGroups('jazz')
+    t('F6 默认 limit=6 仍在返回时截取且读缓存', rg6.length === 6 && rg6[0].rgid === 'rg0' && calls === callsAfterRg)
+    const rgSlice = await d.searchRecentReleaseGroups('jazz', { limit: 4 })
+    t('F7 自定义窗口 limit=4 取前 4 张', rgSlice.length === 4 && rgSlice[3].rgid === 'rg3')
   } finally {
     globalThis.fetch = origFetch
     await rm(tmp, { recursive: true, force: true })
@@ -1129,6 +1146,64 @@ const fakeImages = {
   t('R18 失败当日重试成功（今日批次复用，歌手/新歌重算）', retry.today.length === 20 && retry.artist.length === 20 && retry.new.length === 20
     && retry.fromCache.today === true && retry.fromCache.artist === false && retry.fromCache.new === false)
   t('R19 重试成功后写入当日快照', JSON.parse(await readFile(dailyPath, 'utf8')).date === (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` })())
+  await rm(tmp, { recursive: true, force: true })
+}
+
+// ---------- S. 十一期①：新歌栏重推必须换批（确定性候选池回归） ----------
+{
+  // 复现线上根因：discover 候选池固定（MB 结果 7 天缓存），不认游标，只按 extraKeys 过滤。
+  // 旧实现重推时排除集不含当前展示批 → 返回原列表（已实测字节级相同）。
+  const POOL = Array.from({ length: 60 }, (_, i) => ({
+    category: 'new', artist: `NP${i}`, title: `NPT${i}`, album: '新专辑', releaseDate: '2026-05-01', durationMs: 1, reason: '新歌推荐',
+  }))
+  const seenCursors = []
+  let gen = 0 // 今日栏每次生成换名字（跨天重算时 recentRecommended 会排除上一批）
+  const fakeDiscover = {
+    async findArtist(name) { return name ? { mbid: `mb-${name}`, name, tags: ['rock'] } : null },
+    async buildSimilarCandidates({ limit = 14 }) { gen++; return Array.from({ length: limit + 6 }, (_, i) => ({ category: 'similar', artist: `S${gen}-${i}`, title: `ST${gen}-${i}`, durationMs: 1, reason: '相似' })) },
+    async buildExploreCandidates({ slots }) { return { candidates: (slots ?? []).map((s, i) => ({ category: 'explore', axis: s.axis, artist: `E${gen}-${i}`, title: `ET${gen}-${i}`, durationMs: 1, genreHint: 'proto-jazz-2099', reason: '探索' })), cursors: { genre: gen, language: 0, era: 0, scene: 0 } } },
+    async buildArtistList({ limit = 20, cursor = 0 }) {
+      return { artists: Array.from({ length: limit }, (_, i) => ({ id: `a${cursor}-${i}`, name: `A${cursor}-${i}`, genreHint: 'rock', reason: '相似歌手', verification: { source: 'musicbrainz', url: 'https://musicbrainz.org/artist/x', verifiedAt: 1 } })), cursor: cursor + 1 }
+    },
+    async buildNewCandidates({ limit = 20, extraKeys = new Set(), cursor = 0 }) {
+      seenCursors.push(cursor)
+      return POOL.filter((c) => !extraKeys.has(normKey(c.artist, c.title))).slice(0, limit + 8)
+    },
+  }
+  const fakeVerifier = { async verify(c) { return { verification: { source: 'musicbrainz', url: 'https://musicbrainz.org/recording/x', verifiedAt: 1 }, matched: { title: c.title, durationMs: 200000 } } } }
+  const history = { read: async () => ({ events: [{ artist: 'Beyond', title: 'X', completion: 1, skipped: false }, { artist: 'Beyond', title: 'Y', completion: 1, skipped: false }, { artist: 'Nightwish', title: 'Z', completion: 1, skipped: false }], total: 3 }) }
+  const library = { snapshot: () => ({ tracks: [], scannedAt: 1 }), ensureScanned: async () => {}, getRecord: () => undefined }
+  let clock = new Date('2026-06-01T10:00:00+08:00').getTime()
+  const tmp = await mkdtemp(join(tmpdir(), 'reco-newrefresh-'))
+  const reco = createReco({ history, library, storage: { dataDir: tmp }, logger: { warn: () => {} }, verifier: fakeVerifier, discover: fakeDiscover, images: fakeImages, now: () => clock })
+  const statePath = join(tmp, 'reco-state.json')
+  const keys = (items) => items.map((i) => normKey(i.artist, i.title))
+  const K = (i) => normKey(`NP${i}`, `NPT${i}`)
+  const disjoint = (a, b) => a.every((k) => !b.includes(k))
+
+  const s1 = await reco.sections()
+  const k1 = keys(s1.new)
+  t('S1 首调新歌栏取候选池前 20，游标从 0 起', s1.new.length === 20 && k1[0] === K(0) && seenCursors.at(-1) === 0)
+  const r1 = await reco.refreshSections('new')
+  const k2 = keys(r1.new)
+  t('S2 重推一次：与当前批零重合、游标推进', r1.refreshed === 'new' && r1.new.length === 20 && k2[0] === K(20) && disjoint(k2, k1) && seenCursors.at(-1) === 1)
+  const r2 = await reco.refreshSections('new')
+  const k3 = keys(r2.new)
+  t('S3 重推两次：不回跳到前两批', r2.new.length === 20 && k3[0] === K(40) && disjoint(k3, k1) && disjoint(k3, k2) && seenCursors.at(-1) === 2)
+  // 候选池 60 首耗尽：仍必须与当前批不同——忘掉更早批次，且不为空（宁重不空）
+  const r3 = await reco.refreshSections('new')
+  const k4 = keys(r3.new)
+  t('S4 候选池耗尽仍换批：放宽「更早批次」排除、不与当前批重合', r3.new.length === 20 && k4[0] === K(0) && disjoint(k4, k3) && seenCursors.at(-1) === 3)
+  const st = JSON.parse(await readFile(statePath, 'utf8'))
+  t('S5 状态落盘：cursors.new=4、recentNew 有界(≤60)且含最近批', st.cursors.new === 4 && Array.isArray(st.recentNew) && st.recentNew.length <= 60 && st.recentNew.includes(K(0)) && st.recentNew.includes(K(59)))
+  t('S6 新歌重推不动今日/歌手栏', JSON.stringify(r3.today) === JSON.stringify(s1.today) && JSON.stringify(r3.artist) === JSON.stringify(s1.artist) && r3.fromCache.today && r3.fromCache.artist && !r3.fromCache.new)
+  const daily = JSON.parse(await readFile(join(tmp, 'cache', 'reco', 'sections-daily.json'), 'utf8'))
+  t('S7 当日快照写入重推后的新歌批', JSON.stringify(daily.new.items) === JSON.stringify(r3.new))
+  // 跨天重算：同样避开昨日批（否则第二天打开看到的还是昨晚那一批）
+  clock += 24 * 3600 * 1000
+  const d1 = await reco.sections()
+  const k5 = keys(d1.new)
+  t('S8 跨天重算新歌栏与昨日批不重合、游标续推', d1.new.length === 20 && disjoint(k5, k4) && seenCursors.at(-1) === 4 && !d1.fromCache.new)
   await rm(tmp, { recursive: true, force: true })
 }
 

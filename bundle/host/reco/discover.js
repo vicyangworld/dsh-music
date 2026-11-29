@@ -385,31 +385,34 @@ export function createDiscover({ storage, logger } = {}) {
   }
 
   /** 按流派标签检索「近 N 天首发」的专辑/单曲/EP（八期①拓宽新歌来源，不限于高频歌手）。
-   * MB release-group search 支持 tag + firstreleasedate；结果按首发日期降序、剔除 Live/精选。 */
+   * MB release-group search 支持 tag + firstreleasedate；结果按首发日期降序、剔除 Live/精选。
+   * 缓存存完整过滤结果（最多 25 张），limit 只在返回时截取（新歌栏目重推按游标取不同窗口；
+   * limit<=0 取全部）。旧键 rgsearch-* 存的是截到 6 张的列表，换 v2 键让其自然失效。 */
   async function searchRecentReleaseGroups(tag, { sinceDays = NEW_RELEASE_DAYS, limit = 6 } = {}) {
     const cutoff = new Date(Date.now() - sinceDays * 24 * 3600 * 1000).toISOString().slice(0, 10)
-    const key = `rgsearch-${createHash('sha1').update(`${norm(tag)}|${cutoff}`).digest('hex').slice(0, 16)}.json`
+    const key = `rgsearch-v2-${createHash('sha1').update(`${norm(tag)}|${cutoff}`).digest('hex').slice(0, 16)}.json`
     const cached = await cacheRead(key, RECORDINGS_TTL_MS)
-    if (cached) return cached.groups ?? []
-    let groups = []
-    try {
-      const query = `tag:"${tag}" AND firstreleasedate:[${cutoff} TO *]`
-      const data = await mbJson(mbUrl('release-group', { query, limit: 25 }), { logger })
-      const skipSecondary = new Set(['Live', 'Compilation', 'Remix', 'Interview', 'Demo'])
-      const today = new Date().toISOString().slice(0, 10)
-      groups = (data?.['release-groups'] ?? [])
-        .filter((g) => g.id && g['first-release-date'] && g['first-release-date'] >= cutoff && g['first-release-date'] <= today
-          && ['Album', 'Single', 'EP'].includes(g['primary-type'])
-          && !(g['secondary-types'] ?? []).some((t) => skipSecondary.has(t)))
-        .sort((a, b) => String(b['first-release-date']).localeCompare(String(a['first-release-date'])))
-        .slice(0, limit)
-        .map((g) => ({ rgid: g.id, title: g.title, date: g['first-release-date'], type: g['primary-type'] }))
-      await cacheWrite(key, { groups })
-    } catch (err) {
-      warn?.(`dsh-music: 近期发行检索失败 ${tag}: ${err.message}`)
-      return [] // 失败不缓存
+    let groups = cached?.groups ?? null
+    if (!groups) {
+      groups = []
+      try {
+        const query = `tag:"${tag}" AND firstreleasedate:[${cutoff} TO *]`
+        const data = await mbJson(mbUrl('release-group', { query, limit: 25 }), { logger })
+        const skipSecondary = new Set(['Live', 'Compilation', 'Remix', 'Interview', 'Demo'])
+        const today = new Date().toISOString().slice(0, 10)
+        groups = (data?.['release-groups'] ?? [])
+          .filter((g) => g.id && g['first-release-date'] && g['first-release-date'] >= cutoff && g['first-release-date'] <= today
+            && ['Album', 'Single', 'EP'].includes(g['primary-type'])
+            && !(g['secondary-types'] ?? []).some((t) => skipSecondary.has(t)))
+          .sort((a, b) => String(b['first-release-date']).localeCompare(String(a['first-release-date'])))
+          .map((g) => ({ rgid: g.id, title: g.title, date: g['first-release-date'], type: g['primary-type'] }))
+        await cacheWrite(key, { groups })
+      } catch (err) {
+        warn?.(`dsh-music: 近期发行检索失败 ${tag}: ${err.message}`)
+        return [] // 失败不缓存
+      }
     }
-    return groups
+    return limit > 0 ? groups.slice(0, limit) : groups
   }
 
   /** 歌手栏目候选：高频歌手 → MB artist-rels 相似歌手 → 其作品（不含种子本人）。
@@ -496,6 +499,11 @@ export function createDiscover({ storage, logger } = {}) {
    * 只做发现不逐首核实歌曲；歌手对象自带 MusicBrainz 歌手页核实记录。 */
   const JUNK_ARTISTS = new Set(['various artists', '[unknown]', 'unknown artist', 'unknown', 'va'])
   const isJunkArtist = (name) => JUNK_ARTISTS.has(String(name ?? '').trim().toLowerCase())
+  const NOISE_TAG_RE = /\b(postage|stamps?|grammy|hall of fame|born in|died in|death|award|winner|fixme|seen live|my favorite)\b/i
+  const pickGenreTag = (tags) => (tags ?? []).find((t) => {
+    const s = String(t ?? '').trim()
+    return s.length > 0 && s.length <= 24 && !NOISE_TAG_RE.test(s)
+  })
   async function buildArtistList({ seedArtists, exclude, cursor = 0, limit = 20 }) {
     const out = []
     const seen = new Set(exclude ?? [])
@@ -514,7 +522,7 @@ export function createDiscover({ storage, logger } = {}) {
       out.push({
         id: rel.mbid,
         name: info.name,
-        genreHint: info.tags[0] ?? undefined,
+        genreHint: pickGenreTag(info.tags) ?? undefined,
         similar: info.related.map((r) => r.name).slice(0, 3),
         reason,
         verification: {
@@ -557,11 +565,21 @@ export function createDiscover({ storage, logger } = {}) {
    * 「曲库刚入库」当新歌（刚入库是用户已有的歌，不属于新歌发现）。
    * 来源顺序：高频歌手 → 相似歌手（artist-rels）→ 口味/画像流派代表歌手；
    * 每首仍必须经 verify.js 核实；去重曲库/近期播放/已推荐；跳过不喜欢过的曲目与歌手
-   * （只读 dislikes 标记，不把口味事件当播放画像）。 */
+   * （只读 dislikes 标记，不把口味事件当播放画像）。
+   * cursor（十一期①）：候选池是确定性的（MB 结果 7 天缓存），重推若不换窗口就会原样返回。
+   * 游标错开三处取样窗口：种子歌手轮换 + 发行张数加多、关系歌手起点错开、
+   * 流派专辑窗口错开；cursor=0 与原行为完全一致。 */
   async function buildNewCandidates({
     seedArtists = [], libraryKeys = new Set(), recentKeys = new Set(), extraKeys = new Set(),
-    tasteGenres = [], dislikedKeys = new Set(), dislikedArtists = new Set(), limit = 20,
+    tasteGenres = [], dislikedKeys = new Set(), dislikedArtists = new Set(), limit = 20, cursor = 0,
   }) {
+    const cur = Math.max(0, Number(cursor) || 0)
+    /** 头尾相接错开 step 位（空表安全）。 */
+    const rotate = (list, step) => {
+      if (!list.length) return []
+      const k = step % list.length
+      return [...list.slice(k), ...list.slice(0, k)]
+    }
     const seen = new Set([...recentKeys, ...(extraKeys ?? [])])
     const artistSeen = new Set()
     const baseKey = (artist, title) => normKey(artist, String(title).replace(/[（(].*?[)）]/g, ''))
@@ -597,34 +615,38 @@ export function createDiscover({ storage, logger } = {}) {
         })
       }
     }
-    // 1) 高频歌手（画像种子）：每位取最近 2 张发行
-    for (const name of seedArtists.slice(0, 3)) {
+    // 1) 高频歌手（画像种子）：每位取最近 2 张发行；游标推进后种子窗口轮换、发行张数加多（封顶 8）
+    for (const name of rotate(seedArtists.slice(0, 4), cur).slice(0, 3)) {
       if (enough()) break
       const a = await findArtist(name)
       if (!a || !takeArtist(a.mbid, a.name)) continue
-      await take(a.mbid, { maxReleases: 2 })
+      await take(a.mbid, { maxReleases: Math.min(2 + cur, 8) })
     }
-    // 2) 相似歌手（artist-rels）：最多 2 位种子 × 2 位关系歌手
+    // 2) 相似歌手（artist-rels）：cursor=0 取前 2 位种子 × 前 2 位关系歌手（原行为）；
+    //    之后全部种子参与、种子与关系歌手起点都随游标错开
     if (!enough()) {
-      for (const name of seedArtists.slice(0, 2)) {
+      const relSeeds = cur === 0 ? seedArtists.slice(0, 2) : rotate(seedArtists.slice(0, 4), cur)
+      for (const name of relSeeds) {
         if (enough()) break
         const a = await findArtist(name)
         if (!a) continue
-        const rels = await relatedArtists(a.mbid)
+        const rels = rotate(await relatedArtists(a.mbid), cur * 2)
         let n = 0
         for (const rel of rels) {
           if (n >= 2 || enough()) break
           if (!takeArtist(rel.mbid, rel.name)) continue
-          await take(rel.mbid, { maxReleases: 1 })
+          await take(rel.mbid, { maxReleases: 1 + Math.min(cur, 2) })
           n++
         }
       }
     }
-    // 3) 口味/画像流派：按 tag + 首发日期直查近期发行（不限高频歌手），每流派最多取 3 张
+    // 3) 口味/画像流派：按 tag + 首发日期直查近期发行（不限高频歌手），每流派最多取 3 张；
+    //    窗口按游标错开 3 张/批，列表用完回头（候选池耗尽由 index.js 分级放宽排除）
     if (!enough()) {
       for (const tag of tasteGenres.slice(0, 3)) {
         if (enough()) break
-        const groups = await searchRecentReleaseGroups(tag, { limit: 6 })
+        const all = await searchRecentReleaseGroups(tag, { limit: 0 })
+        const groups = rotate(all, cur * 3).slice(0, 3)
         let n = 0
         for (const g of groups) {
           if (n >= 3 || enough()) break
@@ -647,5 +669,5 @@ export function createDiscover({ storage, logger } = {}) {
     return out.slice(0, limit + 8)
   }
 
-  return { findArtist, artistInfo, searchArtistsByTag, buildArtistList, browseRecordings, relatedArtists, searchByTag, searchRecordings, buildSimilarCandidates, buildExploreCandidates, browseReleaseGroups, recentReleaseRecordings, buildArtistCandidates, buildNewCandidates }
+  return { findArtist, artistInfo, searchArtistsByTag, buildArtistList, browseRecordings, relatedArtists, searchByTag, searchRecordings, buildSimilarCandidates, buildExploreCandidates, browseReleaseGroups, recentReleaseRecordings, searchRecentReleaseGroups, buildArtistCandidates, buildNewCandidates }
 }
