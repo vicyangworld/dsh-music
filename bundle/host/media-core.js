@@ -1,21 +1,24 @@
 /** 媒体管线共享核心：下载产物原语 + Range 流式。
  * 被 download.js（入库下载）与 preview.js（试听缓存）共用，保证同一套管线语义：
- * ytsearch5 时长择优 → itag 140 优先（YT Music ~128k AAC 上限）→ ffmpeg 原流拷贝+封面+标签。
+ * ytsearch10 原版择优（见 scoreYtEntries）→ itag 140 优先（YT Music ~128k AAC 上限）→ ffmpeg 原流拷贝+封面+标签。
  * 锁不在此模块（由调用方持同一把管线锁，见 lock.js）；本模块自身绝不并发执行两个下载。 */
 import { mkdir, readdir, stat, writeFile, readFile } from 'node:fs/promises'
 import { createReadStream, stat as statCb } from 'node:fs'
 import { join } from 'node:path'
 import { createHash } from 'node:crypto'
 import { createToolRunner } from './binaries.js'
+import { normText, cleanTitle, artistsOf, versionMarkers } from './match-text.js'
 
 const VERIFICATION_MAX_AGE_MS = 30 * 24 * 3600 * 1000
-// D1 修复（QA 三期批3）：核实来源白名单 + musicbrainz.org 域名 + 留档交叉比对。
-// 当前唯一可信联网来源是 MusicBrainz（reco/verify.js、search.js、候选核实管线都写它；
-// spotify-sync 收藏曲不经下载管线，不需要 source）。留档两处：
-//   cache/verifications/<norm-key>.json（verify.js 写，单对象 {verification}）
+// D1 修复（QA 三期批3）：核实来源白名单 + 来源官网 https 域名 + 留档交叉比对。
+// 可信联网来源（0.8.8 起两个）：MusicBrainz（reco/verify.js、search.js、候选核实管线）与
+// 网易云（reco 新歌栏的华语来源，歌曲页即凭证）。spotify-sync 收藏曲不经下载管线，不需要 source。留档两处：
+//   cache/verifications/<norm-key>.json（verify.js 写；0.8.8 起同一首歌可有 MB + 平台两条记录 → 数组 [{verification}]）
 //   verifications/<raw-key>.json（archiveVerification 写，数组 [{verification}]）
-const TRUSTED_SOURCE = 'musicbrainz'
-const TRUSTED_HOSTS = new Set(['musicbrainz.org', 'www.musicbrainz.org'])
+const TRUSTED_HOSTS = Object.freeze({
+  musicbrainz: Object.freeze(['musicbrainz.org', 'www.musicbrainz.org']),
+  netease: Object.freeze(['music.163.com']),
+})
 
 /** MB 缓存 key 规范（与 reco/verify.js norm 一致：小写+去常见标点空白）。 */
 function mbNorm(s) {
@@ -47,21 +50,69 @@ export async function archiveVerificationFile(dataDir, item) {
   await writeFile(file, JSON.stringify(records.slice(-20), null, 1), 'utf8')
 }
 
+/* YouTube 候选打分（纯函数，便于测试）。yt-dlp --flat-playlist 的条目：{ id, title, duration, channel, uploader, track, view_count }。
+ * 规则：
+ *  - 排除：标题含 cover / karaoke / remix / lyrics / instrumental / parody / mashup / reaction / sped up / slowed / nightcore / 翻唱 / 伴奏 / 歌词 …
+ *    （目标标题自己带这个词时不排除——歌名本来就叫 "Live Forever" 之类）；目标不带 live 时也排除 live / 现场 / 演唱会；
+ *  - 加分：标题含歌名（归一比较）+10；频道是歌手本人或歌手的官方 "- Topic" 频道 +6/+4；带 track 元数据（官方音乐上传）+2；播放量 ≥10 万 +1；
+ *  - 时长：以平台给的时长为准（±2s +8，±5s +5，±10s +2，>20s −8）；全被排除时退回按时长最接近（旧行为）。
+ * 返回 { best, ranked: [{ entry, score, reasons }] } 或 null（没有条目）。 */
+const YT_BAD = /\b(covers?|covered|covering|karaoke|remix|re-?mixed|lyrics?|lyric video|instrumental|inst\b|parody|mashup|reaction|reacts?|sped up|slowed|slow ed|nightcore|8d audio|8d|tribute|in the style of|evolution of music|best of|top tracks|full album|playlist|megamix|medley|chipmunk)\b|翻唱|伴奏|纯音乐|歌词|卡拉ok|ktv|中文字幕/i
+const YT_LIVE = /\blive\b|现场|演唱会|\(live\)|- live/i
+const YT_TOPIC = /\s[-–—]\s*topic\s*$/i
+export function scoreYtEntries(entries, { title, artist, targetS } = {}) {
+  const list = (Array.isArray(entries) ? entries : []).filter((e) => e && e.id)
+  if (list.length === 0) return null
+  const wantT = normText(title || '')
+  const wantA = artistsOf(artist || '')
+  const wantMarks = versionMarkers(title || '')
+  const wantHas = (m) => wantMarks.strong.includes(m) || wantMarks.weak.includes(m)
+  const wantLive = wantHas('live') || wantHas('concert') || wantHas('tour')
+  const score = (e) => {
+    const name = String(e.title || '')
+    const channel = String(e.channel || e.uploader || '')
+    const reasons = []
+    let s = 0
+    const bad = YT_BAD.exec(name)
+    if (bad) { reasons.push('bad:' + bad[0].toLowerCase()); return { entry: e, score: -100, reasons } }
+    if (!wantLive && YT_LIVE.test(name)) { reasons.push('bad:live'); return { entry: e, score: -100, reasons } }
+    const nt = normText(name)
+    if (wantT && nt.includes(wantT)) s += 10
+    else if (wantT && (nt.includes(normText(cleanTitle(title || ''))) )) s += 6
+    const nc = normText(channel)
+    if (wantA.some((a) => a && nc.includes(a))) { s += 6; reasons.push('artist-channel') }
+    if (YT_TOPIC.test(channel.trim())) { s += 4; reasons.push('topic-channel') }
+    if (e.track) { s += 2; reasons.push('track-meta') }
+    if (Number(e.view_count) >= 100000) s += 1
+    if (Number.isFinite(targetS) && targetS > 0) {
+      const d = Math.abs(Number(e.duration || 0) - targetS)
+      if (d <= 2) s += 8
+      else if (d <= 5) s += 5
+      else if (d <= 10) s += 2
+      else if (d > 20) { s -= 8; reasons.push('duration-off') }
+    }
+    return { entry: e, score: s, reasons }
+  }
+  let ranked = list.map(score)
+  if (ranked.every((r) => r.score <= -100)) {
+    /* 全被排除：退回旧的「按时长最接近」行为，别让用户拿不到音源 */
+    ranked = list.map((e) => ({ entry: e, score: -50 - (Number.isFinite(targetS) ? Math.abs(Number(e.duration || 0) - targetS) : 0), reasons: ['fallback-duration'] }))
+  }
+  ranked.sort((a, b) => b.score - a.score || Number(b.entry.view_count || 0) - Number(a.entry.view_count || 0))
+  return { best: ranked[0].entry, ranked }
+}
+
 export function createMediaCore({ storage, config = {}, logger } = {}) {
   const warn = (msg) => logger?.warn?.(msg)
   // D1 分发修复：二进制全部经 PATH 探测（config 可覆盖），缺失给中文引导，不硬编码本机路径
   const tools = createToolRunner({ config, logger })
   const run = (name, args, opts) => tools.run(name, args, opts)
 
-  /** 泛化 pick_candidate：ytsearch5，按时长接近度排序择优；时长未知取相关性首位。 */
-  async function pickCandidate(query, targetS) {
-    const stdout = await run('yt-dlp', ['-J', '--flat-playlist', '--no-warnings', `ytsearch5:${query}`], { timeout: 90000 })
+  /** 泛化 pick_candidate：ytsearch10，用 scoreYtEntries 打分择优（时长接近 + 歌名/频道对得上 + 排除翻唱/歌词/卡拉OK/加速版）。 */
+  async function pickCandidate(query, targetS, meta = {}) {
+    const stdout = await run('yt-dlp', ['-J', '--flat-playlist', '--no-warnings', `ytsearch10:${query}`], { timeout: 90000 })
     const entries = (JSON.parse(stdout).entries ?? []).filter((e) => e && e.id)
-    if (entries.length === 0) return null
-    if (Number.isFinite(targetS) && targetS > 0) {
-      entries.sort((a, b) => Math.abs(Number(a.duration || 0) - targetS) - Math.abs(Number(b.duration || 0) - targetS))
-    }
-    return entries[0]
+    return scoreYtEntries(entries, { ...meta, targetS })?.best ?? null
   }
 
   async function probeDuration(path) {
@@ -98,7 +149,9 @@ export function createMediaCore({ storage, config = {}, logger } = {}) {
     const v = item.verification
     let want
     try {
-      want = new URL(String(v?.url ?? '')).pathname.replace(/\/+$/, '')
+      const u = new URL(String(v?.url ?? ''))
+      // 比对 pathname（容忍尾斜杠）；带查询串的（网易云 /song?id=x）连查询串一起比，避免同站不同曲互认
+      want = u.pathname.replace(/\/+$/, '') + (u.search || '')
     } catch {
       return false
     }
@@ -119,7 +172,8 @@ export function createMediaCore({ storage, config = {}, logger } = {}) {
         const u = rec?.verification?.url
         if (!u) continue
         try {
-          if (new URL(u).pathname.replace(/\/+$/, '') === want) return true
+          const ru = new URL(u)
+          if (ru.pathname.replace(/\/+$/, '') + (ru.search || '') === want) return true
         } catch { /* 坏记录跳过 */ }
       }
     }
@@ -131,8 +185,10 @@ export function createMediaCore({ storage, config = {}, logger } = {}) {
   async function checkVerification(item) {
     const v = item.verification
     if (!v || typeof v !== 'object') return '缺少联网核实记录 verification，禁止下载未经核实的歌曲'
-    if (typeof v.source !== 'string' || v.source.trim().toLowerCase() !== TRUSTED_SOURCE) {
-      return '核实来源 source 不受信任（当前仅支持 MusicBrainz），禁止下载'
+    const source = typeof v.source === 'string' ? v.source.trim().toLowerCase() : ''
+    const hosts = TRUSTED_HOSTS[source]
+    if (!hosts) {
+      return `核实来源 source 不受信任（当前支持 MusicBrainz、网易云音乐），禁止下载`
     }
     let url
     try {
@@ -140,8 +196,8 @@ export function createMediaCore({ storage, config = {}, logger } = {}) {
     } catch {
       return '核实记录缺少有效来源链接 url'
     }
-    if (url.protocol !== 'https:' || !TRUSTED_HOSTS.has(url.hostname)) {
-      return '核实链接域名必须为 musicbrainz.org（https），禁止下载'
+    if (url.protocol !== 'https:' || !hosts.includes(url.hostname)) {
+      return `核实链接域名必须为该来源官网（${hosts.join(' / ')}，https），禁止下载`
     }
     const ts = typeof v.verifiedAt === 'number' ? v.verifiedAt : Date.parse(v.verifiedAt)
     if (!Number.isFinite(ts)) return '核实记录缺少有效时间 verifiedAt'
@@ -170,7 +226,7 @@ export function createMediaCore({ storage, config = {}, logger } = {}) {
         if (st.size > 10000) return { status: 'skip', note: '文件已存在', file: join(outDir, stem + ext) }
       } catch { /* 不存在 */ }
     }
-    const cand = await pickCandidate(q, targetS)
+    const cand = await pickCandidate(q, targetS, { artist: item.artist, title: item.title })
     if (!cand) return { status: 'fail', note: '搜索无结果' }
     const base = join(workdir, cand.id)
     let got = null

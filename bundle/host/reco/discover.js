@@ -47,6 +47,19 @@ export function biasKeys(keys, prefer) {
 
 /** 新歌窗口：近 180 天新发行才算「新歌」（八期①纠偏；Chief 允许自定，取半年）。 */
 export const NEW_RELEASE_DAYS = 180
+/** 0.8.8 新歌栏加满：全部来源跑完仍不足时的放宽窗口（只补 180–365 天的发行，近半年的已取过）。 */
+export const NEW_RELEASE_FALLBACK_DAYS = 365
+/** 0.8.8 新歌栏加满：新歌候选发现的时间预算（MB 匿名限速 ≥1.05s/请求，约 55 次请求；缓存 7 天，下批续取）。 */
+export const NEW_SOURCE_BUDGET_MS = 60_000
+/** 流派标签整形（0.8.8 新歌栏加满）：MB 歌手标签里混有非音乐标签（actor/seen live…），直接丢；
+ * 过于宽泛的标签（rock/pop…）在 MB 近期发行里几乎等于随机，排到后面，让具体标签（contemporary christian /
+ * cantonese / pop rock…）先用预算。入参顺序即优先级，输出保持该相对顺序。 */
+const JUNK_TAGS = new Set(['actor', 'actress', 'seen live', 'favorites', 'favourites', 'favorite', 'favourite', 'band', 'singer'])
+const GENERIC_TAGS = new Set(['rock', 'pop', 'hip hop', 'electronic', 'edm', 'folk', 'country', 'jazz', 'metal', 'dance', 'punk', 'indie', 'alternative', 'soul', 'blues', 'reggae', 'latin', 'rnb', 'rap', 'classical', 'soundtrack'])
+export function orderTags(tags) {
+  const list = [...new Set((tags ?? []).map((t) => String(t ?? '').trim().toLowerCase()).filter((t) => t && !JUNK_TAGS.has(t)))]
+  return [...list.filter((t) => !GENERIC_TAGS.has(t)), ...list.filter((t) => GENERIC_TAGS.has(t))]
+}
 
 /** 新歌理由：发行年必须来自真实发行日期（不是入库时间）。 */
 export function newReleaseReason(artist, releaseDate, album, releaseType = 'Album') {
@@ -314,7 +327,13 @@ export function createDiscover({ storage, logger } = {}) {
     return { candidates: out, cursors: nextCursors }
   }
 
-  /** browse release-groups by artist：按首发日期降序。缓存 7 天。 */
+  /** 不算「新发行」的次级类型：现场/精选/混音/访谈/小样（新歌栏与流派检索共用一套口径）。 */
+  const SKIP_SECONDARY = new Set(['Live', 'Compilation', 'Remix', 'Interview', 'Demo'])
+  const isFreshReleaseGroup = (g) => ['Album', 'Single', 'EP'].includes(g.type)
+    && !(g.secondary ?? []).some((t) => SKIP_SECONDARY.has(t))
+
+  /** browse release-groups by artist：按首发日期降序。缓存 7 天。
+   * 0.8.8 新歌栏加满：同时记下次级类型（secondary），旧缓存无此字段 → 视为无。 */
   async function browseReleaseGroups(mbid) {
     const key = `release-groups-${mbid}.json`
     const cached = await cacheRead(key, RECORDINGS_TTL_MS)
@@ -324,7 +343,10 @@ export function createDiscover({ storage, logger } = {}) {
       const data = await mbJson(mbUrl('release-group', { artist: mbid, limit: 100 }), { logger })
       groups = (data?.['release-groups'] ?? [])
         .filter((g) => g['first-release-date'] && g.id)
-        .map((g) => ({ rgid: g.id, title: g.title, date: g['first-release-date'], type: g['primary-type'] }))
+        .map((g) => ({
+          rgid: g.id, title: g.title, date: g['first-release-date'], type: g['primary-type'],
+          secondary: (g['secondary-types'] ?? []).map(String),
+        }))
         .sort((a, b) => b.date.localeCompare(a.date))
     } catch (err) {
       warn?.(`dsh-music: browse release-groups 失败 ${mbid}: ${err.message}`)
@@ -336,7 +358,9 @@ export function createDiscover({ storage, logger } = {}) {
 
   /** 近期发行曲目（已实测路径：release-group → release → recording，recording 不支持直接按 rg browse）。
    * sinceDays 内的 Album/Single/EP，取最近 maxReleases 张、每张 perRelease 首。 */
-  /** release-group → releases → recordings（各层缓存 7 天；recording 不支持直接按 rg browse）。 */
+  /** release-group → releases → recordings（各层缓存 7 天；recording 不支持直接按 rg browse）。
+   * 0.8.8 新歌栏加满：录音缓存换 v2 键以带上 recording MBID（recordingMbid）——候选来自 MB 自家浏览，
+   * 核实时可按构造直接落记录，不必再逐首文本检索（见 verify.js verifyRecording）。 */
   async function recordingsFromReleaseGroup(g, perRelease = 3) {
     const relKey = `releases-${g.rgid}.json`
     let releases = (await cacheRead(relKey, RECORDINGS_TTL_MS))?.releases
@@ -351,7 +375,7 @@ export function createDiscover({ storage, logger } = {}) {
       }
     }
     if (!releases?.[0]) return []
-    const recKey = `recordings-release-${releases[0].rid}.json`
+    const recKey = `recordings-release-v2-${releases[0].rid}.json`
     let recs = (await cacheRead(recKey, RECORDINGS_TTL_MS))?.recordings
     if (!recs) {
       try {
@@ -362,6 +386,7 @@ export function createDiscover({ storage, logger } = {}) {
             artist: r['artist-credit'][0].name,
             title: r.title,
             durationMs: Number.isFinite(r.length) ? r.length : undefined,
+            recordingMbid: r.id,
           }))
         await cacheWrite(recKey, { recordings: recs })
       } catch (err) {
@@ -369,15 +394,17 @@ export function createDiscover({ storage, logger } = {}) {
         return []
       }
     }
-    return (recs ?? []).slice(0, perRelease).map((r) => ({ ...r, album: g.title, releaseDate: g.date, releaseType: g.type }))
+    return (recs ?? []).slice(0, perRelease).map((r) => ({
+      ...r, album: g.title, releaseDate: g.date, releaseType: g.type, releaseGroupIds: g.rgid ? [g.rgid] : undefined,
+    }))
   }
 
   /** 近期发行曲目（已实测路径：release-group → release → recording，recording 不支持直接按 rg browse）。
-   * sinceDays 内的 Album/Single/EP，取最近 maxReleases 张、每张 perRelease 首。 */
+   * sinceDays 内的 Album/Single/EP（剔现场/精选），取最近 maxReleases 张、每张 perRelease 首。 */
   async function recentReleaseRecordings(mbid, { sinceDays = 730, maxReleases = 2, perRelease = 3 } = {}) {
     const cutoff = new Date(Date.now() - sinceDays * 24 * 3600 * 1000).toISOString().slice(0, 10)
     const groups = (await browseReleaseGroups(mbid))
-      .filter((g) => g.date >= cutoff && ['Album', 'Single', 'EP'].includes(g.type))
+      .filter((g) => g.date >= cutoff && isFreshReleaseGroup(g))
       .slice(0, maxReleases)
     const out = []
     for (const g of groups) out.push(...await recordingsFromReleaseGroup(g, perRelease))
@@ -398,12 +425,11 @@ export function createDiscover({ storage, logger } = {}) {
       try {
         const query = `tag:"${tag}" AND firstreleasedate:[${cutoff} TO *]`
         const data = await mbJson(mbUrl('release-group', { query, limit: 25 }), { logger })
-        const skipSecondary = new Set(['Live', 'Compilation', 'Remix', 'Interview', 'Demo'])
         const today = new Date().toISOString().slice(0, 10)
         groups = (data?.['release-groups'] ?? [])
           .filter((g) => g.id && g['first-release-date'] && g['first-release-date'] >= cutoff && g['first-release-date'] <= today
             && ['Album', 'Single', 'EP'].includes(g['primary-type'])
-            && !(g['secondary-types'] ?? []).some((t) => skipSecondary.has(t)))
+            && !(g['secondary-types'] ?? []).some((t) => SKIP_SECONDARY.has(t)))
           .sort((a, b) => String(b['first-release-date']).localeCompare(String(a['first-release-date'])))
           .map((g) => ({ rgid: g.id, title: g.title, date: g['first-release-date'], type: g['primary-type'] }))
         await cacheWrite(key, { groups })
@@ -563,17 +589,31 @@ export function createDiscover({ storage, logger } = {}) {
    * 全部候选仍须过 verify.js 核实；本地曲核实失败则不输出（守「先核实再输出」红线）。 */
   /** 新歌候选（八期①）：新歌 = 真正的新发行（近 NEW_RELEASE_DAYS 天），不再把
    * 「曲库刚入库」当新歌（刚入库是用户已有的歌，不属于新歌发现）。
-   * 来源顺序：高频歌手 → 相似歌手（artist-rels）→ 口味/画像流派代表歌手；
    * 每首仍必须经 verify.js 核实；去重曲库/近期播放/已推荐；跳过不喜欢过的曲目与歌手
    * （只读 dislikes 标记，不把口味事件当播放画像）。
    * cursor（十一期①）：候选池是确定性的（MB 结果 7 天缓存），重推若不换窗口就会原样返回。
-   * 游标错开三处取样窗口：种子歌手轮换 + 发行张数加多、关系歌手起点错开、
-   * 流派专辑窗口错开；cursor=0 与原行为完全一致。 */
+   * 游标错开各处取样窗口：种子歌手轮换 + 发行张数加多、流派标签顺序与专辑窗口错开、
+   * 关系歌手起点错开。
+   * 0.8.8（新歌栏加满，实测诊断：4 位种子歌手里 3 位近半年无发行、artist-rels 全是乐队成员
+   * 也无发行、流派只查 1 个标签取 3 张单曲 → 候选仅 4–5 首）：
+   *  - 流派成为主来源：tasteGenres（口味 ∪ 种子标签 ∪ 曲库高频歌手标签，由 index.js 汇总，最多 8 个）
+   *    每个标签取最多 perTag 张（游标错开 step 张/批），跨标签按 release-group 去重；
+   *  - 新增曲库高频歌手 extraSeedArtists 作补充种子（每位最近 2 张）；0.8.8 华语补位改为先筛「近一年有新发行」：
+ *    每位 1 次发行组查询（缓存 7 天）看有没有 Album/Single/EP 新发行，有则按最新发行日排序取前 3 位，
+ *    近一年没发行的直接跳过（老歌手居多，取了也是空）；
+   *  - artist-rels 降到最后；全部来源跑完仍不足 limit 时流派窗口放宽到 365 天（缓存键含截止日）；
+   *  - 候选携带 recordingMbid/releaseGroupIds（MB 自家 release-group→recording 浏览所得），
+   *    verifyToItems 据此按构造落核实记录，省掉逐首文本检索；
+   *  - budgetMs 预算：MB 全局限速 ≥1.05s/请求，超预算即返回已收集候选（缓存 7 天，下批续取）。
+   * cursor=0 时种子/关系歌手行为与原版一致。 */
   async function buildNewCandidates({
-    seedArtists = [], libraryKeys = new Set(), recentKeys = new Set(), extraKeys = new Set(),
+    seedArtists = [], extraSeedArtists = [], libraryKeys = new Set(), recentKeys = new Set(), extraKeys = new Set(),
     tasteGenres = [], dislikedKeys = new Set(), dislikedArtists = new Set(), limit = 20, cursor = 0,
+    budgetMs = NEW_SOURCE_BUDGET_MS, stats = null, maxLibraryArtists = 16,
   }) {
     const cur = Math.max(0, Number(cursor) || 0)
+    const started = Date.now()
+    const overBudget = () => budgetMs <= 0 || Date.now() - started > budgetMs
     /** 头尾相接错开 step 位（空表安全）。 */
     const rotate = (list, step) => {
       if (!list.length) return []
@@ -586,15 +626,19 @@ export function createDiscover({ storage, logger } = {}) {
     const dislikedArtist = (name) => dislikedArtists.has(String(name ?? '').trim().toLowerCase())
     const out = []
     const albumCount = new Map() // 同一专辑最多进 2 首，防一张专辑刷屏
-    const push = (c) => {
+    // 诊断计数（可选）：原始曲目数、各来源入选数、各过滤原因丢弃数
+    const note = (bucket, key) => { if (!stats) return; const b = (stats[bucket] ??= {}); b[key] = (b[key] ?? 0) + 1 }
+    const push = (c, source = 'seed') => {
+      note('raw', source)
       const key = baseKey(c.artist, c.title)
-      if (!key || seen.has(key) || libraryKeys.has(key)) return
-      if (dislikedKeys.has(normKey(c.artist, c.title)) || dislikedArtist(c.artist)) return
+      if (!key || seen.has(key) || libraryKeys.has(key)) return note('dropped', 'seenOrLibrary')
+      if (dislikedKeys.has(normKey(c.artist, c.title)) || dislikedArtist(c.artist)) return note('dropped', 'disliked')
       const ak = c.album ? baseKey(c.artist, c.album) : null
-      if (ak && (albumCount.get(ak) ?? 0) >= 2) return
+      if (ak && (albumCount.get(ak) ?? 0) >= 2) return note('dropped', 'albumCap')
       seen.add(key)
       if (ak) albumCount.set(ak, (albumCount.get(ak) ?? 0) + 1)
-      out.push(c)
+      out.push({ ...c, source }) // 候选带上来源（seed/library/genre/related/library365/genre365），合并新歌栏时曲库歌手的优先保留
+      note('admitted', source)
     }
     const takeArtist = (mbid, name) => {
       if (!mbid || artistSeen.has(mbid) || dislikedArtist(name)) return false
@@ -602,72 +646,135 @@ export function createDiscover({ storage, logger } = {}) {
       return true
     }
     const enough = () => out.length >= limit + 4
-    const take = async (mbid, { maxReleases = 1, perRelease = 6 } = {}) => {
-      const recs = await recentReleaseRecordings(mbid, { sinceDays: NEW_RELEASE_DAYS, maxReleases, perRelease })
+    const candidate = (r) => ({
+      category: 'new', artist: r.artist, title: r.title, album: r.album,
+      durationMs: r.durationMs, releaseDate: r.releaseDate,
+      recordingMbid: r.recordingMbid, releaseGroupIds: r.releaseGroupIds,
+      reason: newReleaseReason(r.artist, r.releaseDate, r.album, r.releaseType),
+    })
+    const take = async (mbid, { maxReleases = 1, perRelease = 6, sinceDays = NEW_RELEASE_DAYS, source = 'seed' } = {}) => {
+      const recs = await recentReleaseRecordings(mbid, { sinceDays, maxReleases, perRelease })
       const today = new Date().toISOString().slice(0, 10)
-      const cutoff = new Date(Date.now() - NEW_RELEASE_DAYS * 24 * 3600 * 1000).toISOString().slice(0, 10)
+      const cutoff = new Date(Date.now() - sinceDays * 24 * 3600 * 1000).toISOString().slice(0, 10)
       for (const r of recs) {
         if (!r?.releaseDate || r.releaseDate < cutoff || r.releaseDate > today) continue
-        push({
-          category: 'new', artist: r.artist, title: r.title, album: r.album,
-          durationMs: r.durationMs, releaseDate: r.releaseDate,
-          reason: newReleaseReason(r.artist, r.releaseDate, r.album, r.releaseType),
-        })
+        push(candidate(r), source)
       }
     }
-    // 1) 高频歌手（画像种子）：每位取最近 2 张发行；游标推进后种子窗口轮换、发行张数加多（封顶 8）
-    for (const name of rotate(seedArtists.slice(0, 4), cur).slice(0, 3)) {
-      if (enough()) break
-      const a = await findArtist(name)
-      if (!a || !takeArtist(a.mbid, a.name)) continue
-      await take(a.mbid, { maxReleases: Math.min(2 + cur, 8) })
-    }
-    // 2) 相似歌手（artist-rels）：cursor=0 取前 2 位种子 × 前 2 位关系歌手（原行为）；
-    //    之后全部种子参与、种子与关系歌手起点都随游标错开
-    if (!enough()) {
-      const relSeeds = cur === 0 ? seedArtists.slice(0, 2) : rotate(seedArtists.slice(0, 4), cur)
-      for (const name of relSeeds) {
-        if (enough()) break
-        const a = await findArtist(name)
-        if (!a) continue
-        const rels = rotate(await relatedArtists(a.mbid), cur * 2)
+    const tags = orderTags(tasteGenres).slice(0, 8)
+    if (stats) stats.tags = tags
+    const groupSeen = new Set()
+    /** 流派来源：标签顺序随游标轮换；每标签取 perTag 张（窗口错开 step 张/批）；跨标签去重 release-group。 */
+    const takeGenres = async ({ sinceDays = NEW_RELEASE_DAYS, perTag = 6, step = 4, source = 'genre' } = {}) => {
+      for (const tag of rotate(tags, cur)) {
+        if (enough() || overBudget()) break
+        const all = await searchRecentReleaseGroups(tag, { sinceDays, limit: 0 })
+        if (stats) (stats.tagPool ??= {})[`${tag}@${sinceDays}d`] = all.length
         let n = 0
-        for (const rel of rels) {
-          if (n >= 2 || enough()) break
-          if (!takeArtist(rel.mbid, rel.name)) continue
-          await take(rel.mbid, { maxReleases: 1 + Math.min(cur, 2) })
-          n++
-        }
-      }
-    }
-    // 3) 口味/画像流派：按 tag + 首发日期直查近期发行（不限高频歌手），每流派最多取 3 张；
-    //    窗口按游标错开 3 张/批，列表用完回头（候选池耗尽由 index.js 分级放宽排除）
-    if (!enough()) {
-      for (const tag of tasteGenres.slice(0, 3)) {
-        if (enough()) break
-        const all = await searchRecentReleaseGroups(tag, { limit: 0 })
-        const groups = rotate(all, cur * 3).slice(0, 3)
-        let n = 0
-        for (const g of groups) {
-          if (n >= 3 || enough()) break
+        for (const g of rotate(all, cur * step).slice(0, perTag)) {
+          if (n >= perTag || enough() || overBudget()) break
           const today = new Date().toISOString().slice(0, 10)
-          if (!g.date || g.date > today) continue
-          const recs = await recordingsFromReleaseGroup(g, 6)
-          for (const r of recs) {
-            push({
-              category: 'new', artist: r.artist, title: r.title, album: r.album ?? g.title,
-              durationMs: r.durationMs, releaseDate: r.releaseDate ?? g.date,
-              reason: newReleaseReason(r.artist, r.releaseDate ?? g.date, r.album ?? g.title, r.releaseType ?? g.type),
-            })
+          if (!g.date || g.date > today || groupSeen.has(g.rgid)) continue
+          groupSeen.add(g.rgid)
+          for (const r of await recordingsFromReleaseGroup(g, 6)) {
+            push(candidate({ ...r, album: r.album ?? g.title, releaseDate: r.releaseDate ?? g.date, releaseType: r.releaseType ?? g.type }), source)
           }
           n++
         }
       }
     }
+    // 1) 高频歌手（画像种子）：每位取最近 2 张发行；游标推进后种子窗口轮换、发行张数加多（封顶 8）
+    for (const name of rotate(seedArtists.slice(0, 4), cur).slice(0, 3)) {
+      if (enough() || overBudget()) break
+      const a = await findArtist(name)
+      if (!a || !takeArtist(a.mbid, a.name)) continue
+      await take(a.mbid, { maxReleases: Math.min(2 + cur, 8) })
+    }
+    // 2) 曲库歌手（种子之外的补充，0.8.8）：先筛「近一年有新发行」的，并提到流派之前——自己曲库里的歌手
+    //    比流派标签检索更贴近口味）：每位 1 次发行组查询（缓存 7 天）看近一年
+    //    有没有 Album/Single/EP 新发行；有则按最新发行日排序、前 3 位各取最近 2 张每张 4 首；近一年没发行的直接跳过
+    //    （实测曲库里的老歌手常常多年没有新发行——按权重硬取前 4 位会把名额浪费在空结果上）。
+    const freshLibrary = []
+    if (!enough() && extraSeedArtists.length) {
+      const todayStr = new Date().toISOString().slice(0, 10)
+      const yearAgo = new Date(Date.now() - NEW_RELEASE_FALLBACK_DAYS * 24 * 3600 * 1000).toISOString().slice(0, 10)
+      // 新发行判定按歌手落缓存 library-fresh.json（7 天）：查过的歌手不再打 MB，每批只新查 maxLibraryArtists 位
+      // （每位 2 次请求），几批之后整个曲库都查完；有新发行的歌手每批都在（不随游标窗口漏掉）。
+      // 传入顺序由 index.js 决定（口味含中文/粤语或曲库中文占比高时中文歌手排前）。
+      const freshFile = await cacheRead('library-fresh.json', Infinity)
+      const freshMap = freshFile?.entries && typeof freshFile.entries === 'object' ? freshFile.entries : {}
+      const freshKnown = (name) => {
+        const e = freshMap[name]
+        return e && Number.isFinite(e.checkedAt) && Date.now() - e.checkedAt < RECORDINGS_TTL_MS ? e : null
+      }
+      let checks = 0
+      let dirty = false
+      for (const name of extraSeedArtists) {
+        if (overBudget()) break
+        let e = freshKnown(name)
+        if (!e) {
+          if (checks >= maxLibraryArtists) continue // 本批名额用完，下一批接着查
+          checks++
+          const a = await findArtist(name)
+          if (!a) { freshMap[name] = { latest: null, checkedAt: Date.now() }; dirty = true; continue } // MB 查无此人：也算查过
+          if (!takeArtist(a.mbid, a.name)) continue
+          const groups = await browseReleaseGroups(a.mbid)
+          if (groups.length === 0) continue // 查询失败（不缓存），下次重试
+          const latest = groups.filter((g) => isFreshReleaseGroup(g) && g.date && g.date <= todayStr && g.date >= yearAgo).map((g) => g.date).sort().pop() ?? null
+          freshMap[name] = { latest, mbid: a.mbid, checkedAt: Date.now() }
+          dirty = true
+          e = freshMap[name]
+          if (latest) takeArtist(a.mbid, a.name)
+        }
+        if (e.latest) {
+          const a = await findArtist(name)
+          if (a) freshLibrary.push({ a, latest: e.latest })
+        }
+      }
+      if (dirty) await cacheWrite('library-fresh.json', { entries: freshMap })
+      freshLibrary.sort((x, y) => y.latest.localeCompare(x.latest))
+      if (stats) stats.freshLibrary = freshLibrary.map((x) => `${x.a.name}@${x.latest}`)
+      if (stats) stats.freshChecks = checks
+      for (const { a } of freshLibrary.slice(0, 4)) {
+        if (enough() || overBudget()) break
+        await take(a.mbid, { maxReleases: 2, perRelease: 4, source: 'library' })
+      }
+    }
+    // 2b) 口味/画像流派（主来源）：按 tag + 首发日期直查近期发行（不限高频歌手）
+    if (!enough()) await takeGenres()
+    // 4) 相似歌手（artist-rels，多为乐队成员、发行稀少，故降到最后）：cursor=0 取前 2 位种子 × 前 2 位关系歌手；
+    //    之后全部种子参与、种子与关系歌手起点都随游标错开
+    if (!enough()) {
+      const relSeeds = cur === 0 ? seedArtists.slice(0, 2) : rotate(seedArtists.slice(0, 4), cur)
+      for (const name of relSeeds) {
+        if (enough() || overBudget()) break
+        const a = await findArtist(name)
+        if (!a) continue
+        const rels = rotate(await relatedArtists(a.mbid), cur * 2)
+        let n = 0
+        for (const rel of rels) {
+          if (n >= 2 || enough() || overBudget()) break
+          if (!takeArtist(rel.mbid, rel.name)) continue
+          await take(rel.mbid, { maxReleases: 1 + Math.min(cur, 2), source: 'related' })
+          n++
+        }
+      }
+    }
+    // 5) 仍不足 limit：曲库歌手与流派窗口都放宽到 365 天（半年内的已取过，这里只会补 180–365 天的发行）
+    if (out.length < limit && !overBudget()) {
+      const halfYearAgo = new Date(Date.now() - NEW_RELEASE_DAYS * 24 * 3600 * 1000).toISOString().slice(0, 10)
+      for (const { a, latest } of freshLibrary) {
+        if (enough() || overBudget()) break
+        if (latest >= halfYearAgo) continue // 半年内已有发行，上面按 180 天窗口取过了
+        await take(a.mbid, { sinceDays: NEW_RELEASE_FALLBACK_DAYS, maxReleases: 2, perRelease: 4, source: 'library365' })
+      }
+      await takeGenres({ sinceDays: NEW_RELEASE_FALLBACK_DAYS, perTag: 4, step: 2, source: 'genre365' })
+    }
+    if (stats) { stats.elapsedMs = Date.now() - started; stats.overBudget = overBudget(); stats.enough = enough() }
     // 真实发行日期降序（最新在前）
     out.sort((a, b) => String(b.releaseDate ?? '').localeCompare(String(a.releaseDate ?? '')))
     return out.slice(0, limit + 8)
   }
 
-  return { findArtist, artistInfo, searchArtistsByTag, buildArtistList, browseRecordings, relatedArtists, searchByTag, searchRecordings, buildSimilarCandidates, buildExploreCandidates, browseReleaseGroups, recentReleaseRecordings, searchRecentReleaseGroups, buildArtistCandidates, buildNewCandidates }
+  return { findArtist, artistInfo, searchArtistsByTag, buildArtistList, browseRecordings, relatedArtists, searchByTag, searchRecordings, buildSimilarCandidates, buildExploreCandidates, browseReleaseGroups, recordingsFromReleaseGroup, recentReleaseRecordings, searchRecentReleaseGroups, buildArtistCandidates, buildNewCandidates }
 }

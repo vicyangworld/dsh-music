@@ -1,5 +1,5 @@
 /**
- * 网易云音乐（只读）客户端：扫码登录 + 「我喜欢的音乐」歌单。
+ * 网易云音乐（只读）客户端：扫码登录 + 「我喜欢的音乐」歌单 + 公开「新歌榜」（无需登录）。
  *
  * - 非官方接口（与开源 NeteaseCloudMusicApi 同源），只读：不写账号、不拉音源。
  * - 两种通道：plain `/api/...`（表单直传）与 weapi（AES-128-CBC ×2 + 原始 RSA）。
@@ -10,6 +10,8 @@ import { constants, createCipheriv, createPublicKey, publicEncrypt, randomBytes 
 import { cleanText, fetchJson, httpError, parseCookie, readSetCookies } from './common.js'
 
 export const NETEASE_ORIGIN = 'https://music.163.com'
+/** 网易云「新歌榜」官方歌单 id（公开，无需登录） */
+export const NETEASE_NEW_SONG_CHART = '3779629'
 export const NETEASE_UA =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 Edg/124.0.0.0'
 
@@ -229,6 +231,39 @@ export function createNetease({ fetchImpl, timeoutMs = 15000 } = {}) {
     return out
   }
 
+  /** 新歌榜（公开歌单，无需登录；0.8.8 华语补位：推荐页「新歌推荐」栏的华语来源——MB 对华语新发行几乎没有收录）。
+   * 两步：歌单详情拿榜单曲目（按榜序），再查歌曲详情补 publishTime（榜内约 1/3 没有此字段，记 0）与封面。
+   * 返回 [{ id, title, artist, album, durationMs, publishTime, releaseDate, coverUrl, url }]。 */
+  async function newReleases({ listId = NETEASE_NEW_SONG_CHART, limit = 100 } = {}) {
+    const n = Math.max(1, Math.min(Number(limit) || 100, 1000))
+    const j = await plain('/api/v6/playlist/detail', { id: String(listId), n: String(n), s: '0' })
+    if (!j || Number(j.code) !== 200 || !j.playlist) throw httpError(`获取网易云新歌榜失败（${describe(j)}）`, 502)
+    const ids = (Array.isArray(j.playlist.tracks) ? j.playlist.tracks : []).map((t) => t && t.id).filter((id) => Number(id) > 0).slice(0, n)
+    const details = ids.length > 0 ? await songDetails(undefined, ids) : new Map()
+    const out = []
+    for (const id of ids) {
+      const s = details.get(String(id))
+      if (!s) continue
+      const publishTime = Number(s.publishTime) > 0 ? Number(s.publishTime) : 0
+      const title = cleanText(s.name, 200)
+      const artist = (Array.isArray(s.ar) ? s.ar : []).map((a) => cleanText(a && a.name, 80)).filter(Boolean).join(' / ')
+      if (!title || !artist) continue
+      out.push({
+        id: String(id),
+        title,
+        artist,
+        album: cleanText(s.al && s.al.name, 120) || null,
+        durationMs: s.dt ? Number(s.dt) : null,
+        publishTime,
+        releaseDate: publishTime > 0 ? new Date(publishTime).toISOString().slice(0, 10) : '',
+        coverUrl: typeof s.al?.picUrl === 'string' && /^https?:\/\//.test(s.al.picUrl) ? s.al.picUrl : null,
+        url: `${NETEASE_ORIGIN}/song?id=${id}`,
+        chart: { id: String(listId), name: cleanText(j.playlist.name, 60) || '新歌榜' },
+      })
+    }
+    return out
+  }
+
   /** 归一化后的喜欢列表：[{ platformId, title, artist, album, durationMs, likedAt }] */
   async function likedTracks(cookie, uid) {
     let list
@@ -262,5 +297,5 @@ export function createNetease({ fetchImpl, timeoutMs = 15000 } = {}) {
     return { playlist: list, tracks, unavailable: list.trackIds.length - tracks.length }
   }
 
-  return { qrKey, qrPoll, account, likedPlaylist, likedIds, songDetails, likedTracks }
+  return { qrKey, qrPoll, account, likedPlaylist, likedIds, songDetails, likedTracks, newReleases }
 }

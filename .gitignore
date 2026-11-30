@@ -15,3 +15,7 @@ docs/distribution-*
 docs/reco-diversity.md
 # 测试基线（用户真实曲库清单与 token 元数据快照）
 tests/baseline/
+# 冒烟 / 视觉验证的本机产物（Chrome profile、mock 截图）与内部 QA 报告（含本机数据）
+scripts/.smoke/
+visual-check/
+docs/qa-reports/

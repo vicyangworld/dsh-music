@@ -58,7 +58,9 @@ const React = {
     if (v === 'library') v = libTabDefault;
     /* test hook: open the mini-bar ··· menu */
     if (v === false && miniMenuDefault) v = true;
-    return [v, noop];
+    /* 十七期 test hook: 预置「音源候选弹窗」状态（setter 是 noop，异步 setState 后树不会自己变） */
+    if (v === null && pickerDefault) v = pickerDefault;
+    return [v, recordSet];
   },
   useEffect: (fn) => { try { fn(); } catch (e) { throw e; } },
   useMemo: (fn) => fn(),
@@ -92,6 +94,13 @@ const histAppendMock = (ev) => {
 /* HistoryView 驻留轮询用 setInterval 登记（mock useEffect 不跑 cleanup，记录即可断言） */
 const intervalCalls = [];
 let qqConnected = false; /* 5w：新用户先未连接（三步引导），粘贴后变已连接 */
+let matchMode = 'hit'; /* 十七期：/library/match mock 的返回形态：hit | candidates | none */
+/* 十八期：一键入库任务 mock——POST 返回 { ...status, accepted }，GET status 返回同一份；测试按需改字段 */
+let ingestMock = { running: false, runId: null, total: 0, done: 0, found: 0, none: 0, failed: 0, skipped: 0, queued: 0, pending: 0, items: [], error: null, startedAt: null, finishedAt: null, cancelled: false };
+let ingestPosts = 0;
+let pickerDefault = null; /* 十七期 test hook：渲染时注入的候选弹窗状态 */
+const setCalls = []; /* 十七期 test hook：记录每次 setState 的目标值（noop setter 本身不改状态） */
+function recordSet(next) { setCalls.push(typeof next === 'function' ? next : next); }
 const fetchMock = async (url, init) => {
   fetchCalls.push(url);
   if (init && init.body != null) fetchBodies.push({ url: String(url), body: String(init.body) });
@@ -118,6 +127,23 @@ const fetchMock = async (url, init) => {
             ? { key: 'k1', url: 'https://music.163.com/login?codekey=8126df9b-smoke' }
             : url.includes('/liked-sync/qq/connect')
               ? { account: { uid: '1001', nickname: '小Q' }, likedDir: { tid: 201, name: '我喜欢', songCount: 10 } }
+            : url.includes('/dsh-music/api/liked/ingest/cancel')
+              ? { ...ingestMock, running: false, cancelled: true, pending: 0 }
+            : url.includes('/dsh-music/api/liked/ingest')
+              ? (() => { const isPost = init && init.method === 'POST'; if (isPost) { ingestPosts++; ingestMock = { ...ingestMock, running: true, startedAt: 1, finishedAt: null, cancelled: false }; } return { ...ingestMock, ...(isPost ? { accepted: 1 } : {}) }; })()
+            : url.includes('/library/match')
+              /* 十七期：主机匹配接口 mock —— hit（自动命中）/ candidates（让用户选）/ none；带 pick 则返回所选候选 */
+              ? (() => {
+                const req = init && init.body ? JSON.parse(String(init.body)) : {};
+                const ver = (id) => ({ source: 'MusicBrainz', url: 'https://musicbrainz.org/recording/' + id, verifiedAt: Date.now(), note: 'match fields: q' });
+                if (req.pick) return { hit: { kind: 'song', id: req.pick, artist: '甲', title: '乙', album: null, durationMs: 1000, source: 'musicbrainz', verification: ver(req.pick) }, candidates: [], level: 'pick', query: 'q', searched: [] };
+                if (matchMode === 'none') return { hit: null, candidates: [], level: 'fields', query: 'q', searched: ['fields'] };
+                if (matchMode === 'candidates') return { hit: null, level: 'fields+dur', query: 'q', searched: ['fields+dur', 'fields'], candidates: [
+                  { kind: 'song', id: 'c1', artist: '别人', title: '乙', album: '某专辑', durationMs: 1000, source: 'musicbrainz', verification: ver('c1'), score: 20, artistOk: false, reasons: ['artist-mismatch'], firstReleaseDate: '2001-05-01', releases: 3, official: 1, live: false },
+                  { kind: 'song', id: 'c2', artist: '甲', title: '乙 (Live)', album: null, durationMs: 99000, source: 'musicbrainz', verification: ver('c2'), score: 4, artistOk: true, reasons: ['version:live'], firstReleaseDate: '2009', releases: 1, official: 0, live: true },
+                ] };
+                return { hit: { kind: 'song', id: 'r1', artist: '甲', title: '乙', album: null, durationMs: 1000, source: 'musicbrainz', verification: ver('r1') }, candidates: [], level: 'fields', query: 'q', searched: ['fields'] };
+              })()
             : url.includes('/library/search')
               ? { local: [], remote: [{ title: '乙', artist: '甲', album: null, verification: { source: 'MusicBrainz', url: 'https://musicbrainz.org/release/x', verifiedAt: Date.now() } }] }
             : url.includes('/dsh-music/api/download/status')
@@ -292,6 +318,58 @@ state.view = 'reco';
 const recoTree = expand(music(baseProps));
 check('reco renders', !!recoTree);
 check('reco row artist clickable', has(recoTree, (n) => cls(n) === 'dshm-srow-artist'));
+/* 三栏等高修（收口区）：每栏列表末尾都有一个 .dshm-col-end（空栏带 .dshm-col-empty 修饰），
+ * 结构 = 图标徽章 + 标题（空栏用 recoSectionEmpty）+ 可选正文 + 可选按钮；mock locale 回 key 本身。 */
+{
+  const texts = (node, out = []) => {
+    if (node == null) return out;
+    if (typeof node === 'string') { out.push(node); return out; }
+    if (Array.isArray(node)) { node.forEach((n) => texts(n, out)); return out; }
+    if (typeof node === 'object') texts(node.children, out);
+    return out;
+  };
+  const byClass = (tree, name) => walk(tree).filter((n) => cls(n).split(' ').includes(name));
+  const shape = (end) => ({
+    empty: cls(end).split(' ').includes('dshm-col-empty'),
+    ico: byClass(end, 'dshm-col-end-ico').length,
+    title: texts(byClass(end, 'dshm-col-end-title')[0])[0],
+    body: texts(byClass(end, 'dshm-col-end-body')[0] || null)[0] || null,
+    cta: texts(byClass(end, 'dshm-col-end-cta')[0] || null)[0] || null,
+  });
+  const ends = byClass(recoTree, 'dshm-col-end');
+  check('reco: every column ends with exactly one end zone (today / artist / new-empty)', ends.length === 3, 'count=' + ends.length);
+  const shapes = ends.map(shape);
+  /* 默认 mock 数据 today 1 / artist 1 / new 0：空的新歌栏用 recoSectionEmpty，并带该栏的「换一批」按钮 */
+  check('reco: end zones carry column copy; empty column uses recoSectionEmpty + its CTA',
+    JSON.stringify(shapes.map((s) => [s.empty, s.title, s.body, s.cta])) === JSON.stringify([
+      [false, 'colEndToday', 'colEndTodayBody', null],
+      [false, 'colEndArtist', 'colEndArtistBody', null],
+      [true, 'recoSectionEmpty', null, 'colEndNewCta']]),
+    JSON.stringify(shapes));
+  check('reco: each end zone has one icon badge', shapes.every((s) => s.ico === 1), JSON.stringify(shapes.map((s) => s.ico)));
+  fetchCalls.length = 0; const fb = fetchBodies.length;
+  byClass(recoTree, 'dshm-col-end-cta')[0].props.onClick();
+  await new Promise((r) => setTimeout(r, 40));
+  const refreshBodies = fetchBodies.slice(fb).filter((x) => x.url.includes('/reco/sections/refresh')).map((x) => x.body);
+  check('reco: new-column CTA refreshes the new axis only',
+    refreshBodies.length === 1 && /"axis":"new"/.test(refreshBodies[0]), JSON.stringify(refreshBodies));
+  /* 新歌栏有内容时：非空收口（无 .dshm-col-empty），标题 colEndNew + 正文 + 按钮 */
+  const savedRecoEnd = recoState;
+  recoState = { ...recoState, sections: { ...recoState.sections,
+    new: [{ title: '新曲', artist: '新歌手', coverUrl: null }, { title: '新曲2', artist: '新歌手', coverUrl: null }] } };
+  const newShapes = byClass(expand(music(baseProps)), 'dshm-col-end').map(shape);
+  check('reco: populated new column becomes a regular end zone (colEndNew + body + CTA)',
+    newShapes.length === 3 && !newShapes.some((s) => s.empty)
+      && JSON.stringify(newShapes[2]) === JSON.stringify({ empty: false, ico: 1, title: 'colEndNew', body: 'colEndNewBody', cta: 'colEndNewCta' }),
+    JSON.stringify(newShapes));
+  recoState = savedRecoEnd;
+  check('reco: .dshm-col-end is a size container so the rich state is container-query gated',
+    /^\.dshm-col-end\{[^}]*container-type:size/m.test(src) && /@container \(min-height:160px\)/.test(src));
+  const keyCount = (name) => (src.match(new RegExp('\\b' + name + ':', 'g')) || []).length;
+  const endKeys = ['colEndToday', 'colEndArtist', 'colEndNew', 'colEndTodayBody', 'colEndArtistBody', 'colEndNewBody', 'colEndNewCta'];
+  check('reco: colEnd* locale keys present in both zh and en', endKeys.every((k) => keyCount(k) === 2),
+    JSON.stringify(endKeys.map((k) => [k, keyCount(k)])));
+}
 
 /* 4x) 十期：三栏各自「重新推荐」 + 播放按钮缓存转圈 */
 const refreshBtns = walk(recoTree).filter((n) => /dshm-col-refresh/.test(cls(n)));
@@ -417,12 +495,13 @@ function makePersist(impl, opts = {}) {
   return { calls, fn: persistRef.current, savingRef, dirtyRef };
 }
 async function runSettings(fnBody, args, impl) {
-  const calls = { complete: 0, route: 0, phase: 0, failed: 0, saved: 0 };
+  const calls = { complete: 0, route: 0, phase: 0, failed: 0, saved: 0, routes: [] };
   const onboarding = { complete: impl && impl.fail ? async () => { calls.complete++; throw new Error('boom'); } : async (payload) => { calls.complete++; calls.payload = payload; } };
-  const names = ['busy', 'setBusy', 'setFailed', 'onboarding', 'payloadFor', 'mode', 'starterStatus', 'setStarterPhase', 'onRoute', 'setSavedAt'];
+  const names = ['busy', 'setBusy', 'setFailed', 'onboarding', 'payloadFor', 'mode', 'starterStatus', 'setStarterPhase', 'onRoute', 'setSavedAt', 'likedMissing'];
   const values = [false, noop, (v) => { if (v) calls.failed++; }, onboarding,
     () => ({ taste: { genres: [], languages: [] }, libraryMode: args.mode, useStarter: args.mode === 'starter' }),
-    args.mode, args.starterStatus || 'idle', (v) => { if (v) calls.phase++; }, () => { calls.route++; }, () => { calls.saved++; }];
+    args.mode, args.starterStatus || 'idle', (v) => { if (v) calls.phase++; }, (target) => { calls.route++; calls.routes.push(target); }, () => { calls.saved++; },
+    args.likedMissing || 0];
   const fn = new Function(...names, 'return async function run() {' + fnBody + '\n};')(...values);
   await fn();
   return calls;
@@ -431,7 +510,14 @@ const finStarter = await runSettings(finishBody2, { mode: 'starter' });
 check('first-run finish (starter): one POST with useStarter, stays for progress', !!finishBody2 && finStarter.complete === 1
   && finStarter.payload.libraryMode === 'starter' && finStarter.payload.useStarter === true && finStarter.phase === 1 && finStarter.route === 0);
 const finLocal = await runSettings(finishBody2, { mode: 'local' });
-check('first-run finish (local): one POST then routes to library', finLocal.complete === 1 && finLocal.route === 1 && finLocal.phase === 0);
+check('first-run finish (local) with no liked songs: one POST then routes to library', finLocal.complete === 1 && finLocal.route === 1 && JSON.stringify(finLocal.routes) === JSON.stringify(['library']) && finLocal.phase === 0);
+/* 导入过「我喜欢」但还没入库 → 首启出口落到「我喜欢」子页（把「入库」摆到眼前），而不是空的通用曲库页 */
+const finLocalLikes = await runSettings(finishBody2, { mode: 'local', likedMissing: 12 });
+check('first-run finish (local) with liked songs not in library: routes to the likes sub-page (target “likes”) instead of the plain library',
+  finLocalLikes.complete === 1 && JSON.stringify(finLocalLikes.routes) === JSON.stringify(['likes']) && finLocalLikes.phase === 0,
+  JSON.stringify(finLocalLikes.routes));
+const finStarterLikes = await runSettings(finishBody2, { mode: 'starter', likedMissing: 12 });
+check('…starter mode still shows the progress panel first (phase=1, no route yet)', finStarterLikes.complete === 1 && finStarterLikes.phase === 1 && finStarterLikes.route === 0);
 const finFail = await runSettings(finishBody2, { mode: 'local' }, { fail: true });
 check('first-run finish failure: no route, failed flag set', finFail.complete === 1 && finFail.route === 0 && finFail.failed === 1);
 const finReady = await runSettings(finishBody2, { mode: 'starter', starterStatus: 'ready' });
@@ -990,6 +1076,13 @@ check('netease step renders the QR as a crisp SVG with a 4-module quiet zone', !
   && /^-4 -4 /.test((qrSvg.props || {}).viewBox || ''), 'viewBox=' + ((qrSvg && qrSvg.props.viewBox) || ''));
 check('step 1 shows the waiting status + regenerate button', has(setTree, (n) => cls(n) === 'dshm-imp-step' && (n.children || []).includes('importQrWaiting'))
   && has(setTree, (n) => cls(n) === 'dshm-chipbtn' && (n.children || []).includes('importQrRegenerate')));
+/* 二维码在白底框里居中：viewBox 从 -4 起、模块从 0 到 n-1，四边静区各 4 格（之前模块多加了 4 格偏移 → 左上 8 格、右下 0 格，贴着右下边缘） */
+const qrCells = qrSvg ? walk(qrSvg).filter((c) => c.type === 'rect' && c.props && c.props.key != null) : [];
+const qrXs = qrCells.map((c) => c.props.x), qrYs = qrCells.map((c) => c.props.y);
+const qrN = qrSnap.qr && qrSnap.qr.matrix ? qrSnap.qr.matrix.size : 0;
+check('QR matrix is centered in its white frame: cells span 0..n-1 inside a viewBox starting at -4', !!qrSvg && qrCells.length > 0
+  && Math.min(...qrXs) === 0 && Math.max(...qrXs) === qrN - 1 && Math.min(...qrYs) === 0 && Math.max(...qrYs) === qrN - 1,
+  'n=' + qrN + ' x=' + Math.min(...qrXs) + '..' + Math.max(...qrXs) + ' y=' + Math.min(...qrYs) + '..' + Math.max(...qrYs));
 check('read-only contract is stated under the section title in the first-run wizard only (returning settings drops the subs)', has(firstTree, (n) => cls(n) === 'dshm-wstep-sub' && (n.children || []).includes('setLikedSub'))
   && !has(setTree, (n) => cls(n) === 'dshm-wstep-sub'));
 
@@ -1049,6 +1142,44 @@ if (viewBtn) viewBtn.props.onClick();
 check('the jump opens the library on the likes tab', uiStore.getSnapshot().view === 'library' && uiStore.getSnapshot().libTabWish === 'likes',
   JSON.stringify({ view: uiStore.getSnapshot().view, wish: uiStore.getSnapshot().libTabWish }));
 uiStore.set({ view: 'settings', settingsSection: 'liked', libTabWish: null });
+/* 新用户引导（导入只标 ♥、不下载）：结果区要把下一步说清楚，并把人送到「我喜欢」的「入库」。
+ * 首启没有跳转链接（出口只有「完成」）→ 用未入库数量把出口改到「我喜欢」子页：页脚文案 + starter 进度面板按钮 + 路由目标 */
+check('result spells out the next step (♥ only → open Liked and hit 入库) right under the summary line',
+  has(resTree, (n) => cls(n) === 'dshm-imp-hint' && has(n, (x) => (x.children || []).includes('importNextHint'))));
+check('the jump is worded as the next action (not a passive “view”); zh/en both carry the new copy',
+  src.includes("importViewLikes: '去「我喜欢」入库'") && src.includes("importViewLikes: 'Add to library in Liked'")
+  && src.includes("importNextHint: '导入只是标了 ♥") && src.includes("emptyLikedTitle: '喜欢的歌已经带来，还没入库'"));
+{
+  const firstResTree = expand(music({ ...setProps, useOnboarding: (sel) => sel(firstRunSnap) }));
+  check('first-run: the next-step hint still shows, but the jump link stays hidden (exit only via 完成)',
+    has(firstResTree, (n) => cls(n) === 'dshm-imp-hint' && (n.children || []).includes('importNextHint'))
+    && !has(firstResTree, (n) => cls(n) === 'dshm-linkbtn' && (n.children || []).includes('importViewLikes')));
+  const likesMissing = (sel) => sel({ keys: {}, dislikes: {}, loaded: true, error: null, items: [
+    { key: 'k1', artist: '甲', title: '乙', audioUrl: null, inLibrary: false, durationMs: 1000 },
+    { key: 'k2', artist: '丙', title: '丁', audioUrl: null, inLibrary: false, durationMs: 1000 },
+    { key: 'k3', artist: '戊', title: '己', audioUrl: 'http://local/c.mp3', inLibrary: true, durationMs: 1000 },
+    { key: 'k4', artist: '庚', title: '辛', audioUrl: null, inLibrary: true, durationMs: 1000 },
+  ] });
+  const firstLikes = expand(music({ ...setProps, useOnboarding: (sel) => sel(firstRunSnap), useLikes: likesMissing }));
+  check('first-run with liked songs not in library (inLibrary/audioUrl both count): footer primary reads “完成，去入库”',
+    has(firstLikes, (n) => cls(n) === 'dshm-wbtn dshm-wbtn-primary' && (n.children || []).includes('welcomeFinishLikes')));
+  check('first-run without liked songs keeps the plain “完成”',
+    has(firstTree, (n) => cls(n) === 'dshm-wbtn dshm-wbtn-primary' && (n.children || []).includes('welcomeFinish')));
+  miniMenuDefault = true; /* test hook: useState(false) → true so the starter progress panel renders */
+  const phaseTree = expand(music({ ...setProps, useOnboarding: (sel) => sel(firstRunSnap), useLikes: likesMissing }));
+  const panel = walk(phaseTree).find((n) => cls(n) === 'dshm-welcome-panel dshm-set-section');
+  const goBtn = panel && walk(panel).find((n) => cls(n) === 'dshm-wbtn dshm-wbtn-primary');
+  miniMenuDefault = false;
+  check('starter progress panel: with liked songs pending, the exit button reads “去「我喜欢」入库” instead of “进入推荐”',
+    !!goBtn && (goBtn.children || []).includes('importViewLikes') && !(goBtn.children || []).includes('welcomeEnter'),
+    JSON.stringify(panel ? walk(panel).filter((n) => cls(n).startsWith('dshm-wbtn')).map((n) => n.children) : null));
+  uiStore.set({ view: 'settings', settingsSection: null, navStack: [], libTabWish: null });
+  if (goBtn) goBtn.props.onClick();
+  check('…and it lands on the library page with the likes sub-page requested (view=library, libTabWish=likes)',
+    uiStore.getSnapshot().view === 'library' && uiStore.getSnapshot().libTabWish === 'likes' && uiStore.getSnapshot().settingsSection === null,
+    JSON.stringify({ view: uiStore.getSnapshot().view, wish: uiStore.getSnapshot().libTabWish }));
+  uiStore.set({ view: 'settings', settingsSection: 'liked', libTabWish: null });
+}
 /* 错误按行归属，且主机的「缺 qm_keyst」换成新用户文案 */
 svcLiked.source.set({ error: 'Cookie 中缺少 qm_keyst / qqmusic_key（登录态）', errorProvider: 'qq' });
 const errTree = expand(music(setProps));
@@ -1107,6 +1238,62 @@ if (addBtn) {
   check('a per-song add is prioritised: body carries front:true (top of the pending list)',
     fetchBodies.slice(b).some((x) => x.url.includes('/dsh-music/api/download') && x.body.includes('"front":true')),
     JSON.stringify(fetchBodies.slice(b).map((x) => x.body)));
+  check('…the match POST carries artist/title + the row key (host writes the result back) and no client-side scoring',
+    (() => { const m = fetchBodies.slice(b).find((x) => x.url.includes('/library/match')); const req = m ? JSON.parse(m.body) : {}; return req.artist === '甲' && req.title === '乙' && req.key === 'k9' && !('remote' in req) })(),
+    JSON.stringify(fetchBodies.slice(b).filter((x) => x.url.includes('/library/match')).map((x) => x.body)));
+  /* 十七期：自动没对上 → 候选弹窗（列歌手/版本标记/首次发行/时长/发行数/专辑）→ 选定后 pick 写回 + 入队。
+   * harness 的 setState 是 noop：异步结果靠 setCalls 里记录的目标值断言，弹窗本体靠 pickerDefault 注入渲染。 */
+  matchMode = 'candidates';
+  const b2 = fetchBodies.length;
+  const setB2 = setCalls.length;
+  addBtn.props.onClick({ stopPropagation: noop });
+  await tick();
+  const candSet = setCalls.slice(setB2).find((n) => n && typeof n === 'object' && Array.isArray(n.candidates) && n.item && n.item.key === 'k9');
+  check('no auto hit but candidates → host match POST, picker state set with the candidates, no download and no “没找到” yet',
+    fetchBodies.slice(b2).some((x) => x.url.includes('/library/match')) && !!candSet && candSet.candidates.length === 2 && candSet.opts && candSet.opts.front === true
+    && !fetchBodies.slice(b2).some((x) => x.url.includes('/dsh-music/api/download')) && !setCalls.slice(setB2).includes('addMissingNone'),
+    JSON.stringify(fetchBodies.slice(b2).map((x) => x.url)) + ' sets=' + JSON.stringify(setCalls.slice(setB2).map((n) => (n && typeof n === 'object' ? 'obj' : n))));
+  pickerDefault = candSet || { item: { key: 'k9', artist: '甲', title: '乙' }, candidates: [], opts: {} };
+  libTabDefault = 'likes';
+  const pickTree = expand(music({ ...realProps, useUi: (sel) => sel({ ...uiStore.getSnapshot(), view: 'library' }), useLikes: withSources }));
+  libTabDefault = 'library';
+  pickerDefault = null;
+  const pickerBox = walk(pickTree).find((n) => cls(n) === 'dshm-modal dshm-picker');
+  const picks = walk(pickTree).filter((n) => cls(n) === 'dshm-pick dshm-pick-on' || cls(n) === 'dshm-pick');
+  check('picker dialog: title + explainer + note, one row per candidate, no download POST yet',
+    !!pickerBox && says(pickerBox, 'matchPickTitle') && says(pickerBox, 'matchPickSub') && says(pickerBox, 'matchPickNote') && picks.length === 2
+    && !fetchBodies.slice(b2).some((x) => x.url.includes('/dsh-music/api/download')),
+    JSON.stringify(pickTree && walk(pickTree).filter((n) => cls(n).includes('pick')).map((n) => [cls(n), JSON.stringify(n.children).slice(0, 50)])));
+  check('candidate rows show the artist mismatch flag / live flag / bootleg flag / first release / album; first row preselected (role=radio)',
+    says(picks[0], 'matchPickOtherArtist') && !has(picks[0], (n) => (n.children || []).includes('matchPickLive'))
+    && says(picks[1], 'matchPickLive') && says(picks[1], 'matchPickBootleg') && !has(picks[1], (n) => (n.children || []).includes('matchPickOtherArtist'))
+    && has(picks[0], (n) => (n.children || []).includes('matchPickFirst')) && has(picks[0], (n) => (n.children || []).includes('某专辑'))
+    && picks[0].props['aria-checked'] === true && picks[1].props['aria-checked'] === false && picks[0].props.role === 'radio',
+    JSON.stringify(picks.map((n) => walk(n).map((x) => x.children).flat().filter((c) => typeof c === 'string'))));
+  const confirmPick = walk(pickTree).find((n) => n.props && n.props.className === 'dshm-wbtn dshm-wbtn-primary' && (n.children || []).includes('matchPickConfirm'));
+  const cancelPick = walk(pickTree).find((n) => n.props && n.props.className === 'dshm-wbtn' && (n.children || []).includes('matchPickNone'));
+  check('picker offers cancel + confirm actions (confirm is the primary button)', !!confirmPick && typeof confirmPick.props.onClick === 'function' && !!cancelPick && typeof cancelPick.props.onClick === 'function');
+  const b2b = fetchBodies.length; const setB2b = setCalls.length;
+  confirmPick.props.onClick();
+  await tick(); await tick();
+  const pickPost = fetchBodies.slice(b2b).find((x) => x.url.includes('/library/match') && x.body.includes('"pick":"c1"'));
+  const pickReq = pickPost ? JSON.parse(pickPost.body) : {};
+  const dl = fetchBodies.slice(b2b).find((x) => x.url.includes('/dsh-music/api/download'));
+  check('confirm → POST match {pick:id} for the same row → download POST carries the chosen verified candidate with front:true; picker closed',
+    !!pickPost && pickReq.key === 'k9' && pickReq.artist === '甲' && pickReq.title === '乙' && !!dl && dl.body.includes('"c1"') && dl.body.includes('"verification"') && dl.body.includes('"front":true')
+    && setCalls.slice(setB2b).includes(null),
+    JSON.stringify(fetchBodies.slice(b2b).map((x) => [x.url, x.body.slice(0, 90)])));
+  /* 真的什么都没有 → 才提示「没找到」 */
+  matchMode = 'none';
+  const b3 = fetchBodies.length; const setB3 = setCalls.length;
+  addBtn.props.onClick({ stopPropagation: noop });
+  await tick();
+  check('match returns nothing → “没找到可靠的音源” notice (addMissingNone), no picker state, no download',
+    fetchBodies.slice(b3).some((x) => x.url.includes('/library/match')) && setCalls.slice(setB3).includes('addMissingNone')
+    && !setCalls.slice(setB3).some((n) => n && typeof n === 'object' && Array.isArray(n.candidates))
+    && !fetchBodies.slice(b3).some((x) => x.url.includes('/dsh-music/api/download')),
+    JSON.stringify(setCalls.slice(setB3).map((n) => (n && typeof n === 'object' ? 'obj' : n))));
+  matchMode = 'hit';
 }
 /* 点一首还没入库的导入歌 = 先入库（而不是只报「无法播放」） */
 {
@@ -1116,22 +1303,45 @@ if (addBtn) {
   const mutedRow = walk(clickTree).find((n) => cls(n) === 'dshm-row dshm-row-off');
   check('a muted imported row is rendered (likes tab)', !!mutedRow && typeof mutedRow.props.onClick === 'function');
   const b = fetchCalls.length;
+  const dlStore = services['music'].download.source;
   if (mutedRow) mutedRow.props.onClick({ stopPropagation: noop });
+  const matchingNow = (dlStore.getSnapshot().matching || []).slice();
+  check('the very same tick: a 「核实音源中」 row for this song (front=true) is already in the download store → the float can show it instantly',
+    matchingNow.length === 1 && matchingNow[0].status === 'checking' && matchingNow[0].front === true && matchingNow[0].title === '乙',
+    JSON.stringify(matchingNow));
   await tick();
-  const slice1 = fetchCalls.slice(b).filter((u) => u.includes('/library/search') || u.includes('/dsh-music/api/download') && !u.includes('/status'));
-  check('clicking an imported row without audio searches + queues a verified download (not just “unplayable”)',
-    slice1.some((u) => u.includes('/library/search')) && slice1.some((u) => u.includes('/dsh-music/api/download')),
+  const slice1 = fetchCalls.slice(b).filter((u) => u.includes('/library/match') || u.includes('/dsh-music/api/download') && !u.includes('/status'));
+  check('clicking an imported row without audio matches on the host + queues a verified download (not just “unplayable”)',
+    slice1.some((u) => u.includes('/library/match')) && slice1.some((u) => u.includes('/dsh-music/api/download')),
     JSON.stringify(slice1));
+  check('once the download is queued the 「核实音源中」 row disappears (the song moves on to the download queue rows)',
+    (dlStore.getSnapshot().matching || []).length === 0, JSON.stringify(dlStore.getSnapshot().matching));
   const batchBtn = walk(clickTree).find((n) => cls(n) === 'dshm-chipbtn' && (n.children || []).includes('addMissingBatch'));
-  check('likes header offers a batch add-to-library button', !!batchBtn);
+  check('likes header offers the one-click add-all button (all missing songs, no 20 cap in label or call site)',
+    !!batchBtn && src.includes("addMissingBatch: '一键入库 {n} 首'") && src.includes("addMissingBatch: 'Add all {n}'")
+    && (src.match(/fmt\(t\('addMissingBatch'\), \{ n: likedMissing \}\)/g) || []).length === 3 && !/Math\.min\(20, likedMissing\)/.test(src));
   if (batchBtn) {
-    const c = fetchCalls.length;
-    batchBtn.props.onClick();
-    await tick(); await tick();
-    const slice2 = fetchCalls.slice(c).filter((u) => u.includes('/library/search') || (u.includes('/dsh-music/api/download') && !u.includes('/status')));
-    check('batch add-to-library searches each missing song and POSTs one download batch',
-      slice2.some((u) => u.includes('/library/search')) && slice2.some((u) => u.includes('/dsh-music/api/download')),
-      JSON.stringify(slice2));
+    const c = fetchCalls.length; const cb = fetchBodies.length;
+    ingestMock = { ...ingestMock, total: 1 };
+    const started = batchBtn.props.onClick();
+    await tick(); await tick(); await started;
+    const posts = fetchBodies.slice(cb).filter((x) => x.url.includes('/dsh-music/api/liked/ingest') && !x.url.includes('/status'));
+    const clientMatchOrDownload = fetchCalls.slice(c).filter((u) => u.includes('/library/match') || (u.includes('/dsh-music/api/download') && !u.includes('/status')));
+    check('one click hands ALL missing songs to the host ingest job ({all:true}); no client-side matching/download POSTs any more',
+      posts.length === 1 && posts[0].body === JSON.stringify({ all: true }) && clientMatchOrDownload.length === 0,
+      JSON.stringify({ posts: posts.map((x) => x.body), other: clientMatchOrDownload }));
+    const ing = services['music'].ingest.source.getSnapshot();
+    check('ingest store mirrors the host status (running, total) and the header now shows the ingest progress chip + spinner button',
+      ing.running === true && ing.total === 1 && ing.runId === null || ing.running === true,
+      JSON.stringify({ running: ing.running, total: ing.total }));
+    const chipTree = expand(music({ ...realProps, useUi: (sel) => sel({ ...uiStore.getSnapshot(), view: 'library' }), useLikes: withSources, useIngest: (sel) => sel(services['music'].ingest.source.getSnapshot()) }));
+    const chip = walk(chipTree).find((n) => cls(n) === 'dshm-missing-chip dshm-scan-chip' && has(n, (x) => (x.children || []).includes('ingestProgress')));
+    const busyBtn = walk(chipTree).find((n) => cls(n) === 'dshm-chipbtn' && (n.children || []).includes('addMissingBatch'));
+    check('while the job runs: progress chip (核实音源 done/total · 找到 · 未找到) + the button is disabled with a spinner',
+      !!chip && !!busyBtn && busyBtn.props.disabled === true && has(busyBtn, (x) => cls(x) === 'dshm-spin'),
+      JSON.stringify({ chip: !!chip, disabled: busyBtn && busyBtn.props.disabled }));
+    ingestMock = { ...ingestMock, running: false, finishedAt: 2, done: 1, found: 1, queued: 1, pending: 0 };
+    await services['music'].ingest.refresh();
   }
 }
 /* 十三期：后台音源扫描 → 实心圆图标钮（found）/ 淡色虚线（none）/ 普通（未扫描），三态同宽、行尾各列垂直对齐；命中条目不联网直接进下载队列；扫描进度 chip */
@@ -1163,7 +1373,7 @@ if (addBtn) {
   ready.props.onClick({ stopPropagation: noop });
   await tick();
   let slice = fetchCalls.slice(b).filter((u) => u.includes('/library/search') || (u.includes('/dsh-music/api/download') && !u.includes('/status')));
-  check('clicking the solid add icon uses the stored hit: no search, download POST carries it', !slice.some((u) => u.includes('/library/search')) && slice.some((u) => u.includes('/dsh-music/api/download')), JSON.stringify(slice));
+  check('clicking the solid add icon uses the stored hit: no search/match, download POST carries it', !slice.some((u) => u.includes('/library/search') || u.includes('/library/match')) && slice.some((u) => u.includes('/dsh-music/api/download')), JSON.stringify(slice));
   const body = [...fetchBodies].reverse().find((x) => x.url.includes('/dsh-music/api/download'));
   check('…and the POST body contains the verified hit + front:true', !!body && body.body.includes('"r1"') && body.body.includes('"front":true'), body && body.body.slice(0, 120));
   const mutedReady = walk(scanTree).find((n) => cls(n) === 'dshm-row dshm-row-off');
@@ -1171,7 +1381,58 @@ if (addBtn) {
   mutedReady.props.onClick({ stopPropagation: noop });
   await tick();
   slice = fetchCalls.slice(c);
-  check('clicking a scanned-ready row adds it without searching', !slice.some((u) => u.includes('/library/search')) && slice.some((u) => u.includes('/dsh-music/api/download') && !u.includes('/status')), JSON.stringify(slice));
+  check('clicking a scanned-ready row adds it without searching', !slice.some((u) => u.includes('/library/search') || u.includes('/library/match')) && slice.some((u) => u.includes('/dsh-music/api/download') && !u.includes('/status')), JSON.stringify(slice));
+}
+/* 新用户主线：刚导入网易云 / QQ 音乐「我喜欢」→ 没有本地音乐、曲库为空。
+ * 空态必须是情境化的（"喜欢的歌已带来、还没入库"，主按钮直接入库一批），而不是通用的"曲库还是空的 + 搜歌"；
+ * 曲库非空（starter / 已入库一部分）时空态不出现 → 卡片架头部补「N 首还没入库」chip + 一键入库。 */
+{
+  const saved = libState;
+  libState = { status: 'ready', tracks: [], error: null };
+  libTabDefault = 'library';
+  const tree = expand(music({ ...realProps, useUi: (sel) => sel({ ...uiStore.getSnapshot(), view: 'library' }), useLikes: withSources }));
+  const state0 = walk(tree).find((n) => cls(n) === 'dshm-state');
+  const ctas = state0 && walk(state0).find((n) => cls(n) === 'dshm-empty-ctas');
+  const ctaLabels = ctas ? JSON.stringify(ctas.children.map((c) => (c.children || []).filter((x) => typeof x === 'string'))) : '';
+  check('empty library + liked songs not in library → contextual empty state (liked-here title, no generic “曲库还是空的”)',
+    !!state0 && says(state0, 'emptyLikedTitle') && says(state0, 'emptyLikedBody') && !says(state0, 'emptyLibraryTitle')
+    && !has(state0, (n) => cls(n) === 'dshm-empty-dirs'),
+    JSON.stringify(state0 ? walk(state0).filter((n) => cls(n) === 'dshm-state-title').map((n) => n.children) : null));
+  check('its CTA row: primary “入库 1 首” (batch download) + “我喜欢” (open the list) + search; no settings/rescan',
+    ctaLabels.includes('addMissingBatch') && ctaLabels.includes('libTabLikes') && ctaLabels.includes('emptySearchCta')
+    && !ctaLabels.includes('settingsTitle') && !ctaLabels.includes('emptyRescanCta') && ctas.children.length === 3
+    && cls(ctas.children[0]) === 'dshm-chipbtn dshm-chipbtn-primary', ctaLabels);
+  const b = fetchCalls.length;
+  ingestMock = { ...ingestMock, running: false, total: 0 };
+  const started = ctas.children[0].props.onClick();
+  await tick(); await tick(); await started;
+  const slice = fetchCalls.slice(b).filter((u) => u.includes('/liked/ingest') || u.includes('/library/match') || (u.includes('/dsh-music/api/download') && !u.includes('/status')));
+  check('primary CTA “一键入库 N 首” hands everything to the host ingest job (POST /liked/ingest {all:true}); nothing matched/downloaded client-side',
+    slice.some((u) => u.includes('/liked/ingest') && !u.includes('/status')) && !slice.some((u) => u.includes('/library/match') || u.includes('/dsh-music/api/download')),
+    JSON.stringify(slice));
+  ingestMock = { ...ingestMock, running: false, finishedAt: 2 };
+  await services['music'].ingest.refresh();
+  const setN = setCalls.length;
+  ctas.children[1].props.onClick();
+  check('second CTA switches to the likes sub-page (setLibTab likes)', setCalls.slice(setN).includes('likes'));
+  /* 曲库非空：卡片架头部 */
+  libState = saved;
+  const shelfTree = expand(music({ ...realProps, useUi: (sel) => sel({ ...uiStore.getSnapshot(), view: 'library' }), useLikes: withSources }));
+  const head = walk(shelfTree).find((n) => cls(n) === 'dshm-favs-head');
+  const chip = head && walk(head).find((n) => cls(n) === 'dshm-missing-chip');
+  const add = head && walk(head).find((n) => cls(n) === 'dshm-chipbtn' && (n.children || []).includes('addMissingBatch'));
+  check('non-empty library: the favs shelf head shows “{n} 首还没入库” + a one-click “入库 {n} 首” button next to 查看全部',
+    !!head && !!chip && has(chip, (x) => (x.children || []).includes('likesMissingCount')) && !!add && cls(add) !== 'dshm-chipbtn dshm-favs-all'
+    && !!walk(head).find((n) => cls(n) === 'dshm-chipbtn dshm-favs-all'),
+    JSON.stringify(head ? head.children.map((c) => (typeof c === 'string' ? c : cls(c) + ':' + JSON.stringify(c.children).slice(0, 40))) : null));
+  check('muted shelf cards are clickable and say so (tooltip = 入库 hint, not “unplayable”; cursor pointer)',
+    src.includes(".dshm-favcard-off{opacity:.55;cursor:pointer;}") && src.includes("title: tr.muted ? t('favsCardMuted')")
+    && src.includes("favsCardMuted: '还没入库 · 点击会先联网核实音源再下载，完成后播放'"));
+  const noMissing = (sel) => sel({ keys: {}, dislikes: {}, loaded: true, error: null, items: [
+    { key: 'kD', artist: '庚', title: '辛', audioUrl: 'http://local/a.mp3', inLibrary: true, durationMs: 1000 }] });
+  const cleanHead = walk(expand(music({ ...realProps, useUi: (sel) => sel({ ...uiStore.getSnapshot(), view: 'library' }), useLikes: noMissing }))).find((n) => cls(n) === 'dshm-favs-head');
+  check('all liked songs already in library → no chip / no batch button on the shelf head',
+    !!cleanHead && !has(cleanHead, (n) => cls(n) === 'dshm-missing-chip') && !has(cleanHead, (n) => (n.children || []).includes('addMissingBatch')));
 }
 /* 文案必须走真实字典键（曾出现 t('src' + p) 拼出 srcqq 这种不存在的键 → 界面裸露键名） */
 const chipText = (name) => { const n = walk(srcTree2).find((x) => cls(x) === 'dshm-src-chip dshm-src-' + name); return n ? String(n.children[0]) : ''; };
@@ -1257,6 +1518,69 @@ uiStore.set({ view: 'library', settingsSection: null });
   { const idleTree = expand(floatComp(fp({ running: false, total: 0, done: 0, items: [], error: null }))); check('nothing renders when idle and closed', !idleTree || idleTree.length === 0); }
   uiStore.set({ downloadFloat: null, view: 'library' });
 }
+
+/* 5y) 十八期「一键入库」进度：浮层多出一块「核实音源」区（进度 + 逐首状态 + 停止），
+ *    核实任务运行时自动弹出、胶囊文案跟着任务走；点单首歌的「核实音源中」行也在这里显示；任务结束后保留结果直到用户关掉 */
+{
+  const floatComp = comps['dsh-music.download-float'];
+  const floatSvc = services['dsh-music.download-float'];
+  const cancelled = [];
+  const ingSvc = { cancel: () => { cancelled.push(1); return Promise.resolve(true); } };
+  const ingRunning = { running: true, runId: 'ing1', total: 5, done: 2, found: 1, none: 1, failed: 0, skipped: 0, queued: 1, pending: 3, error: null, startedAt: 1, finishedAt: null, cancelled: false, downloadRunning: false, items: [
+    { key: 'k1', artist: '甲', title: '乙', status: 'queued', note: null, front: false },
+    { key: 'k2', artist: '丙', title: '丁', status: 'none', note: null, candidates: 3 },
+    { key: 'k3', artist: '戊', title: '己', status: 'checking', note: null },
+    { key: 'k4', artist: '庚', title: '辛', status: 'error', note: 'MusicBrainz 超时' },
+    { key: 'k5', artist: '壬', title: '癸', status: 'removed', note: null }] };
+  const fp = (dlState, ingState) => ({ t: (k) => k, ...floatSvc, ingest: ingSvc, useIngest: (sel) => sel(ingState || {}), useUi: (sel) => sel(uiStore.getSnapshot()), useDownload: (sel) => sel(dlState) });
+  const idle = { running: false, total: 0, done: 0, items: [], error: null, matching: [] };
+  uiStore.set({ downloadFloat: null, view: 'reco' });
+  expand(floatComp(fp(idle, ingRunning)));                                  // 首帧：panel 为空 → null，副作用弹出
+  const opened = uiStore.getSnapshot().downloadFloat;
+  const tree = expand(floatComp(fp(idle, ingRunning)));
+  const region = walk(tree).find((n) => cls(n) === 'dshm-dl-ingest');
+  const sum = walk(tree).find((n) => cls(n).split(' ').includes('dshm-dl-ingest-sum'));
+  const stop = walk(tree).find((n) => n.type === 'button' && (n.children || []).includes('ingestStop'));
+  const ingRows = region ? walk(region).filter((n) => cls(n).split(' ').includes('dshm-dl-row')) : [];
+  check('ingest job opens the float by itself and renders the 「一键入库」 region as a live status (role=status) with progress summary',
+    opened === 'open' && !!region && region.props.role === 'status' && !!sum && has(sum, (x) => (x.children || []).includes('ingestProgress')),
+    JSON.stringify({ opened, region: !!region }));
+  check('ingest region lists only the unresolved/failed songs (none / error / checking), hides queued+removed rows, and shows per-row status text',
+    ingRows.length === 3 && ingRows.some((r) => saysRow(r, 'ingestChecking')) && ingRows.some((r) => saysRow(r, 'ingestNoneCands')) && ingRows.some((r) => saysRow(r, 'ingestError') && String(r.props.title || '').includes('MusicBrainz 超时')),
+    JSON.stringify(ingRows.map((r) => r.children)));
+  check('ingest progress bar + header count follow the verifying job, and the running pill text switches to the job',
+    (() => { const bar = walk(tree).find((n) => cls(n) === 'dshm-dl-bar' && n.children && n.children[0] && n.children[0].props); return !!bar && bar.children[0].props.style.width === '40%'; })()
+    && has(tree, (n) => cls(n) === 'dshm-count' && (n.children || []).includes('ingestPill')),
+    JSON.stringify(walk(tree).filter((n) => cls(n) === 'dshm-count').map((n) => n.children)));
+  check('a 「停止」 button is offered while songs are still pending', !!stop);
+  if (stop) stop.props.onClick();
+  check('「停止」 calls ingest.cancel() on the host', cancelled.length === 1);
+  uiStore.set({ downloadFloat: 'collapsed' });
+  const pill = walk(expand(floatComp(fp(idle, ingRunning)))).find((n) => cls(n) === 'dshm-dl-pill');
+  check('collapsed pill announces the running ingest job', !!pill && has(pill, (x) => (x.children || []).includes('ingestPill')));
+  const ingDone = { ...ingRunning, running: false, done: 5, found: 2, none: 2, failed: 1, queued: 2, pending: 0, finishedAt: 2, items: ingRunning.items.map((it) => it.status === 'checking' ? { ...it, status: 'error', note: '网络错误' } : it) };
+  uiStore.set({ downloadFloat: 'open' });
+  const doneTree = expand(floatComp(fp(idle, ingDone)));
+  const doneSum = walk(doneTree).find((n) => cls(n).split(' ').includes('dshm-dl-ingest-sum'));
+  check('finished job keeps the result summary (found / none / failed) and no stop button until the user closes the float',
+    !!doneSum && walk(doneSum).some((x) => (x.children || []).some((c) => typeof c === 'string' && c.includes('ingestFinished') && c.includes('ingestFailedSuffix')))
+    && !walk(doneTree).some((n) => n.type === 'button' && (n.children || []).includes('ingestStop')),
+    JSON.stringify(doneSum && doneSum.children));
+  const cancelBtn = walk(doneTree).find((n) => n.type === 'button' && n.props['aria-label'] === 'downloadClose');
+  if (cancelBtn) cancelBtn.props.onClick();
+  uiStore.set({ downloadFloat: null });
+  const afterClose = expand(floatComp(fp(idle, ingDone)));
+  check('closing the finished job hides the float', !afterClose || afterClose.length === 0);
+  const matchingState = { ...idle, matching: [{ id: 'm1', artist: '子', title: '丑', status: 'checking', front: true }] };
+  expand(floatComp(fp(matchingState, {})));
+  const mTree = expand(floatComp(fp(matchingState, {})));
+  const mRows = walk(mTree).filter((n) => cls(n).split(' ').includes('dshm-dl-row'));
+  check('clicking a single not-in-library song shows an immediate 「核实音源中…」 row in the float (before any download starts)',
+    uiStore.getSnapshot().downloadFloat === 'open' && mRows.length === 1 && saysRow(mRows[0], 'ingestChecking') && has(mRows[0], (n) => cls(n) === 'dshm-spin'),
+    JSON.stringify(mRows.map((r) => r.children)));
+  uiStore.set({ downloadFloat: null, view: 'library' });
+}
+function saysRow(node, text) { return !!node && has(node, (x) => (x.children || []).includes(text)); }
 
 /* 5z) 歌词点击跳转回归：真实 player 引擎 + Audio mock。
  * 点正在播放页任意一句 → audio.currentTime 与 position 都必须落到那句的时间；

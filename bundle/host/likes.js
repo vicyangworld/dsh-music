@@ -5,12 +5,50 @@
  * 喜欢与不喜欢互斥（同一 key 不能同时成立）：口味是二值信号，避免推荐读到矛盾偏好；
  * 切换方向只改标记，不动本地文件。数据仅存 ~/.dsh/dsh-music/，不上传。
  * importItems：外部平台（QQ音乐/网易云）喜欢列表的只读导入入口——只打 ♥、不下载、不写平台账号。 */
+import fs from 'node:fs'
+import { basename, dirname, join } from 'node:path'
 import { normalizeZh } from './t2s.js'
+import { normalizeIsrc } from './match-text.js'
 
 const ID_RE = /^[a-f0-9]{16}$/
 
+/* 十七期：Spotify 曲目的 ISRC 来自 spotify-sync 写的 ~/Music/spotify-liked/manifest.json（条目形如
+ * {artist, title, isrc, …}，音频文件名 = sanitize('歌手 - 歌名')）。曲库扫描只读音频标签，不带 isrc，
+ * 这里按文件名反查 manifest 补上——只在需要时（♥ 一首 spotify-liked 来源的曲）读一次，按 mtime 缓存。
+ * 只读 manifest，绝不碰 refresh_token，也不改 ~/Music/spotify-liked/ 里的任何文件。 */
+const MANIFEST_STEM_RE = /[/\\:*?"<>|]/g
+let manifestCache = { path: null, mtimeMs: -1, byStem: new Map() }
+function manifestStem(entry) {
+  return String(`${entry.artist || ''} - ${entry.title || ''}`).replace(MANIFEST_STEM_RE, '_').trim().slice(0, 180)
+}
+export async function isrcFromManifest(record, io = fs) {
+  if (!record || !record.filePath) return null
+  const dir = dirname(record.filePath)
+  if (basename(dir) !== 'spotify-liked') return null
+  const path = join(dir, 'manifest.json')
+  try {
+    const st = await io.promises.stat(path)
+    if (manifestCache.path !== path || manifestCache.mtimeMs !== st.mtimeMs) {
+      const list = JSON.parse(await io.promises.readFile(path, 'utf8'))
+      const byStem = new Map()
+      for (const entry of Array.isArray(list) ? list : []) {
+        const code = normalizeIsrc(entry && entry.isrc)
+        if (code && !byStem.has(manifestStem(entry))) byStem.set(manifestStem(entry), code)
+      }
+      manifestCache = { path, mtimeMs: st.mtimeMs, byStem }
+    }
+    const stem = basename(record.filePath).replace(/\.(m4a|opus|mp3|flac|wav)$/i, '')
+    return manifestCache.byStem.get(stem) || null
+  } catch { return null }
+}
+
 export function likeKey(artist, title) {
   return `${normalizeZh(artist).trim()}::${normalizeZh(title).trim()}`
+}
+
+/** 条目带 ISRC 时才加字段（没有就不留 undefined 键）。 */
+function withIsrc(entry, isrc) {
+  return isrc ? { ...entry, isrc } : entry
 }
 
 export function createLikes({ storage, library, download, logger, history }) {
@@ -68,6 +106,8 @@ export function createLikes({ storage, library, download, logger, history }) {
     let durationMs = Number.isFinite(input.durationMs) && input.durationMs > 0 ? input.durationMs : null
     let album = typeof input.album === 'string' && input.album ? input.album : null
     let trackId = typeof input.trackId === 'string' && ID_RE.test(input.trackId) ? input.trackId : null
+    /* 十七期：ISRC（Spotify 等平台的录音唯一码）——有则匹配音源时先用 isrc: 查 MusicBrainz，比歌手+歌名可靠得多 */
+    let isrc = normalizeIsrc(input.isrc)
     let record = null
 
     if (input.trackId !== undefined && !trackId) {
@@ -82,11 +122,12 @@ export function createLikes({ storage, library, download, logger, history }) {
       title = record.meta.title || title
       album = record.meta.album || album
       durationMs = record.meta.duration ? Math.round(record.meta.duration * 1000) : durationMs
+      isrc = isrc || await isrcFromManifest(record)
     }
     if (!artist || !title) {
       const e = new Error('缺少歌手名 artist 或歌名 title'); e.status = 400; throw e
     }
-    return { artist, title, album, durationMs, trackId, record }
+    return { artist, title, album, durationMs, isrc, trackId, record }
   }
 
   /** 记录口味事件到收听历史（type=dislike/undislike，只进历史与统计，不算播放）。 */
@@ -102,12 +143,14 @@ export function createLikes({ storage, library, download, logger, history }) {
 
   /** 标记喜欢/取消。入参：{trackId} 或 {artist,title,...元数据}；liked 布尔。 */
   async function set(input = {}) {
-    const { artist, title, album, durationMs, trackId } = await resolveInput(input)
+    const { artist, title, album, durationMs, isrc, trackId } = await resolveInput(input)
     const liked = input.liked === true
     const key = likeKey(artist, title)
     const data = await load()
     const local = findInLibrary(key)
     const resolvedId = local ? local.id : (trackId || null)
+    // 带了 ISRC 就补进条目（已有条目缺 isrc 时也补），供音源匹配用
+    if (liked && isrc && data.items[key] && !data.items[key].isrc) data.items[key].isrc = isrc
 
     if (!liked) {
       const existed = Boolean(data.items[key])
@@ -121,13 +164,13 @@ export function createLikes({ storage, library, download, logger, history }) {
     if (clearedDislike) delete data.dislikes[key]
 
     if (local) {
-      if (!data.items[key]) data.items[key] = { key, artist, title, album, durationMs, likedAt: Date.now() }
+      if (!data.items[key]) data.items[key] = withIsrc({ key, artist, title, album, durationMs, likedAt: Date.now() }, isrc)
       await persist()
       return { key, liked: true, disliked: false, trackId: local.id, inLibrary: true, already: true }
     }
 
     // 不在曲库 → 喜欢才下载入库（需有效核实记录）
-    const entry = { key, artist, title, album, durationMs, likedAt: Date.now() }
+    const entry = withIsrc({ key, artist, title, album, durationMs, likedAt: Date.now() }, isrc)
     data.items[key] = entry
     await persist()
     const v = input.verification
@@ -229,6 +272,7 @@ export function createLikes({ storage, library, download, logger, history }) {
           likedAt: src.likedAt || now,
           sources: { [source]: src },
         }
+        if (normalizeIsrc(tr.isrc)) data.items[key].isrc = normalizeIsrc(tr.isrc)
         looseItems.set(lk, key)
         added++
       } else {

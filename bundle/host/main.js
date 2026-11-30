@@ -13,6 +13,8 @@ import { createManage, registerManageRoutes } from './manage.js'
 import { createSearch, registerSearchRoutes } from './search.js'
 import { createLikes, registerLikesRoutes } from './likes.js'
 import { createSourceScan } from './source-scan.js'
+import { createIngest, registerIngestRoutes } from './ingest.js'
+import { createMatch, registerMatchRoutes } from './match.js'
 import { createPreview, registerPreviewRoutes } from './preview.js'
 import { createReco, registerRecoRoutes } from './reco/index.js'
 import { createStarter } from './starter.js'
@@ -40,9 +42,14 @@ export function apply(ctx, config = {}) {
   const search = createSearch({ library, storage, logger })
   const preview = createPreview({ storage, config, logger })
   const likes = createLikes({ storage, library, download, logger, history })
+  // 十七期：导入曲目的「正宗音源」匹配器（结构化 MB 查询链 + 偏好原版评分 + 核实留档）；后台扫描与「入库」按钮/候选弹窗共用
+  const matcher = createMatch({ storage, likes, logger })
   // 十三期：导入曲目后台找音源（只搜不下载；命中写回 likes.json 的 source，前端据此换成实心入库图标）
-  const sourceScan = createSourceScan({ likes, search, logger })
-  const reco = createReco({ history, library, storage, config, logger })
+  const sourceScan = createSourceScan({ likes, matcher, logger })
+  // 十八期：喜欢列表「一键入库」任务（逐首核实音源 → 成批交给下载管线；一键入库 N 首 / 空态主按钮 / 点歌置顶共用）
+  const ingest = createIngest({ likes, matcher, download, logger })
+  // 十三期：推荐新歌栏的华语来源 = 网易云公开「新歌榜」（无需登录；config.recoCharts=false 可关）
+  const reco = createReco({ history, library, storage, config, logger, platforms: config.recoCharts === false ? {} : { netease: createNetease({}) } })
   const starter = createStarter({ storage, library, config, logger })
   const onboarding = createOnboarding({ storage, library, starter, config, logger })
   // QQ 音乐 / 网易云喜欢列表只读导入：默认开启但完全被动（不登录、不同步就不发任何请求）；config.likedSync=false 关闭。
@@ -65,7 +72,9 @@ export function apply(ctx, config = {}) {
       ...registerSyncRoutes(ctx.webServer, { sync, logger }),
       ...registerManageRoutes(ctx.webServer, { manage, logger }),
       ...registerSearchRoutes(ctx.webServer, { search, logger }),
+      ...registerMatchRoutes(ctx.webServer, { match: matcher, logger }),
       ...registerLikesRoutes(ctx.webServer, { likes, logger, scan: sourceScan }),
+      ...registerIngestRoutes(ctx.webServer, { ingest, logger }),
       ...registerPreviewRoutes(ctx.webServer, { preview, logger }),
       ...registerRecoRoutes(ctx.webServer, { reco, logger }),
       ...registerOnboardingRoutes(ctx.webServer, { onboarding, logger }),
@@ -75,6 +84,7 @@ export function apply(ctx, config = {}) {
       for (const dispose of disposers) dispose()
       if (likedSync) likedSync.dispose()
       sourceScan.dispose()
+      ingest.dispose()
       reco.dispose()
       starter.dispose()
       preview.dispose()

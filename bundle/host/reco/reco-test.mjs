@@ -1207,5 +1207,312 @@ const fakeImages = {
   await rm(tmp, { recursive: true, force: true })
 }
 
+// ---------- T. 0.8.8 新歌栏加满：新歌栏加满（流派主来源 / 曲库补充歌手 / 按构造核实 / 365 天兜底 / 预算） ----------
+{
+  const { createVerifier } = await import('./verify.js')
+  const { orderTags, NEW_RELEASE_DAYS, NEW_RELEASE_FALLBACK_DAYS } = await import('./discover.js')
+  const day = (offset) => new Date(Date.now() - offset * 24 * 3600 * 1000).toISOString().slice(0, 10)
+  const tmp = await mkdtemp(join(tmpdir(), 'reco-newcol-'))
+
+  // T1 标签整形：丢非音乐标签、宽泛标签排后、保持相对顺序、去重、小写
+  const ordered = orderTags(['Rock', 'contemporary christian', 'actor', 'pop rock', 'rock ', 'seen live', 'Cantonese'])
+  t('T1a orderTags 丢 actor/seen live、去重小写', !ordered.includes('actor') && !ordered.includes('seen live') && ordered.filter((x) => x === 'rock').length === 1)
+  t('T1b orderTags 具体标签在前、宽泛标签在后且各自保持原序', ordered.join(',') === 'contemporary christian,pop rock,cantonese,rock')
+
+  // T2 按构造核实：落同形记录、URL 指向 recording 页、非法 MBID 拒绝、二次读缓存
+  const verifier = createVerifier({ storage: { dataDir: tmp }, logger: { warn: () => {} } })
+  const mbid = '11111111-2222-3333-4444-555555555555'
+  const rec = await verifier.verifyRecording({ artist: 'Artist A', title: 'Song A', durationMs: 200000.4, mbid, album: 'Album A', releaseGroupIds: ['rg1', 'rg1', 'rg2', 'rg3', 'rg4'] })
+  t('T2a verifyRecording 记录形状', rec?.verification?.source === 'musicbrainz' && rec.verification.url === `https://musicbrainz.org/recording/${mbid}`
+    && Number.isFinite(rec.verification.verifiedAt) && rec.matched?.album === 'Album A' && rec.matched?.durationMs === 200000 && rec.releaseGroupIds.length === 3)
+  t('T2b 非法 MBID / 缺标题 → null', (await verifier.verifyRecording({ artist: 'A', title: 'B', mbid: 'not-a-mbid' })) === null
+    && (await verifier.verifyRecording({ artist: 'A', mbid })) === null)
+  const rec2 = await verifier.verifyRecording({ artist: 'Artist A', title: 'Song A', mbid })
+  t('T2c 二次核实读缓存（同 verifiedAt）', rec2?.verification?.verifiedAt === rec.verification.verifiedAt)
+  // 与 verify.js cacheKey 同算法：norm(artist::title) 的 sha1 前 16 位
+  const normKeyRaw = (s) => String(s).toLowerCase().replace(/[\s'"’·・\-—–,，.。!！?？:：;；()（）\[\]【】]/g, '')
+  const { createHash } = await import('node:crypto')
+  const archived = await readFile(join(tmp, 'cache', 'verifications', `${createHash('sha1').update(normKeyRaw('Artist A::Song A')).digest('hex').slice(0, 16)}.json`), 'utf8').then(JSON.parse).catch(() => null)
+  t('T2d 核实记录落在 cache/verifications（下载侧留档比对同 key）', archived?.verification?.url === rec.verification.url)
+
+  // T3 verifyToItems：候选带 recordingMbid → 走 verifyRecording、不再逐首文本检索；无 MBID 候选退回 verify
+  {
+    const calls = { verify: [], verifyRecording: [] }
+    const fakeVerifier2 = {
+      async verify({ title }) { calls.verify.push(title); return { verification: { source: 'musicbrainz', url: 'https://musicbrainz.org/recording/text', verifiedAt: Date.now() }, matched: {} } },
+      async verifyRecording({ mbid, title }) { calls.verifyRecording.push(title); return { verification: { source: 'musicbrainz', url: `https://musicbrainz.org/recording/${mbid}`, verifiedAt: Date.now() }, matched: {}, releaseGroupIds: ['rg-x'] } },
+    }
+    const cands = [
+      { category: 'new', artist: 'M1', title: 'MT1', album: 'AL', releaseDate: day(3), recordingMbid: 'aaaaaaaa-0000-0000-0000-000000000001', releaseGroupIds: ['rg1'], reason: 'r' },
+      { category: 'new', artist: 'M1', title: 'MT2', album: 'AL', releaseDate: day(3), recordingMbid: 'aaaaaaaa-0000-0000-0000-000000000002', releaseGroupIds: ['rg1'], reason: 'r' },
+      { category: 'new', artist: 'M2', title: 'MT3', releaseDate: day(9), reason: 'r' }, // 无 MBID（旧缓存）→ 文本核实
+    ]
+    const hintField = { genre: 'genreHint', language: 'languageHint', era: 'eraHint', scene: 'sceneHint', wildcard: 'sceneHint' }
+    const fakeDiscover3 = {
+      async findArtist(name) { return { mbid: 'x', name, tags: [] } },
+      async buildArtistList() { return { artists: [], cursor: 0 } },
+      async buildNewCandidates() { return cands },
+      async buildSimilarCandidates() { return [] },
+      async buildExploreCandidates({ slots }) {
+        const out = []
+        for (const s of slots) for (let i = 0; i < 4; i++) out.push({ category: 'explore', axis: s.axis, artist: `${s.axis}A${i}`, title: `${s.axis}T${i}`, reason: 'r', durationMs: 200000, [hintField[s.axis]]: s.axis === 'wildcard' ? '意外之喜' : `${s.axis}val` })
+        return { candidates: out, cursors: {} }
+      },
+    }
+    const reco3 = createReco({
+      history: { read: async () => ({ events: [], total: 0 }) },
+      library: { snapshot: () => ({ tracks: [], scannedAt: 1 }) },
+      storage: { dataDir: join(tmp, 't3') }, logger: { warn: () => {} }, verifier: fakeVerifier2, discover: fakeDiscover3, images: fakeImages,
+    })
+    const s3 = await reco3.sections()
+    t('T3 带 MBID 的 2 首按构造核实、无 MBID 的 1 首文本核实（今日栏仍走文本核实）', calls.verifyRecording.join(',') === 'MT1,MT2' && calls.verify.includes('MT3') && !calls.verify.includes('MT1'))
+    t('T3b 新歌栏 3 首且 URL 各指向自己的 recording 页', s3.new.length === 3 && s3.new.every((i) => /^https:\/\/musicbrainz\.org\/recording\/(aaaa|text)/.test(i.verification.url)))
+    t('T3c 专辑字段保留', s3.new.filter((i) => i.album === 'AL').length === 2)
+  }
+
+  // T4 buildNewCandidates（假 fetch，真实 discover）：流派为主来源、跨标签去重、专辑上限、携带 MBID、stats 计数、365 天兜底只补旧发行
+  {
+    const origFetch = globalThis.fetch
+    const urls = []
+    const recordings = (prefix, n) => ({ recordings: Array.from({ length: n }, (_, i) => ({ id: `${prefix}${i}`, title: `${prefix}T${i}`, length: 200000 + i, video: false, 'artist-credit': [{ name: prefix === 'alb' ? 'Band A' : 'Singer B' }] })) })
+    globalThis.fetch = async (url) => {
+      const u = decodeURIComponent(String(url)).replace(/\+/g, ' ') // mb.js 把 query 整体编码（空格为 +），先还原再按内容路由
+      urls.push(u)
+      const ok = (data) => ({ ok: true, status: 200, json: async () => data })
+      if (u.includes('/ws/2/artist?') && u.includes('query=')) {
+        const name = decodeURIComponent(u.match(/artist:"([^"]+)"/)?.[1] ?? '')
+        return name === 'Ghost' ? ok({ artists: [] }) : ok({ artists: [{ id: `mb-${name}`, name, score: 100, tags: [] }] })
+      }
+      if (u.includes('inc=artist-rels')) return ok({ relations: [] })
+      if (u.includes('/ws/2/release-group?') && u.includes('query=')) {
+        const tag = u.match(/tag:"([^"]+)"/)?.[1]
+        const cutoff = u.match(/firstreleasedate:\[(\S+) TO \*\]/)?.[1]
+        const old = cutoff < day(NEW_RELEASE_DAYS) // 365 天窗口的截止日更早
+        if (tag === 'worship') return ok({ 'release-groups': [
+          { id: 'rg-alb', title: 'Worship Album', 'first-release-date': day(10), 'primary-type': 'Album' },
+          { id: 'rg-sin', title: 'Worship Single', 'first-release-date': day(5), 'primary-type': 'Single' },
+          ...(old ? [{ id: 'rg-old', title: 'Worship Old EP', 'first-release-date': day(300), 'primary-type': 'EP' }] : []),
+        ] })
+        if (tag === 'rock') return ok({ 'release-groups': [
+          { id: 'rg-sin', title: 'Worship Single', 'first-release-date': day(5), 'primary-type': 'Single' }, // 跨标签重复的 release-group
+          { id: 'rg-rock', title: 'Rock Single', 'first-release-date': day(3), 'primary-type': 'Single' },
+          { id: 'rg-live', title: 'Live', 'first-release-date': day(1), 'primary-type': 'Album', 'secondary-types': ['Live'] },
+        ] })
+        return ok({ 'release-groups': [] })
+      }
+      if (u.includes('/ws/2/release-group?')) return ok({ 'release-groups': [{ id: 'rg-ancient', title: 'Ancient', 'first-release-date': day(900), 'primary-type': 'Album' }] })
+      if (u.includes('/ws/2/release?')) {
+        const rg = u.match(/release-group=([^&]+)/)?.[1]
+        const rel = { 'rg-alb': 'rel-alb', 'rg-sin': 'rel-sin', 'rg-rock': 'rel-rock', 'rg-old': 'rel-old' }[rg]
+        return ok({ releases: rel ? [{ id: rel, title: rg, date: day(5) }] : [] })
+      }
+      if (u.includes('/ws/2/recording?')) {
+        const rel = u.match(/release=([^&]+)/)?.[1]
+        if (rel === 'rel-alb') return ok(recordings('alb', 5)) // 同专辑 5 首 → 上限 2
+        if (rel === 'rel-sin') return ok(recordings('sin', 1))
+        if (rel === 'rel-rock') return ok(recordings('rck', 1))
+        if (rel === 'rel-old') return ok(recordings('old', 1))
+      }
+      throw new Error(`unexpected ${u}`)
+    }
+    try {
+      const d = createDiscover({ storage: { dataDir: join(tmp, 't4') }, logger: { warn: () => {} } })
+      const stats = {}
+      const out = await d.buildNewCandidates({
+        seedArtists: ['Seed A', 'Ghost'], tasteGenres: ['actor', 'worship', 'rock'], limit: 6, cursor: 0, stats,
+      })
+      // limit=6 → enough=10：worship 专辑 2 + 单曲 1 + rock 单曲 1 = 4 < limit → 365 天兜底补 1 首（rg-old）
+      t('T4a 候选 5 首：专辑上限 2 + 单曲 1 + rock 单曲 1 + 365 天兜底 1', out.length === 5)
+      t('T4b 流派标签整形后为 [worship, rock]（actor 丢弃）', stats.tags?.join(',') === 'worship,rock')
+      t('T4c 跨标签重复的 rg-sin 只取一次（按 release-group 去重）', out.filter((c) => c.album === 'Worship Single').length === 1 && urls.filter((u) => u.includes('release-group=rg-sin')).length === 1)
+      t('T4d 候选携带 recordingMbid 与 releaseGroupIds', out.every((c) => /^alb|^sin|^rck|^old/.test(c.recordingMbid) && Array.isArray(c.releaseGroupIds) && c.releaseGroupIds.length === 1))
+      t('T4e stats：来源计数 raw/admitted + 丢弃原因 + 标签池 + 未超预算', stats.admitted?.genre === 4 && stats.admitted?.genre365 === 1 && stats.raw?.genre === 7
+        && stats.dropped?.albumCap === 3 && stats.tagPool?.['worship@180d'] === 2 && stats.tagPool?.['rock@180d'] === 2 && stats.tagPool?.[`worship@${NEW_RELEASE_FALLBACK_DAYS}d`] === 3 && stats.overBudget === false)
+      t('T4f 真实发行日降序、理由带年份与专辑', out[0]?.releaseDate >= out.at(-1)?.releaseDate && out.some((c) => c.reason.includes('2026') && c.reason.includes('《Worship Album》')))
+      t('T4g Live 次级类型不进候选、种子歌手近 900 天前的发行不进候选', !out.some((c) => c.album === 'Live' || c.album === 'Ancient'))
+      // 预算为 0：一个请求都不发、直接返回空
+      urls.length = 0
+      const stats0 = {}
+      const out0 = await d.buildNewCandidates({ seedArtists: ['Seed A'], tasteGenres: ['worship'], limit: 20, cursor: 0, budgetMs: 0, stats: stats0 })
+      t('T4h 预算 0ms → 零请求、空候选、overBudget', out0.length === 0 && urls.length === 0 && stats0.overBudget === true)
+    } finally {
+      globalThis.fetch = origFetch
+    }
+  }
+
+  // U 0.8.8 华语补位：网易云新歌榜作为华语来源（verifyPlatform 真实落盘）+ 新歌栏两路合并 + 曲库歌手新发行缓存
+  {
+    const { createVerifier } = await import('./verify.js')
+    const { createMediaCore } = await import('../media-core.js')
+    const { createHash } = await import('node:crypto')
+    const normKeyRaw = (v) => String(v).toLowerCase().replace(/[\s'"’·・\-—–,，.。!！?？:：;；()（）\[\]【】]/g, '')
+    const cacheFileOf = (dataDir, artist, title) => join(dataDir, 'cache', 'verifications', `${createHash('sha1').update(normKeyRaw(`${artist}::${title}`)).digest('hex').slice(0, 16)}.json`)
+    const url = 'https://music.163.com/song?id=3465201773'
+
+    // U1 verifyPlatform：歌曲页即凭证；与 MusicBrainz 记录共存于同一留档文件；同链接 30 天内复用；非法来源/域名拒绝
+    {
+      const real = createVerifier({ storage: { dataDir: join(tmp, 'u1') }, logger: { warn: () => {} } })
+      t('U1 verifier 暴露 verifyPlatform', typeof real.verifyPlatform === 'function')
+      const r1 = await real.verifyPlatform({ source: 'netease', url, artist: 'Gareth.T', title: '心动一半', durationMs: 200000, album: '心动一半' })
+      t('U1a 记录：source=netease、url 为歌曲页、platform.id 取自查询串、query 标注新歌榜', r1?.verification?.source === 'netease' && r1.verification.url === url && r1.platform?.id === '3465201773' && r1.verification.query === 'netease 新歌榜' && r1.matched?.durationMs === 200000)
+      t('U1b 留档文件已写入 cache/verifications', JSON.parse(await readFile(cacheFileOf(join(tmp, 'u1'), 'Gareth.T', '心动一半'), 'utf8')).verification?.source === 'netease')
+      const r2 = await real.verifyPlatform({ source: 'netease', url, artist: 'Gareth.T', title: '心动一半', durationMs: 1 })
+      t('U1c 同链接复用旧记录（不重写 verifiedAt）', r2.verification.verifiedAt === r1.verification.verifiedAt && r2.matched.durationMs === 200000)
+      const mb = await real.verifyRecording({ artist: 'Gareth.T', title: '心动一半', mbid: 'aaaaaaaa-0000-0000-0000-000000000001', album: '心动一半' })
+      const all = JSON.parse(await readFile(cacheFileOf(join(tmp, 'u1'), 'Gareth.T', '心动一半'), 'utf8'))
+      t('U1d MusicBrainz 记录加入后文件变数组、两条都在', Array.isArray(all) && all.length === 2 && all.some((x) => x.verification.source === 'musicbrainz') && all.some((x) => x.verification.source === 'netease') && mb.verification.source === 'musicbrainz')
+      const again = await real.verify({ artist: 'Gareth.T', title: '心动一半', durationMs: 200000 })
+      t('U1e 文本核实命中缓存时只认 MusicBrainz 那条', again?.verification?.source === 'musicbrainz')
+      t('U1f 非法输入一律 null：非 https / 域名不符 / 来源不在表内 / 缺歌手', (await real.verifyPlatform({ source: 'netease', url: 'http://music.163.com/song?id=1', artist: 'A', title: 'B' })) === null
+        && (await real.verifyPlatform({ source: 'netease', url: 'https://evil.example/song?id=1', artist: 'A', title: 'B' })) === null
+        && (await real.verifyPlatform({ source: 'koakuu', url, artist: 'A', title: 'B' })) === null
+        && (await real.verifyPlatform({ source: 'netease', url, artist: '', title: 'B' })) === null)
+    }
+
+    // U2 下载侧信任：source=netease + 官网歌曲页 + 本机留档一致 → 放行；链接被改 / 域名不符 / 未知来源 → 拒绝
+    {
+      const dataDir = join(tmp, 'u2')
+      const real = createVerifier({ storage: { dataDir }, logger: { warn: () => {} } })
+      await real.verifyPlatform({ source: 'netease', url, artist: 'Gareth.T', title: '心动一半', durationMs: 200000 })
+      const core = createMediaCore({ storage: { dataDir }, logger: { warn: () => {} } })
+      const item = { artist: 'Gareth.T', title: '心动一半', verification: { source: 'netease', url, verifiedAt: Date.now() } }
+      t('U2 网易云歌曲页核实记录可通过下载前置校验', (await core.checkVerification(item)) === null)
+      const tampered = await core.checkVerification({ ...item, verification: { ...item.verification, url: 'https://music.163.com/song?id=2' } })
+      t('U2a 链接与留档不一致 → 拒绝（含查询串比对）', typeof tampered === 'string' && tampered.includes('留档'))
+      const wrongHost = await core.checkVerification({ ...item, verification: { ...item.verification, url: 'https://music.163.com.evil.example/song?id=3465201773' } })
+      t('U2b 域名不是官网 → 拒绝', typeof wrongHost === 'string' && wrongHost.includes('官网'))
+      const unknown = await core.checkVerification({ ...item, verification: { ...item.verification, source: 'koakuu', url } })
+      t('U2c 未知来源 → 拒绝', typeof unknown === 'string' && unknown.includes('不受信任'))
+    }
+
+    // U3 新歌栏合并：曲库中文占比 ≥30% → 榜单补位到目标数（专辑上限 2、排除曲库/当前批/英文/超一年/无日期），
+    //    与 MB 两路按发行日降序取 20；没有平台或没有华语亲和时不碰榜单
+    const chartSong = (id, artist, title, album, releaseDate) => ({ id: String(id), artist, title, album, durationMs: 210000, releaseDate, coverUrl: `https://p1.music.126.net/${id}.jpg`, url: `https://music.163.com/song?id=${id}`, chart: { id: '3779629', name: '新歌榜' } })
+    const chart = [
+      chartSong(1, '罗言', '冬天又来临', '冬天又来临', day(15)), chartSong(2, '罗言', '冬天又来临（伴奏）', '冬天又来临', day(15)), chartSong(3, '罗言', '冬天又来临（Instrumental）', '冬天又来临', day(15)), // 同专辑第 3 首被上限挡掉
+      chartSong(4, 'Gareth.T', '心动一半', '心动一半', day(4)), chartSong(5, 'Gareth.T', '半心运动', '心动一半', day(4)),
+      chartSong(6, '万妮达', '25°C', '25°C', day(9)), chartSong(7, '万妮达', '25°C（Live）', '25°C', day(9)),
+      chartSong(8, '那英', 'Letting Go', 'Letting Go', day(12)), chartSong(9, '蔡健雅', 'Letting Go（Duet）', 'Letting Go', day(12)),
+      chartSong(10, 'The Weeknd', 'Hong Kong', 'Hong Kong', day(30)), // 无中文 → 跳过
+      chartSong(11, '老歌手', '很老的歌', '老专辑', day(400)), // 超过一年 → 跳过
+      chartSong(12, '王菲', '曲库里有的歌', '菲', day(3)), // 曲库里已有 → 跳过
+      chartSong(13, 'Singer B', 'T5（Remix）', 'AL5', day(2)), // 与当前批 T5 同曲（括号去掉后同键）→ 跳过
+      chartSong(14, '江辰', '成全', '成全', ''), // 无发行日 → 跳过
+    ]
+    const makeCjkReco = async (sub, { withPlatform, tracks, extraCands = [] }) => {
+      const dataDir = join(tmp, `u3${sub}`)
+      const real = createVerifier({ storage: { dataDir }, logger: { warn: () => {} } })
+      const calls = { platform: 0, recording: 0 }
+      const verifier = {
+        verify: async () => null, // 今日栏文本核实不联网：直接当未命中
+        verifyRecording: async ({ artist, title, mbid }) => { calls.recording++; return { artist, title, matched: {}, verification: { source: 'musicbrainz', url: `https://musicbrainz.org/recording/${mbid}`, verifiedAt: Date.now() } } },
+        verifyPlatform: async (q) => { calls.platform++; return real.verifyPlatform(q) },
+      }
+      const cands = Array.from({ length: 20 }, (_, i) => ({ category: 'new', artist: 'Singer B', title: `T${i}`, album: `AL${i}`, releaseDate: day(30 + i * 10), recordingMbid: `bbbbbbbb-0000-0000-0000-${String(i).padStart(12, '0')}`, releaseGroupIds: ['rg1'], reason: 'r' }))
+      const hintField = { genre: 'genreHint', language: 'languageHint', era: 'eraHint', scene: 'sceneHint', wildcard: 'sceneHint' }
+      const discover = {
+        async findArtist(name) { return { mbid: 'x', name, tags: [] } },
+        async buildArtistList() { return { artists: [], cursor: 0 } },
+        async buildNewCandidates() { return [...cands, ...extraCands] },
+        async buildSimilarCandidates() { return [] },
+        async buildExploreCandidates({ slots }) {
+          const out = []
+          for (const s of slots) for (let i = 0; i < 4; i++) out.push({ category: 'explore', axis: s.axis, artist: `${s.axis}A${i}`, title: `${s.axis}T${i}`, reason: 'r', durationMs: 200000, [hintField[s.axis]]: s.axis === 'wildcard' ? '意外之喜' : `${s.axis}val` })
+          return { candidates: out, cursors: {} }
+        },
+      }
+      const reco = createReco({
+        history: { read: async () => ({ events: [], total: 0 }) },
+        library: { snapshot: () => ({ tracks, scannedAt: 1 }), getRecord: () => null },
+        storage: { dataDir }, logger: { warn: () => {} }, verifier, discover, images: fakeImages,
+        ...(withPlatform ? { platforms: { netease: { newReleases: async ({ limit }) => { t('U3 榜单按 100 首拉取', limit === 100); return chart } } } } : {}),
+      })
+      const sections = await reco.sections()
+      return { sections, calls }
+    }
+    const cjkTracks = [...['伍佰', '王菲', '王傑', '孫燕姿'].map((artist, i) => ({ id: `l${i}`, artist, title: `曲库里有的歌${i || ''}`, album: 'a', durationMs: 200000 })), ...Array.from({ length: 6 }, (_, i) => ({ id: `e${i}`, artist: `English ${i}`, title: `Song ${i}`, album: 'b', durationMs: 200000 }))]
+    const { sections: sA, calls: cA } = await makeCjkReco('a', { withPlatform: true, tracks: cjkTracks }) // 中文占比 40% → 目标 8 首
+    const chartItemsA = sA.new.filter((i) => i.platform?.source === 'netease')
+    t('U3a 新歌栏 20 首，其中榜单 8 首（专辑上限 2 + 四张专辑）', sA.new.length === 20 && chartItemsA.length === 8)
+    t('U3b 榜单曲目带 netease 核实（歌曲页）、发行日、理由与封面', chartItemsA.every((i) => i.verification?.source === 'netease' && /^https:\/\/music\.163\.com\/song\?id=\d+$/.test(i.verification.url) && i.releaseDate && i.reason?.startsWith('新歌推荐：新歌榜 · ') && i.coverUrl))
+    t('U3c 跳过的 6 首：同专辑第 3 首 / 英文 / 超一年 / 曲库已有 / 当前批同曲 / 无日期', ['3', '10', '11', '12', '13', '14'].every((id) => !chartItemsA.some((i) => i.platform.id === id)))
+    const dates = sA.new.map((i) => i.releaseDate)
+    t('U3d 两路合并后按发行日降序：榜单 8 首在前、MB 12 首在后且为较新的 12 首', dates.every((d, i) => i === 0 || dates[i - 1] >= d) && sA.new.slice(0, 8).every((i) => i.platform) && sA.new.slice(8).every((i) => !i.platform && i.artist === 'Singer B') && !sA.new.some((i) => i.title === 'T12') && sA.new.some((i) => i.title === 'T11'))
+    t('U3e 核实调用：榜单只核实入选的 8 首、MB 候选 20 首按构造核实', cA.platform === 8 && cA.recording === 20)
+    t('U3f 榜单核实记录已落盘，可过下载前置校验', (await createMediaCore({ storage: { dataDir: join(tmp, 'u3a') }, logger: { warn: () => {} } }).checkVerification(chartItemsA[0])) === null)
+    // 曲库歌手来源的候选发行日更旧（如 9 月的专辑），合并时优先保留，不被流派池「本周新发行」挤掉
+    const libCands = [
+      { category: 'new', artist: '田馥甄', title: '要先去的地方', album: '要去什麼地方', releaseDate: day(67), recordingMbid: 'cccccccc-0000-0000-0000-000000000001', releaseGroupIds: ['rg2'], reason: 'r', source: 'library' },
+      { category: 'new', artist: '周華健', title: '少年', album: '少年', releaseDate: day(185), recordingMbid: 'cccccccc-0000-0000-0000-000000000002', releaseGroupIds: ['rg3'], reason: 'r', source: 'library365' },
+    ]
+    const { sections: sL, calls: cL } = await makeCjkReco('l', { withPlatform: true, tracks: cjkTracks, extraCands: libCands })
+    t('U3i 曲库歌手的 2 首（含 180–365 天的 library365）留在新歌栏里，挤掉的是流派池里最旧的 10 首', sL.new.length === 20
+      && ['田馥甄', '周華健'].every((a) => sL.new.some((i) => i.artist === a && i.source?.startsWith('library')))
+      && sL.new.filter((i) => i.platform).length === 8 && sL.new.filter((i) => i.artist === 'Singer B').length === 10
+      && sL.new.some((i) => i.title === 'T0') && !sL.new.some((i) => i.title === 'T10')
+      && cL.recording === 22 && sL.new.every((i) => i.releaseDate) && sL.new.map((i) => i.releaseDate).every((d, i, arr) => i === 0 || arr[i - 1] >= d))
+    const { sections: sB, calls: cB } = await makeCjkReco('b', { withPlatform: false, tracks: cjkTracks })
+    t('U3g 没有平台接入 → 新歌栏全是 MB 候选、不调 verifyPlatform', sB.new.length === 20 && sB.new.every((i) => !i.platform && i.verification.source === 'musicbrainz') && cB.platform === 0)
+    const { sections: sC, calls: cC } = await makeCjkReco('c', { withPlatform: true, tracks: cjkTracks.slice(4) }) // 全英文曲库、口味未设 → 无华语亲和
+    t('U3h 没有华语亲和 → 不碰榜单', sC.new.length === 20 && sC.new.every((i) => !i.platform) && cC.platform === 0)
+
+    // U4 曲库歌手新发行：按歌手落缓存 library-fresh.json，每批只新查 maxLibraryArtists 位；第二批不再打 MB
+    {
+      const origFetch = globalThis.fetch
+      const urls = []
+      const recordings = (prefix, n) => ({ recordings: Array.from({ length: n }, (_, i) => ({ id: `${prefix}${i}`, title: `${prefix}T${i}`, length: 200000 + i, video: false, 'artist-credit': [{ name: 'Fresh Singer' }] })) })
+      globalThis.fetch = async (url) => {
+        const u = decodeURIComponent(String(url)).replace(/\+/g, ' ')
+        urls.push(u)
+        const ok = (data) => ({ ok: true, status: 200, json: async () => data })
+        if (u.includes('/ws/2/artist?') && u.includes('query=')) {
+          const name = decodeURIComponent(u.match(/artist:"([^"]+)"/)?.[1] ?? '')
+          return name === 'Ghost' ? ok({ artists: [] }) : ok({ artists: [{ id: `mb-${name}`, name, score: 100, tags: [] }] })
+        }
+        if (u.includes('inc=artist-rels')) return ok({ relations: [] })
+        if (u.includes('/ws/2/release-group?') && u.includes('query=')) return ok({ 'release-groups': [] }) // 不给流派池：候选只来自曲库歌手
+        if (u.includes('/ws/2/release-group?')) {
+          const who = u.match(/artist=mb-([^&]+)/)?.[1]
+          if (who === 'Fresh') return ok({ 'release-groups': [{ id: 'rg-new', title: 'Fresh EP', 'first-release-date': day(20), 'primary-type': 'EP' }, { id: 'rg-ancient', title: 'Fresh Old', 'first-release-date': day(500), 'primary-type': 'Album' }] })
+          if (who === 'Stale') return ok({ 'release-groups': [{ id: 'rg-stale', title: 'Stale Old', 'first-release-date': day(400), 'primary-type': 'Album' }] })
+          return ok({ 'release-groups': [] })
+        }
+        if (u.includes('/ws/2/release?')) {
+          const rg = u.match(/release-group=([^&]+)/)?.[1]
+          return ok({ releases: [{ id: `rel-${rg}`, title: rg, date: day(5) }] })
+        }
+        if (u.includes('/ws/2/recording?')) {
+          const rel = u.match(/release=([^&]+)/)?.[1]
+          if (rel === 'rel-rg-new') return ok(recordings('new', 3))
+          if (rel === 'rel-rg-stale') return ok(recordings('stale', 1))
+        }
+        throw new Error(`unexpected ${u}`)
+      }
+      try {
+        const d = createDiscover({ storage: { dataDir: join(tmp, 'u4') }, logger: { warn: () => {} } })
+        const base = { seedArtists: [], extraSeedArtists: ['Stale', 'Fresh', 'Ghost'], libraryKeys: new Set(), recentKeys: new Set(), extraKeys: new Set(), tasteGenres: [], limit: 20, cursor: 0 }
+        const stats1 = {}
+        const out1 = await d.buildNewCandidates({ ...base, stats: stats1 })
+        const artistHits1 = urls.filter((u) => u.includes('/ws/2/artist?') || (u.includes('/ws/2/release-group?') && !u.includes('query='))).length
+        t('U4a 第一批：只收「近一年有新发行」的 Fresh（EP 3 首取专辑上限 2，旧专辑不进），Stale 被查过但无新发行', out1.length === 2 && out1.every((c) => c.album === 'Fresh EP') && stats1.freshLibrary?.join() === `Fresh@${day(20)}` && stats1.freshChecks === 3 && stats1.admitted?.library === 2 && stats1.dropped?.albumCap === 1)
+        t('U4b 请求 5 次：Stale/Fresh 各 2 次（查歌手 + 发行组），Ghost 查无此人只 1 次也算查过', artistHits1 === 5)
+        const saved = JSON.parse(await readFile(join(tmp, 'u4', 'cache', 'reco', 'library-fresh.json'), 'utf8'))
+        t('U4c library-fresh.json 记下三位歌手（含查无此人的 Ghost）', saved.entries?.Fresh?.latest === day(20) && saved.entries?.Stale?.latest === null && saved.entries?.Ghost?.latest === null)
+        urls.length = 0
+        const stats2 = {}
+        const out2 = await d.buildNewCandidates({ ...base, stats: stats2 })
+        const artistHits2 = urls.filter((u) => u.includes('/ws/2/artist?') || (u.includes('/ws/2/release-group?') && !u.includes('query='))).length
+        t('U4d 第二批：命中缓存、零次歌手/发行组请求，Fresh 仍在候选里', stats2.freshChecks === 0 && artistHits2 === 0 && out2.length === 2 && stats2.freshLibrary?.join() === `Fresh@${day(20)}`)
+        const stats3 = {}
+        const out3 = await d.buildNewCandidates({ ...base, maxLibraryArtists: 1, extraSeedArtists: ['Stale', 'Fresh', 'Brand New'], stats: stats3 })
+        t('U4e 新歌手每批最多查 maxLibraryArtists 位：Brand New 不在首批，Fresh 命中缓存仍在', stats3.freshChecks === 1 && !out3.some((c) => c.album === 'Brand New EP') && out3.filter((c) => c.album === 'Fresh EP').length === 2)
+      } finally {
+        globalThis.fetch = origFetch
+      }
+    }
+  }
+  await rm(tmp, { recursive: true, force: true })
+}
+
 console.log(`\nreco-test: ${pass} pass, ${fail} fail`)
 process.exit(fail ? 1 : 0)

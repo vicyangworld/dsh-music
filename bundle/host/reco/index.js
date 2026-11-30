@@ -3,7 +3,7 @@
  * → 70/30 配额装配（7 相近 + 3 探索，探索轴轮换 + 意外之喜位）→ 逐首联网核实 → 自动补位 → 本地留档。
  * 不依赖任何 LLM 服务；llm.js 保留但不再被引用。
  * 推荐记录只存本地 ~/.dsh/dsh-music/reco-history.json；核实缓存 cache/verifications/；发现缓存 cache/reco/。
- * 导出：createReco({history, library, storage, config, logger}) + registerRecoRoutes()。
+ * 导出：createReco({history, library, storage, config, logger, platforms}) + registerRecoRoutes()。
  * 磐石接线（bundle/host/main.js，属其写范围）：
  *   inject 只需 ['webServer']（不再需要 'llm'，已有也兼容）
  *   import { createReco, registerRecoRoutes } from './reco/index.js'
@@ -13,7 +13,7 @@
 import { join, dirname } from 'node:path'
 import { readFile, writeFile, rename, mkdir } from 'node:fs/promises'
 import { createVerifier } from './verify.js'
-import { createDiscover, normalizeTaste } from './discover.js'
+import { createDiscover, normalizeTaste, orderTags } from './discover.js'
 import { detectLanguage } from './diversity.js'
 import { topArtists, planExploreSlots, normKey, assembleBatch, exploreCandidateOk } from './quota.js'
 import { interpretStyle, styleQueryPlan, fallbackPlan, FALLBACK_GENRES } from './style.js'
@@ -27,8 +27,10 @@ const RECENT_NEW_MAX = 60 // 新歌栏防回跳：最近 3 批（20 首/批）�
 const NEW_COLUMN_MIN_CANDS = 12 // 新歌栏候选少于此数就逐级放宽排除（宁重不空）
 const STYLE_LIMIT = 8 // 风格搜索结果上限
 const BOOTSTRAP_HISTORY_EVENTS = 3 // 播放事件少于此值视为历史不足（D3 冷启动探索批次）
+const CHART_TTL_MS = 6 * 3600 * 1000 // 0.8.8 华语补位：新歌榜缓存 6 小时（榜单每天更新，没必要每次刷新都拉）
+const CJK_RE = /[\u3400-\u9fff\uf900-\ufaff\u3040-\u30ff\uac00-\ud7af]/ // 中日韩文字（用于判断「中文歌手」）
 
-export function createReco({ history, library, storage, config = {}, logger, verifier: verifierOverride, discover: discoverOverride, images: imagesOverride, now: nowOverride } = {}) {
+export function createReco({ history, library, storage, config = {}, logger, verifier: verifierOverride, discover: discoverOverride, images: imagesOverride, now: nowOverride, platforms: platformsOverride } = {}) {
   const warn = (msg) => logger?.warn?.(msg)
   // 十期：可注入时钟（单测模拟跨天/当日复用）；默认真实时间
   const now = typeof nowOverride === 'function' ? nowOverride : () => Date.now()
@@ -36,6 +38,8 @@ export function createReco({ history, library, storage, config = {}, logger, ver
   const verifier = verifierOverride ?? createVerifier({ storage, logger })
   const discover = discoverOverride ?? createDiscover({ storage, logger })
   const images = imagesOverride ?? createImages({ storage, logger, config })
+  // 0.8.8 华语补位：平台来源（网易云 { newReleases }）——新歌栏的华语补位；未注入或无该方法时该来源静默跳过
+  const platforms = platformsOverride ?? {}
   const stateFile = join(storage.dataDir, 'reco-state.json')
   const historyFile = join(storage.dataDir, 'reco-history.json')
   let generating = false
@@ -140,11 +144,23 @@ export function createReco({ history, library, storage, config = {}, logger, ver
       const a = await discover.findArtist(name)
       for (const tag of a?.tags ?? []) genres.add(tag)
     }
+    // 0.8.8 新歌栏加满：曲库里种子之外的高频歌手（第 5–12 位）的 MB 标签作新歌栏的补充流派（libraryTags），
+    // 这些歌手本身作补充种子（libraryArtists）。profile.genres 语义不变（仍是种子标签），不波及今日栏打分。
+    // 0.8.8 华语补位：扩到 8 位，discover 侧先筛「近一年有新发行」再取（老歌手不再占名额）。
+    const ranked = [...artistWeight.entries()].sort((a, b) => b[1] - a[1]).map(([artist]) => artist)
+    const libraryArtists = ranked.slice(seedArtists.length, seedArtists.length + 8)
+    // 0.8.8 华语补位：种子之外的全部曲库歌手（按权重），供 computeNewColumn 做「中文优先」排序后交给 discover 逐批查新发行
+    const libraryRanked = ranked.slice(seedArtists.length)
+    const libraryTags = new Set()
+    for (const name of libraryArtists) {
+      const a = await discover.findArtist(name)
+      for (const tag of a?.tags ?? []) if (!genres.has(tag)) libraryTags.add(tag)
+    }
     const profileValues = new Set([...genres, ...languages].map((v) => String(v).toLowerCase()))
     const profile = { genres: [...genres], languages: [...languages], eras: [] }
     const libraryKeys = new Set(tracks.map((r) => { const { artist, title } = flat(r); return normKey(artist, title) }))
     const recentKeys = new Set(events.slice(0, 40).map((e) => normKey(e.artist, e.title)))
-    return { seedArtists, topArtistSet, profileValues, profile, libraryKeys, recentKeys }
+    return { seedArtists, topArtistSet, profileValues, profile, libraryKeys, recentKeys, libraryArtists, libraryRanked, libraryTags: [...libraryTags] }
   }
 
   function sameLocalDay(a, b) {
@@ -225,7 +241,9 @@ export function createReco({ history, library, storage, config = {}, logger, ver
     return result
   }
 
-  /** 逐首核实候选直到 limit 首；未核实绝不输出。 */
+  /** 逐首核实候选直到 limit 首；未核实绝不输出。
+   * 0.8.8 新歌栏加满：候选带 recordingMbid（MB 自家 release-group 浏览所得）且 verifier 支持 verifyRecording 时
+   * 按构造落核实记录（0 次 MB 请求、不受特殊字符文本检索误判影响）；否则退回逐首文本核实。 */
   async function verifyToItems(candidates, { limit, category, usedKeys }) {
     const items = []
     const used = new Set(usedKeys ?? [])
@@ -233,11 +251,17 @@ export function createReco({ history, library, storage, config = {}, logger, ver
       if (items.length >= limit) break
       const key = normKey(c.artist, c.title)
       if (!key || used.has(key)) continue
-      const v = await verifier.verify({ artist: c.artist, title: c.title, durationMs: c.durationMs })
+      const byMbid = Boolean(c.recordingMbid) && typeof verifier.verifyRecording === 'function'
+      const v = byMbid
+        ? await verifier.verifyRecording({
+          artist: c.artist, title: c.title, durationMs: c.durationMs,
+          mbid: c.recordingMbid, album: c.album, releaseGroupIds: c.releaseGroupIds,
+        })
+        : await verifier.verify({ artist: c.artist, title: c.title, durationMs: c.durationMs })
       if (!v) continue
       used.add(key)
       // 封面：本地曲用曲库封面路由；其余走图片模块（CAA/iTunes），失败 null 由前端兜底
-      const coverUrl = c.coverUrl ?? await images.coverUrl({ artist: c.artist, title: c.title, releaseGroupIds: v.releaseGroupIds })
+      const coverUrl = c.coverUrl ?? await images.coverUrl({ artist: c.artist, title: c.title, releaseGroupIds: v.releaseGroupIds ?? c.releaseGroupIds })
       items.push({
         artist: c.artist,
         title: c.title,
@@ -245,9 +269,11 @@ export function createReco({ history, library, storage, config = {}, logger, ver
         durationMs: c.durationMs || v.matched?.durationMs || undefined,
         category,
         axis: null,
+        releaseDate: c.releaseDate || undefined,
         reason: c.reason || (category === 'artist' ? '歌手推荐：与您常听风格相近' : '新歌推荐：近期值得一听'),
         trackId: c.trackId,
         coverUrl: coverUrl || undefined,
+        source: c.source || undefined, // 候选来源（新歌栏用；今日/歌手栏没有）
         verification: { source: v.verification.source, url: v.verification.url, verifiedAt: v.verification.verifiedAt },
       })
     }
@@ -578,7 +604,72 @@ export function createReco({ history, library, storage, config = {}, logger, ver
    *  - 游标 state.cursors.new 传给 discover，错开种子/关系歌手/流派专辑的取样窗口；
    *  - 排除 = 防重复名单 ∪ 今日栏 ∪ 当前展示批（currentItems）∪ 最近几批（state.recentNew）；
    *  - 候选不足 NEW_COLUMN_MIN_CANDS 时逐级放宽：先忘掉更早批次，再允许与当前批重合（宁重不空）。 */
-  async function computeNewColumn({ taste, profile, seedArtists, libraryKeys, recentKeys, tracks, todayItems, state, currentItems = [], sameDayColumn = null }) {
+  /** 0.8.8 华语补位：华语亲和判定——口味语言含中文/粤语，或曲库里 ≥30% 的曲目是中文歌手（未设口味时按曲库推断）。 */
+  const cjkShareOf = (tracks) => {
+    const list = Array.isArray(tracks) ? tracks : []
+    if (list.length === 0) return 0
+    return list.filter((r) => CJK_RE.test(String(r?.artist ?? r?.meta?.artist ?? ''))).length / list.length
+  }
+  const wantsChinese = (taste, tracks) => {
+    const langs = (Array.isArray(taste?.languages) ? taste.languages : []).map((l) => String(l).toLowerCase())
+    if (langs.some((l) => /中文|华语|mandarin|chinese|粤|cantonese/.test(l))) return true
+    return cjkShareOf(tracks) >= 0.3
+  }
+
+  /** 0.8.8 华语补位：华语新歌榜（网易云「新歌榜」公开歌单，无需登录）——MB 对华语新发行几乎没有收录
+   *  （tag chinese/mandopop/cantonese 近 180 天各 0 张），新歌栏因此清一色英文；这里用平台榜单补位。
+   *  只取中文歌手的曲目、近一年内发行、每张专辑最多 2 首，排除曲库/今日/近期已推/当前批/不喜欢的；
+   *  核实走 verifier.verifyPlatform（歌曲页即凭证，source=netease）。榜单 6 小时缓存。 */
+  async function chartItems({ want, excludeKeys, libraryKeys, disliked }) {
+    const netease = platforms?.netease
+    if (!(want > 0) || typeof netease?.newReleases !== 'function') return []
+    const cacheFile = join(storage.dataDir, 'cache', 'reco', 'chart-netease.json')
+    let list = null
+    const saved = await readJson(cacheFile, null)
+    if (saved && Number.isFinite(saved.fetchedAt) && now() - saved.fetchedAt < CHART_TTL_MS && Array.isArray(saved.data)) list = saved.data
+    if (!list) {
+      try {
+        list = await netease.newReleases({ limit: 100 })
+      } catch (err) {
+        warn(`dsh-music: 新歌榜获取失败: ${err.message}`)
+        return []
+      }
+      await writeJson(cacheFile, { version: 1, data: list, fetchedAt: now() })
+    }
+    const yearAgo = new Date(now() - 365 * 24 * 3600 * 1000).toISOString().slice(0, 10)
+    const items = []
+    const albumCount = new Map()
+    for (const s of list) {
+      if (items.length >= want) break
+      if (!CJK_RE.test(String(s?.artist ?? '')) && !CJK_RE.test(String(s?.title ?? ''))) continue
+      if (!s.releaseDate || s.releaseDate < yearAgo) continue
+      const key = normKey(s.artist, s.title)
+      const baseKey = normKey(s.artist, String(s.title).replace(/[（(].*?[)）]/g, ''))
+      if (!key || excludeKeys.has(key) || excludeKeys.has(baseKey) || libraryKeys.has(key) || libraryKeys.has(baseKey)) continue
+      if (disliked.keys.has(key) || disliked.artists.has(String(s.artist).trim().toLowerCase())) continue
+      const ak = s.album ? normKey(s.artist, s.album) : null
+      if (ak && (albumCount.get(ak) ?? 0) >= 2) continue
+      const v = await verifier.verifyPlatform({ source: 'netease', url: s.url, artist: s.artist, title: s.title, durationMs: s.durationMs, album: s.album })
+      if (!v) continue
+      if (ak) albumCount.set(ak, (albumCount.get(ak) ?? 0) + 1)
+      items.push({
+        artist: s.artist,
+        title: s.title,
+        album: s.album || undefined,
+        durationMs: s.durationMs || undefined,
+        category: 'new',
+        axis: null,
+        releaseDate: s.releaseDate,
+        reason: `新歌推荐：${s.chart?.name ?? '新歌榜'} · ${s.releaseDate} 发行${s.album ? `《${s.album}》` : ''}`,
+        coverUrl: s.coverUrl || undefined,
+        platform: { source: 'netease', id: s.id, url: s.url },
+        verification: { source: v.verification.source, url: v.verification.url, verifiedAt: v.verification.verifiedAt },
+      })
+    }
+    return items
+  }
+
+  async function computeNewColumn({ taste, profile, seedArtists, libraryArtists = [], libraryRanked = [], libraryTags = [], libraryKeys, recentKeys, tracks, todayItems, state, currentItems = [], sameDayColumn = null }) {
     const base = new Set([
       ...(Array.isArray(state.recentRecommended) ? state.recentRecommended : []),
       ...todayItems.map((i) => normKey(i.artist, i.title)),
@@ -587,24 +678,51 @@ export function createReco({ history, library, storage, config = {}, logger, ver
     const current = currentItems.map((i) => normKey(i.artist, i.title)).filter(Boolean)
     const cursor = Number(state.cursors?.new) || 0
     const disliked = await readDislikes()
-    const tasteGenres = (taste?.genres?.length ? taste.genres : profile.genres).slice(0, 4)
+    // 0.8.8 新歌栏加满：流派 = 口味选择 ∪ 种子标签 ∪ 曲库高频歌手标签（去重，最多 8 个）；口味选择（用户明确选的）排最前，
+    // 其余经 orderTags 整形：丢 actor/seen live 这类噪音标签、rock/pop 这类宽泛标签排后，免得它们占掉 8 个名额
+    const normGenre = (g) => String(g ?? '').trim().toLowerCase()
+    const explicit = (taste?.genres ?? []).map(normGenre).filter(Boolean)
+    const tasteGenres = [...new Set([
+      ...explicit,
+      ...orderTags([...(profile.genres ?? []), ...(Array.isArray(libraryTags) ? libraryTags : [])].map(normGenre).filter(Boolean)),
+    ])].slice(0, 8)
     const tiers = [
       [...base, ...recentNew, ...current],
       [...base, ...current],
       [...base],
     ]
+    // 0.8.8 华语补位：有华语亲和时全部中文曲库歌手（按权重）排前，再接非中文的前 8 位；
+    // discover 每批最多查 16 位歌手是否有近一年新发行（结果缓存，分批查完）
+    const chinese = wantsChinese(taste, tracks)
+    const orderedLibrary = chinese && libraryRanked.length
+      ? [...libraryRanked.filter((a) => CJK_RE.test(String(a))), ...libraryRanked.filter((a) => !CJK_RE.test(String(a))).slice(0, 8)]
+      : libraryArtists
     let newCands = []
     let used = new Set(tiers[0])
     for (const keys of tiers) {
       const exclude = new Set(keys)
       const cands = (await discover.buildNewCandidates({
-        tracks, getRecord: (id) => library.getRecord(id), seedArtists, libraryKeys, recentKeys,
+        tracks, getRecord: (id) => library.getRecord(id), seedArtists, extraSeedArtists: orderedLibrary, libraryKeys, recentKeys,
         extraKeys: exclude, tasteGenres, dislikedKeys: disliked.keys, dislikedArtists: disliked.artists, limit: 20, cursor,
       })).filter((c) => !disliked.keys.has(normKey(c.artist, c.title)))
       if (cands.length > newCands.length) { newCands = cands; used = exclude }
       if (cands.length >= NEW_COLUMN_MIN_CANDS) break
     }
-    const items = await verifyToItems(newCands, { limit: 20, category: 'new', usedKeys: used })
+    // 0.8.8 华语补位：华语新歌榜补位。目标数量按曲库中文占比（口味明确要中文时至少 6 首，封顶一半）
+    const cnTarget = chinese ? Math.min(10, Math.max(6, Math.round(20 * cjkShareOf(tracks)))) : 0
+    // 多核实 cnTarget 首给合并留余量；合并时曲库歌手（library/library365 来源）的曲目优先保留——
+    // 它们的发行日往往比流派池的「本周新发行」旧，纯按日期排会被挤掉（实测时曲库歌手 9 月的新专辑就被流派池 11 月的发行挤掉了）
+    const mbItems = await verifyToItems(newCands, { limit: 20 + cnTarget, category: 'new', usedKeys: used })
+    const taken = new Set([...used, ...mbItems.map((i) => normKey(i.artist, i.title))])
+    const chart = await chartItems({ want: cnTarget, excludeKeys: taken, libraryKeys, disliked })
+    const fromLibrary = (i) => i.source === 'library' || i.source === 'library365'
+    const mbKeep = [
+      ...mbItems.filter(fromLibrary).slice(0, 10),
+      ...mbItems.filter((i) => !fromLibrary(i)), // newCands 已按发行日降序，这里保持
+    ].slice(0, 20 - chart.length)
+    const items = [...mbKeep, ...chart]
+      .sort((a, b) => String(b.releaseDate ?? '').localeCompare(String(a.releaseDate ?? '')))
+      .slice(0, 20)
     await writeJson(stateFile, {
       ...state,
       cursors: { ...(state.cursors ?? {}), new: cursor + 1 },
@@ -654,7 +772,7 @@ export function createReco({ history, library, storage, config = {}, logger, ver
     if (typeof library.ensureScanned === 'function') await library.ensureScanned()
     const snap = library.snapshot()
     const tracks = snap?.tracks ?? []
-    const { seedArtists, libraryKeys, recentKeys, profile } = await buildProfile(events, tracks)
+    const { seedArtists, libraryArtists, libraryRanked, libraryTags, libraryKeys, recentKeys, profile } = await buildProfile(events, tracks)
 
     const fromCache = {
       today: Array.isArray(daily?.today?.items),
@@ -684,7 +802,7 @@ export function createReco({ history, library, storage, config = {}, logger, ver
       // 把快照里的新歌批（重推时=当前展示批；跨天首调=昨日批）一并排除，否则确定性候选池会原样返回
       const snapshot = daily ?? previous
       newColumn = await computeNewColumn({
-        taste, profile, seedArtists, libraryKeys, recentKeys, tracks, todayItems: today.items, state,
+        taste, profile, seedArtists, libraryArtists, libraryRanked, libraryTags, libraryKeys, recentKeys, tracks, todayItems: today.items, state,
         currentItems: Array.isArray(snapshot?.new?.items) ? snapshot.new.items : [],
         sameDayColumn: Array.isArray(daily?.new?.items) ? daily.new : null,
       })

@@ -23,6 +23,7 @@ const endpoint = '/dsh-music/api/reco/sections'
 async function run(t, {
   previous = [old], matches = [], dislikes = {}, library = [], recent = [],
   today = [{ title: 'Today only', artist: 'Today Artist' }], excluded = [], date = '2026-11-29',
+  taste = undefined, findArtist = async () => null,
 } = {}) {
   const dataDir = await mkdtemp(join(tmpdir(), 'dsh-new-releases-'))
   t.after(() => rm(dataDir, { recursive: true, force: true }))
@@ -42,17 +43,19 @@ async function run(t, {
   let discoveryCalls = 0
   const verified = []
   const discoveryExclusions = []
+  const newArgs = []
   const routes = new Map()
   const reco = createReco({
     history: { read: async () => ({ events: recent }) },
     library: { snapshot: () => ({ tracks: library }) },
     storage: { dataDir },
     discover: {
-      findArtist: async () => null,
+      findArtist,
       buildArtistList: async () => ({ artists: [], cursor: 0 }),
-      buildNewCandidates: async ({ extraKeys }) => {
+      buildNewCandidates: async (args) => {
         discoveryCalls++
-        discoveryExclusions.push(new Set(extraKeys))
+        discoveryExclusions.push(new Set(args.extraKeys))
+        newArgs.push(args)
         return fresh
       },
     },
@@ -69,7 +72,7 @@ async function run(t, {
   t.after(() => new Promise((resolve, reject) => server.close((err) => err ? reject(err) : resolve())))
   const url = `http://127.0.0.1:${server.address().port}${endpoint}`
   const refresh = await fetch(`${url}/refresh`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ axis: 'new' }),
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ axis: 'new', ...(taste ? { taste } : {}) }),
   })
   assert.equal(refresh.status, 200)
   const refreshed = await refresh.json()
@@ -77,7 +80,7 @@ async function run(t, {
   assert.equal(warm.status, 200)
   const cached = await warm.json()
   return {
-    refreshed, cached, discoveryCalls, discoveryExclusions, verified, state, today,
+    refreshed, cached, discoveryCalls, discoveryExclusions, verified, state, today, newArgs,
     snapshot: JSON.parse(await readFile(daily, 'utf8')),
     savedState: JSON.parse(await readFile(join(dataDir, 'reco-state.json'), 'utf8')),
   }
@@ -146,4 +149,23 @@ test('a prior-day batch is excluded from discovery but is not republished as a f
   assert.deepEqual(r.refreshed.new, [])
   assert.deepEqual(r.cached.new, [])
   assert.equal(r.snapshot.date, '2026-11-29')
+})
+
+test('new-column discovery receives library artists beyond the seeds and the taste/genre union (0.8.8)', async (t) => {
+  // 曲库 6 位歌手各有 2 首：前 4 位成为种子，后 2 位作为 extraSeedArtists 补充来源；其 MB 标签并入流派
+  const artists = ['Lib A', 'Lib B', 'Lib C', 'Lib D', 'Lib E', 'Lib F']
+  const library = artists.flatMap((artist) => [1, 2].map((n) => ({ artist, title: `${artist} song ${n}` })))
+  const tags = { 'Lib E': ['Cantonese Pop', 'actor'], 'Lib F': ['Rock', 'Worship'] } // actor 是噪音标签；Rock 宽泛应排后
+  const r = await run(t, {
+    library, taste: { genres: ['CCM'] },
+    findArtist: async (name) => (tags[name] ? { mbid: `mb-${name}`, name, tags: tags[name] } : null),
+  })
+  assert.equal(r.newArgs.length, 1)
+  const { extraSeedArtists, tasteGenres } = r.newArgs[0]
+  assert.deepEqual([...extraSeedArtists], ['Lib E', 'Lib F'])
+  assert.ok(tasteGenres.includes('ccm'), tasteGenres)
+  assert.ok(tasteGenres.includes('cantonese pop') && tasteGenres.includes('worship'), tasteGenres)
+  assert.equal(tasteGenres[0], 'ccm', '用户明确选的口味排最前')
+  assert.ok(!tasteGenres.includes('actor') && tasteGenres.indexOf('worship') < tasteGenres.indexOf('rock'), tasteGenres)
+  assert.ok(tasteGenres.length <= 8 && tasteGenres.every((g) => g === g.toLowerCase().trim()), tasteGenres)
 })
