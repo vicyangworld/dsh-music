@@ -2,7 +2,7 @@
 
 本文件说明 dsh-music 如何从仓库发到 GitHub、npm 与 DSH 插件目录（market / awesome-dsh-plugin）。**发布动作只在用户提供凭据后执行**，仓库内不保存任何 token。
 
-版本：`0.8.8`（2026-11-30）。发布前请先读「发布前检查」。
+版本：`0.8.9`（2026-12-01）。发布前请先读「发布前检查」。
 
 ## 包名约定（批5 改名）
 
@@ -329,3 +329,18 @@ Release 说明至少写：七期变更（悬浮标/应用内顶层与跨应用�
 
 - 本机 profile 的 `@vicyangorg/dsh-music` 仍是 `link:` 到仓库 `bundle/` 的开发链接安装，发版不影响它（改动已通过 disable → enable 重载生效）。
 - 工作区里 `scripts/companion/`、`src/`、`stage-ui/` 是与本插件包无关的本地目录，本次未入库也未删除（不在 `files` 内，不影响包内容）。
+
+## 21. v0.8.9 实际发布记录（2026-12-01）
+
+| 通道 | 状态 | 说明 |
+|---|---|---|
+| main 提交 | ✅ | `4e63c3c` `fix(mini)`：迷你条 `···` 菜单向下展开时被自己的歌词层盖住——`.dshm-mini-inner`（`position:relative; z-index:1`）形成独立层叠上下文，菜单的 `z-index:1200` 被关在里面；`.dshm-mini-seek` / `.dshm-mini-lyrics` 是同层级、DOM 更靠后的兄弟（同为 1 → 后者画在上面）。修法一行 `.dshm-mini-inner{z-index:3;}`。`client-render-smoke` 299→301：新增「条在上半部（`top < 180`）菜单带 `dshm-mini-menu-down`、下半部不带」与「`.dshm-mini-inner` 最终 z-index 高于兄弟且低于菜单」（去掉修复规则必挂，已实测）；`useRef` 加 `miniBoxTop` test hook 注入 box 几何 → `904c174` `chore(release): v0.8.9`（`bundle/package.json` 0.8.9 + `bundle/README.md` 0.8.9 条目与安装示例 + `bundle/docs/DETAIL.md` 迷你条行补一句 + 根 README 0.8.9 节 / 分发行 / 验证行） |
+| 发布前门禁 | ✅ | `packaging-check` 14/14、`import-smoke` 34 模块、`client-render-smoke` 301/301、`reco-test` 222/222、`new-releases-refresh` 7/7、`liked-sync-test` 31/31、`liked-sync-client-test` 21/21、`download-queue-test` / `source-scan-test` 7/7 / `icon-route-test` 4/4 / `ingest-test` 6 组 / `match-test` 13 项 / `v6b4-test` / `v8-taste-test` / `s3-test` 全绿；真实 tgz `cold-install-smoke` 20/20（68 文件，无测试产物 / 本机路径泄漏）；tgz 内容与 `bundle/` 逐一 byte-equal |
+| GitHub tag | ✅ | `v0.8.9` 指向 `904c174`（附注标签 `05c378c`，https://github.com/vicyangworld/dsh-music/releases/tag/v0.8.9 ） |
+| GitHub Release | ✅ | 资产 `vicyangorg-dsh-music-0.8.9.tgz`（562713B，shasum `a18f5da45260ee1bbb249d77788bcd8ec72e2e60`，published 2026-12-01T07:02:40Z）；说明含修复 / 根因 / 回归测试 / 安装命令 / 数据位置 / 已知限制 |
+| npm | ✅ | `npm publish --access public` → 202 异步处理 → `+ @vicyangorg/dsh-music@0.8.9`（约 1 分钟后 `npm view --prefer-online` 可见）；`dist-tags.latest=0.8.9`、shasum `a18f5da4…` 与本地 dist tgz / Release 资产三方一致（同一台机器打包）、`fileCount=68`；`npm pack @vicyangorg/dsh-music@0.8.9 --prefer-online` 回下同 shasum，解包含修复规则、`package.json` 0.8.9；tarball https://registry.npmjs.org/@vicyangorg/dsh-music/-/dsh-music-0.8.9.tgz |
+| 目录 PR | ✅ 新开 | #20069（0.8.8）已被维护者合并；0.8.9 从 fork 新开 https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/20299 「Update dsh-music to 0.8.9」（fork 分支 `bump-dsh-music-0.8.9` 自 upstream/main `eea5b39` 切出，commit `b1b016f`，只改 `data/plugins/vicyangworld__dsh-music--bundle.yml`：tarball → `v0.8.9`，中英描述各补一句迷你条菜单修复，英文无 `'`），推送前本地 `node scripts/check-submission.mjs --base upstream/main` 通过（`checking 1 entry … all checked entries pass`），OPEN / MERGEABLE，CI 跑中，候维护者审核 |
+
+- `scripts/scan-test.mjs` 本次 **3 条 FAIL，属数据漂移不是回归**：它自 v0.3.0 起硬编码用户真实 `~/Music` 的曲目数（`spotify-liked === 55`、`apple-music === 6`、总数 ≥55），本机曲库已长到 64 / 7 首；该脚本不在本次改动范围（未触碰扫描代码），`source-scan-test` 7/7 仍绿。此前各版记「scan-test 全绿」是计数恰好相等；后续若要保留该脚本，断言应改成「≥ 当前值」或改成对夹具目录扫描。
+- 本机 `gh repo fork --clone` 对 fork 的完整 clone 会挂住（目录下只有 `.git`、无提交），`--depth=1 --single-branch` 浅克隆 + `git fetch --depth=1 upstream main` 几秒即完成；目录仓库的 `scripts/check-submission.mjs` 依赖 `js-yaml`，需先在克隆目录 `npm install --ignore-scripts`（11 个包）。
+- 本机 profile 的 `@vicyangorg/dsh-music` 仍是 `link:` 到仓库 `bundle/` 的开发链接安装，发版不影响它（CSS 改动已随 GUI 刷新生效）。
