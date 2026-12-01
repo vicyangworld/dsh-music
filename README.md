@@ -15,8 +15,8 @@ DeepSeek Harness Desktop 的音乐插件：播放本地曲库、同步歌词与�
 
 - npm 包名：`@vicyangorg/dsh-music`；品牌名与 GitHub 仓库仍为 `dsh-music`（原名 `dsh-music` 在 npm 被占位包占用，故用 scoped 名，见 `docs/publishing.md`）
 - 形态：DSH bundle（Host 服务 + Web 客户端面板）
-- 验证状态：一期～十四期均已验收通过（验收证据为内部文档，含本机数据，不随公开仓库发布）；`v0.8.9` 的迷你条 ··· 菜单层叠修复（`client-render-smoke` 301）、`v0.8.8` 的新歌栏加满 / 华语补位（`reco-test` 222、`new-releases-refresh` 7）、`v0.8.7` 的新歌刷新兜底（6 个 HTTP 路由回归测试）、`v0.8.6` 的新歌推荐重推换批 / 试听播放体验、`v0.8.5` 的设置页改版（两列清单 / 自动保存 / 对比度）、`v0.8.4` 的背景预设重做 / 设置页即时背景 / 历史页透明卡片与 `v0.8.2` 的历史实时刷新、桌面歌词跳转修复均通过全套自动化测试（歌词跳转经真实桌面端复验），详见 `docs/publishing.md` §12–§19
-- 分发：`@vicyangorg/dsh-music@0.8.9` 已发布 GitHub Release + npm（https://github.com/vicyangworld/dsh-music/releases/tag/v0.8.9 ；npm `latest`）
+- 验证状态：一期～十四期均已验收通过（验收证据为内部文档，含本机数据，不随公开仓库发布）；`v0.8.10` 的入库行级状态 / 可停止 / 音源匹配修复（`client-render-smoke` 317、`match-test` 15、`ingest-test` 7 组、`source-scan-test` 8、`verify-rank-test`、`download-queue-test`）、`v0.8.9` 的迷你条 ··· 菜单层叠修复（`client-render-smoke` 301）、`v0.8.8` 的新歌栏加满 / 华语补位（`reco-test` 222、`new-releases-refresh` 7）、`v0.8.7` 的新歌刷新兜底（6 个 HTTP 路由回归测试）、`v0.8.6` 的新歌推荐重推换批 / 试听播放体验、`v0.8.5` 的设置页改版（两列清单 / 自动保存 / 对比度）、`v0.8.4` 的背景预设重做 / 设置页即时背景 / 历史页透明卡片与 `v0.8.2` 的历史实时刷新、桌面歌词跳转修复均通过全套自动化测试（歌词跳转经真实桌面端复验），详见 `docs/publishing.md` §12–§19
+- 分发：`@vicyangorg/dsh-music@0.8.10` 已发布 GitHub Release + npm（https://github.com/vicyangworld/dsh-music/releases/tag/v0.8.10 ；npm `latest`）
 
 ## 功能
 | 模块 | 说明 |
@@ -181,6 +181,18 @@ DeepSeek Harness Desktop 的音乐插件：播放本地曲库、同步歌词与�
 | 可停止（误操作的回头路） | 「一键入库」一跑起来，页头那枚按钮自己变成红色「■ 停止入库」（曲库页头 / 我喜欢页头 / 空态主按钮三处都是），右下角浮层里核实阶段和下载阶段都能停；下载队列另给「■ 停止下载」。停止的语义：不再核实 + 作废核实过但没交付的 + **按 key 取消这一任务已交给下载但还没下完的歌**（`download.cancelKeys(keys)`；用户手动点的、已下载完的都不动），正在下载的那首 `killAll` 掉 yt-dlp 且**不重试、不封装**（`media-core.processItem` 的 `hooks.aborted()` 检查点：搜到源后 / 每次尝试前 / catch 内 / 产物确认后），条目按 `cancelled`「已停止」收尾而不是 fail；新路由 `POST /dsh-music/api/download/cancel {keys \| all}`。被停掉的行回到普通态可以再点 |
 | 卡片架头部「我喜欢」「N 首」可点 | 非空曲库顶部的「我喜欢」标题和「N 首」计数本身就是按钮（`dshm-favs-jump`，保留原字体样式，hover 变品牌色），onClick 与「查看全部 ›」完全相同 → `setLibTab('likes')`；空态那枚头也同样可点 |
 | 回归测试 | 新增 `tests/verify-rank-test.mjs`（stub 全局 fetch：1973 原版胜过排在最前的现场版与翻唱 / 短语转义 + limit 25 / 缓存复用 / 翻唱不算核实通过 / 负缓存 / 时长佐证 / 网络失败不落负缓存）；`download-queue-test` 补 key + stage + progress 回传 + 停止（按 key / all、kill 一次、cancelled 收尾、路由 400 / 405 / 200）；`ingest-test` 补交给下载队列的 hit 带 key + 停止时按 key 取消下载 / 作废 buffer / 计数一致；`client-render-smoke` 317/317，新增 16 项——下载中 42% 进度环 + 禁点 + 连点不发请求、搜索中、排价位次角标、核实中（任务 / 当场两种来源）、已入库 ✓、失败红描边 + 点击重试带 key、时长不符黄描边、浮层阶段文案、页头运行中变「停止入库」且点击调取消路由、浮层 pending=0 仍有停止、停止下载 → `cancel {all:true}`、cancelled 行「已停止」+ 汇总、停止后行回到普通态、过期任务排队态不算数 |
+
+## 0.8.10 修复（音源匹配：旧「未找到」自动重扫 / 浅层全空再走 deep / 中文歌名容差 / 括号别名歌手）
+
+- 本版随包一并发布上文**十九期**（入库行级动态状态 / 单文件下载进度 / 推荐线评分统一 / 可停止 / 卡片架头部可点）。
+- **旧版本的「未找到」被当成近期查过**：「一键入库」与后台扫描对 `status: none` 的条目只看 7 天 TTL、不看匹配规则版本（`found` 那条路早就看了 `prev.v === SCAN_VERSION`），于是旧规则（v1/v2 全库文本检索）留下的几百条 none 在规则升到 v3 后一次都没被重查——一键入库几秒跑完、整批「未找到」。现在负缓存同样只认当前版本，旧版本的自动重查。
+- **一键入库 / 后台扫描从不走 deep 级**：两处都 `deep:false`，只查 `artist:` 字段链；平台上合署「A / B」而 MusicBrainz 只署其中一人的录音，字段查询永远是 0，其实全库歌名 / 自由文本一查就有。新增 `deepOnMiss`：浅层连歌名对得上的候选都没有时再走 deep 两级；浅层已有候选（只是歌手对不上）的不多花请求。判断只在到达链尾时做一次。
+- **中文歌名前后缀容差**：歌名门原本对中英文都套 0.8 长度比，「序幕：xxx」(9) vs 「xxx」(7) 直接丢弃——哪怕 MB 唯一命中就是正确录音、歌手简繁也对得上。现在含 CJK 的歌名互相包含且长度差 ≤3 字即视为同一首（拉丁歌名仍按 0.8）。
+- **括号别名歌手**：「艺名(本名)」没有分隔符，整串当一个歌手，字段查询和本地比对都对不上 MB 的署名。现在括号里是 CJK 时拆成 [外, 内, 整串] 三个歌手，并各自生成字段查询。
+- **`cleanTitle` 把 with 当成 feat 截掉**：「Dancing With Your Ghost」变「Dancing」，fields-clean / recording-clean 两级在找另一首歌。现在只截 feat / ft / featuring。
+- `SCAN_VERSION` 3 → 4，旧的 found / none 结果自动重扫。回归测试：`match-test` 13 → 15（文本工具 / 查询链 / CJK 前后缀容差 / deepOnMiss 四组重写或新增）、`source-scan-test` 7 → 8（旧版本 none 不 force 也重查）、`ingest-test` 首组重写（六种缓存状态：当前版本 none 不重查、旧版本 none / 无版本 none / 旧版本 found 都重查，且每次 match 都带 `deepOnMiss`）。对真实 MusicBrainz 复跑：此前 none 的预告片音乐合署、港片配乐、多歌手合唱等 6 首全部命中并入库。
+- 已知限制：歌手在 MB 上改名 / 署名漂移（如录音署旧艺名、实体叫新名且无别名）仍需按 MBID 解析歌手，本版未做；不在 MusicBrainz 上的录音（部分影视配乐、预告片厂牌、致敬乐队）仍显示未找到。
+
 ## 0.8.9 修复（迷你条 ··· 菜单被歌词透穿 / 点不到）
 
 - 迷你播放条拖到**屏幕上半部**时，`···` 菜单改为向下展开、正好压在条自己的歌词 / 进度条上：此前当前歌词行会「透」过菜单显示（截图里菜单上那行加粗的字就是迷你条自己的歌词，不是宿主内容），「随机播放」「收起」两项点不到（点击落到条的拖动区，只有落在歌词行下方的「隐藏」偶尔能点）。条在下半部时菜单向上展开、飞出条外，所以一直正常。
@@ -241,8 +253,8 @@ DeepSeek Harness Desktop 的音乐插件：播放本地曲库、同步歌词与�
 ## 安装
 插件以 bundle 形式安装在 desktop profile，**只用 `plugin_manager install_bundle`**（不手写 profile 配置）：
 ```
-plugin_manager install_bundle  target=@vicyangorg/dsh-music@0.8.9
-# 或 GitHub Release 附件：target=https://github.com/vicyangworld/dsh-music/releases/download/v0.8.9/vicyangorg-dsh-music-0.8.9.tgz
+plugin_manager install_bundle  target=@vicyangorg/dsh-music@0.8.10
+# 或 GitHub Release 附件：target=https://github.com/vicyangworld/dsh-music/releases/download/v0.8.10/vicyangorg-dsh-music-0.8.10.tgz
 # 或本地源码：target=<项目>/bundle
 ```
 以返回 `application: applied` 为准。安装后刷新现有 GUI 页面，左侧栏出现「音乐」面板。
