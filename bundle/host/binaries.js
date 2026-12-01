@@ -1,16 +1,52 @@
-/** 外部二进制探测（D1 分发修复）：config 覆盖 → PATH 自动查找 → 中文引导错误。
+/** 外部二进制探测（D1 分发修复）：config 覆盖 → PATH 自动查找 → 常见目录兜底 → 中文引导错误。
  * 发行环境（别人的机器）用 PATH 找 yt-dlp/ffmpeg/ffprobe；缺失时给可操作的安装提示，
- * 绝不把 raw ENOENT 丢给前端。tags.js 的 runTool 同语义（bare-name 回退）。 */
+ * 绝不把 raw ENOENT 丢给前端。tags.js 的 runTool 同语义（bare-name 回退）。
+ * 0.8.12：DSH 桌面进程的 PATH 往往只有 /usr/bin:/bin（没有 brew / pipx / cargo 目录），
+ * 所以 PATH 找不到时再按 EXTRA_BIN_DIRS 兜底——与 sync.js 的 spotify-sync 探测保持一致。 */
 import { spawn } from 'node:child_process'
+import { accessSync, constants as FS } from 'node:fs'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
 
 const HINTS = {
-  'yt-dlp': 'macOS: brew install yt-dlp ffmpeg；Linux: sudo apt install yt-dlp ffmpeg',
-  ffmpeg: 'macOS: brew install ffmpeg；Linux: sudo apt install ffmpeg',
-  ffprobe: 'macOS: brew install ffmpeg；Linux: sudo apt install ffmpeg',
+  'yt-dlp': 'macOS: brew install yt-dlp ffmpeg；Debian/Ubuntu: sudo apt install yt-dlp ffmpeg 或 pipx install yt-dlp；yt-dlp 还需要 deno（brew install deno / apt install deno）用来过 YouTube 的 JS 校验',
+  ffmpeg: 'macOS: brew install ffmpeg；Debian/Ubuntu: sudo apt install ffmpeg',
+  ffprobe: 'macOS: brew install ffmpeg；Debian/Ubuntu: sudo apt install ffmpeg',
+}
+
+export const EXTRA_BIN_DIRS = [
+  join(homedir(), '.local', 'bin'),
+  '/opt/homebrew/bin',
+  '/usr/local/bin',
+  join(homedir(), '.cargo', 'bin'),
+  '/usr/bin',
+  '/snap/bin',
+]
+
+/** PATH 之外可能装工具的目录：resolve(name) 返回绝对路径或 null（缓存；工具装好后 invalidate()） */
+export function createBinaryResolver(extraDirs = EXTRA_BIN_DIRS, env = process.env) {
+  const cache = new Map()
+  const pathDirs = () => (env.PATH || '').split(':').filter(Boolean)
+  function resolve(name) {
+    if (cache.has(name)) return cache.get(name)
+    let found = null
+    for (const dir of [...pathDirs(), ...extraDirs]) {
+      const p = join(dir, name)
+      try { accessSync(p, FS.X_OK); found = p; break } catch { /* 下一个目录 */ }
+    }
+    cache.set(name, found)
+    return found
+  }
+  return {
+    resolve,
+    pathDirs,
+    extraDirs: extraDirs.filter((d) => pathDirs().indexOf(d) === -1),
+    invalidate() { cache.clear() },
+  }
 }
 
 /** 带超时与输出收集的工具执行器；ENOENT 统一转中文引导错误。 */
-export function createToolRunner({ config = {}, logger } = {}) {
+export function createToolRunner({ config = {}, logger, resolver = createBinaryResolver() } = {}) {
   const overrides = {
     'yt-dlp': config.ytdlpPath,
     ffmpeg: config.ffmpegPath,
@@ -20,8 +56,10 @@ export function createToolRunner({ config = {}, logger } = {}) {
   const active = new Set()
 
   function guideError(name) {
-    const e = new Error(`未找到 ${name}，请先安装后重试（${HINTS[name] ?? name}）`)
+    const dirs = [...new Set([...resolver.pathDirs(), ...resolver.extraDirs])].join(' · ')
+    const e = new Error(`未找到 ${name}，请先安装后重试（${HINTS[name] ?? name}）。已查找：${dirs}；装好后在插件配置里填 ${{ 'yt-dlp': 'ytdlpPath', ffmpeg: 'ffmpegPath', ffprobe: 'ffprobePath' }[name] || name} 或重试`)
     e.code = 'BINARY_MISSING'
+    e.searched = { pathDirs: resolver.pathDirs(), extraDirs: resolver.extraDirs }
     return e
   }
 
@@ -84,10 +122,11 @@ export function createToolRunner({ config = {}, logger } = {}) {
           warn(`dsh-music: 配置的 ${name} 路径不存在（${override}），回退 PATH 查找`)
         }
       }
+      const resolved = resolver.resolve(name)
       try {
-        return await spawnOnce(name, args, opts)
+        return await spawnOnce(resolved || name, args, opts)
       } catch (err) {
-        if (err.code === 'ENOENT') throw guideError(name)
+        if (err.code === 'ENOENT') { resolver.invalidate(); throw guideError(name) }
         if (err.code === 'EACCES') {
           const e = new Error(`无法执行 ${name}（无执行权限），请检查文件权限或重新安装`)
           e.code = 'BINARY_NOT_EXECUTABLE'

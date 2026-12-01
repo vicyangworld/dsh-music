@@ -52,6 +52,11 @@ const readmeSrc = readFileSync(join(pkgRoot, 'README.md'), 'utf8')
 check(/plugin_manager/.test(readmeSrc) && /安装/.test(readmeSrc), 'README 含安装章节（plugin_manager 示例）')
 check(/publishing\.md/.test(readmeSrc), 'README 含维护者发布入口（docs/publishing.md）')
 
+// ---- ⓪b 内置 spotify-sync 脚本随包（0.8.12：host/sync.js 兜底到 ../spotify-sync/sync.py，files 白名单必须收进去；__pycache__ 不进包）----
+check(set.has('spotify-sync/sync.py') && set.has('spotify-sync/auth.py'), '内置 spotify-sync 脚本在包内（sync.py + auth.py）',
+  ['spotify-sync/sync.py', 'spotify-sync/auth.py'].filter((f) => !set.has(f)).join(', ') || '2 个')
+check(!files.some((f) => /(^|\/)__pycache__\/|\.pyc$/.test(f)), '包内无 __pycache__ / .pyc', files.filter((f) => /__pycache__|\.pyc$/.test(f)).join(', ') || '干净')
+
 // ---- ① meta.detail ----
 const locales = files.filter((f) => f.startsWith('locale/') && f.endsWith('.json'))
 check(locales.length > 0, '包内有 locale 资源', `${locales.length} 个`)

@@ -11,13 +11,16 @@ import { normText, cleanTitle, artistsOf, versionMarkers } from './match-text.js
 
 const VERIFICATION_MAX_AGE_MS = 30 * 24 * 3600 * 1000
 // D1 修复（QA 三期批3）：核实来源白名单 + 来源官网 https 域名 + 留档交叉比对。
-// 可信联网来源（0.8.8 起两个）：MusicBrainz（reco/verify.js、search.js、候选核实管线）与
-// 网易云（reco 新歌栏的华语来源，歌曲页即凭证）。spotify-sync 收藏曲不经下载管线，不需要 source。留档两处：
+// 可信联网来源：MusicBrainz（reco/verify.js、search.js、候选核实管线）、
+// 网易云（reco 新歌栏的华语来源，歌曲页即凭证），以及 0.8.12 起的平台核实层（platform-verify.js：MB 没收录的导入曲目，
+// 到网易云 / QQ 音乐自己的歌曲页联网核实，verification.level === 'platform'）。spotify-sync 收藏曲不经下载管线，不需要 source。留档两处：
 //   cache/verifications/<norm-key>.json（verify.js 写；0.8.8 起同一首歌可有 MB + 平台两条记录 → 数组 [{verification}]）
 //   verifications/<raw-key>.json（archiveVerification 写，数组 [{verification}]）
 const TRUSTED_HOSTS = Object.freeze({
   musicbrainz: Object.freeze(['musicbrainz.org', 'www.musicbrainz.org']),
   netease: Object.freeze(['music.163.com']),
+  // 0.8.12 平台核实层（用户同意）：导入自 QQ 音乐的喜欢曲目，歌曲页 y.qq.com 即凭证
+  qq: Object.freeze(['y.qq.com']),
 })
 
 /** MB 缓存 key 规范（与 reco/verify.js norm 一致：小写+去常见标点空白）。 */
@@ -108,11 +111,54 @@ export function createMediaCore({ storage, config = {}, logger } = {}) {
   const tools = createToolRunner({ config, logger })
   const run = (name, args, opts) => tools.run(name, args, opts)
 
-  /** 泛化 pick_candidate：ytsearch10，用 scoreYtEntries 打分择优（时长接近 + 歌名/频道对得上 + 排除翻唱/歌词/卡拉OK/加速版）。 */
+  /** 0.8.12：查询变体。YouTube 搜索对「歌手 - 歌名」失手的多是：歌名带版本后缀 / 歌手有多种写法（ヨルシカ vs Yorushika、久石让 vs Joe Hisaishi）/
+   *  原查询前 10 条全是翻唱、歌词版。变体按「歌名 歌手 topic」（YouTube 自动生成的发行版频道，带专辑元数据）→「歌名 歌手 audio」的顺序补搜，
+   *  结果按 id 去重后一起打分，第一名够好就不再多花请求。 */
+  /* 查询词：第一轮原样（歌手全名 + 完整标题）；补搜几轮用「第一位歌手 + 去掉括号补充的歌名」——
+   * 多人合写的歌手串（"A / B / C"）和括号里的版本说明（"珊瑚颂(笛子独奏)"）会让 YouTube 搜索跑偏甚至零结果 */
+  function buildQueries(artist, title) {
+    const a = String(artist || '').trim()
+    const t = String(title || '').trim()
+    const a1 = (String(a).split(/\s*[\/、，,;；&+]\s*|\s+(?:feat|ft)\.?\s+/i)[0] || a).trim()
+    const t1 = cleanTitle(t) || t
+    const list = [`${a} - ${t}`]
+    if (a && t) {
+      list.push(`${t1} ${a1} topic`)
+      list.push(`${t1} ${a1} audio`)
+      list.push(`${t1} ${a1} official`)
+    }
+    return list.filter((q) => q.replace(/[\s-]/g, '').length > 0)
+  }
+  /** 第一名达到这个分数就算"有把握"（歌名对上 10 + 时长 ±5s 5 / 歌手频道 6 …），不再试后面的查询变体 */
+  const GOOD_ENOUGH = 15
+
+  /** 多查询 + 打分择优：返回 { ranked, error }。全部查询都失败时 ranked=[]，error=最后一个错误。 */
+  async function searchCandidates({ artist, title, targetS, hooks = {} }) {
+    const seen = new Map()
+    let error = null
+    let ranked = []
+    for (const q of buildQueries(artist, title)) {
+      if (hooks.aborted?.()) break
+      let entries = []
+      try {
+        const stdout = await run('yt-dlp', ['-J', '--flat-playlist', '--no-warnings', `ytsearch10:${q}`], { timeout: 90000 })
+        entries = (JSON.parse(stdout).entries ?? []).filter((e) => e && e.id)
+      } catch (err) {
+        error = err
+        continue
+      }
+      for (const e of entries) if (!seen.has(e.id)) seen.set(e.id, e)
+      ranked = scoreYtEntries([...seen.values()], { artist, title, targetS })?.ranked ?? []
+      if (ranked[0] && ranked[0].score >= GOOD_ENOUGH) break
+    }
+    return { ranked, error }
+  }
+
+  /** 泛化 pick_candidate（保留旧签名）：ytsearch + scoreYtEntries 打分择优（时长接近 + 歌名/频道对得上 + 排除翻唱/歌词/卡拉OK/加速版）。 */
   async function pickCandidate(query, targetS, meta = {}) {
-    const stdout = await run('yt-dlp', ['-J', '--flat-playlist', '--no-warnings', `ytsearch10:${query}`], { timeout: 90000 })
-    const entries = (JSON.parse(stdout).entries ?? []).filter((e) => e && e.id)
-    return scoreYtEntries(entries, { ...meta, targetS })?.best ?? null
+    const { ranked, error } = await searchCandidates({ artist: meta.artist ?? query, title: meta.title ?? query, targetS })
+    if (!ranked.length) throw error ?? new Error('搜索无结果')
+    return ranked[0].entry
   }
 
   async function probeDuration(path) {
@@ -188,7 +234,7 @@ export function createMediaCore({ storage, config = {}, logger } = {}) {
     const source = typeof v.source === 'string' ? v.source.trim().toLowerCase() : ''
     const hosts = TRUSTED_HOSTS[source]
     if (!hosts) {
-      return `核实来源 source 不受信任（当前支持 MusicBrainz、网易云音乐），禁止下载`
+      return `核实来源 source 不受信任（当前支持 MusicBrainz、网易云音乐、QQ 音乐），禁止下载`
     }
     let url
     try {
@@ -234,15 +280,25 @@ export function createMediaCore({ storage, config = {}, logger } = {}) {
       } catch { /* 不存在 */ }
     }
     stage('searching')
-    const cand = await pickCandidate(q, targetS, { artist: item.artist, title: item.title })
+    const { ranked, error: searchError } = await searchCandidates({ artist: item.artist, title: item.title, targetS, hooks: { aborted } })
     if (aborted()) return CANCELLED
-    if (!cand) return { status: 'fail', note: '搜索无结果' }
-    const base = join(workdir, cand.id)
+    if (!ranked.length) return { status: 'fail', note: searchError ? `搜索失败: ${searchError.message.slice(0, 100)}` : '搜索无结果' }
+    const best = ranked[0].entry
+    /* 0.8.12：候选顺位。第一名的视频下不动（地区限制 / 会员专享 / 首播）→ 换下一名"够格"的候选（分数 ≥ 0 且与第一名相差 ≤ 6），
+     * 最后再回头重试一次第一名（网络抖动）。以前只是把同一个 id 重试两次，命中率低。 */
+    const tryList = [best]
+    const alt = ranked.find((r, i) => i > 0 && r.entry.id !== best.id && r.score >= 0 && r.score >= ranked[0].score - 6)
+    if (alt) tryList.push(alt.entry)
+    tryList.push(best)
     let got = null
+    let used = best
     let lastPct = -1
+    let lastErr = null
     stage('downloading')
-    for (let attempt = 0; attempt < 2 && !got; attempt++) {
+    for (let attempt = 0; attempt < tryList.length && !got; attempt++) {
       if (aborted()) return CANCELLED
+      const cand = tryList[attempt]
+      const base = join(workdir, cand.id)
       try {
         await run('yt-dlp', ['-f', '140/bestaudio[ext=m4a]/251/bestaudio/best',
           '--no-playlist', '--no-warnings', '--quiet', '--progress', '--newline',
@@ -253,21 +309,24 @@ export function createMediaCore({ storage, config = {}, logger } = {}) {
             if (pct !== lastPct) { lastPct = pct; progress(pct) }
           } })
       } catch (err) {
+        lastErr = err
         if (aborted()) return CANCELLED
-        if (attempt === 1) return { status: 'fail', note: `下载失败: ${err.message.slice(0, 120)}` }
+        continue
       }
       const files = await readdir(workdir)
       got = files.find((f) => f.startsWith(`${cand.id}.`) && !f.endsWith('.part')) ?? null
+      if (got) used = cand
+      lastPct = -1
     }
-    if (!got) return aborted() ? CANCELLED : { status: 'fail', note: '下载失败：无产物' }
+    if (!got) return aborted() ? CANCELLED : { status: 'fail', note: `下载失败: ${(lastErr ? lastErr.message : '无产物').slice(0, 120)}` }
     if (aborted()) return CANCELLED
     progress(100)
     const src = join(workdir, got)
     const d = await probeDuration(src)
     if (!d) return { status: 'fail', note: '下载文件不可读' }
     stage('muxing')
-    const coverUrl = item.coverUrl || cand.thumbnails?.[0]?.url || `https://i.ytimg.com/vi/${cand.id}/hqdefault.jpg`
-    const cover = await fetchCover(coverUrl, join(workdir, `${cand.id}.cover.jpg`))
+    const coverUrl = item.coverUrl || used.thumbnails?.[0]?.url || `https://i.ytimg.com/vi/${used.id}/hqdefault.jpg`
+    const cover = await fetchCover(coverUrl, join(workdir, `${used.id}.cover.jpg`))
     const isOpus = /\.(opus|webm)$/.test(got)
     const final = join(outDir, stem + (isOpus ? '.opus' : '.m4a'))
     const cmd = ['-y', '-v', 'error', '-i', src]
@@ -281,7 +340,7 @@ export function createMediaCore({ storage, config = {}, logger } = {}) {
     const mismatch = targetS !== null && Math.abs(d - targetS) > 20
     return {
       status: mismatch ? 'mismatch' : 'ok',
-      note: `dur=${d.toFixed(0)}s${targetS !== null ? ` target=${targetS.toFixed(0)}s` : ''}${cover ? '' : '（无封面）'}`,
+      note: `dur=${d.toFixed(0)}s${targetS !== null ? ` target=${targetS.toFixed(0)}s` : ''}${used.id !== best.id ? `（候选 ${ranked.findIndex((r) => r.entry.id === used.id) + 1}）` : ''}${cover ? '' : '（无封面）'}`,
       file: final,
     }
   }
@@ -290,7 +349,7 @@ export function createMediaCore({ storage, config = {}, logger } = {}) {
     tools.killAll()
   }
 
-  return { run, pickCandidate, probeDuration, fetchCover, checkVerification, archiveHasMatch, archiveVerification, processItem, killAll }
+  return { run, buildQueries, searchCandidates, pickCandidate, probeDuration, fetchCover, checkVerification, archiveHasMatch, archiveVerification, processItem, killAll }
 }
 
 /** Range 流式服务（曲库音频与试听共用）：200/206/416 + HEAD，Accept-Ranges。

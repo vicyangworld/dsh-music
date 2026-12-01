@@ -63,14 +63,14 @@ export function createPreview({ storage, library, config = {}, logger } = {}) {
     job = { running: true, key16, artist: item.artist, title: item.title, status: 'downloading', error: null, startedAt: Date.now() }
     const snapshot = job
     ;(async () => {
-      const acquired = await lock.acquire()
-      if (!acquired) {
-        snapshot.running = false
-        snapshot.status = 'fail'
-        snapshot.error = '下载管线正在运行（spotify-sync、喜欢入库或上一轮试听持有锁），请等上一轮结束后再试'
-        return
-      }
       try {
+        // 0.8.11：取锁也放进 try——目录缺失等异常走统一的 fail 状态 + 释放锁，而不是掉到外层 catch（仍保留外层 catch 兜底）
+        const acquired = await lock.acquire()
+        if (!acquired) {
+          snapshot.status = 'fail'
+          snapshot.error = '下载管线正在运行（spotify-sync、喜欢入库或上一轮试听持有锁），请等上一轮结束后再试'
+          return
+        }
         await mkdir(workdir, { recursive: true })
         const outDir = join(workdir, 'out')
         await mkdir(outDir, { recursive: true })

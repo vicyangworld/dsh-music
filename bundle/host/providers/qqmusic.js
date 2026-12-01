@@ -209,5 +209,22 @@ export function createQQMusic({ fetchImpl, timeoutMs = 15000 } = {}) {
     return { dir, tracks: normalize(raw) }
   }
 
-  return { probe, likedTracks, parseCookie: parseQQCookie }
+  /** 歌曲详情（公开接口 musicu.pf_song_detail_svr，匿名可达，不用账号 cookie；0.8.12 平台核实层用）。
+   *  mids = ['004b1qRy1RcEYc', …] → Map(mid → 原始 track_info：{ mid, name, singer[], album, interval, … })；平台没有的 mid 不在结果里。 */
+  async function songDetails(mids) {
+    const out = new Map()
+    for (const mid of (Array.isArray(mids) ? mids : []).map((m) => String(m || '').trim()).filter(Boolean)) {
+      const payload = {
+        comm: { g_tk: 5381, uin: 0, format: 'json', inCharset: 'utf-8', outCharset: 'utf-8', notice: 0, platform: 'yqq.json', needNewCode: 0 },
+        req_0: { module: 'music.pf_song_detail_svr', method: 'get_song_detail', param: { song_mid: mid } },
+      }
+      const j = await get(MUSICU + '?data=' + encodeURIComponent(JSON.stringify(payload)))
+      const r0 = (j && j.req_0) || {}
+      const info = r0.data && r0.data.track_info
+      if (Number(r0.code) === 0 && info && info.mid) out.set(String(info.mid), info)
+    }
+    return out
+  }
+
+  return { probe, likedTracks, songDetails, parseCookie: parseQQCookie }
 }

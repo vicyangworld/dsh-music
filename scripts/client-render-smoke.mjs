@@ -1259,14 +1259,31 @@ const withSources = (sel) => sel({
 libTabDefault = 'likes';
 const srcTree2 = expand(music({ ...realProps, useUi: (sel) => sel({ ...uiStore.getSnapshot(), view: 'library' }), useLikes: withSources }));
 libTabDefault = 'library';
-const likedEntry = walk(srcTree2).find((n) => cls(n) === 'dshm-chipbtn' && (n.children || []).includes('setLikedTitle'));
-check('likes tab header offers the 「喜欢列表同步」entry', !!likedEntry && (likedEntry.props || {}).title === 'importBtnHint');
+/* 0.8.13：「我喜欢」页头收成一行（.dshm-likes-bar）——返回 / 标题+首数 / 搜索（占满中间）/ 入库（安静钮）/ 播放（唯一主按钮）/ 模式 / 同步齿轮；
+ * 旧的 dshm-libtabs + dshm-toolbar 两行不再出现，「N 首还没入库」胶囊也不再挂 */
+const likesBar = walk(srcTree2).find((n) => cls(n) === 'dshm-likes-bar');
+const inBar = (pred) => !!likesBar && !!walk(likesBar).find(pred);
+check('likes tab renders a single-row header bar and no second toolbar row (0.8.13 one-row header)',
+  !!likesBar && !has(srcTree2, (n) => cls(n).split(' ').includes('dshm-toolbar')) && !has(srcTree2, (n) => cls(n) === 'dshm-libtabs')
+  && !has(srcTree2, (n) => cls(n) === 'dshm-missing-chip')
+  && inBar((n) => n.type === 'button' && n.props['aria-label'] === 'favsBack')
+  && inBar((n) => cls(n) === 'dshm-likes-title' && (n.children || []).includes('libTabLikes'))
+  && inBar((n) => cls(n) === 'dshm-likes-count' && /\d+ tracksUnit/.test((n.children || []).join(' ')))
+  && inBar((n) => n.type === 'input' && n.props.type === 'search')
+  && inBar((n) => n.type === 'button' && cls(n).includes('dshm-likes-quiet') && (n.children || []).includes('addMissingBatch'))
+  && inBar((n) => n.type === 'button' && cls(n).includes('dshm-likes-play') && n.props.title === 'playLikes' && (n.children || []).includes('play'))
+  && inBar((n) => n.type === 'button' && cls(n).includes('dshm-mode-cycle')),
+  JSON.stringify(likesBar ? walk(likesBar).filter((n) => n.type === 'button').map((b) => cls(b)) : null));
+check('likes bar CSS keeps one row (flex-wrap:nowrap) and the search box flexes between title and actions',
+  /\.dshm-likes-bar\{[^}]*flex-wrap:nowrap/.test(src) && /\.dshm-likes-bar \.dshm-search\{[^}]*flex:1 1 120px/.test(src));
+const likedEntry = walk(srcTree2).find((n) => n.type === 'button' && n.props['aria-label'] === 'setLikedTitle');
+check('likes tab header offers the 「喜欢列表同步」entry (icon-only gear whose tooltip names it)', !!likedEntry && likedEntry.props.title === 'setLikedTitle · importBtnHint' && has(likedEntry, (n) => n.type === 'svg'));
 likedEntry.props.onClick();
 check('liked entry opens settings at the liked section', uiStore.getSnapshot().view === 'settings' && uiStore.getSnapshot().settingsSection === 'liked');
 uiStore.set({ view: 'library', settingsSection: null });
 check('liked rows show a source chip per platform', has(srcTree2, (n) => cls(n) === 'dshm-src-chip dshm-src-netease')
   && has(srcTree2, (n) => cls(n) === 'dshm-src-chip dshm-src-qq'));
-check('likes header counts songs not in the library yet', has(srcTree2, (n) => cls(n) === 'dshm-missing-chip' && (n.children || []).includes('likesMissingCount')));
+check('likes header counts all liked songs next to the title (the "not yet in library" chip is gone)', has(srcTree2, (n) => cls(n) === 'dshm-likes-count' && (n.children || [])[0] === '1 tracksUnit'));
 /* 十九期：行尾「入库」实时状态——同一枚按钮随主机状态变化：当场核实中（转圈）/ 下载中（进度环 + 禁点）/ 排队（位次角标）/
  * 失败（红描边，点了重试，hit 带 key 交给下载）/ 已入库（✓）；进行中再点不会重复发起核实或下载 */
 {
@@ -1408,11 +1425,12 @@ if (addBtn) {
     JSON.stringify(slice1));
   check('once the download is queued the 「核实音源中」 row disappears (the song moves on to the download queue rows)',
     (dlStore.getSnapshot().matching || []).length === 0, JSON.stringify(dlStore.getSnapshot().matching));
-  const batchBtn = walk(clickTree).find((n) => cls(n) === 'dshm-chipbtn' && (n.children || []).includes('addMissingBatch'));
-  check('likes header offers the one-click add-all button (all missing songs, no 20 cap in label or call site)',
-    !!batchBtn && src.includes("addMissingBatch: '一键入库 {n} 首'") && src.includes("addMissingBatch: 'Add all {n}'")
-    && (src.match(/fmt\(t\('addMissingBatch'\), \{ n: likedMissing \}\)/g) || []).length === 1 /* 三处入口共用 ingestCta */
-    && (src.match(/ingestCta\(\{ size: \d+(, primary: true)? \}\)/g) || []).length === 3 && !/Math\.min\(20, likedMissing\)/.test(src));
+  const batchBtn = walk(clickTree).find((n) => n.type === 'button' && cls(n).split(' ').includes('dshm-chipbtn') && (n.children || []).includes('addMissingBatch'));
+  check('likes header offers the quiet one-click add-all button 「入库 N 首」 (all missing songs, no 20 cap in label or call site; 0.8.13: 两处入口共用 ingestCta，首页改播放直达)',
+    !!batchBtn && cls(batchBtn).includes('dshm-likes-quiet') && batchBtn.props.title === 'addMissingBatchHint'
+    && src.includes("addMissingBatch: '入库 {n} 首'") && src.includes("addMissingBatch: 'Add all {n}'")
+    && (src.match(/fmt\(t\('addMissingBatch'\), \{ n: likedMissing \}\)/g) || []).length === 1 /* 两处入口共用 ingestCta */
+    && (src.match(/ingestCta\(\{ size: \d+(?:, (?:primary|quiet): true)? \}\)/g) || []).length === 2 && !/Math\.min\(20, likedMissing\)/.test(src));
   if (batchBtn) {
     const c = fetchCalls.length; const cb = fetchBodies.length;
     ingestMock = { ...ingestMock, total: 1 };
@@ -1427,20 +1445,31 @@ if (addBtn) {
     check('ingest store mirrors the host status (running, total) and the header now shows the ingest progress chip + spinner button',
       ing.running === true && ing.total === 1 && ing.runId === null || ing.running === true,
       JSON.stringify({ running: ing.running, total: ing.total }));
+    /* 0.8.13：停止钮只在「我喜欢」页头（和空态）；首页卡片架头部是「播放」，任务跑起来也不换成入库/停止 */
+    const homeTree = expand(music({ ...realProps, useUi: (sel) => sel({ ...uiStore.getSnapshot(), view: 'library' }), useLikes: withSources, useIngest: (sel) => sel(services['music'].ingest.source.getSnapshot()) }));
+    check('home favs head keeps the 「播放」 button even while the ingest job runs (no stop / ingest button sneaks back)',
+      !!walk(homeTree).find((n) => cls(n) === 'dshm-favs-head' && has(n, (x) => x.type === 'button' && x.props.title === 'playLikes'))
+      && !walk(homeTree).some((n) => n.type === 'button' && ((n.children || []).includes('addMissingBatch') || n.props['aria-label'] === 'ingestStopAll')));
+    libTabDefault = 'likes';
     const chipTree = expand(music({ ...realProps, useUi: (sel) => sel({ ...uiStore.getSnapshot(), view: 'library' }), useLikes: withSources, useIngest: (sel) => sel(services['music'].ingest.source.getSnapshot()) }));
-    const chip = walk(chipTree).find((n) => cls(n) === 'dshm-missing-chip dshm-scan-chip' && has(n, (x) => (x.children || []).includes('ingestProgress')));
-    const busyBtn = walk(chipTree).find((n) => cls(n) === 'dshm-chipbtn' && (n.children || []).includes('addMissingBatch'));
+    libTabDefault = 'library';
+    const chip = walk(chipTree).find((n) => cls(n) === 'dshm-missing-chip dshm-scan-chip');
+    const busyBtn = walk(chipTree).find((n) => n.type === 'button' && cls(n).split(' ').includes('dshm-chipbtn') && (n.children || []).includes('addMissingBatch'));
     const stopBtn = walk(chipTree).find((n) => n.type === 'button' && n.props && n.props['aria-label'] === 'ingestStopAll');
-    check('while the job runs: progress chip (核实音源 done/total · 找到 · 未找到) + the header button itself becomes 「停止入库」 (red, no disabled spinner button left)',
-      !!chip && !!stopBtn && !busyBtn && cls(stopBtn).includes('dshm-chipbtn-stop') && (stopBtn.children || []).includes('ingestStopAll') && has(stopBtn, (x) => x.type === 'svg') && String(stopBtn.props.title || '').includes('ingestStopHint'),
+    check('while the job runs: the header button itself becomes 「停止入库 · done/total」 (red, no disabled spinner button left, no separate progress chip — 0.8.13 one-row bar)',
+      !chip && !!stopBtn && !busyBtn && cls(stopBtn).includes('dshm-chipbtn-stop') && (stopBtn.children || []).some((c) => typeof c === 'string' && /^ingestStop(Progress|Downloading)$/.test(c)) && has(stopBtn, (x) => x.type === 'svg') && String(stopBtn.props.title || '').includes('ingestStopHint'),
       JSON.stringify({ chip: !!chip, stop: !!stopBtn, oldButton: !!busyBtn }));
     /* 十九期·停止：误操作有回头路——页头的「停止入库」直接调 ingest.cancel() */
     const cc = fetchCalls.length; /* cancel 是无 body 的 POST → 看 fetchCalls */
     if (stopBtn) stopBtn.props.onClick();
     await tick(); await tick();
-    check('clicking 「停止入库」 in the header calls the ingest cancel route and the button reverts to 「一键入库」 once the job is gone',
+    libTabDefault = 'likes';
+    const reverted = walk(expand(music({ ...realProps, useUi: (sel) => sel({ ...uiStore.getSnapshot(), view: 'library' }), useLikes: withSources, useIngest: (sel) => sel(services['music'].ingest.source.getSnapshot()) })));
+    libTabDefault = 'library';
+    check('clicking 「停止入库」 in the header calls the ingest cancel route and the button reverts to 「入库 N 首」 once the job is gone',
       fetchCalls.slice(cc).some((u) => u.includes('/dsh-music/api/liked/ingest/cancel'))
-      && !walk(expand(music({ ...realProps, useUi: (sel) => sel({ ...uiStore.getSnapshot(), view: 'library' }), useLikes: withSources, useIngest: (sel) => sel(services['music'].ingest.source.getSnapshot()) }))).some((n) => n.type === 'button' && n.props && n.props['aria-label'] === 'ingestStopAll'),
+      && !reverted.some((n) => n.type === 'button' && n.props && n.props['aria-label'] === 'ingestStopAll')
+      && reverted.some((n) => n.type === 'button' && n.props.title === 'addMissingBatchHint' && (n.children || []).includes('addMissingBatch')),
       JSON.stringify(fetchCalls.slice(cc)));
     ingestMock = { ...ingestMock, running: false, finishedAt: 2, done: 1, found: 1, queued: 1, pending: 0 };
     await services['music'].ingest.refresh();
@@ -1470,7 +1499,9 @@ if (addBtn) {
   check('already-in-library likes row reserves the same-width empty slot', slots.length === 1);
   const likeTails = walk(scanTree).filter((n) => cls(n) === 'dshm-row-tail' && has(n, (x) => cls(x).includes('dshm-like-btn')));
   check('every likes row tail holds the same 4 slots (♥ 👎 add/empty play) → columns align', likeTails.length === 4 && likeTails.every((tn) => (tn.children || []).length === 4));
-  check('scan running → progress chip in the likes header', has(scanTree, (n) => cls(n) === 'dshm-missing-chip dshm-scan-chip' && has(n, (x) => (x.children || []).includes('scanProgress'))));
+  check('scan running → only a small spinning status icon beside the count (progress in its tooltip; no text chip — 0.8.13 one-row bar)',
+    !has(scanTree, (n) => cls(n) === 'dshm-missing-chip dshm-scan-chip')
+    && has(scanTree, (n) => cls(n) === 'dshm-likes-count' && has(n, (x) => cls(x) === 'dshm-count-spin' && x.props.role === 'status' && String(x.props.title || '').startsWith('scanProgress') && has(x, (s) => s.type === 'svg' && cls(s).includes('dshm-spin')))));
   const b = fetchCalls.length;
   ready.props.onClick({ stopPropagation: noop });
   await tick();
@@ -1509,7 +1540,7 @@ if (addBtn) {
   const started = ctas.children[0].props.onClick();
   await tick(); await tick(); await started;
   const slice = fetchCalls.slice(b).filter((u) => u.includes('/liked/ingest') || u.includes('/library/match') || (u.includes('/dsh-music/api/download') && !u.includes('/status')));
-  check('primary CTA “一键入库 N 首” hands everything to the host ingest job (POST /liked/ingest {all:true}); nothing matched/downloaded client-side',
+  check('primary CTA “入库 N 首” hands everything to the host ingest job (POST /liked/ingest {all:true}); nothing matched/downloaded client-side',
     slice.some((u) => u.includes('/liked/ingest') && !u.includes('/status')) && !slice.some((u) => u.includes('/library/match') || u.includes('/dsh-music/api/download')),
     JSON.stringify(slice));
   ingestMock = { ...ingestMock, running: false, finishedAt: 2 };
@@ -1522,9 +1553,11 @@ if (addBtn) {
   const shelfTree = expand(music({ ...realProps, useUi: (sel) => sel({ ...uiStore.getSnapshot(), view: 'library' }), useLikes: withSources }));
   const head = walk(shelfTree).find((n) => cls(n) === 'dshm-favs-head');
   const chip = head && walk(head).find((n) => cls(n) === 'dshm-missing-chip');
-  const add = head && walk(head).find((n) => cls(n) === 'dshm-chipbtn' && (n.children || []).includes('addMissingBatch'));
-  check('non-empty library: the favs shelf head shows “{n} 首还没入库” + a one-click “入库 {n} 首” button next to 查看全部',
-    !!head && !!chip && has(chip, (x) => (x.children || []).includes('likesMissingCount')) && !!add && cls(add) !== 'dshm-chipbtn dshm-favs-all'
+  const add = head && walk(head).find((n) => n.type === 'button' && (n.children || []).includes('addMissingBatch'));
+  /* 0.8.13：首页卡片架头部的「一键入库 N 首」换成「播放」直达（入库仍在「我喜欢」页头和空态）；没有可播的歌 → 禁点 */
+  const playBtn = head && walk(head).find((n) => n.type === 'button' && n.props.title === 'playLikes');
+  check('non-empty library: the favs shelf head drops the missing-chip + ingest pill and shows a 「播放」 button next to 查看全部 (disabled while nothing is playable)',
+    !!head && !chip && !add && !!playBtn && cls(playBtn) === 'dshm-chipbtn dshm-chipbtn-primary' && (playBtn.children || []).includes('play') && playBtn.props.disabled === true
     && !!walk(head).find((n) => cls(n) === 'dshm-chipbtn dshm-favs-all'),
     JSON.stringify(head ? head.children.map((c) => (typeof c === 'string' ? c : cls(c) + ':' + JSON.stringify(c.children).slice(0, 40))) : null));
   /* 用户：「我喜欢」「N 首」也等同于点击「查看全部 ›」 */
@@ -1543,9 +1576,22 @@ if (addBtn) {
     && src.includes("favsCardMuted: '还没入库 · 点击会先联网核实音源再下载，完成后播放'"));
   const noMissing = (sel) => sel({ keys: {}, dislikes: {}, loaded: true, error: null, items: [
     { key: 'kD', artist: '庚', title: '辛', audioUrl: 'http://local/a.mp3', inLibrary: true, durationMs: 1000 }] });
-  const cleanHead = walk(expand(music({ ...realProps, useUi: (sel) => sel({ ...uiStore.getSnapshot(), view: 'library' }), useLikes: noMissing }))).find((n) => cls(n) === 'dshm-favs-head');
-  check('all liked songs already in library → no chip / no batch button on the shelf head',
-    !!cleanHead && !has(cleanHead, (n) => cls(n) === 'dshm-missing-chip') && !has(cleanHead, (n) => (n.children || []).includes('addMissingBatch')));
+  const cleanTree = expand(music({ ...realProps, useUi: (sel) => sel({ ...uiStore.getSnapshot(), view: 'library' }), useLikes: noMissing }));
+  const cleanHead = walk(cleanTree).find((n) => cls(n) === 'dshm-favs-head');
+  const cleanPlay = cleanHead && walk(cleanHead).find((n) => n.type === 'button' && n.props.title === 'playLikes');
+  check('all liked songs already in library → no chip / no batch button on the shelf head; the 「播放」 button is enabled',
+    !!cleanHead && !has(cleanHead, (n) => cls(n) === 'dshm-missing-chip') && !has(cleanHead, (n) => n.type === 'button' && (n.children || []).includes('addMissingBatch'))
+    && !!cleanPlay && cleanPlay.props.disabled === false);
+  /* 0.8.13 首页播放直达：点一下 = 播放整份我喜欢 + 直接切到喜欢列表页 */
+  if (cleanPlay) {
+    const sN = setCalls.length;
+    cleanPlay.props.onClick();
+    const pq = playerSvc.source.getSnapshot();
+    check('home 「播放」 plays the whole liked list from the top and jumps straight to the likes page',
+      Array.isArray(pq.queue) && pq.queue.length === 1 && pq.queueIndex === 0 && pq.queue[0] && pq.queue[0].audioUrl === 'http://local/a.mp3'
+      && setCalls.slice(sN).includes('likes'),
+      JSON.stringify({ queue: (pq.queue || []).map((t) => t && t.audioUrl), index: pq.queueIndex, sets: setCalls.slice(sN) }));
+  }
 }
 /* 文案必须走真实字典键（曾出现 t('src' + p) 拼出 srcqq 这种不存在的键 → 界面裸露键名） */
 const chipText = (name) => { const n = walk(srcTree2).find((x) => cls(x) === 'dshm-src-chip dshm-src-' + name); return n ? String(n.children[0]) : ''; };

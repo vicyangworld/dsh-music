@@ -51,6 +51,16 @@ export const NEW_RELEASE_DAYS = 180
 export const NEW_RELEASE_FALLBACK_DAYS = 365
 /** 0.8.8 新歌栏加满：新歌候选发现的时间预算（MB 匿名限速 ≥1.05s/请求，约 55 次请求；缓存 7 天，下批续取）。 */
 export const NEW_SOURCE_BUDGET_MS = 60_000
+/** 0.8.11 冷启动兜底：首次安装（无播放历史、无曲库 → 没有种子歌手）时歌手栏/新歌栏原本只能算出 0 位/0 首。
+ *  歌手栏按这些标签取 MB 热门歌手（每位自带 MB 歌手页核实）；新歌栏按标签取近 180 天新发行
+ *  （MB 自家 release-group → recording，按构造核实）。顺序即优先级，游标轮换让每批从不同流派起步。 */
+export const COLD_START_TAGS = ['pop', 'mandopop', 'hip hop', 'electronic', 'rock', 'r&b', 'indie', 'j-pop', 'k-pop', 'jazz', 'folk', 'country', 'soundtrack']
+/** 头尾相接错开 step 位（空表安全）。 */
+export function rotateList(list, step) {
+  if (!list?.length) return []
+  const k = ((step % list.length) + list.length) % list.length
+  return [...list.slice(k), ...list.slice(0, k)]
+}
 /** 流派标签整形（0.8.8 新歌栏加满）：MB 歌手标签里混有非音乐标签（actor/seen live…），直接丢；
  * 过于宽泛的标签（rock/pop…）在 MB 近期发行里几乎等于随机，排到后面，让具体标签（contemporary christian /
  * cantonese / pop rock…）先用预算。入参顺序即优先级，输出保持该相对顺序。 */
@@ -521,8 +531,10 @@ export function createDiscover({ storage, logger } = {}) {
   }
 
   /** 歌手推荐列表（三期，20 位歌手对象）：高频歌手的 MB 关系歌手 + 同标签热门歌手补充。
-   * 返回 {artists:[{id,name,genreHint,reason,similar,verification}], cursor}。
-   * 只做发现不逐首核实歌曲；歌手对象自带 MusicBrainz 歌手页核实记录。 */
+   * 返回 {artists:[{id,name,genreHint,reason,similar,verification}], cursor, coldStart}。
+   * 只做发现不逐首核实歌曲；歌手对象自带 MusicBrainz 歌手页核实记录。
+   * 0.8.11 冷启动：seedArtists 为空（首次安装）且给了 fallbackTags 时，按热门流派标签取 MB 热门歌手——
+   * 标签起点随游标轮换、每标签的取样窗口也随游标错开（每批 5 位/标签，批间不重样）。 */
   const JUNK_ARTISTS = new Set(['various artists', '[unknown]', 'unknown artist', 'unknown', 'va'])
   const isJunkArtist = (name) => JUNK_ARTISTS.has(String(name ?? '').trim().toLowerCase())
   const NOISE_TAG_RE = /\b(postage|stamps?|grammy|hall of fame|born in|died in|death|award|winner|fixme|seen live|my favorite)\b/i
@@ -530,7 +542,9 @@ export function createDiscover({ storage, logger } = {}) {
     const s = String(t ?? '').trim()
     return s.length > 0 && s.length <= 24 && !NOISE_TAG_RE.test(s)
   })
-  async function buildArtistList({ seedArtists, exclude, cursor = 0, limit = 20 }) {
+  const COLD_START_TAGS_PER_BATCH = 6
+  const COLD_START_ARTISTS_PER_TAG = 5
+  async function buildArtistList({ seedArtists, exclude, cursor = 0, limit = 20, fallbackTags = [] }) {
     const out = []
     const seen = new Set(exclude ?? [])
     const seeds = []
@@ -550,7 +564,8 @@ export function createDiscover({ storage, logger } = {}) {
         name: info.name,
         genreHint: pickGenreTag(info.tags) ?? undefined,
         similar: info.related.map((r) => r.name).slice(0, 3),
-        reason,
+        // reason 可为函数：拿到歌手自己的标签后再组文案（MB 按标签检索的相关度排序并不保证命中的就是该流派）
+        reason: typeof reason === 'function' ? reason(info) : reason,
         verification: {
           source: 'musicbrainz',
           url: `https://musicbrainz.org/artist/${rel.mbid}`,
@@ -582,7 +597,23 @@ export function createDiscover({ storage, logger } = {}) {
         }
       }
     }
-    return { artists: out.slice(0, limit), cursor: cursor + 1 }
+    // 3) 0.8.11 冷启动：无种子歌手（首次安装）→ 按热门流派标签取 MB 热门歌手。
+    //    标签起点随游标轮换（每批最多 6 个流派）；每标签的 5 位取样窗口也随游标错开，换一批才有新面孔。
+    if (seeds.length === 0 && out.length < limit + 6 && fallbackTags.length) {
+      const tags = rotateList(fallbackTags, cursor).slice(0, COLD_START_TAGS_PER_BATCH)
+      for (const tag of tags) {
+        if (out.length >= limit + 6) break
+        const pool = await searchArtistsByTag(tag)
+        const ordered = rotateList(pool, cursor * COLD_START_ARTISTS_PER_TAG)
+        for (const a of ordered.slice(0, COLD_START_ARTISTS_PER_TAG)) {
+          if (out.length >= limit + 6) break
+          // 文案用歌手自己的首个标签，而不是检索标签（实测「hip hop」检索会把 Nirvana 排进来，照检索标签写会误导）
+          await pushArtist({ mbid: a.mbid, name: a.name },
+            (info) => `冷启动探索：热门 ${pickGenreTag(info.tags) ?? tag} 歌手 · 听几首、点几个喜欢，推荐会更懂你`, a.tags)
+        }
+      }
+    }
+    return { artists: out.slice(0, limit), cursor: cursor + 1, coldStart: seeds.length === 0 }
   }
 
   /** 新歌栏目候选：曲库近 30 天新增（本地，优先）+ 高频歌手 MB 近两年新发行（补充）。
@@ -609,17 +640,12 @@ export function createDiscover({ storage, logger } = {}) {
   async function buildNewCandidates({
     seedArtists = [], extraSeedArtists = [], libraryKeys = new Set(), recentKeys = new Set(), extraKeys = new Set(),
     tasteGenres = [], dislikedKeys = new Set(), dislikedArtists = new Set(), limit = 20, cursor = 0,
-    budgetMs = NEW_SOURCE_BUDGET_MS, stats = null, maxLibraryArtists = 16,
+    budgetMs = NEW_SOURCE_BUDGET_MS, stats = null, maxLibraryArtists = 16, perTag = 6,
   }) {
     const cur = Math.max(0, Number(cursor) || 0)
     const started = Date.now()
     const overBudget = () => budgetMs <= 0 || Date.now() - started > budgetMs
-    /** 头尾相接错开 step 位（空表安全）。 */
-    const rotate = (list, step) => {
-      if (!list.length) return []
-      const k = step % list.length
-      return [...list.slice(k), ...list.slice(0, k)]
-    }
+    const rotate = rotateList // 头尾相接错开 step 位（空表安全）
     const seen = new Set([...recentKeys, ...(extraKeys ?? [])])
     const artistSeen = new Set()
     const baseKey = (artist, title) => normKey(artist, String(title).replace(/[（(].*?[)）]/g, ''))
@@ -741,7 +767,7 @@ export function createDiscover({ storage, logger } = {}) {
       }
     }
     // 2b) 口味/画像流派（主来源）：按 tag + 首发日期直查近期发行（不限高频歌手）
-    if (!enough()) await takeGenres()
+    if (!enough()) await takeGenres({ perTag })
     // 4) 相似歌手（artist-rels，多为乐队成员、发行稀少，故降到最后）：cursor=0 取前 2 位种子 × 前 2 位关系歌手；
     //    之后全部种子参与、种子与关系歌手起点都随游标错开
     if (!enough()) {
@@ -768,7 +794,7 @@ export function createDiscover({ storage, logger } = {}) {
         if (latest >= halfYearAgo) continue // 半年内已有发行，上面按 180 天窗口取过了
         await take(a.mbid, { sinceDays: NEW_RELEASE_FALLBACK_DAYS, maxReleases: 2, perRelease: 4, source: 'library365' })
       }
-      await takeGenres({ sinceDays: NEW_RELEASE_FALLBACK_DAYS, perTag: 4, step: 2, source: 'genre365' })
+      await takeGenres({ sinceDays: NEW_RELEASE_FALLBACK_DAYS, perTag: Math.min(perTag, 4), step: 2, source: 'genre365' })
     }
     if (stats) { stats.elapsedMs = Date.now() - started; stats.overBudget = overBudget(); stats.enough = enough() }
     // 真实发行日期降序（最新在前）

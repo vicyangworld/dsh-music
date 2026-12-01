@@ -7,7 +7,11 @@
  * 十三期队列语义：运行中再提交不再 409，而是并入当前批次——front=true 插到待处理队首（用户点了
  * 想先听的那首），否则排到队尾；撞锁（spotify-sync/试听持锁）才整批不执行。
  * 十九期·停止：cancelKeys(keys | all) 把还没开始的条目标成 cancelled、正在下载的那首 kill 掉 yt-dlp 且不重试
- * （media-core 的 hooks.aborted），已下载完的不动——给「一键入库」误操作一个回头路。 */
+ * （media-core 的 hooks.aborted），已下载完的不动——给「一键入库」误操作一个回头路。
+ * 0.8.12 健壮性（用户反馈「排队·第 1 位 / 全部 0 首已入库 / 已结束」）：
+ *  - 取锁也可能抛错（~/.config/spotify-sync 不存在时的 ENOENT）→ 放进 try，条目标 fail 并写明原因，不再无声悬成 pending；
+ *  - 运行中并入时按 key 去重（重复点「一键入库」不再把同一首塞进去几十次）；
+ *  - 插件重载 / 停用打断批次时，没下完的 key 落盘到 ingest-resume.json，下次启动交给入库任务自动续跑。 */
 import { mkdir, readFile, writeFile, rm } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -17,6 +21,23 @@ import { createMediaCore, sanitize } from './media-core.js'
 export { sanitize }
 
 const OUT_DIR = join(homedir(), 'Music', 'dsh-music')
+const RESUME_FILE = 'ingest-resume.json'
+const RESUME_MAX_AGE_MS = 7 * 24 * 3600 * 1000
+/** 这些状态的条目视为「已处理或在途」：同 key 再入队时跳过（fail / cancelled 允许重试） */
+const DONE_OR_BUSY = new Set(['pending', 'downloading', 'ok', 'skip', 'mismatch'])
+
+/** 0.8.12：读回上次被打断时留下的待续 key（过期 / 损坏 → 空）。导出给 main.js 启动时交给 ingest.accept。 */
+export async function readResumeKeys(storage) {
+  try {
+    const j = JSON.parse(await readFile(join(storage.dataDir, RESUME_FILE), 'utf8'))
+    if (!j || !Array.isArray(j.keys)) return []
+    if (Date.now() - (Number(j.savedAt) || 0) > RESUME_MAX_AGE_MS) return []
+    return [...new Set(j.keys.filter((k) => typeof k === 'string' && k))].slice(0, 5000)
+  } catch { return [] }
+}
+export async function clearResume(storage) {
+  try { await rm(join(storage.dataDir, RESUME_FILE), { force: true }) } catch { /* 没有就算了 */ }
+}
 
 export function createDownload({ storage, library, config = {}, logger }) {
   const core = createMediaCore({ storage, config, logger })
@@ -26,6 +47,7 @@ export function createDownload({ storage, library, config = {}, logger }) {
   let job = null // 当前批次（可序列化状态：items 按执行顺序排列）
   let ctl = null // 当前批次的运行时句柄 { sources, finishing, done, resolve }
   const aborted = new WeakSet() // 被用户停止的「正在下载」条目：processItem 返回后按 cancelled 收尾而不是 fail
+  const interrupted = new Set() // dispose 之后才失败的那首（yt-dlp 被 kill）：key 也要进续跑清单
   const CANCEL_NOTE = '已停止'
 
   async function persistRun(summary) {
@@ -71,7 +93,20 @@ export function createDownload({ storage, library, config = {}, logger }) {
     const workdir = join(storage.dataDir, 'tmp', `download-${runId}`)
     ;(async () => {
       if (wait) await wait
-      const acquired = await lock.acquire()
+      let acquired = false
+      try {
+        acquired = await lock.acquire()
+      } catch (err) {
+        // 0.8.12：取锁本身出错（最常见：~/.config/spotify-sync 目录不存在 → open ENOENT）。以前这里在 try 外，
+        // 整批条目就永远停在 pending，界面只看到「排队·第 1 位」。现在整批标 fail 并写明原因。
+        snapshot.running = false
+        snapshot.finishedAt = Date.now()
+        snapshot.error = `下载管线无法启动（取得管线锁失败）：${err.message}`
+        for (const it of snapshot.items) { it.status = 'fail'; it.note = `无法取得管线锁：${String(err.message || err).slice(0, 120)}` }
+        handle.resolve()
+        await persistRun(summarize())
+        return
+      }
       if (!acquired) {
         snapshot.running = false
         snapshot.finishedAt = Date.now()
@@ -109,6 +144,7 @@ export function createDownload({ storage, library, config = {}, logger }) {
             it.status = result.status
             it.note = result.note
             it.stage = null
+            if (disposed && result.status === 'fail' && it.key) interrupted.add(it.key)
             if (result.file) {
               it.file = result.file
               if (result.status === 'ok' || result.status === 'skip') {
@@ -129,6 +165,7 @@ export function createDownload({ storage, library, config = {}, logger }) {
             } else {
               it.status = 'fail'
               it.note = err.message.slice(0, 160)
+              if (disposed && it.key) interrupted.add(it.key)
             }
             it.stage = null
           }
@@ -152,18 +189,28 @@ export function createDownload({ storage, library, config = {}, logger }) {
         snapshot.error = err.message
       } finally {
         handle.finishing = true
+        // 0.8.12：被 dispose（插件重载/停用）打断 → 没开始的不留成 pending（界面会一直显示「排队」），
+        // 标成「已暂停」并把 key 落盘，下次启动由 ingest.accept 自动续跑
+        if (disposed) {
+          const left = snapshot.items.filter((it) => it.status === 'pending')
+          for (const it of left) { it.status = 'cancelled'; it.note = '插件重载，重启后自动继续'; it.stage = null }
+          {
+            const keys = [...new Set([...left.map((it) => it.key), ...interrupted].filter(Boolean))]
+            if (keys.length) {
+              try {
+                await mkdir(storage.dataDir, { recursive: true })
+                const prev = await readResumeKeys(storage)
+                await writeFile(join(storage.dataDir, RESUME_FILE), JSON.stringify({ keys: [...new Set([...prev, ...keys])], savedAt: Date.now() }), 'utf8')
+              } catch (err) { warn(`dsh-music: 写入续跑清单失败: ${err.message}`) }
+            }
+          }
+        }
         await rm(workdir, { recursive: true, force: true }).catch(() => {})
         await lock.release()
         snapshot.running = false
         snapshot.finishedAt = Date.now()
         handle.resolve()
-        await persistRun({
-          runId,
-          startedAt: snapshot.startedAt,
-          finishedAt: snapshot.finishedAt,
-          error: snapshot.error,
-          items: snapshot.items.map(({ artist, title, status, note, trackId, key }) => ({ artist, title, status, note, trackId, key })),
-        })
+        await persistRun(summarize())
       }
     })().catch((err) => {
       snapshot.running = false
@@ -172,6 +219,15 @@ export function createDownload({ storage, library, config = {}, logger }) {
       handle.resolve()
       warn(`dsh-music: 下载管线异常: ${err.message}`)
     })
+    function summarize() {
+      return {
+        runId,
+        startedAt: snapshot.startedAt,
+        finishedAt: snapshot.finishedAt,
+        error: snapshot.error,
+        items: snapshot.items.map(({ artist, title, status, note, trackId, key }) => ({ artist, title, status, note, trackId, key })),
+      }
+    }
     return snapshot
   }
 
@@ -199,18 +255,26 @@ export function createDownload({ storage, library, config = {}, logger }) {
    * 空闲 → 立即起新批次；运行中 → 并入当前批次：front=true 插到待处理队首（当前正在下载的那首相让不了），否则排到队尾。
    * 返回 { snapshot, queued }（queued = 并入运行中批次的条数）。 */
   function enqueue(items, { front = false } = {}) {
+    const dropped = []
     if (job && job.running && ctl && !ctl.finishing) {
-      const entries = items.map(entryOf)
-      for (const e of entries) ctl.sources.set(e, items[entries.indexOf(e)])
+      // 0.8.12：运行中并入时按 key 去重——同 key 已在 pending/downloading 或已处理完（ok/skip/mismatch）的不再进队；
+      // fail / cancelled 的允许重试。没有 key 的条目（POST /api/download 手动批次）不参与去重。
+      const busy = new Set(job.items.filter((it) => it.key && DONE_OR_BUSY.has(it.status)).map((it) => it.key))
+      const fresh = items.filter((it) => {
+        if (!it || typeof it.key !== 'string' || !it.key || !busy.has(it.key)) return true
+        dropped.push(it.key); return false
+      })
+      const entries = fresh.map(entryOf)
+      for (const e of entries) ctl.sources.set(e, fresh[entries.indexOf(e)])
       const at = front ? job.items.findIndex((it) => it.status === 'pending') : -1
       if (at < 0) job.items.push(...entries)
       else job.items.splice(at, 0, ...entries)
       job.total = job.items.length
       job.queued += entries.length
-      return { snapshot: job, queued: entries.length }
+      return { snapshot: job, queued: entries.length, dropped }
     }
     const previous = job && job.running && ctl ? ctl.done : null
-    return { snapshot: launch(items, previous), queued: 0 }
+    return { snapshot: launch(items, previous), queued: 0, dropped }
   }
 
   return {
@@ -233,6 +297,11 @@ export function createDownload({ storage, library, config = {}, logger }) {
     start: (items) => enqueue(items),
     enqueue,
     cancelKeys,
+    /** 还没处理完 / 已处理且带 key 的条目 key 集合（入库任务据此去重，不把同一首反复塞进来） */
+    busyKeys() {
+      if (!job) return new Set()
+      return new Set(job.items.filter((it) => it.key && DONE_OR_BUSY.has(it.status)).map((it) => it.key))
+    },
     status() {
       if (!job) return { running: false, runId: null, items: [], total: 0, done: 0, pending: 0 }
       const copy = JSON.parse(JSON.stringify(job))

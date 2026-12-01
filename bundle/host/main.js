@@ -7,7 +7,7 @@ import { createPlayback } from './playback.js'
 import { registerRoutes } from './routes.js'
 import { registerMetadataRoutes } from './metadata/index.js'
 import { createHistory, registerHistoryRoutes } from './history.js'
-import { createDownload, registerDownloadRoutes } from './download.js'
+import { createDownload, readResumeKeys, clearResume, registerDownloadRoutes } from './download.js'
 import { createSync, registerSyncRoutes } from './sync.js'
 import { createManage, registerManageRoutes } from './manage.js'
 import { createSearch, registerSearchRoutes } from './search.js'
@@ -15,6 +15,7 @@ import { createLikes, registerLikesRoutes } from './likes.js'
 import { createSourceScan } from './source-scan.js'
 import { createIngest, registerIngestRoutes } from './ingest.js'
 import { createMatch, registerMatchRoutes } from './match.js'
+import { createPlatformVerifier } from './platform-verify.js'
 import { createPreview, registerPreviewRoutes } from './preview.js'
 import { createReco, registerRecoRoutes } from './reco/index.js'
 import { createStarter } from './starter.js'
@@ -45,9 +46,15 @@ export function apply(ctx, config = {}) {
   // 十七期：导入曲目的「正宗音源」匹配器（结构化 MB 查询链 + 偏好原版评分 + 核实留档）；后台扫描与「入库」按钮/候选弹窗共用
   const matcher = createMatch({ storage, likes, logger })
   // 十三期：导入曲目后台找音源（只搜不下载；命中写回 likes.json 的 source，前端据此换成实心入库图标）
-  const sourceScan = createSourceScan({ likes, matcher, logger })
+  const platformVerify = createPlatformVerifier({ netease: createNetease({}), qq: createQQMusic({}), logger })
+  const sourceScan = createSourceScan({ likes, matcher, logger, storage, platform: platformVerify })
   // 十八期：喜欢列表「一键入库」任务（逐首核实音源 → 成批交给下载管线；一键入库 N 首 / 空态主按钮 / 点歌置顶共用）
-  const ingest = createIngest({ likes, matcher, download, logger })
+  // 0.8.12 平台核实层：MB 没收录、但来自网易云 / QQ 导入的喜欢曲目，到自己平台的歌曲页核实（公开接口，不用登录态）；后台扫描与一键入库共用
+  const ingest = createIngest({ likes, matcher, download, logger, platform: platformVerify })
+  // 0.8.12：上次插件重载 / 停用时被打断的入库队列 → 启动后自动续跑（key 由 download 在 dispose 时落盘；过期或为空就不动）
+  readResumeKeys(storage)
+    .then((keys) => (keys.length ? ingest.accept({ keys }).then((n) => { if (n) logger.warn(`dsh-music: 续跑上次未完成的入库 ${n} 首`); return clearResume(storage) }) : null))
+    .catch((err) => logger.warn(`dsh-music: 续跑入库队列失败: ${err?.message ?? err}`))
   // 十三期：推荐新歌栏的华语来源 = 网易云公开「新歌榜」（无需登录；config.recoCharts=false 可关）
   const reco = createReco({ history, library, storage, config, logger, platforms: config.recoCharts === false ? {} : { netease: createNetease({}) } })
   const starter = createStarter({ storage, library, config, logger })

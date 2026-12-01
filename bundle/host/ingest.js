@@ -3,11 +3,14 @@
  * 语义：
  *  - 串行、跟随 MusicBrainz 全局限速（reco/mb.js ≤1 req/s，这里只在真的联网后才 sleep）；
  *  - 后台已找到的（likes.json source.status=found 且版本一致）直接用、不联网；none 且 7 天内查过的也不重查；
+ *  - MB 没收录但来自网易云 / QQ 导入的，先走平台核实层（0.8.12，platform-verify.js：到自己平台的歌曲页核实留档，level: 'platform'）；
  *  - 其余走 match.js 浅层查询链（deep=false，与后台扫描同一套规则；候选由 match.js 写回，用户可在列表里拍板）；
  *  - 核实过的每凑满 20 首交给 download.enqueue（≤20 一批；front 的单独一批置顶），下载仍由既有串行管线完成；
  *  - 任务在主机端跑，面板切走也不中断；再点一次 = 把新 key 追加到同一任务（front → 插到队首）。
  *  - 停止（十九期）：cancel() 不只是不核实了——还没交给下载的核实结果作废、已交给下载但还没下载完的按 key 一并取消
  *    （download.cancelKeys，只动本任务的 key，用户手动点的不受影响），正在下载的那首会被中断；已下载完的保留。
+ * 0.8.12 去重与续跑：重复点「一键入库」不再把同一首塞进去几十次——本轮已核实过的 key、下载管线里在途/已处理的 key 都跳过
+ *   （fail / cancelled 的允许重试）；插件重载时 download 把没下完的 key 落盘，启动时 accept({ keys }) 续跑。
  * 进度：status() → { running, runId, total, done, found, none, failed, skipped, queued, pending, items, error, startedAt, finishedAt, cancelled }
  *   items（最近 MAX_ITEMS 条）：{ key, artist, title, status: checking|verifying|queued|cancelled|none|skip|error, note, candidates, front, runId }
  * 红线：不并发、先核实再下载、只写 ~/Music/dsh-music/（由 download 管线保证）、绝不读 spotify-sync 凭据。 */
@@ -21,7 +24,7 @@ const MAX_ITEMS = 200
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
-export function createIngest({ likes, matcher, download, logger, now = () => Date.now(), gapMs = GAP_MS, chunk = CHUNK }) {
+export function createIngest({ likes, matcher, download, logger, platform = null, now = () => Date.now(), gapMs = GAP_MS, chunk = CHUNK }) {
   const warn = (msg) => logger?.warn?.(msg)
   const state = {
     running: false, runId: null, total: 0, done: 0, found: 0, none: 0, failed: 0, skipped: 0, queued: 0,
@@ -30,6 +33,7 @@ export function createIngest({ likes, matcher, download, logger, now = () => Dat
   let items = [] // 明细（只保留最近 MAX_ITEMS 条；界面只展示尾部）
   const queue = [] // 待处理 { key, front }
   const queuedKeys = new Set()
+  const seenKeys = new Set() // 本轮已经核实过（交给下载或判定 none）的 key：再点一次不重复处理；新一轮开始时清空
   let buffer = [] // 已核实、等待成批交给下载管线 { hit, front, entry }
   let disposed = false
 
@@ -40,12 +44,21 @@ export function createIngest({ likes, matcher, download, logger, now = () => Dat
   /** 收下一批 key：all = 所有还没入库的喜欢条目；front = 插到队首（用户点了想先听的那首）。返回新收下的条数。 */
   async function accept({ keys, all = false, front = false, limit = 0 } = {}) {
     if (disposed) return 0
+    // 上一轮已结束 → 这是一次新任务：本轮去重记忆清零（用户重新点「一键入库」是明确的意图，none 的也允许再试一次——负缓存仍会兜底）
+    if (!state.running && !queue.length) seenKeys.clear()
     let list = []
     if (all) list = await likes.missingKeys()
     else if (Array.isArray(keys)) list = keys.filter((k) => typeof k === 'string' && k)
     const add = []
+    // 0.8.12：下载管线里在途 / 已处理完的 key 不再收（否则「一键入库」点几次，同一首就排队几次）；
+    // 管线没在跑时不管（上一轮残留的"待下载"要能被重新点起来，下载端 enqueue 自己会按 key 去重）
+    let busy = null
+    try { busy = download && download.isRunning() && typeof download.busyKeys === 'function' ? download.busyKeys() : null } catch { /* 忽略 */ }
+    const inBuffer = new Set(buffer.map((p) => p.entry && p.entry.key).filter(Boolean))
     for (const key of list) {
-      if (queuedKeys.has(key)) continue
+      if (queuedKeys.has(key) || seenKeys.has(key)) continue
+      if (busy && busy.has(key)) continue
+      if (inBuffer.has(key)) continue
       if (limit && add.length >= limit) break
       if (queue.length + add.length >= MAX_QUEUE) break
       queuedKeys.add(key)
@@ -103,8 +116,10 @@ export function createIngest({ likes, matcher, download, logger, now = () => Dat
         const part = list.slice(i, i + chunk)
         try {
           /* 十九期：hit 带上喜欢条目 key，下载状态里就能按行回显（排队 / 下载百分比 / 失败原因） */
-          const { snapshot } = download.enqueue(part.map((p) => (p.entry.key ? { ...p.hit, key: p.entry.key } : p.hit)), { front: isFront })
+          const { snapshot, dropped } = download.enqueue(part.map((p) => (p.entry.key ? { ...p.hit, key: p.entry.key } : p.hit)), { front: isFront })
+          const gone = new Set(Array.isArray(dropped) ? dropped : [])
           for (const p of part) {
+            if (p.entry.key && gone.has(p.entry.key)) { p.entry.status = 'skip'; p.entry.note = 'dup'; continue }
             p.entry.status = 'queued'
             p.entry.runId = snapshot.runId
             state.queued += 1
@@ -154,6 +169,20 @@ export function createIngest({ likes, matcher, download, logger, now = () => Dat
       push(hit, front, entry)
       return false
     }
+    /* 0.8.12 平台核实层（platform-verify.js，用户同意）：MusicBrainz 没收录、但是网易云 / QQ 音乐导入的曲目，到它自己平台的歌曲页
+     * 联网核实一次（公开接口，不用登录态），歌名对得上就生成核实记录并留档，走和 MB 命中相同的下载管线。放在 MB 负缓存之前——
+     * 这是另一条独立的证据链，MB 近期查过"没有"不影响平台核实；结果也写回 likes.source（level: 'platform'），下次直接用、不再联网。 */
+    if (platform && typeof platform.verify === 'function' && platform.canVerify(item)) {
+      let r = null
+      try { r = await platform.verify(item) } catch (err) { warn(`dsh-music: 平台核实出错: ${err.message}`) }
+      if (r && r.hit && r.hit.verification) {
+        try { await download.archiveVerification(r.hit) } catch (err) { warn(`dsh-music: 平台核实留档失败: ${err.message}`) }
+        try { await likes.setSource(key, { status: 'found', checkedAt: now(), query: null, level: 'platform', hit: r.hit, candidates: [], v: SCAN_VERSION }) } catch { /* 写不回也不影响本次入库 */ }
+        entry.note = 'platform'
+        push(r.hit, front, entry)
+        return true
+      }
+    }
     /* 负缓存也要看版本：旧版本匹配器的 none（旧评分把原版判成未找到的情况并不少见）不能当成"近期查过"直接跳过，
      * 否则升级匹配规则后这些歌永远没机会被重新核实——与上面 found 的 prev.v === SCAN_VERSION 同口径。 */
     if (prev && prev.status === 'none' && prev.v === SCAN_VERSION && now() - (Number(prev.checkedAt) || 0) < NONE_TTL_MS) {
@@ -201,6 +230,7 @@ export function createIngest({ likes, matcher, download, logger, now = () => Dat
         total: queue.length, done: 0, found: 0, none: 0, failed: 0, skipped: 0, queued: 0, error: null, cancelled: false,
       })
       items = []
+      seenKeys.clear()
     }
     pumping = (async () => {
       state.running = true
@@ -211,6 +241,7 @@ export function createIngest({ likes, matcher, download, logger, now = () => Dat
         while (queue.length && !disposed && !state.cancelled) {
           const job = queue.shift()
           queuedKeys.delete(job.key)
+          seenKeys.add(job.key)
           const needNet = await process(job)
           state.done += 1
           if (buffer.length >= chunk) await flush()

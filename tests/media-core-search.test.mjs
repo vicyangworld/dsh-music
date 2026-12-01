@@ -1,0 +1,88 @@
+/* 0.8.12：media-core 找音源的韧度——多查询变体（原查询失手 → "歌名 歌手 topic" → "audio"）、候选顺位（第一名下不动换第二名）、
+ * 同一 id 的瞬时失败重试。全部用假的 yt-dlp / ffmpeg / ffprobe（shell 包装 → 本机 node 跑 fake 工具），不联网。
+ * 运行：node --test tests/media-core-search.test.mjs */
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtemp, readFile, writeFile, rm, stat, mkdir } from "node:fs/promises"
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { createMediaCore } from '../bundle/host/media-core.js'
+
+const tick = (ms = 5) => new Promise((r) => setTimeout(r, ms))
+
+/** 假工具：shell 包装把调用转给 tests/helpers/fake-tool.mjs（用当前 node 跑），行为由 FAKE_SCENARIO 决定，每次调用写 calls.log */
+async function fakeTools(t, scenario) {
+  const dir = await mkdtemp(join(tmpdir(), 'dshm-fake-'))
+  const log = join(dir, 'calls.log')
+  const script = fileURLToPath(new URL('./helpers/fake-tool.mjs', import.meta.url))
+  const wrap = (name) => {
+    const p = join(dir, name)
+    const body = `#!/bin/sh\nexport FAKE_LOG="${log}" FAKE_SCENARIO="${scenario}" FAKE_SELF="${name}"\nexec "${process.execPath}" "${script}" "$@"\n`
+    return writeFile(p, body, { mode: 0o755 }).then(() => p)
+  }
+  const [ytdlpPath, ffmpegPath, ffprobePath] = await Promise.all([wrap('yt-dlp'), wrap('ffmpeg'), wrap('ffprobe')])
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const calls = async () => (await readFile(log, 'utf8').catch(() => '')).split('\n').filter(Boolean)
+  return { dir, log, calls, paths: { ytdlpPath, ffmpegPath, ffprobePath } }
+}
+
+const ITEM = { artist: '甲', title: '一', album: '专辑', durationMs: 200000, verification: { source: 'musicbrainz', url: 'https://musicbrainz.org/recording/abc', verifiedAt: Date.now() } }
+
+test('原查询前 10 条全是歌词/现场 → 补搜「歌名 歌手 topic」拿到够好的第一名后就停；第一名视频下不动 → 换第二名候选，封装配上的那个', async (t) => {
+  const f = await fakeTools(t, 'a')
+  const core = createMediaCore({ config: f.paths, logger: null })
+  assert.deepEqual(core.buildQueries('甲', '一'), ['甲 - 一', '一 甲 topic', '一 甲 audio', '一 甲 official'])
+  /* 补搜几轮用第一位歌手 + 去掉括号补充的歌名：多人歌手串 / 括号版本说明会让搜索跑偏 */
+  assert.deepEqual(core.buildQueries('黄黎 / 李贵中', '珊瑚颂(笛子独奏)'), ['黄黎 / 李贵中 - 珊瑚颂(笛子独奏)', '珊瑚颂 黄黎 topic', '珊瑚颂 黄黎 audio', '珊瑚颂 黄黎 official'])
+  assert.deepEqual(core.buildQueries('珍妮& 高志坚', 'Scarborough Fair 斯卡保罗集市').slice(1), ['Scarborough Fair 斯卡保罗集市 珍妮 topic', 'Scarborough Fair 斯卡保罗集市 珍妮 audio', 'Scarborough Fair 斯卡保罗集市 珍妮 official'])
+  const outDir = join(f.dir, 'out'), workdir = join(f.dir, 'work')
+  const mk = mkdir
+  await mk(workdir); await mk(outDir)
+  const stages = []
+  const res = await core.processItem(ITEM, outDir, workdir, { onStage: (s) => stages.push(s) })
+  assert.equal(res.status, 'ok', res.note + '\ncalls: ' + (await f.calls()).join(' | '))
+  assert.match(res.note, /（候选 2）/, 'alt1 is ranked #2 → note says so')
+  assert.ok((await stat(res.file)).size > 10000, 'final file written by (fake) ffmpeg')
+  const calls = await f.calls()
+  assert.deepEqual(calls.filter((c) => c.startsWith('search')), ['search 甲 - 一', 'search 一 甲 topic'], 'third variant is not queried once the best is good enough')
+  assert.deepEqual(calls.filter((c) => c.startsWith('download')), ['download good1', 'download alt1'], 'members-only best → fall back to #2 instead of hammering the same id')
+  assert.deepEqual(stages, ['searching', 'downloading', 'muxing'])
+})
+
+test('第一次查询就够好 → 只搜一次；下载瞬时失败 → 同一个 id 再试一次成功', async (t) => {
+  const f = await fakeTools(t, 'b')
+  const core = createMediaCore({ config: f.paths, logger: null })
+  const outDir = join(f.dir, 'out'), workdir = join(f.dir, 'work')
+  const mk = mkdir
+  await mk(workdir); await mk(outDir)
+  const res = await core.processItem(ITEM, outDir, workdir)
+  assert.equal(res.status, 'ok', res.note + '\ncalls: ' + (await f.calls()).join(' | '))
+  assert.doesNotMatch(res.note, /候选/)
+  const calls = await f.calls()
+  assert.deepEqual(calls.filter((c) => c.startsWith('search')), ['search 甲 - 一'])
+  assert.deepEqual(calls.filter((c) => c.startsWith('download')), ['download only1', 'download only1'])
+})
+
+test('所有查询都失败（yt-dlp 报错）→ fail 且 note 带原因；不再继续下载', async (t) => {
+  const f = await fakeTools(t, 'c')
+  const core = createMediaCore({ config: f.paths, logger: null })
+  const outDir = join(f.dir, 'out'), workdir = join(f.dir, 'work')
+  const mk = mkdir
+  await mk(workdir); await mk(outDir)
+  const res = await core.processItem(ITEM, outDir, workdir)
+  assert.equal(res.status, 'fail')
+  assert.match(res.note, /搜索失败: .*Unable to handle request/)
+  const calls = await f.calls()
+  assert.equal(calls.filter((c) => c.startsWith('download')).length, 0)
+  assert.equal(calls.filter((c) => c.startsWith('search')).length, 4, 'all four variants were tried before giving up')
+  await tick()
+})
+
+test('buildQueries：缺歌手或歌名时只有一条查询，不会出现 " - " 空查询', async () => {
+  const core = createMediaCore({ storage: { dataDir: '/nonexistent' }, config: { ytdlpPath: '/nonexistent/yt-dlp', ffmpegPath: '/nonexistent/ffmpeg', ffprobePath: '/nonexistent/ffprobe' }, logger: null })
+  assert.deepEqual(core.buildQueries('', '歌'), [' - 歌'])
+  assert.deepEqual(core.buildQueries('歌手', ''), ['歌手 - '])
+  assert.deepEqual(core.buildQueries(' ', '歌'), [' - 歌'])
+  assert.deepEqual(core.buildQueries('', ' '), [])
+})

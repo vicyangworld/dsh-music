@@ -6,6 +6,7 @@
  * 约束：串行、跟随 reco/mb.js 的全局限速（≤1 req/s）；found 不再扫；none 7 天内不重扫（可 force）。
  * 后台只走查询链前几级（deep=false），浅链一个候选都没有时才走 deep 级（deepOnMiss，与一键入库一致）；用户当场点「入库」走完整链路并弹候选让用户确认。 */
 import { createMatch, rankCandidates } from './match.js'
+import { archiveVerificationFile } from './media-core.js'
 import { normText, cleanTitle, artistsOf } from './match-text.js'
 
 export { normText, cleanTitle, artistsOf }
@@ -26,7 +27,7 @@ export function pickHit(item, remote = []) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
-export function createSourceScan({ likes, matcher, logger, storage, now = () => Date.now(), gapMs = GAP_MS }) {
+export function createSourceScan({ likes, matcher, logger, storage, platform = null, now = () => Date.now(), gapMs = GAP_MS }) {
   const warn = (msg) => logger?.warn?.(msg)
   const match = matcher || createMatch({ storage, likes, logger, now })
   const queue = []
@@ -67,6 +68,19 @@ export function createSourceScan({ likes, matcher, logger, storage, now = () => 
     if (prev && prev.status === 'found' && prev.hit && prev.v === SCAN_VERSION) return true
     /* none 的负缓存同样只信当前版本的：旧版本匹配器留下的 none（daa77e4 只给 found 加了版本校验）在 7 天 TTL 内一直被跳过，
      * 升级到 v3 后这些歌从未被重新核实——一键入库时成片显示"未找到"。 */
+    /* 0.8.12 平台核实层（与 ingest 同口径）：MB 没收录但来自网易云 / QQ 导入的，到自己平台的歌曲页核实留档，写回 source.level='platform'，
+     * 行尾「入库」随即变成实心图标。放在 MB 负缓存之前——这是另一条独立的证据链。 */
+    if (platform && typeof platform.verify === 'function' && platform.canVerify(item)) {
+      let r = null
+      try { r = await platform.verify(item) } catch (err) { warn(`dsh-music: 平台核实出错: ${err.message}`) }
+      if (r && r.hit && r.hit.verification) {
+        if (storage && storage.dataDir) { try { await archiveVerificationFile(storage.dataDir, r.hit) } catch (err) { warn(`dsh-music: 平台核实留档失败: ${err.message}`) } }
+        try { await likes.setSource(key, { status: 'found', checkedAt: now(), query: null, level: 'platform', hit: r.hit, candidates: [], v: SCAN_VERSION }) } catch { /* 写不回也不影响 */ }
+        state.done += 1
+        state.found += 1
+        return true
+      }
+    }
     if (!state.force && prev && prev.status === 'none' && prev.v === SCAN_VERSION && now() - (Number(prev.checkedAt) || 0) < NONE_TTL_MS) return true
     let res
     try {

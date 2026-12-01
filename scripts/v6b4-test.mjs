@@ -1,12 +1,14 @@
 /** 六期批4 独立项测试：node scripts/v6b4-test.mjs
- * D6：Spotify 同步 CLI 探测（PATH 缺失→可选+中文引导；恢复→可用；status 带 available）。
+ * D6：Spotify 同步 CLI 探测（PATH 缺失 + 没有内置脚本/常见目录/python → 可选+中文引导；恢复→可用；status 带 available）。
+ *     0.8.11/0.8.12 契约：PATH 没有 spotify-sync 时依次退到常见 bin 目录 / 技能脚本 / 插件内置 sync.py（mode=script, bundled），
+ *     所以"PATH 清空"本身不再等于不可用——要连候选都清空才落到可选引导。
  * D9：manage.js 跨平台显示分派（静态断言三平台分支 + 注入 reveal 仍可用）。临时目录。 */
 import { mkdtemp, rm, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createStorage } from '../bundle/host/storage.js'
 import { createLibrary } from '../bundle/host/library.js'
-import { createSync, parseSyncOutput, registerSyncRoutes } from '../bundle/host/sync.js'
+import { createSync, parseSyncOutput, registerSyncRoutes, OPTIONAL_HINT, PYTHON_HINT } from '../bundle/host/sync.js'
 import { createManage } from '../bundle/host/manage.js'
 
 let failures = 0
@@ -22,14 +24,32 @@ try {
   await library.scan()
   const logger = { warn: () => {} }
 
-  // ---- D6：PATH 清空 → 同步标可选 + 中文引导，不抛错 ----
+  // ---- D6：PATH 清空、常见目录和技能脚本也清空 → 0.8.12 起退到插件内置 sync.py（mode=script, bundled）→ 仍可用 ----
   const originalPath = process.env.PATH
   process.env.PATH = ''
   try {
-    const sync = createSync({ library, config: {}, logger })
+    const onlyBundled = createSync({ library, config: {}, logger, binDirs: [], skillScripts: [] })
+    const avB = await onlyBundled.availability()
+    if (avB.available) {
+      assert(avB.mode === 'script' && avB.bundled === true && typeof avB.script === 'string' && avB.script.endsWith('sync.py'),
+        `D6：PATH 无 spotify-sync → 退到内置脚本（mode=${avB.mode} bundled=${avB.bundled}）`)
+      assert(avB.message === null, 'D6：内置脚本可用时无提示消息')
+      assert(avB.tools === null || (typeof avB.tools === 'object' && ['ytdlp', 'ffmpeg', 'ffprobe', 'ready'].every((k) => k in avB.tools)),
+        'D6：内置脚本带 --check 工具探测结果（0.8.12）')
+    } else {
+      /* 机器上连 python3 都没有：内置脚本在、但跑不起来 → python 引导而不是"没检测到 CLI" */
+      assert(avB.mode === null && avB.message === PYTHON_HINT && typeof avB.script === 'string' && avB.script.endsWith('sync.py'),
+        `D6：PATH 无 spotify-sync 且无 python3 → 内置脚本在位但给 python 引导（message=${avB.message}）`)
+    }
+    onlyBundled.dispose()
+
+    // ---- D6：连内置脚本 / python 候选都没有 → 同步标可选 + 中文引导，不抛错 ----
+    const sync = createSync({ library, config: {}, logger, binDirs: [], skillScripts: [], bundledScripts: [], pythonCandidates: [] })
     const av = await sync.availability()
-    assert(av.available === false, 'D6：PATH 无 spotify-sync → available=false')
-    assert(typeof av.message === 'string' && av.message.includes('可选功能') && av.message.includes('spotify-sync'), 'D6：缺失时给中文可选功能引导')
+    assert(av.available === false, 'D6：PATH 无 spotify-sync 且无内置脚本 → available=false')
+    assert(typeof av.message === 'string' && av.message === OPTIONAL_HINT && av.message.includes('可选功能') && av.message.includes('spotify-sync'), 'D6：缺失时给中文可选功能引导')
+    assert(av.searched && Array.isArray(av.searched.scripts) && av.searched.scripts.length === 0 && Array.isArray(av.searched.pathDirs),
+      'D6：缺失时带回找过哪些地方（0.8.11，设置页据此给安装指引）')
     const started = await sync.start()
     assert(started.available === false && started.started === false && typeof started.message === 'string', 'D6：不可用时 start 返回可选状态而非抛错')
     const st = await sync.status()
@@ -39,7 +59,7 @@ try {
     process.env.PATH = originalPath
   }
 
-  // ---- D6：恢复 PATH → 重新探测可用（本机 /opt/homebrew/bin/spotify-sync）----
+  // ---- D6：恢复 PATH → 重新探测可用（本机 /opt/homebrew/bin/spotify-sync；没装 CLI 时走内置脚本）----
   const sync2 = createSync({ library, config: {}, logger })
   const av2 = await sync2.probe()
   assert(typeof av2.available === 'boolean', 'D6：恢复 PATH 后 probe 返回布尔可用性')

@@ -2,6 +2,9 @@ node_modules/
 dist/
 *.tgz
 .DS_Store
+# Python 字节码（bundle/spotify-sync 的 __pycache__ 含本机绝对路径，不进仓库也不进包）
+__pycache__/
+*.pyc
 .memsearch/
 # 内部团队文档（含本机路径与用户指示，不公开）
 GOAL.md

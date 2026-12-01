@@ -159,7 +159,7 @@ window.__ModuleLoader__.load({
       emptyLibraryTitle: '曲库还是空的',
       emptyLibraryBody: '搜歌手或歌名就能在线试听，喜欢的歌会自动入库；已有音乐也可以放进扫描目录。',
       emptyLikedTitle: '喜欢的歌已经带来，还没入库',
-      emptyLikedBody: '导入网易云 / QQ 音乐只是标了 ♥、还没下载。点「一键入库」会逐首联网核实音源、找到的自动下载到曲库，进度在右下角实时可见；下载完就能在这里播放。',
+      emptyLikedBody: '导入网易云 / QQ 音乐只是标了 ♥、还没下载。点「入库」会逐首联网核实音源、找到的自动下载到曲库，进度在右下角实时可见；下载完就能在这里播放。',
       emptySearchCta: '搜歌手/歌名试听',
       emptyAddDirHint: '默认扫描目录（支持 mp3 / flac / m4a / wav 等）：',
       emptyRescanCta: '重新扫描曲库',
@@ -395,6 +395,10 @@ window.__ModuleLoader__.load({
       spStep1: '安装 spotify-sync 命令行（可选）',
       spStep1Ok: '已检测到 spotify-sync，这一步不用管。',
       spStep1Hint: '还没检测到 spotify-sync 命令。这是可选功能，没有它也能听歌；装好后点「重新检测」，或在插件配置里指定 syncCommand / syncScriptPath。',
+      spInstallGuide: '安装方法：把 spotify-sync 技能目录里的 scripts/sync.py 链接到 PATH 上的某个目录，例如 `ln -s <技能目录>/scripts/sync.py ~/.local/bin/spotify-sync`，然后点「重新检测」。也可以在插件配置里把 syncScriptPath 指向 sync.py（不需要执行位，插件会用 python3 -I 运行）。',
+      spSearched: '已查找：{dirs}',
+      spFoundCli: '已找到：{path}（直接运行）',
+      spFoundScript: '已找到脚本：{script}（由 {python} -I 运行）',
       spRecheck: '重新检测',
       spStep2: '完成 Spotify 授权',
       spStep2Ok: '已找到授权凭据。',
@@ -402,6 +406,13 @@ window.__ModuleLoader__.load({
       spStep3: '同步收藏到本地曲库',
       spBody: '新增的收藏会下载到 ~/Music/spotify-liked 并并入曲库；已有的不重复下载。',
       spStateNoCli: '未安装',
+      spBundledScript: '使用插件内置的 spotify-sync 脚本（由 {python} 运行，无需另外安装；只需 yt-dlp、ffmpeg、ffprobe 在 PATH 或常见目录里）。',
+      spToolMissing: '还缺：{tools}。安装后点「重新检测」（macOS：brew install yt-dlp ffmpeg；Debian/Ubuntu：sudo apt install yt-dlp ffmpeg；yt-dlp 还需要 deno 用于过 YouTube 的 JS 校验）。',
+      spAuthBtn: '完成 Spotify 授权',
+      spAuthHint: '还没授权。点下面的按钮：插件会用 PKCE 方式打开 Spotify 登录页（只申请「读取收藏」权限），登录并同意后凭据会保存到本机 ~/.config/spotify-sync/refresh_token（插件不会读取它）。首次需要在自己的 Spotify 开发者后台建一个 App，重定向地址填 http://127.0.0.1:8888/callback，Client ID 写进 ~/.config/spotify-sync/config.json 或环境变量 SPOTIFY_CLIENT_ID——详见 bundle/spotify-sync/README.md。',
+      spAuthWaiting: '等待你在浏览器里完成授权…（授权页没弹出来就点「打开授权页」）',
+      spAuthOpen: '打开授权页',
+      spAuthCancel: '取消',
       spStateNoAuth: '待授权',
       spStateReady: '已就绪',
       spStateChecking: '检测中…',
@@ -412,7 +423,7 @@ window.__ModuleLoader__.load({
       nowLikesLabel: '喜欢 / 不喜欢',
       addMissingSearching: '还没入库：正在找已核实的音源，找到就加入下载队列…',
       /* 十八期：一键入库（主机 ingest.js 任务 + 右下角浮层进度） */
-      addMissingBatch: '一键入库 {n} 首',
+      addMissingBatch: '入库 {n} 首',
       addMissingBatchHint: '逐首联网核实音源，找到的自动分批下载（串行、不并发）；进度在右下角，可随时停止',
       addMissingNoneBatch: '这些歌暂时都没找到可靠音源',
       ingestStarted: '已开始一键入库：逐首核实音源，找到的自动下载；进度见右下角',
@@ -423,11 +434,15 @@ window.__ModuleLoader__.load({
       ingestStop: '停止',
       ingestStopped: '已停止',
       ingestStopAll: '停止入库',
-      ingestStopHint: '停止核实，并取消这一任务还没下载的歌（正在下载的会中断；已下载的保留）',
+      ingestStopProgress: '停止入库 · {done}/{total}',
+      ingestStopHint: '停止核实 / 下载，取消还没下载的歌（正在下载的会中断；已下载的保留）',
+      ingestStopDownloading: '停止入库 · 下载 {done}/{total}',
       downloadStop: '停止下载',
       downloadStopHint: '取消所有还没下载的歌（正在下载的会中断；已下载的保留）',
       downloadCancelled: '已停止',
       downloadCancelledCount: '已停止 {n} 首',
+      downloadStuck: '有 {n} 首没处理完（下载管线中断过）——可点「重试」，或重启插件后自动续跑',
+      downloadRetry: '重试',
       ingestFinished: '核实完成：{found} 首交给下载，{none} 首没找到',
       ingestFailedSuffix: '，{failed} 首出错',
       ingestChecking: '核实音源中…',
@@ -451,7 +466,6 @@ window.__ModuleLoader__.load({
       matchPickNone: '都不是，取消',
       matchPickConfirm: '入库所选',
       matchPickQueueing: '正在核实…',
-      likesMissingCount: '{n} 首还没入库',
       addReady: '已找到可靠音源，点击入库',
       addNone: '暂未找到可靠音源，点击再找一次',
       /* 十九期：行尾「入库」动态态 */
@@ -467,7 +481,7 @@ window.__ModuleLoader__.load({
       downloadQueuedPos: '排队 · 第 {n} 位',
       downloadMismatch: '时长不符',
       scanProgress: '查找音源 {done}/{total} · 已找到 {found}',
-      scanHint: '导入后会在后台逐首查找已核实的音源（MusicBrainz）；找到的行会亮起实心入库图标，点歌也会直接入库',
+      scanHint: '导入后会在后台逐首核实音源（MusicBrainz / 网易云·QQ 歌曲页）；找到的行会亮起实心入库图标，点歌也会直接入库',
       addMissingHint: '这些歌只标记了 ♥、还没下载。点歌后面的入库按钮会先联网核实再下载。',
       importEnabledOff: '主机已关闭喜欢列表导入（配置项 likedSync = false）',
       importCookieEmpty: '请先粘贴 Cookie',
@@ -853,6 +867,10 @@ window.__ModuleLoader__.load({
       spStep1: 'Install the spotify-sync CLI (optional)',
       spStep1Ok: 'spotify-sync detected — nothing to do here.',
       spStep1Hint: 'spotify-sync was not found. It’s optional: everything else works without it. After installing, click Re-check, or set syncCommand / syncScriptPath in the plugin config.',
+      spInstallGuide: 'How to install: link the spotify-sync skill script onto your PATH, e.g. `ln -s <skill>/scripts/sync.py ~/.local/bin/spotify-sync`, then click Re-check. Or set syncScriptPath in the plugin config to the sync.py file (no execute bit needed; the plugin runs it with python3 -I).',
+      spSearched: 'Searched: {dirs}',
+      spFoundCli: 'Found: {path} (run directly)',
+      spFoundScript: 'Found script: {script} (run via {python} -I)',
       spRecheck: 'Re-check',
       spStep2: 'Authorize Spotify',
       spStep2Ok: 'Credentials found.',
@@ -860,6 +878,13 @@ window.__ModuleLoader__.load({
       spStep3: 'Sync Liked Songs into your library',
       spBody: 'New likes are downloaded to ~/Music/spotify-liked and added to the library; existing files are skipped.',
       spStateNoCli: 'Not installed',
+      spBundledScript: 'Using the bundled spotify-sync script (run by {python}; nothing else to install — yt-dlp, ffmpeg and ffprobe only need to be on PATH or in a common directory).',
+      spToolMissing: 'Missing: {tools}. Install them and click Re-check (macOS: brew install yt-dlp ffmpeg; Debian/Ubuntu: sudo apt install yt-dlp ffmpeg; yt-dlp also needs deno for YouTube\'s JS challenge).',
+      spAuthBtn: 'Authorize Spotify',
+      spAuthHint: 'Not authorized yet. Click the button below: the plugin opens the Spotify login page with PKCE (scope: read your library only); after you accept, the token is saved to ~/.config/spotify-sync/refresh_token on this machine (the plugin never reads it). First time, create an app in your Spotify developer dashboard with redirect URI http://127.0.0.1:8888/callback and put its Client ID into ~/.config/spotify-sync/config.json or SPOTIFY_CLIENT_ID — see bundle/spotify-sync/README.md.',
+      spAuthWaiting: 'Waiting for you to finish in the browser… (if the page did not open, click Open authorization page)',
+      spAuthOpen: 'Open authorization page',
+      spAuthCancel: 'Cancel',
       spStateNoAuth: 'Authorize',
       spStateReady: 'Ready',
       spStateChecking: 'Checking…',
@@ -880,11 +905,15 @@ window.__ModuleLoader__.load({
       ingestStop: 'Stop',
       ingestStopped: 'Stopped',
       ingestStopAll: 'Stop adding',
-      ingestStopHint: 'Stop verifying and cancel the songs this job has not downloaded yet (the one downloading is interrupted; finished ones are kept)',
+      ingestStopProgress: 'Stop adding · {done}/{total}',
+      ingestStopHint: 'Stop verifying / downloading and cancel the songs not downloaded yet (the one downloading is interrupted; finished ones are kept)',
+      ingestStopDownloading: 'Stop adding · downloading {done}/{total}',
       downloadStop: 'Stop downloads',
       downloadStopHint: 'Cancel everything not downloaded yet (the one downloading is interrupted; finished ones are kept)',
       downloadCancelled: 'Stopped',
       downloadCancelledCount: '{n} stopped',
+      downloadStuck: '{n} item(s) were left unprocessed (the download pipeline was interrupted) — Retry, or they resume after the plugin reloads',
+      downloadRetry: 'Retry',
       ingestFinished: 'Done: {found} queued for download, {none} not found',
       ingestFailedSuffix: ', {failed} failed',
       ingestChecking: 'Verifying…',
@@ -907,7 +936,6 @@ window.__ModuleLoader__.load({
       matchPickNone: 'None of these, cancel',
       matchPickConfirm: 'Add selected',
       matchPickQueueing: 'Verifying…',
-      likesMissingCount: '{n} not in library yet',
       addReady: 'Verified source found — click to add',
       addNone: 'No verified source yet — click to search again',
       addChecking: 'Verifying source…',
@@ -922,7 +950,7 @@ window.__ModuleLoader__.load({
       downloadQueuedPos: 'Queued · position {n}',
       downloadMismatch: 'Duration mismatch',
       scanProgress: 'Finding sources {done}/{total} · {found} found',
-      scanHint: 'Imported tracks are matched against verified sources (MusicBrainz) in the background; rows light up with a solid add icon and clicking them adds them directly',
+      scanHint: 'Imported tracks are matched against verified sources (MusicBrainz / NetEase · QQ song pages) in the background; rows light up with a solid add icon and clicking them adds them directly',
       addMissingHint: 'These songs are only marked ♥ and not downloaded yet. The add-to-library button verifies online first, then downloads.',
       importEnabledOff: 'Liked-list import is disabled on this host (config likedSync = false)',
       importCookieEmpty: 'Paste the cookie first',
@@ -963,6 +991,13 @@ window.__ModuleLoader__.load({
      * 2. Small helpers
      * ================================================================ */
     const cx = (...parts) => parts.filter(Boolean).join(' ');
+    /* 0.8.11：主机返回的试听错误自带「试听失败：」前缀（host/preview.js），再拼 t('previewFail') 会显示成
+     * 「试听失败：试听失败：ENOENT …」；这里只在主机文案没有该前缀时才补。 */
+    const previewNotice = (t, error) => {
+      const s = String(error ?? '').trim();
+      const p = t('previewFail');
+      return !s ? p : (s.startsWith(p) || s.startsWith('试听失败') ? s : p + '：' + s);
+    };
 
     function formatTime(sec) {
       if (sec == null || !isFinite(sec) || sec < 0) return '--:--';
@@ -1499,6 +1534,21 @@ window.__ModuleLoader__.load({
 .dshm-body{flex:1;min-height:0;display:flex;flex-direction:column;container-type:inline-size;}
 .dshm-toolbar{flex:none;display:flex;align-items:center;gap:8px;padding:10px var(--dshm-pad);border-bottom:1px solid var(--dsw-alias-border-l1);flex-wrap:wrap;width:100%;max-width:var(--dshm-axis);margin:0 auto;}
 .dshm-libtabs{display:flex;align-items:center;gap:4px;padding:8px var(--dshm-pad) 0;width:100%;max-width:var(--dshm-axis);margin:0 auto;flex:none;}
+/* 「我喜欢」页头：标题、搜索、播放收成一行。身份在左，搜索吃掉中间，动作靠右；只留一枚实心主按钮。 */
+.dshm-likes-bar{flex:none;display:flex;align-items:center;gap:8px;padding:10px var(--dshm-pad);border-bottom:1px solid var(--dsw-alias-border-l1);width:100%;max-width:var(--dshm-axis);margin:0 auto;min-width:0;flex-wrap:nowrap;}
+.dshm-likes-id{display:flex;align-items:baseline;gap:6px;flex:none;min-width:0;margin-right:2px;}
+.dshm-likes-title{font-size:15px;font-weight:650;letter-spacing:.2px;color:var(--dsw-alias-label-primary);line-height:1.2;white-space:nowrap;}
+.dshm-likes-count{font-size:12px;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-tertiary);white-space:nowrap;display:inline-flex;align-items:center;gap:4px;}
+.dshm-likes-count .dshm-count-spin{margin-left:0;}
+.dshm-likes-bar .dshm-search{flex:1 1 120px;min-width:72px;max-width:none;height:32px;padding:0 10px;border-radius:8px;background:transparent;border-color:transparent;}
+.dshm-likes-bar .dshm-search:hover{background:var(--dsw-alias-bg-layer-2);}
+.dshm-likes-bar .dshm-search:focus-within{background:var(--dsw-alias-bg-layer-2);border-color:var(--dsw-alias-brand-primary);}
+.dshm-likes-actions{display:flex;align-items:center;gap:2px;flex:none;margin-left:4px;}
+.dshm-likes-bar .dshm-chipbtn{height:32px;border-radius:8px;}
+.dshm-likes-bar .dshm-mode-cycle{width:32px;padding:0;}
+.dshm-likes-quiet{border-color:transparent;background:transparent;color:var(--dsw-alias-label-secondary);padding:0 8px;font-variant-numeric:tabular-nums;}
+.dshm-likes-quiet:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);}
+.dshm-likes-play{padding:0 14px;margin-left:4px;}
 .dshm-libtabs-btn{appearance:none;border:1px solid transparent;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12.5px;padding:5px 12px;border-radius:8px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:background .12s,color .12s,border-color .12s;white-space:nowrap;}
 .dshm-libtabs-btn:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);}
 .dshm-libtabs-btn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-1px;}
@@ -1507,6 +1557,7 @@ window.__ModuleLoader__.load({
 .dshm-favs{padding:12px var(--dshm-pad) 2px;width:100%;max-width:var(--dshm-axis);margin:0 auto;flex:none;box-sizing:border-box;}
 .dshm-favs-head{display:flex;align-items:center;gap:8px;margin-bottom:8px;}
 .dshm-favs-title{font-size:12.5px;font-weight:600;color:var(--dsw-alias-label-primary);}
+.dshm-count-spin{display:inline-flex;align-items:center;margin-left:5px;vertical-align:-1px;color:var(--dsw-alias-brand-primary);cursor:help;}
 .dshm-favs-jump{cursor:pointer;border:0;background:transparent;padding:0;line-height:inherit;}
 .dshm-favs-jump:hover{color:var(--dsw-alias-brand-primary);}
 .dshm-favs-jump:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;border-radius:4px;}
@@ -1784,6 +1835,8 @@ window.__ModuleLoader__.load({
 .dshm-imp-qr-side{flex:1;display:flex;flex-direction:column;gap:10px;min-width:0;}
 .dshm-imp-step{font-size:13px;font-weight:600;color:var(--dsw-alias-label-primary);}
 .dshm-imp-hint{font-size:12px;line-height:1.7;color:var(--dsw-alias-label-tertiary);}
+.dshm-imp-hint-path{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;word-break:break-all;color:var(--dsw-alias-label-secondary);}
+.dshm-imp-hint-warn{color:var(--dsw-alias-state-warn-primary);}
 .dshm-imp-cookie{font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l1);border-radius:9px;padding:9px 11px;box-sizing:border-box;width:100%;outline:none;}
 .dshm-imp-actions{display:flex;gap:8px;flex-wrap:wrap;}
 .dshm-qr{display:block;}
@@ -1845,7 +1898,6 @@ window.__ModuleLoader__.load({
 .dshm-row-add-cands::after{content:'';position:absolute;top:3px;right:3px;width:7px;height:7px;border-radius:50%;background:var(--dsw-alias-state-warn-primary);}
 .dshm-iconbtn.dshm-row-add-fail{color:var(--dsw-alias-state-error-primary);border:1px solid var(--dsw-alias-state-error-primary);}
 .dshm-iconbtn.dshm-row-add-warn{color:var(--dsw-alias-state-warn-primary);border:1px solid var(--dsw-alias-state-warn-primary);}
-.dshm-missing-chip.dshm-scan-chip{display:inline-flex;align-items:center;gap:4px;color:var(--dsw-alias-brand-primary);border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 35%,transparent);}
 .dshm-missing-chip{font-size:12px;color:var(--dsw-alias-state-warn-primary);border:1px solid currentColor;border-radius:99px;padding:2px 9px;white-space:nowrap;}
 .dshm-settings{position:relative;height:100%;overflow:auto;background:transparent;color:var(--dsw-alias-label-primary);font-size:13px;animation:dshm-fade-in .28s ease-out;}
 .dshm-settings-inner{max-width:760px;margin:0 auto;padding:28px 24px 150px;width:100%;box-sizing:border-box;display:flex;flex-direction:column;gap:20px;}
@@ -2302,6 +2354,8 @@ window.__ModuleLoader__.load({
         sync: () => request('/dsh-music/api/sync', { method: 'POST' }),
         syncStatus: () => request('/dsh-music/api/sync/status'),
         syncAvailability: (refresh) => request('/dsh-music/api/sync/availability' + (refresh ? '?refresh=1' : '')),
+        syncAuthorize: () => request('/dsh-music/api/sync/authorize', { method: 'POST' }),
+        syncAuthorizeCancel: () => request('/dsh-music/api/sync/authorize/cancel', { method: 'POST' }),
         history: (limit) => request('/dsh-music/api/history?limit=' + (limit || 50)),
         historyStats: () => request('/dsh-music/api/history/stats'),
         onboardingState: () => request('/dsh-music/api/onboarding/state'),
@@ -2712,6 +2766,9 @@ window.__ModuleLoader__.load({
        * 只保留 checking / none / error 三种（queued 的会出现在下载列表里，不重复）。 */
       const store = createStore({ running: false, total: 0, done: 0, items: [], error: null, finishedAt: 0, matching: [] });
       let timer = null;
+      let idleTimer = null;
+      let lastSig = '';
+      let onVisible = null;
       let lastSyncedSig = '';
       let matchSeq = 0;
       function matchBegin(item, { front = false } = {}) {
@@ -2746,16 +2803,24 @@ window.__ModuleLoader__.load({
           onSynced(s);
         }
       }
-      async function refresh() {
+      async function refresh(silentIfSame) {
         try {
           const s = await api.downloadStatus();
-          store.set({ running: !!s.running, total: s.total || 0, done: s.done || 0, items: s.items || [] });
+          const items = Array.isArray(s.items) ? s.items : [];
+          /* 空闲复查（silentIfSame）：快照没变就不动 store，免得每 30 s 白重渲染一次浮层 */
+          const sig = [s.runId || '', s.running ? 1 : 0, s.total || 0, s.done || 0, s.error || '', s.finishedAt || 0, items.length,
+            items.filter((it) => it && (it.status === 'downloading' || it.status === 'pending')).length].join('|');
+          if (silentIfSame && sig === lastSig) return s;
+          lastSig = sig;
+          /* 0.8.12：主机快照的 error（如"下载管线无法启动：取得管线锁失败"）要进 UI，不然队列"已结束"却全是待下载、没有任何解释 */
+          store.set({ running: !!s.running, total: s.total || 0, done: s.done || 0, items, error: s.error || null });
           notifySynced(s, false);
           return s;
         } catch { return null; }
       }
       function poll() {
         if (timer) return;
+        if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
         const tick = async () => {
           const s = await refresh();
           if (s && !s.running) {
@@ -2764,11 +2829,27 @@ window.__ModuleLoader__.load({
               store.set({ finishedAt: Date.now() });
               notifySynced(s, true);
             }
+            scheduleIdle(30000);
             return;
           }
-          timer = setTimeout(tick, 1500);
+          /* 取不到状态（主机重启 / 插件重载中）：3 s 后再试，不放弃——重载后主机会自动续跑，这边要接上 */
+          timer = setTimeout(tick, s ? 1500 : 3000);
         };
         tick();
+      }
+      /* 0.8.12：空闲时低频复查主机队列。以前只在"本页面发起过下载"时轮询，主机重启 / 插件重载后由主机自动续跑的队列
+       * （或别的入口发起的批次）在页面上永远看不见——浮层写「已结束 · 全部 0 首已入库」，其实主机正一首首往下下。
+       * 空闲每 30 s 查一次；取不到状态 3 s 后再试；页面不可见时不查，切回来立刻查。 */
+      function scheduleIdle(ms) {
+        if (idleTimer || timer) return;
+        idleTimer = setTimeout(async () => {
+          idleTimer = null;
+          if (timer) return;
+          if (typeof document !== 'undefined' && document.visibilityState === 'hidden') { scheduleIdle(30000); return; }
+          const s = await refresh(true);
+          if (s && s.running) { poll(); return; }
+          scheduleIdle(s ? 30000 : 3000);
+        }, ms);
       }
       async function start(items, opts) {
         try {
@@ -2781,20 +2862,33 @@ window.__ModuleLoader__.load({
         poll();
         return true;
       }
-      async function warm() { const s = await refresh(); if (s && s.running) poll(); }
+      async function warm() {
+        if (!onVisible && typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+          onVisible = () => { if (document.visibilityState === 'visible') scheduleIdle(0); };
+          document.addEventListener('visibilitychange', onVisible);
+        }
+        const s = await refresh();
+        if (s && s.running) { poll(); return; }
+        scheduleIdle(s ? 30000 : 3000);
+      }
       /* 十九期·停止：取消还没下载完的（{ keys } 只取消这些喜欢条目 / { all: true } 全部）；主机回整份状态，顺手刷新 */
       async function cancel(body) {
         try {
           const s = await api.downloadCancel(body);
           if (s && typeof s === 'object' && Array.isArray(s.items)) {
-            store.set({ running: !!s.running, total: s.total || 0, done: s.done || 0, items: s.items });
+            store.set({ running: !!s.running, total: s.total || 0, done: s.done || 0, items: s.items, error: s.error || null });
             if (s.running) poll();
           } else await refresh();
           return s;
         } catch (err) { return null; }
       }
-      function dispose() { if (timer) { clearTimeout(timer); timer = null; } }
-      return { source: store, start, warm, cancel, dispose, matchBegin, matchEnd };
+      function dispose() {
+        if (timer) { clearTimeout(timer); timer = null; }
+        if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
+        if (onVisible && typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisible);
+        onVisible = null;
+      }
+      return { source: store, start, warm, cancel, refresh, dispose, matchBegin, matchEnd };
     }
 
     /* ================================================================
@@ -2851,20 +2945,62 @@ window.__ModuleLoader__.load({
     }
 
     function createSyncService(api) {
-      /* authorized：null 未知 / true 已找到 spotify-sync 的授权凭据文件 / false 还没授权（主机只查文件存在） */
-      const store = createStore({ phase: 'idle', result: null, error: null, available: null, hint: null, authorized: null });
+      /* authorized：null 未知 / true 已找到 spotify-sync 的授权凭据文件 / false 还没授权（主机只查文件存在）
+       * found / searched（0.8.11）：主机探测到的命令或脚本位置；找不到时搜过的目录——设置页据此给针对性指引
+       * bundled / tools / auth（0.8.12）：是否用的插件内置脚本、内置脚本的工具探测（--check）、授权流程状态 */
+      const store = createStore({ phase: 'idle', result: null, error: null, available: null, hint: null, authorized: null, found: null, searched: null, mode: null, bundled: false, tools: null, auth: { state: 'idle', url: null, message: null } });
       let timer = null;
+      let authTimer = null;
       /* Host probe endpoint: sync is optional, so a failed probe means "unavailable". */
       async function probe(force) {
         try {
           const a = await api.syncAvailability(!!force);
-          store.set({ available: !!(a && a.available), hint: (a && a.hint) || null, authorized: a && a.authorized != null ? !!a.authorized : null });
+          store.set({
+            available: !!(a && a.available), hint: (a && a.hint) || null, authorized: a && a.authorized != null ? !!a.authorized : null,
+            mode: (a && a.mode) || null, found: (a && a.found) || null, searched: (a && a.searched) || null,
+            bundled: !!(a && a.bundled), tools: (a && a.tools) || null, auth: (a && a.auth) || { state: 'idle', url: null, message: null },
+          });
         } catch {
-          store.set({ available: false, hint: null });
+          store.set({ available: false, hint: null, mode: null, found: null, searched: null, bundled: false, tools: null });
         }
       }
       /* 用户装好 CLI / 完成授权后点「重新检测」：让主机重探（不执行 CLI） */
       async function recheck() { await probe(true); return store.getSnapshot(); }
+      /* 0.8.12 内置授权：主机启动 auth.py（PKCE），返回授权链接 → 浏览器打开；之后低频重探直到授权结束 */
+      async function authorize() {
+        store.set({ auth: { state: 'running', url: null, message: null } });
+        let r;
+        try {
+          r = await api.syncAuthorize();
+        } catch (err) {
+          store.set({ auth: { state: 'error', url: null, message: (err && err.message) || String(err) } });
+          return { started: false };
+        }
+        if (!r || !r.started) {
+          if (r && r.busy && r.url) store.set({ auth: { state: 'running', url: r.url, message: null } });
+          else store.set({ auth: { state: 'error', url: (r && r.url) || null, message: (r && r.error) || 'authorize failed' } });
+          return r || { started: false };
+        }
+        store.set({ auth: { state: 'running', url: r.url || null, message: null } });
+        if (r.url && typeof window !== 'undefined') { try { window.open(r.url, '_blank', 'noopener'); } catch { /* 弹窗被拦：设置页留有「打开授权页」按钮 */ } }
+        pollAuth();
+        return r;
+      }
+      function pollAuth() {
+        if (authTimer) return;
+        const tick = async () => {
+          await probe(true);
+          const st = store.getSnapshot().auth;
+          if (st.state === 'running') { authTimer = setTimeout(tick, 2000); return; }
+          authTimer = null;
+        };
+        authTimer = setTimeout(tick, 1500);
+      }
+      async function cancelAuthorize() {
+        if (authTimer) { clearTimeout(authTimer); authTimer = null; }
+        try { await api.syncAuthorizeCancel(); } catch { /* 主机不支持就忽略 */ }
+        await probe(true);
+      }
       function noteAvailable(s) {
         if (s && typeof s.available === 'boolean') store.set({ available: s.available, hint: s.hint || null });
       }
@@ -2902,8 +3038,11 @@ window.__ModuleLoader__.load({
         poll();
       }
       async function warm() { await probe(); const r = await refresh(); if (r) poll(); }
-      function dispose() { if (timer) { clearTimeout(timer); timer = null; } }
-      return { source: store, start, warm, dispose, probe, recheck };
+      function dispose() {
+        if (timer) { clearTimeout(timer); timer = null; }
+        if (authTimer) { clearTimeout(authTimer); authTimer = null; }
+      }
+      return { source: store, start, warm, dispose, probe, recheck, authorize, cancelAuthorize };
     }
 
     function createHistoryService(api) {
@@ -4747,25 +4886,58 @@ window.__ModuleLoader__.load({
           : (download.source.getSnapshot().error || t('downloadError')));
         return ok ? hit : null;
       }
-      /* 「一键入库 N 首」（十八期）：整批交给主机入库任务（ingest.js）——逐首核实音源（已找到的直接用、近 7 天没找到的不重查），
+      /* 「入库 N 首」（十八期）：整批交给主机入库任务（ingest.js）——逐首核实音源（已找到的直接用、近 7 天没找到的不重查），
        * 核实过的每凑 20 首交给下载管线串行下载；任务在主机端跑，面板切走也不中断，进度在右下角浮层里实时可见，可随时停止。
        * 以前是客户端当场浅层搜 30 首凑一批 20 首，用户得反复点；现在一次点完全部。 */
-      const ingestBusy = ingestRunning || (ingestSt.pending || 0) > 0;
+      /* 整条入库管线是否在跑 = 核实任务（ingest.js，几秒到几分钟）或下载队列（几小时）。
+       * 0.8.12 之前只看核实任务：歌都核实过时任务几秒就结束、下载却要跑很久，按钮过早回到「一键入库 N 首」——
+       * 用户以为没在跑、再点一下，第二次点击正好落在核实任务的几秒窗口里变成「停止入库」，把整批下载都取消了（2026-12-01 实际发生两次）。 */
+      const dlRunning = !!dlSt.running;
+      const pipelineRunning = ingestRunning || dlRunning;
+      const pipelineBusy = pipelineRunning || (ingestSt.pending || 0) > 0;
+      const ingestClickedAt = useRef(0);
       async function addMissingBatch() {
-        if (!ingest || ingestBusy || !likedMissing) return false;
+        if (!ingest || pipelineBusy || !likedMissing) return false;
         setPlayNotice(t('ingestStarted'));
+        ingestClickedAt.current = Date.now();
         return ingest.start({ all: true });
       }
-      /* 十九期·停止：任务进行中，这枚按钮本身变成「停止入库」——误操作有回头路（停止核实 + 取消这一任务还没下载的歌；已下载的保留）。
-       * 三处入口（曲库页头 / 我喜欢页头 / 空态主按钮）共用。 */
-      const ingestCta = ({ size = 12, primary = false } = {}) => (ingestRunning && ingest && typeof ingest.cancel === 'function')
-        ? h('button', { type: 'button', className: 'dshm-chipbtn dshm-chipbtn-stop', title: t('ingestStopHint'), 'aria-label': t('ingestStopAll'), onClick: () => ingest.cancel() },
-            h(IconSquare, { size }), t('ingestStopAll'))
-        : h('button', {
-            type: 'button', className: primary ? 'dshm-chipbtn dshm-chipbtn-primary' : 'dshm-chipbtn', disabled: ingestBusy,
-            title: t('addMissingBatchHint'), onClick: () => addMissingBatch(),
-          }, ingestBusy ? h(IconRefresh, { size, className: 'dshm-spin' }) : h(IconDownload, { size }),
-            fmt(t('addMissingBatch'), { n: likedMissing }));
+      /* 停止：核实阶段 → ingest.cancel()（停核实 + 取消本任务还没下载的）；下载阶段 → 按队列里还没下载完的 key 取消。
+       * 刚点下「一键入库」的 1.5 s 内忽略点击：双击的第二下不该变成停止。 */
+      function stopPipeline() {
+        if (Date.now() - ingestClickedAt.current < 1500) return;
+        if (ingestRunning && typeof ingest.cancel === 'function') { ingest.cancel(); return; }
+        if (download && typeof download.cancel === 'function') {
+          const keys = (dlSt.items || []).filter((it) => it && it.key && (it.status === 'pending' || it.status === 'downloading')).map((it) => it.key);
+          download.cancel(keys.length ? { keys } : { all: true });
+        }
+      }
+      /* 十九期·停止 → 0.8.12·合一：页头只留这一枚按钮——
+       *   空闲：「⬇ 入库 N 首」，N 就是还没入库的数量（不再另挂"N 首还没入库"胶囊）；首页页头不放这枚（那里是「播放」），入口在喜欢页页头与空态；
+       *   核实中：「■ 停止入库 · 已处理/总数」；下载中：「■ 停止入库 · 下载 已处理/总数」——进度都在按钮里（明细在右下角浮层），
+       *               点它 = 停止核实 / 取消还没下载的歌（已下载的保留），误操作有回头路；
+       *   其它在途（已交给核实、队列还没接）：转圈禁用。
+       * 两处入口（我喜欢页头 / 空态主按钮）共用；0.8.13 起曲库首页头部改为「播放」直达喜欢列表。 */
+      const ingestCta = ({ size = 12, primary = false, quiet = false } = {}) => {
+        const idleLabel = fmt(t('addMissingBatch'), { n: likedMissing });
+        const runningLabel = ingestRunning
+          ? fmt(t('ingestStopProgress'), { done: ingestSt.done || 0, total: ingestSt.total || 0 })
+          : fmt(t('ingestStopDownloading'), { done: dlSt.done || 0, total: dlSt.total || 0 });
+        return (pipelineRunning && ingest)
+          ? h('button', {
+              type: 'button',
+              className: quiet ? 'dshm-chipbtn dshm-chipbtn-stop dshm-likes-quiet' : 'dshm-chipbtn dshm-chipbtn-stop',
+              title: t('ingestStopHint'), 'aria-label': t('ingestStopAll'), onClick: stopPipeline,
+            }, h(IconSquare, { size }), runningLabel)
+          : h('button', {
+              type: 'button',
+              className: primary ? 'dshm-chipbtn dshm-chipbtn-primary' : quiet ? 'dshm-chipbtn dshm-likes-quiet' : 'dshm-chipbtn',
+              disabled: pipelineBusy,
+              title: t('addMissingBatchHint'), 'aria-label': idleLabel,
+              onClick: () => addMissingBatch(),
+            }, pipelineBusy ? h(IconRefresh, { size, className: 'dshm-spin' }) : h(IconDownload, { size }),
+              idleLabel);
+      };
 
       const renderRow = (tr, i) => h(TrackRow, {
         key: tr.id || i, track: tr, index: i,
@@ -4932,41 +5104,61 @@ window.__ModuleLoader__.load({
         sync ? h(SyncPanel, { t, sync, useSync }) : null,
         rowError ? h('div', { className: 'dshm-errorline', role: 'alert', style: { margin: '8px 24px 0' } }, rowError) : null,
         libTab === 'likes'
-          ? h('div', { className: 'dshm-libtabs' },
+          ? h('div', { className: 'dshm-likes-bar' },
               h('button', {
-                type: 'button', className: 'dshm-chipbtn',
+                type: 'button', className: 'dshm-chipbtn dshm-chipbtn-icon',
+                title: t('favsBack'), 'aria-label': t('favsBack'),
                 onClick: () => setLibTab('library'),
-              }, '← ' + t('favsBack')),
-              /* 「我喜欢」标题与「N 首」计数本身也可点：等同于「查看全部 ›」进喜欢列表 */
-              h('button', {
-                type: 'button', className: 'dshm-favs-title dshm-favs-jump', style: { marginLeft: '4px' },
-                title: t('favsViewAll'), 'aria-label': t('libTabLikes') + ' · ' + t('favsViewAll'),
-                onClick: () => setLibTab('likes'),
-              }, t('libTabLikes')),
-              h('button', {
-                type: 'button', className: 'dshm-count dshm-favs-jump', title: t('favsViewAll'), 'aria-label': t('libTabLikes') + ' · ' + t('favsViewAll'),
-                onClick: () => setLibTab('likes'),
-              }, likeItems.length + ' ' + t('tracksUnit')),
-              likedMissing > 0
-                ? h('span', { className: 'dshm-missing-chip', title: t('addMissingBatchHint'), role: 'status' }, fmt(t('likesMissingCount'), { n: likedMissing }))
+              }, h(IconChevronLeft, { size: 16 })),
+              h('div', { className: 'dshm-likes-id' },
+                h('span', { className: 'dshm-likes-title' }, t('libTabLikes')),
+                h('span', { className: 'dshm-likes-count' },
+                  likeItems.length + ' ' + t('tracksUnit'),
+                  /* 后台找音源进行中不再占一枚文字胶囊：只在计数旁挂一枚旋转小图标，进度放进 tooltip */
+                  scanRunning
+                    ? h('span', {
+                      className: 'dshm-count-spin', role: 'status', 'aria-live': 'polite',
+                      title: fmt(t('scanProgress'), { done: likesScan.done || 0, total: (likesScan.done || 0) + (likesScan.pending || 0), found: likesScan.found || 0 }) + ' · ' + t('scanHint'),
+                    }, h(IconRefresh, { size: 11, className: 'dshm-spin' }))
+                    : null)),
+              h('label', { className: 'dshm-search' },
+                h(IconSearch, { size: 14 }),
+                h('input', {
+                  type: 'search', value: query, placeholder: t('searchPlaceholder'), ref: searchRef,
+                  'aria-label': t('searchPlaceholder'),
+                  onChange: (e) => setQuery(e.target.value),
+                  onKeyDown: (e) => { if (e.key === 'Escape' && query) { e.preventDefault(); setQuery(''); } },
+                })),
+              (query || (busy && tracks.length === 0))
+                ? h('span', { className: 'dshm-count' },
+                    busy && tracks.length === 0 ? t('rescanning')
+                      : fmt(t('searchMatchedCount'), { shown: likedFiltered.length, total: likeItems.length }))
                 : null,
-              /* 后台找音源进行中：进度 chip（done 已处理 / found 已找到；列表会自动刷新，找到的行会亮起实心入库图标） */
-              scanRunning
-                ? h('span', { className: 'dshm-missing-chip dshm-scan-chip', title: t('scanHint'), role: 'status' },
-                    h(IconRefresh, { size: 11, className: 'dshm-spin' }),
-                    fmt(t('scanProgress'), { done: likesScan.done || 0, total: (likesScan.done || 0) + (likesScan.pending || 0), found: likesScan.found || 0 }))
-                : null,
-              /* 一键入库任务进行中：进度 chip（核实 done/total · 找到 found）；完整进度与逐首状态在右下角浮层 */
-              ingestRunning
-                ? h('span', { className: 'dshm-missing-chip dshm-scan-chip', title: t('ingestTitle'), role: 'status' },
-                    h(IconHeart, { size: 11, className: 'dshm-spin' }),
-                    fmt(t('ingestProgress'), { done: ingestSt.done || 0, total: ingestSt.total || 0, found: ingestSt.found || 0, none: ingestSt.none || 0 }))
-                : null,
-              (likedMissing > 0 || ingestRunning) && download && ingest ? ingestCta({ size: 12 }) : null,
-              likedSync ? h('button', {
-                type: 'button', className: 'dshm-chipbtn', style: { marginLeft: 'auto' },
-                title: t('importBtnHint'), onClick: () => openSettings('liked'),
-              }, h(IconGear, { size: 13 }), t('setLikedTitle')) : null)
+              h('div', { className: 'dshm-likes-actions' },
+                (likedMissing > 0 || pipelineRunning) && download && ingest ? ingestCta({ size: 12, quiet: true }) : null,
+                h('button', {
+                  type: 'button', className: 'dshm-chipbtn dshm-chipbtn-primary dshm-likes-play',
+                  disabled: busy || likedPlayable.length === 0,
+                  title: t('playLikes'), 'aria-label': t('playLikes'),
+                  onClick: () => player.playAll(likedPlayable),
+                }, h(IconPlay, { size: 12 }), t('play')),
+                h('button', {
+                  type: 'button', className: cx('dshm-chipbtn', 'dshm-chipbtn-icon', 'dshm-mode-cycle'),
+                  'aria-label': mode.label, title: mode.hint + ' · ' + t('modeCycleHint'),
+                  onClick: () => player.cycleMode(),
+                }, h(mode.icon, { size: 15 })),
+                sync && syncState === 'running'
+                  ? h('button', {
+                    type: 'button', className: 'dshm-chipbtn dshm-chipbtn-icon', title: t('settingsHint'),
+                    'aria-label': t('syncing'),
+                    onClick: () => openSettings('liked'),
+                  }, h(IconRefresh, { size: 14, className: 'dshm-spin' }))
+                  : null,
+                likedSync ? h('button', {
+                  type: 'button', className: 'dshm-chipbtn dshm-chipbtn-icon',
+                  title: t('setLikedTitle') + ' · ' + t('importBtnHint'), 'aria-label': t('setLikedTitle'),
+                  onClick: () => openSettings('liked'),
+                }, h(IconGear, { size: 15 })) : null))
           : h('div', { className: 'dshm-favs' },
               h('div', { className: 'dshm-favs-head' },
                 h(IconHeart, { size: 14, style: { color: 'var(--dshm-love)' } }),
@@ -4981,16 +5173,13 @@ window.__ModuleLoader__.load({
                       onClick: () => setLibTab('likes'),
                     }, likeItems.length + ' ' + t('tracksUnit'))
                   : null,
-                /* 导入只标 ♥：曲库里已有歌（starter / 已入库一部分）时空态不会出现，就在卡片架上直接提示"还有多少没入库"并给一键入库 */
-                likedMissing > 0
-                  ? h('span', { className: 'dshm-missing-chip', role: 'status', title: t('addMissingBatchHint') }, fmt(t('likesMissingCount'), { n: likedMissing }))
-                  : null,
-                ingestRunning
-                  ? h('span', { className: 'dshm-missing-chip dshm-scan-chip', role: 'status', title: t('ingestTitle') },
-                      h(IconHeart, { size: 11, className: 'dshm-spin' }),
-                      fmt(t('ingestProgress'), { done: ingestSt.done || 0, total: ingestSt.total || 0, found: ingestSt.found || 0, none: ingestSt.none || 0 }))
-                  : null,
-                (likedMissing > 0 || ingestRunning) && download && ingest ? ingestCta({ size: 13 }) : null,
+                /* 首页页头只留一枚实心「播放」：点它 = 播放整个喜欢列表并直接跳到「我喜欢」页；入库入口收进喜欢页页头与空态（「入库 N 首」） */
+                h('button', {
+                  type: 'button', className: 'dshm-chipbtn dshm-chipbtn-primary',
+                  disabled: busy || likedPlayable.length === 0,
+                  title: t('playLikes'), 'aria-label': t('playLikes'),
+                  onClick: () => { player.playAll(likedPlayable); setLibTab('likes'); },
+                }, h(IconPlay, { size: 13 }), t('play')),
                 likeItems.length
                   ? h('button', {
                       type: 'button', className: 'dshm-chipbtn dshm-favs-all',
@@ -5021,7 +5210,7 @@ window.__ModuleLoader__.load({
                         h('span', { className: 'dshm-favcard-more-label' }, t('favsViewAll')),
                         h('span', { className: 'dshm-count' }, likeItems.length))
                       : null)),
-        h('div', { className: 'dshm-toolbar' },
+        libTab === 'likes' ? null : h('div', { className: 'dshm-toolbar' },
           h('label', { className: 'dshm-search' },
             h(IconSearch, { size: 15 }),
             h('input', {
@@ -5057,12 +5246,11 @@ window.__ModuleLoader__.load({
               onClick: () => openSettings('liked'),
             }, h(IconRefresh, { size: 13, className: 'dshm-spin' }), t('syncing'))
             : null,
-          (query || (busy && tracks.length === 0) || libTab === 'likes')
+          /* 右侧计数：搜索时给「匹配 X / 总数」；「我喜欢」页不搜索时页头已有「N 首」，不再重复 */
+          (query || (busy && tracks.length === 0))
             ? h('span', { className: 'dshm-count', style: { marginLeft: 'auto' } },
                 busy && tracks.length === 0 ? t('rescanning')
-                  : query
-                    ? fmt(t('searchMatchedCount'), { shown: (libTab === 'likes' ? likedFiltered.length : shownList.length), total: (libTab === 'likes' ? likeItems.length : tracks.length) })
-                    : likedFiltered.length + ' ' + t('tracksUnit'))
+                  : fmt(t('searchMatchedCount'), { shown: (libTab === 'likes' ? likedFiltered.length : shownList.length), total: (libTab === 'likes' ? likeItems.length : tracks.length) }))
             : null),
         playNotice
           ? h('div', { className: 'dshm-mode-hint', style: { margin: '0 20px 6px', textAlign: 'right' }, role: 'status' }, playNotice)
@@ -5209,13 +5397,13 @@ window.__ModuleLoader__.load({
         /* 十期②：该行 ▶ 变转圈直到缓存就绪；其他预热运行中则提示稍候。 */
         warm.playOne(item).then((res) => {
           if (res && res.busy) setNotice(t('previewBusy'));
-          else if (res && res.error) setNotice(t('previewFail') + '：' + res.error);
+          else if (res && res.error) setNotice(previewNotice(t, res.error));
         });
         return;
       }
       setNotice(t('previewLoading'));
       preview.start(item, (res) => {
-        if (res.error) { setNotice(t('previewFail') + '：' + res.error); return; }
+        if (res.error) { setNotice(previewNotice(t, res.error)); return; }
         setNotice('');
         player.playTracks([{
           id: 'preview:' + likeKey(item),
@@ -5391,7 +5579,7 @@ window.__ModuleLoader__.load({
         if (!warm) { playListFrom(list, null); return; }
         warm.playList(list, findLocal).then((res) => {
           if (res && res.busy) setNotice(t('previewBusy'));
-          else if (res && res.error) setNotice(t('previewFail') + '：' + res.error);
+          else if (res && res.error) setNotice(previewNotice(t, res.error));
         });
       }
 
@@ -6027,13 +6215,49 @@ window.__ModuleLoader__.load({
         const st1 = spAvail === true ? 'done' : spAvail === false ? 'miss' : 'active';
         const st2 = spAvail !== true ? 'todo' : spAuth === true ? 'done' : spAuth === false ? 'miss' : 'active';
         const st3 = spRunning ? 'active' : ss.result ? 'done' : spAvail === false ? 'todo' : 'active';
+        /* 0.8.11 第一步说清楚「找到了什么 / 找过哪里、怎么装」：
+         *  - 找到：命令行显示路径；脚本模式显示脚本 + 由哪个 python -I 运行（syncScriptPath 不需要执行位）
+         *  - 没找到：安装指引（技能脚本链接到 PATH 或配 syncScriptPath）+ 主机实际搜过的目录（避免「装了却说没有」时无从排查） */
+        const spFound = ss.found;
+        const spFoundLine = spAvail !== true || !spFound ? null
+          : (ss.mode === 'script' || spFound.script)
+            ? fmt(t('spFoundScript'), { script: spFound.script, python: spFound.python })
+            : fmt(t('spFoundCli'), { path: spFound.command });
+        const spSearchedDirs = spAvail === false && ss.searched
+          ? [...new Set([...(ss.searched.pathDirs || []), ...(ss.searched.binDirs || [])])].filter(Boolean)
+          : [];
+        const spSearchedLine = spSearchedDirs.length ? fmt(t('spSearched'), { dirs: spSearchedDirs.join(' · ') }) : null;
+        /* 0.8.12 内置脚本：说明用的是插件自带的脚本 + 由哪个 python 跑；--check 探到缺工具就点名（比失败后再猜省事） */
+        const spBundledLine = spAvail === true && ss.bundled
+          ? fmt(t('spBundledScript'), { python: (spFound && spFound.python) || 'python3' }) : null;
+        const spMissing = ss.bundled && ss.tools
+          ? [['ytdlp', 'yt-dlp'], ['ffmpeg', 'ffmpeg'], ['ffprobe', 'ffprobe']].filter(([k]) => !ss.tools[k]).map(([, name]) => name)
+          : [];
+        const spToolsLine = spMissing.length ? fmt(t('spToolMissing'), { tools: spMissing.join(' / ') }) : null;
+        /* 0.8.12 内置授权：脚本模式下没授权 → 一键授权（主机起 auth.py 走 PKCE，浏览器打开 Spotify 页面） */
+        const spAuthState = ss.auth && ss.auth.state;
+        const spCanAuthorize = spAvail === true && ss.mode === 'script' && spAuth !== true && spAuthState !== 'running';
+        const spAuthBtn = spCanAuthorize ? h('div', { className: 'dshm-imp-actions' }, h('button', {
+          type: 'button', className: cx('dshm-chipbtn', 'dshm-chipbtn-primary'),
+          onClick: () => sync.authorize(),
+        }, t('spAuthBtn'))) : null;
+        const spAuthOpen = spAuthState === 'running' && ss.auth.url ? h('div', { className: 'dshm-imp-actions' },
+          h('button', { type: 'button', className: 'dshm-chipbtn', onClick: () => { try { window.open(ss.auth.url, '_blank', 'noopener'); } catch { /* ignore */ } } }, t('spAuthOpen')),
+          h('button', { type: 'button', className: 'dshm-chipbtn', onClick: () => sync.cancelAuthorize() }, t('spAuthCancel'))) : null;
+        const spAuthError = spAuthState === 'error' && ss.auth.message ? h('p', { className: 'dshm-imp-hint dshm-imp-hint-warn' }, ss.auth.message) : null;
         spBody = h(Steps, null,
           h(Step, { n: 1, state: st1, title: t('spStep1') },
             h('p', { className: 'dshm-imp-hint' }, spAvail === true ? t('spStep1Ok') : t('spStep1Hint')),
+            spFoundLine ? h('p', { className: 'dshm-imp-hint dshm-imp-hint-path', title: spFound.script || spFound.command }, spFoundLine) : null,
+            spBundledLine ? h('p', { className: 'dshm-imp-hint' }, spBundledLine) : null,
+            spToolsLine ? h('p', { className: 'dshm-imp-hint dshm-imp-hint-warn' }, spToolsLine) : null,
+            spAvail === true ? null : h('p', { className: 'dshm-imp-hint' }, t('spInstallGuide')),
+            spSearchedLine ? h('p', { className: 'dshm-imp-hint dshm-imp-hint-path', title: spSearchedDirs.join('\n') }, spSearchedLine) : null,
             spAvail === true ? null : recheck),
           h(Step, { n: 2, state: st2, title: t('spStep2') },
-            h('p', { className: 'dshm-imp-hint' }, spAuth === true ? t('spStep2Ok') : t('spStep2Hint')),
-            spAvail === true ? recheck : null),
+            h('p', { className: 'dshm-imp-hint' }, spAuth === true ? t('spStep2Ok') : spAuthState === 'running' ? t('spAuthWaiting') : spCanAuthorize ? t('spAuthHint') : t('spStep2Hint')),
+            spAuthBtn, spAuthOpen, spAuthError,
+            spAvail === true && !spCanAuthorize && spAuthState !== 'running' ? recheck : null),
           h(Step, { n: 3, state: st3, title: t('spStep3') },
             h('p', { className: 'dshm-imp-hint' }, t('spBody')),
             h('div', { className: 'dshm-imp-actions' }, h('button', {
@@ -7028,6 +7252,9 @@ const DRAG_THRESHOLD = 4;
       const okN = items.filter((it) => it.status === 'ok' || it.status === 'skip').length;
       const failN = items.filter((it) => it.status === 'fail').length;
       const cancelN = items.filter((it) => it.status === 'cancelled').length;
+      /* 已结束却还挂着的待下载/下载中条目（0.8.12：用于"没处理完"提示 + 就地重试） */
+      const stuck = running ? [] : items.filter((it) => it && (it.status === 'pending' || it.status === 'downloading'));
+      const stuckKeys = [...new Set(stuck.map((it) => it.key).filter(Boolean))];
       const pct = total ? Math.min(100, Math.round((done / total) * 100)) : 0;
       const ingDone = ing.done || 0, ingTotal = ing.total || 0, ingFound = ing.found || 0, ingNone = ing.none || 0, ingFailed = ing.failed || 0;
       const ingPct = ingTotal ? Math.min(100, Math.round((ingDone / ingTotal) * 100)) : 0;
@@ -7120,6 +7347,15 @@ const DRAG_THRESHOLD = 4;
         h('div', { className: 'dshm-dl-bar', 'aria-hidden': true }, h('div', { style: { width: barPct + '%' } })),
         s.error
           ? h('div', { className: 'dshm-errorline', role: 'alert' }, h(IconAlert, { size: 14 }), t('downloadError') + '：' + s.error)
+          : null,
+        /* 0.8.12：队列"已结束"却还挂着待下载/下载中的 → 管线被打断过的残留（正常情况主机会标成"已停止·重启后自动继续"）；就地重试这些 key */
+        !running && stuck.length
+          ? h('div', { className: 'dshm-dl-ingest dshm-imp-hint dshm-imp-hint-warn', role: 'status', style: { marginTop: 6 } },
+              h(IconRefresh, { size: 12 }),
+              h('span', { className: 'dshm-ellipsis' }, fmt(t('downloadStuck'), { n: stuck.length })),
+              ingest && typeof ingest.start === 'function'
+                ? h('button', { type: 'button', className: 'dshm-chipbtn', style: { flex: 'none', marginLeft: 'auto' }, onClick: () => ingest.start({ keys: stuckKeys }) }, t('downloadRetry'))
+                : null)
           : null,
         /* ② 一键入库任务：标题 + 一行进度（核实 done/total · 找到 · 未找到）+ 停止；下面只列"核实中 / 没找到 / 出错"的（已交给下载的在下载列表里） */
         showIngest
@@ -7220,13 +7456,15 @@ const DRAG_THRESHOLD = 4;
       /* 喜欢列表导入（网易云 / QQ 音乐）：导入完成后刷新 ♥ 列表 */
       const likedSyncService = createLikedSyncService(api, () => likesService.load());
       /* 十八期：一键入库任务——每核实一首就刷新 ♥ 列表（找到的行亮起）与曲库（下好的能播）；面板重开时接上还在跑的任务 */
-      const ingestService = createIngestService(api, () => { library.load(); likesService.load(); });
+      /* 核实任务把歌交给下载管线时（downloadRunning），顺手让下载浮层接上队列——续跑 / 别处发起的批次也能看见 */
+      const ingestService = createIngestService(api, (s) => { library.load(); likesService.load(); if (s && s.downloadRunning) downloadService.warm(); });
       ctx.effect(() => () => {
         downloadService.dispose();
         syncService.dispose();
         previewService.dispose();
         likedSyncService.dispose();
         historyService.dispose();
+        ingestService.dispose();
       }, 'dsh-music: s3 poll timers');
       likedSyncService.load();
       downloadService.warm();

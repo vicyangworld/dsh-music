@@ -3,7 +3,7 @@
   "publishConfig": {
     "access": "public"
   },
-  "version": "0.8.10",
+  "version": "0.8.13",
   "private": false,
   "license": "MIT",
   "author": "vicyangworld",
@@ -45,7 +45,9 @@
     "locale/*.json",
     "icon.png",
     "docs/DETAIL.md",
-    "docs/assets/*"
+    "docs/assets/*",
+    "spotify-sync/*.py",
+    "spotify-sync/README.md"
   ],
   "dsh": {
     "bundle": {

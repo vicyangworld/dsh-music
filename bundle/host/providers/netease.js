@@ -297,5 +297,19 @@ export function createNetease({ fetchImpl, timeoutMs = 15000 } = {}) {
     return { playlist: list, tracks, unavailable: list.trackIds.length - tracks.length }
   }
 
-  return { qrKey, qrPoll, account, likedPlaylist, likedIds, songDetails, likedTracks, newReleases }
+  /** 公开搜索（无需登录；0.8.12 平台核实层：没有平台 id 的导入曲用它找自己平台的歌曲页）。
+   * keyword → [{ id, title, artist, album, durationMs }]，按相关度 */
+  async function search(keyword, { limit = 5 } = {}) {
+    const j = await either('网易云搜索', '/api/search/get/web', { s: String(keyword || ''), type: 1, limit, offset: 0 })
+    // 老搜索接口返回 artists[]/album/duration，新接口返回 ar[]/al/dt：两套都认
+    return (j.result && Array.isArray(j.result.songs) ? j.result.songs : []).map((s) => ({
+      id: String(s.id),
+      title: String(s.name || ''),
+      artist: (Array.isArray(s.ar) ? s.ar : Array.isArray(s.artists) ? s.artists : []).map((a) => a && a.name).filter(Boolean).join(' / '),
+      album: (s.al && s.al.name) || (s.album && s.album.name) || '',
+      durationMs: s.dt || s.duration || 0,
+    }))
+  }
+
+  return { qrKey, qrPoll, account, likedPlaylist, likedIds, songDetails, search, likedTracks, newReleases }
 }

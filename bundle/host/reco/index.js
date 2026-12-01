@@ -13,7 +13,7 @@
 import { join, dirname } from 'node:path'
 import { readFile, writeFile, rename, mkdir } from 'node:fs/promises'
 import { createVerifier } from './verify.js'
-import { createDiscover, normalizeTaste, orderTags } from './discover.js'
+import { createDiscover, normalizeTaste, orderTags, COLD_START_TAGS } from './discover.js'
 import { detectLanguage } from './diversity.js'
 import { topArtists, planExploreSlots, normKey, assembleBatch, exploreCandidateOk } from './quota.js'
 import { interpretStyle, styleQueryPlan, fallbackPlan, FALLBACK_GENRES } from './style.js'
@@ -28,6 +28,7 @@ const NEW_COLUMN_MIN_CANDS = 12 // 新歌栏候选少于此数就逐级放宽排
 const STYLE_LIMIT = 8 // 风格搜索结果上限
 const BOOTSTRAP_HISTORY_EVENTS = 3 // 播放事件少于此值视为历史不足（D3 冷启动探索批次）
 const CHART_TTL_MS = 6 * 3600 * 1000 // 0.8.8 华语补位：新歌榜缓存 6 小时（榜单每天更新，没必要每次刷新都拉）
+const EMPTY_COLUMN_RETRY_MS = 10 * 60 * 1000 // 0.8.11 冷启动：歌手栏/新歌栏为空的日快照最多复用 10 分钟，之后允许重算（上限防抖）
 const CJK_RE = /[\u3400-\u9fff\uf900-\ufaff\u3040-\u30ff\uac00-\ud7af]/ // 中日韩文字（用于判断「中文歌手」）
 
 export function createReco({ history, library, storage, config = {}, logger, verifier: verifierOverride, discover: discoverOverride, images: imagesOverride, now: nowOverride, platforms: platformsOverride } = {}) {
@@ -583,10 +584,12 @@ export function createReco({ history, library, storage, config = {}, logger, ver
     return { items: batch.items, generatedAt: batch.generatedAt, bootstrap: Boolean(batch.bootstrap), note: batch.note ?? null, reused: false }
   }
 
-  /** artist 栏：20 位歌手对象 + 真实图；推进歌手轮换游标。 */
-  async function computeArtistColumn({ seedArtists, state }) {
+  /** artist 栏：20 位歌手对象 + 真实图；推进歌手轮换游标。
+   * 0.8.11 冷启动：没有种子歌手时传 fallbackTags，discover 按热门流派标签取 MB 热门歌手（否则首装就是 0 位）。 */
+  async function computeArtistColumn({ seedArtists, state, fallbackTags = [] }) {
     const artistResult = await discover.buildArtistList({
       seedArtists, exclude: new Set(seedArtists), cursor: Number(state.cursors?.artist) || 0, limit: 20,
+      fallbackTags: seedArtists.length ? [] : fallbackTags,
     })
     const imgMap = await images.artistImages(artistResult.artists.map((a) => a.name))
     const items = artistResult.artists.map((a) => ({ ...a, imageUrl: imgMap.get(a.name)?.thumbnail ?? null }))
@@ -669,7 +672,7 @@ export function createReco({ history, library, storage, config = {}, logger, ver
     return items
   }
 
-  async function computeNewColumn({ taste, profile, seedArtists, libraryArtists = [], libraryRanked = [], libraryTags = [], libraryKeys, recentKeys, tracks, todayItems, state, currentItems = [], sameDayColumn = null }) {
+  async function computeNewColumn({ taste, profile, seedArtists, libraryArtists = [], libraryRanked = [], libraryTags = [], libraryKeys, recentKeys, tracks, todayItems, state, currentItems = [], sameDayColumn = null, coldStart = false }) {
     const base = new Set([
       ...(Array.isArray(state.recentRecommended) ? state.recentRecommended : []),
       ...todayItems.map((i) => normKey(i.artist, i.title)),
@@ -682,10 +685,15 @@ export function createReco({ history, library, storage, config = {}, logger, ver
     // 其余经 orderTags 整形：丢 actor/seen live 这类噪音标签、rock/pop 这类宽泛标签排后，免得它们占掉 8 个名额
     const normGenre = (g) => String(g ?? '').trim().toLowerCase()
     const explicit = (taste?.genres ?? []).map(normGenre).filter(Boolean)
-    const tasteGenres = [...new Set([
-      ...explicit,
-      ...orderTags([...(profile.genres ?? []), ...(Array.isArray(libraryTags) ? libraryTags : [])].map(normGenre).filter(Boolean)),
-    ])].slice(0, 8)
+    // 0.8.11 冷启动：没有任何口味/种子/曲库时 discover 没有流派可查 → 整栏 0 首。此时退到热门流派兜底表（口味里明确选的流派仍排最前），
+    // 并把每标签取样数压到 2 张专辑（discover 同专辑最多 2 首）→ 一批 20 首覆盖 ~6 个流派，而不是全来自同一个流派。
+    const coldStartTaste = coldStart && explicit.length === 0 && !(profile.genres ?? []).length && !(Array.isArray(libraryTags) ? libraryTags : []).length
+    const tasteGenres = coldStartTaste
+      ? [...COLD_START_TAGS]
+      : [...new Set([
+        ...explicit,
+        ...orderTags([...(profile.genres ?? []), ...(Array.isArray(libraryTags) ? libraryTags : [])].map(normGenre).filter(Boolean)),
+      ])].slice(0, 8)
     const tiers = [
       [...base, ...recentNew, ...current],
       [...base, ...current],
@@ -693,7 +701,8 @@ export function createReco({ history, library, storage, config = {}, logger, ver
     ]
     // 0.8.8 华语补位：有华语亲和时全部中文曲库歌手（按权重）排前，再接非中文的前 8 位；
     // discover 每批最多查 16 位歌手是否有近一年新发行（结果缓存，分批查完）
-    const chinese = wantsChinese(taste, tracks)
+    // 0.8.11 冷启动：没有曲库也没有口味语言可推断时，默认给华语新歌榜补位（中文界面用户的合理默认；设了口味语言后以口味为准）
+    const chinese = wantsChinese(taste, tracks) || (coldStart && tracks.length === 0 && (taste?.languages ?? []).length === 0)
     const orderedLibrary = chinese && libraryRanked.length
       ? [...libraryRanked.filter((a) => CJK_RE.test(String(a))), ...libraryRanked.filter((a) => !CJK_RE.test(String(a))).slice(0, 8)]
       : libraryArtists
@@ -704,6 +713,7 @@ export function createReco({ history, library, storage, config = {}, logger, ver
       const cands = (await discover.buildNewCandidates({
         tracks, getRecord: (id) => library.getRecord(id), seedArtists, extraSeedArtists: orderedLibrary, libraryKeys, recentKeys,
         extraKeys: exclude, tasteGenres, dislikedKeys: disliked.keys, dislikedArtists: disliked.artists, limit: 20, cursor,
+        ...(coldStartTaste ? { perTag: 2 } : {}),
       })).filter((c) => !disliked.keys.has(normKey(c.artist, c.title)))
       if (cands.length > newCands.length) { newCands = cands; used = exclude }
       if (cands.length >= NEW_COLUMN_MIN_CANDS) break
@@ -748,7 +758,7 @@ export function createReco({ history, library, storage, config = {}, logger, ver
     return { items, generatedAt: now() }
   }
 
-  function sectionsPayload({ today, artist, newColumn, fromCache, generatedAt, refreshed }) {
+  function sectionsPayload({ today, artist, newColumn, fromCache, generatedAt, refreshed, coldStart = false }) {
     return {
       today: today.items,
       artist: artist.items,
@@ -759,6 +769,8 @@ export function createReco({ history, library, storage, config = {}, logger, ver
       // 十期：每栏是否来自当日缓存（前端据此判断是否需要请求新数据）
       fromCache: { today: Boolean(fromCache.today), artist: Boolean(fromCache.artist), new: Boolean(fromCache.new) },
       exploreOnly: Boolean(today.bootstrap),
+      // 0.8.11：首装冷启动（无种子歌手）——歌手栏/新歌栏来自热门流派兜底，前端可据此把空态文案改成"先听几首"
+      coldStart: Boolean(coldStart),
       note: today.note ?? null,
       ...(refreshed ? { refreshed } : {}),
     }
@@ -773,11 +785,19 @@ export function createReco({ history, library, storage, config = {}, logger, ver
     const snap = library.snapshot()
     const tracks = snap?.tracks ?? []
     const { seedArtists, libraryArtists, libraryRanked, libraryTags, libraryKeys, recentKeys, profile } = await buildProfile(events, tracks)
+    // 0.8.11 冷启动：没有种子歌手（首装：无播放历史、无曲库）→ 歌手栏/新歌栏按热门流派兜底，而不是 0 位/0 首。
+    // 口味里明确选了的流派排在兜底表前面（用户偏好优先）。
+    const coldStart = seedArtists.length === 0
+    const fallbackTags = coldStart
+      ? [...new Set([...(taste?.genres ?? []).map((g) => String(g ?? '').trim().toLowerCase()).filter(Boolean), ...COLD_START_TAGS])]
+      : []
+    // 空栏目只在刚生成（< EMPTY_COLUMN_RETRY_MS）时算"缓存命中"，否则重算——首装首屏若两栏为空，下次刷新就有机会补上。
+    const usable = (col) => Array.isArray(col?.items) && (col.items.length > 0 || now() - Number(col.generatedAt ?? 0) < EMPTY_COLUMN_RETRY_MS)
 
     const fromCache = {
       today: Array.isArray(daily?.today?.items),
-      artist: Array.isArray(daily?.artist?.items),
-      new: Array.isArray(daily?.new?.items),
+      artist: usable(daily?.artist),
+      new: usable(daily?.new),
     }
 
     let today = daily?.today
@@ -792,7 +812,7 @@ export function createReco({ history, library, storage, config = {}, logger, ver
     let artist = daily?.artist
     if (force === 'artist' || !fromCache.artist) {
       fromCache.artist = false
-      artist = await computeArtistColumn({ seedArtists, state })
+      artist = await computeArtistColumn({ seedArtists, state, fallbackTags })
       state = await readJson(stateFile, {})
     }
 
@@ -805,12 +825,13 @@ export function createReco({ history, library, storage, config = {}, logger, ver
         taste, profile, seedArtists, libraryArtists, libraryRanked, libraryTags, libraryKeys, recentKeys, tracks, todayItems: today.items, state,
         currentItems: Array.isArray(snapshot?.new?.items) ? snapshot.new.items : [],
         sameDayColumn: Array.isArray(daily?.new?.items) ? daily.new : null,
+        coldStart,
       })
     }
 
-    const saved = { date: localDateKey(now()), generatedAt: now(), today, artist, new: newColumn }
+    const saved = { date: localDateKey(now()), generatedAt: now(), today, artist, new: newColumn, coldStart }
     await writeDailySections(saved)
-    return sectionsPayload({ today, artist, newColumn, fromCache, generatedAt: saved.generatedAt, refreshed: force ?? undefined })
+    return sectionsPayload({ today, artist, newColumn, fromCache, generatedAt: saved.generatedAt, refreshed: force ?? undefined, coldStart })
   }
 
   async function sections(options = {}) {
@@ -823,11 +844,14 @@ export function createReco({ history, library, storage, config = {}, logger, ver
     sectionsBusy = true
     try {
       const daily = await readDailySections()
-      // 当日快照完整 → 零重算直接返回（不读历史、不调 discover/verify）
-      if (daily && Array.isArray(daily.today?.items) && Array.isArray(daily.artist?.items) && Array.isArray(daily.new?.items)) {
+      // 当日快照完整 → 零重算直接返回（不读历史、不调 discover/verify）。
+      // 0.8.11：歌手栏/新歌栏为空的快照不算完整（生成后 10 分钟内除外，防抖）——否则首装首屏的 0 位/0 首会原样卡一整天。
+      const usable = (col) => Array.isArray(col?.items) && (col.items.length > 0 || now() - Number(col.generatedAt ?? 0) < EMPTY_COLUMN_RETRY_MS)
+      if (daily && Array.isArray(daily.today?.items) && usable(daily.artist) && usable(daily.new)) {
         return sectionsPayload({
           today: daily.today, artist: daily.artist, newColumn: daily.new,
-          fromCache: { today: true, artist: true, new: true }, generatedAt: daily.generatedAt,
+          fromCache: { today: true, artist: Boolean(daily.artist?.items?.length), new: Boolean(daily.new?.items?.length) }, generatedAt: daily.generatedAt,
+          coldStart: Boolean(daily.coldStart),
         })
       }
       return await computeSections({ taste, daily, previous: daily ? null : await readJson(dailyFile, null) })
