@@ -1812,6 +1812,11 @@ window.__ModuleLoader__.load({
 /* 设置页也在 .dshm-panel 里（和主面板共用 BgLayer）：settings 自身 height:100%+overflow:auto 改走 flex 填满，并抬到背景之上 */
 .dshm-panel > .dshm-settings{flex:1 1 0;min-height:0;height:auto;z-index:1;}
 .dshm-mini-inner,.dshm-mini-seek,.dshm-mini-lyrics{position:relative;z-index:1;}
+/* ··· 菜单向上/向下都能盖住进度条和歌词：菜单的 z-index:1200 被关在 .dshm-mini-inner 的层叠上下文里，
+ * 而 .dshm-mini-seek / .dshm-mini-lyrics 是同一层级、DOM 更靠后的兄弟（同为 z-index:1 → 后者画在上面）。
+ * 条在屏幕上半部时菜单向下展开，正好压在歌词上，于是歌词透出来、菜单项也点不到。
+ * 把 .dshm-mini-inner 抬到兄弟之上即可（子元素 1200 在本上下文内仍高于兄弟层的 1）。 */
+.dshm-mini-inner{z-index:3;}
 .dshm-mini-fab > :not(.dshm-bg){z-index:1;}
 .dshm-panel,.dshm-mini,.dshm-mini-fab,.dshm-bg-tile,.dshm-bg-tilebtn{--dshm-brand:#1a5bf6;}
 .dshm-bg[data-dshm-bg="logo"]{background:radial-gradient(120% 95% at 88% 104%,color-mix(in srgb,var(--dshm-brand) 26%,transparent) 0%,color-mix(in srgb,var(--dshm-brand) 12%,transparent) 52%,color-mix(in srgb,var(--dshm-brand) 8%,transparent) 100%);}

@@ -42,6 +42,8 @@ let groupDefault = 'none';
 let libTabDefault = 'library';
 /* test hook: force the mini-bar ··· menu open so its items render (useState setter is a noop here) */
 let miniMenuDefault = false;
+/* 0.8.9 test hook: when set, the mini-bar root box reports this `top` (top < 180 ⇒ ··· menu opens downward) */
+let miniBoxTop = null;
 const React = {
   Fragment: 'Fragment',
   createElement: (type, props, ...children) => {
@@ -64,7 +66,14 @@ const React = {
   },
   useEffect: (fn) => { try { fn(); } catch (e) { throw e; } },
   useMemo: (fn) => fn(),
-  useRef: (init) => ({ current: init === undefined ? null : init }),
+  useRef: (init) => {
+    /* 0.8.9 test hook: give the mini-bar root box a geometry (top < 180 ⇒ ··· menu opens downward).
+     * boxRef starts as null; only that ref is null at creation, the others (dragRef etc.) start undefined. */
+    if (init === null && miniBoxTop != null) {
+      return { current: { getBoundingClientRect: () => ({ left: 100, top: miniBoxTop, width: 380, height: 96 }) } };
+    }
+    return { current: init === undefined ? null : init };
+  },
   useCallback: (fn) => fn,
 };
 
@@ -728,6 +737,32 @@ check('mini has a ··· more button (low-frequency actions moved off the bar)',
   miniMenuDefault = false;
   const menuItems = walk(menuOpenTree).filter((n) => cls(n) === 'dshm-mini-menuitem');
   check('··· menu exposes play mode / collapse / hide as menu items', menuItems.length === 3, 'items=' + menuItems.length);
+  /* 0.8.9 回归：条在屏幕上半部时菜单向下展开，正好压在自己的进度条 / 歌词上。
+   * 菜单的 z-index:1200 被关在 .dshm-mini-inner（position:relative;z-index:1）的层叠上下文里，
+   * 而 .dshm-mini-seek / .dshm-mini-lyrics 是同一层级、DOM 更靠后的兄弟 → 歌词画在菜单之上，
+   * 既「透出来」又把「收起」等菜单项挡住点不到。修法：把 .dshm-mini-inner 抬到兄弟层之上。 */
+  {
+    /* 条在屏幕上半部（top < 180）→ 菜单向下展开：用 test hook 把 box 几何换成靠上的位置再渲染一次 */
+    miniMenuDefault = true;
+    miniBoxTop = 40;
+    const menuDownTree = expand(mini(miniProps));
+    miniBoxTop = null;
+    miniMenuDefault = false;
+    const menuUp = walk(menuOpenTree).find((n) => /^dshm-mini-menu\b/.test(cls(n)));
+    const menuDown = walk(menuDownTree).find((n) => /^dshm-mini-menu\b/.test(cls(n)));
+    check('··· menu opens downward when the bar sits in the upper half of the screen (upward otherwise)',
+      !!menuUp && !/\bdshm-mini-menu-down\b/.test(cls(menuUp)) && !!menuDown && /\bdshm-mini-menu-down\b/.test(cls(menuDown)),
+      'up=' + (menuUp && cls(menuUp)) + ' down=' + (menuDown && cls(menuDown)));
+    /* 层叠：.dshm-mini-inner 必须有高于兄弟层（1）且低于菜单（1200）的 z-index，且是它最后一条带 z-index 的规则 */
+    const rulesFor = (sel) => [...src.matchAll(new RegExp('(?:^|\\n)(' + sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\{[^}]*\\})', 'g'))].map((m) => m[1]);
+    const zOf = (s) => { const m = s.match(/z-index:(\d+)/); return m ? Number(m[1]) : NaN; };
+    const innerZs = rulesFor('.dshm-mini-inner').map(zOf).filter((z) => !Number.isNaN(z));
+    const innerZ = innerZs.length ? innerZs[innerZs.length - 1] : NaN;
+    const sibZ = zOf(rulesFor('.dshm-mini-inner,.dshm-mini-seek,.dshm-mini-lyrics')[0] || '');
+    const menuZ = zOf(rulesFor('.dshm-mini-menu')[0] || '');
+    check('0.8.9: ··· menu stacking — .dshm-mini-inner sits above its seek/lyrics siblings so the trapped menu (z:1200) covers them',
+      innerZ > sibZ && innerZ < menuZ, 'inner=' + innerZ + ' siblings=' + sibZ + ' menu=' + menuZ);
+  }
   const heart = likeBtns.find((n) => !cls(n).includes('dshm-dislike-btn'));
   const b = fetchBodies.length;
   if (heart) heart.props.onClick({ stopPropagation: noop });
