@@ -15,8 +15,8 @@ DeepSeek Harness Desktop 的音乐插件：播放本地曲库、同步歌词与�
 
 - npm 包名：`@vicyangorg/dsh-music`；品牌名与 GitHub 仓库仍为 `dsh-music`（原名 `dsh-music` 在 npm 被占位包占用，故用 scoped 名，见 `docs/publishing.md`）
 - 形态：DSH bundle（Host 服务 + Web 客户端面板）
-- 验证状态：一期～十四期均已验收通过（验收证据为内部文档，含本机数据，不随公开仓库发布）；`v0.8.10` 的入库行级状态 / 可停止 / 音源匹配修复（`client-render-smoke` 317、`match-test` 15、`ingest-test` 7 组、`source-scan-test` 8、`verify-rank-test`、`download-queue-test`）、`v0.8.9` 的迷你条 ··· 菜单层叠修复（`client-render-smoke` 301）、`v0.8.8` 的新歌栏加满 / 华语补位（`reco-test` 222、`new-releases-refresh` 7）、`v0.8.7` 的新歌刷新兜底（6 个 HTTP 路由回归测试）、`v0.8.6` 的新歌推荐重推换批 / 试听播放体验、`v0.8.5` 的设置页改版（两列清单 / 自动保存 / 对比度）、`v0.8.4` 的背景预设重做 / 设置页即时背景 / 历史页透明卡片与 `v0.8.2` 的历史实时刷新、桌面歌词跳转修复均通过全套自动化测试（歌词跳转经真实桌面端复验），详见 `docs/publishing.md` §12–§19
-- 分发：`@vicyangorg/dsh-music@0.8.10` 已发布 GitHub Release + npm（https://github.com/vicyangworld/dsh-music/releases/tag/v0.8.10 ；npm `latest`）
+- 验证状态：一期～十四期均已验收通过（验收证据为内部文档，含本机数据，不随公开仓库发布）；`v0.8.13` 的「我喜欢」单行页头 / 首页播放直达，并随包推出 0.8.11 的冷启动三栏兜底 · Spotify 检测修复与 0.8.12 的内置 spotify-sync · 下载续传 · 平台核实层（`client-render-smoke` 321、`packaging-check` 16、`platform-verify` 12、`cold-start-sections` 6、`bundled-spotify-sync` 6、`download-resilience` 4、`lock-and-sync-discovery` 7、`media-core-search` 4、`binary-resolver` 3、`v6b4-test` 全过）、`v0.8.10` 的入库行级状态 / 可停止 / 音源匹配修复（`client-render-smoke` 317、`match-test` 15、`ingest-test` 7 组、`source-scan-test` 8、`verify-rank-test`、`download-queue-test`）、`v0.8.9` 的迷你条 ··· 菜单层叠修复（`client-render-smoke` 301）、`v0.8.8` 的新歌栏加满 / 华语补位（`reco-test` 222、`new-releases-refresh` 7）、`v0.8.7` 的新歌刷新兜底（6 个 HTTP 路由回归测试）、`v0.8.6` 的新歌推荐重推换批 / 试听播放体验、`v0.8.5` 的设置页改版（两列清单 / 自动保存 / 对比度）、`v0.8.4` 的背景预设重做 / 设置页即时背景 / 历史页透明卡片与 `v0.8.2` 的历史实时刷新、桌面歌词跳转修复均通过全套自动化测试（歌词跳转经真实桌面端复验），详见 `docs/publishing.md` §12–§19
+- 分发：`@vicyangorg/dsh-music@0.8.13` 已发布 GitHub Release + npm（https://github.com/vicyangworld/dsh-music/releases/tag/v0.8.13 ；npm `latest`）
 
 ## 功能
 | 模块 | 说明 |
@@ -182,6 +182,18 @@ DeepSeek Harness Desktop 的音乐插件：播放本地曲库、同步歌词与�
 | 卡片架头部「我喜欢」「N 首」可点 | 非空曲库顶部的「我喜欢」标题和「N 首」计数本身就是按钮（`dshm-favs-jump`，保留原字体样式，hover 变品牌色），onClick 与「查看全部 ›」完全相同 → `setLibTab('likes')`；空态那枚头也同样可点 |
 | 回归测试 | 新增 `tests/verify-rank-test.mjs`（stub 全局 fetch：1973 原版胜过排在最前的现场版与翻唱 / 短语转义 + limit 25 / 缓存复用 / 翻唱不算核实通过 / 负缓存 / 时长佐证 / 网络失败不落负缓存）；`download-queue-test` 补 key + stage + progress 回传 + 停止（按 key / all、kill 一次、cancelled 收尾、路由 400 / 405 / 200）；`ingest-test` 补交给下载队列的 hit 带 key + 停止时按 key 取消下载 / 作废 buffer / 计数一致；`client-render-smoke` 317/317，新增 16 项——下载中 42% 进度环 + 禁点 + 连点不发请求、搜索中、排价位次角标、核实中（任务 / 当场两种来源）、已入库 ✓、失败红描边 + 点击重试带 key、时长不符黄描边、浮层阶段文案、页头运行中变「停止入库」且点击调取消路由、浮层 pending=0 仍有停止、停止下载 → `cancel {all:true}`、cancelled 行「已停止」+ 汇总、停止后行回到普通态、过期任务排队态不算数 |
 
+## 0.8.13 新增（「我喜欢」单行页头 · 首页播放直达；随包推出 0.8.11 冷启动兜底 / 0.8.12 内置 spotify-sync）
+
+| 模块 | 说明 |
+|---|---|
+| 「我喜欢」页头收成一行 | 原来固定两行（返回 / 标题 / 一键入库黑胶囊 / 同步设置一行，搜索 / 播放我喜欢黑胶囊 / 播放模式又一行）收成一行到底：返回、标题与首数、搜索（占满中间，窄屏也不折行）、「入库 N 首」、「▶ 播放」、播放模式、同步设置。只留「播放」一枚实心按钮；「一键入库 N 首」改名「入库 N 首」并改成无边框的次要按钮（完整说明留在悬停与读屏），入库跑起来它仍变成红色「■ 停止入库 · 已处理/总数」，后台找音源时只在首数旁挂一枚旋转小图标（进度在 tooltip）。「N 首还没入库」胶囊不再单独占位 |
+| 首页播放直达 | 曲库页「我喜欢」卡片架头部的那枚「一键入库」黑胶囊换成实心「▶ 播放」：点一下 = 播放整个喜欢列表并直接跳到「我喜欢」页（没有可播的歌时置灰）。入库入口收进「我喜欢」页头与空态主按钮（`ingestCta` 两处共用）；曲库页工具栏不受影响 |
+| 0.8.12 · 仓库自带 spotify-sync | `bundle/spotify-sync/sync.py`（与技能版同一套锁 / 清单 / 命名 / 退出码，路径与工具改为环境变量 + 配置 + PATH + 常见目录查找）和 `auth.py`（Authorization Code + PKCE，只申请读喜欢歌单权限）。设置页 Spotify 检测顺序：`config.syncCommand` → PATH + 常见 bin 目录 → 技能脚本 → 内置脚本（内置脚本会跑一次 `--check` 列出缺的 `python3` / `yt-dlp` / `ffmpeg`）；没找到时带回实际搜过的目录，给针对性安装指引；新增「完成 Spotify 授权」按钮，token 写进 `~/.config/spotify-sync/refresh_token`，插件主机从不读取 |
+| 0.8.12 · 入库管线不再"卡住不说话" | 取锁本身出错（`~/.config/spotify-sync` 不存在时的 ENOENT）时每首标失败并写明原因，不再无声悬成「排队」；运行中并入时按 key 去重（重复点入库不再把同一首塞进去几十次）；插件重载 / 停用打断批次时没下完的 key 落盘到 `ingest-resume.json`，下次启动交给入库任务自动续跑；YouTube 首轮全是歌词 / 翻唱就补搜「歌名 歌手 topic / audio」，第一名视频下不动换下一名够格的候选；`yt-dlp` / `ffmpeg` 也会到 `~/.local/bin`、`/opt/homebrew/bin` 等目录找（DSH 桌面进程的 PATH 往往只有 `/usr/bin:/bin`） |
+| 0.8.12 · 平台核实层 | MusicBrainz 没收录的网易云 / QQ 导入曲，改到自己平台的歌曲页核实留档（`host/platform-verify.js`，公开接口、不带登录态）；后台扫描与一键入库共用，音频仍只从 YouTube 取 |
+| 0.8.11 · 冷启动三栏有内容 | 第一次进插件、还没有任何历史和曲库时：歌手栏按热门流派（设置页选了口味则排前）到 MusicBrainz 取 20 位歌手，新歌栏按同一组流派取近 180 天首发并默认补 6 首网易云新歌榜中文曲，换一批不重复，理由里标明「冷启动探索」；空栏不再被当成「今天已生成」而整天不刷新（空栏 10 分钟后可重试）。另修：从未装过 spotify-sync 的机器试听 / 下载报 `ENOENT … spotify-sync/sync.lock`（锁会先建目录），试听失败提示不再重复「试听失败：试听失败：」 |
+| 回归测试 | 新增 `tests/platform-verify.test.mjs` 12 项、`tests/bundled-spotify-sync.test.mjs` 6 项、`tests/cold-start-sections.test.mjs` 6 项、`tests/lock-and-sync-discovery.test.mjs` 7 项、`tests/media-core-search.test.mjs` 4 项、`tests/download-resilience.test.mjs` 4 项、`tests/binary-resolver.test.mjs` 3 项、`tests/download-service-client-test.mjs`；`client-render-smoke` 升到 321 项（单行页头结构 / CSS 不折行 / 首页「播放」= playAll + 跳页 / 入库跑起来首页不换按钮 / 扫描只挂小图标）；`scripts/v6b4-test.mjs` 契约更新为「PATH 清空 + 无内置脚本 / python 候选 → 不可用」，内置脚本路径单独断言；`packaging-check` 新增 2 项：内置 `spotify-sync/sync.py + auth.py` 必须在包内、包内不得有 `__pycache__` / `.pyc`（0.8.13 发布前发现 `files` 白名单漏了 `spotify-sync/`，装到用户机器上会退回"未检测到"） |
+
 ## 0.8.10 修复（音源匹配：旧「未找到」自动重扫 / 浅层全空再走 deep / 中文歌名容差 / 括号别名歌手）
 
 - 本版随包一并发布上文**十九期**（入库行级动态状态 / 单文件下载进度 / 推荐线评分统一 / 可停止 / 卡片架头部可点）。
@@ -253,8 +265,8 @@ DeepSeek Harness Desktop 的音乐插件：播放本地曲库、同步歌词与�
 ## 安装
 插件以 bundle 形式安装在 desktop profile，**只用 `plugin_manager install_bundle`**（不手写 profile 配置）：
 ```
-plugin_manager install_bundle  target=@vicyangorg/dsh-music@0.8.10
-# 或 GitHub Release 附件：target=https://github.com/vicyangworld/dsh-music/releases/download/v0.8.10/vicyangorg-dsh-music-0.8.10.tgz
+plugin_manager install_bundle  target=@vicyangorg/dsh-music@0.8.13
+# 或 GitHub Release 附件：target=https://github.com/vicyangworld/dsh-music/releases/download/v0.8.13/vicyangorg-dsh-music-0.8.13.tgz
 # 或本地源码：target=<项目>/bundle
 ```
 以返回 `application: applied` 为准。安装后刷新现有 GUI 页面，左侧栏出现「音乐」面板。
