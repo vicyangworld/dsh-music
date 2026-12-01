@@ -15,8 +15,8 @@ DeepSeek Harness Desktop 的音乐插件：播放本地曲库、同步歌词与�
 
 - npm 包名：`@vicyangorg/dsh-music`；品牌名与 GitHub 仓库仍为 `dsh-music`（原名 `dsh-music` 在 npm 被占位包占用，故用 scoped 名，见 `docs/publishing.md`）
 - 形态：DSH bundle（Host 服务 + Web 客户端面板）
-- 验证状态：一期～十四期均已验收通过（验收证据为内部文档，含本机数据，不随公开仓库发布）；`v0.8.8` 的新歌栏加满 / 华语补位（`reco-test` 222、`new-releases-refresh` 7、客户端 `client-render-smoke` 299）、`v0.8.7` 的新歌刷新兜底（6 个 HTTP 路由回归测试）、`v0.8.6` 的新歌推荐重推换批 / 试听播放体验、`v0.8.5` 的设置页改版（两列清单 / 自动保存 / 对比度）、`v0.8.4` 的背景预设重做 / 设置页即时背景 / 历史页透明卡片与 `v0.8.2` 的历史实时刷新、桌面歌词跳转修复均通过全套自动化测试（歌词跳转经真实桌面端复验），详见 `docs/publishing.md` §12–§19
-- 分发：`@vicyangorg/dsh-music@0.8.8` 已发布 GitHub Release + npm（https://github.com/vicyangworld/dsh-music/releases/tag/v0.8.8 ；npm `latest`）
+- 验证状态：一期～十四期均已验收通过（验收证据为内部文档，含本机数据，不随公开仓库发布）；`v0.8.9` 的迷你条 ··· 菜单层叠修复（`client-render-smoke` 301）、`v0.8.8` 的新歌栏加满 / 华语补位（`reco-test` 222、`new-releases-refresh` 7）、`v0.8.7` 的新歌刷新兜底（6 个 HTTP 路由回归测试）、`v0.8.6` 的新歌推荐重推换批 / 试听播放体验、`v0.8.5` 的设置页改版（两列清单 / 自动保存 / 对比度）、`v0.8.4` 的背景预设重做 / 设置页即时背景 / 历史页透明卡片与 `v0.8.2` 的历史实时刷新、桌面歌词跳转修复均通过全套自动化测试（歌词跳转经真实桌面端复验），详见 `docs/publishing.md` §12–§19
+- 分发：`@vicyangorg/dsh-music@0.8.9` 已发布 GitHub Release + npm（https://github.com/vicyangworld/dsh-music/releases/tag/v0.8.9 ；npm `latest`）
 
 ## 功能
 | 模块 | 说明 |
@@ -170,6 +170,12 @@ DeepSeek Harness Desktop 的音乐插件：播放本地曲库、同步歌词与�
 | ISRC 读侧 | `likes.resolveInput` / `importItems` 接受可选 `isrc`（规整为大写 12 位）存入条目；条目有码时匹配链第一级就是 `isrc:`（MusicBrainz 的 isrc 索引已存在）。写侧在 spotify-sync：manifest 的新条目带 `isrc`，下次同步自动回填；`~/Music/spotify-liked/` 既有文件不动 |
 | 回归测试 | 新增 `tests/match-test.mjs` 13 项（查询链 / 转义 / 多歌手 / 评分原版 > bootleg live > 标题带 live > 翻唱 / ISRC 优先 / 浅层 none → deep 命中 / pick 写回与 404 / 路由 400·405·Cache-Control / likes isrc / 从 spotify-liked manifest 读 isrc / YT 打分）；`source-scan-test` 重写 7 项（含后台扫描抗抖：MusicBrainz 偶发超时只把那一首排到队尾、连续 3 首不通才停摆并 2 分钟后自动重试）；`client-render-smoke` 262/262（新增候选弹窗：状态注入渲染、标记与元信息、确认 → `pick` → 下载 POST 带 `front:true`、none → 提示）；其余 `download-queue / icon-route / liked-sync / liked-sync-client` 全绿。真实 MusicBrainz 探针见 `docs/verification-v15.md` |
 
+## 0.8.9 修复（迷你条 ··· 菜单被歌词透穿 / 点不到）
+
+- 迷你播放条拖到**屏幕上半部**时，`···` 菜单改为向下展开、正好压在条自己的歌词 / 进度条上：此前当前歌词行会「透」过菜单显示（截图里菜单上那行加粗的字就是迷你条自己的歌词，不是宿主内容），「随机播放」「收起」两项点不到（点击落到条的拖动区，只有落在歌词行下方的「隐藏」偶尔能点）。条在下半部时菜单向上展开、飞出条外，所以一直正常。
+- 原因是层叠上下文：`.dshm-mini-inner`（`position:relative; z-index:1`）形成独立层叠上下文，菜单的 `z-index:1200` 被关在里面只对内部有效；而 `.dshm-mini-seek` / `.dshm-mini-lyrics` 是同一层级、DOM 更靠后的兄弟（同为 `z-index:1` → 后者画在上面）。修法一行：把 `.dshm-mini-inner` 抬到兄弟之上（`z-index:3`），菜单的 1200 就能真正盖住进度条和歌词。
+- 回归测试：`client-render-smoke` 301/301，新增两项——条在上半部（`top < 180`）时菜单带 `dshm-mini-menu-down`、下半部不带；`.dshm-mini-inner` 最终 `z-index` 高于兄弟层且低于菜单。去掉修复规则后第二项必挂。
+
 ## 0.8.8 新增（新歌栏加满 / 华语补位 / 三栏收口 / 一键入库）
 
 - 本版随包一并发布上文**十七期**（「正宗」音源匹配 + 候选拍板）与**十八期**（「我喜欢」一键入库任务 + 入库进度浮层），以及下方的新歌栏 / 华语补位 / 收口区 / 二维码修复。
@@ -224,8 +230,8 @@ DeepSeek Harness Desktop 的音乐插件：播放本地曲库、同步歌词与�
 ## 安装
 插件以 bundle 形式安装在 desktop profile，**只用 `plugin_manager install_bundle`**（不手写 profile 配置）：
 ```
-plugin_manager install_bundle  target=@vicyangorg/dsh-music@0.8.8
-# 或 GitHub Release 附件：target=https://github.com/vicyangworld/dsh-music/releases/download/v0.8.8/vicyangorg-dsh-music-0.8.8.tgz
+plugin_manager install_bundle  target=@vicyangorg/dsh-music@0.8.9
+# 或 GitHub Release 附件：target=https://github.com/vicyangworld/dsh-music/releases/download/v0.8.9/vicyangorg-dsh-music-0.8.9.tgz
 # 或本地源码：target=<项目>/bundle
 ```
 以返回 `application: applied` 为准。安装后刷新现有 GUI 页面，左侧栏出现「音乐」面板。
