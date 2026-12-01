@@ -155,8 +155,14 @@ const fetchMock = async (url, init) => {
               })()
             : url.includes('/library/search')
               ? { local: [], remote: [{ title: '乙', artist: '甲', album: null, verification: { source: 'MusicBrainz', url: 'https://musicbrainz.org/release/x', verifiedAt: Date.now() } }] }
+            : url.includes('/dsh-music/api/download/cancel')
+              ? (() => { /* 把还没下完的标成 cancelled 回传（和主机一致：200 { cancelled, ...status }） */
+                  const st = dlState; let n = 0
+                  const items = st.items.map((it) => { if (it.status === 'pending' || it.status === 'downloading') { n++; return { ...it, status: 'cancelled', note: '已停止', stage: null } } return it })
+                  return { cancelled: n, running: false, total: st.total, done: st.total, items }
+                })()
             : url.includes('/dsh-music/api/download/status')
-              ? { running: false, total: 0, done: 0, items: [] }
+              ? dlState
             : url.includes('/dsh-music/api/download')
               ? { runId: 'r1', total: 1 }
             : url.includes('/liked-sync/qq/sync')
@@ -1261,6 +1267,57 @@ uiStore.set({ view: 'library', settingsSection: null });
 check('liked rows show a source chip per platform', has(srcTree2, (n) => cls(n) === 'dshm-src-chip dshm-src-netease')
   && has(srcTree2, (n) => cls(n) === 'dshm-src-chip dshm-src-qq'));
 check('likes header counts songs not in the library yet', has(srcTree2, (n) => cls(n) === 'dshm-missing-chip' && (n.children || []).includes('likesMissingCount')));
+/* 十九期：行尾「入库」实时状态——同一枚按钮随主机状态变化：当场核实中（转圈）/ 下载中（进度环 + 禁点）/ 排队（位次角标）/
+ * 失败（红描边，点了重试，hit 带 key 交给下载）/ 已入库（✓）；进行中再点不会重复发起核实或下载 */
+{
+  libTabDefault = 'likes';
+  const dlBase = { running: true, total: 1, done: 0, error: null, finishedAt: 0, matching: [], items: [] };
+  const rowTree = (dl, extra = {}) => { libTabDefault = 'likes'; return expand(music({ ...realProps, useUi: (sel) => sel({ ...uiStore.getSnapshot(), view: 'library' }), useLikes: withSources, useDownload: (sel) => sel({ ...dlBase, ...dl }), ...extra })); };
+  const addOf = (tree) => walk(tree).find((n) => cls(n).split(' ').includes('dshm-row-add'));
+  const f0 = fetchBodies.length;
+  const bDl = addOf(rowTree({ items: [{ artist: '甲', title: '乙', status: 'downloading', key: 'k9', progress: 42, stage: 'downloading', note: null }] }));
+  check('row add button becomes a busy progress ring while its file downloads (42%) and ignores clicks',
+    !!bDl && bDl.props.disabled === true && bDl.props['aria-label'] === 'addDownloading' && cls(bDl).includes('dshm-row-add-busy') && has(bDl, (n) => n.type === 'svg')
+    && (bDl.props.onClick({ stopPropagation: noop }), fetchBodies.length === f0));
+  const bSearch = addOf(rowTree({ items: [{ artist: '甲', title: '乙', status: 'downloading', key: 'k9', progress: null, stage: 'searching', note: null }] }));
+  check('…says “searching for a source” before the first byte (spinning ring, no percentage)',
+    !!bSearch && bSearch.props['aria-label'] === 'addSearching' && has(bSearch, (n) => n.type === 'svg' && cls(n).includes('dshm-spin')));
+  const bQ = addOf(rowTree({ items: [
+    { artist: 'x', title: 'y', status: 'downloading', key: 'kx', progress: 10, stage: 'downloading', note: null },
+    { artist: 'a', title: 'b', status: 'pending', key: 'ka', note: null },
+    { artist: '甲', title: '乙', status: 'pending', key: 'k9', note: null }] }));
+  check('…queued row shows its position badge (3rd: the downloading one counts as 1st) and is disabled',
+    !!bQ && bQ.props.disabled === true && bQ.props['aria-label'] === 'addQueued' && has(bQ, (n) => cls(n) === 'dshm-row-add-pos' && (n.children || []).includes('3')));
+  const bCheck = addOf(rowTree({}, { useIngest: (sel) => sel({ running: true, runId: 'r', total: 1, done: 0, found: 0, none: 0, failed: 0, skipped: 0, queued: 0, error: null, items: [{ key: 'k9', artist: '甲', title: '乙', status: 'checking', note: null, candidates: 0, front: true, runId: null }], pending: 0, downloadRunning: false }) }));
+  const bCheck2 = addOf(rowTree({ matching: [{ id: 'm1', key: 'k9', artist: '甲', title: '乙', status: 'checking', note: null, front: true }] }));
+  check('…verifying row (ingest task or client-side match) spins with “verifying” and is disabled',
+    !!bCheck && bCheck.props['aria-label'] === 'addChecking' && bCheck.props.disabled === true
+    && !!bCheck2 && bCheck2.props['aria-label'] === 'addChecking' && has(bCheck2, (n) => n.type === 'svg' && cls(n).includes('dshm-spin')));
+  const bDone = addOf(rowTree({ items: [{ artist: '甲', title: '乙', status: 'ok', key: 'k9', progress: 100, stage: null, note: null, trackId: 'a'.repeat(16) }] }));
+  check('…finished row shows ✓ “added” and is disabled', !!bDone && bDone.props['aria-label'] === 'addDone' && bDone.props.disabled === true && cls(bDone).includes('dshm-row-add-ready'));
+  const bFail = addOf(rowTree({ items: [{ artist: '甲', title: '乙', status: 'fail', key: 'k9', note: '下载失败: HTTP 403', stage: null }] }));
+  const f1 = fetchBodies.length;
+  if (bFail) bFail.props.onClick({ stopPropagation: noop });
+  await tick();
+  check('…failed row turns red, explains the reason in its label, and clicking retries: match → download with the row key attached',
+    !!bFail && !bFail.props.disabled && bFail.props['aria-label'] === 'addFailed' && cls(bFail).includes('dshm-row-add-fail')
+    && fetchBodies.slice(f1).some((x) => x.url.includes('/library/match'))
+    && fetchBodies.slice(f1).some((x) => x.url.includes('/dsh-music/api/download') && x.body.includes('"key":"k9"')),
+    JSON.stringify(fetchBodies.slice(f1).map((x) => x.url)));
+  const bMis = addOf(rowTree({ items: [{ artist: '甲', title: '乙', status: 'mismatch', key: 'k9', note: 'dur=200s target=150s', stage: null }] }));
+  check('…duration-mismatch row is amber and says so', !!bMis && bMis.props['aria-label'] === 'addMismatch' && cls(bMis).includes('dshm-row-add-warn'));
+  const bCancel = addOf(rowTree({ items: [{ artist: '甲', title: '乙', status: 'cancelled', key: 'k9', note: '已停止', stage: null }] }));
+  check('…a cancelled (user-stopped) row is back to its plain state — not busy, clickable again (the mistake is reversible)',
+    !!bCancel && !bCancel.props.disabled && bCancel.props['aria-label'] !== 'addQueued' && bCancel.props['aria-label'] !== 'addDownloading' && bCancel.props['aria-label'] !== 'addFailed' && !cls(bCancel).includes('dshm-row-add-busy'),
+    bCancel && bCancel.props['aria-label']);
+  const ingQueued = { running: true, runId: 'ing-1', total: 2, done: 2, found: 2, none: 0, failed: 0, skipped: 0, queued: 2, error: null, pending: 0, downloadRunning: true, items: [{ key: 'k9', artist: '甲', title: '乙', status: 'queued', note: null, candidates: 0, front: true, runId: 'dl-1' }] };
+  const qLive = addOf(rowTree({ runId: 'dl-1', running: true, total: 1, done: 0, items: [] }, { useIngest: (sel) => sel(ingQueued) }));
+  const qStale = addOf(rowTree({ runId: 'dl-2', running: false, total: 1, done: 1, items: [] }, { useIngest: (sel) => sel(ingQueued) }));
+  check('…「queued by the ingest task」 only counts while that download batch is still running (stale task rows fall back to the plain state)',
+    !!qLive && qLive.props['aria-label'] === 'addQueued' && !!qStale && qStale.props['aria-label'] !== 'addQueued' && !qStale.props.disabled,
+    JSON.stringify([qLive && qLive.props['aria-label'], qStale && qStale.props['aria-label']]));
+  libTabDefault = 'library';
+}
 const addBtn = walk(srcTree2).find((n) => n.props && n.props['aria-label'] === 'addMissing');
 check('rows imported but not in the library get an add-to-library button', !!addBtn);
 if (addBtn) {
@@ -1354,7 +1411,8 @@ if (addBtn) {
   const batchBtn = walk(clickTree).find((n) => cls(n) === 'dshm-chipbtn' && (n.children || []).includes('addMissingBatch'));
   check('likes header offers the one-click add-all button (all missing songs, no 20 cap in label or call site)',
     !!batchBtn && src.includes("addMissingBatch: '一键入库 {n} 首'") && src.includes("addMissingBatch: 'Add all {n}'")
-    && (src.match(/fmt\(t\('addMissingBatch'\), \{ n: likedMissing \}\)/g) || []).length === 3 && !/Math\.min\(20, likedMissing\)/.test(src));
+    && (src.match(/fmt\(t\('addMissingBatch'\), \{ n: likedMissing \}\)/g) || []).length === 1 /* 三处入口共用 ingestCta */
+    && (src.match(/ingestCta\(\{ size: \d+(, primary: true)? \}\)/g) || []).length === 3 && !/Math\.min\(20, likedMissing\)/.test(src));
   if (batchBtn) {
     const c = fetchCalls.length; const cb = fetchBodies.length;
     ingestMock = { ...ingestMock, total: 1 };
@@ -1372,9 +1430,18 @@ if (addBtn) {
     const chipTree = expand(music({ ...realProps, useUi: (sel) => sel({ ...uiStore.getSnapshot(), view: 'library' }), useLikes: withSources, useIngest: (sel) => sel(services['music'].ingest.source.getSnapshot()) }));
     const chip = walk(chipTree).find((n) => cls(n) === 'dshm-missing-chip dshm-scan-chip' && has(n, (x) => (x.children || []).includes('ingestProgress')));
     const busyBtn = walk(chipTree).find((n) => cls(n) === 'dshm-chipbtn' && (n.children || []).includes('addMissingBatch'));
-    check('while the job runs: progress chip (核实音源 done/total · 找到 · 未找到) + the button is disabled with a spinner',
-      !!chip && !!busyBtn && busyBtn.props.disabled === true && has(busyBtn, (x) => cls(x) === 'dshm-spin'),
-      JSON.stringify({ chip: !!chip, disabled: busyBtn && busyBtn.props.disabled }));
+    const stopBtn = walk(chipTree).find((n) => n.type === 'button' && n.props && n.props['aria-label'] === 'ingestStopAll');
+    check('while the job runs: progress chip (核实音源 done/total · 找到 · 未找到) + the header button itself becomes 「停止入库」 (red, no disabled spinner button left)',
+      !!chip && !!stopBtn && !busyBtn && cls(stopBtn).includes('dshm-chipbtn-stop') && (stopBtn.children || []).includes('ingestStopAll') && has(stopBtn, (x) => x.type === 'svg') && String(stopBtn.props.title || '').includes('ingestStopHint'),
+      JSON.stringify({ chip: !!chip, stop: !!stopBtn, oldButton: !!busyBtn }));
+    /* 十九期·停止：误操作有回头路——页头的「停止入库」直接调 ingest.cancel() */
+    const cc = fetchCalls.length; /* cancel 是无 body 的 POST → 看 fetchCalls */
+    if (stopBtn) stopBtn.props.onClick();
+    await tick(); await tick();
+    check('clicking 「停止入库」 in the header calls the ingest cancel route and the button reverts to 「一键入库」 once the job is gone',
+      fetchCalls.slice(cc).some((u) => u.includes('/dsh-music/api/liked/ingest/cancel'))
+      && !walk(expand(music({ ...realProps, useUi: (sel) => sel({ ...uiStore.getSnapshot(), view: 'library' }), useLikes: withSources, useIngest: (sel) => sel(services['music'].ingest.source.getSnapshot()) }))).some((n) => n.type === 'button' && n.props && n.props['aria-label'] === 'ingestStopAll'),
+      JSON.stringify(fetchCalls.slice(cc)));
     ingestMock = { ...ingestMock, running: false, finishedAt: 2, done: 1, found: 1, queued: 1, pending: 0 };
     await services['music'].ingest.refresh();
   }
@@ -1460,6 +1527,17 @@ if (addBtn) {
     !!head && !!chip && has(chip, (x) => (x.children || []).includes('likesMissingCount')) && !!add && cls(add) !== 'dshm-chipbtn dshm-favs-all'
     && !!walk(head).find((n) => cls(n) === 'dshm-chipbtn dshm-favs-all'),
     JSON.stringify(head ? head.children.map((c) => (typeof c === 'string' ? c : cls(c) + ':' + JSON.stringify(c.children).slice(0, 40))) : null));
+  /* 用户：「我喜欢」「N 首」也等同于点击「查看全部 ›」 */
+  const shelfHead = walk(shelfTree).find((n) => cls(n) === 'dshm-favs-head' && has(n, (x) => (x.children || []).includes('favsTitle'))); /* 非空曲库的卡片架那枚（空态那枚用 libTabLikes，也同样可点） */
+  const jumps = shelfHead ? walk(shelfHead).filter((n) => n.type === 'button' && cls(n).split(' ').includes('dshm-favs-jump')) : [];
+  const allBtn = shelfHead && walk(shelfHead).find((n) => cls(n) === 'dshm-chipbtn dshm-favs-all');
+  check('the shelf head 「我喜欢」 title and 「N 首」 count are themselves buttons (title keeps its 600-weight style, count keeps dshm-count)',
+    jumps.length === 2 && cls(jumps[0]) === 'dshm-favs-title dshm-favs-jump' && (jumps[0].children || []).includes('favsTitle')
+    && cls(jumps[1]) === 'dshm-count dshm-favs-jump' && /\d+ tracksUnit/.test((jumps[1].children || []).join(' ')),
+    JSON.stringify(jumps.map((j) => [cls(j), j.children])));
+  check('…both jump buttons share the exact handler of 查看全部 › and carry its tooltip',
+    !!allBtn && jumps.length === 2 && jumps.every((j) => j.props.title === 'favsViewAll' && typeof j.props.onClick === 'function' && String(j.props.onClick) === String(allBtn.props.onClick)),
+    JSON.stringify({ all: allBtn && String(allBtn.props.onClick), jumps: jumps.map((j) => String(j.props.onClick)) }));
   check('muted shelf cards are clickable and say so (tooltip = 入库 hint, not “unplayable”; cursor pointer)',
     src.includes(".dshm-favcard-off{opacity:.55;cursor:pointer;}") && src.includes("title: tr.muted ? t('favsCardMuted')")
     && src.includes("favsCardMuted: '还没入库 · 点击会先联网核实音源再下载，完成后播放'"));
@@ -1492,9 +1570,10 @@ uiStore.set({ view: 'library', settingsSection: null });
   const played = [];
   const says = (node, text) => !!node && has(node, (x) => (x.children || []).includes(text));
   const fp = (dlState) => ({ t: (k) => k, ...floatSvc, library: { source: { getSnapshot: () => ({ status: 'ready', tracks: [{ id: 'a'.repeat(16), title: '乙' }], error: null }) } }, player: { playTracks: (...a) => played.push(a) }, useUi: (sel) => sel(uiStore.getSnapshot()), useDownload: (sel) => sel(dlState) });
+  let dlState = { running: false, total: 0, done: 0, items: [] }; /* /download/status 的可变回包（取消后要能变） */
   const runningState = { running: true, total: 3, done: 1, error: null, items: [
     { artist: '甲', title: '乙', status: 'ok', note: null, trackId: 'a'.repeat(16) },
-    { artist: '丙', title: '丁', status: 'downloading', note: null, trackId: null },
+    { artist: '丙', title: '丁', status: 'downloading', note: null, trackId: null, progress: 42, stage: 'downloading' },
     { artist: '戊', title: '己', status: 'pending', note: null, trackId: null }] };
   uiStore.set({ downloadFloat: null, view: 'reco' });
   const firstPass = expand(floatComp(fp(runningState)));            // 首帧 panel 为空 → null，副作用把面板设为 open
@@ -1504,9 +1583,38 @@ uiStore.set({ view: 'library', settingsSection: null });
   check('download float opens itself when a batch is running and shows progress + per-song status',
     (!firstPass || firstPass.length === 0) && opened === 'open' && has(runTree, (n) => cls(n) === 'dshm-dl-float' && n.props.role === 'region')
     && has(runTree, (n) => cls(n) === 'dshm-count' && (n.children || []).includes('1 / 3'))
-    && runRows.length === 3 && says(runRows[1], 'downloading') && says(runRows[2], 'downloadQueued')
+    && runRows.length === 3 && says(runRows[1], 'addDownloading') && says(runRows[2], 'downloadQueuedPos')
     && !has(runTree, (n) => cls(n) === 'dshm-dl-foot'),
     JSON.stringify({ opened, rows: runRows.length }));
+  /* 十九期：单文件进度——搜索音源中 / 下载中 xx% / 封装中 / 时长不符，各用独立文案（t 返回键名） */
+  const stageTree = (row) => { const st = { ...runningState, items: [{ ...row }] }; return walk(expand(floatComp(fp(st)))).filter((n) => cls(n).split(' ').includes('dshm-dl-row')); }
+  check('download float shows per-file stage text: searching / downloading pct / muxing / mismatch',
+    says(stageTree({ artist: 'a', title: 'b', status: 'downloading', stage: 'searching' })[0], 'addSearching')
+    && says(stageTree({ artist: 'a', title: 'b', status: 'downloading', stage: 'muxing', progress: 100 })[0], 'addMuxing')
+    && says(stageTree({ artist: 'a', title: 'b', status: 'downloading', stage: 'downloading', progress: 77 })[0], 'addDownloading')
+    && says(stageTree({ artist: 'a', title: 'b', status: 'mismatch', note: 'dur=200s target=150s' })[0], 'downloadMismatch'));
+  /* 十九期·停止：下载队列还有没下完的 → 头部「停止下载」→ POST /download/cancel {all:true}；cancelled 行显示「已停止」，汇总带「已停止 N 首」 */
+  dlState = runningState;
+  const stopDl = walk(runTree).find((n) => n.type === 'button' && (n.children || []).includes('downloadStop'));
+  const cDl = fetchBodies.length;
+  if (stopDl) stopDl.props.onClick();
+  await tick(); await tick();
+  check('download float offers 「停止下载」 while anything is still pending/downloading → POST /dsh-music/api/download/cancel {all:true}',
+    !!stopDl && cls(stopDl).includes('dshm-chipbtn-stop') && fetchBodies.slice(cDl).some((x) => x.url.includes('/dsh-music/api/download/cancel') && x.body === JSON.stringify({ all: true })),
+    JSON.stringify(fetchBodies.slice(cDl).map((x) => [x.url, x.body])));
+  const stoppedState = { running: false, total: 3, done: 3, items: [
+    { artist: 'a', title: 'b', status: 'ok', note: null, trackId: 'a'.repeat(16) },
+    { artist: 'c', title: 'd', status: 'cancelled', note: '已停止', stage: null },
+    { artist: 'e', title: 'f', status: 'cancelled', note: '已停止', stage: null }] };
+  const stopTree = expand(floatComp(fp(stoppedState)));
+  const cancelledRows = walk(stopTree).filter((n) => cls(n).split(' ').includes('dshm-dl-row') && has(n, (x) => (x.children || []).includes('downloadCancelled')));
+  const sumText = JSON.stringify(walk(stopTree).filter((n) => cls(n).includes('dshm-dl-sum')).map((n) => n.children));
+  check('cancelled rows read 「已停止」 (not failed), the summary counts them, and no stop button remains once nothing is pending',
+    cancelledRows.length === 2 && sumText.includes('downloadCancelledCount') && !walk(stopTree).some((n) => n.type === 'button' && (n.children || []).includes('downloadStop')),
+    JSON.stringify({ rows: cancelledRows.length, sumText }));
+  const stillDl = expand(floatComp(fp({ ...runningState, total: 1, done: 0, items: [{ artist: 'x', title: 'y', status: 'downloading', key: 'kx', progress: 50, stage: 'downloading', note: null }] })));
+  check('…but the stop button stays while the current song is still downloading even with an empty pending list',
+    !!walk(stillDl).find((n) => n.type === 'button' && (n.children || []).includes('downloadStop')));
   check('completed row in a running download queue is already directly clickable to play',
     runRows[0] && runRows[0].type === 'button' && runRows[0].props['aria-label'] === 'downloadPlayOne'
     && runRows[1] && runRows[1].type === 'div' && runRows[2] && runRows[2].type === 'div');
@@ -1575,7 +1683,7 @@ uiStore.set({ view: 'library', settingsSection: null });
   const tree = expand(floatComp(fp(idle, ingRunning)));
   const region = walk(tree).find((n) => cls(n) === 'dshm-dl-ingest');
   const sum = walk(tree).find((n) => cls(n).split(' ').includes('dshm-dl-ingest-sum'));
-  const stop = walk(tree).find((n) => n.type === 'button' && (n.children || []).includes('ingestStop'));
+  const stop = walk(tree).find((n) => n.type === 'button' && (n.children || []).includes('ingestStopAll'));
   const ingRows = region ? walk(region).filter((n) => cls(n).split(' ').includes('dshm-dl-row')) : [];
   check('ingest job opens the float by itself and renders the 「一键入库」 region as a live status (role=status) with progress summary',
     opened === 'open' && !!region && region.props.role === 'status' && !!sum && has(sum, (x) => (x.children || []).includes('ingestProgress')),
@@ -1587,7 +1695,8 @@ uiStore.set({ view: 'library', settingsSection: null });
     (() => { const bar = walk(tree).find((n) => cls(n) === 'dshm-dl-bar' && n.children && n.children[0] && n.children[0].props); return !!bar && bar.children[0].props.style.width === '40%'; })()
     && has(tree, (n) => cls(n) === 'dshm-count' && (n.children || []).includes('ingestPill')),
     JSON.stringify(walk(tree).filter((n) => cls(n) === 'dshm-count').map((n) => n.children)));
-  check('a 「停止」 button is offered while songs are still pending', !!stop);
+  const stop0 = walk(expand(floatComp(fp(idle, { ...ingRunning, pending: 0 })))).find((n) => n.type === 'button' && (n.children || []).includes('ingestStopAll'));
+  check('a 「停止入库」 button is offered while the job runs — even with nothing left to verify (its downloads can still be cancelled)', !!stop && !!stop0 && cls(stop).includes('dshm-chipbtn-stop'));
   if (stop) stop.props.onClick();
   check('「停止」 calls ingest.cancel() on the host', cancelled.length === 1);
   uiStore.set({ downloadFloat: 'collapsed' });
@@ -1599,7 +1708,7 @@ uiStore.set({ view: 'library', settingsSection: null });
   const doneSum = walk(doneTree).find((n) => cls(n).split(' ').includes('dshm-dl-ingest-sum'));
   check('finished job keeps the result summary (found / none / failed) and no stop button until the user closes the float',
     !!doneSum && walk(doneSum).some((x) => (x.children || []).some((c) => typeof c === 'string' && c.includes('ingestFinished') && c.includes('ingestFailedSuffix')))
-    && !walk(doneTree).some((n) => n.type === 'button' && (n.children || []).includes('ingestStop')),
+    && !walk(doneTree).some((n) => n.type === 'button' && (n.children || []).includes('ingestStopAll')),
     JSON.stringify(doneSum && doneSum.children));
   const cancelBtn = walk(doneTree).find((n) => n.type === 'button' && n.props['aria-label'] === 'downloadClose');
   if (cancelBtn) cancelBtn.props.onClick();

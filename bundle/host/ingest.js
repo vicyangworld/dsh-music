@@ -6,8 +6,10 @@
  *  - 其余走 match.js 浅层查询链（deep=false，与后台扫描同一套规则；候选由 match.js 写回，用户可在列表里拍板）；
  *  - 核实过的每凑满 20 首交给 download.enqueue（≤20 一批；front 的单独一批置顶），下载仍由既有串行管线完成；
  *  - 任务在主机端跑，面板切走也不中断；再点一次 = 把新 key 追加到同一任务（front → 插到队首）。
+ *  - 停止（十九期）：cancel() 不只是不核实了——还没交给下载的核实结果作废、已交给下载但还没下载完的按 key 一并取消
+ *    （download.cancelKeys，只动本任务的 key，用户手动点的不受影响），正在下载的那首会被中断；已下载完的保留。
  * 进度：status() → { running, runId, total, done, found, none, failed, skipped, queued, pending, items, error, startedAt, finishedAt, cancelled }
- *   items（最近 MAX_ITEMS 条）：{ key, artist, title, status: checking|queued|none|skip|error, note, candidates, front, runId }
+ *   items（最近 MAX_ITEMS 条）：{ key, artist, title, status: checking|verifying|queued|cancelled|none|skip|error, note, candidates, front, runId }
  * 红线：不并发、先核实再下载、只写 ~/Music/dsh-music/（由 download 管线保证）、绝不读 spotify-sync 凭据。 */
 import { SCAN_VERSION } from './match.js'
 
@@ -59,15 +61,36 @@ export function createIngest({ likes, matcher, download, logger, now = () => Dat
     return add.length
   }
 
-  /** 停止：清掉还没开始的；正在核实的那首做完就收尾（已交给下载管线的照常下载）。 */
+  /** 作废已核实、还没交给下载的（用户停止时用）。 */
+  function dropBuffer() {
+    for (const p of buffer) { p.entry.status = 'skip'; p.entry.note = 'stopped' }
+    buffer = []
+  }
+
+  /** 停止：清掉还没开始的；正在核实的那首做完就收尾；核实过但还没交给下载的作废；已交给下载但还没下载完的按 key 取消
+   *  （正在下载的那首中断）。返回 { dropped, downloads } = 清掉的待核实数 / 取消的待下载数。 */
   function cancel() {
     /* 任务已经结束（或根本没在跑）时不改状态：否则前端会把一次正常完成误标成「已停止」 */
-    if (!state.running && !queue.length) return 0
+    if (!state.running && !queue.length) return { dropped: 0, downloads: 0 }
     state.cancelled = true
     for (const job of queue) queuedKeys.delete(job.key)
     const dropped = queue.length
     queue.length = 0
-    return dropped
+    // 核实过、还没凑满一批交给下载的：用户要停，就不再交付（正在核实的那首做完后进 buffer，由收尾处一并作废）
+    dropBuffer()
+    // 已交给下载、还没下载完的：按 key 取消（只动本任务交给下载的，用户手动点的不受影响）
+    const keys = items.filter((e) => e.status === 'queued' && e.key).map((e) => e.key)
+    let downloads = 0
+    if (keys.length && download && typeof download.cancelKeys === 'function') {
+      let res = { count: 0, keys: [] }
+      try { res = download.cancelKeys(keys) } catch (err) { warn(`dsh-music: 入库任务停止时取消下载失败: ${err.message}`) }
+      downloads = res.count || 0
+      const gone = new Set(Array.isArray(res.keys) ? res.keys : [])
+      for (const e of items) {
+        if (e.status === 'queued' && gone.has(e.key)) { e.status = 'cancelled'; e.note = 'stopped'; state.queued = Math.max(0, state.queued - 1) }
+      }
+    }
+    return { dropped, downloads }
   }
 
   /** 把核实过的 hit 成批交给下载管线：front 的单独一批置顶，其余按 ≤chunk 一批排到队尾（运行中并入当前批次）。 */
@@ -79,7 +102,8 @@ export function createIngest({ likes, matcher, download, logger, now = () => Dat
       for (let i = 0; i < list.length; i += chunk) {
         const part = list.slice(i, i + chunk)
         try {
-          const { snapshot } = download.enqueue(part.map((p) => p.hit), { front: isFront })
+          /* 十九期：hit 带上喜欢条目 key，下载状态里就能按行回显（排队 / 下载百分比 / 失败原因） */
+          const { snapshot } = download.enqueue(part.map((p) => (p.entry.key ? { ...p.hit, key: p.entry.key } : p.hit)), { front: isFront })
           for (const p of part) {
             p.entry.status = 'queued'
             p.entry.runId = snapshot.runId
@@ -130,7 +154,9 @@ export function createIngest({ likes, matcher, download, logger, now = () => Dat
       push(hit, front, entry)
       return false
     }
-    if (prev && prev.status === 'none' && now() - (Number(prev.checkedAt) || 0) < NONE_TTL_MS) {
+    /* 负缓存也要看版本：旧版本匹配器的 none（旧评分把原版判成未找到的情况并不少见）不能当成"近期查过"直接跳过，
+     * 否则升级匹配规则后这些歌永远没机会被重新核实——与上面 found 的 prev.v === SCAN_VERSION 同口径。 */
+    if (prev && prev.status === 'none' && prev.v === SCAN_VERSION && now() - (Number(prev.checkedAt) || 0) < NONE_TTL_MS) {
       entry.status = 'none'
       entry.candidates = Array.isArray(prev.candidates) ? prev.candidates.length : 0
       entry.note = 'recent'
@@ -139,7 +165,8 @@ export function createIngest({ likes, matcher, download, logger, now = () => Dat
     }
     let res = null
     try {
-      res = await matcher.match(item, { deep: false, key })
+      // deep=false 走浅链；deepOnMiss：浅链一个候选都没有时再走 deep 级（MB 署名和平台不同的歌，如平台合署「A / B」而 MB 只署 B）
+      res = await matcher.match(item, { deep: false, deepOnMiss: true, key })
     } catch (err) {
       entry.status = 'error'
       entry.note = String((err && err.message) || err).slice(0, 160)
@@ -193,7 +220,9 @@ export function createIngest({ likes, matcher, download, logger, now = () => Dat
         warn(`dsh-music: 入库任务出错: ${err.message}`)
         state.error = err.message
       } finally {
-        try { await flush() } catch (err) { warn(`dsh-music: 入库任务收尾失败: ${err.message}`) }
+        // 用户已停止：不再把剩下的核实结果交给下载（正在核实的那首做完后进 buffer，这里作废）
+        if (state.cancelled) dropBuffer()
+        try { if (!state.cancelled) await flush() } catch (err) { warn(`dsh-music: 入库任务收尾失败: ${err.message}`) }
         state.running = false
         state.finishedAt = now()
         pumping = null
@@ -282,8 +311,8 @@ export function registerIngestRoutes(webServer, { ingest, logger }) {
     path: '/dsh-music/api/liked/ingest/cancel',
     handler: (req, res) => {
       if (req.method !== 'POST') return sendJson(res, 405, { error: '方法不允许' })
-      ingest.cancel()
-      return sendJson(res, 200, ingest.status())
+      const r = ingest.cancel()
+      return sendJson(res, 200, { ...ingest.status(), dropped: r.dropped || 0, downloads: r.downloads || 0 })
     },
   }))
   return disposers

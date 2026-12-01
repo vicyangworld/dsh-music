@@ -135,7 +135,96 @@ try {
   for (let i = 0; i < 40 && download.isRunning(); i++) await tick(10)
   assert.equal(download.isRunning(), false)
 
-  console.log('全部通过（下载队列：front 置顶 / 队尾 / 收尾期新批次 / 路由 202 / 单曲落盘即入库）')
+  // ---- 十九期：条目带 key → 状态接口原样带回；processItem hooks 的 stage / progress 实时写回条目（行尾图标据此变化） ----
+  gates.clear(); order.length = 0
+  download.core.processItem = async (item, _outDir, _workdir, hooks = {}) => {
+    order.push(item.title)
+    hooks.onStage?.('downloading')
+    hooks.onProgress?.(42)
+    const g = gates.get(item.title)
+    if (g && !g.open) await g.promise
+    hooks.onProgress?.(100)
+    hooks.onStage?.('muxing')
+    return { status: 'ok', note: null, file: null }
+  }
+  gate('P')
+  download.enqueue([{ ...item('P'), key: 'k::p' }, { ...item('Q'), key: 'k::q' }, item('R')])
+  for (let i = 0; i < 40 && !order.includes('P'); i++) await tick(10)
+  const live = download.status()
+  assert.equal(live.items[0].key, 'k::p', 'key 原样带回')
+  assert.equal(live.items[0].status, 'downloading')
+  assert.equal(live.items[0].stage, 'downloading', '阶段写回')
+  assert.equal(live.items[0].progress, 42, '百分比写回')
+  assert.equal(live.items[1].key, 'k::q', '第二个 key 原样带回')
+  assert.equal(live.items[1].status, 'pending')
+  assert.equal(live.items[2].key, null, '没带 key 的条目为 null')
+  gates.get('P').open = true; gates.get('P').resolve()
+  for (let i = 0; i < 40 && download.isRunning(); i++) await tick(10)
+  const fin = download.status()
+  assert.equal(fin.items[0].stage, null, '完成后 stage 清空')
+  assert.equal(fin.items[0].progress, 100, '完成后百分比停在 100')
+
+  // ---- 十九期·停止：cancelKeys(keys) 只取消这些 key 的待下载条目 + 中断正在下载的那首（hooks.aborted → 不重试不封装）；别的条目照常 ----
+  gates.clear(); order.length = 0
+  let killed = 0
+  download.core.killAll = () => { killed++ }
+  download.core.processItem = async (item, _outDir, _workdir, hooks = {}) => {
+    order.push(item.title)
+    hooks.onStage?.('downloading')
+    const g = gates.get(item.title)
+    if (g && !g.open) await g.promise
+    if (hooks.aborted?.()) return { status: 'cancelled', note: '已停止' } // 被用户停止：不封装、不算失败
+    return { status: 'ok', note: null, file: null }
+  }
+  gate('P'); gate('U')
+  download.enqueue([{ ...item('P'), key: 'k::p' }, { ...item('Q'), key: 'k::q' }, item('R'), { ...item('S'), key: 'k::s' }])
+  for (let i = 0; i < 40 && !order.includes('P'); i++) await tick(10)
+  assert.equal(download.cancelKeys(['k::zzz']).count, 0, '没有匹配的 key → 0，不 kill')
+  assert.equal(download.cancelKeys([]).count, 0, '空 keys → 0')
+  assert.equal(killed, 0)
+  const c1 = download.cancelKeys(['k::p', 'k::q', 'k::zzz'])
+  assert.deepEqual(c1, { count: 2, keys: ['k::p', 'k::q'] }, 'P（正在下载）+ Q（排队）被取消；R 没key、S 不在列表')
+  assert.equal(killed, 1, '正在下载的那首被 kill 一次')
+  assert.equal(titles(download.status()), 'P:downloading Q:cancelled R:pending S:pending', 'P 要等 processItem 返回才收尾；Q 立刻 cancelled')
+  assert.equal(download.status().done, 1, '被取消的排队条目计入 done（done/total 能走到头）')
+  gates.get('P').open = true; gates.get('P').resolve()
+  for (let i = 0; i < 60 && download.isRunning(); i++) await tick(10)
+  assert.deepEqual(order, ['P', 'R', 'S'], '取消后接着下别的歌（R 无 key、S 不在列表）')
+  assert.equal(titles(download.status()), 'P:cancelled Q:cancelled R:ok S:ok', 'P 按 cancelled 收尾而不是 fail')
+  assert.equal(download.status().done, 4)
+  assert.equal(download.isRunning(), false)
+  // all：取消全部还没下载完的
+  order.length = 0; killed = 0
+  gate('U')
+  download.enqueue([{ ...item('U'), key: 'k::u' }, item('V')])
+  for (let i = 0; i < 40 && !order.includes('U'); i++) await tick(10)
+  const c2 = download.cancelKeys(null, { all: true })
+  assert.deepEqual(c2, { count: 2, keys: ['k::u', null] }, 'all：U + V 都取消（V 没 key → null）')
+  assert.equal(killed, 1)
+  gates.get('U').open = true; gates.get('U').resolve()
+  for (let i = 0; i < 60 && download.isRunning(); i++) await tick(10)
+  assert.equal(titles(download.status()), 'U:cancelled V:cancelled')
+  assert.equal(download.isRunning(), false)
+  assert.equal(download.cancelKeys(null, { all: true }).count, 0, '没有在跑的批次 → 0')
+  // 路由：POST /cancel {keys|all} → 200 {cancelled}；都没给 → 400；GET → 405
+  const cancelRoute = routes.find((r) => r.path === '/dsh-music/api/download/cancel')
+  const callCancel = async (method, body) => {
+    const res = { code: 0, body: '', writeHead(c, h) { this.code = c; this.head = h }, end(b) { this.body = b } }
+    const req = Object.assign(Readable.from([Buffer.from(JSON.stringify(body))]), { method, url: cancelRoute.path })
+    await cancelRoute.handler(req, res)
+    return { code: res.code, json: JSON.parse(res.body) }
+  }
+  assert.equal((await callCancel('POST', {})).code, 400, '缺 keys 与 all → 400')
+  assert.equal((await callCancel('GET', {})).code, 405)
+  gate('T')
+  download.enqueue([{ ...item('T'), key: 'k::t' }, { ...item('W'), key: 'k::w' }])
+  for (let i = 0; i < 40 && !order.includes('T'); i++) await tick(10)
+  const rc = await callCancel('POST', { keys: ['k::w'] })
+  assert.equal(rc.code, 200); assert.equal(rc.json.cancelled, 1); assert.equal(rc.json.items[1].status, 'cancelled')
+  gates.get('T').open = true; gates.get('T').resolve()
+  for (let i = 0; i < 60 && download.isRunning(); i++) await tick(10)
+
+  console.log('全部通过（下载队列：front 置顶 / 队尾 / 收尾期新批次 / 路由 202 / 单曲落盘即入库 / key+阶段+百分比回传 / 停止 cancelKeys+路由）')
 } finally {
   download.dispose()
   await tick(30)

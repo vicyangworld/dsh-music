@@ -170,6 +170,17 @@ DeepSeek Harness Desktop 的音乐插件：播放本地曲库、同步歌词与�
 | ISRC 读侧 | `likes.resolveInput` / `importItems` 接受可选 `isrc`（规整为大写 12 位）存入条目；条目有码时匹配链第一级就是 `isrc:`（MusicBrainz 的 isrc 索引已存在）。写侧在 spotify-sync：manifest 的新条目带 `isrc`，下次同步自动回填；`~/Music/spotify-liked/` 既有文件不动 |
 | 回归测试 | 新增 `tests/match-test.mjs` 13 项（查询链 / 转义 / 多歌手 / 评分原版 > bootleg live > 标题带 live > 翻唱 / ISRC 优先 / 浅层 none → deep 命中 / pick 写回与 404 / 路由 400·405·Cache-Control / likes isrc / 从 spotify-liked manifest 读 isrc / YT 打分）；`source-scan-test` 重写 7 项（含后台扫描抗抖：MusicBrainz 偶发超时只把那一首排到队尾、连续 3 首不通才停摆并 2 分钟后自动重试）；`client-render-smoke` 262/262（新增候选弹窗：状态注入渲染、标记与元信息、确认 → `pick` → 下载 POST 带 `front:true`、none → 提示）；其余 `download-queue / icon-route / liked-sync / liked-sync-client` 全绿。真实 MusicBrainz 探针见 `docs/verification-v15.md` |
 
+## 十九期新增（行级动态状态 · 单文件下载进度 · 推荐线评分统一 · 可停止）
+
+| 模块 | 说明 |
+|---|---|
+| 为什么之前点了「入库」只在浮层里有反馈 | 行尾「入库」按钮只认后台扫描的三态（未扫 / 找到 / 没找到），点了之后这一行本身不变——核实、排队、下载、失败都只在右下角浮层里；而且后台音源扫描（`source-scan.js`）和「入库」已经统一走 `match.js` 的评分，**推荐线的核实**（`reco/verify.js`）却还是旧逻辑：任一歌手名互相包含 + 时长最接近，首条常是现场版或同名翻唱 |
+| 行级动态状态（客户端 `buildAddStates`） | 「我喜欢」每行按 key 把三处状态连起来：当场核实行（客户端 matching）→ 一键入库任务（`ingest.items`）→ 下载队列（`download.items`，条目现在带 `key`）。同一枚按钮随阶段变化：**核实中**（转圈）→ **排队中 · 第 n 位**（角标，正在下载的那首算第 1 位）→ **搜索音源中 / 下载中 42% / 封装中**（进度环）→ **已入库**（✓，随后整行变成曲库行）；**失败**红描边、**时长不符**黄描边，悬停看原因、点了重试；自动没对上但有候选 → 虚线 + 角点「有 N 个候选，点击选择」。进行中禁点，连点不会重复核实或重复入队 |
+| 单文件下载进度（主机） | `binaries.js` 的 `spawnOnce` 新增 `onLine` 按行回调 stdout/stderr；`media-core.processItem` 接 `hooks { onStage, onProgress }`：`searching` → `downloading`（yt-dlp 加 `--progress --newline`，解析 `[download] 42.3% of …`）→ `muxing`（ffmpeg 封装）；`download.js` 把 `stage` / `progress` 写回条目，`GET /dsh-music/api/download/status` 原样带回；`ingest.js` 交给下载队列的 hit 也附上 `key`。右下角浮层的下载行同样显示位次 / 搜索中 / 百分比 / 封装中 / 时长不符 |
+| 推荐线评分统一（`reco/verify.js`） | `verify()` 改用 `match.js` 的 `toCandidate + rankCandidates`（歌名一致 + 歌手覆盖 + 偏原版录音室发行 + 时长佐证 + 翻唱 / 现场 / 伴奏扣分），查询词按 Lucene 短语转义（歌名带引号、括号不再 400）、limit 8 → 25；`matched.album` 取官方录音室发行。返回形状 `{artist, title, matched, releaseGroupIds, verification}`、缓存 / 负缓存逻辑都不变——只是「选哪条录音」和入库同一把尺子 |
+| 可停止（误操作的回头路） | 「一键入库」一跑起来，页头那枚按钮自己变成红色「■ 停止入库」（曲库页头 / 我喜欢页头 / 空态主按钮三处都是），右下角浮层里核实阶段和下载阶段都能停；下载队列另给「■ 停止下载」。停止的语义：不再核实 + 作废核实过但没交付的 + **按 key 取消这一任务已交给下载但还没下完的歌**（`download.cancelKeys(keys)`；用户手动点的、已下载完的都不动），正在下载的那首 `killAll` 掉 yt-dlp 且**不重试、不封装**（`media-core.processItem` 的 `hooks.aborted()` 检查点：搜到源后 / 每次尝试前 / catch 内 / 产物确认后），条目按 `cancelled`「已停止」收尾而不是 fail；新路由 `POST /dsh-music/api/download/cancel {keys \| all}`。被停掉的行回到普通态可以再点 |
+| 卡片架头部「我喜欢」「N 首」可点 | 非空曲库顶部的「我喜欢」标题和「N 首」计数本身就是按钮（`dshm-favs-jump`，保留原字体样式，hover 变品牌色），onClick 与「查看全部 ›」完全相同 → `setLibTab('likes')`；空态那枚头也同样可点 |
+| 回归测试 | 新增 `tests/verify-rank-test.mjs`（stub 全局 fetch：1973 原版胜过排在最前的现场版与翻唱 / 短语转义 + limit 25 / 缓存复用 / 翻唱不算核实通过 / 负缓存 / 时长佐证 / 网络失败不落负缓存）；`download-queue-test` 补 key + stage + progress 回传 + 停止（按 key / all、kill 一次、cancelled 收尾、路由 400 / 405 / 200）；`ingest-test` 补交给下载队列的 hit 带 key + 停止时按 key 取消下载 / 作废 buffer / 计数一致；`client-render-smoke` 317/317，新增 16 项——下载中 42% 进度环 + 禁点 + 连点不发请求、搜索中、排价位次角标、核实中（任务 / 当场两种来源）、已入库 ✓、失败红描边 + 点击重试带 key、时长不符黄描边、浮层阶段文案、页头运行中变「停止入库」且点击调取消路由、浮层 pending=0 仍有停止、停止下载 → `cancel {all:true}`、cancelled 行「已停止」+ 汇总、停止后行回到普通态、过期任务排队态不算数 |
 ## 0.8.9 修复（迷你条 ··· 菜单被歌词透穿 / 点不到）
 
 - 迷你播放条拖到**屏幕上半部**时，`···` 菜单改为向下展开、正好压在条自己的歌词 / 进度条上：此前当前歌词行会「透」过菜单显示（截图里菜单上那行加粗的字就是迷你条自己的歌词，不是宿主内容），「随机播放」「收起」两项点不到（点击落到条的拖动区，只有落在歌词行下方的「隐藏」偶尔能点）。条在下半部时菜单向上展开、飞出条外，所以一直正常。

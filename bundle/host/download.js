@@ -5,7 +5,9 @@
  * 三期批1 语义补充：推荐曲的入库由「喜欢」触发（likes.js 调用本模块），POST /api/download
  * 端点保留（其他用途），调用方决定何时入库。
  * 十三期队列语义：运行中再提交不再 409，而是并入当前批次——front=true 插到待处理队首（用户点了
- * 想先听的那首），否则排到队尾；撞锁（spotify-sync/试听持锁）才整批不执行。 */
+ * 想先听的那首），否则排到队尾；撞锁（spotify-sync/试听持锁）才整批不执行。
+ * 十九期·停止：cancelKeys(keys | all) 把还没开始的条目标成 cancelled、正在下载的那首 kill 掉 yt-dlp 且不重试
+ * （media-core 的 hooks.aborted），已下载完的不动——给「一键入库」误操作一个回头路。 */
 import { mkdir, readFile, writeFile, rm } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -23,6 +25,8 @@ export function createDownload({ storage, library, config = {}, logger }) {
   let disposed = false
   let job = null // 当前批次（可序列化状态：items 按执行顺序排列）
   let ctl = null // 当前批次的运行时句柄 { sources, finishing, done, resolve }
+  const aborted = new WeakSet() // 被用户停止的「正在下载」条目：processItem 返回后按 cancelled 收尾而不是 fail
+  const CANCEL_NOTE = '已停止'
 
   async function persistRun(summary) {
     const file = join(storage.dataDir, 'downloads.json')
@@ -39,8 +43,10 @@ export function createDownload({ storage, library, config = {}, logger }) {
     }
   }
 
+  /* key（十九期）：调用方附带的喜欢条目 key（likeKey），status 原样带回 → 客户端把它连到「我喜欢」行上实时显示排队 / 下载进度 / 失败原因 */
   function entryOf(it) {
-    return { artist: it.artist, title: it.title, status: 'pending', note: null, trackId: null }
+    const key = it && typeof it.key === 'string' && it.key ? it.key : null
+    return { artist: it.artist, title: it.title, status: 'pending', note: null, trackId: null, key, stage: null, progress: null }
   }
 
   /** 新建一批并开始执行。wait：等上一批收尾（释放锁）后再取锁。 */
@@ -83,10 +89,26 @@ export function createDownload({ storage, library, config = {}, logger }) {
           if (idx < 0) break
           const it = snapshot.items[idx]
           it.status = 'downloading'
+          it.stage = 'searching'
+          it.progress = null
           try {
-            const result = await core.processItem(handle.sources.get(it), OUT_DIR, workdir)
+            /* 十九期：阶段与单文件百分比写回条目（status 接口每 1.5s 被前端轮询 → 行尾图标 / 浮层实时变化） */
+            const result = await core.processItem(handle.sources.get(it), OUT_DIR, workdir, {
+              onStage: (s) => { it.stage = s },
+              onProgress: (p) => { it.progress = Number.isFinite(p) ? Math.max(0, Math.min(100, p)) : null },
+              aborted: () => aborted.has(it),
+            })
+            if (aborted.has(it) || result.status === 'cancelled') {
+              aborted.delete(it)
+              it.status = 'cancelled'
+              it.note = CANCEL_NOTE
+              it.stage = null
+              snapshot.done++
+              continue
+            }
             it.status = result.status
             it.note = result.note
+            it.stage = null
             if (result.file) {
               it.file = result.file
               if (result.status === 'ok' || result.status === 'skip') {
@@ -100,8 +122,15 @@ export function createDownload({ storage, library, config = {}, logger }) {
               }
             }
           } catch (err) {
-            it.status = 'fail'
-            it.note = err.message.slice(0, 160)
+            if (aborted.has(it)) {
+              aborted.delete(it)
+              it.status = 'cancelled'
+              it.note = CANCEL_NOTE
+            } else {
+              it.status = 'fail'
+              it.note = err.message.slice(0, 160)
+            }
+            it.stage = null
           }
           snapshot.done++
         }
@@ -133,7 +162,7 @@ export function createDownload({ storage, library, config = {}, logger }) {
           startedAt: snapshot.startedAt,
           finishedAt: snapshot.finishedAt,
           error: snapshot.error,
-          items: snapshot.items.map(({ artist, title, status, note, trackId }) => ({ artist, title, status, note, trackId })),
+          items: snapshot.items.map(({ artist, title, status, note, trackId, key }) => ({ artist, title, status, note, trackId, key })),
         })
       }
     })().catch((err) => {
@@ -144,6 +173,26 @@ export function createDownload({ storage, library, config = {}, logger }) {
       warn(`dsh-music: 下载管线异常: ${err.message}`)
     })
     return snapshot
+  }
+
+  /** 停止（十九期）：keys = 只取消这些喜欢条目（一键入库任务用，不动用户手动点的）；all = 全部还没下载完的。
+   *  还没开始的直接标 cancelled；正在下载的那首 kill 掉工具进程，processItem 借 hooks.aborted 不重试、不封装。
+   *  已下载完（ok / skip / fail / mismatch）的不动。返回 { count, keys }。 */
+  function cancelKeys(keys, { all = false } = {}) {
+    const want = all ? null : new Set((Array.isArray(keys) ? keys : []).filter((k) => typeof k === 'string' && k))
+    if (!all && !want.size) return { count: 0, keys: [] }
+    if (!job || !job.running) return { count: 0, keys: [] }
+    const hit = []
+    let kill = false
+    for (const it of job.items) {
+      if (it.status !== 'pending' && it.status !== 'downloading') continue
+      if (!all && !want.has(it.key)) continue
+      hit.push(it.key)
+      if (it.status === 'pending') { it.status = 'cancelled'; it.note = CANCEL_NOTE; it.stage = null; job.done++ }
+      else { aborted.add(it); kill = true }
+    }
+    if (kill) { try { core.killAll() } catch (err) { warn(`dsh-music: 停止下载时中断工具失败: ${err.message}`) } }
+    return { count: hit.length, keys: hit }
   }
 
   /** 入队（顺序执行，绝不并发）。调用前已完成参数与核实校验。
@@ -183,6 +232,7 @@ export function createDownload({ storage, library, config = {}, logger }) {
     isRunning: () => job?.running === true,
     start: (items) => enqueue(items),
     enqueue,
+    cancelKeys,
     status() {
       if (!job) return { running: false, runId: null, items: [], total: 0, done: 0, pending: 0 }
       const copy = JSON.parse(JSON.stringify(job))
@@ -242,6 +292,29 @@ export function registerDownloadRoutes(webServer, { download, logger }) {
         return sendJson(res, 202, { runId: snapshot.runId, total: snapshot.total, queued })
       } catch (err) {
         warn(`dsh-music: 下载服务错误: ${err.message}`)
+        return sendJson(res, 500, { error: '下载服务内部错误' })
+      }
+    },
+  }))
+  disposers.push(webServer.register({
+    kind: 'exact',
+    path: '/dsh-music/api/download/cancel',
+    handler: async (req, res) => {
+      if (req.method !== 'POST') return sendJson(res, 405, { error: '方法不允许' })
+      try {
+        let body
+        try {
+          body = JSON.parse((await readBody(req)) || '{}')
+        } catch {
+          return sendJson(res, 400, { error: '请求体不是合法 JSON' })
+        }
+        const all = body?.all === true
+        const keys = Array.isArray(body?.keys) ? body.keys : []
+        if (!all && !keys.length) return sendJson(res, 400, { error: '缺少 keys 或 all' })
+        const { count } = download.cancelKeys(keys, { all })
+        return sendJson(res, 200, { cancelled: count, ...download.status() })
+      } catch (err) {
+        warn(`dsh-music: 停止下载错误: ${err.message}`)
         return sendJson(res, 500, { error: '下载服务内部错误' })
       }
     },

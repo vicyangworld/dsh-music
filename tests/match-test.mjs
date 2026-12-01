@@ -4,7 +4,7 @@ import { mkdtemp, rm, readFile, readdir, writeFile, mkdir } from 'node:fs/promis
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { buildQueryChain, rankCandidates, sanitizeHit, sanitizeCandidate, toCandidate, createMatch, registerMatchRoutes, SCAN_VERSION } from '../bundle/host/match.js'
-import { normalizeIsrc, versionMarkers, primaryArtist, isUnknownArtist, normText } from '../bundle/host/match-text.js'
+import { normalizeIsrc, versionMarkers, primaryArtist, isUnknownArtist, normText, cleanTitle, artistsOf, artistVariants } from '../bundle/host/match-text.js'
 import { scoreYtEntries } from '../bundle/host/media-core.js'
 import { createStorage } from '../bundle/host/storage.js'
 import { createLikes, isrcFromManifest } from '../bundle/host/likes.js'
@@ -31,6 +31,18 @@ await test('文本工具：ISRC 规整、主歌手、未知歌手、版本标记
   assert.deepEqual(versionMarkers('Song (Karaoke Version)'), { strong: ['karaoke'], weak: ['version'] })
   assert.deepEqual(versionMarkers('千里之外（Live版）'), { strong: ['live'], weak: [] })
   assert.deepEqual(versionMarkers('Cover Me'), { strong: ['cover'], weak: [] })
+  // cleanTitle 不能把歌名中间的 "with" 当合作标记裁掉（曾把 Dancing With Your Ghost 裁成 Dancing）；feat./ft. 尾巴照旧裁
+  assert.equal(cleanTitle('Dancing With Your Ghost'), 'Dancing With Your Ghost')
+  assert.equal(cleanTitle('Here With You'), 'Here With You')
+  assert.equal(cleanTitle('Song (with Someone)'), 'Song'); assert.equal(cleanTitle('Song feat. Someone'), 'Song')
+  // 歌手名括号里是同一个人的另一个名字：拆出来各自算一个歌手，整串不再是一个「歌手」
+  assert.deepEqual(artistsOf('冯沁苑(买辣椒也用券)'), ['冯沁苑', '买辣椒也用券'])
+  assert.deepEqual(artistsOf('宗 哲(胡中泽)'), ['宗哲', '胡中泽'])
+  assert.deepEqual(artistsOf('张茜（张惜淇）'), ['张茜', '张惜淇'])
+  assert.deepEqual(artistsOf('周杰伦 / 费玉清'), ['周杰伦', '费玉清'], '无括号时行为不变')
+  assert.deepEqual(artistVariants('冯沁苑(买辣椒也用券)'), ['冯沁苑', '买辣椒也用券', '冯沁苑(买辣椒也用券)'])
+  assert.deepEqual(artistVariants('Two Steps From Hell / Thomas Bergersen'), ['Two Steps From Hell', 'Two Steps From Hell / Thomas Bergersen'])
+  assert.deepEqual(artistVariants('周杰伦'), ['周杰伦'])
 })
 
 await test('查询链：isrc → 字段+时长 → 字段 → 去括号 → 专辑（浅层）→ 全库歌名 → dismax 自由文本（deep）', () => {
@@ -59,6 +71,16 @@ await test('查询链：isrc → 字段+时长 → 字段 → 去括号 → 专�
   const c4 = buildQueryChain({ artist: '周杰伦 / 费玉清', title: '千里之外' })
   assert.equal(c4[0].query, 'artist:"周杰伦" AND recording:"千里之外"')
   assert.equal(c4[1].query, 'artist:"周杰伦 / 费玉清" AND recording:"千里之外"')
+  // 歌手括号里的别名也各查一遍 artist: 字段（MB 上「起风了」只署「买辣椒也用券」）
+  const c5 = buildQueryChain({ artist: '冯沁苑(买辣椒也用券)', title: '起风了', album: '起风了', durationMs: 325868 })
+  assert.deepEqual(c5.map((s) => s.level), ['fields+dur', 'fields', 'fields+dur', 'fields', 'fields+dur', 'fields', 'album', 'recording', 'freetext'])
+  assert.equal(c5[0].query, 'artist:"冯沁苑" AND recording:"起风了" AND dur:[313868 TO 337868]')
+  assert.equal(c5[2].query, 'artist:"买辣椒也用券" AND recording:"起风了" AND dur:[313868 TO 337868]')
+  assert.equal(c5[4].query, 'artist:"冯沁苑(买辣椒也用券)" AND recording:"起风了" AND dur:[313868 TO 337868]')
+  assert.equal(c5[6].query, 'artist:"冯沁苑" AND release:"起风了"', '专辑级用第一个写法')
+  // 歌名里的 with 不再触发「去括号」级（cleanTitle 与原歌名相同 → 没有 fields-clean / recording-clean）
+  const c6 = buildQueryChain({ artist: 'Sasha Alex Sloan', title: 'Dancing With Your Ghost', album: 'Dancing With Your Ghost', durationMs: 197787 })
+  assert.deepEqual(c6.map((s) => s.level), ['fields+dur', 'fields', 'album', 'recording', 'freetext'])
 })
 
 await test('评分：原版 > 现场 bootleg > 翻唱；时长/专辑/版本标记/官方发行各就各位；歌手对不上只能当候选', () => {
@@ -92,6 +114,22 @@ await test('评分：原版 > 现场 bootleg > 翻唱；时长/专辑/版本标�
   assert.ok(rankCandidates({ artist: '未知歌手', title: '因为爱情' }, [toCandidate(rec('x', '因为爱情', ['王菲']), 'q', 'q')]).hit)
 })
 
+await test('中日韩歌名的前后缀容差：「序幕：天地孤影任我行」=「天地孤影任我行」（差 ≤3 字且一方包含另一方）；拉丁歌名仍按 0.8 长度比', () => {
+  const item = { artist: '陈勋奇', title: '天地孤影任我行', durationMs: 169667 }
+  const cue = toCandidate(rec('cue', '序幕：天地孤影任我行', ['陳勳奇'], { length: 168666, first: '1994' }), 'fields+dur', 'q')
+  const r = rankCandidates(item, [cue])
+  assert.equal(r.hit && r.hit.id, 'cue', '繁体歌手 + 带「序幕：」前缀的录音就是同一首（时长只差 1 秒）')
+  const d = r.details.find((x) => x.hit.id === 'cue')
+  assert.ok(d.reasons.includes('near-title') && !d.reasons.includes('artist-mismatch'))
+  // 不包含的仍然不行；差太多字（>3）也不行；拉丁歌名 "Love" 不能匹配 "Love Story"
+  assert.equal(rankCandidates(item, [toCandidate(rec('n1', '天地任我行', ['陈勋奇']), 'q', 'q')]).hit, null)
+  assert.equal(rankCandidates({ artist: '周传雄', title: '男人海洋' }, [toCandidate(rec('n2', '男人海洋之当爱已成往事', ['周传雄']), 'q', 'q')]).hit, null)
+  assert.equal(rankCandidates({ artist: 'X', title: 'Love' }, [toCandidate(rec('n3', 'Love Story', ['X']), 'q', 'q')]).hit, null)
+  // 括号别名歌手：「冯沁苑(买辣椒也用券)」的录音在 MB 只署「买辣椒也用券」→ 歌手对得上
+  const r2 = rankCandidates({ artist: '冯沁苑(买辣椒也用券)', title: '起风了', durationMs: 325868 }, [toCandidate(rec('qf', '起风了', ['买辣椒也用券'], { length: 325903 }), 'q', 'q')])
+  assert.equal(r2.hit && r2.hit.id, 'qf'); assert.equal(r2.details[0].cover, 1); assert.equal(r2.details[0].coverTotal, 2)
+})
+
 await test('sanitize：hit 只保留入库字段；候选带判断依据', () => {
   const h = sanitizeHit({ kind: 'song', id: 'r1', artist: 'a', title: 't', album: 'al', durationMs: 1000, verification: { source: 'MusicBrainz' }, extra: 'x' })
   assert.deepEqual(Object.keys(h).sort(), ['album', 'artist', 'durationMs', 'id', 'kind', 'source', 'title', 'verification'])
@@ -113,6 +151,7 @@ await test('sanitize：hit 只保留入库字段；候选带判断依据', () =>
     { platformId: 3, title: '查无此歌', artist: '无名氏' },
     { platformId: 4, title: '原版难寻', artist: '某人', durationMs: 200000 },
     { platformId: 5, title: '带码的歌', artist: '甲', isrc: 'gbahs1200172' },
+    { platformId: 6, title: 'Unbreakable', artist: 'Two Steps From Hell / Thomas Bergersen', durationMs: 256560 },
   ])
   const calls = []
   let failNext = false
@@ -123,6 +162,12 @@ await test('sanitize：hit 只保留入库字段；候选带判断依据', () =>
     if (failNext) { failNext = false; throw new Error('MusicBrainz HTTP 429') }
     if (q === 'isrc:GBAHS1200172') return { recordings: [rec('isrc1', '带码的歌', ['甲'])] }
     if (q.startsWith('artist:"伍佰" AND recording:"痛哭的人"')) return { recordings: [hit] }
+    if (/unbreakable/i.test(q)) {
+      // MB 上这首录音只署 Thomas Bergersen：所有带 artist: 的浅层查询都是 0；全库歌名只有别的歌手；自由文本才带出 Thomas Bergersen
+      if (q.startsWith('artist:')) return { recordings: [] }
+      if (q.startsWith('recording:')) return { recordings: [rec('wp', 'Unbreakable', ['Winds of Plague'], { length: 256413 })] }
+      return { recordings: [rec('wp', 'Unbreakable', ['Winds of Plague'], { length: 256413 }), rec('tb', 'Unbreakable', ['Thomas Bergersen'], { length: 256560 })] }
+    }
     if (q.includes('原版难寻')) {
       // 字段查询只有翻唱（歌手对不上）→ 当候选回传；全库歌名有原版
       if (q.startsWith('recording:')) return { recordings: [rec('deep1', '原版难寻', ['某人'], { length: 200000 })] }
@@ -170,6 +215,25 @@ await test('sanitize：hit 只保留入库字段；候选带判断依据', () =>
     assert.deepEqual(r.searched, ['fields+dur', 'fields', 'recording'])
     src = (await likes.get('某人::原版难寻')).source
     assert.equal(src.status, 'found'); assert.equal(src.hit.id, 'deep1')
+  })
+
+  await test('deepOnMiss（一键入库口径）：浅层一个候选都没有才走 deep 级；浅层已有候选（只是歌手对不上）就不再多花请求', async () => {
+    calls.length = 0
+    const key = 'two steps from hell / thomas bergersen::unbreakable'
+    let r = await matcher.match(await likes.get(key), { key, deep: false })
+    assert.equal(r.hit, null, '纯浅层： artist:"Two Steps From Hell" 全是 0 → none')
+    assert.deepEqual(r.searched, ['fields+dur', 'fields', 'fields+dur', 'fields'])
+    calls.length = 0
+    r = await matcher.match(await likes.get(key), { key, deep: false, deepOnMiss: true })
+    assert.equal(r.hit && r.hit.id, 'tb', 'deepOnMiss：浅链全空 → 继续走 recording / freetext，自由文本带出 Thomas Bergersen 的原版')
+    assert.equal(r.level, 'freetext')
+    assert.deepEqual(r.searched, ['fields+dur', 'fields', 'fields+dur', 'fields', 'recording', 'freetext'])
+    assert.equal((await likes.get(key)).source.status, 'found')
+    // 浅层已有歌名对得上、歌手对不上的候选 → fallback 非空 → 不走 deep（deep 会带回同一批，白花 3 个请求）
+    calls.length = 0
+    r = await matcher.match(await likes.get('某人::原版难寻'), { key: '某人::原版难寻', deep: false, deepOnMiss: true })
+    assert.equal(r.hit, null)
+    assert.deepEqual(calls, ['artist:"某人" AND recording:"原版难寻" AND dur:[188000 TO 212000]', 'artist:"某人" AND recording:"原版难寻"'])
   })
 
   await test('pick：用户在候选里选定 → 从上次写回的候选取，核实留档后写回 found；过期 404', async () => {

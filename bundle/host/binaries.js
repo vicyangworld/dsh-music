@@ -25,7 +25,9 @@ export function createToolRunner({ config = {}, logger } = {}) {
     return e
   }
 
-  function spawnOnce(file, args, { timeout = 90000, encoding = 'utf8' } = {}) {
+  /** onLine(line, stream)：按行实时回调 stdout/stderr（十九期：解析 yt-dlp 的 [download] 42.3% 进度）；
+   *  不传则与原来一样只在结束时返回完整 stdout。 */
+  function spawnOnce(file, args, { timeout = 90000, encoding = 'utf8', onLine } = {}) {
     return new Promise((resolve, reject) => {
       let child
       try {
@@ -38,11 +40,19 @@ export function createToolRunner({ config = {}, logger } = {}) {
       const out = []
       const errOut = []
       let settled = false
+      const liners = { stdout: '', stderr: '' }
+      const feed = (stream, c) => {
+        if (typeof onLine !== 'function') return
+        liners[stream] += c.toString('utf8')
+        const parts = liners[stream].split('\n')
+        liners[stream] = parts.pop()
+        for (const line of parts) { try { onLine(line.replace(/\x1b\[[0-9;]*m/g, ''), stream) } catch { /* 回调出错不影响工具 */ } }
+      }
       const timer = setTimeout(() => {
         if (!settled) { settled = true; child.kill('SIGKILL'); reject(new Error(`timeout ${timeout}ms`)) }
       }, timeout)
-      child.stdout.on('data', (c) => out.push(c))
-      child.stderr.on('data', (c) => errOut.push(c))
+      child.stdout.on('data', (c) => { out.push(c); feed('stdout', c) })
+      child.stderr.on('data', (c) => { errOut.push(c); feed('stderr', c) })
       child.on('error', (err) => {
         if (settled) return
         settled = true

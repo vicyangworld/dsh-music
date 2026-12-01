@@ -15,26 +15,54 @@ export function normText(value) {
     .replace(PUNCT, '')
 }
 
-/** 去掉括号补充、feat./ft. 尾巴，用于第二次匹配与兜底查询。 */
+/** 去掉括号补充、feat./ft. 尾巴，用于第二次匹配与兜底查询。
+ *  不能把 "with" 当合作标记裁掉：曾把 "Dancing With Your Ghost" 裁成 "Dancing"、"Here With You" 裁成 "Here"，
+ *  导致 fields-clean / recording-clean 两级全在搜别的歌。Spotify 上 "with X" 形式的合作都写在括号里，第一行已经处理。 */
 export function cleanTitle(value) {
   return String(value ?? '')
     .replace(/[（(【[][^）)】\]]*[）)】\]]/g, ' ')
-    .replace(/\b(?:feat|ft|featuring|with)\b.*$/i, ' ')
+    .replace(/\b(?:feat|ft|featuring)\b.*$/i, ' ')
     .replace(/[!-/:-@[-`{-~\u2014\u2026·、，。！？；：""''…～]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
 }
 
 export const ARTIST_SPLIT = /\s*(?:\/|、|,|，|;|；|&|\+|feat\.?|ft\.?)\s*/i
+/** 歌手名里的括号补充：「艺名(本名)」「本名(艺名)」「艺名（另一个艺名）」括号里是同一个人的另一个名字。 */
+const PAREN_PART = /[（(【[]([^）)】\]]*)[）)】\]]/g
 
-/** 歌手字串拆成多个歌手（归一后）；「未知歌手 / 群星 / 空」得到空数组。 */
+/** 歌手字串拆成多个歌手（归一后）；「未知歌手 / 群星 / 空」得到空数组。
+ *  括号里的别名也拆出来单独算一个歌手：整串「艺名本名」连在一起在 MusicBrainz 永远对不上，
+ *  而录音实际只署其中一个名字。 */
 export function artistsOf(artist) {
-  return String(artist ?? '').split(ARTIST_SPLIT).map((a) => normText(a)).filter(Boolean)
+  const out = []
+  for (const piece of String(artist ?? '').split(ARTIST_SPLIT)) {
+    const inner = [...piece.matchAll(PAREN_PART)].map((m) => m[1])
+    for (const s of [piece.replace(PAREN_PART, ' '), ...inner]) {
+      const n = normText(s)
+      if (n && !out.includes(n)) out.push(n)
+    }
+  }
+  return out
 }
 
 /** 主歌手原文（第一个分段，不去标点）：用于 MusicBrainz 的 artist: 字段查询。 */
 export function primaryArtist(artist) {
   return String(artist ?? '').split(ARTIST_SPLIT)[0].trim()
+}
+
+/** artist: 字段查询用的歌手写法候选（原文，不去标点）：主歌手 → 主歌手括号外的名字 → 括号里的别名 → 整串。
+ *  「艺名(本名)」→ ['艺名', '本名', '艺名(本名)']；无括号时与原先一致 [主歌手, 整串]。 */
+export function artistVariants(artist) {
+  const full = String(artist ?? '').trim()
+  const primary = primaryArtist(full)
+  const out = []
+  const push = (v) => { v = String(v || '').trim(); if (v && !out.includes(v)) out.push(v) }
+  const inner = [...primary.matchAll(PAREN_PART)].map((m) => m[1].trim())
+  push(inner.length ? primary.replace(PAREN_PART, ' ').trim() : primary)
+  for (const v of inner) push(v)
+  push(full)
+  return out
 }
 
 export const UNKNOWN_ARTIST = /^\s*(未知歌手|未知|unknown( artist)?|artist|群星|暂无|无|-)?\s*$/i

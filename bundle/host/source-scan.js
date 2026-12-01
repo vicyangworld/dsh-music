@@ -4,7 +4,7 @@
  *   source: { status: 'found' | 'none', checkedAt, query, level, hit: { artist, title, album, durationMs, verification }, candidates, v }
  * 前端据此把行尾「入库」换成实心圆入库图标（纯图标、同宽对齐）；点歌 / 点入库直接用 hit，不再当场搜索（也就不会"没找到"）。
  * 约束：串行、跟随 reco/mb.js 的全局限速（≤1 req/s）；found 不再扫；none 7 天内不重扫（可 force）。
- * 后台只走查询链前几级（deep=false，省请求）；用户当场点「入库」会走完整链路并弹候选让用户确认。 */
+ * 后台只走查询链前几级（deep=false），浅链一个候选都没有时才走 deep 级（deepOnMiss，与一键入库一致）；用户当场点「入库」走完整链路并弹候选让用户确认。 */
 import { createMatch, rankCandidates } from './match.js'
 import { normText, cleanTitle, artistsOf } from './match-text.js'
 
@@ -65,11 +65,14 @@ export function createSourceScan({ likes, matcher, logger, storage, now = () => 
     if (await likes.inLibrary(key)) return true
     const prev = item.source
     if (prev && prev.status === 'found' && prev.hit && prev.v === SCAN_VERSION) return true
-    if (!state.force && prev && prev.status === 'none' && now() - (Number(prev.checkedAt) || 0) < NONE_TTL_MS) return true
+    /* none 的负缓存同样只信当前版本的：旧版本匹配器留下的 none（daa77e4 只给 found 加了版本校验）在 7 天 TTL 内一直被跳过，
+     * 升级到 v3 后这些歌从未被重新核实——一键入库时成片显示"未找到"。 */
+    if (!state.force && prev && prev.status === 'none' && prev.v === SCAN_VERSION && now() - (Number(prev.checkedAt) || 0) < NONE_TTL_MS) return true
     let res
     try {
       // 匹配 + 写回 source 都在 match.js 里做（与当场点「入库」同一套规则、同一份留档）
-      res = await match.match(item, { deep: false, key })
+      // deep=false 走浅链；deepOnMiss：浅链一个候选都没有时再走 deep 级 —— 与一键入库保持一致，否则这里写回的 none 会让入库把这首歌当「最近已核实」跳过 7 天
+      res = await match.match(item, { deep: false, deepOnMiss: true, key })
     } catch (err) {
       // 联网失败：记下文案，由 pump 决定是换下一首继续还是本轮停摆（见 MAX_CONSECUTIVE_FAILS）
       state.error = err.message

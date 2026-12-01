@@ -215,8 +215,15 @@ export function createMediaCore({ storage, config = {}, logger } = {}) {
     return archiveVerificationFile(storage.dataDir, item)
   }
 
-  /** 泛化 process：单曲下载到 outDir + 封面标签封装。outDir 参数化供入库/试听共用。 */
-  async function processItem(item, outDir, workdir) {
+  /** 泛化 process：单曲下载到 outDir + 封面标签封装。outDir 参数化供入库/试听共用。
+   *  hooks（十九期）：onStage('searching' | 'downloading' | 'muxing') 与 onProgress(0–100) 让行尾图标 / 右下角浮层
+   *  实时显示「搜索音源中 / 下载中 42% / 封装中」——进度来自 yt-dlp 的 `[download] 42.3% of …` 行（--progress --newline，安静模式下照常打印）。
+   *  hooks.aborted()（十九期·停止）：返回 true 表示用户已停止——搜到源也不下载、被 kill 的那次不重试、不封装，返回 { status:'cancelled' }。 */
+  async function processItem(item, outDir, workdir, hooks = {}) {
+    const stage = (s) => { try { hooks.onStage?.(s) } catch { /* 回调出错不影响管线 */ } }
+    const progress = (p) => { try { hooks.onProgress?.(p) } catch { /* 同上 */ } }
+    const aborted = () => { try { return hooks.aborted?.() === true } catch { return false } }
+    const CANCELLED = { status: 'cancelled', note: '已停止' }
     const q = `${item.artist} - ${item.title}`
     const stem = sanitize(q)
     const targetS = Number.isFinite(item.durationMs) && item.durationMs > 0 ? item.durationMs / 1000 : null
@@ -226,25 +233,39 @@ export function createMediaCore({ storage, config = {}, logger } = {}) {
         if (st.size > 10000) return { status: 'skip', note: '文件已存在', file: join(outDir, stem + ext) }
       } catch { /* 不存在 */ }
     }
+    stage('searching')
     const cand = await pickCandidate(q, targetS, { artist: item.artist, title: item.title })
+    if (aborted()) return CANCELLED
     if (!cand) return { status: 'fail', note: '搜索无结果' }
     const base = join(workdir, cand.id)
     let got = null
+    let lastPct = -1
+    stage('downloading')
     for (let attempt = 0; attempt < 2 && !got; attempt++) {
+      if (aborted()) return CANCELLED
       try {
         await run('yt-dlp', ['-f', '140/bestaudio[ext=m4a]/251/bestaudio/best',
-          '--no-playlist', '--no-warnings', '--quiet',
-          '-o', `${base}.%(ext)s`, `https://www.youtube.com/watch?v=${cand.id}`], { timeout: 240000 })
+          '--no-playlist', '--no-warnings', '--quiet', '--progress', '--newline',
+          '-o', `${base}.%(ext)s`, `https://www.youtube.com/watch?v=${cand.id}`], { timeout: 240000, onLine: (line) => {
+            const m = /^\[download\]\s+([\d.]+)%/.exec(line)
+            if (!m) return
+            const pct = Math.max(0, Math.min(100, Math.round(Number(m[1]))))
+            if (pct !== lastPct) { lastPct = pct; progress(pct) }
+          } })
       } catch (err) {
+        if (aborted()) return CANCELLED
         if (attempt === 1) return { status: 'fail', note: `下载失败: ${err.message.slice(0, 120)}` }
       }
       const files = await readdir(workdir)
       got = files.find((f) => f.startsWith(`${cand.id}.`) && !f.endsWith('.part')) ?? null
     }
-    if (!got) return { status: 'fail', note: '下载失败：无产物' }
+    if (!got) return aborted() ? CANCELLED : { status: 'fail', note: '下载失败：无产物' }
+    if (aborted()) return CANCELLED
+    progress(100)
     const src = join(workdir, got)
     const d = await probeDuration(src)
     if (!d) return { status: 'fail', note: '下载文件不可读' }
+    stage('muxing')
     const coverUrl = item.coverUrl || cand.thumbnails?.[0]?.url || `https://i.ytimg.com/vi/${cand.id}/hqdefault.jpg`
     const cover = await fetchCover(coverUrl, join(workdir, `${cand.id}.cover.jpg`))
     const isOpus = /\.(opus|webm)$/.test(got)

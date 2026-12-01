@@ -36,15 +36,24 @@ function mockMatcher(map = {}, hook = null) {
 }
 function mockDownload() {
   const enqueued = []
+  const cancelled = []
   let running = false
   return {
     enqueued,
+    cancelled,
     isRunning: () => running,
     async archiveVerification() {},
     enqueue(items, { front = false } = {}) {
       running = true
       enqueued.push({ items, front })
       return { snapshot: { runId: 'dl-' + enqueued.length }, queued: 0 }
+    },
+    /* 十九期·停止：记录收到的 keys；按 cancelReply 返回（默认全部取消） */
+    cancelReply: null,
+    cancelKeys(keys) {
+      cancelled.push(keys)
+      const reply = this.cancelReply
+      return reply || { count: keys.length, keys: [...keys] }
     },
     stop() { running = false },
   }
@@ -53,40 +62,52 @@ const now0 = Date.now()
 const recent = now0 - 1000
 const stale = now0 - 8 * 24 * 3600 * 1000
 
-await test('cached found hits go straight to the download queue (no matcher call); recent none is not re-queried; unknown keys use the shallow chain', async () => {
+await test('cached found hits go straight to the download queue (no matcher call); recent none at the CURRENT scan version is not re-queried; stale-version none / version-less none / unknown keys use the shallow chain', async () => {
   const entries = {
     'a::1': { key: 'a::1', artist: '甲', title: '一', source: { status: 'found', checkedAt: recent, hit: hitOf('甲', '一', 'r1'), v: SCAN_VERSION } },
-    'b::2': { key: 'b::2', artist: '乙', title: '二', source: { status: 'none', checkedAt: recent, candidates: [{ id: 'c1' }, { id: 'c2' }] } },
+    // b::2：当前版本的近期 none → 信任负缓存，不联网
+    'b::2': { key: 'b::2', artist: '乙', title: '二', source: { status: 'none', checkedAt: recent, candidates: [{ id: 'c1' }, { id: 'c2' }], v: SCAN_VERSION } },
     'c::3': { key: 'c::3', artist: '丙', title: '三', source: { status: 'found', checkedAt: recent, hit: hitOf('丙', '三', 'old'), v: SCAN_VERSION - 1 } },
     'd::4': { key: 'd::4', artist: '丁', title: '四' },
+    // e::5：旧版本匹配器留下的 none（线上 v2 把「Beat It」判成未找到）→ 必须重新核实，不能被 7 天 TTL 挡住
+    'e::5': { key: 'e::5', artist: '戊', title: '五', source: { status: 'none', checkedAt: recent, level: null, query: null, candidates: null, v: SCAN_VERSION - 1 } },
+    // f::6：连版本号都没有的老 none → 同样重查
+    'f::6': { key: 'f::6', artist: '己', title: '六', source: { status: 'none', checkedAt: recent } },
   }
   const likes = mockLikes(entries)
   const matcher = mockMatcher({
     'c::3': { hit: hitOf('丙', '三', 'r3'), candidates: [] },
     'd::4': { hit: null, candidates: [{ id: 'x1' }] },
+    'e::5': { hit: hitOf('戊', '五', 'r5'), candidates: [] },
+    'f::6': { hit: null, candidates: [] },
   })
   const dl = mockDownload()
   const ingest = createIngest({ likes, matcher, download: dl, now: () => now0, gapMs: 0 })
   const accepted = await ingest.accept({ all: true })
-  assert.equal(accepted, 4)
+  assert.equal(accepted, 6)
   for (let i = 0; i < 20 && ingest.status().running; i++) await tick()
   const st = ingest.status()
   assert.equal(st.running, false)
-  assert.equal(st.total, 4); assert.equal(st.done, 4)
-  assert.equal(st.found, 2); assert.equal(st.none, 2); assert.equal(st.failed, 0); assert.equal(st.queued, 2)
+  assert.equal(st.total, 6); assert.equal(st.done, 6)
+  assert.equal(st.found, 3); assert.equal(st.none, 3); assert.equal(st.failed, 0); assert.equal(st.queued, 3)
   assert.equal(st.pending, 0)
-  // a::1 用缓存（不联网）；b::2 近期 none 不重查；c::3 版本过期 + d::4 未扫 → 走浅层链（deep:false，带 key 写回）
-  assert.deepEqual(matcher.calls.map((c) => c.key), ['c::3', 'd::4'])
+  // a::1 用缓存（不联网）；b::2 当前版本近期 none 不重查；c::3 found 版本过期 + d::4 未扫 + e::5/f::6 旧版 none → 走浅层链（deep:false + deepOnMiss: 浅层全空才走 deep 级，带 key 写回）
+  assert.deepEqual(matcher.calls.map((c) => c.key), ['c::3', 'd::4', 'e::5', 'f::6'])
   assert.ok(matcher.calls.every((c) => c.deep === false))
-  // 交给下载管线：一批 2 首（a 的缓存 hit + c 的新 hit），front=false
+  assert.ok(matcher.calls.every((c) => c.deepOnMiss === true), '一键入库：浅层一个候选都没有的歌必须继续走 deep 级（Two Steps From Hell 的录音在 MB 只署 Thomas Bergersen）')
+  // 交给下载管线：一批 3 首（a 的缓存 hit + c 的新 hit + e 重查后找到的 hit），front=false
   assert.equal(dl.enqueued.length, 1)
-  assert.equal(dl.enqueued[0].items.length, 2)
+  assert.equal(dl.enqueued[0].items.length, 3)
   assert.equal(dl.enqueued[0].front, false)
-  assert.deepEqual(dl.enqueued[0].items.map((h) => h.id).sort(), ['r1', 'r3'])
+  assert.deepEqual(dl.enqueued[0].items.map((h) => h.id).sort(), ['r1', 'r3', 'r5'])
+  // 十九期：hit 带上喜欢条目 key → 下载状态能按行回显（排队 / 进度 / 失败）
+  assert.deepEqual(dl.enqueued[0].items.map((h) => h.key).sort(), ['a::1', 'c::3', 'e::5'])
+  assert.ok(dl.enqueued[0].items.every((h) => h.verification && h.artist && h.title), 'hit 原有字段保留')
   const byKey = Object.fromEntries(st.items.map((it) => [it.key, it]))
-  assert.equal(byKey['a::1'].status, 'queued'); assert.equal(byKey['c::3'].status, 'queued')
-  assert.equal(byKey['b::2'].status, 'none'); assert.equal(byKey['b::2'].candidates, 2)
+  assert.equal(byKey['a::1'].status, 'queued'); assert.equal(byKey['c::3'].status, 'queued'); assert.equal(byKey['e::5'].status, 'queued')
+  assert.equal(byKey['b::2'].status, 'none'); assert.equal(byKey['b::2'].candidates, 2); assert.equal(byKey['b::2'].note, 'recent')
   assert.equal(byKey['d::4'].status, 'none'); assert.equal(byKey['d::4'].candidates, 1)
+  assert.equal(byKey['f::6'].status, 'none'); assert.notEqual(byKey['f::6'].note, 'recent', 'version-less none was actually re-queried')
   assert.ok(st.items.every((it) => it.runId === 'dl-1' || it.status === 'none'))
 })
 
@@ -172,7 +193,7 @@ await test('keys accepted while the job runs join the same run (same runId, tota
   assert.equal(next.total, 1); assert.equal(next.done, 1); assert.equal(next.items.length, 1)
 })
 
-await test('cancel drops what has not started; the item being verified finishes and is still handed over', async () => {
+await test('cancel drops what has not started; the item being verified finishes but is NOT handed over to downloads any more', async () => {
   const entries = {}
   for (let i = 0; i < 6; i++) entries[`k::${i}`] = { key: `k::${i}`, artist: 'K', title: 'k' + i }
   let release = null
@@ -183,8 +204,8 @@ await test('cancel drops what has not started; the item being verified finishes 
   await ingest.accept({ all: true })
   await tick()
   assert.equal(ingest.status().pending, 5)
-  const dropped = ingest.cancel()
-  assert.equal(dropped, 5)
+  const r = ingest.cancel()
+  assert.deepEqual(r, { dropped: 5, downloads: 0 })
   assert.equal(ingest.status().cancelled, true)
   assert.equal(ingest.status().pending, 0)
   release()
@@ -192,18 +213,54 @@ await test('cancel drops what has not started; the item being verified finishes 
   const st = ingest.status()
   assert.equal(st.running, false); assert.equal(st.done, 1); assert.equal(st.total, 6); assert.equal(st.none, 1)
   assert.equal(matcher.calls.length, 1)
+  assert.equal(dl.enqueued.length, 0)
   /* 已结束（或从未运行）的任务：cancel 是空操作，不能把一次正常完成误标成「已停止」 */
-  assert.equal(ingest.cancel(), 0)
+  assert.deepEqual(ingest.cancel(), { dropped: 0, downloads: 0 })
   const done = createIngest({ likes: mockLikes({ 'k::a': { key: 'k::a', artist: 'A', title: 'a' } }), matcher: mockMatcher({}), download: mockDownload(), now: () => now0, gapMs: 0 })
   await done.accept({ all: true })
   for (let i = 0; i < 20 && done.status().running; i++) await tick()
   assert.equal(done.status().running, false); assert.equal(done.status().cancelled, false)
-  assert.equal(done.cancel(), 0)
+  assert.deepEqual(done.cancel(), { dropped: 0, downloads: 0 })
   assert.equal(done.status().cancelled, false)
   const idle = createIngest({ likes: mockLikes({}), matcher: mockMatcher({}), download: mockDownload(), now: () => now0, gapMs: 0 })
-  assert.equal(idle.cancel(), 0)
+  assert.deepEqual(idle.cancel(), { dropped: 0, downloads: 0 })
   assert.equal(idle.status().cancelled, false)
   await ingest.dispose(); await done.dispose(); await idle.dispose()
+})
+
+await test('stop also cancels what this task already handed to the download queue (by key), drops the un-flushed buffer, and keeps counts consistent', async () => {
+  const entries = {}
+  for (let i = 0; i < 6; i++) entries[`k::${i}`] = { key: `k::${i}`, artist: 'K', title: 'k' + i }
+  let release = null
+  const gate = new Promise((r) => { release = r })
+  const map = {}
+  for (let i = 0; i < 6; i++) map[`k::${i}`] = { hit: hitOf('K', 'k' + i, 'r' + i), candidates: [] }
+  const matcher = mockMatcher(map, async (item) => { if (item.key === 'k::4') await gate })
+  const dl = mockDownload()
+  dl.cancelReply = { count: 2, keys: ['k::2', 'k::3'] } // 假装 0/1 已下载完（不可取消），只有 2/3 还在排队
+  const ingest = createIngest({ likes: mockLikes(entries), matcher, download: dl, now: () => now0, gapMs: 0, chunk: 2 })
+  await ingest.accept({ all: true })
+  for (let i = 0; i < 30 && ingest.status().items.length < 5; i++) await tick()
+  await tick()
+  assert.equal(dl.enqueued.length, 2) // k0,k1 一批，k2,k3 一批（chunk=2）
+  assert.deepEqual(ingest.status().items.map((e) => e.status), ['queued', 'queued', 'queued', 'queued', 'checking'])
+  assert.equal(ingest.status().queued, 4)
+  const r = ingest.cancel()
+  assert.equal(r.dropped, 1) // k::5 还没开始
+  assert.equal(r.downloads, 2)
+  assert.deepEqual(dl.cancelled, [['k::0', 'k::1', 'k::2', 'k::3']])
+  release()
+  for (let i = 0; i < 20 && ingest.status().running; i++) await tick()
+  const st = ingest.status()
+  assert.equal(st.running, false); assert.equal(st.cancelled, true)
+  const byKey = Object.fromEntries(st.items.map((e) => [e.key, e]))
+  assert.deepEqual([byKey['k::0'].status, byKey['k::1'].status], ['queued', 'queued']) // 已下载完的不动
+  assert.deepEqual([byKey['k::2'].status, byKey['k::3'].status], ['cancelled', 'cancelled'])
+  assert.equal(byKey['k::2'].note, 'stopped')
+  assert.equal(byKey['k::4'].status, 'skip'); assert.equal(byKey['k::4'].note, 'stopped') // 核实完但没交付
+  assert.equal(st.queued, 2) // 只剩真正下载完的
+  assert.equal(dl.enqueued.length, 2) // 收尾没有再交付
+  await ingest.dispose()
 })
 
 await test('routes: POST accepts {keys|all|front|limit}, GET status, POST cancel; bad bodies → 400', async () => {

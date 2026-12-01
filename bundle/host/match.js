@@ -4,28 +4,37 @@
  *  1. 结构化 MusicBrainz 查询链（buildQueryChain）：isrc → artist+recording(+时长) → 去括号的歌名 → 专辑内找 → 全库歌名 → dismax 自由文本兜底；
  *     逐级尝试，某一级拿到「歌手对得上」的候选就停（后台扫描只走前四级，deep=true 才走最后两级）。
  *  2. 评分偏好原版（rankCandidates）：歌名一致 ≫ 去括号后一致 ≫ 包含；歌手覆盖必须 >0（未知歌手除外）；
+ *     中日韩歌名允许 3 字以内的前后缀差（「序幕：天地孤影任我行」=「天地孤影任我行」）；
  *     时长接近（Spotify/QQ/网易云给的 durationMs）、专辑同名、官方发行加分；标题带 live/remix/karaoke… 且目标标题没带 → 扣分；
  *     只有 bootleg/现场发行 → 扣分；同分取首次发行更早、发行版本更多的。
  *  3. 命中即核实留档（archiveVerificationFile：MB 查询即联网核实，下载管线的 validate 会交叉比对留档）。
  *  4. 结果写回 likes.json 的 source（有 key 时）：后台扫描、行尾入库按钮、候选选择弹窗共用同一份；
  *     自动没对上时把最接近的候选（歌手/专辑/时长/首次发行）一并带回，前端弹窗让用户确认（pick 模式写回 found）。
+ *     deepOnMiss（一键入库用）：浅层四级连歌名对得上的候选都没有时，再走 deep 级 —— 平台上写成合署「A / B」、
+ *     MB 只署其中一人的录音，浅层 artist:"A" / artist:"A / B" 永远是 0，自由文本才带得出来。
  * 约束：串行、跟随 reco/mb.js 的全局限速（≤1 req/s）；只读 MusicBrainz，不碰任何平台账号。 */
 import { mbJson, mbUrl } from './reco/mb.js'
 import { archiveVerificationFile } from './media-core.js'
-import { normText, cleanTitle, artistsOf, primaryArtist, isUnknownArtist, normalizeIsrc, versionMarkers } from './match-text.js'
+import { normText, cleanTitle, artistsOf, artistVariants, isUnknownArtist, normalizeIsrc, versionMarkers } from './match-text.js'
 
-/** 匹配规则版本：改了查询链或评分就 +1；旧的 found 结果会在下一轮后台扫描里自动重扫（避免错配一直留着）。 */
-export const SCAN_VERSION = 3
+/** 匹配规则版本：改了查询链或评分就 +1；旧的 found/none 结果会在下一轮扫描里自动重扫（避免错配/漏配一直留着）。 */
+export const SCAN_VERSION = 4
 
 const DUR_WINDOW_MS = 12000
 const MAX_CANDIDATES = 8
 
-const phrase = (s) => `"${String(s ?? '').replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`
+export const phrase = (s) => `"${String(s ?? '').replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`
 const yearOf = (date) => {
   const y = Number(String(date ?? '').slice(0, 4))
   return Number.isFinite(y) && y > 1000 ? y : null
 }
 const near = (a, b) => a && b && a.length >= b.length * 0.8 && b.length >= a.length * 0.8
+const CJK_TEXT = /[\u3400-\u9fff\uf900-\ufaff]/
+/** 中日韩歌名的「包含」判定：一个字≈一个词，长度比门槛（0.8）对 7 字 vs 9 字太严。
+ *  两边都是 CJK 且一方包含另一方、只差 ≤3 字 → 同一首（「序幕：天地孤影任我行」vs「天地孤影任我行」差「序幕」2 字）。
+ *  拉丁歌名维持 0.8 门槛：否则 "Love" 会匹配 "Love Story"。 */
+const nearTitle = (a, b) => near(a, b)
+  || (CJK_TEXT.test(a) && CJK_TEXT.test(b) && Math.abs(a.length - b.length) <= 3 && (a.includes(b) || b.includes(a)))
 
 /** 查询链：每级 { level, query, limit, params?, deep? }。deep 级只在用户当场点「入库」时走（后台扫描省请求）。 */
 export function buildQueryChain(item = {}) {
@@ -35,7 +44,7 @@ export function buildQueryChain(item = {}) {
   const dur = Number.isFinite(item.durationMs) && item.durationMs > 0 ? Math.round(item.durationMs) : null
   const isrc = normalizeIsrc(item.isrc)
   const cleanT = cleanTitle(title)
-  const variants = [...new Set([primaryArtist(artist), artist])].filter((a) => a && a.length >= 1 && !isUnknownArtist(a))
+  const variants = [...new Set(artistVariants(artist))].filter((a) => a && a.length >= 1 && !isUnknownArtist(a))
   const titleClause = `recording:${phrase(title)}`
   const cleanClause = cleanT && cleanT !== title && cleanT.length >= 2 ? `recording:${phrase(cleanT)}` : null
   const chain = []
@@ -110,7 +119,7 @@ export function rankCandidates(item, remote = []) {
     /* 1. 歌名：完全一致 ≫ 去括号/feat 后一致 ≫ 包含；对不上直接不要 */
     if (xt === wantT) score += 30
     else if (wantC && normText(cleanTitle(x.title)) === wantC) { score += 24; reasons.push('clean-title') }
-    else if (near(xt, wantT) && (xt.includes(wantT) || wantT.includes(xt))) { score += 10; reasons.push('near-title') }
+    else if (nearTitle(xt, wantT) && (xt.includes(wantT) || wantT.includes(xt))) { score += 10; reasons.push('near-title') }
     else continue
     /* 2. 歌手覆盖：至少对上一个（未知歌手除外）；全覆盖再加分 */
     const xa = normText(x.artist)
@@ -200,10 +209,12 @@ export function createMatch({ storage, likes, logger, now = () => Date.now(), fe
     }
   }
 
-  /** 当场匹配一首。opts: { deep, key }。返回 { hit, candidates, level, query, searched }。
+  /** 当场匹配一首。opts: { deep, deepOnMiss, key, pick }。返回 { hit, candidates, level, query, searched }。
+   *  - deep=false 只走浅链；deepOnMiss=true 时浅链连「歌名对得上」的候选都没有（fallback 为空）才继续走 deep 级 ——
+   *    浅链已有候选只是歌手对不上时不再多花 3 个请求（deep 级会带回同一批）。一键入库用它：不漏掉「MB 署名和平台不同」的歌。
    *  - 有 key：结果写回 likes.json 的 source（found 带 hit；none 带最接近的 candidates，供弹窗/下次直接用）。
    *  - pick：用户在弹窗里选了某个候选 id → 从上次写回的候选里取，核实留档后写回 found。 */
-  async function match(item, { deep = true, key = null, pick = null } = {}) {
+  async function match(item, { deep = true, deepOnMiss = false, key = null, pick = null } = {}) {
     const prev = key && likes ? await likes.get(key) : null
     const prevSource = prev && prev.source && typeof prev.source === 'object' ? prev.source : null
     if (pick) {
@@ -222,8 +233,14 @@ export function createMatch({ storage, likes, logger, now = () => Date.now(), fe
     let level = null
     let query = null
     let chosen = null
+    let deepAllowed = null
     for (const step of chain) {
-      if (step.deep && !deep) continue
+      /* deep 级都在链尾：deep=false 时到达第一个 deep 级判一次 —— deepOnMiss 且浅层一个候选都没捞到（fallback 为空）才放行整段 deep，
+       * 之后不再按单个 deep 级的结果重判（recording 级带回一个歌手对不上的候选，不代表 freetext 级也带不出原版） */
+      if (step.deep && !deep) {
+        if (deepAllowed === null) deepAllowed = !!deepOnMiss && !fallback
+        if (!deepAllowed) continue
+      }
       let data
       try {
         data = await fetchJson(mbUrl('recording', { query: step.query, limit: step.limit || 25, ...(step.params || {}) }), { logger })

@@ -33,7 +33,7 @@ await test('兼容入口 pickHit 走 match.js 的评分；文本工具仍从本�
   assert.equal(pickHit({ artist: '邓丽君', title: '我只在乎你' }, [{ kind: 'song', artist: '陳潔麗', title: '我只在乎你', verification: v(99) }]), null)
   assert.equal(pickHit({ artist: 'Max Daniel', title: '-Ramin Djawadi-《权力的游戏》冰与火之歌（重制版）' }, [{ kind: 'song', artist: '青蛙乐队', title: '权力', verification: v(99) }]), null)
   assert.ok(pickHit({ artist: '未知歌手', title: '因为爱情' }, [{ kind: 'song', artist: '王菲, 陈奕迅', title: '因为爱情', verification: v(50) }]))
-  assert.equal(SCAN_VERSION, 3, '十七期：查询链 + 评分改了，旧的 found/none 结果都要重扫')
+  assert.equal(SCAN_VERSION, 4, '十七期：查询链 + 评分改了，旧的 found/none 结果都要重扫；十八期：with 裁歌名 / 括号别名歌手 / CJK 前后缀 / deepOnMiss，再 +1')
 })
 
 {
@@ -55,29 +55,30 @@ await test('兼容入口 pickHit 走 match.js 的评分；文本工具仍从本�
   let failNext = false
   let failAlways = false
   const rec = (id, title, artist) => ({ id, title, 'artist-credit': [{ name: artist }], length: 282145, score: 100, video: false, releases: [{ title: '爱你伍佰年', status: 'Official', 'release-group': {} }] })
-  // MusicBrainz stub：只认字段查询（主歌手 伍佰 命中；无名氏什么都查不到）；后台扫描 deep=false 不该走到全库歌名/自由文本
+  // MusicBrainz stub：只认字段查询（主歌手 伍佰 命中；无名氏什么都查不到）。后台扫描 deep=false，但 deepOnMiss：浅层全空的歌再走全库歌名/自由文本（与一键入库一致）
+  const DEEP_TAIL = ['recording:"查无此歌"', '无名氏 查无此歌']
   const fetchJson = async (url) => {
     const q = new URL(url).searchParams.get('query') || ''
     calls.push(q)
     if (failNext) { failNext = false; throw new Error('MusicBrainz HTTP 429') }
     if (failAlways) throw new Error('MusicBrainz HTTP 429')
     if (q.startsWith('artist:"伍佰" AND recording:"痛哭的人"')) return { recordings: [rec('r9', '痛哭的人', '伍佰 & China Blue')] }
-    if (q.startsWith('recording:') || q.includes('dismax') || q.startsWith('artist:"无名氏" AND recording')) return { recordings: [] }
+    if (q === 'recording:"查无此歌"' || q === '无名氏 查无此歌' || q.startsWith('artist:"无名氏" AND recording')) return { recordings: [] }
     throw new Error('unexpected query: ' + q)
   }
   const matcher = createMatch({ storage, likes, logger, fetchJson })
   const scan = createSourceScan({ likes, matcher, logger, gapMs: 1 })
   const drain = async () => { await tick(); while (scan.status().running) await tick() }
-  await test('与真实 likes 协作：只扫还没入库且没结果的条目；found 写回 source（浅层查询链，不联网兜底）；none 记 checkedAt', async () => {
+  await test('与真实 likes 协作：只扫还没入库且没结果的条目；found 写回 source（浅层命中即停）；none 记 checkedAt（浅层全空才多走 deep 两级）', async () => {
     assert.deepEqual((await likes.missingKeys()).sort(), ['伍佰 & china blue::痛哭的人', '无名氏::查无此歌'])
     scan.scheduleMissing()
     await drain()
     const st = scan.status()
     assert.equal(st.done, 2); assert.equal(st.found, 1); assert.equal(st.error, null); assert.equal(st.running, false)
-    assert.deepEqual(calls, ['artist:"伍佰" AND recording:"痛哭的人"', 'artist:"无名氏" AND recording:"查无此歌"'])
+    assert.deepEqual(calls, ['artist:"伍佰" AND recording:"痛哭的人"', 'artist:"无名氏" AND recording:"查无此歌"', ...DEEP_TAIL])
     const items = (await likes.list()).items
     const found = items.find((it) => it.title === '痛哭的人')
-    assert.equal(found.source.status, 'found'); assert.equal(found.source.hit.id, 'r9'); assert.equal(found.source.level, 'fields'); assert.equal(found.source.v, 3)
+    assert.equal(found.source.status, 'found'); assert.equal(found.source.hit.id, 'r9'); assert.equal(found.source.level, 'fields'); assert.equal(found.source.v, SCAN_VERSION)
     assert.deepEqual(Object.keys(found.source.hit).sort(), ['album', 'artist', 'durationMs', 'id', 'kind', 'source', 'title', 'verification'])
     assert.equal(found.source.hit.verification.source, 'MusicBrainz')
     assert.ok(/^match fields: /.test(found.source.hit.verification.note))
@@ -92,7 +93,7 @@ await test('兼容入口 pickHit 走 match.js 的评分；文本工具仍从本�
     assert.deepEqual(calls, [])
     scan.scheduleMissing({ force: true })
     await drain()
-    assert.deepEqual(calls, ['artist:"无名氏" AND recording:"查无此歌"'])
+    assert.deepEqual(calls, ['artist:"无名氏" AND recording:"查无此歌"', ...DEEP_TAIL])
   })
   await test('持续联网失败：连续 3 首不通才停摆、key 回到队首、status.error 有文案；下一次 schedule 继续', async () => {
     await likes.setSource('无名氏::查无此歌', null)
@@ -118,7 +119,7 @@ await test('兼容入口 pickHit 走 match.js 的评分；文本工具仍从本�
     calls.length = 0
     scan.scheduleMissing()
     await drain()
-    assert.deepEqual(calls, ['artist:"伍佰" AND recording:"痛哭的人"', 'artist:"无名氏" AND recording:"查无此歌"', 'artist:"伍佰" AND recording:"痛哭的人"'])
+    assert.deepEqual(calls, ['artist:"伍佰" AND recording:"痛哭的人"', 'artist:"无名氏" AND recording:"查无此歌"', ...DEEP_TAIL, 'artist:"伍佰" AND recording:"痛哭的人"'])
     const st = scan.status()
     assert.equal(st.error, null); assert.equal(st.pending, 0); assert.equal(st.running, false)
     assert.equal((await likes.get('伍佰 & china blue::痛哭的人')).source.status, 'found')
@@ -130,7 +131,28 @@ await test('兼容入口 pickHit 走 match.js 的评分；文本工具仍从本�
     scan.scheduleMissing()
     await drain()
     assert.deepEqual(calls, ['artist:"伍佰" AND recording:"痛哭的人"'])
-    assert.equal((await likes.get('伍佰 & china blue::痛哭的人')).source.v, 3)
+    assert.equal((await likes.get('伍佰 & china blue::痛哭的人')).source.v, SCAN_VERSION)
+  })
+  await test('评分规则升级后，旧的 none 结果同样自动重扫（7 天 TTL 只信当前版本的负缓存）——线上 v2 留下的 420 条 none 曾把一键入库刷成"未找到"', async () => {
+    // 模拟旧版匹配器留下的 none：版本 2、无 level/query/candidates（与线上 likes.json 里的实况一致），checkedAt 就在刚才
+    await likes.setSource('无名氏::查无此歌', { status: 'none', checkedAt: Date.now(), level: null, query: null, candidates: null, v: 2 })
+    calls.length = 0
+    scan.scheduleMissing() // 不 force：仅凭版本过期就该重查
+    await drain()
+    assert.deepEqual(calls, ['artist:"无名氏" AND recording:"查无此歌"', ...DEEP_TAIL], 'stale-version none must be re-queried without force')
+    const after = (await likes.get('无名氏::查无此歌')).source
+    assert.equal(after.status, 'none'); assert.equal(after.v, SCAN_VERSION, '重查后写回当前版本')
+    // 没有版本号的老 none 也要重查
+    await likes.setSource('无名氏::查无此歌', { status: 'none', checkedAt: Date.now() })
+    calls.length = 0
+    scan.scheduleMissing()
+    await drain()
+    assert.deepEqual(calls, ['artist:"无名氏" AND recording:"查无此歌"', ...DEEP_TAIL])
+    // 当前版本的近期 none → 不再联网
+    calls.length = 0
+    scan.scheduleMissing()
+    await drain()
+    assert.deepEqual(calls, [])
   })
   await test('dispose 清空队列；扫描结束后 likes.list() 带 source，入库后 missingKeys 不再包含', async () => {
     scan.dispose()

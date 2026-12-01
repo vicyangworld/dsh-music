@@ -7,6 +7,7 @@ import { mkdir, readFile, writeFile, rename } from 'node:fs/promises'
 import { join } from 'node:path'
 import { createHash } from 'node:crypto'
 import { mbJson, mbUrl } from './mb.js'
+import { toCandidate, rankCandidates, phrase } from '../match.js'
 
 const CACHE_TTL_MS = 30 * 24 * 3600 * 1000
 const NEG_TTL_MS = 3 * 24 * 3600 * 1000 // 未命中负缓存 3 天（与 images.js 无图负缓存一致）
@@ -78,24 +79,6 @@ export function createVerifier({ storage, logger } = {}) {
     }
   }
 
-  /** artist-credit 与查询歌手比对：任一名字归一后互相包含即认可（容忍 "Beyond" vs "Beyond (乐队)"）。 */
-  function artistMatches(credits, artist) {
-    const q = norm(artist)
-    if (!q) return false
-    return credits.some((c) => {
-      const n = norm(c?.name ?? c?.artist?.name)
-      if (!n) return false
-      return n.includes(q) || q.includes(n)
-    })
-  }
-
-  function titleMatches(candidate, title) {
-    const a = norm(candidate)
-    const b = norm(title)
-    if (!a || !b) return false
-    return a.includes(b) || b.includes(a)
-  }
-
   /** 核实一首：命中返回 {verification, matched:{artist,title,durationMs,album}}，未命中返回 null。 */
   async function verify({ artist, title, durationMs }) {
     const key = cacheKey(artist, title)
@@ -103,8 +86,11 @@ export function createVerifier({ storage, logger } = {}) {
     if (cached) return cached
     if (await readNegative(key)) return null // 3 天内已确认未命中，不重复打 MusicBrainz
 
-    const query = `artist:"${artist}" AND recording:"${title}"`
-    const url = mbUrl('recording', { query, limit: 8 })
+    /* 十九期：查询词按 Lucene 短语转义（歌名带引号 / 括号不再 400），limit 8 → 25；选哪条录音改用与「入库」同一套评分
+     * （match.js rankCandidates：歌名一致 + 歌手对得上 + 偏原版录音室发行 + 时长/专辑佐证 + 翻唱/现场/伴奏扣分）。
+     * 之前是「任一歌手名互相包含 + 时长最接近」，首条常是现场版或同名翻唱。核实记录 / 缓存 / 负缓存的形状都不变。 */
+    const query = `artist:${phrase(artist)} AND recording:${phrase(title)}`
+    const url = mbUrl('recording', { query, limit: 25 })
     let data = null
     try {
       data = await mbJson(url, { logger })
@@ -112,23 +98,19 @@ export function createVerifier({ storage, logger } = {}) {
       warn?.(`dsh-music: MusicBrainz 核实请求失败 ${artist}-${title}: ${err.message}`)
       return null
     }
-    // MB recording.length 单位即毫秒；时长已知时选最接近的命中
     const target = Number(durationMs) > 0 ? Number(durationMs) : null
-    const recordings = Array.isArray(data?.recordings) ? data.recordings : []
-    const hits = recordings.filter((r) => artistMatches(r['artist-credit'] ?? [], artist) && titleMatches(r.title, title))
-    if (hits.length === 0) {
+    const recordings = (Array.isArray(data?.recordings) ? data.recordings : [])
+      .filter((r) => r && r.id && !r.video)
+    const remote = recordings.map((r) => toCandidate(r, 'verify', query))
+    const ranked = rankCandidates({ artist, title, durationMs: target, album: undefined }, remote)
+    const hit = ranked.hit
+    if (!hit) {
       await writeNegative(key, artist, title) // 网络失败不落负缓存（仅确定性未命中）
       return null
     }
-    let best = hits[0]
-    if (target !== null) {
-      const withDur = hits.filter((r) => Number.isFinite(r.length))
-      if (withDur.length > 0) {
-        best = withDur.reduce((a, b) => Math.abs(a.length - target) < Math.abs(b.length - target) ? a : b)
-      }
-    }
+    const best = recordings.find((r) => r.id === hit.id) || recordings[0]
     const mbid = best.id
-    const release = best.releases?.[0]?.title ?? undefined
+    const release = hit.album || best.releases?.[0]?.title || undefined
     // 四期：release-group id 供封面（coverartarchive front-250）用
     const releaseGroupIds = [...new Set((best.releases ?? [])
       .map((r) => r?.['release-group']?.id)
