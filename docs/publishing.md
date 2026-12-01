@@ -2,7 +2,7 @@
 
 本文件说明 dsh-music 如何从仓库发到 GitHub、npm 与 DSH 插件目录（market / awesome-dsh-plugin）。**发布动作只在用户提供凭据后执行**，仓库内不保存任何 token。
 
-版本：`0.8.9`（2026-12-01）。发布前请先读「发布前检查」。
+版本：`0.8.10`（2026-12-01）。发布前请先读「发布前检查」。
 
 ## 包名约定（批5 改名）
 
@@ -344,3 +344,19 @@ Release 说明至少写：七期变更（悬浮标/应用内顶层与跨应用�
 - `scripts/scan-test.mjs` 本次 **3 条 FAIL，属数据漂移不是回归**：它自 v0.3.0 起硬编码用户真实 `~/Music` 的曲目数（`spotify-liked === 55`、`apple-music === 6`、总数 ≥55），本机曲库已长到 64 / 7 首；该脚本不在本次改动范围（未触碰扫描代码），`source-scan-test` 7/7 仍绿。此前各版记「scan-test 全绿」是计数恰好相等；后续若要保留该脚本，断言应改成「≥ 当前值」或改成对夹具目录扫描。
 - 本机 `gh repo fork --clone` 对 fork 的完整 clone 会挂住（目录下只有 `.git`、无提交），`--depth=1 --single-branch` 浅克隆 + `git fetch --depth=1 upstream main` 几秒即完成；目录仓库的 `scripts/check-submission.mjs` 依赖 `js-yaml`，需先在克隆目录 `npm install --ignore-scripts`（11 个包）。
 - 本机 profile 的 `@vicyangorg/dsh-music` 仍是 `link:` 到仓库 `bundle/` 的开发链接安装，发版不影响它（CSS 改动已随 GUI 刷新生效）。
+
+## 22. v0.8.10 实际发布记录（2026-12-01）
+
+| 通道 | 状态 | 说明 |
+|---|---|---|
+| main 提交 | ✅ | `944b368` `feat(liked, reco)`：十九期（行级动态状态 / 单文件下载进度 / 推荐线评分统一 / 可停止）+ 音源匹配修复——`ingest.js` / `source-scan.js` 的 none 负缓存补 `prev.v === SCAN_VERSION`（旧规则留下的 none 永远不重查是线上「一键入库几秒跑完整批未找到」的根因）、`deepOnMiss`（浅层连歌名对得上的候选都没有时再走 recording / freetext）、CJK 歌名前后缀容差（互相包含且长度差 ≤3 字）、`artistsOf` 拆「艺名(本名)」、`cleanTitle` 不截 with、`SCAN_VERSION` 3 → 4；`5514fe8` `chore(release): v0.8.10`（`bundle/package.json`、`bundle/README.md`、`DETAIL.md` FAQ、根 README 0.8.10 节 / 验证行 / 分发行 / 安装示例）。README / DETAIL 的十九期段与发版段用 `git diff -U0` 拆 hunk + `git apply --cached --unidiff-zero` 分别入两个提交。未提交：`stage-ui/`、`src/`、`scripts/companion/`（与本插件无关的本地目录，见 §20）。发布前把注释 / README 里的曲库真实歌手名与曲目计数泛化（测试夹具里的公开歌名保留）。 |
+| 发布前门禁 | ✅ | `packaging-check` 14/14、`import-smoke` 34 模块、`client-render-smoke` 317/317、`reco-test` 222/222、`new-releases-refresh` 7/7、`liked-sync-test` 31/31、`liked-sync-client-test` 21/21、`download-queue-test` / `source-scan-test` 8/8 / `icon-route-test` 4/4 / `ingest-test` 7 组 / `match-test` 15 项 / `verify-rank-test` / `v6b4-test` / `v8-taste-test` / `s3-test` / `v3b1-test` 全绿；`npm pack ./bundle` → `cold-install-smoke` 20/20，包内 68 个文件与 `bundle/` 逐字节一致。`scan-test` 仍是数据漂移（同 §21），未运行。 |
+| GitHub tag | ✅ | `v0.8.10` 指向 `5514fe8`（附注标签 `9581f0a`，https://github.com/vicyangworld/dsh-music/releases/tag/v0.8.10 ） |
+| GitHub Release | ✅ | 资产 `vicyangorg-dsh-music-0.8.10.tgz`（572143 B，shasum `eb1817f39c76a02e14a444a5faec8d615a6cdacf`，published 2026-12-01T08:46:31Z）；说明含新功能 / 修复表（根因 → 修法，含一条「未修」）/ 回归测试 / 安装命令 / 数据位置 / 已知限制 |
+| npm | ✅ | `npm publish --access public` → 202 异步处理 → `+ @vicyangorg/dsh-music@0.8.10`；约 2 分钟后 `npm view --prefer-online`：`dist-tags.latest=0.8.10`、`fileCount=68`、shasum `eb1817f3…` 与本地 dist tgz / Release 资产 / `npm pack @vicyangorg/dsh-music@0.8.10 --prefer-online` 回下 四方一致 |
+| 目录 PR | ✅ 复用 #20299 | #20299（0.8.9）当时仍未合并、无评审无评论，没有再开一个会冲突的新 PR：fork 分支 `bump-dsh-music-0.8.9` 重置到 upstream/main `eea5b39`（仍是 0.8.8）后放单个 commit `b9ded71` 「Update dsh-music to 0.8.10」，只改 `data/plugins/vicyangworld__dsh-music--bundle.yml`（tarball → `v0.8.10`，中英描述各补 0.8.9 一句 + 0.8.10 一句，英文无 `'`），`check-submission --base upstream/main` → 1 entry all pass，`--force-with-lease=refs/heads/<branch>:<旧 tip>` 推送，`gh pr edit` 改标题与正文 → https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/20299 「Update dsh-music to 0.8.10」（OPEN，MERGEABLE） |
+
+- 本次两条经验：① 浅克隆（`--depth=1`）里 `git diff upstream/main...HEAD` 报 `no merge base`，`check-submission` 会退化成检查全部 14109 条并报「adds 14109 entries; the limit is 3」——先 `git fetch --depth=20 upstream main` 再跑；② `--force-with-lease` 不带显式值时用的是本地 `origin/<branch>` 跟踪引用，浅克隆只抓到 `FETCH_HEAD` 的话会报 `stale info` 拒绝推送，要写成 `--force-with-lease=refs/heads/<branch>:<远端旧 tip 的完整 sha>`。
+- 匹配修复的「未修」项：歌手在 MusicBrainz 的署名与平台化名 / 本名漂移（如实体名与录音署名不同），需按 MBID 解析歌手实体，留后续版本。
+- 本机 profile 的 `@vicyangorg/dsh-music` 仍是 `link:` 到仓库 `bundle/`，发版后已 `plugin_manager set_plugin include:dsh-music enabled=false/true` 重载；用户再点一次「一键入库」即可按 v4 重扫。
+
