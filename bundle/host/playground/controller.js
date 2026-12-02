@@ -21,7 +21,7 @@ function nextAt(v){
 export function demoSeed(createState){
   return createState({storyId:'local-demo-001',title:'最后一封电报',seedTitle:'第一章 · 没有寄出的声音',seedBody:BODY,seedSong:SEED,users:[...ACTORS],publishedAt:START});
 }
-export function createPlaygroundController({enabled,getStore}){
+export function createPlaygroundController({enabled,getStore,resolveLocal=()=>null}){
   function get(actor=ACTORS[0]){
     requireThat(ACTORS.includes(actor),'BAD_ACTOR');
     const base={enabled:!!enabled,simulated:true,actor,actors:[],songs:[],started:false,view:null,nextAt:null};
@@ -51,7 +51,15 @@ export function createPlaygroundController({enabled,getStore}){
       case 'JOIN':result=s.send({actor,type:'JOIN',key});break;
       case 'RATE':result=s.send({actor,type:'RATE',key,chapter:input.chapter,score2:input.score2});break;
       case 'NOMINATE':{
-        const song=SONGS.find(x=>x.id===input.songId);
+        let song=SONGS.find(x=>x.id===input.songId);
+        // An explicit local selection is a demo identity, not a verified MB recording.
+        // Reconstruct allowed fields; never retain paths or arbitrary client metadata.
+        if(!song&&typeof input.songId==='string'&&/^local:[a-f0-9]{16}$/.test(input.songId)){
+          const id=input.songId.slice(6),meta=resolveLocal(id);
+          if(meta&&textOK(meta.title,200)&&textOK(meta.artist,200)&&meta.title.length<=200&&meta.artist.length<=200){
+            song={id:input.songId,title:meta.title,artist:meta.artist,verified:true,localTrackId:id};
+          }
+        }
         requireThat(song,'UNKNOWN_FIXTURE_SONG');
         result=s.send({actor,type:'NOMINATE',key,round:input.round,song,reason:input.reason});break;
       }
