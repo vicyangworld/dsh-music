@@ -1,0 +1,53 @@
+name: Playground PostgreSQL verification
+on:
+  push:
+    branches: [feat/playground-phase-a]
+    paths:
+      - 'services/playground-db/**'
+      - '.github/workflows/playground-postgres.yml'
+permissions:
+  contents: read
+concurrency:
+  group: playground-postgres-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: playground_test
+          POSTGRES_PASSWORD: local-ci-fixture-only
+          POSTGRES_DB: playground_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U playground_test -d playground_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: playground_test
+      PGPASSWORD: local-ci-fixture-only
+      PGDATABASE: playground_test
+      PLAYGROUND_DB_TEST: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Identify runtime and apply migration
+        run: |
+          git rev-parse HEAD
+          node --version
+          psql --version
+          psql -X -v ON_ERROR_STOP=1 -c 'SELECT version()'
+          psql -X -v ON_ERROR_STOP=1 -f services/playground-db/migrations/001_core.sql
+      - name: Real PostgreSQL transaction tests
+        run: node --test services/playground-db/core.test.mjs
