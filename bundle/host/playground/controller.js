@@ -14,7 +14,7 @@ function nextAt(v){
   const r=v.round,c=v.chapters.at(-1);
   if(r?.status==='NOMINATING')return r.nominationClose;
   if(r?.status==='VOTING')return r.voteClose;
-  if(r?.status==='WRITING')return null; // deliberate manual publication/cancellation
+  if(r?.status==='WRITING')return r.writeDeadline; // explicit simulator deadline; no automatic chapter generation
   if(!c.result&&c.ratingClose!==null)return c.ratingClose;
   return v.story.nextOpenAt;
 }
@@ -40,7 +40,7 @@ export function createPlaygroundController({enabled,getStore,resolveLocal=()=>nu
       requireThat(Object.keys(input).every(k=>['actor','action'].includes(k)),'BAD_FIELDS');
       getStore(true);return get(actor);
     }
-    const keys={JOIN:[],RATE:['chapter','score2'],NOMINATE:['round','songId','reason'],VOTE:['round','candidateId'],ADVANCE:['target'],PUBLISH:['round','title','body'],CANCEL:['round','reason'],RESUME_RATING:[],EPILOGUE:['title','body'],SEAL_INCOMPLETE:['reason']};
+    const keys={JOIN:[],RATE:['chapter','score2'],NOMINATE:['round','songId','reason'],VOTE:['round','candidateId'],ADVANCE:['target'],PUBLISH:['round','title','body'],CANCEL:['round','reason'],RESUME_RATING:[],PLAN_ENDING:['reason'],EPILOGUE:['title','body'],SEAL_INCOMPLETE:['reason']};
     requireThat(own(keys,action),'BAD_ACTION');
     requireThat(Object.keys(input).every(k=>['actor','action','key',...keys[action]].includes(k)),'BAD_FIELDS');
     requireThat(typeof input.key==='string'&&/^[A-Za-z0-9:_-]{1,128}$/.test(input.key),'BAD_KEY');
@@ -76,6 +76,9 @@ export function createPlaygroundController({enabled,getStore,resolveLocal=()=>nu
         requireThat(textOK(input.reason,200),'BAD_REASON');
         result=s.operator({type:'CANCEL',key:'manual:'+key,round:input.round,reason:input.reason.trim()});break;
       case 'RESUME_RATING':result=s.operator({type:'RESUME_RATING',key:'manual:'+key});break;
+      case 'PLAN_ENDING':
+        requireThat(textOK(input.reason,200),'BAD_REASON');
+        result=s.operator({type:'PLAN_ENDING',key:'manual:'+key,approved:true,reason:input.reason.trim()});break;
       case 'EPILOGUE':
         requireThat(textOK(input.title,200)&&textOK(input.body,4000),'BAD_CHAPTER');
         result=s.operator({type:'EPILOGUE',key:'manual:'+key,approved:true,title:input.title.trim(),body:input.body.trim()});break;
