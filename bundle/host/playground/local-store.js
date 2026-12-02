@@ -9,7 +9,7 @@ import { cryptoTie, commitment, verify } from './tie.js';
 // is required. A leftover lock after an abnormal exit requires operator recovery.
 const FORMAT = 'dsh-music/playground-local/v1';
 const MAX_BYTES = 16 * 1024 * 1024;
-const MANUAL = new Set(['PUBLISH', 'CANCEL', 'DISQUALIFY', 'RESUME_RATING', 'EPILOGUE', 'SEAL_INCOMPLETE']);
+const MANUAL = new Set(['PUBLISH', 'CANCEL', 'DISQUALIFY', 'RESUME_RATING', 'PLAN_ENDING', 'EPILOGUE', 'SEAL_INCOMPLETE']);
 const USER = new Set(['JOIN', 'RATE', 'NOMINATE', 'VOTE']);
 const hash = s => createHash('sha256').update(s).digest('hex');
 function requireThat(ok, code) {
