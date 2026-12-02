@@ -57,7 +57,8 @@ BEGIN
 END $$;
 
 -- Review payload: object keyed by canonical voter UUID, each value contains
--- valid:boolean and, for invalid votes, a non-empty reason. Every final
+-- valid:boolean, revision (decimal string), candidateId (UUID string) and, for
+-- invalid votes, a non-empty reason. Every final
 -- ballot must be classified explicitly. This is an internal operator action,
 -- not a public API. Risk policy and authorization remain separate gates.
 CREATE FUNCTION cancel_round(p_round uuid,p_operator text,p_reason text,p_verdicts jsonb)
@@ -87,6 +88,11 @@ BEGIN
    IF verdict IS NULL THEN RAISE EXCEPTION 'INCOMPLETE_VOTE_REVIEW'; END IF;
    IF jsonb_typeof(verdict) IS DISTINCT FROM 'object'
      OR jsonb_typeof(verdict->'valid') IS DISTINCT FROM 'boolean' THEN RAISE EXCEPTION 'BAD_VOTE_REVIEW'; END IF;
+   IF jsonb_typeof(verdict->'revision') IS DISTINCT FROM 'string'
+     OR jsonb_typeof(verdict->'candidateId') IS DISTINCT FROM 'string'
+     OR (verdict->>'revision') IS DISTINCT FROM v.revision::text
+     OR (verdict->>'candidateId') IS DISTINCT FROM v.candidate_id::text THEN
+     RAISE EXCEPTION 'STALE_VOTE_REVIEW'; END IF;
    IF (verdict->>'valid')::boolean THEN
      IF v.candidate_status<>'VALID' THEN RAISE EXCEPTION 'INVALID_REWARD_CANDIDATE'; END IF;
      valid_count:=valid_count+1;
