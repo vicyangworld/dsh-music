@@ -6,7 +6,7 @@ Updated 2026-12-03. Scope: Playground_PRD_v1.0.md and Playground_TDD_v1.0.md. Th
 
 - [B2a reward and reviewed cancellation evidence](verification/2026-12-03-b2a-rewards-cancel.md)
 - B1 native PostgreSQL CI run 46957943688 at 66357ea86475461a6561395a300f178fcff79ee3: 6/6 TAP (five subtests plus parent), PostgreSQL 16.16, Node v22.23.5; 100 SQL requests / at most 24 simultaneous connections, exactly 10 accepted. Not authenticated HTTP load.
-- B2a migration + reward/cancellation tests and native CI submitted through f32cbcc55ca5a8e7a92ebaa100f5a5236c3a1fd1; run 46969068351 pending. No new native pass claimed.
+- B2a migration + reward/cancellation tests and native CI submitted through f32cbcc55ca5a8e7a92ebaa100f5a5236c3a1fd1; run 46969068351 actual logs: migrations applied; B1 6/6 and B2a 7/7 TAP pass, 0 fail (11 subtests + 2 parents total); actual host not verified.
 
 - [B1 PostgreSQL transactional core and A5 native evidence](verification/2026-12-03-b1-postgres-core.md)
 - A5 native CI run 46949579412 on 83500fc1960a2c31b4ceb002b21cc4b1ddd76505: 28/28 TAP, 420/420 smoke, package dry-run 78 entries. Actual host still unverified.
@@ -34,7 +34,7 @@ Updated 2026-12-03. Scope: Playground_PRD_v1.0.md and Playground_TDD_v1.0.md. Th
 | A2 | Domain rules, score boundaries, wallet, tie, local clock and durable store | A4 and A5 native suites passed; continue invariant coverage |
 | A3 | Real bundle source tab, local Host endpoint, opt-in simulator, UI and playback callback | Actual host startup/route origin/disposal, A4 full persistent HTTP relay and npm dry-run passed; A5 eligibility implemented, native rerun passed; visual/keyboard/theme/local audio verification and actual install |
 | B1 | Initial migration + join/nominate/vote SQL and real DB tests authored | Native 6/6 passed; identity, authorization, reward/settlement, ratings, HTTP and 100 concurrent clients, canonical recording resolution |
-| B2 | B2a daily reward + reviewed cancellation SQL and test suite committed; CI pending | Native B2a verification, tally, normal publication settlement, rating, durable scheduling, outbox, human approval, actual invite-only shared story |
+| B2 | B2a daily reward + reviewed cancellation SQL native tests passed | Tally, normal publication settlement, rating, durable scheduling, outbox, human approval, actual invite-only shared story |
 | C1 | Not started | Safe adapters, Story Bible, structured workflows, budget guards |
 | C2 | Not started | Ten real chapters, independent human blind review; no synthetic substitute |
 | D1 | Not started | Installed plugin and shared service integration, verified native regression |
@@ -49,8 +49,8 @@ Partial indicates local evidence only; **no final production acceptance is claim
 | T-01 | Partial | 10-seat rule exercised locally and in native PostgreSQL (100 requests, max 24 parallel connections); 100 authenticated HTTP clients absent |
 | T-02 | Partial | Local idempotency and manual publish/cancel replay; native API+DB retries |
 | T-03 | Partial | Local wallet logic; concurrent transactional boundaries |
-| T-04 | Partial | Local settle/refund; B2a atomic DB cancellation written, native test pending; normal publication settlement and endpoint outstanding |
-| T-05 | Partial | Local daily reward/cap; B2a cross-story/day/cap claim SQL written, native test pending; rating and multi-device integration outstanding |
+| T-04 | Partial | Local settle/refund; B2a atomic DB cancellation native tests passed; normal publication settlement and endpoint outstanding |
+| T-05 | Partial | Local daily reward/cap; B2a shared-wallet day/cap claim native tests passed; rating and multi-device integration outstanding |
 | T-06 | Partial | Injected simulation clock; DB authoritative time and actual scheduler |
 | T-07 | Partial | Local votes/quorum; real identity/qualification and DB locking |
 | T-08 | Partial | Relocated native proof tests passed on A4; A5 native rerun passed; shared proof audit |
@@ -65,4 +65,4 @@ Partial indicates local evidence only; **no final production acceptance is claim
 | T-17 | Pending | Actual database/service load and timing evidence |
 | T-18 | Partial | Local persistence/recovery and cancellation; production backup/recovery, audits/identity deletion |
 
-Next implementation priority: obtain and fix B2a PostgreSQL CI results; implement atomic publication settlement, ratings and scheduling; real DSH installation and browser/keyboard/contrast/audio checks remain blocked without the host. Continue independent Phase B transaction and service implementation/tests where possible, without network deployment or paid services. Local tracks remain local identities, not canonical cross-source recordings; all mock actors and story content remain labelled as simulation. Feature remains disabled by default.
+Next implementation priority: implement finalized tally snapshot, atomic publication settlement, ratings and scheduling; real DSH installation and browser/keyboard/contrast/audio checks remain blocked without the host. Continue independent Phase B transaction and service implementation/tests where possible, without network deployment or paid services. Local tracks remain local identities, not canonical cross-source recordings; all mock actors and story content remain labelled as simulation. Feature remains disabled by default.
