@@ -393,3 +393,17 @@ Release 说明至少写：七期变更（悬浮标/应用内顶层与跨应用�
 | 本机 profile | ✅ | 仍为 `link:` 安装，发版不影响；host 模块有改动，需 `plugin_manager set_plugin include:dsh-music enabled=false/true` 重载一次 |
 
 - 本次经验：① 真实 GUI 里悬停截图必须用合成鼠标移动（`browser_drag` 从空白处拖进栏内，`from` 要传坐标而不是 ref），并先注入 `user-select:none` 防止拖选文本；合成拖拽经过进度条区域时 `.dshm-time` 会瞬时显示负值（`formatTime(<0)` 返回 `--:--`，`Slider` 入参已夹取 0–1），属合成输入的瞬态渲染。② `browser_shot` 的 region 截图在部分会话里会从页面顶部截起，改用整页截图 + PIL 裁切更稳。③ 目录条目里英文描述不能出现 `'`（单引号字符串），新增句子写成无撇号形式。
+
+## 25. v0.8.15 实际发布记录（2026-12-02）
+
+| 步骤 | 结果 | 记录 |
+|---|---|---|
+| 版本决定 | ✅ | 0.8.14 已发 npm，播放栏三行歌词改动在其后合入工作区，故单独发 0.8.15：`bundle/package.json` 0.8.14 → 0.8.15 |
+| main 提交 | ✅ | `3fea69a` `feat(0.8.15)`：7 文件，+199 / −88——`bundle/client/index.js`（`PlayBarLyricLines` 三槽 prev/current/next + `seekVersion` 跳播不播换句 + 底缘 2px 进度线 + 左区封面/歌名分层 + `:has()` 统一悬停/焦点/拖动 + 窄容器 560 规则）、`scripts/client-render-smoke.mjs` 414 → 420 例、README / bundle README / DETAIL / publishing 版本行。未提交：`stage-ui/`、`src/`、`scripts/companion/`（同 §23 / §24） |
+| 发布前门禁 | ✅ | `client-render-smoke` 420/420、`packaging-check` 16/16、`import-smoke` 34、`cold-install-smoke` 20/20（`npm pack ./bundle` → 72 文件、636660 B、shasum `6543791…` / sha256 `9c94d0fc…`）；host 套件全绿：icon-route 4、liked-sync 31、liked-sync-client 21、download-queue、source-scan 8、ingest 7 组、match 15、verify-rank、download-service-client 5、bundled-spotify-sync、platform-verify、cold-start-sections、lock-and-sync-discovery、media-core-search、download-resilience、binary-resolver、client-diagnostic-routes、new-releases-refresh、`v8-taste-test`、`s3-test`、`v2b1/2/3`（v2b3 「1 项失败 / 大小写不敏感匹配 Beyond」仍为既知数据漂移）、`v3b1`、`v5b1`、`v6b4`、`v7b2`、`v7b2-starter-smoke` |
+| GitHub tag / Release | ✅ | `v0.8.15` → `3fea69a`；Release 资产 `vicyangorg-dsh-music-0.8.15.tgz`（636660 B，shasum `6543791…`，https://github.com/vicyangworld/dsh-music/releases/tag/v0.8.15 ） |
+| npm | ✅ | `npm publish --access public` → `+ @vicyangorg/dsh-music@0.8.15`（72 文件，异步处理约 3 分钟）；`npm view --prefer-online`：`version=0.8.15`、`dist-tags.latest=0.8.15`、shasum `654379138e51ad415add79a54614828aa857a46f`，与本地 pack / Release 资产一致 |
+| 目录 PR | ✅ | 复用已开 PR https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/20542 （同一 fork 分支 `bump-dsh-music-0.8.14`），force-push 为基于 upstream/main `8d8c8abda` 的单 commit `f0f3b813f`「Update dsh-music to 0.8.15」，只改 `data/plugins/vicyangworld__dsh-music--bundle.yml`（tarball → `v0.8.15`，中英描述各补 0.8.15 一段，英文无 `'`）；`GITHUB_TOKEN=$(gh auth token) node scripts/check-submission.mjs --base upstream/main` → 1 entry all pass；PR 标题已改为「Update dsh-music to 0.8.15」，状态 OPEN / MERGEABLE |
+| 本机 profile | ✅ | 仍为 `link:` 安装，发版不影响；本次只改 client bundle，GUI 重载客户端插件即可（host 模块未改，无需重载 host） |
+
+- 本次经验：① `git push --force-with-lease` 需显式写旧 sha（`--force-with-lease=<branch>:<old-sha>`）才可靠；② 分支先 `reset --hard upstream/main` 再追加改动会丢掉原 PR commit 的全部内容，需用 `git show <old-commit>:<path>` 恢复 PR 版文件后再叠加；③ npm 新版本传播本轮约 3 分钟，`npm view --prefer-online` 轮询即可，不必重发。
