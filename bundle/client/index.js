@@ -1880,46 +1880,76 @@ window.__ModuleLoader__.load({
 .dshm-now-like.dshm-like-btn-on{background:transparent;}
 .dshm-transport>.dshm-now-actions{margin:0 4px 0 auto;}
 .dshm-transport>.dshm-now-actions .dshm-now-like{width:30px;height:30px;color:var(--dsw-alias-label-tertiary);}
-/* 二十六期：面板底部常驻播放栏（docked）。两层：底层是单行歌词——常态只看到它（没歌词时退回「歌名 · 歌手」），
-   上层是与悬浮迷你条同一套元素（曲目信息 | ⏮ ⏯ ⏭ ♥ | 带时间的进度 | 迷你条开关 ···），光标进入 / 键盘聚焦才浮现，
-   此时歌词退为背景。磨砂底 + 顶部分隔线，与 sticky 表头同一种材质，背景预设透过来；颜色全走 token。
-   窄容器下先藏时间标签，再把进度条折到第二行——任何宽度都不丢控制。 */
+/* 底部播放栏：曲目封面保持原位，歌词和控件轮流显示。 */
 @keyframes dshm-playbar-in{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:none;}}
-.dshm-playbar{flex:none;position:relative;z-index:1;height:60px;border-top:1px solid var(--dsw-alias-border-l1);background:color-mix(in srgb,var(--dsw-alias-bg-base) 84%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);animation:dshm-playbar-in .22s ease-out;}
-.dshm-playbar-lyric{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:0 var(--dshm-pad);appearance:none;border:0;background:transparent;margin:0;font:inherit;font-size:15px;font-weight:500;letter-spacing:.01em;color:var(--dsw-alias-label-secondary);text-align:center;cursor:pointer;transition:opacity .18s ease,filter .18s ease,color .18s ease;}
+.dshm-playbar{flex:none;position:relative;z-index:1;height:60px;--dshm-playbar-info-width:clamp(114px,18cqi,200px);display:grid;grid-template-columns:var(--dshm-playbar-info-width) auto minmax(0,1fr) auto;grid-template-rows:minmax(0,1fr);align-items:center;gap:0 14px;padding:0 var(--dshm-pad);box-sizing:border-box;border-top:1px solid var(--dsw-alias-border-l1);background:color-mix(in srgb,var(--dsw-alias-bg-base) 84%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);animation:dshm-playbar-in .22s ease-out;}
+.dshm-playbar-lyric{position:absolute;inset:0 calc(var(--dshm-pad) + var(--dshm-playbar-info-width) + 14px);display:flex;align-items:center;justify-content:center;padding:0;appearance:none;border:0;background:transparent;margin:0;font:inherit;font-size:15px;font-weight:500;letter-spacing:.01em;color:var(--dsw-alias-label-secondary);text-align:center;cursor:pointer;visibility:var(--dshm-playbar-lyric-visibility,visible);}
 .dshm-playbar-lyric-on .dshm-playbar-lyric{color:var(--dsw-alias-label-primary);}
-.dshm-playbar-lyric:hover{color:var(--dsw-alias-brand-text);}
 .dshm-playbar-lyric:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-3px;border-radius:8px;}
-.dshm-playbar-ui{position:absolute;inset:0;display:grid;grid-template-columns:minmax(0,1.1fr) auto minmax(120px,1.6fr) auto;align-items:center;gap:14px;padding:0 var(--dshm-pad);opacity:0;pointer-events:none;transition:opacity .18s ease;}
-.dshm-playbar:hover .dshm-playbar-ui,.dshm-playbar:focus-within .dshm-playbar-ui{opacity:1;pointer-events:auto;}
-.dshm-playbar:hover .dshm-playbar-lyric,.dshm-playbar:focus-within .dshm-playbar-lyric{opacity:.14;filter:blur(.4px);pointer-events:none;}
-@media (hover:none){.dshm-playbar-ui{opacity:1;pointer-events:auto;}.dshm-playbar-lyric{opacity:.14;pointer-events:none;}}
-.dshm-playbar-info{display:flex;align-items:center;gap:10px;min-width:0;}
-.dshm-playbar-text{display:flex;flex-direction:column;gap:1px;min-width:0;}
+.dshm-playbar-lyric-lines{display:grid;grid-template-columns:minmax(0,1fr) fit-content(48%) minmax(0,1fr);align-items:center;column-gap:10px;width:100%;}
+.dshm-playbar-lyric-line{position:relative;display:block;overflow:hidden;min-height:20px;line-height:20px;font-size:12px;font-weight:400;opacity:.6;}
+.dshm-playbar-lyric-prev{text-align:end;}
+.dshm-playbar-lyric-current{font-size:16px;font-weight:550;opacity:1;}
+.dshm-playbar-lyric-next{text-align:start;}
+.dshm-playbar-lyric-text{display:block;}
+.dshm-playbar-lyric-out{position:absolute;inset:0;opacity:0;}
+@keyframes dshm-playbar-lyric-step{0%,25%{transform:translateX(6px);opacity:0;}}
+@keyframes dshm-playbar-lyric-exit{from{opacity:1;}70%,to{transform:translateX(-6px);opacity:0;}}
+@media (prefers-reduced-motion:no-preference){
+  .dshm-playbar-lyric-step .dshm-playbar-lyric-text{animation:dshm-playbar-lyric-step .18s ease-out;}
+  .dshm-playbar-lyric-step .dshm-playbar-lyric-out{animation:dshm-playbar-lyric-exit .18s ease-out;}
+}
+.dshm-playbar-progress{position:absolute;inset:auto 0 0;height:2px;background:var(--dsw-alias-border-l1);pointer-events:none;visibility:var(--dshm-playbar-lyric-visibility,visible);}
+.dshm-playbar-progress>span{display:block;height:100%;background:var(--dsw-alias-brand-primary);opacity:.62;}
+.dshm-playbar-ui{display:contents;}
+.dshm-playbar-ui>*{opacity:var(--dshm-playbar-ui-opacity,0);pointer-events:var(--dshm-playbar-ui-events,none);transition:var(--dshm-playbar-ui-transition,none);}
+/* 保留歌词按钮的键盘焦点；控件只在淡入时过渡，退出时立即让出歌词的位置。 */
+.dshm-playbar:is(:hover,:has(.dshm-playbar-info :focus-visible,.dshm-playbar-ui :focus-visible,.dshm-slider-drag)):not(:has(.dshm-playbar-lyric:focus-visible)){
+  --dshm-playbar-lyric-visibility:hidden;
+  --dshm-playbar-ui-opacity:1;
+  --dshm-playbar-ui-events:auto;
+  --dshm-playbar-ui-transition:opacity .14s ease-out;
+}
+@media (hover:none){
+  .dshm-playbar{--dshm-playbar-lyric-visibility:hidden;--dshm-playbar-ui-opacity:1;--dshm-playbar-ui-events:auto;}
+}
+@media (prefers-reduced-motion:reduce){.dshm-playbar-ui>*{transition:none;}}
+.dshm-playbar-info{position:relative;grid-area:1/1;display:flex;align-items:center;gap:8px;min-width:0;}
+.dshm-playbar-text{position:relative;flex:1;min-width:0;}
 .dshm-playbar-title,.dshm-playbar-artist{appearance:none;border:0;background:transparent;padding:0;margin:0;font:inherit;text-align:left;cursor:pointer;max-width:100%;border-radius:4px;}
-.dshm-playbar-title{font-size:13px;font-weight:600;color:var(--dsw-alias-label-primary);}
-.dshm-playbar-artist{font-size:12px;line-height:16px;color:var(--dsw-alias-label-tertiary);}
+.dshm-playbar-title{display:block;font-size:13px;line-height:16px;font-weight:600;color:var(--dsw-alias-label-primary);}
+.dshm-playbar:not(.dshm-playbar-lyric-on) .dshm-playbar-title{opacity:var(--dshm-playbar-ui-opacity,0);pointer-events:var(--dshm-playbar-ui-events,none);}
+.dshm-playbar-artist{position:absolute;inset:calc(100% + 1px) auto auto 0;font-size:12px;line-height:16px;color:var(--dsw-alias-label-tertiary);opacity:var(--dshm-playbar-ui-opacity,0);pointer-events:var(--dshm-playbar-ui-events,none);}
 .dshm-playbar-title:hover,.dshm-playbar-artist:hover:not(.dshm-playbar-artist-static){color:var(--dsw-alias-brand-text);text-decoration:underline;}
 .dshm-playbar-title:focus-visible,.dshm-playbar-artist:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;}
 .dshm-playbar-artist-static{cursor:default;}
 .dshm-playbar-error{color:var(--dsw-alias-state-error-primary);}
 .dshm-playbar-controls,.dshm-playbar-side{display:flex;align-items:center;gap:2px;}
+.dshm-playbar-controls{grid-area:1/2;}
+.dshm-playbar-side{grid-area:1/-2;}
 .dshm-playbar-controls .dshm-iconbtn,.dshm-playbar-side .dshm-iconbtn{width:32px;height:32px;}
 .dshm-playbar-play{width:34px;height:34px;border-radius:50%;border:0;padding:0;flex:none;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-inverted);box-shadow:0 2px 8px var(--dsw-alias-bg-mask-2);transition:background .15s ease,color .15s ease;}
 .dshm-playbar-play:hover:not(:disabled){background:var(--dsw-alias-button-primary-hover);color:var(--dsw-alias-label-primary-inverted);}
 .dshm-playbar-play:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;}
-.dshm-playbar-seek{display:flex;align-items:center;gap:10px;min-width:0;}
+.dshm-playbar-seek{grid-area:1/3;display:flex;align-items:center;gap:10px;min-width:0;}
 .dshm-playbar-seek .dshm-slider{height:24px;}
 .dshm-playbar-like{width:32px;height:32px;}
 .dshm-playbar-mode{min-width:32px;}
 @container (max-width:760px){
-  .dshm-playbar-ui{grid-template-columns:minmax(0,1fr) auto minmax(80px,1fr) auto;gap:10px;}
+  .dshm-playbar{column-gap:10px;}
+  .dshm-playbar-lyric{inset-inline:calc(var(--dshm-pad) + var(--dshm-playbar-info-width) + 10px);}
   .dshm-playbar .dshm-time{display:none;}
 }
 @container (max-width:560px){
-  .dshm-playbar{height:84px;}
-  .dshm-playbar-ui{grid-template-columns:minmax(0,1fr) auto auto;grid-template-rows:auto auto;row-gap:2px;padding-top:8px;padding-bottom:6px;}
-  .dshm-playbar-seek{grid-column:1 / -1;grid-row:2;}
+  .dshm-playbar{height:84px;grid-template-columns:minmax(0,1fr) auto auto;grid-template-rows:minmax(0,1fr) 24px;padding-block:4px;}
+  .dshm-playbar-title{opacity:var(--dshm-playbar-ui-opacity,0);pointer-events:var(--dshm-playbar-ui-events,none);}
+  .dshm-playbar-lyric{inset-inline:calc(var(--dshm-pad) + 44px);}
+  .dshm-playbar-seek{grid-area:2/1/3/-1;}
+}
+@container (max-width:380px){
+  .dshm-playbar{column-gap:6px;}
+  .dshm-playbar-controls .dshm-iconbtn,.dshm-playbar-side .dshm-iconbtn{width:28px;}
+  .dshm-playbar-mode{min-width:28px;}
 }
 .dshm-transport>.dshm-now-actions .dshm-now-like:hover{color:var(--dsw-alias-label-primary);}
 .dshm-transport>.dshm-now-actions .dshm-now-like.dshm-like-btn-on{color:var(--dshm-love);}
@@ -3724,6 +3754,7 @@ window.__ModuleLoader__.load({
         playing: false,
         loading: false,
         position: 0,
+        seekVersion: 0,
         duration: 0,
         volume: typeof prefs.volume === 'number' ? Math.min(1, Math.max(0, prefs.volume)) : 0.9,
         muted: !!prefs.muted,
@@ -3977,7 +4008,7 @@ window.__ModuleLoader__.load({
         const dur = snap().duration;
         const target = Math.min(Math.max(0, seconds), dur > 0 ? dur : seconds);
         try { audio.currentTime = target; } catch { /* not seekable yet */ }
-        set({ position: target });
+        set({ position: target, seekVersion: snap().seekVersion + 1 });
       }
 
       function setVolume(v) {
@@ -7371,15 +7402,36 @@ window.__ModuleLoader__.load({
     /* ================================================================
      * 13b. Play bar (docked at the bottom of the music panel — 二十六期)
      * ================================================================ */
-    /* 面板内常驻走带：有已加载曲目就显示（暂停也显示，不随播放状态跳动）。
-     * 两层：底层是单行歌词（常态只看到它；没歌词时退回「歌名 · 歌手」），上层是与悬浮迷你条同一套元素
-     * （封面 / 歌名 / 歌手 / ⏮ ⏯ ⏭ / ♥ 👎 / 播放模式 / 进度 + 时间 / 迷你条开关）——光标进入或键盘聚焦才浮现，
-     * 此时歌词退为背景。栏面够宽，迷你条收进 ··· 的播放模式 / 👎 在这里直接平铺，不再套一层菜单；
-     * 拖动 / 收起 / 隐藏这类「窗口动作」只属于面板外的悬浮条，这里没有。 */
+    function PlayBarLyricLines({ lines, activeIdx, playing, seekVersion }) {
+      const [frame, setFrame] = useState(() => ({ lines, activeIdx, seekVersion, animated: false }));
+      let animated = frame.animated;
+      if (frame.lines !== lines || frame.activeIdx !== activeIdx || frame.seekVersion !== seekVersion) {
+        // Keep the animation decision with the lyric frame so timeupdate ticks don't interrupt it.
+        animated = playing && frame.lines === lines && frame.activeIdx + 1 === activeIdx
+          && frame.seekVersion === seekVersion;
+        setFrame({ lines, activeIdx, seekVersion, animated });
+      }
+      return h('span', {
+        key: activeIdx,
+        className: cx('dshm-playbar-lyric-lines', animated && 'dshm-playbar-lyric-step'),
+        'aria-hidden': true,
+      },
+        ['prev', 'current', 'next'].map((slot, offset) => {
+          const index = activeIdx + offset - 1;
+          const instrumental = slot === 'current' ? '♪' : '';
+          const text = lines[index] ? lines[index].text || instrumental : '';
+          const outgoing = animated && lines[index - 1] ? lines[index - 1].text || instrumental : '';
+          return h('span', { key: slot, className: 'dshm-playbar-lyric-line dshm-playbar-lyric-' + slot },
+            h('span', { className: 'dshm-playbar-lyric-text dshm-ellipsis' }, text),
+            outgoing ? h('span', { className: 'dshm-playbar-lyric-out dshm-ellipsis' }, outgoing) : null);
+        }));
+    }
+
     function PlayBar({ t, player, lyrics, useLyrics, likes, useLikes, usePlayer, openNow, openArtistPage, miniHidden, setMiniHidden }) {
       const track = usePlayer((s) => s.track);
       const playing = usePlayer((s) => s.playing);
       const position = usePlayer((s) => s.position);
+      const seekVersion = usePlayer((s) => s.seekVersion);
       const duration = usePlayer((s) => s.duration);
       const error = usePlayer((s) => s.error);
       const shuffle = usePlayer((s) => s.shuffle);
@@ -7388,49 +7440,49 @@ window.__ModuleLoader__.load({
       const snap = useLyrics((s) => (trackId && s && s.trackId === trackId ? s : null));
       const dislikedNow = useLikes ? (useLikes((st) => !!(track && (st.dislikes || {})[likeKey(track)])) || false) : false;
       const mode = modeMeta(t, shuffle, repeat);
+      const rawLines = snap && snap.data && snap.data.synced ? snap.data.lines : null;
+      const lines = useMemo(() => (rawLines || []).filter((line) => Number.isFinite(line?.time)), [rawLines]);
       useEffect(() => { if (trackId) lyrics.load(trackId); }, [trackId]);
       if (!track) return null;
-      const frac = duration > 0 ? Math.min(1, position / duration) : 0;
+      const frac = duration > 0 ? Math.max(0, Math.min(1, position / duration)) : 0;
       const artist = track.artist || '';
       const titleText = track.title || t('untitled');
       /* 当前歌词行：与迷你条 / 正在播放页同一算法（position + 0.2s 容差，取最后一条已到时间的行） */
-      const lines = snap && snap.data && snap.data.synced ? snap.data.lines : null;
       let activeIdx = -1;
-      if (lines) {
-        for (let i = 0; i < lines.length; i++) {
-          if (lines[i].time == null) continue;
-          if (position + 0.2 >= lines[i].time) activeIdx = i;
-          else break;
-        }
+      for (let i = 0; i < lines.length; i++) {
+        if (position + 0.2 < lines[i].time) break;
+        activeIdx = i;
       }
-      const activeLine = activeIdx >= 0 && lines && lines[activeIdx] ? (lines[activeIdx].text || '♪') : '';
-      const restText = activeLine || (artist ? titleText + ' · ' + artist : titleText);
+      const activeLine = activeIdx >= 0 ? (lines[activeIdx].text || '♪') : '';
+      const trackLabel = artist ? titleText + ' · ' + artist : titleText;
       const modeActive = !!(shuffle || repeat === 'one');
       return h('footer', { className: cx('dshm-playbar', activeLine && 'dshm-playbar-lyric-on'), role: 'region', 'aria-label': t('barLabel') },
-        /* 底层：单行歌词（点击进「正在播放」看全高歌词）。没有歌词时显示「歌名 · 歌手」，栏不会空着 */
+        /* 歌词可用键盘打开「正在播放」；控制组中也可以通过歌名进入。 */
         h('button', {
-          type: 'button', className: 'dshm-playbar-lyric dshm-ellipsis',
+          type: 'button', className: 'dshm-playbar-lyric',
           title: t('openNow'), 'aria-label': activeLine ? t('miniLyrics') + '：' + activeLine : t('openNow'),
           onClick: openNow,
-        }, h('span', { className: 'dshm-ellipsis' }, restText)),
-        /* 上层：完整走带，hover / focus-within 才浮现 */
+        }, activeLine
+          ? h(PlayBarLyricLines, { key: trackId, lines, activeIdx, playing, seekVersion })
+          : h('span', { className: 'dshm-ellipsis' }, trackLabel)),
+        h('div', { className: 'dshm-playbar-info' },
+          h(Cover, { track, size: 40 }),
+          h('div', { className: 'dshm-playbar-text' },
+            h('button', {
+              type: 'button', className: 'dshm-playbar-title dshm-ellipsis',
+              title: t('openNow'), 'aria-label': t('openNow'), onClick: openNow,
+            }, titleText),
+            error
+              ? h('span', { className: 'dshm-playbar-artist dshm-playbar-artist-static dshm-playbar-error dshm-ellipsis', role: 'alert' }, error)
+              : artist
+                ? h('button', {
+                  type: 'button', className: 'dshm-playbar-artist dshm-ellipsis',
+                  title: t('artistOpen'), 'aria-label': t('artistOpen'), onClick: () => openArtistPage(artist),
+                }, artist)
+                : h('span', { className: 'dshm-playbar-artist dshm-playbar-artist-static dshm-ellipsis' }, t('unknownArtist')))),
+        duration > 0 ? h('div', { className: 'dshm-playbar-progress', 'aria-hidden': true },
+          h('span', { style: { width: (frac * 100) + '%' } })) : null,
         h('div', { className: 'dshm-playbar-ui' },
-          h('div', { className: 'dshm-playbar-info' },
-            h(Cover, { track, size: 40 }),
-            h('div', { className: 'dshm-playbar-text' },
-              h('button', {
-                type: 'button', className: 'dshm-playbar-title dshm-ellipsis',
-                title: t('openNow'), 'aria-label': t('openNow'), onClick: openNow,
-              }, titleText),
-              error
-                /* 出错时歌手位改报错（和迷你条同一约定），不另起一行挤高度 */
-                ? h('span', { className: 'dshm-playbar-artist dshm-playbar-artist-static dshm-playbar-error dshm-ellipsis', role: 'alert' }, error)
-                : artist
-                  ? h('button', {
-                    type: 'button', className: 'dshm-playbar-artist dshm-ellipsis',
-                    title: t('artistOpen'), 'aria-label': t('artistOpen'), onClick: () => openArtistPage(artist),
-                  }, artist)
-                  : h('span', { className: 'dshm-playbar-artist dshm-playbar-artist-static dshm-ellipsis' }, t('unknownArtist')))),
           h('div', { className: 'dshm-playbar-controls' },
             h(IconButton, { label: t('prev'), onClick: () => player.prev() }, h(IconPrev, { size: 16 })),
             h('button', {

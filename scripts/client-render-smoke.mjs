@@ -44,6 +44,7 @@ let libTabDefault = 'library';
 let miniMenuDefault = false;
 /* 0.8.9 test hook: when set, the mini-bar root box reports this `top` (top < 180 ⇒ ··· menu opens downward) */
 let miniBoxTop = null;
+let playBarLyricFrame = null;
 const React = {
   Fragment: 'Fragment',
   createElement: (type, props, ...children) => {
@@ -54,6 +55,9 @@ const React = {
   },
   useState: (init) => {
     let v = typeof init === 'function' ? init() : init;
+    if (playBarLyricFrame && v && typeof v === 'object' && 'activeIdx' in v && 'animated' in v) {
+      return [playBarLyricFrame, (frame) => { playBarLyricFrame = frame; }];
+    }
     /* test hook: force the library grouping mode so the group-header avatar path renders */
     if (v === 'none') v = groupDefault;
     /* test hook: force the library sub-tab so the「我喜欢」list renders */
@@ -293,12 +297,13 @@ if (!music) throw new Error('MusicPanel not registered');
 if (!mini) throw new Error('MiniPlayer not registered');
 
 const baseProps = { t: (k) => k, ...(services['music'] || {}), ...hooks };
-const expand = (node) => {
+const expand = (node, stopAt) => {
   if (!node || typeof node !== 'object') return node;
-  if (Array.isArray(node)) return node.map(expand).flat(Infinity);
-  if (typeof node.type === 'function') return expand(node.type(node.props));
-  if (node.type === 'Fragment') return node.children.map(expand).flat(Infinity);
-  return { ...node, children: node.children.map(expand).flat(Infinity) };
+  const expandChildren = (children) => children.map((child) => expand(child, stopAt)).flat(Infinity);
+  if (Array.isArray(node)) return expandChildren(node);
+  if (typeof node.type === 'function') return node.type.name === stopAt ? node : expand(node.type(node.props), stopAt);
+  if (node.type === 'Fragment') return expandChildren(node.children);
+  return { ...node, children: expandChildren(node.children) };
 };
 const walk = (node, out = []) => {
   if (!node || typeof node !== 'object') return out;
@@ -1028,15 +1033,57 @@ const uiStoreEarly = svc.hooks && svc.hooks.ui;
       && /className: 'dshm-playbar-toggle',[\s\S]{0,200}h\(IconMini, \{ size: 16 \}\)/.test(fn)
       && /\['rect', \{ x: 3, y: 4\.5, width: 18, height: 15, rx: 2\.5 \}\]/.test(icon) && /\['rect', \{ x: 11\.5, y: 11\.5, width: 8, height: 6, rx: 1\.3, \.\.\.FILLED \}\]/.test(icon);
   })(), 'iconMini=' + /const IconMini = makeIcon\(/.test(src));
-  /* 两层：底层单行歌词（harness 歌词 time 0/5/10/15，position 42 → 第四句），上层控制 */
-  const lyricNode = walk(withBar).find((n) => cls(n).split(' ').includes('dshm-playbar-lyric'));
-  const uiNode = walk(withBar).find((n) => cls(n) === 'dshm-playbar-ui');
-  check('…bar is two layers: a single-line lyric button underneath (current synced line) and the controls layer above it', (() => {
-    const kids = (barNode && barNode.children) || [];
-    return !!lyricNode && lyricNode.type === 'button' && lyricNode.children[0].props.children === '第四句歌词' && lyricNode.props.title === 'openNow'
-      && String(lyricNode.props['aria-label']).startsWith('miniLyrics') && /dshm-playbar-lyric-on/.test(cls(barNode))
-      && !!uiNode && kids.length === 2 && cls(kids[0]).includes('dshm-playbar-lyric') && cls(kids[1]) === 'dshm-playbar-ui';
-  })(), 'lyric=' + (lyricNode && lyricNode.children[0].props.children) + ' kids=' + ((barNode && barNode.children) || []).map(cls).join('|'));
+  const part = (tree, name) => walk(tree).find((n) => cls(n).split(' ').includes('dshm-playbar-' + name));
+  const lyricTexts = (tree) => walk(tree).filter((n) => cls(n).split(' ').includes('dshm-playbar-lyric-text'))
+    .map((n) => n.children[0] ?? '').join('|');
+  const atPosition = (position, useLyrics = baseProps.useLyrics) => expand(music({
+    ...baseProps, usePlayer: (sel) => sel({ ...playerState, position }), useLyrics,
+  }));
+  const lyricNode = part(withBar, 'lyric');
+  check('…last lyric stays in the middle slot and retains its keyboard entry to Now Playing',
+    lyricNode?.type === 'button' && lyricNode.props.title === 'openNow' && lyricNode.props['aria-label'] === 'miniLyrics：第四句歌词'
+      && lyricTexts(lyricNode) === '第三句歌词|第四句歌词|' && /dshm-playbar-lyric-on/.test(cls(barNode)));
+  const progress = part(barNode, 'progress');
+  check('…the track anchor and the proportional hairline are outside the controls group',
+    barNode?.children.includes(part(barNode, 'info')) && barNode.children.includes(progress) && barNode.children.includes(part(barNode, 'ui'))
+      && progress.props['aria-hidden'] === true && progress.children[0].props.style.width === '21%');
+  check('…the first and middle lyrics stay centered with the adjacent lines aligned toward them',
+    lyricTexts(atPosition(0)) === '|第一句歌词|第二句歌词' && lyricTexts(atPosition(5)) === '第一句歌词|第二句歌词|第三句歌词'
+      && /\.dshm-playbar-lyric-lines\{[^}]*grid-template-columns:minmax\(0,1fr\) fit-content\(48%\) minmax\(0,1fr\);[^}]*column-gap:10px;/.test(src)
+      && /\.dshm-playbar-lyric-prev\{text-align:end;\}/.test(src) && /\.dshm-playbar-lyric-next\{text-align:start;\}/.test(src));
+  const delayedLyrics = (sel) => sel({ ...lyricsState, data: { synced: true, lines: [
+    { time: null, text: 'metadata' }, { time: 5, text: '第一句歌词' }, { time: 10, text: '' }, { time: 11, text: '第二句歌词' },
+  ] } });
+  check('…the intro shows the track label, and a timed instrumental row keeps its place',
+    part(atPosition(2, delayedLyrics), 'lyric')?.children[0].props.children === '测试歌曲 · 测试歌手'
+      && lyricTexts(atPosition(10, delayedLyrics)) === '第一句歌词|♪|第二句歌词');
+  check('…unknown duration omits the progress hairline', !part(expand(music({
+    ...baseProps, usePlayer: (sel) => sel({ ...playerState, duration: 0 }),
+  })), 'progress'));
+
+  const lyricComponent = walk(expand(music(baseProps), 'PlayBarLyricLines')).find((n) => n.type?.name === 'PlayBarLyricLines');
+  if (typeof lyricComponent?.type === 'function') {
+    const lines = lyricsState.data.lines;
+    const renderFrame = (activeIdx, seekVersion, playing = true) => expand(lyricComponent.type({ lines, activeIdx, seekVersion, playing }));
+    playBarLyricFrame = { lines, activeIdx: 1, seekVersion: 0, animated: false };
+    try {
+      const advancing = renderFrame(2, 0);
+      const outgoing = walk(advancing).filter((n) => cls(n).split(' ').includes('dshm-playbar-lyric-out'));
+      check('…natural next line fades out each previous slot and moves its replacement in horizontally',
+        cls(advancing).includes('dshm-playbar-lyric-step')
+          && outgoing.map((n) => n.children[0]).join('|') === '第一句歌词|第二句歌词|第三句歌词'
+          && /@keyframes dshm-playbar-lyric-step\{[^}]*translateX\(6px\)/.test(src)
+          && cls(renderFrame(2, 0)).includes('dshm-playbar-lyric-step'));
+      check('…seeking to even an adjacent line, or updating while paused, swaps lyrics immediately',
+        !cls(renderFrame(3, 1)).includes('dshm-playbar-lyric-step')
+          && !cls(renderFrame(1, 0)).includes('dshm-playbar-lyric-step')
+          && !cls(renderFrame(2, 0, false)).includes('dshm-playbar-lyric-step'));
+    } finally {
+      playBarLyricFrame = null;
+    }
+  } else {
+    check('…lyric animation component is wired to the bar', false);
+  }
   const noLyricTree = expand(music({ ...baseProps, useLyrics: (sel) => sel(null) }));
   const noLyricNode = walk(noLyricTree).find((n) => cls(n).split(' ').includes('dshm-playbar-lyric'));
   check('…without synced lyrics the bottom line falls back to 「歌名 · 歌手」 (never an empty bar) and drops the lyric-on modifier',
@@ -1111,15 +1158,17 @@ const uiStoreEarly = svc.hooks && svc.hooks.ui;
       && /\.dshm-playbar\{[^}]*border-top:1px solid var\(--dsw-alias-border-l1\);[^}]*color-mix\(in srgb,var\(--dsw-alias-bg-base\) 84%,transparent\);backdrop-filter:blur\(16px\)/.test(src)
       && /\.dshm-playbar\{[^}]*animation:dshm-playbar-in \.22s ease-out;\}/.test(src)
       && /\.dshm-mini-fab,\.dshm-playbar,\.dshm-drawer/.test(src) && /\.dshm-playbtn,\.dshm-playbar-play,\.dshm-slider-thumb/.test(src)
-      && !/#[0-9a-fA-F]{3,8}\b/.test(barRules) && /@container \(max-width:560px\)\{\s*\.dshm-playbar\{height:84px;\}\s*\.dshm-playbar-ui\{[^}]*grid-template-rows:auto auto;/.test(src);
+      && !/#[0-9a-fA-F]{3,8}\b/.test(barRules)
+      && /@container \(max-width:560px\)\{\s*\.dshm-playbar\{height:84px;[^}]*grid-template-rows:minmax\(0,1fr\) 24px;/.test(src);
   })());
-  check('CSS: controls layer is hidden at rest and fades in on hover / keyboard focus while the lyric line dims into the background; touch devices keep the controls up; token-only', (() => {
+  check('CSS: lyrics and controls are mutually exclusive on hover, keyboard focus and touch; control fade is opt-in and respects reduced motion', (() => {
     const r = src.slice(src.indexOf('@keyframes dshm-playbar-in'), src.indexOf('@container (max-width:760px)', src.indexOf('@keyframes dshm-playbar-in')));
-    return /\.dshm-playbar-lyric\{[^}]*position:absolute;inset:0;/.test(r)
-      && /\.dshm-playbar-ui\{[^}]*position:absolute;inset:0;display:grid;[^}]*opacity:0;pointer-events:none;transition:opacity \.18s ease;\}/.test(r)
-      && /\.dshm-playbar:hover \.dshm-playbar-ui,\.dshm-playbar:focus-within \.dshm-playbar-ui\{opacity:1;pointer-events:auto;\}/.test(r)
-      && /\.dshm-playbar:hover \.dshm-playbar-lyric,\.dshm-playbar:focus-within \.dshm-playbar-lyric\{opacity:\.14;filter:blur\(\.4px\);pointer-events:none;\}/.test(r)
-      && /@media \(hover:none\)\{\.dshm-playbar-ui\{opacity:1;pointer-events:auto;\}\.dshm-playbar-lyric\{opacity:\.14;pointer-events:none;\}\}/.test(r)
+    const expanded = /--dshm-playbar-lyric-visibility:hidden;\s*--dshm-playbar-ui-opacity:1;\s*--dshm-playbar-ui-events:auto;/;
+    return /\.dshm-playbar-lyric\{[^}]*visibility:var\(--dshm-playbar-lyric-visibility,visible\);\}/.test(r)
+      && /\.dshm-playbar-ui>\*\{[^}]*opacity:var\(--dshm-playbar-ui-opacity,0\);pointer-events:var\(--dshm-playbar-ui-events,none\);transition:var\(--dshm-playbar-ui-transition,none\);\}/.test(r)
+      && expanded.test(r.match(/\.dshm-playbar:is\(:hover,:has\(\.dshm-playbar-info :focus-visible,\.dshm-playbar-ui :focus-visible,\.dshm-slider-drag\)\):not\(:has\(\.dshm-playbar-lyric:focus-visible\)\)\{([^}]+)\}/)?.[1] || '')
+      && expanded.test(r.match(/@media \(hover:none\)\{\s*\.dshm-playbar\{([^}]+)\}/)?.[1] || '')
+      && /@media \(prefers-reduced-motion:reduce\)\{\.dshm-playbar-ui>\*\{transition:none;\}\}/.test(r)
       && !/dshm-playbar-more|dshm-playbar-menu/.test(r) && !/#[0-9a-fA-F]{3,8}\b/.test(r);
   })());
 }
@@ -2116,8 +2165,10 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     check('clicking lyric line 4 seeks to 15s', audio.currentTime === 15 && store.getSnapshot().position === 15,
       JSON.stringify({ currentTime: audio.currentTime, position: store.getSnapshot().position }));
   }
+  const seekVersion = store.getSnapshot().seekVersion;
   playerSvc.seek(9999);
-  check('seek beyond duration clamps to the track end', audio.currentTime === 200 && store.getSnapshot().position === 200,
+  check('seek beyond duration clamps to the track end and marks a discontinuity for lyric motion',
+    audio.currentTime === 200 && store.getSnapshot().position === 200 && store.getSnapshot().seekVersion === seekVersion + 1,
     JSON.stringify({ currentTime: audio.currentTime, position: store.getSnapshot().position }));
   playerSvc.seek(-5);
   check('negative seek clamps to 0', audio.currentTime === 0 && store.getSnapshot().position === 0);
