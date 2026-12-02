@@ -74,4 +74,33 @@ test('real PostgreSQL join, nomination and vote transactions',async(t)=>{
   assert.deepEqual(JSON.parse(await sql(cmd('v2',b))),r2);
   await reject(cmd('v3',a),'WINDOW_CLOSED');
  });
+ await t.test('expired DB clock, eligibility, cross-round ballot and rollback on outbox failure',async()=>{
+  const i=Array.from({length:100},(_,j)=>j+1).find(j=>!winners.some(w=>w.i===j));
+  const story2="md5('story-2')::uuid",round2="md5('round-2')::uuid";
+  const nominate2="SELECT nominate("+U(i)+","+round2+",'nom-2',"+S(i)+",'inspiration',1)";
+  await sql(`
+   INSERT INTO stories(id,slug,title,status) VALUES(${story2},'test-2','Second test story','ACTIVE');
+   SELECT join_story(${U(i)},${story2},'join-2',1);
+   INSERT INTO rounds(id,story_id,target_chapter,attempt,status,nomination_open_at,nomination_close_at,vote_open_at,vote_close_at,tie_commit)
+   SELECT ${round2},${story2},2,1,'NOMINATING',t,t+interval '30 minutes',t+interval '30 minutes',t+interval '150 minutes',repeat('b',64)
+   FROM (SELECT clock_timestamp()-interval '31 minutes' AS t) q;
+  `);
+  await reject(nominate2,'WINDOW_CLOSED');
+  await sql(`UPDATE rounds SET nomination_open_at=t,nomination_close_at=t+interval '30 minutes',vote_open_at=t+interval '30 minutes',vote_close_at=t+interval '150 minutes' FROM (SELECT clock_timestamp()-interval '1 minute' AS t) q WHERE id=${round2}`);
+  await sql("UPDATE users SET status='SUSPENDED' WHERE id="+U(i));
+  await reject(nominate2,'NOT_ELIGIBLE');
+  await sql("UPDATE users SET status='ACTIVE' WHERE id="+U(i));
+  await sql(`CREATE FUNCTION fail_outbox_fixture() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'TEST_OUTBOX_FAILURE'; END $$;
+   CREATE TRIGGER fail_outbox_fixture BEFORE INSERT ON outbox FOR EACH ROW EXECUTE FUNCTION fail_outbox_fixture();`);
+  try { await reject(nominate2,'TEST_OUTBOX_FAILURE'); }
+  finally { await sql("DROP TRIGGER fail_outbox_fixture ON outbox; DROP FUNCTION fail_outbox_fixture()"); }
+  assert.equal(await sql("SELECT count(*) FROM candidates WHERE round_id="+round2),'0');
+  assert.equal(await sql("SELECT slots_used FROM rounds WHERE id="+round2),'0');
+  assert.equal(await sql("SELECT available||':'||held FROM wallets WHERE user_id="+U(i)),'15:0');
+  const a=JSON.parse(await sql(nominate2));assert.equal(a.slotNo,1);assert.equal(a.wallet.held,12);
+  await sql(`UPDATE rounds SET status='VOTING',nomination_open_at=t-interval '30 minutes',nomination_close_at=t,vote_open_at=t,vote_close_at=t+interval '2 hours' FROM (SELECT clock_timestamp()-interval '1 minute' AS t) q WHERE id=${round2}`);
+  await reject("SELECT vote("+U(i)+","+round2+",'cross-round','"+winners[0].result.candidateId+"'::uuid)",'INVALID_CANDIDATE');
+  assert.equal(await sql("SELECT count(*) FROM votes WHERE round_id="+round2),'0');
+ });
+
 });
