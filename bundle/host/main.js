@@ -74,7 +74,7 @@ export function apply(ctx, config = {}) {
   ctx.effect(() => {
     const disposers = [
       ...registerRoutes(ctx.webServer, { library, playback, storage, logger }),
-      registerPlaygroundLocal(ctx.webServer, { storage, config }),
+      registerPlaygroundLocal(ctx.webServer, { storage, library, config }),
       ...registerMetadataRoutes(ctx.webServer, { library, storage, logger, config }),
       ...registerHistoryRoutes(ctx.webServer, { history, likes, logger }),
       ...registerDownloadRoutes(ctx.webServer, { download, logger }),
