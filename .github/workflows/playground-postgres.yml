@@ -50,7 +50,9 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -c 'SELECT version()'
           psql -X -v ON_ERROR_STOP=1 -f services/playground-db/migrations/001_core.sql
           psql -X -v ON_ERROR_STOP=1 -f services/playground-db/migrations/002_rewards_cancel.sql
+          psql -X -v ON_ERROR_STOP=1 -f services/playground-db/migrations/003_tally.sql
       - name: Real PostgreSQL transaction tests
         run: |
           node --test services/playground-db/core.test.mjs
           node --test services/playground-db/rewards-cancel.test.mjs
+          node --test services/playground-db/tally.test.mjs
