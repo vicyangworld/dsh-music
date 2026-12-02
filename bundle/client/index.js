@@ -45,6 +45,76 @@ window.__ModuleLoader__.load({
      * 1. Locale dictionaries (zh primary, en fallback)
      * ================================================================ */
     const zh = {
+      pgTitle: "未完待续",
+      pgKicker: "PLAYGROUND / 音乐连载",
+      pgDemo: "离线试验 · 全部参与者为模拟身份 · 手动推进时间与创作，不是线上社区",
+      pgDisabled: "本地 Playground 尚未启用。仅在 Host 配置 playground: true 后开放；不会自动联网。",
+      pgStart: "开始离线试验",
+      pgRefresh: "刷新状态",
+      pgLoading: "正在读取本地故事…",
+      pgError: "操作未确认，请刷新状态后重试",
+      pgActor: "模拟参与者",
+      pgAvailable: "可用 Echo",
+      pgFrozen: "冻结 Echo",
+      pgJoin: "加入共创 · 5 Echo",
+      pgJoined: "已加入共创",
+      pgChapter: "章节",
+      pgGrade: "近期评级",
+      pgHistory: "历史评分",
+      pgUnrated: "待评",
+      pgReading: "阅读",
+      pgSoundtrack: "小说原声",
+      pgFixture: "虚构曲目 · 不可播放",
+      pgLocal: "本地录音 · 仅在本机播放",
+      pgPlay: "播放此曲",
+      pgMissing: "录音不在当前曲库",
+      pgRating: "为最新章节评分",
+      pgRate: "提交评分",
+      pgRated: "已提交，可在截止前修改",
+      pgRatingHint: "评分在结算后按规则获得 Echo。",
+      pgRound: "下一章接龙",
+      pgSlots: "候选席位",
+      pgNominate: "提名 · 冻结12 Echo",
+      pgReason: "推荐理由（最多100字）",
+      pgSelectSong: "选择候选曲目",
+      pgFixtures: "虚构曲目",
+      pgLocalTracks: "本地曲库（筛选后最多80首）",
+      pgFilter: "筛选本地歌曲",
+      pgVote: "投这一票",
+      pgVoted: "已投票",
+      pgVotesHidden: "截止前不公开票数。",
+      pgWinner: "获胜曲目",
+      pgProof: "结算及抽签证明",
+      pgNext: "模拟下一时间节点",
+      pgClock: "模拟时间（UTC+8）",
+      pgCancel: "取消本轮并按规则退款",
+      pgResume: "恢复评分窗口",
+      pgManual: "手动填写试验章节（非 AI 生成）",
+      pgDraftTitle: "章节标题",
+      pgDraftBody: "章节正文",
+      pgPublish: "确认发布试验章节",
+      pgEpilogue: "确认发布尾声",
+      pgIncomplete: "记录未完成并封存",
+      pgLedger: "Echo 流水",
+      pgContributor: "音乐贡献者",
+      pgNoContribution: "尚无入选音乐",
+      pgEmpty: "尚无候选曲目",
+      pgNoRound: "等待本章评分结算",
+      pgACTIVE: "正常连载",
+      pgWARNING: "淘汰预警",
+      pgPAUSED: "暂停连载",
+      pgENDING: "等待终章",
+      pgSEALED: "已封卷",
+      pgINCOMPLETE: "未完成封存",
+      pgNOMINATING: "候选开放",
+      pgVOTING: "投票中",
+      pgWRITING: "等待手动创作",
+      pgPUBLISHED: "已发布",
+      pgCANCELLED: "已取消",
+      pgRule: "10席 · 每人一票 · 正常提名净耗4 Echo",
+      pgConfirmCancel: "本地试验取消",
+      pgManualClose: "本地试验未完成",
+      pgNoLedger: "尚无流水",
       panel: '音乐',
       welcomeTitle: '欢迎使用 dsh-music',
       welcomeSub: '本地优先的音乐库与推荐。花一分钟告诉我你想听什么，我把界面调到合你口味。',
@@ -551,6 +621,76 @@ window.__ModuleLoader__.load({
       panelCrashedReset: '回到曲库',
     };
     const en = {
+      pgTitle: "To Be Continued",
+      pgKicker: "PLAYGROUND / SERIAL STORIES",
+      pgDemo: "Offline trial · simulated participants · manual clock and writing, not an online community",
+      pgDisabled: "Local Playground is disabled. Enable playground: true in the Host config. It never connects automatically.",
+      pgStart: "Start offline trial",
+      pgRefresh: "Refresh state",
+      pgLoading: "Reading local story…",
+      pgError: "Action not confirmed; refresh before retrying",
+      pgActor: "Simulated participant",
+      pgAvailable: "Available Echo",
+      pgFrozen: "Held Echo",
+      pgJoin: "Join · 5 Echo",
+      pgJoined: "Joined",
+      pgChapter: "Chapter",
+      pgGrade: "Recent grade",
+      pgHistory: "Historical rating",
+      pgUnrated: "Pending",
+      pgReading: "Read",
+      pgSoundtrack: "Original soundtrack",
+      pgFixture: "Fictional track · not playable",
+      pgLocal: "Local recording · plays on this device only",
+      pgPlay: "Play this track",
+      pgMissing: "Recording not in current library",
+      pgRating: "Rate the latest chapter",
+      pgRate: "Submit rating",
+      pgRated: "Submitted; editable before deadline",
+      pgRatingHint: "Echo rewards are settled according to the rules.",
+      pgRound: "Next chapter relay",
+      pgSlots: "Candidate slots",
+      pgNominate: "Nominate · hold 12 Echo",
+      pgReason: "Reason (up to 100 characters)",
+      pgSelectSong: "Choose a candidate track",
+      pgFixtures: "Fictional tracks",
+      pgLocalTracks: "Local library (up to 80 filtered tracks)",
+      pgFilter: "Filter local tracks",
+      pgVote: "Cast vote",
+      pgVoted: "Voted",
+      pgVotesHidden: "Counts remain hidden until closing.",
+      pgWinner: "Winning track",
+      pgProof: "Tally and draw proof",
+      pgNext: "Advance simulation checkpoint",
+      pgClock: "Simulation time (UTC+8)",
+      pgCancel: "Cancel round and refund by rules",
+      pgResume: "Resume rating window",
+      pgManual: "Write a trial chapter manually (not AI generated)",
+      pgDraftTitle: "Chapter title",
+      pgDraftBody: "Chapter text",
+      pgPublish: "Confirm trial chapter publication",
+      pgEpilogue: "Confirm epilogue publication",
+      pgIncomplete: "Seal as incomplete",
+      pgLedger: "Echo ledger",
+      pgContributor: "Music contributor",
+      pgNoContribution: "No winning tracks yet",
+      pgEmpty: "No candidates yet",
+      pgNoRound: "Waiting for chapter rating settlement",
+      pgACTIVE: "Active",
+      pgWARNING: "At risk",
+      pgPAUSED: "Paused",
+      pgENDING: "Awaiting epilogue",
+      pgSEALED: "Sealed",
+      pgINCOMPLETE: "Sealed incomplete",
+      pgNOMINATING: "Nominations open",
+      pgVOTING: "Voting",
+      pgWRITING: "Awaiting manual writing",
+      pgPUBLISHED: "Published",
+      pgCANCELLED: "Cancelled",
+      pgRule: "10 slots · one vote each · 4 Echo net nomination cost",
+      pgConfirmCancel: "Local trial cancellation",
+      pgManualClose: "Local trial incomplete",
+      pgNoLedger: "No transactions yet",
       panel: 'Music',
       welcomeTitle: 'Welcome to dsh-music',
       welcomeSub: 'A local-first music library and recommender. Tell me what you like and I will tune the panel to you.',
@@ -1548,6 +1688,43 @@ window.__ModuleLoader__.load({
      * 4. Styles — every color is a host theme token (--dsw-alias-*)
      * ================================================================ */
     const CSS = `
+
+/* Playground: editorial reading surface, no independent player or global layout changes. */
+.dshm-pg{position:relative;flex:1;min-height:0;overflow:auto;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-base);}
+.dshm-pg-inner{max-width:1080px;margin:0 auto;padding:clamp(18px,4cqw,42px);display:grid;gap:24px;box-sizing:border-box;}
+.dshm-pg-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;}
+.dshm-pg-kicker{font-size:10px;letter-spacing:.19em;font-weight:650;color:var(--dsw-alias-label-tertiary);margin:0 0 8px;}
+.dshm-pg-name{font-family:Georgia,"Songti SC","Noto Serif CJK SC",serif;font-size:clamp(28px,5cqw,46px);font-weight:500;line-height:1.15;letter-spacing:-.04em;margin:0;overflow-wrap:anywhere;}
+.dshm-pg-note,.dshm-pg-sub{font-size:12px;line-height:1.55;color:var(--dsw-alias-label-secondary);margin:0;}
+.dshm-pg-note{padding:9px 12px;border-left:2px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);}
+.dshm-pg-status{display:flex;gap:14px;align-items:center;flex-wrap:wrap;}
+.dshm-pg-status strong{font-size:15px;font-variant-numeric:tabular-nums;}
+.dshm-pg-split{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(240px,1fr);gap:clamp(18px,3.4cqw,38px);align-items:start;}
+.dshm-pg-col{display:flex;flex-direction:column;gap:18px;min-width:0;}
+.dshm-pg-section{border-top:1px solid var(--dsw-alias-border-l2);padding-top:15px;display:grid;gap:10px;min-width:0;}
+.dshm-pg-section h2,.dshm-pg-section h3{font-size:14px;letter-spacing:.01em;margin:0;font-weight:650;}
+.dshm-pg-chapter{padding:clamp(16px,3cqw,30px);border:1px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-layer-1);display:grid;gap:18px;min-width:0;}
+.dshm-pg-chapter h2{font-family:Georgia,"Songti SC","Noto Serif CJK SC",serif;font-size:clamp(21px,3cqw,31px);font-weight:500;line-height:1.3;margin:0;overflow-wrap:anywhere;}
+.dshm-pg-prose{font-family:Georgia,"Songti SC","Noto Serif CJK SC",serif;font-size:17px;line-height:1.9;white-space:pre-wrap;overflow-wrap:anywhere;min-width:0;margin:0;}
+.dshm-pg-nav,.dshm-pg-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.dshm-pg label{display:grid;gap:5px;color:var(--dsw-alias-label-secondary);font-size:12px;min-width:0;}
+.dshm-pg input,.dshm-pg textarea,.dshm-pg select{box-sizing:border-box;max-width:100%;width:100%;border:1px solid var(--dsw-alias-border-l2);border-radius:7px;padding:8px;font:inherit;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-1);}
+.dshm-pg textarea{resize:vertical;min-height:65px;}
+.dshm-pg textarea:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px;}
+.dshm-pg-row{display:flex;align-items:center;gap:8px;justify-content:space-between;min-width:0;flex-wrap:wrap;}
+.dshm-pg-row > span{min-width:0;overflow-wrap:anywhere;}
+.dshm-pg-row small{display:block;color:var(--dsw-alias-label-secondary);font-size:11px;line-height:1.45;}
+.dshm-pg-list{list-style:none;padding:0;margin:0;display:grid;gap:8px;}
+.dshm-pg-list li{border-bottom:1px solid var(--dsw-alias-border-l1);padding:0 0 8px;min-width:0;}
+.dshm-pg-list li:last-child{border-bottom:0;padding-bottom:0;}
+.dshm-pg-slots{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;}
+.dshm-pg-slots i{height:5px;border-radius:3px;background:var(--dsw-alias-border-l2);}
+.dshm-pg-slots i[data-used="true"]{background:var(--dsw-alias-brand-primary);}
+.dshm-pg-proof{white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto;font-size:10px;}
+.dshm-pg-alert{border-left:2px solid var(--dsw-alias-brand-primary);padding:8px 10px;overflow-wrap:anywhere;}
+.dshm-pg button[aria-pressed="true"]{color:var(--dsw-alias-brand-text);border-color:var(--dsw-alias-brand-primary);}
+@container (max-width:720px){.dshm-pg-split{grid-template-columns:minmax(0,1fr);}.dshm-pg-inner{padding:16px;gap:18px;}.dshm-pg-head{align-items:flex-start;}.dshm-pg-prose{font-size:16px;}}
+
 .dshm-panel{--dshm-axis:1160px;--dshm-pad:clamp(16px,2.4vw,32px);--dshm-love:#e5485b;position:relative;container-type:inline-size;display:flex;flex-direction:column;height:100%;min-height:0;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-size:13px;}
 .dshm-panel :is(button,[role="button"],a,[tabindex]):focus{outline:none;}
 .dshm-panel :is(button,[role="button"],a,[tabindex]):focus-visible,.dshm-mini :is(button,[role="button"]):focus-visible,.dshm-mini-fab:focus-visible,.dshm-modal :is(button,[tabindex]):focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;}
@@ -7171,6 +7348,126 @@ window.__ModuleLoader__.load({
     /* ================================================================
      * 12. Music panel (main slot): header + tabs + per-view body
      * ================================================================ */
+
+    // Playground Phase A: explicit opt-in, offline simulated identities and manual chapters.
+    // Local recording playback uses the existing player and only an explicit local library ID.
+    function PlaygroundView({ t, player, useLibrary }) {
+      const [actor, setActor] = useState('demo-1');
+      const [data, setData] = useState(null);
+      const [busy, setBusy] = useState(false);
+      const [error, setError] = useState('');
+      const [chapterNo, setChapterNo] = useState(null);
+      const [score2, setScore2] = useState(16);
+      const [songId, setSongId] = useState('');
+      const [reason, setReason] = useState('');
+      const [filter, setFilter] = useState('');
+      const [draftTitle, setDraftTitle] = useState('');
+      const [draftBody, setDraftBody] = useState('');
+      const requestGeneration = useRef(0);
+      const inFlight = useRef(false);
+      const uncertain = useRef(null);
+      const tracks = useLibrary(s => s.tracks) || [];
+      const path = '/dsh-music/api/playground/local';
+      const button = (label, click, disabled, extra) => h('button', { type:'button', className:'dshm-chipbtn', onClick:click, disabled:!!disabled, ...(extra || {}) }, label);
+      const status = x => t('pg'+x);
+      const fmtClock = ms => ms == null ? '—' : new Date(ms+8*3600000).toISOString().slice(0,16).replace('T',' ');
+      const rpc = async (payload, selectedActor) => {
+        const res = await fetch(resolveUrl(path+(payload?'':'?actor='+encodeURIComponent(selectedActor))), payload ? {
+          method:'POST', headers:{'Content-Type':'application/json','X-Dshm-Playground':'local-v1'}, body:JSON.stringify(payload),
+        } : {method:'GET'});
+        const obj = await res.json();
+        if (!res.ok) throw new Error(typeof obj?.error==='string'?obj.error:'HTTP '+res.status);
+        if (!obj || obj.simulated !== true || obj.actor !== selectedActor) throw new Error('BAD_LOCAL_RESPONSE');
+        return obj;
+      };
+      const refresh = async () => {
+        if (inFlight.current) return;
+        const id = ++requestGeneration.current;
+        inFlight.current=true; setBusy(true); setError('');
+        try {
+          const obj=await rpc(null,actor);
+          if (id===requestGeneration.current) setData(obj);
+        } catch (err) { if(id===requestGeneration.current)setError(String(err?.message||err)); }
+        finally { if(id===requestGeneration.current){inFlight.current=false;setBusy(false);} }
+      };
+      useEffect(() => {
+        inFlight.current=false; void refresh();
+        return () => { requestGeneration.current++; inFlight.current=false; };
+      }, [actor]);
+      const send = async (action, fields={}) => {
+        if(inFlight.current || data?.actor!==actor)return;
+        const intent={actor,action,...fields};
+        const signature=JSON.stringify(intent);
+        let payload=intent;
+        if(action!=='START'){
+          const key=uncertain.current?.signature===signature ? uncertain.current.key :
+            (typeof globalThis.crypto?.randomUUID==='function'?globalThis.crypto.randomUUID():Date.now().toString(36)+'-'+Math.random().toString(36).slice(2));
+          payload={...intent,key}; uncertain.current={signature,key};
+        }
+        const id=++requestGeneration.current;
+        inFlight.current=true;setBusy(true);setError('');
+        try{
+          const obj=await rpc(payload,actor);
+          if(id===requestGeneration.current){
+            setData(obj);uncertain.current=null;
+            if(action==='NOMINATE'){setSongId('');setReason('');}
+            if(action==='PUBLISH'||action==='EPILOGUE'){setChapterNo(null);setDraftTitle('');setDraftBody('');}
+          }
+        }catch(err){if(id===requestGeneration.current)setError(String(err?.message||err));}
+        finally{if(id===requestGeneration.current){inFlight.current=false;setBusy(false);}}
+      };
+      const d=data?.actor===actor?data:null;
+      const v=d?.view, r=v?.round, last=v?.chapters?.at(-1), chapter=v?.chapters?.find(c=>c.no===chapterNo)||last;
+      const active=v&&['ACTIVE','WARNING'].includes(v.story.status);
+      const ratingOpen=active&&last&&!last.result&&last.ratingClose!==null&&v.clock<last.ratingClose;
+      const localById=id=>tracks.find(x=>x?.id===id);
+      const songRow=(song,key,extra)=> {
+        if(!song)return null;
+        const local=song.localTrackId?localById(song.localTrackId):null;
+        return h('li',{key,className:'dshm-pg-row'},
+          h('span',null,h('strong',null,song.title),h('small',null,song.artist+' · '+t(song.localTrackId?(local?'pgLocal':'pgMissing'):'pgFixture'))),
+          h('div',{className:'dshm-pg-controls'},local?button(t('pgPlay'),()=>player.playTracks([local],0),busy):null,extra||null));
+      };
+      const filtered=tracks.filter(x=>x&&typeof x.id==='string'&&/^[a-f0-9]{16}$/.test(x.id)&&((String(x.title||'')+' '+String(x.artist||'')).toLowerCase().includes(filter.toLowerCase()))).slice(0,80);
+      const songChoice=!!songId;
+      const canNominate=active&&r?.status==='NOMINATING'&&v.wallet.joined&&v.wallet.available>=12&&r.slotsUsed<10;
+      const canVote=active&&r?.status==='VOTING'&&v.wallet.joined;
+      const intro=h('div',{className:'dshm-pg-head'},h('div',null,h('p',{className:'dshm-pg-kicker'},t('pgKicker')),h('h1',{className:'dshm-pg-name'},v?v.story.title:t('pgTitle'))),
+        h('div',{className:'dshm-pg-controls'},d?.started?h('label',null,t('pgActor'),h('select',{value:actor,disabled:busy,onChange:e=>{setActor(e.target.value);setChapterNo(null);setSongId('');setReason('');}},d.actors.map(a=>h('option',{key:a,value:a},a)))):null,button(t('pgRefresh'),refresh,busy)));
+      const notice=h('p',{className:'dshm-pg-note'},t('pgDemo'));
+      const feedback=error?h('p',{className:'dshm-pg-alert',role:'alert'},t('pgError')+' · '+error):busy?h('p',{className:'dshm-pg-sub',role:'status'},t('pgLoading')):null;
+      const shell=children=>h('section',{className:'dshm-pg','aria-label':'Playground','aria-busy':busy},h('div',{className:'dshm-pg-inner'},intro,notice,feedback,children));
+      if(!d)return shell(null);
+      if(!d.enabled)return shell(h('p',{className:'dshm-pg-sub'},t('pgDisabled')));
+      if(!v)return shell(h('div',{className:'dshm-pg-section'},button(t('pgStart'),()=>send('START'),busy)));
+      const currentResult=r?.tally;
+      const candidateList=r?.candidates||[];
+      const read=h('article',{className:'dshm-pg-chapter'},
+        h('div',{className:'dshm-pg-nav','aria-label':t('pgChapter')},v.chapters.map(c=>button(String(c.no),()=>setChapterNo(c.no),false,{key:c.no,'aria-pressed':c.no===chapter?.no,'aria-label':t('pgChapter')+' '+c.no}))),
+        h('p',{className:'dshm-pg-kicker'},t('pgChapter')+' '+String(chapter.no).padStart(2,'0')+' / '+t('pgReading')),
+        h('h2',null,chapter.title),h('p',{className:'dshm-pg-prose'},chapter.body),
+        chapter.song?h('section',{className:'dshm-pg-section'},h('h3',null,t('pgSoundtrack')),h('ul',{className:'dshm-pg-list'},songRow(chapter.song,chapter.no)),chapter.contributor?h('p',{className:'dshm-pg-sub'},t('pgContributor')+' · '+chapter.contributor):null):null,
+        chapter.result?h('p',{className:'dshm-pg-sub'},String(chapter.result.score.toFixed(2))+' / 10'):null);
+      const rating=ratingOpen?h('section',{className:'dshm-pg-section'},h('h2',null,t('pgRating')),h('p',{className:'dshm-pg-sub'},last.title+' · '+fmtClock(last.ratingClose)),h('label',null,t('pgRating'),h('select',{value:score2,onChange:e=>setScore2(Number(e.target.value)),disabled:busy},Array.from({length:19},(_,i)=>h('option',{key:i+2,value:i+2},String((i+2)/2))))),button(t('pgRate'),()=>send('RATE',{chapter:last.no,score2}),busy),h('p',{className:'dshm-pg-sub'},last.myRating!=null?t('pgRated')+' · '+last.myRating/2:t('pgRatingHint'))):null;
+      const soundtrack=h('section',{className:'dshm-pg-section'},h('h2',null,t('pgSoundtrack')),h('ul',{className:'dshm-pg-list'},v.playlist.map(x=>songRow(x.song,x.chapter,h('small',null,t('pgChapter')+' '+x.chapter)))));
+      const wallet=h('section',{className:'dshm-pg-section'},h('div',{className:'dshm-pg-status'},h('span',null,t('pgAvailable')+' ',h('strong',null,v.wallet.available)),h('span',null,t('pgFrozen')+' ',h('strong',null,v.wallet.held))),
+        v.wallet.joined?h('p',{className:'dshm-pg-sub'},t('pgJoined')):button(t('pgJoin'),()=>send('JOIN'),busy||!active||v.wallet.available<5),
+        h('details',null,h('summary',null,t('pgLedger')),h('ul',{className:'dshm-pg-list'},v.ledger.slice(-12).reverse().map(e=>h('li',{key:e.id,className:'dshm-pg-row'},h('span',null,e.kind,h('small',null,fmtClock(e.at))),h('span',null,(e.da>0?'+':'')+e.da+' / '+(e.dh>0?'+':'')+e.dh))))));
+      const nomination=r?.status==='NOMINATING'?h('section',{className:'dshm-pg-section'},h('h3',null,t('pgSelectSong')),h('label',null,t('pgFilter'),h('input',{value:filter,disabled:busy,onChange:e=>setFilter(e.target.value)})),
+        h('label',null,t('pgSelectSong'),h('select',{value:songId,disabled:busy||!canNominate,onChange:e=>setSongId(e.target.value)},h('option',{value:''},'—'),h('optgroup',{label:t('pgFixtures')},d.songs.map(s=>h('option',{key:s.id,value:s.id},s.title+' · '+s.artist))),h('optgroup',{label:t('pgLocalTracks')},filtered.map(s=>h('option',{key:s.id,value:'local:'+s.id},s.title+' · '+s.artist))))),
+        h('label',null,t('pgReason'),h('textarea',{value:reason,disabled:busy||!canNominate,maxLength:100,onChange:e=>setReason(e.target.value)})),button(t('pgNominate'),()=>send('NOMINATE',{round:r.id,songId,reason}),busy||!canNominate||!songChoice||!reason.trim())):null;
+      const relay=h('section',{className:'dshm-pg-section'},h('div',{className:'dshm-pg-row'},h('h2',null,t('pgRound')),h('strong',null,r?status(r.status):t('pgNoRound'))),
+        h('p',{className:'dshm-pg-sub'},t('pgRule')),r?h('div',{className:'dshm-pg-row'},h('span',null,t('pgSlots')),h('strong',null,r.slotsUsed+'/10')):null,
+        r?h('div',{className:'dshm-pg-slots','aria-label':t('pgSlots')+' '+r.slotsUsed+'/10'},Array.from({length:10},(_,i)=>h('i',{key:i,'data-used':i<r.slotsUsed,'aria-hidden':true}))):null,
+        r&&candidateList.length?h('ul',{className:'dshm-pg-list'},candidateList.map(c=>songRow(c.song,c.id,h(React.Fragment,null,h('small',null,c.reason),r.status==='VOTING'?button(t(r.myVote===c.id?'pgVoted':'pgVote'),()=>send('VOTE',{round:r.id,candidateId:c.id}),busy||!canVote,{'aria-pressed':r.myVote===c.id}):null,r.winner===c.id?h('strong',null,t('pgWinner')):null,currentResult?h('small',null,String(currentResult.counts.find(x=>x.id===c.id)?.votes??0)):null)))):r?h('p',{className:'dshm-pg-sub'},t('pgEmpty')):null,
+        r?.status==='VOTING'?h('p',{className:'dshm-pg-sub'},t('pgVotesHidden')+' · '+fmtClock(r.voteClose)):null,
+        currentResult?h('details',null,h('summary',null,t('pgProof')),h('pre',{className:'dshm-pg-proof'},JSON.stringify({commit:r.tieCommit,tally:currentResult},null,2))):null,nomination);
+      const manual=(r?.status==='WRITING'||v.story.status==='ENDING')?h('section',{className:'dshm-pg-section'},h('h2',null,t('pgManual')),h('label',null,t('pgDraftTitle'),h('input',{value:draftTitle,maxLength:200,onChange:e=>setDraftTitle(e.target.value),disabled:busy})),h('label',null,t('pgDraftBody'),h('textarea',{value:draftBody,maxLength:4000,rows:5,onChange:e=>setDraftBody(e.target.value),disabled:busy})),button(t(v.story.status==='ENDING'?'pgEpilogue':'pgPublish'),()=>send(v.story.status==='ENDING'?'EPILOGUE':'PUBLISH',{...(v.story.status==='ENDING'?{}:{round:r.id}),title:draftTitle,body:draftBody}),busy||!draftTitle.trim()||!draftBody.trim()),v.story.status==='ENDING'?button(t('pgIncomplete'),()=>send('SEAL_INCOMPLETE',{reason:t('pgManualClose')}),busy):null):null;
+      const controls=h('section',{className:'dshm-pg-section'},h('h2',null,t('pgClock')),h('p',{className:'dshm-pg-sub'},fmtClock(v.clock)),d.nextAt!==null?button(t('pgNext')+' · '+fmtClock(d.nextAt),()=>send('ADVANCE',{target:d.nextAt}),busy):null,v.story.status==='PAUSED'?button(t('pgResume'),()=>send('RESUME_RATING'),busy):null,r&&['NOMINATING','VOTING','WRITING'].includes(r.status)?button(t('pgCancel'),()=>send('CANCEL',{round:r.id,reason:t('pgConfirmCancel')}),busy):null);
+      const stats=h('div',{className:'dshm-pg-status'},h('strong',null,status(v.story.status)),h('span',null,t('pgGrade')+' ',h('strong',null,v.story.grade||'—')),h('span',null,t('pgHistory')+' ',h('strong',null,v.story.historyScore==null?'—':v.story.historyScore.toFixed(2))),h('span',null,t('pgChapter')+' ',h('strong',null,v.chapters.length)));
+      return shell(h(React.Fragment,null,stats,h('div',{className:'dshm-pg-split'},h('div',{className:'dshm-pg-col'},read,rating,soundtrack,h('section',{className:'dshm-pg-section'},h('h2',null,t('pgContributor')+' · '+actor),h('p',{className:'dshm-pg-sub'},v.chapters.filter(c=>c.contributor===actor).map(c=>t('pgChapter')+' '+c.no).join(' · ')||t('pgNoContribution')))),h('aside',{className:'dshm-pg-col'},wallet,relay,manual,controls))));
+    }
+
     function MusicPanel({ t, player, library, lyrics, reco, download, sync, history, likes, preview, warm, openView, openArtistPage, goBack, backLabel, setMiniHidden, ui, artistImages, artistPage, onboarding, likedSync, ingest, useUi, useLibrary, usePlayer, useLyrics, useReco, useDownload, useSync, useHistory, useLikes, usePreview, useWarm, useArtistImages, useArtistPage, useOnboarding, useLikedSync, useIngest }) {
       const view = useUi((s) => s.view);
       const settingsSection = useUi((s) => s.settingsSection);
@@ -7269,7 +7566,7 @@ window.__ModuleLoader__.load({
               if (!firstRun) { e.preventDefault(); exitSettings(); }
               return;
             }
-            if (view === 'artist') { e.preventDefault(); goBack(); return; }
+            if (view === 'artist' || view === 'playground') { e.preventDefault(); goBack(); return; }
             const inp = document.querySelector('.dshm-panel .dshm-search input');
             if (inp && inp.value) {
               e.preventDefault();
@@ -7327,6 +7624,7 @@ window.__ModuleLoader__.load({
         { id: 'reco', label: t('tabReco') },
         { id: 'now', label: t('tabNow'), dot: playing },
         { id: 'history', label: t('tabHistory') },
+        { id: 'playground', label: 'Playground' },
       ];
 
       const body = view === 'library'
@@ -7337,7 +7635,9 @@ window.__ModuleLoader__.load({
             ? h(ArtistPageView, { t, reco, player, likes, preview, library, openView, openArtistPage, goBack, backLabel, artistImages, artistPage, useUi, useLikes, useLibrary, usePlayer, useArtistImages, useArtistPage })
             : view === 'history'
               ? h(HistoryView, { t, history, player, openArtistPage, artistImages, likes, useHistory, useLibrary, useArtistImages, useLikes })
-              : h(NowPlayingView, { t, player, lyrics, usePlayer, useLyrics, openView, openArtistPage, artistImages, useArtistImages, likes, useLikes });
+              : view === 'playground'
+                ? h(PlaygroundView, { t, player, useLibrary })
+                : h(NowPlayingView, { t, player, lyrics, usePlayer, useLyrics, openView, openArtistPage, artistImages, useArtistImages, likes, useLikes });
 
       return h(React.Fragment, null,
         h('div', { className: 'dshm-panel' },
@@ -8176,7 +8476,7 @@ const DRAG_THRESHOLD = 4;
       /* 主视图切换：栈里只记「能回到的」视图（带歌手名），上限 20 */
       const openView = (view, extra) => {
         const cur = ui.getSnapshot();
-        const prev = cur.view === 'settings' || cur.view === 'artist' || cur.view === 'now' || cur.view === 'reco' || cur.view === 'library' || cur.view === 'history'
+        const prev = cur.view === 'settings' || cur.view === 'artist' || cur.view === 'now' || cur.view === 'reco' || cur.view === 'library' || cur.view === 'history' || cur.view === 'playground'
           ? cur.view : null;
         const stack = prev && prev !== view ? [...(cur.navStack || []), { view: prev, artistName: cur.artistName || null }].slice(-20) : (cur.navStack || []);
         ui.set({ view, navStack: stack, ...(extra || {}) });
@@ -8199,7 +8499,7 @@ const DRAG_THRESHOLD = 4;
       const backLabel = (t) => {
         const cur = ui.getSnapshot();
         const top = (cur.navStack || [])[(cur.navStack || []).length - 1];
-        const names = { library: t('tabLibrary'), reco: t('tabReco'), now: t('tabNow'), history: t('tabHistory'), artist: (top && top.artistName) || t('artistPageTitle'), settings: t('settingsTitle') };
+        const names = { library: t('tabLibrary'), reco: t('tabReco'), now: t('tabNow'), history: t('tabHistory'), playground: 'Playground', artist: (top && top.artistName) || t('artistPageTitle'), settings: t('settingsTitle') };
         return top ? fmt(t('backTo'), { target: names[top.view] || names.library }) : fmt(t('backTo'), { target: names.library });
       };
       const setMiniHidden = (hidden) => {
