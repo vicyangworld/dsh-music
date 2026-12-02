@@ -89,6 +89,14 @@ window.__ModuleLoader__.load({
       pgClock: "模拟时间（UTC+8）",
       pgCancel: "取消本轮并按规则退款",
       pgResume: "恢复评分窗口",
+      pgNaturalPlan: "自然完结计划",
+      pgNaturalReason: "完结理由（最多200字）",
+      pgNaturalApprove: "模拟总编审核并确认完结计划",
+      pgNaturalHint: "保留本章评分窗口；评分结算后停止接龙，只发布尾声。",
+      pgWritingDeadline: "创作截止（模拟到期将取消并退款）",
+      pgEndingCause: "完结原因",
+      pgNATURAL: "自然完结",
+      pgLOW_RATING: "连续低评级",
       pgManual: "手动填写试验章节（非 AI 生成）",
       pgDraftTitle: "章节标题",
       pgDraftBody: "章节正文",
@@ -665,6 +673,14 @@ window.__ModuleLoader__.load({
       pgClock: "Simulation time (UTC+8)",
       pgCancel: "Cancel round and refund by rules",
       pgResume: "Resume rating window",
+      pgNaturalPlan: "Natural ending plan",
+      pgNaturalReason: "Reason for ending (up to 200 characters)",
+      pgNaturalApprove: "Simulate editor approval of ending plan",
+      pgNaturalHint: "Keep the current rating window; after settlement stop the relay and publish only an epilogue.",
+      pgWritingDeadline: "Writing deadline (simulation cancels and refunds on expiry)",
+      pgEndingCause: "Ending cause",
+      pgNATURAL: "Natural conclusion",
+      pgLOW_RATING: "Consecutive low ratings",
       pgManual: "Write a trial chapter manually (not AI generated)",
       pgDraftTitle: "Chapter title",
       pgDraftBody: "Chapter text",
@@ -7363,6 +7379,7 @@ window.__ModuleLoader__.load({
       const [filter, setFilter] = useState('');
       const [draftTitle, setDraftTitle] = useState('');
       const [draftBody, setDraftBody] = useState('');
+      const [endingReason, setEndingReason] = useState('');
       const requestGeneration = useRef(0);
       const inFlight = useRef(false);
       const uncertain = useRef(null);
@@ -7411,6 +7428,7 @@ window.__ModuleLoader__.load({
           if(id===requestGeneration.current){
             setData(obj);uncertain.current=null;
             if(action==='NOMINATE'){setSongId('');setReason('');}
+            if(action==='PLAN_ENDING')setEndingReason('');
             if(action==='PUBLISH'||action==='EPILOGUE'){setChapterNo(null);setDraftTitle('');setDraftBody('');}
           }
         }catch(err){if(id===requestGeneration.current)setError(String(err?.message||err));}
@@ -7463,9 +7481,10 @@ window.__ModuleLoader__.load({
         r?.status==='VOTING'?h('p',{className:'dshm-pg-sub'},t('pgVotesHidden')+' · '+fmtClock(r.voteClose)):null,
         currentResult?h('details',null,h('summary',null,t('pgProof')),h('pre',{className:'dshm-pg-proof'},JSON.stringify({commit:r.tieCommit,tally:currentResult},null,2))):null,nomination);
       const manual=(r?.status==='WRITING'||v.story.status==='ENDING')?h('section',{className:'dshm-pg-section'},h('h2',null,t('pgManual')),h('label',null,t('pgDraftTitle'),h('input',{value:draftTitle,maxLength:200,onChange:e=>setDraftTitle(e.target.value),disabled:busy})),h('label',null,t('pgDraftBody'),h('textarea',{value:draftBody,maxLength:4000,rows:5,onChange:e=>setDraftBody(e.target.value),disabled:busy})),button(t(v.story.status==='ENDING'?'pgEpilogue':'pgPublish'),()=>send(v.story.status==='ENDING'?'EPILOGUE':'PUBLISH',{...(v.story.status==='ENDING'?{}:{round:r.id}),title:draftTitle,body:draftBody}),busy||!draftTitle.trim()||!draftBody.trim()),v.story.status==='ENDING'?button(t('pgIncomplete'),()=>send('SEAL_INCOMPLETE',{reason:t('pgManualClose')}),busy):null):null;
-      const controls=h('section',{className:'dshm-pg-section'},h('h2',null,t('pgClock')),h('p',{className:'dshm-pg-sub'},fmtClock(v.clock)),d.nextAt!==null?button(t('pgNext')+' · '+fmtClock(d.nextAt),()=>send('ADVANCE',{target:d.nextAt}),busy):null,v.story.status==='PAUSED'?button(t('pgResume'),()=>send('RESUME_RATING'),busy):null,r&&['NOMINATING','VOTING','WRITING'].includes(r.status)?button(t('pgCancel'),()=>send('CANCEL',{round:r.id,reason:t('pgConfirmCancel')}),busy):null);
-      const stats=h('div',{className:'dshm-pg-status'},h('strong',null,status(v.story.status)),h('span',null,t('pgGrade')+' ',h('strong',null,v.story.grade||'—')),h('span',null,t('pgHistory')+' ',h('strong',null,v.story.historyScore==null?'—':v.story.historyScore.toFixed(2))),h('span',null,t('pgChapter')+' ',h('strong',null,v.chapters.length)));
-      return shell(h(React.Fragment,null,stats,h('div',{className:'dshm-pg-split'},h('div',{className:'dshm-pg-col'},read,rating,soundtrack,h('section',{className:'dshm-pg-section'},h('h2',null,t('pgContributor')+' · '+actor),h('p',{className:'dshm-pg-sub'},v.chapters.filter(c=>c.contributor===actor).map(c=>t('pgChapter')+' '+c.no).join(' · ')||t('pgNoContribution')))),h('aside',{className:'dshm-pg-col'},wallet,relay,manual,controls))));
+      const endingPlan=v.story.endPlan?h('section',{className:'dshm-pg-section'},h('h2',null,t('pgNaturalPlan')),h('p',null,v.story.endPlan.reason),h('p',{className:'dshm-pg-sub'},t('pgChapter')+' '+v.story.endPlan.chapter+' · '+fmtClock(v.story.endPlan.approvedAt))):active&&(!r||['PUBLISHED','CANCELLED'].includes(r.status))?h('section',{className:'dshm-pg-section'},h('h2',null,t('pgNaturalPlan')),h('p',{className:'dshm-pg-sub'},t('pgNaturalHint')),h('label',null,t('pgNaturalReason'),h('textarea',{value:endingReason,maxLength:200,disabled:busy,onChange:e=>setEndingReason(e.target.value)})),button(t('pgNaturalApprove'),()=>send('PLAN_ENDING',{reason:endingReason}),busy||!endingReason.trim())):null;
+      const controls=h('section',{className:'dshm-pg-section'},h('h2',null,t('pgClock')),h('p',{className:'dshm-pg-sub'},fmtClock(v.clock)),r?.status==='WRITING'&&r.writeDeadline!=null?h('p',{className:'dshm-pg-sub'},t('pgWritingDeadline')+' · '+fmtClock(r.writeDeadline)):null,d.nextAt!==null?button(t('pgNext')+' · '+fmtClock(d.nextAt),()=>send('ADVANCE',{target:d.nextAt}),busy):null,v.story.status==='PAUSED'?button(t('pgResume'),()=>send('RESUME_RATING'),busy):null,r&&['NOMINATING','VOTING','WRITING'].includes(r.status)?button(t('pgCancel'),()=>send('CANCEL',{round:r.id,reason:t('pgConfirmCancel')}),busy):null);
+      const stats=h('div',{className:'dshm-pg-status'},h('strong',null,status(v.story.status)),v.story.endingCause?h('span',null,t('pgEndingCause')+' · '+status(v.story.endingCause)):null,h('span',null,t('pgGrade')+' ',h('strong',null,v.story.grade||'—')),h('span',null,t('pgHistory')+' ',h('strong',null,v.story.historyScore==null?'—':v.story.historyScore.toFixed(2))),h('span',null,t('pgChapter')+' ',h('strong',null,v.chapters.length)));
+      return shell(h(React.Fragment,null,stats,h('div',{className:'dshm-pg-split'},h('div',{className:'dshm-pg-col'},read,rating,soundtrack,h('section',{className:'dshm-pg-section'},h('h2',null,t('pgContributor')+' · '+actor),h('p',{className:'dshm-pg-sub'},v.chapters.filter(c=>c.contributor===actor).map(c=>t('pgChapter')+' '+c.no).join(' · ')||t('pgNoContribution')))),h('aside',{className:'dshm-pg-col'},wallet,relay,endingPlan,manual,controls))));
     }
 
     function MusicPanel({ t, player, library, lyrics, reco, download, sync, history, likes, preview, warm, openView, openArtistPage, goBack, backLabel, setMiniHidden, ui, artistImages, artistPage, onboarding, likedSync, ingest, useUi, useLibrary, usePlayer, useLyrics, useReco, useDownload, useSync, useHistory, useLikes, usePreview, useWarm, useArtistImages, useArtistPage, useOnboarding, useLikedSync, useIngest }) {
