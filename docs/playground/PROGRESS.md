@@ -7,6 +7,8 @@ Updated 2026-12-03. Scope: Playground_PRD_v1.0.md and Playground_TDD_v1.0.md. Th
 - [A2 domain and tie proof](verification/2026-12-02-a2.md)
 - [A3 local persistence](verification/2026-12-03-a3-local-store.md)
 - [A3 host/client integration](verification/2026-12-03-a3-host-client.md)
+- [A4 natural ending, writing expiry and native relay harness](verification/2026-12-03-a4-ending-relay.md)
+- A4: 17 domain, 8 existing controller, 4 new ending/deadline and 12 component cases passed in adapted V8 (41 total case checks). Four new native real-route relay scenarios authored, not executed yet. Feature branch CI configured; lookup of 96e59e4509e4828757cc868845eb1f371ac70c72 returned no runs yet.
 - Integrated client commit f6070eadb8a30dc640c843af85a0f58dee4bfab2; manual replay fix c7c6d2b091ac96b9d3d1487fd02ad6d7a547ce88; client tests e1ef4dece22aa3f6e5dc760ffcb69e7bfa7d69d5; evidence af26be59cf09eb107b6954bcd0e46e352680a2a4.
 - Canonical runtime code is bundle/host/playground; packages/playground-contract exports compatibility entrypoints and tests.
 - Current run: 17 domain + 8 controller + 10 component checks executed through an in-memory V8 adapter, plus 4 native Node HTTP tests against an injected fake controller. Existing client smoke assertions: 420/420 on main and 420/420 on feature branch via adapted V8 harness. Prior native persistence and crypto evidence is not a rerun after relocation.
@@ -18,7 +20,7 @@ Updated 2026-12-03. Scope: Playground_PRD_v1.0.md and Playground_TDD_v1.0.md. Th
 |---|---|---|
 | A1 | Host/client/package contract inspected; baseline adapted smoke | Native checkout, baseline scripts, actual cold installation |
 | A2 | Domain rules, score boundaries, wallet, tie, local clock and durable store | Run unified native suite after module relocation; recheck invariants |
-| A3 | Real bundle source tab, local Host endpoint, opt-in simulator, UI and playback callback | Actual host startup/route origin/disposal, full persistent HTTP relay, npm packing, visual/keyboard/theme/local audio verification; eligibility UX, writing timeout and natural-ending cases |
+| A3 | Real bundle source tab, local Host endpoint, opt-in simulator, UI and playback callback | Actual host startup/route origin/disposal, full persistent HTTP relay, npm packing, visual/keyboard/theme/local audio verification; eligibility UX, native writing timeout and natural-ending rerun |
 | B1 | Not started | Real PostgreSQL migrations, transactions, invitation identity, authorization, concurrency, canonical recording resolution |
 | B2 | Not started | Durable scheduling, outbox, human approval, actual invite-only shared story |
 | C1 | Not started | Safe adapters, Story Bible, structured workflows, budget guards |
@@ -42,7 +44,7 @@ Partial indicates local evidence only; **no final production acceptance is claim
 | T-08 | Partial | Prior cryptographic proof tests; relocated native rerun and shared proof audit |
 | T-09 | Partial | Local cooldown; actual persisted rounds and shared DB |
 | T-10 | Partial | Local scoring/pause; real shared workflow |
-| T-11 | Partial | Exact local score thresholds and archive; natural completion, actual full relay |
+| T-11 | Partial | Exact local score thresholds and archive; natural completion implemented and adapted cases passed; actual native full relay |
 | T-12 | Partial | Prior native crash evidence and local replay fix; post-relocation rerun, jobs/lease and atomic DB publication |
 | T-13 | Pending | Model adapter/budget/safety gates and failure recovery |
 | T-14 | Pending | Actual continuous 10 chapters and independent blind review |
@@ -51,4 +53,4 @@ Partial indicates local evidence only; **no final production acceptance is claim
 | T-17 | Pending | Actual database/service load and timing evidence |
 | T-18 | Partial | Local persistence/recovery and cancellation; production backup/recovery, audits/identity deletion |
 
-Next implementation priority: full persistent HTTP relay using real store and controller, rerun relocated native module tests, then verify existing native regression and packaging/install with actual environment. Where DSH access is absent, keep implementing independently testable gaps without claiming host acceptance. Local tracks are resolved by local library identity, not cross-source canonical recording verification; all mock actors and story content remain labelled as simulation. Keep feature disabled by default and prohibit network/model side effects.
+Next implementation priority: execute the committed native full persistent HTTP relay harness and relocated native module tests, retrieve CI run and logs if available, then verify existing native regression and packaging/install with actual environment. Improve nomination eligibility and localized error feedback. Where DSH access is absent, keep implementing independently testable gaps without claiming host acceptance. Local tracks are resolved by local library identity, not cross-source canonical recording verification; all mock actors and story content remain labelled as simulation. Keep feature disabled by default and prohibit network/model side effects.
