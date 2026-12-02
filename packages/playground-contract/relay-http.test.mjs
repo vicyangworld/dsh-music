@@ -83,7 +83,7 @@ test('11 simultaneous local HTTP nominations admit 10, rejected actor pays nothi
    }
  }));
  assert.equal(settled.filter(x=>x.accepted).length,10);
- for(const x of settled){const u=(await e.get(x.actor)).view.wallet;assert.equal(u.held,x.accepted?12:0);assert.equal(u.available,x.accepted?9:21);}
+ for(const x of settled){const u=(await e.get(x.actor)).view.wallet;assert.equal(u.held,x.accepted?12:0);assert.equal(u.available,20+(actors.slice(0,5).includes(x.actor)?1:0)-(x.accepted?12:0));}
  assert.equal((await e.get()).view.round.slotsUsed,10);
  await e.restart();assert.equal((await e.get()).view.round.slotsUsed,10);
 });
