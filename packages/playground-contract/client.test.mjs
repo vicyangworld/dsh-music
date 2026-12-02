@@ -27,6 +27,7 @@ async function runClientCases(src, domain, api, host, manifest) {
   const r=s.rounds.at(-1),localSong={id:'local:'+local.id,title:local.title,artist:local.artist,verified:true,localTrackId:local.id};
   const nom=pack(s,{nextAt:r.nominationClose});
   const candidate=push(actor,'NOMINATE',due,{round:r.id,song:localSong,reason:'local recording'}).candidateId;
+  const nominated=pack(s,{nextAt:r.nominationClose});
   push('@operator','CLOSE_NOMINATIONS',r.voteOpen);
   const voting=pack(s,{nextAt:r.voteClose});
   for(let i=1;i<=5;i++)push('demo-'+i,'VOTE',r.voteOpen,{round:r.id,candidateId:candidate});
@@ -78,8 +79,21 @@ async function runClientCases(src, domain, api, host, manifest) {
     await btn(tree,'pgNominate').props.onClick();
     eq(JSON.parse(f.calls[0].opts.body),{actor,action:'NOMINATE',round:r.id,songId:'local:'+local.id,reason:'music reason',key:'uuid-1'});
     assert(!f.calls[0].opts.body.includes('/private'));
-    const full=JSON.parse(JSON.stringify(nom));full.view.round.slotsUsed=10;
+    const full=JSON.parse(JSON.stringify(nom));full.view.round.slotsUsed=10;full.view.nomination={code:'SLOTS_FULL',remaining:0};
     const fullTree=harness(full,{6:'fixture-1',7:'x'}).render();assert(btn(fullTree,'pgNominate').props.disabled);
+  });
+  await run('nomination eligibility blocks repeated, cooldown, poor wallet and duplicate recordings',()=>{
+    const rich=JSON.parse(JSON.stringify(nominated));rich.view.wallet.available=30;
+    const a=harness(rich,{6:'fixture-1',7:'again'}).render();
+    assert(btn(a,'pgNominate').props.disabled,'second nomination must be disabled even with sufficient balance');
+    assert(text(a).includes('pgAlreadyNominated'));
+    const copyNom=()=>JSON.parse(JSON.stringify(nom));
+    const cool=copyNom();cool.view.nomination={code:'WINNER_COOLDOWN',remaining:2};
+    const ct=harness(cool,{6:'fixture-1',7:'x'}).render();assert(btn(ct,'pgNominate').props.disabled);assert(text(ct).includes('pgCooldown'));assert(text(ct).includes('2'));
+    const poor=copyNom();poor.view.wallet.available=11;poor.view.nomination={code:'INSUFFICIENT_ECHO',remaining:0};
+    const pt=harness(poor,{6:'fixture-1',7:'x'}).render();assert(btn(pt,'pgNominate').props.disabled);assert(text(pt).includes('pgInsufficientEcho'));
+    const dup=copyNom();dup.view.playlist.push({chapter:99,song:{id:'fixture-1',title:'Paper Moon',artist:'Fictional artist'}});
+    const dt=harness(dup,{6:'fixture-1',7:'x'}).render();assert(btn(dt,'pgNominate').props.disabled);assert(text(dt).includes('pgDuplicateSong'));assert(all(dt,x=>x.type==='option'&&x.props.value==='fixture-1')[0].props.disabled);
   });
   await run('voting hides counts and local recording reuses the injected player',async()=>{
     const f=harness(voting),tree=f.render();
