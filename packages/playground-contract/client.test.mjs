@@ -30,11 +30,11 @@ async function runClientCases(src, domain, api, host, manifest) {
   push('@operator','CLOSE_NOMINATIONS',r.voteOpen);
   const voting=pack(s,{nextAt:r.voteClose});
   for(let i=1;i<=5;i++)push('demo-'+i,'VOTE',r.voteOpen,{round:r.id,candidateId:candidate});
-  push('@operator','TALLY',r.voteClose);const writing=pack(s);
+  push('@operator','TALLY',r.voteClose);const writing=pack(s,{nextAt:s.rounds.at(-1).writeDeadline});
   push('@operator','PUBLISH',r.voteClose,{round:r.id,approved:true,title:'A chapter',body:'<script>text, not HTML</script>'});const published=pack(s,{nextAt:s.chapters.at(-1).ratingClose});
   const base={enabled:true,simulated:true,actor,actors:[actor],songs:[],started:false,view:null,nextAt:null};
   function harness(data,overrides={}){
-    const states=[actor,data,false,'',null,16,'','','','',''];
+    const states=[actor,data,false,'',null,16,'','','','','',''];
     Object.assign(states,overrides);
     let si=0,ri=0,effects=[],refs=[],serial=0;
     const calls=[],plays=[],responses=[];
@@ -104,6 +104,20 @@ async function runClientCases(src, domain, api, host, manifest) {
     assert(!all(p,x=>x.props?.dangerouslySetInnerHTML).length);
     const sealed=JSON.parse(JSON.stringify(published));sealed.view.story.status='SEALED';sealed.nextAt=null;
     const tree=harness(sealed).render();assert(!btn(tree,'pgRate')&&!btn(tree,'pgNominate')&&!btn(tree,'pgVote')&&!btn(tree,'pgPublish'));
+  });
+  await run('natural ending plan is explicitly approved, public and unavailable during a round',async()=>{
+    const f=harness(reader,{11:'Final arc resolved'}),tree=f.render();
+    assert(text(tree).includes('pgNaturalHint'));assert(!btn(tree,'pgNaturalApprove').props.disabled);
+    await btn(tree,'pgNaturalApprove').props.onClick();
+    eq(JSON.parse(f.calls[0].opts.body),{actor,action:'PLAN_ENDING',reason:'Final arc resolved',key:'uuid-1'});
+    assert(!btn(harness(nom).render(),'pgNaturalApprove'));
+    const planned=JSON.parse(JSON.stringify(reader));planned.view.story.endPlan={reason:'Final arc resolved',chapter:1,approvedAt:planned.view.clock};
+    assert(text(harness(planned).render()).includes('Final arc resolved'));assert(!btn(harness(planned).render(),'pgNaturalApprove'));
+  });
+  await run('writing deadline is displayed and can be advanced explicitly',async()=>{
+    const f=harness(writing),tree=f.render();assert(text(tree).includes('pgWritingDeadline'));
+    const advance=all(tree,x=>x.type==='button'&&text(x).startsWith('pgNext'))[0];assert(advance&&!advance.props.disabled);
+    await advance.props.onClick();eq(JSON.parse(f.calls[0].opts.body),{actor,action:'ADVANCE',target:writing.nextAt,key:'uuid-1'});
   });
   await run('stale actor cannot write; all literal i18n keys exist in zh and en',()=>{
     const tree=harness({...reader,actor:'demo-2'}).render();assert(!btn(tree,'pgRate')&&!btn(tree,'pgJoin'));
