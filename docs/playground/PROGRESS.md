@@ -4,6 +4,10 @@ Updated 2026-12-03. Scope: Playground_PRD_v1.0.md and Playground_TDD_v1.0.md. Th
 
 ## Evidence and checkpoint
 
+- [A5 native CI and eligibility evidence](verification/2026-12-03-a5-native-eligibility.md)
+- A4 native CI on 96e59e4509e4828757cc868845eb1f371ac70c72: 28/28 TAP tests, 420/420 existing smoke assertions, package dry-run required paths present (78 entries). Real local HTTP relay/concurrency/restart cases passed. Run 46937631897; actual DSH host remains unverified.
+- A5: eligibility gate + localized client reasons + duplicate selection protection committed through 83500fc1960a2c31b4ceb002b21cc4b1ddd76505. Red test reproduced repeat-nomination UI bug; adapted V8 domain 17, controller 9, client 13 passed. Native CI for A5 pending.
+
 - [A2 domain and tie proof](verification/2026-12-02-a2.md)
 - [A3 local persistence](verification/2026-12-03-a3-local-store.md)
 - [A3 host/client integration](verification/2026-12-03-a3-host-client.md)
@@ -19,8 +23,8 @@ Updated 2026-12-03. Scope: Playground_PRD_v1.0.md and Playground_TDD_v1.0.md. Th
 | Work | Implemented evidence | Remaining exit gate |
 |---|---|---|
 | A1 | Host/client/package contract inspected; baseline adapted smoke | Native checkout, baseline scripts, actual cold installation |
-| A2 | Domain rules, score boundaries, wallet, tie, local clock and durable store | Run unified native suite after module relocation; recheck invariants |
-| A3 | Real bundle source tab, local Host endpoint, opt-in simulator, UI and playback callback | Actual host startup/route origin/disposal, full persistent HTTP relay, npm packing, visual/keyboard/theme/local audio verification; eligibility UX, native writing timeout and natural-ending rerun |
+| A2 | Domain rules, score boundaries, wallet, tie, local clock and durable store | A4 unified native suite passed; rerun A5 and continue invariant coverage |
+| A3 | Real bundle source tab, local Host endpoint, opt-in simulator, UI and playback callback | Actual host startup/route origin/disposal, A4 full persistent HTTP relay and npm dry-run passed; A5 eligibility implemented, native rerun pending; visual/keyboard/theme/local audio verification and actual install |
 | B1 | Not started | Real PostgreSQL migrations, transactions, invitation identity, authorization, concurrency, canonical recording resolution |
 | B2 | Not started | Durable scheduling, outbox, human approval, actual invite-only shared story |
 | C1 | Not started | Safe adapters, Story Bible, structured workflows, budget guards |
@@ -41,16 +45,16 @@ Partial indicates local evidence only; **no final production acceptance is claim
 | T-05 | Partial | Local daily reward/cap; multi-device shared DB |
 | T-06 | Partial | Injected simulation clock; DB authoritative time and actual scheduler |
 | T-07 | Partial | Local votes/quorum; real identity/qualification and DB locking |
-| T-08 | Partial | Prior cryptographic proof tests; relocated native rerun and shared proof audit |
+| T-08 | Partial | Relocated native proof tests passed on A4; A5 native rerun and shared proof audit |
 | T-09 | Partial | Local cooldown; actual persisted rounds and shared DB |
 | T-10 | Partial | Local scoring/pause; real shared workflow |
-| T-11 | Partial | Exact local score thresholds and archive; natural completion implemented and adapted cases passed; actual native full relay |
-| T-12 | Partial | Prior native crash evidence and local replay fix; post-relocation rerun, jobs/lease and atomic DB publication |
+| T-11 | Partial | Exact local score thresholds and archive; natural completion implemented and adapted cases passed; native full relay passed on A4; shared workflow and actual host outstanding |
+| T-12 | Partial | Native post-relocation crash/relay passed on A4; jobs/lease and atomic DB publication |
 | T-13 | Pending | Model adapter/budget/safety gates and failure recovery |
 | T-14 | Pending | Actual continuous 10 chapters and independent blind review |
 | T-15 | Partial | Local custom write-header, origin/type/body validation; real DSH scheme and identity/CSRF/RBAC integration |
-| T-16 | Partial | One injected player and adapted 420 assertions; actual installed player, lyrics, keyboard, theme and package checks |
+| T-16 | Partial | Native Node smoke 420 assertions and package dry-run on A4; actual installed player, lyrics, keyboard, theme and A5 rerun |
 | T-17 | Pending | Actual database/service load and timing evidence |
 | T-18 | Partial | Local persistence/recovery and cancellation; production backup/recovery, audits/identity deletion |
 
-Next implementation priority: execute the committed native full persistent HTTP relay harness and relocated native module tests, retrieve CI run and logs if available, then verify existing native regression and packaging/install with actual environment. Improve nomination eligibility and localized error feedback. Where DSH access is absent, keep implementing independently testable gaps without claiming host acceptance. Local tracks are resolved by local library identity, not cross-source canonical recording verification; all mock actors and story content remain labelled as simulation. Keep feature disabled by default and prohibit network/model side effects.
+Next implementation priority: check A5 native CI logs; real DSH installation and browser/keyboard/contrast/audio checks remain blocked without the host. Continue independent Phase B transaction and service implementation/tests where possible, without network deployment or paid services. Local tracks remain local identities, not canonical cross-source recordings; all mock actors and story content remain labelled as simulation. Feature remains disabled by default.
