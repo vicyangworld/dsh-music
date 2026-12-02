@@ -57,8 +57,13 @@ test('B2 rewards and cancellation on native PostgreSQL',async(t)=>{
     SELECT vote(${u(3)},${round},'v1','${candidate}'::uuid);
     SELECT vote(${u(4)},${round},'v2','${candidate}'::uuid);`);
   const a=await sql("SELECT "+u(3)), b=await sql("SELECT "+u(4));
-  verdicts={[a]:{valid:true},[b]:{valid:false,reason:'fixture review rejected'}};
+  verdicts={[a]:{valid:true,revision:'1',candidateId:candidate},[b]:{valid:false,revision:'1',candidateId:candidate,reason:'fixture review rejected'}};
   await reject("SELECT cancel_round("+round+",'operator-test','low participation',"+j({})+")",'INCOMPLETE_VOTE_REVIEW');
+  const stale=structuredClone(verdicts);stale[a].revision='2';
+  await reject("SELECT cancel_round("+round+",'operator-test','low participation',"+j(stale)+")",'STALE_VOTE_REVIEW');
+  await sql("UPDATE candidates SET status='DISQUALIFIED' WHERE id='"+candidate+"'::uuid");
+  try{await reject("SELECT cancel_round("+round+",'operator-test','low participation',"+j(verdicts)+")",'INVALID_REWARD_CANDIDATE')}
+  finally{await sql("UPDATE candidates SET status='VALID' WHERE id='"+candidate+"'::uuid")}
   assert.equal(await balance(1),'8:12');
  });
  const cancel=()=> "SELECT cancel_round("+round+",'operator-test','low participation',"+j(verdicts)+")";
