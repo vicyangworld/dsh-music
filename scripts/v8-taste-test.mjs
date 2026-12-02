@@ -154,6 +154,85 @@ try {
   const hr = await call(histRoute, { method: 'GET', url: '/dsh-music/api/history?limit=50&includeTaste=1' })
   assert(hr.status === 200 && hr.body.events.some((e) => e.type === 'dislike'), 'GET /history?includeTaste=1 返回口味事件')
 
+  // ---- 九期：取消喜欢名单（removed）——同步先过名单，云端仍喜欢也不加回 ----
+  const a1 = await likes.set({ artist: '云歌手', title: '云歌A', album: '云专辑', durationMs: 200000, liked: true })
+  assert(a1.liked === true && a1.inLibrary === false, '非曲库曲先喜欢（只标记不下载）')
+  const un1 = await likes.set({ artist: '云歌手', title: '云歌A', liked: false })
+  assert(un1.liked === false && un1.removed === true, '取消喜欢 → 响应 removed:true（已记入取消喜欢名单）')
+  const un0 = await likes.set({ artist: '没喜欢过的歌手', title: '没喜欢过的歌', liked: false })
+  assert(un0.removed === false, '取消一首本来就没喜欢的歌不进名单')
+  const rl0 = await likes.listRemoved()
+  assert(rl0.total === 1 && rl0.items[0].title === '云歌A' && typeof rl0.items[0].removedAt === 'number', 'listRemoved 返回条目（带 removedAt）')
+  const l0 = await likes.list()
+  assert(l0.removedCount === 1 && !l0.items.some((i) => i.title === '云歌A'), 'GET /likes 的 removedCount=1 且喜欢表里没有它')
+  const savedRemoved = JSON.parse(await readFile(join(tmp, 'data', 'likes.json'), 'utf8'))
+  assert(savedRemoved.removed && savedRemoved.removed[likeKey('云歌手', '云歌A')] && savedRemoved.v === 2, 'likes.json 持久化 removed 名单（仍为 v2，向下兼容）')
+
+  const imp1 = await likes.importItems('netease', [
+    { platformId: '1', artist: '云歌手', title: '云歌A', likedAt: 5 },
+    { platformId: '2', artist: '云歌手', title: '云歌B' },
+  ])
+  assert(imp1.added === 1 && imp1.skippedRemoved === 1 && imp1.skippedDisliked === 0, '平台同步：名单里的歌跳过并计数 skippedRemoved=1，其余正常加回')
+  assert((await likes.listRemoved()).total === 1, '同步不会动名单')
+  const afterImp = await likes.list()
+  assert(afterImp.items.some((i) => i.title === '云歌B') && !afterImp.items.some((i) => i.title === '云歌A'), '同步后喜欢表有 云歌B、没有 云歌A')
+
+  // 宽松键：名单按 looseKey 命中（歌手分隔符 / 空白写法不一致）
+  await likes.set({ artist: '云歌手 / 某和声', title: '云歌C', liked: true })
+  await likes.set({ artist: '云歌手 / 某和声', title: '云歌C', liked: false })
+  const imp2 = await likes.importItems('qq', [{ platformId: '3', artist: '云歌手/某和声', title: '云歌C' }])
+  assert(imp2.added === 0 && imp2.skippedRemoved === 1, '名单宽松命中：写法不同的同一首也跳过')
+
+  // 重新喜欢 = 移出名单
+  const re1 = await likes.set({ artist: '云歌手', title: '云歌A', liked: true })
+  const rl1 = await likes.listRemoved()
+  assert(re1.liked === true && rl1.total === 1 && rl1.items[0].title === '云歌C', '重新喜欢 云歌A 后自动移出名单（名单只剩 云歌C）')
+  const imp3 = await likes.importItems('qq', [{ platformId: '1', artist: '云歌手', title: '云歌A' }])
+  assert(imp3.existed === 1 && imp3.skippedRemoved === 0, '重新喜欢后同步按「已在喜欢」合并来源，不再跳过')
+
+  // 二十五期：👎 一首已 ♥ 的歌 = 顺带取消 ♥ → 和取消喜欢同口径记入名单（删文件的入口在那份名单里）；
+  // 从不曾 ♥ 的歌走 dislikes，不进名单；取消不喜欢不动画名单（它仍是"已取消喜欢"）；重新喜欢才两处都清。
+  const dis1 = await likes.setDislike({ artist: '云歌手', title: '云歌B', disliked: true })
+  assert(dis1.disliked === true && dis1.clearedLike === true && dis1.removed === true && dis1.liked === false, 'setDislike 一首已 ♥ 的歌 → clearedLike:true + removed:true + liked:false')
+  const rlDis = await likes.listRemoved()
+  assert(rlDis.total === 2 && rlDis.items.some((i) => i.title === '云歌B' && typeof i.removedAt === 'number') && rlDis.items.some((i) => i.title === '云歌C'), '👎 掉已喜欢的歌：名单里有 云歌B（带 removedAt）和 云歌C')
+  const lDis = await likes.list()
+  assert(lDis.removedCount === 2 && !lDis.items.some((i) => i.title === '云歌B'), 'GET /likes 的 removedCount=2 且喜欢表里没有 云歌B')
+  await likes.setDislike({ artist: '从未喜欢的歌手', title: '从未喜欢的歌', disliked: true })
+  const rlNever = await likes.listRemoved()
+  assert(rlNever.total === 2 && !rlNever.items.some((i) => i.title === '从未喜欢的歌'), '不喜欢一首从未喜欢的歌不进名单（dislikes 与 removed 各管各的）')
+  const dis2 = await likes.setDislike({ artist: '云歌手', title: '云歌B', disliked: false })
+  assert(dis2.disliked === false && dis2.liked === false && (await likes.listRemoved()).items.some((i) => i.title === '云歌B'), '取消不喜欢：云歌B 仍在名单（它仍是"已取消喜欢"，删文件入口还在）')
+  const impDis = await likes.importItems('qq', [{ platformId: '2', artist: '云歌手', title: '云歌B' }])
+  assert(impDis.added === 0 && impDis.skippedRemoved === 1, '名单 + 不喜欢都有的歌：同步按 skippedRemoved 跳过，不加回')
+  /* 把 云歌B 忘掉，让后面的名单断言回到只有 云歌C 的基线 */
+  const fgB = await likes.forgetRemoved({ artist: '云歌手', title: '云歌B' })
+  assert(fgB.forgotten === true && (await likes.listRemoved()).total === 1, 'forgetRemoved 云歌B 后名单只剩 云歌C')
+  const reB = await likes.set({ artist: '云歌手', title: '云歌B', liked: true })
+  assert(reB.liked === true && reB.disliked === false && !(await likes.listDislikes()).items.some((i) => i.title === '云歌B'), '重新喜欢 → 不喜欢标记一并清掉')
+
+  // 忘记：移出名单 → 下次同步可再加回
+  const fg = await likes.forgetRemoved({ artist: '云歌手/某和声', title: '云歌C' })
+  assert(fg.forgotten === true && (await likes.listRemoved()).total === 0, 'forgetRemoved 宽松命中并移出名单')
+  const fg2 = await likes.forgetRemoved({ artist: '云歌手', title: '云歌C' })
+  assert(fg2.forgotten === false, 'forgetRemoved 名单里没有 → forgotten:false')
+  const imp4 = await likes.importItems('qq', [{ platformId: '3', artist: '云歌手/某和声', title: '云歌C' }])
+  assert(imp4.added === 1, '忘记后同步重新加回 云歌C')
+
+  // 路由（云歌C 刚被同步加回，条目 artist 为导入写法「云歌手/某和声」）
+  await likes.set({ artist: '云歌手/某和声', title: '云歌C', liked: false })
+  const removedRoute = likeRoutes.find((r) => r.path === '/dsh-music/api/library/removed')
+  const forgetRoute = likeRoutes.find((r) => r.path === '/dsh-music/api/library/removed/forget')
+  assert(Boolean(removedRoute && forgetRoute), 'removed / removed/forget 两条路由已注册（exact）')
+  const rr = await call(removedRoute, { method: 'GET' })
+  assert(rr.status === 200 && rr.body.total === 1 && rr.body.items[0].title === '云歌C', 'GET /removed 200 返回 items/total')
+  const fr405 = await call(forgetRoute, { method: 'GET' })
+  assert(fr405.status === 405, 'GET /removed/forget → 405')
+  const fr = await call(forgetRoute, { method: 'POST' }, { artist: '云歌手 / 某和声', title: '云歌C' })
+  assert(fr.status === 200 && fr.body.forgotten === true, 'POST /removed/forget 200 forgotten:true（宽松命中）')
+  const fr404 = await call(forgetRoute, { method: 'POST' }, { trackId: 'ffffffffffffffff' })
+  assert(fr404.status === 404, 'POST /removed/forget 未知 trackId → 404')
+
   // ---- v1 迁移 ----
   const v1Dir = join(tmp, 'v1')
   const v1Storage = createStorage({ dataDir: v1Dir })

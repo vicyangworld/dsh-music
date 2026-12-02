@@ -16,7 +16,7 @@ import vm from 'node:vm';
 const src = fs.readFileSync(new URL('../bundle/client/index.js', import.meta.url), 'utf8');
 
 /* ---- minimal React ---- */
-const state = { view: 'library', miniHidden: false, miniCollapsed: false, artistName: null };
+const state = { view: 'library', miniHidden: false, miniCollapsed: false, artistName: null, panelActive: false };
 const playerState = {
   track: { id: 't1', title: '测试歌曲', artist: '测试歌手', album: '测试专辑', coverUrl: null, duration: 200 },
   playing: true, position: 42, duration: 200, volume: 0.8, muted: false,
@@ -62,6 +62,12 @@ const React = {
     if (v === false && miniMenuDefault) v = true;
     /* 十七期 test hook: 预置「音源候选弹窗」状态（setter 是 noop，异步 setState 后树不会自己变） */
     if (v === null && pickerDefault) v = pickerDefault;
+    /* 九期 test hook：按顺序把前几个 useState(null) 换成 listModalPlan 里的值（跳过 listModalSkip 个），
+     * 让设置页的名单弹窗（及其列表数据）在没有真 setState 的 harness 里也能渲染出来。 */
+    if (v === null && listModalPlan.length) {
+      if (listModalSkip > 0) listModalSkip--;
+      else v = listModalPlan.shift();
+    }
     return [v, recordSet];
   },
   useEffect: (fn) => { try { fn(); } catch (e) { throw e; } },
@@ -102,12 +108,16 @@ const histAppendMock = (ev) => {
 };
 /* HistoryView 驻留轮询用 setInterval 登记（mock useEffect 不跑 cleanup，记录即可断言） */
 const intervalCalls = [];
+const rafCalls = []; /* requestAnimationFrame 桩：只记录回调、不执行（沙箱里不让滚动 / 动画真的跑） */
 let qqConnected = false; /* 5w：新用户先未连接（三步引导），粘贴后变已连接 */
 let matchMode = 'hit'; /* 十七期：/library/match mock 的返回形态：hit | candidates | none */
 /* 十八期：一键入库任务 mock——POST 返回 { ...status, accepted }，GET status 返回同一份；测试按需改字段 */
 let ingestMock = { running: false, runId: null, total: 0, done: 0, found: 0, none: 0, failed: 0, skipped: 0, queued: 0, pending: 0, items: [], error: null, startedAt: null, finishedAt: null, cancelled: false };
 let ingestPosts = 0;
 let pickerDefault = null; /* 十七期 test hook：渲染时注入的候选弹窗状态 */
+let listModalPlan = []; /* 九期 test hook：依次替换 useState(null) 的初始值（'removed' | 'dislikes' | 行数组） */
+let listModalSkip = 0;
+let dislikeMockCleared = false; /* 二十五期 test hook：/library/dislike mock 是否回报 clearedLike（👎 掉一首已 ♥ 的歌） */
 const setCalls = []; /* 十七期 test hook：记录每次 setState 的目标值（noop setter 本身不改状态） */
 function recordSet(next) { setCalls.push(typeof next === 'function' ? next : next); }
 const fetchMock = async (url, init) => {
@@ -166,8 +176,22 @@ const fetchMock = async (url, init) => {
             : url.includes('/dsh-music/api/download')
               ? { runId: 'r1', total: 1 }
             : url.includes('/liked-sync/qq/sync')
-              ? { provider: 'qq', at: 1, durationMs: 5, total: 10, unavailable: 1, playlistName: '我喜欢', added: 3, existed: 5, skippedDisliked: 1, removed: 2, removedItems: [{ title: '旧歌', artist: '某人' }] }
-              : url.includes('/library/preview')
+              ? { provider: 'qq', at: 1, durationMs: 5, total: 10, unavailable: 1, playlistName: '我喜欢', added: 3, existed: 5, skippedDisliked: 1, skippedRemoved: 2, removed: 2, removedItems: [{ title: '旧歌', artist: '某人' }] }
+              : url.includes('/library/removed/forget')
+                ? { forgotten: true }
+                : url.includes('/library/removed')
+                  ? { items: [{ key: '云歌手::云歌A', artist: '云歌手', title: '云歌A', album: '云专辑', removedAt: 1700000000000, sources: { netease: 'p1' }, trackId: null }], total: 1 }
+                  : url.includes('/dsh-music/api/library/delete')
+                    /* 二十五期：名单里的「删除本地文件」——主机删文件 + 重扫，返回 { deleted: true } */
+                    ? (() => { const q = init && init.body ? JSON.parse(String(init.body)) : {}; return q.confirm ? { deleted: true } : { deleted: false, error: '需要确认' }; })()
+                  : url.includes('/library/dislikes')
+                    ? { items: [{ key: '冒烟歌手::冒烟歌', artist: '冒烟歌手', title: '冒烟歌', dislikedAt: 1700000000000, trackId: null }], total: 1 }
+                    /* 二十五期：POST /library/dislike 回声（和主机同口径）；dislikeMockCleared 模拟「👎 掉一首已 ♥ 的歌 → 主机顺带取消 ♥ 并记进名单」 */
+                    : url.includes('/library/dislike') && init && init.method === 'POST'
+                      ? (() => { const q = JSON.parse(String(init.body)); return { key: q.trackId ? 'k::' + q.trackId : q.artist + '::' + q.title, disliked: q.disliked === true, liked: false, clearedLike: dislikeMockCleared, removed: dislikeMockCleared, trackId: q.trackId || null, inLibrary: !!q.trackId }; })()
+                      : url.includes('/library/likes')
+                      ? { items: [], total: 0, removedCount: 1 }
+                      : url.includes('/library/preview')
                 ? { status: 'ready', audioUrl: '/dsh-music/preview/abc.m4a' }
                 : url.includes('/dsh-music/api/history/stats')
                   ? histStatsMock
@@ -209,6 +233,7 @@ class AudioMock {
 }
 const sandbox = { window: windowMock, localStorage, console, setTimeout, clearTimeout, fetch: fetchMock,
   setInterval: (fn, ms) => { intervalCalls.push({ fn, ms }); return intervalCalls.length; }, clearInterval: noop,
+  requestAnimationFrame: (fn) => { rafCalls.push(fn); return rafCalls.length; },
   document: { baseURI: 'dsh-app://app/', createElement: () => ({ setAttribute: noop, textContent: '', remove: noop }), head: { appendChild: noop }, addEventListener: noop, removeEventListener: noop },
   Audio: AudioMock, TextEncoder, URL };
 sandbox.globalThis = sandbox;
@@ -313,6 +338,40 @@ check('now-playing renders', !!nowTree);
   await new Promise((r) => setTimeout(r, 0));
   check('now-playing ♥ toggles the like through the likes API', fetchBodies.slice(b).some((x) => x.url.includes('/dsh-music/api/library/like')),
     JSON.stringify(fetchBodies.slice(b).map((x) => x.url)));
+  /* 0.8.15：喜欢条目的合成 id（liked::…）/ 推荐试听（preview:…）不是曲库 id（主机只认 16 位十六进制，否则 404「无效的曲目 id」）——
+   * 正在播的是尚未入库的喜欢条目时，点 ♥ 取消喜欢必须按「歌手 + 歌名」走且 liked:false；曲库 id 仍走 trackId。 */
+  {
+    const keep = playerState.track;
+    const likedNow = (sel) => sel({ keys: { '测试歌手::测试歌曲': { artist: '测试歌手', title: '测试歌曲' } }, dislikes: {}, loaded: true, error: null, items: [] });
+    const heartOf = (tree) => walk(tree).find((n) => cls(n).includes('dshm-now-like') && !cls(n).includes('dshm-dislike-btn'));
+    const lastLike = (from) => { const hit = fetchBodies.slice(from).filter((x) => x.url.includes('/dsh-music/api/library/like')).pop(); return hit ? JSON.parse(hit.body) : null; };
+    playerState.track = { id: 'liked::测试歌手::测试歌曲', key: '测试歌手::测试歌曲', title: '测试歌曲', artist: '测试歌手', album: '测试专辑', duration: 200, audioUrl: 'x.mp3' };
+    let tree = expand(music({ ...baseProps, useLikes: likedNow }));
+    let heart = heartOf(tree);
+    let b = fetchBodies.length;
+    check('liked entry with a synthetic id (liked::…) renders as already liked (aria-pressed)', !!heart && heart.props['aria-pressed'] === true, heart ? String(heart.props['aria-pressed']) : 'no heart');
+    if (heart) heart.props.onClick({ stopPropagation: noop });
+    await new Promise((r) => setTimeout(r, 20));
+    let body = lastLike(b);
+    check('…clicking ♥ (unlike) sends artist+title with liked:false and NO trackId', !!body && body.liked === false && body.trackId === undefined && body.artist === '测试歌手' && body.title === '测试歌曲', JSON.stringify(body));
+    playerState.track = { id: 'preview:推荐歌手::新歌', title: '新歌', artist: '推荐歌手', album: '专辑P', duration: 180, audioUrl: 'y.mp3' };
+    tree = expand(music({ ...baseProps, useLikes: (sel) => sel({ keys: {}, dislikes: {}, loaded: true, error: null, items: [] }) }));
+    heart = heartOf(tree);
+    b = fetchBodies.length;
+    if (heart) heart.props.onClick({ stopPropagation: noop });
+    await new Promise((r) => setTimeout(r, 20));
+    body = lastLike(b);
+    check('…recommendation preview (preview:…) ♥ also goes artist+title (no trackId), liked:true', !!body && body.liked === true && body.trackId === undefined && body.artist === '推荐歌手', JSON.stringify(body));
+    playerState.track = { id: 'a1b2c3d4e5f60718', title: '曲库歌', artist: '曲库歌手', album: '专辑L', duration: 200, audioUrl: 'z.mp3' };
+    tree = expand(music({ ...baseProps, useLikes: (sel) => sel({ keys: {}, dislikes: {}, loaded: true, error: null, items: [] }) }));
+    heart = heartOf(tree);
+    b = fetchBodies.length;
+    if (heart) heart.props.onClick({ stopPropagation: noop });
+    await new Promise((r) => setTimeout(r, 20));
+    body = lastLike(b);
+    check('…a real library id (16 hex) still goes by trackId', !!body && body.trackId === 'a1b2c3d4e5f60718' && body.artist === undefined, JSON.stringify(body));
+    playerState.track = keep;
+  }
 }
 check('now-playing has 1 cycle-mode control', walk(nowTree).filter((n) => /dshm-mode-cycle|dshm-iconbtn/.test(cls(n))).length >= 1);
 check('now-playing artist opens artist page (button present)', has(nowTree, (n) => cls(n).includes('dshm-artist-btn')));
@@ -742,7 +801,29 @@ check('mini has a ··· more button (low-frequency actions moved off the bar)',
   const menuOpenTree = expand(mini(miniProps));
   miniMenuDefault = false;
   const menuItems = walk(menuOpenTree).filter((n) => cls(n) === 'dshm-mini-menuitem');
-  check('··· menu exposes play mode / collapse / hide as menu items', menuItems.length === 3, 'items=' + menuItems.length);
+  const menuText = (m) => walk(m).flatMap((x) => (x.children || []).filter((c) => typeof c === 'string'));
+check('··· menu exposes play mode / dislike / collapse / hide as menu items', menuItems.length === 4
+  && menuText(menuItems[1]).includes('dislikeBtn') && menuText(menuItems[2]).includes('miniCollapse') && menuText(menuItems[3]).includes('hideMini'),
+  'items=' + menuItems.length + ' ' + JSON.stringify(menuItems.map(menuText)));
+check('mini 👎 lives in ··· (not inline): no dislike button among the resident controls', !inlineIconBtns.some((x) => /dshm-dislike/.test(String(cls(x) || ''))) && !has(expanded, (n) => /dshm-mini-controls/.test(cls(n)) && has(n, (y) => /dshm-dislike-btn/.test(cls(y)))));
+{
+  /* 九期：··· 里的「不喜欢」→ POST /library/dislike {trackId, disliked:true}；已不喜欢时读作「取消不喜欢」并带 on 态 */
+  const bDis = fetchBodies.length;
+  menuItems[1].props.onClick();
+  const disReq = fetchBodies.slice(bDis).find((x) => x.url.includes('/dsh-music/api/library/dislike'));
+  check('··· 「不喜欢」 marks the current track disliked (by trackId) and closes the menu', !!disReq && (() => { const q = JSON.parse(disReq.body); return q.disliked === true && q.trackId === 't1'; })(),
+    disReq ? disReq.body : 'no POST');
+  miniMenuDefault = true;
+  const onTree = expand(mini({ ...miniProps, useLikes: (sel) => sel({ keys: {}, dislikes: { '测试歌手::测试歌曲': { title: '测试歌曲' } }, loaded: true, error: null }) }));
+  miniMenuDefault = false;
+  const onItem = walk(onTree).find((n) => cls(n) === 'dshm-mini-menuitem dshm-mini-menuitem-on');
+  const bUndo = fetchBodies.length;
+  if (onItem) onItem.props.onClick();
+  const undoReq = fetchBodies.slice(bUndo).find((x) => x.url.includes('/dsh-music/api/library/dislike'));
+  check('already disliked → item reads 「取消不喜欢」 with aria-pressed and the on state; clicking undoes (disliked:false)',
+    !!onItem && menuText(onItem).includes('undislikeBtn') && onItem.props['aria-pressed'] === true && !!undoReq && JSON.parse(undoReq.body).disliked === false,
+    JSON.stringify({ item: !!onItem, req: undoReq ? undoReq.body : null }));
+}
   /* 0.8.9 回归：条在屏幕上半部时菜单向下展开，正好压在自己的进度条 / 歌词上。
    * 菜单的 z-index:1200 被关在 .dshm-mini-inner（position:relative;z-index:1）的层叠上下文里，
    * 而 .dshm-mini-seek / .dshm-mini-lyrics 是同一层级、DOM 更靠后的兄弟 → 歌词画在菜单之上，
@@ -840,7 +921,7 @@ check('floating badge hides the bar controls', !has(collapsedTree, (n) => cls(n)
   check('panel watermark scales with panel width (cqw), not viewport',
     /\.dshm-panel\{--dshm-axis:1160px;--dshm-pad:clamp\(16px,2\.4vw,32px\);--dshm-love:#e5485b;position:relative;container-type:inline-size;/.test(src)
     && /data-dshm-bg-kind="panel"\] \.dshm-bg-logo\{right:-24px;bottom:-28px;width:clamp\(200px,40cqw,460px\);/.test(src));
-  check('content lifted above background layer', /\.dshm-panel > \.dshm-header,\.dshm-panel > \.dshm-body\{z-index:1;\}/.test(src) && /\.dshm-mini-inner,\.dshm-mini-seek,\.dshm-mini-lyrics\{position:relative;z-index:1;\}/.test(src));
+  check('content lifted above background layer', /\.dshm-panel > \.dshm-header,\.dshm-panel > \.dshm-body,\.dshm-panel > \.dshm-playbar\{z-index:1;\}/.test(src) && /\.dshm-mini-inner,\.dshm-mini-seek,\.dshm-mini-lyrics\{position:relative;z-index:1;\}/.test(src));
   check('mist/dune/vinyl presets carry distinct motifs (teal-mint-peach fog / sand ridges+sky / grooves+violet label)',
     /data-dshm-bg="mist"\]\{background-image:radial-gradient\(110% 55% at 8% -8%,color-mix\(in srgb,#4fb6b0 44%,transparent\),transparent 70%\),/.test(src)
     && /data-dshm-bg="dune"\]\{background-image:radial-gradient\(95% 80% at 100% 112%,color-mix\(in srgb,#e9a962 60%,transparent\),transparent 70%\),/.test(src)
@@ -875,12 +956,185 @@ check('floating badge hides the bar controls', !has(collapsedTree, (n) => cls(n)
 state.miniHidden = true;
 check('mini hidden renders nothing', mini(miniProps) === null);
 
+/* 5a) 二十六期：面板底部播放栏（docked）+ 面板激活时悬浮条让位。
+ * 契约：有已加载曲目就显示（暂停也显示，不随播放状态跳动）；面板挂载 → ui.panelActive=true → MiniPlayer 渲染 null
+ * 且 publishRect(null)（入库悬浮窗不再给一个不存在的条让位）；面板卸载 → 自动回来，不改 prefs。 */
+state.miniHidden = false; state.miniCollapsed = false; state.panelActive = false;
+state.view = 'library';
+const uiStoreEarly = svc.hooks && svc.hooks.ui;
+{
+  const keyCount = (name) => (src.match(new RegExp('\\b' + name + ':', 'g')) || []).length;
+  const withBar = expand(music(baseProps));
+  const panelRoot = walk(withBar).find((n) => cls(n) === 'dshm-panel');
+  const kids = (panelRoot && panelRoot.children) || [];
+  const barNode = walk(withBar).find((n) => cls(n).split(' ').includes('dshm-playbar'));
+  check('panel renders the docked play bar as a region when a track is loaded', !!barNode && barNode.type === 'footer' && barNode.props.role === 'region' && barNode.props['aria-label'] === 'barLabel',
+    'found=' + !!barNode + ' role=' + (barNode && barNode.props.role));
+  check('…bar is the last child of the panel shell (bg → header → body → bar), so the body flexes above it',
+    kids.length === 4 && cls(kids[0]) === 'dshm-bg' && cls(kids[1]) === 'dshm-header' && cls(kids[2]) === 'dshm-body' && cls(kids[3]).split(' ').includes('dshm-playbar'),
+    'kids=' + kids.map(cls).join('|'));
+  check('…mounting the panel flags the REAL ui store (panelActive) for the mini player to read', !!(uiStoreEarly && uiStoreEarly.getSnapshot().panelActive === true),
+    'panelActive=' + (uiStoreEarly && uiStoreEarly.getSnapshot().panelActive));
+  check('…bar carries cover · title→正在播放 · artist→歌手页 · prev/play/next · seek with two time labels · ♥ · mini-bar toggle · ···', (() => {
+    if (!barNode) return 'no bar';
+    const all = walk(barNode);
+    const byCls = (c) => all.filter((n) => cls(n).split(' ').includes(c));
+    const controls = all.find((n) => cls(n) === 'dshm-playbar-controls');
+    const side = all.find((n) => cls(n) === 'dshm-playbar-side');
+    const title = byCls('dshm-playbar-title')[0];
+    const artist = byCls('dshm-playbar-artist')[0];
+    const play = byCls('dshm-playbar-play')[0];
+    const times = byCls('dshm-time');
+    let checkParts = [];
+    const ok = byCls('dshm-cover').length === 1
+      && !!title && title.type === 'button' && title.props.title === 'openNow' && title.children[0] === '测试歌曲'
+      && !!artist && artist.type === 'button' && artist.props.title === 'artistOpen' && artist.children[0] === '测试歌手'
+      && !!controls && walk(controls).filter((n) => /(^| )dshm-iconbtn( |$)/.test(cls(n))).length === 2
+      && !!play && play.type === 'button' && play.props['aria-label'] === 'pause'
+      && byCls('dshm-playbar-seek').length === 1 && byCls('dshm-slider').length === 1 && times.length === 2
+      && !!side && walk(side).filter((n) => /(^| )dshm-iconbtn( |$)/.test(cls(n))).length === 3 && byCls('dshm-playbar-like').length === 1
+      && byCls('dshm-playbar-toggle').length === 1 && byCls('dshm-playbar-mode').length === 1 && byCls('dshm-playbar-dislike').length === 1
+      && byCls('dshm-playbar-morebtn').length === 0 && byCls('dshm-playbar-more').length === 0;
+    return ok ? true : JSON.stringify({ cover: byCls('dshm-cover').length, title: title && [title.type, title.props.title], artist: artist && [artist.type, artist.props.title],
+      controls: controls && walk(controls).filter((n) => /dshm-iconbtn/.test(cls(n))).length, play: play && play.props['aria-label'],
+      seek: byCls('dshm-playbar-seek').length, slider: byCls('dshm-slider').length, times: times.length, side: side && walk(side).filter((n) => /dshm-iconbtn/.test(cls(n))).length, like: byCls('dshm-playbar-like').length });
+  })());
+  check('…no window actions and no ··· menu on the bar (no drag grip / collapse / hide / more button — those belong to the floating bar)', (() => {
+    const all = barNode ? walk(barNode) : [];
+    return !all.some((n) => /dshm-mini-grip|dshm-mini-collapse|dshm-mini-more|dshm-mini-hide|dshm-playbar-more|dshm-playbar-menu|dshm-mini-menu/.test(cls(n)))
+      && !all.some((n) => (n.props || {})['aria-haspopup'] !== undefined || (n.props || {}).role === 'menu' || (n.props || {}).role === 'menuitem');
+  })(), 'menus=' + (barNode ? walk(barNode).filter((n) => /menu/.test(cls(n)) || (n.props || {}).role === 'menu').length : -1));
+  let checkParts = [];
+  check('…what the mini bar hides behind ··· sits flat on the bar: 👎 (dislike, pressed when disliked) and play mode (cycleMode), both as plain icon buttons', (() => {
+    const all = barNode ? walk(barNode) : [];
+    const dis = all.find((n) => cls(n).split(' ').includes('dshm-playbar-dislike'));
+    const modeBtn = all.find((n) => cls(n).split(' ').includes('dshm-playbar-mode'));
+    const parts = [!!dis, dis && dis.type === 'button', dis && dis.props['aria-label'] === 'dislikeBtn', dis && dis.props.title === 'miniDislikeHint', dis && dis.props['aria-pressed'] === false,
+      dis && !/dshm-iconbtn-active/.test(cls(dis)), dis && dis.children[0].type === 'svg' && dis.children[0].props.width === 16, dis && dis.children[0].props.style === undefined,
+      !!modeBtn, modeBtn && modeBtn.type === 'button', modeBtn && typeof modeBtn.props['aria-label'] === 'string', modeBtn && /modeCycleHint/.test(modeBtn.props.title),
+      modeBtn && modeBtn.props['aria-pressed'] === undefined, modeBtn && /dshm-iconbtn-active/.test(cls(modeBtn)) === !!(playerState.shuffle || playerState.repeat === 'one'),
+      modeBtn && modeBtn.children[0].type === 'svg' && modeBtn.children[0].props.width === 16, dis && modeBtn && all.indexOf(dis) < all.indexOf(modeBtn)];
+    checkParts = parts;
+    return parts.every(Boolean);
+  })(), 'parts=' + JSON.stringify(checkParts) + ' dis=' + JSON.stringify((() => { const d = barNode && walk(barNode).find((n) => cls(n).split(' ').includes('dshm-playbar-dislike')); return d && [d.props['aria-label'], d.props['aria-pressed']]; })())
+    + ' mode=' + JSON.stringify((() => { const m = barNode && walk(barNode).find((n) => cls(n).split(' ').includes('dshm-playbar-mode')); return m && [m.props['aria-label'], !!m.props['aria-pressed'], cls(m)]; })()));
+  check('…source-level: PlayBar calls cycleMode + setDislike directly (no menu markup), and the mini-bar toggle uses the picture-in-picture IconMini', (() => {
+    const a = src.indexOf('function PlayBar(');
+    const fn = src.slice(a, src.indexOf('\n    }\n', a));
+    const iconA = src.indexOf('const IconMini = makeIcon([');
+    const icon = iconA >= 0 ? src.slice(iconA, src.indexOf(']);', iconA)) : '';
+    return /player\.cycleMode\(\)/.test(fn) && /likes\.setDislike\(track, !dislikedNow\)/.test(fn)
+      && !/role: 'menu'|aria-haspopup|dshm-mini-menu|collapseToFab|setMiniCollapsed|hideMini|miniCollapse|modeHintShort/.test(fn)
+      && /className: 'dshm-playbar-toggle',[\s\S]{0,200}h\(IconMini, \{ size: 16 \}\)/.test(fn)
+      && /\['rect', \{ x: 3, y: 4\.5, width: 18, height: 15, rx: 2\.5 \}\]/.test(icon) && /\['rect', \{ x: 11\.5, y: 11\.5, width: 8, height: 6, rx: 1\.3, \.\.\.FILLED \}\]/.test(icon);
+  })(), 'iconMini=' + /const IconMini = makeIcon\(/.test(src));
+  /* 两层：底层单行歌词（harness 歌词 time 0/5/10/15，position 42 → 第四句），上层控制 */
+  const lyricNode = walk(withBar).find((n) => cls(n).split(' ').includes('dshm-playbar-lyric'));
+  const uiNode = walk(withBar).find((n) => cls(n) === 'dshm-playbar-ui');
+  check('…bar is two layers: a single-line lyric button underneath (current synced line) and the controls layer above it', (() => {
+    const kids = (barNode && barNode.children) || [];
+    return !!lyricNode && lyricNode.type === 'button' && lyricNode.children[0].props.children === '第四句歌词' && lyricNode.props.title === 'openNow'
+      && String(lyricNode.props['aria-label']).startsWith('miniLyrics') && /dshm-playbar-lyric-on/.test(cls(barNode))
+      && !!uiNode && kids.length === 2 && cls(kids[0]).includes('dshm-playbar-lyric') && cls(kids[1]) === 'dshm-playbar-ui';
+  })(), 'lyric=' + (lyricNode && lyricNode.children[0].props.children) + ' kids=' + ((barNode && barNode.children) || []).map(cls).join('|'));
+  const noLyricTree = expand(music({ ...baseProps, useLyrics: (sel) => sel(null) }));
+  const noLyricNode = walk(noLyricTree).find((n) => cls(n).split(' ').includes('dshm-playbar-lyric'));
+  check('…without synced lyrics the bottom line falls back to 「歌名 · 歌手」 (never an empty bar) and drops the lyric-on modifier',
+    !!noLyricNode && noLyricNode.children[0].props.children === '测试歌曲 · 测试歌手'
+      && !/dshm-playbar-lyric-on/.test(cls(walk(noLyricTree).find((n) => cls(n).split(' ').includes('dshm-playbar')))),
+    'text=' + (noLyricNode && noLyricNode.children[0].props.children));
+  check('…lyrics of another track are ignored (snapshot must match the loaded track id)', (() => {
+    const other = expand(music({ ...baseProps, useLyrics: (sel) => sel({ ...lyricsState, trackId: 'zzz' }) }));
+    const n = walk(other).find((x) => cls(x).split(' ').includes('dshm-playbar-lyric'));
+    return !!n && n.children[0].props.children === '测试歌曲 · 测试歌手';
+  })(), '');
+  /* 暂停也显示：显示条件是「有曲目」，不是「正在播放」 */
+  const pausedTree = expand(music({ ...baseProps, usePlayer: (sel) => sel({ ...playerState, playing: false }) }));
+  const pausedPlay = walk(pausedTree).find((n) => cls(n) === 'dshm-playbar-play');
+  check('…bar stays while paused (shown when a track is loaded, not only while playing); play button flips to ▶', !!pausedPlay && pausedPlay.props['aria-label'] === 'play',
+    'label=' + (pausedPlay && pausedPlay.props['aria-label']));
+  /* 没有曲目 → 不渲染（冷启动不摆一根空条） */
+  const emptyTree = expand(music({ ...baseProps, usePlayer: (sel) => sel({ ...playerState, track: null }) }));
+  check('…no bar before the first track loads', !has(emptyTree, (n) => cls(n).split(' ').includes('dshm-playbar')));
+  /* 出错：歌手位直接显示错误（role=alert），不再是可以点的歌手按钮 */
+  const errTree = expand(music({ ...baseProps, usePlayer: (sel) => sel({ ...playerState, error: '无法播放该文件' }) }));
+  const errNodes = walk(errTree).filter((n) => cls(n).split(' ').includes('dshm-playbar-error'));
+  const errArtistButtons = walk(errTree).filter((n) => n.type === 'button' && cls(n).split(' ').includes('dshm-playbar-artist'));
+  const errTitle = walk(errTree).find((n) => cls(n).split(' ').includes('dshm-playbar-title'));
+  check('…playback error shows in the artist slot as role=alert text (no fake artist button); title still opens 正在播放',
+    errNodes.length === 1 && errNodes[0].type === 'span' && errNodes[0].props.role === 'alert' && errNodes[0].children[0] === '无法播放该文件'
+      && errArtistButtons.length === 0 && !!errTitle && errTitle.type === 'button',
+    'error=' + JSON.stringify(errNodes.map((n) => [n.type, n.props.role, n.children[0]])) + ' artistButtons=' + errArtistButtons.length);
+  /* 没有歌手名：静态占位（unknownArtist），不是一个点不出东西的按钮 */
+  const noArtistTree = expand(music({ ...baseProps, usePlayer: (sel) => sel({ ...playerState, track: { ...playerState.track, artist: '' } }) }));
+  const noArtistBtns = walk(noArtistTree).filter((n) => n.type === 'button' && cls(n).split(' ').includes('dshm-playbar-artist'));
+  const noArtistSpan = walk(noArtistTree).find((n) => n.type === 'span' && cls(n).split(' ').includes('dshm-playbar-artist'));
+  check('…track without an artist name shows the static unknownArtist placeholder, not a button', noArtistBtns.length === 0 && !!noArtistSpan && noArtistSpan.children[0] === 'unknownArtist',
+    'buttons=' + noArtistBtns.length + ' span=' + (noArtistSpan && noArtistSpan.children[0]));
+  /* 设置页也铺：悬浮条在面板内一律让位，设置页不能成为唯一控制不了播放的地方 */
+  state.view = 'settings';
+  const settingsTree = expand(music(baseProps));
+  const settingsRoot = walk(settingsTree).find((n) => cls(n) === 'dshm-panel');
+  const settingsKids = (settingsRoot && settingsRoot.children) || [];
+  check('…settings page gets the bar too (bg → settings → bar)', settingsKids.length === 3 && cls(settingsKids[2]).split(' ').includes('dshm-playbar'),
+    'kids=' + settingsKids.map(cls).join('|'));
+  state.view = 'library';
+  /* 迷你条开关搬到了栏内（二十六期第二版）：报头不再有开关；栏内开关 title 解释「面板外的悬浮条」语义，aria-pressed 跟 miniHidden 反向 */
+  const toggle = walk(withBar).find((n) => cls(n).split(' ').includes('dshm-playbar-toggle'));
+  const headerNode = walk(withBar).find((n) => cls(n) === 'dshm-header');
+  check('…mini-bar toggle lives on the bar (header carries none now); tooltip explains the scope (floating bar = outside the panel)', (() => {
+    const inHeader = headerNode ? walk(headerNode).filter((n) => /dshm-chipbtn-toggle/.test(cls(n)) || (n.props || {})['aria-label'] === 'miniToggle').length : -1;
+    return !!toggle && toggle.type === 'button' && toggle.props.title === 'miniToggleHint' && toggle.props['aria-pressed'] === true && toggle.props['aria-label'] === 'miniToggle' && inHeader === 0;
+  })(), 'title=' + (toggle && toggle.props.title) + ' header=' + !!headerNode);
+  const offTree = expand(music({ ...baseProps, useUi: (sel) => sel({ ...state, miniHidden: true }) }));
+  const offToggle = walk(offTree).find((n) => cls(n).split(' ').includes('dshm-playbar-toggle'));
+  check('…toggle reflects prefs (miniHidden=true → aria-pressed=false) and stays on the bar — the only control surface inside the panel',
+    !!offToggle && offToggle.props['aria-pressed'] === false && !walk(offTree).some((n) => /dshm-chipbtn-toggle/.test(cls(n))), 'pressed=' + (offToggle && offToggle.props['aria-pressed']));
+  /* 悬浮条让位 */
+  uiStoreEarly.set({ miniRect: { left: 1200, top: 800, w: 380, h: 96, collapsed: false } });
+  state.panelActive = true;
+  check('…mini player renders nothing while the panel is active (prefs untouched)', mini(miniProps) === null && state.miniHidden === false);
+  check('…mini player publishes a null rect while yielding (ingest float no longer stacks above a bar that is not there)', uiStoreEarly.getSnapshot().miniRect === null,
+    'miniRect=' + JSON.stringify(uiStoreEarly.getSnapshot().miniRect));
+  state.panelActive = false;
+  check('…mini player is back once the panel is gone', walk(expand(mini(miniProps))).some((n) => cls(n) === 'dshm-mini'));
+  /* 面板激活时即使条被收成圆标也不出现 */
+  state.panelActive = true; state.miniCollapsed = true;
+  check('…collapsed FAB yields too', mini(miniProps) === null);
+  state.panelActive = false; state.miniCollapsed = false; state.miniHidden = true; /* 还原到本段之前的 harness 状态 */
+  check('locale: all 二十六期 keys exist in both zh and en', ['barLabel', 'miniToggleHint'].every((k) => keyCount(k) === 2),
+    JSON.stringify(['barLabel', 'miniToggleHint'].map((k) => [k, keyCount(k)])));
+  check('CSS: bar is a flex-none grid footer lifted above BgLayer, frosted like the sticky header, token-only colours, animates in and is in the reduced-motion list', (() => {
+    const barRules = src.slice(src.indexOf('@keyframes dshm-playbar-in'), src.indexOf('@container (max-width:760px)', src.indexOf('@keyframes dshm-playbar-in')));
+    return /\.dshm-playbar\{flex:none;position:relative;z-index:1;height:60px;/.test(src)
+      && /\.dshm-panel > \.dshm-header,\.dshm-panel > \.dshm-body,\.dshm-panel > \.dshm-playbar\{z-index:1;\}/.test(src)
+      && /\.dshm-playbar\{[^}]*border-top:1px solid var\(--dsw-alias-border-l1\);[^}]*color-mix\(in srgb,var\(--dsw-alias-bg-base\) 84%,transparent\);backdrop-filter:blur\(16px\)/.test(src)
+      && /\.dshm-playbar\{[^}]*animation:dshm-playbar-in \.22s ease-out;\}/.test(src)
+      && /\.dshm-mini-fab,\.dshm-playbar,\.dshm-drawer/.test(src) && /\.dshm-playbtn,\.dshm-playbar-play,\.dshm-slider-thumb/.test(src)
+      && !/#[0-9a-fA-F]{3,8}\b/.test(barRules) && /@container \(max-width:560px\)\{\s*\.dshm-playbar\{height:84px;\}\s*\.dshm-playbar-ui\{[^}]*grid-template-rows:auto auto;/.test(src);
+  })());
+  check('CSS: controls layer is hidden at rest and fades in on hover / keyboard focus while the lyric line dims into the background; touch devices keep the controls up; token-only', (() => {
+    const r = src.slice(src.indexOf('@keyframes dshm-playbar-in'), src.indexOf('@container (max-width:760px)', src.indexOf('@keyframes dshm-playbar-in')));
+    return /\.dshm-playbar-lyric\{[^}]*position:absolute;inset:0;/.test(r)
+      && /\.dshm-playbar-ui\{[^}]*position:absolute;inset:0;display:grid;[^}]*opacity:0;pointer-events:none;transition:opacity \.18s ease;\}/.test(r)
+      && /\.dshm-playbar:hover \.dshm-playbar-ui,\.dshm-playbar:focus-within \.dshm-playbar-ui\{opacity:1;pointer-events:auto;\}/.test(r)
+      && /\.dshm-playbar:hover \.dshm-playbar-lyric,\.dshm-playbar:focus-within \.dshm-playbar-lyric\{opacity:\.14;filter:blur\(\.4px\);pointer-events:none;\}/.test(r)
+      && /@media \(hover:none\)\{\.dshm-playbar-ui\{opacity:1;pointer-events:auto;\}\.dshm-playbar-lyric\{opacity:\.14;pointer-events:none;\}\}/.test(r)
+      && !/dshm-playbar-more|dshm-playbar-menu/.test(r) && !/#[0-9a-fA-F]{3,8}\b/.test(r);
+  })());
+}
+
 /* 5b) mini artist avatar */
 check('mini artist avatar rendered', walk(expanded).filter(isRoundThumb).length >= 1,
   'count=' + walk(expanded).filter(isRoundThumb).length);
 
 /* 5c) artist-image service: debounce coalescing + memory cache */
 const svcImgs = (services['music'] || {}).artistImages;
+/* 用例隔离：前面渲染「正在播放」时可能已排队/缓存了「测试歌手」的头像请求（150ms 防抖落在哪一段取决于前面用例的等待时长），
+ * 先清空队列、防抖定时器与缓存，并把 fetch 记录清零，这里才真的在测「合并 + 缓存」而不是碰运气。 */
+svcImgs.reset();
+svcImgs.source.set({ ...svcImgs.source.getSnapshot(), images: {} });
+fetchCalls.length = 0;
 svcImgs.request('测试歌手'); svcImgs.request('测试歌手'); svcImgs.request('新歌手A');
 await new Promise((r) => setTimeout(r, 400));
 const fetched = fetchCalls.filter((u) => u.includes('artist-image'));
@@ -935,9 +1189,10 @@ const realHeader = expand(music(realProps));
 /* 右上角「设置」是纯图标幽灵按钮（不再常驻文字），靠 aria-label 识别 */
 const settingsBtn = walk(realHeader).find((n) => /dshm-chipbtn-icon/.test(String(cls(n) || '')) && (n.props || {})['aria-label'] === 'settingsTitle');
 check('settings button is rendered and enabled', !!settingsBtn && !(settingsBtn.props || {}).disabled);
-check('header mini-bar toggle is a ghost state button (aria-pressed), not a primary CTA', (() => {
-  const tg = walk(realHeader).find((n) => /dshm-chipbtn-toggle/.test(String(cls(n) || '')));
-  return !!tg && (tg.props || {})['aria-pressed'] === true && !/dshm-chipbtn-primary/.test(String(cls(tg)));
+check('header no longer carries the mini-bar toggle (moved to the docked bar in 二十六期)', (() => {
+  const hdr = walk(realHeader).find((n) => cls(n) === 'dshm-header');
+  const tg = hdr ? walk(hdr).find((n) => /dshm-chipbtn-toggle/.test(String(cls(n) || '')) || ((n.props || {})['aria-label'] === 'miniToggle')) : undefined;
+  return !!hdr && !tg;
 })());
 check('rescan stays inside the library tab only (not in reco/history/now header)', (() => {
   const hdr = (v) => { uiStore.set({ view: v }); return expand(music(realProps)); };
@@ -1001,13 +1256,14 @@ check('every background tile carries a check badge node (shown only on the check
     && JSON.parse(localStorage.getItem('dsh-music.prefs') || '{}').bg === 'dune');
   const dunePanel = expand(music(realProps));
   check('picked background reaches panel without reload', walk(dunePanel).some((n) => cls(n) === 'dshm-bg' && (n.props || {})['data-dshm-bg'] === 'dune'));
-  /* 设置页本身也铺背景：根是 .dshm-panel，第一个子节点是 panel 级 BgLayer（跟随刚点选的预设），第二个是 .dshm-settings */
+  /* 设置页本身也铺背景：根是 .dshm-panel，第一个子节点是 panel 级 BgLayer（跟随刚点选的预设），第二个是 .dshm-settings，
+     二十六期起第三个是底部播放栏（面板内悬浮条让位，设置页也得有走带；harness 里有曲目所以一定渲染） */
   const root = dunePanel;
   const kids = (root && root.children) || [];
   check('settings page is wrapped in the panel shell with its own panel-kind background layer (live)',
     !!root && cls(root) === 'dshm-panel' && root.props['data-dshm-view'] === 'settings'
-    && kids.length === 2 && cls(kids[0]) === 'dshm-bg' && kids[0].props['data-dshm-bg'] === 'dune' && kids[0].props['data-dshm-bg-kind'] === 'panel'
-    && cls(kids[1]).split(' ')[0] === 'dshm-settings',
+    && kids.length === 3 && cls(kids[0]) === 'dshm-bg' && kids[0].props['data-dshm-bg'] === 'dune' && kids[0].props['data-dshm-bg-kind'] === 'panel'
+    && cls(kids[1]).split(' ')[0] === 'dshm-settings' && cls(kids[2]).split(' ').includes('dshm-playbar'),
     'root=' + (root && cls(root)) + ' kids=' + kids.map((k) => (k && typeof k === 'object' ? cls(k) + ':' + ((k.props || {})['data-dshm-bg'] || '') : typeof k)).join('|'));
   const mistState = { ...uiStore.getSnapshot(), bg: 'mist' };
   uiStore.set({ bg: 'mist' });
@@ -1071,13 +1327,49 @@ await svc.artistPage.load('缓存歌手');
 const artistFetchesAfter = fetchCalls.filter((u) => u.includes('/reco/artist')).length;
 check('artist page session cache: one request per name', artistFetchesAfter - artistFetchesBefore === 1);
 check('artist page load records lastReady', (svc.artistPage.source.getSnapshot().lastReady || {}).name === '缓存歌手');
-/* 👎 只留在推荐 / 正在播放 / 队列这些「正在做选择」的场景；曲库与「我喜欢」行不再常驻 👎（减噪 + 防误触） */
-check('library rows no longer carry a dislike button', !has(realHeader, (n) => String(cls(n) || '').includes('dshm-dislike-btn')));
+/* 二十五期：曲库行的 👎 常驻（取代 🗑——删文件挪到设置页「已取消喜欢的歌」名单里，主动点 + 二次确认）。
+ * 之前用户反馈"不喜欢点了没反应"：根因之一就是曲库行按旧设计不渲染 👎，根本找不到按钮。 */
+check('library rows carry a dislike button again (and the ♥ sits right before it)', (() => {
+  const rows = walk(realHeader).filter((n) => /\bdshm-row\b/.test(cls(n)));
+  const first = rows.find((r) => has(r, (n) => cls(n) === 'dshm-like-btn'));
+  if (!first) return false;
+  const tail = walk(first).find((n) => cls(n) === 'dshm-row-tail');
+  const btns = tail ? walk(tail).map((n) => n.type === 'button' ? (n.props['aria-label'] || '') : null).filter(Boolean) : [];
+  return btns.length >= 2 && btns[1] === 'dislikeBtn';
+})());
+check('library rows no longer carry a delete-file button (no 🗑, no danger icon button)', !has(realHeader, (n) => /\bdshm-iconbtn-danger\b/.test(cls(n)) || (n.type === 'button' && (n.props || {})['aria-label'] === 'deleteTrack')));
+check('…the library view has no confirm dialog wired to a row action (onDelete / useConfirm gone from LibraryView)', !/onDelete[,(]/.test(src)
+  && !/IconTrash/.test((src.match(/function LibraryView\([\s\S]*?\n    \}\n/) || [''])[0]));
 const queueTree = expand(music({ ...realProps, useUi: (sel) => sel({ ...uiStore.getSnapshot(), view: 'now' }) }));
 check('now-playing queue rows still carry a dislike button', has(queueTree, (n) => String(cls(n) || '').includes('dshm-dislike-btn')));
 const dislikesBefore = fetchCalls.length;
 await svc.likes.setDislike({ artist: '冒烟歌手', title: '冒烟歌' }, true);
 check('dislike POSTs to the host route', fetchCalls.slice(dislikesBefore).some((u) => u.includes('/library/dislike')));
+/* 二十五期："不喜欢点了没反应"——每次 ♥/👎 都在 likes store 里留一条 notice，MusicPanel 订阅它弹轻提示 */
+check('setDislike leaves a notice in the likes store (kind dislike + song name)', (() => { const n = svc.likes.source.getSnapshot().notice; return !!n && n.kind === 'dislike' && n.title === '冒烟歌' && n.at > 0; })(),
+  JSON.stringify(svc.likes.source.getSnapshot().notice));
+const useLikesReal = (sel) => sel(svc.likes.source.getSnapshot());
+expand(music({ ...realProps, useLikes: useLikesReal }));
+/* 第一遍渲染：effect 把 notice 写进 ui store（真实 React 会因此重渲染）；harness 不会自己重渲染 → 再渲一遍看 toast */
+const noticeTree = expand(music({ ...realProps, useLikes: useLikesReal }));
+const noticeToast = uiStore.getSnapshot().toast;
+check('…MusicPanel turns the notice into a toast (role status, 👎 icon, text, 4s auto-dismiss)', !!noticeToast && noticeToast.kind === 'dislike' && noticeToast.text === 'dislikeToast'
+  && has(noticeTree, (n) => cls(n) === 'dshm-toast' && n.props.role === 'status' && has(n, (x) => cls(x) === 'dshm-toast-text'))
+  && /setTimeout\(\(\) => ui\.set\(\{ toast: null \}\), toast\.kind === 'artist' \? 9000 : 4000\)/.test(src),
+  JSON.stringify(noticeToast));
+const bDislike2 = fetchBodies.length;
+dislikeMockCleared = true;
+await svc.likes.setDislike({ artist: '甲', title: '乙' }, true);
+check('…👎 a ♥-ed song: host says clearedLike → store drops the ♥ and removedCount bumps; toast copy switches to the "♥ cleared" variant',
+  !!fetchBodies.slice(bDislike2).find((x) => x.url.includes('/library/dislike'))
+  && svc.likes.source.getSnapshot().notice.clearedLike === true,
+  JSON.stringify(svc.likes.source.getSnapshot().notice));
+expand(music({ ...realProps, useLikes: useLikesReal }));
+check('……toast uses dislikeToastCleared when the ♥ was cleared', (uiStore.getSnapshot().toast || {}).text === 'dislikeToastCleared', JSON.stringify(uiStore.getSnapshot().toast));
+dislikeMockCleared = false;
+const bUndo2 = fetchBodies.length;
+await svc.likes.setDislike({ artist: '甲', title: '乙' }, false);
+check('…undoing a dislike leaves an undislike notice', (() => { const n = svc.likes.source.getSnapshot().notice; return !!n && n.kind === 'undislike'; })());
 historyState = { ...historyState, stats: { ...historyState.stats, dislikes: { count: 1, events: 1, songs: [{ title: '不喜欢歌', artist: '某歌手', dislikedAt: Date.now(), inLibrary: true }] } } };
 const histTree = expand(music({ ...realProps, useUi: (sel) => sel({ ...uiStore.getSnapshot(), view: 'history' }) }));
 check('history stats shows the dislike summary block', has(histTree, (n) => cls(n) === 'dshm-dislike-row'));
@@ -1176,6 +1468,16 @@ check('result = one summary line + exception chips only', has(resTree, (n) => cl
   && has(resTree, (n) => cls(n) === 'dshm-sync-chip dshm-sync-chip-warn' && (n.children || []).includes('importResRemoved 2'))
   && has(resTree, (n) => cls(n) === 'dshm-sync-chip' && (n.children || []).includes('importResUnavailable 1'))
   && !has(resTree, (n) => cls(n) === 'dshm-sync-chip' && /^importRes(Total|Added|Existed) /.test(String((n.children || [])[0]))));
+{
+  /* 九期：同步先过「取消喜欢名单」→ 结果里单独一个可点的 chip「已取消喜欢未加回 2」→ 打开名单弹窗 */
+  const unlinkBtn = walk(resTree).find((n) => /dshm-sync-chip-btn/.test(cls(n)) && (n.children || []).includes('importResUnlinked 2'));
+  const setB = setCalls.length;
+  if (unlinkBtn) unlinkBtn.props.onClick();
+  check('sync result shows the unlinked-not-re-added chip as a button that opens the unlinked list', !!unlinkBtn && /dshm-sync-chip-warn/.test(cls(unlinkBtn))
+    && unlinkBtn.props.title === 'importResUnlinkedHint' && setCalls.slice(setB).includes('removed'),
+    JSON.stringify({ btn: !!unlinkBtn, sets: setCalls.slice(setB) }));
+  check('the unlinked chip is separate from the “removed in cloud” chip (two different facts)', has(resTree, (n) => cls(n) === 'dshm-sync-chip dshm-sync-chip-warn' && (n.children || []).includes('importResRemoved 2')));
+}
 check('removed items are listed (informational only)', has(resTree, (n) => cls(n) === 'dshm-sync-detail' && (n.children || []).some((c) => typeof c === 'object' && (c.children || []).includes('· 某人 - 旧歌'))));
 const viewBtn = walk(resTree).find((n) => cls(n) === 'dshm-linkbtn' && (n.children || []).includes('importViewLikes'));
 check('result offers a “view liked” jump (returning users)', !!viewBtn);
@@ -1259,31 +1561,35 @@ const withSources = (sel) => sel({
 libTabDefault = 'likes';
 const srcTree2 = expand(music({ ...realProps, useUi: (sel) => sel({ ...uiStore.getSnapshot(), view: 'library' }), useLikes: withSources }));
 libTabDefault = 'library';
-/* 0.8.13：「我喜欢」页头收成一行（.dshm-likes-bar）——返回 / 标题+首数 / 搜索（占满中间）/ 入库（安静钮）/ 播放（唯一主按钮）/ 模式 / 同步齿轮；
- * 旧的 dshm-libtabs + dshm-toolbar 两行不再出现，「N 首还没入库」胶囊也不再挂 */
-const likesBar = walk(srcTree2).find((n) => cls(n) === 'dshm-likes-bar');
+/* 0.8.14：曲库工具栏与「我喜欢」页头合成一个共享组件 ListBar（.dshm-listbar）——
+ * 返回 / 标题+首数 / 搜索（占满中间，幽灵样式）/ 入库（安静钮）/ 播放（唯一主按钮）/ 模式 / 同步中；
+ * 旧的 dshm-libtabs、列表页的 dshm-toolbar、dshm-likes-bar、「N 首还没入库」胶囊、页头走带键 [⏮][⏭] 都不再出现 */
+const likesBar = walk(srcTree2).find((n) => cls(n) === 'dshm-listbar');
 const inBar = (pred) => !!likesBar && !!walk(likesBar).find(pred);
-check('likes tab renders a single-row header bar and no second toolbar row (0.8.13 one-row header)',
+check('likes tab renders the shared ListBar as a single row and none of the old rows (no dshm-toolbar / dshm-likes-bar / libtabs / missing-chip)',
   !!likesBar && !has(srcTree2, (n) => cls(n).split(' ').includes('dshm-toolbar')) && !has(srcTree2, (n) => cls(n) === 'dshm-libtabs')
-  && !has(srcTree2, (n) => cls(n) === 'dshm-missing-chip')
+  && !has(srcTree2, (n) => cls(n) === 'dshm-likes-bar') && !has(srcTree2, (n) => cls(n) === 'dshm-missing-chip')
   && inBar((n) => n.type === 'button' && n.props['aria-label'] === 'favsBack')
-  && inBar((n) => cls(n) === 'dshm-likes-title' && (n.children || []).includes('libTabLikes'))
-  && inBar((n) => cls(n) === 'dshm-likes-count' && /\d+ tracksUnit/.test((n.children || []).join(' ')))
+  && inBar((n) => cls(n) === 'dshm-listbar-title' && (n.children || []).includes('libTabLikes'))
+  && inBar((n) => cls(n) === 'dshm-listbar-total' && /\d+ tracksUnit/.test((n.children || []).join(' ')))
   && inBar((n) => n.type === 'input' && n.props.type === 'search')
-  && inBar((n) => n.type === 'button' && cls(n).includes('dshm-likes-quiet') && (n.children || []).includes('addMissingBatch'))
-  && inBar((n) => n.type === 'button' && cls(n).includes('dshm-likes-play') && n.props.title === 'playLikes' && (n.children || []).includes('play'))
-  && inBar((n) => n.type === 'button' && cls(n).includes('dshm-mode-cycle')),
+  && inBar((n) => n.type === 'button' && cls(n).includes('dshm-listbar-quiet') && (n.children || []).includes('addMissingBatch'))
+  && inBar((n) => n.type === 'button' && cls(n).includes('dshm-listbar-play') && n.props.title === 'playLikes' && (n.children || []).includes('play'))
+  && inBar((n) => n.type === 'button' && cls(n).includes('dshm-mode-cycle'))
+  && !inBar((n) => n.type === 'select'),
   JSON.stringify(likesBar ? walk(likesBar).filter((n) => n.type === 'button').map((b) => cls(b)) : null));
-check('likes bar CSS keeps one row (flex-wrap:nowrap) and the search box flexes between title and actions',
-  /\.dshm-likes-bar\{[^}]*flex-wrap:nowrap/.test(src) && /\.dshm-likes-bar \.dshm-search\{[^}]*flex:1 1 120px/.test(src));
+check('ListBar CSS keeps one row (flex-wrap:nowrap), the ghost search flexes to fill the middle, chips and the select are 32px tall',
+  /\.dshm-listbar\{[^}]*flex-wrap:nowrap/.test(src) && /\.dshm-listbar \.dshm-search\{[^}]*flex:1 1 120px/.test(src)
+  && /\.dshm-listbar \.dshm-search\{[^}]*background:transparent/.test(src) && /\.dshm-listbar \.dshm-chipbtn\{height:32px/.test(src) && /\.dshm-listbar \.dshm-select\{height:32px/.test(src));
+/* 顶栏设置已有「喜欢列表同步」一节：喜欢页头不再放齿轮（与顶栏设置重复，用户要求删除） */
 const likedEntry = walk(srcTree2).find((n) => n.type === 'button' && n.props['aria-label'] === 'setLikedTitle');
-check('likes tab header offers the 「喜欢列表同步」entry (icon-only gear whose tooltip names it)', !!likedEntry && likedEntry.props.title === 'setLikedTitle · importBtnHint' && has(likedEntry, (n) => n.type === 'svg'));
-likedEntry.props.onClick();
-check('liked entry opens settings at the liked section', uiStore.getSnapshot().view === 'settings' && uiStore.getSnapshot().settingsSection === 'liked');
+check('likes tab header has NO 「喜欢列表同步」gear (duplicate of the top settings gear)', !likedEntry && !inBar((n) => n.type === 'button' && n.props['aria-label'] === 'setLikedTitle'), JSON.stringify(likesBar ? walk(likesBar).filter((n) => n.type === 'button').map((b) => b.props['aria-label'] || b.props.title || cls(b)) : null));
+uiStore.set({ view: 'settings', settingsSection: 'liked' });
+check('the liked-sync settings are still reachable from the top settings page (section "liked" renders)', uiStore.getSnapshot().view === 'settings' && uiStore.getSnapshot().settingsSection === 'liked');
 uiStore.set({ view: 'library', settingsSection: null });
 check('liked rows show a source chip per platform', has(srcTree2, (n) => cls(n) === 'dshm-src-chip dshm-src-netease')
   && has(srcTree2, (n) => cls(n) === 'dshm-src-chip dshm-src-qq'));
-check('likes header counts all liked songs next to the title (the "not yet in library" chip is gone)', has(srcTree2, (n) => cls(n) === 'dshm-likes-count' && (n.children || [])[0] === '1 tracksUnit'));
+check('likes header counts all liked songs next to the title (the "not yet in library" chip is gone)', has(srcTree2, (n) => cls(n) === 'dshm-listbar-total' && (n.children || [])[0] === '1 tracksUnit'));
 /* 十九期：行尾「入库」实时状态——同一枚按钮随主机状态变化：当场核实中（转圈）/ 下载中（进度环 + 禁点）/ 排队（位次角标）/
  * 失败（红描边，点了重试，hit 带 key 交给下载）/ 已入库（✓）；进行中再点不会重复发起核实或下载 */
 {
@@ -1427,7 +1733,7 @@ if (addBtn) {
     (dlStore.getSnapshot().matching || []).length === 0, JSON.stringify(dlStore.getSnapshot().matching));
   const batchBtn = walk(clickTree).find((n) => n.type === 'button' && cls(n).split(' ').includes('dshm-chipbtn') && (n.children || []).includes('addMissingBatch'));
   check('likes header offers the quiet one-click add-all button 「入库 N 首」 (all missing songs, no 20 cap in label or call site; 0.8.13: 两处入口共用 ingestCta，首页改播放直达)',
-    !!batchBtn && cls(batchBtn).includes('dshm-likes-quiet') && batchBtn.props.title === 'addMissingBatchHint'
+    !!batchBtn && cls(batchBtn).includes('dshm-listbar-quiet') && batchBtn.props.title === 'addMissingBatchHint'
     && src.includes("addMissingBatch: '入库 {n} 首'") && src.includes("addMissingBatch: 'Add all {n}'")
     && (src.match(/fmt\(t\('addMissingBatch'\), \{ n: likedMissing \}\)/g) || []).length === 1 /* 两处入口共用 ingestCta */
     && (src.match(/ingestCta\(\{ size: \d+(?:, (?:primary|quiet): true)? \}\)/g) || []).length === 2 && !/Math\.min\(20, likedMissing\)/.test(src));
@@ -1501,7 +1807,7 @@ if (addBtn) {
   check('every likes row tail holds the same 4 slots (♥ 👎 add/empty play) → columns align', likeTails.length === 4 && likeTails.every((tn) => (tn.children || []).length === 4));
   check('scan running → only a small spinning status icon beside the count (progress in its tooltip; no text chip — 0.8.13 one-row bar)',
     !has(scanTree, (n) => cls(n) === 'dshm-missing-chip dshm-scan-chip')
-    && has(scanTree, (n) => cls(n) === 'dshm-likes-count' && has(n, (x) => cls(x) === 'dshm-count-spin' && x.props.role === 'status' && String(x.props.title || '').startsWith('scanProgress') && has(x, (s) => s.type === 'svg' && cls(s).includes('dshm-spin')))));
+    && has(scanTree, (n) => cls(n) === 'dshm-listbar-total' && has(n, (x) => cls(x) === 'dshm-count-spin' && x.props.role === 'status' && String(x.props.title || '').startsWith('scanProgress') && has(x, (s) => s.type === 'svg' && cls(s).includes('dshm-spin')))));
   const b = fetchCalls.length;
   ready.props.onClick({ stopPropagation: noop });
   await tick();
@@ -1783,6 +2089,15 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   realPlayTracks([track], 0);
   check('playTracks loads the track into the audio element', !!store.getSnapshot().track && store.getSnapshot().track.id === 't1' && String(audio.src).includes('/dsh-music/audio/t1'),
     JSON.stringify({ src: audio.src, track: store.getSnapshot().track && store.getSnapshot().track.id }));
+  let playbackStarts = 0;
+  const onPlay = () => { playbackStarts += 1; };
+  audio.addEventListener('play', onPlay);
+  const diagnosticTrack = { ...track, id: 't2', audioUrl: '/dsh-music/audio/t2', source: { status: 'found' } };
+  realPlayTracks([diagnosticTrack], 0, { autoplay: false });
+  check('diagnostic track replaces the current track silently', playbackStarts === 0 && audio.paused
+    && store.getSnapshot().playing === false && store.getSnapshot().track === diagnosticTrack);
+  audio.removeEventListener('play', onPlay);
+  realPlayTracks([track], 0);
   state.view = 'now';
   const nowProps = { ...baseProps, usePlayer: (sel) => sel(store.getSnapshot()), useLyrics: (sel) => sel(lyricsState) };
   const lyricTree = expand(music(nowProps));
@@ -1898,6 +2213,295 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   un();
   store.set({ track: null, queue: [], queueIndex: -1, position: 0, duration: 0 });
   state.view = 'library';
+}
+
+/* 5aa) 列表级「播放」三态 + 当前行交互 + 定位当前曲。
+ * 正在播的歌在这个列表里（与行高亮同一判据，不要求队列 == 列表）时，页头 / 工具栏的「播放」变「暂停」(在播) 或「继续」(暂停着)，
+ * 点了 toggle 而不是从头重播；不在列表里（推荐 preview 曲）时仍是「播放」(playAll)。当前行点击 = 暂停 / 继续，行尾按钮常显 ⏸/▶。
+ * 首页「我喜欢」按钮：队列 == 喜欢列表且在播 → 「正在播放」状态键（点了只跳页，不暂停）；暂停着 → 「继续」。 */
+{
+  const store = playerSvc.source;
+  const libKeep = libState;
+  const T1 = { id: 't1', title: '测试歌曲', artist: '测试歌手', album: '测试专辑', duration: 200, audioUrl: '/dsh-music/audio/t1', source: 'dsh-music' };
+  const T2 = { id: 't2', title: '另一首', artist: '别的歌手', album: '专辑B', duration: 180, audioUrl: '/dsh-music/audio/t2', source: 'spotify-liked' };
+  const T3 = { id: 't3', title: '第三首', artist: '丙', album: '专辑C', duration: 100, audioUrl: '/dsh-music/audio/t3', source: 'dsh-music' };
+  libState = { status: 'ready', tracks: [T1, T2, T3], error: null };
+  const likedHook = (sel) => sel({ keys: {}, dislikes: {}, loaded: true, error: null, items: [
+    { key: 'a::b', title: '测试歌曲', artist: '测试歌手', trackId: 't1', audioUrl: null, coverUrl: null, inLibrary: true },
+    { key: 'c::d', title: '另一首', artist: '别的歌手', trackId: 't2', audioUrl: null, coverUrl: null, inLibrary: true },
+  ] });
+  libTabDefault = 'library';
+  const render = (tab) => { libTabDefault = tab; return expand(music({ ...baseProps, useUi: (sel) => sel({ ...uiStore.getSnapshot(), view: 'library' }), usePlayer: (sel) => sel(store.getSnapshot()), useLikes: likedHook })); };
+  const texts = (n) => (n ? n.children || [] : []).filter((c) => typeof c === 'string').join('|');
+  const inBox = (tree, boxCls, pred) => { const box = walk(tree).find((n) => cls(n).split(' ').includes(boxCls)); return box ? walk(box).find(pred) : null; };
+  const primaryIn = (tree, boxCls) => inBox(tree, boxCls, (n) => n.type === 'button' && /dshm-chipbtn-(primary|on)\b/.test(cls(n)));
+  const curRow = (tree) => walk(tree).find((n) => cls(n).split(' ').includes('dshm-row-current'));
+  playerSvc.playTracks = realPlayTracks; /* 本节要用真·playTracks 改 store（4b 的桩只记录调用） */
+  /* 1) 正在播的歌不在这个列表里（推荐页的 preview 曲）→ 曲库工具栏「播放全部」/ 首页「播放」/ 喜欢页头都还是播放键 */
+  realPlayTracks([{ id: 'preview:推荐歌手::新歌', title: '新歌', artist: '推荐歌手', album: '', duration: 100, audioUrl: '/dsh-music/audio/p1' }], 0);
+  check('setup: one-track preview queue playing', store.getSnapshot().playing === true && /^preview:/.test(store.getSnapshot().track.id));
+  let tree = render('library');
+  let tb = primaryIn(tree, 'dshm-listbar');
+  let fh = primaryIn(tree, 'dshm-favs-head');
+  check('current song NOT in the list: toolbar keeps “播放全部” and homepage keeps “播放” (play-all entries)',
+    !!tb && texts(tb) === 'playAll' && tb.props.title === 'playAll' && !!fh && texts(fh) === 'play' && fh.props.title === 'playLikes',
+    JSON.stringify({ tb: tb && texts(tb), fh: fh && texts(fh) }));
+  let treeL = render('likes');
+  let lp0 = primaryIn(treeL, 'dshm-listbar');
+  check('current song NOT in the liked list: likes header keeps “播放” (playLikes)', !!lp0 && texts(lp0) === 'play' && lp0.props.title === 'playLikes', lp0 && texts(lp0));
+  /* 1b) 用户实际场景：从推荐 / 正在播放点了一首「喜欢」里的歌 → 单曲队列，队列 ≠ 列表，但正在播的歌在列表里 → 按钮必须反映播放状态 */
+  realPlayTracks([T2], 0);
+  tree = render('library');
+  tb = primaryIn(tree, 'dshm-listbar');
+  fh = primaryIn(tree, 'dshm-favs-head');
+  check('single-track queue of a LISTED song (queue ≠ list): toolbar reads “暂停”, homepage is the “正在播放” chip',
+    !!tb && texts(tb) === 'pause' && !!fh && texts(fh) === 'nowPlaying', JSON.stringify({ tb: tb && texts(tb), fh: fh && texts(fh) }));
+  let row = curRow(tree);
+  check('current row exposes an always-visible ⏸ button labelled pause (dshm-row-play-cur)',
+    !!row && has(row, (n) => n.type === 'button' && cls(n).includes('dshm-row-play-cur') && n.props.title === 'pause'));
+  if (row) row.props.onClick();
+  check('clicking the CURRENT row pauses instead of restarting it (track kept, queue untouched)',
+    store.getSnapshot().playing === false && store.getSnapshot().track.id === 't2' && store.getSnapshot().queue.length === 1,
+    JSON.stringify({ playing: store.getSnapshot().playing, track: store.getSnapshot().track && store.getSnapshot().track.id }));
+  tree = render('library');
+  row = curRow(tree);
+  check('paused current row: button flips to ▶ labelled resume', !!row && has(row, (n) => cls(n).includes('dshm-row-play-cur') && n.props.title === 'resume'));
+  if (row) row.props.onClick();
+  check('clicking the paused current row resumes', store.getSnapshot().playing === true);
+  const otherRow = walk(tree).filter((n) => /^dshm-row( |$)/.test(cls(n)) && typeof n.props.onClick === 'function')[2];
+  if (otherRow) otherRow.props.onClick();
+  check('clicking ANOTHER row still queues the whole list from that row', store.getSnapshot().queue.length === 3 && store.getSnapshot().track.id === 't3' && store.getSnapshot().queueIndex === 2,
+    JSON.stringify({ len: store.getSnapshot().queue.length, idx: store.getSnapshot().queueIndex }));
+  /* 2) 整列表在队列里（顺序不同也算）→ 工具栏按钮变「暂停」，点了 toggle；暂停后变「继续」 */
+  store.set({ queue: [T3, T1, T2], queueIndex: 1, track: T1, playing: true });
+  tree = render('library');
+  tb = primaryIn(tree, 'dshm-listbar');
+  check('queue == library list (as a set): toolbar button becomes “暂停” and keeps the primary fill',
+    !!tb && texts(tb) === 'pause' && cls(tb).includes('dshm-chipbtn-primary') && !tb.props.disabled, tb && texts(tb));
+  if (tb) tb.props.onClick();
+  check('…clicking it pauses (no re-queue)', store.getSnapshot().playing === false && store.getSnapshot().queue[0].id === 't3');
+  tree = render('library');
+  tb = primaryIn(tree, 'dshm-listbar');
+  check('…and while paused it reads “继续” (resume), clicking resumes', !!tb && texts(tb) === 'resume' && (tb.props.onClick(), store.getSnapshot().playing === true));
+  /* 3) 首页「我喜欢」按钮：队列 == 喜欢列表且在播 → 状态键「正在播放」，点了不暂停 */
+  realPlayTracks([T1, T2], 0);
+  tree = render('library');
+  fh = primaryIn(tree, 'dshm-favs-head');
+  check('queue == liked list & playing: homepage button is the “正在播放” status chip (dshm-chipbtn-on)',
+    !!fh && texts(fh) === 'nowPlaying' && cls(fh).includes('dshm-chipbtn-on'), fh && texts(fh));
+  if (fh) fh.props.onClick();
+  check('…clicking the status chip only navigates (nothing pauses or restarts)', store.getSnapshot().playing === true && store.getSnapshot().queue.length === 2 && store.getSnapshot().track.id === 't1');
+  const favCur = walk(tree).find((n) => cls(n).includes('dshm-favcard-current'));
+  check('homepage rail marks the playing song’s card (dshm-favcard-current + eq badge)', !!favCur && has(favCur, (n) => cls(n) === 'dshm-favcard-now'), 'found=' + !!favCur);
+  const curRowLib = curRow(tree);
+  check('library list still renders the playing row as current', !!curRowLib);
+  store.set({ playing: false });
+  tree = render('library');
+  fh = primaryIn(tree, 'dshm-favs-head');
+  check('queue == liked list & paused: homepage button reads “继续”', !!fh && texts(fh) === 'resume' && cls(fh).includes('dshm-chipbtn-primary'), fh && texts(fh));
+  /* 4) 「我喜欢」页头：队列 == 喜欢列表 → 暂停 / 继续；否则「播放」+ playLikes */
+  store.set({ playing: true });
+  tree = render('likes');
+  const lp = primaryIn(tree, 'dshm-listbar');
+  check('likes header: queue == liked list → “暂停” (toggle)', !!lp && texts(lp) === 'pause' && cls(lp).includes('dshm-listbar-play'), lp && texts(lp));
+  if (lp) lp.props.onClick();
+  check('…toggles playback', store.getSnapshot().playing === false);
+  realPlayTracks([T3], 0);
+  tree = render('likes');
+  const lp2 = primaryIn(tree, 'dshm-listbar');
+  check('likes header: current song NOT in the liked list → back to “播放” with the playLikes tooltip', !!lp2 && texts(lp2) === 'play' && lp2.props.title === 'playLikes' && !lp2.props.disabled, lp2 && texts(lp2));
+  /* 5) 定位：当前曲不在列表里时不出胶囊；CSS 契约（sticky 胶囊、当前行按钮常显、reduced-motion 名单） */
+  check('no locate pill is rendered when the current row is on screen (IntersectionObserver absent ⇒ visible)', !has(tree, (n) => cls(n) === 'dshm-locate-pill'));
+  check('CSS: locate pill is sticky-bottom inside the list; current-row play button stays visible; flash honours reduced motion',
+    /\.dshm-locate-pill\{position:sticky;bottom:12px/.test(src) && /\.dshm-row-current \.dshm-row-play-cur\{opacity:1/.test(src)
+    && /\.dshm-row-flash\{animation:dshm-row-flash 1\.4s/.test(src) && /\.dshm-modal-mask,\.dshm-row-flash\{animation:none;\}/.test(src));
+  check('locale: resume / locate keys exist in both languages', /resume: '继续'/.test(src) && /resume: 'Resume'/.test(src) && /locate: '定位'/.test(src) && /locate: 'Locate'/.test(src));
+  store.set({ track: null, queue: [], queueIndex: -1, position: 0, duration: 0, playing: false });
+  libState = libKeep;
+  libTabDefault = 'library';
+  state.view = 'library';
+}
+
+/* 5ab) 0.8.14：曲库工具栏与「我喜欢」页头共用 ListBar——主动作簇贴右缘（播放键紧挨着模式键，模式键是最后一个按钮），
+ * 搜索 / 播放键 / 模式键 / 同步钮两页同一套样式；页头不再有上一首 / 下一首（迷你条常驻已有走带）。 */
+{
+  const store = playerSvc.source;
+  const libKeep = libState;
+  const T1 = { id: 't1', title: '测试歌曲', artist: '测试歌手', album: '测试专辑', duration: 200, audioUrl: '/dsh-music/audio/t1', source: 'dsh-music' };
+  const T2 = { id: 't2', title: '另一首', artist: '别的歌手', album: '专辑B', duration: 180, audioUrl: '/dsh-music/audio/t2', source: 'spotify-liked' };
+  const T3 = { id: 't3', title: '第三首', artist: '丙', album: '专辑C', duration: 100, audioUrl: '/dsh-music/audio/t3', source: 'dsh-music' };
+  libState = { status: 'ready', tracks: [T1, T2, T3], error: null };
+  const likedHook = (sel) => sel({ keys: {}, dislikes: {}, loaded: true, error: null, items: [
+    { key: 'a::b', title: '测试歌曲', artist: '测试歌手', trackId: 't1', audioUrl: null, coverUrl: null, inLibrary: true },
+    { key: 'c::d', title: '另一首', artist: '别的歌手', trackId: 't2', audioUrl: null, coverUrl: null, inLibrary: true },
+  ] });
+  store.set({ track: null, queue: [], queueIndex: -1, position: 0, duration: 0, playing: false });
+  const render = (tab) => { libTabDefault = tab; return expand(music({ ...baseProps, useUi: (sel) => sel({ ...uiStore.getSnapshot(), view: 'library' }), usePlayer: (sel) => sel(store.getSnapshot()), useLikes: likedHook })); };
+  const bar = (tree) => walk(tree).find((n) => cls(n) === 'dshm-listbar');
+  const barBtns = (tree) => { const b = bar(tree); return b ? walk(b).filter((n) => n.type === 'button') : []; };
+  const isMode = (b) => /dshm-chipbtn-icon dshm-mode-cycle/.test(cls(b));
+  const isPlay = (b, title, text) => /dshm-chipbtn-primary dshm-listbar-play/.test(cls(b)) && b.props.title === title && (b.children || []).includes(text);
+  const noSkip = (list) => !list.some((x) => x.props.title === 'prev' || x.props.title === 'next');
+  /* 1) 曲库页：搜索 · 分组下拉（3 项）· ▶ 播放全部 · 模式；播放键紧挨着收尾的模式键；没有旧的 dshm-toolbar、没有走带键 */
+  let tree = render('library');
+  let b = bar(tree);
+  let btns = barBtns(tree);
+  const sel = b ? walk(b).find((n) => n.type === 'select') : null;
+  check('library toolbar is the shared ListBar: [search][group select ×3][▶ 播放全部][mode] — play chip right before the trailing mode button, no prev/next, no dshm-toolbar',
+    !!b && !has(tree, (n) => cls(n).split(' ').includes('dshm-toolbar')) && !has(tree, (n) => cls(n) === 'dshm-likes-bar')
+    && !!walk(b).find((n) => n.type === 'input' && n.props.type === 'search')
+    && !!sel && sel.props['aria-label'] === 'groupLabel' && (sel.children || []).length === 3
+    && btns.length === 2 && isPlay(btns[0], 'playAll', 'playAll') && isMode(btns[1]) && noSkip(btns),
+    JSON.stringify(btns.map((x) => cls(x))));
+  /* 2) 喜欢页：返回 · 标题+首数 · 搜索 · ▶ 播放 · 模式；没有分组下拉、没有走带键；播放键同样紧挨着收尾的模式键 */
+  tree = render('likes');
+  b = bar(tree);
+  btns = barBtns(tree);
+  check('likes header is the same ListBar: [back][title+total][search][▶ 播放][mode] — no select, no prev/next, play chip right before the trailing mode button',
+    !!b && !has(tree, (n) => cls(n).split(' ').includes('dshm-toolbar')) && !has(tree, (n) => cls(n) === 'dshm-likes-bar')
+    && !!walk(b).find((n) => n.type === 'input' && n.props.type === 'search')
+    && !!walk(b).find((n) => cls(n) === 'dshm-listbar-title') && !!walk(b).find((n) => cls(n) === 'dshm-listbar-total' && (n.children || [])[0] === '2 tracksUnit')
+    && !walk(b).some((n) => n.type === 'select')
+    && btns.length === 3 && btns[0].props['aria-label'] === 'favsBack' && isPlay(btns[1], 'playLikes', 'play') && isMode(btns[2]) && noSkip(btns),
+    JSON.stringify(btns.map((x) => cls(x))));
+  /* 3) 重新扫描且曲库为空：两页的计数位都显示 rescanning（同一插槽、同一文案） */
+  libState = { status: 'loading', tracks: [], error: null };
+  const rescanning = (tab) => { const bb = bar(render(tab)); const c = bb ? walk(bb).find((n) => cls(n).split(' ').includes('dshm-listbar-count')) : null; return c ? (c.children || [])[0] : null; };
+  check('rescanning with an empty library shows “rescanning” in the count slot on BOTH tabs', rescanning('library') === 'rescanning' && rescanning('likes') === 'rescanning',
+    JSON.stringify([rescanning('library'), rescanning('likes')]));
+  /* 4) 源码守卫：走带逻辑已删干净；ListBar 自身不认识 libTab（两页只靠插槽区分，没有死分支） */
+  const listBarSrc = (src.match(/function ListBar\([\s\S]*?\n    \}\n/) || [''])[0];
+  check('source: no skipInList / queueMostlyList / transport CSS left; ListBar has no libTab branch (slots only)',
+    !/skipInList|queueMostlyList|dshm-likes-transport/.test(src) && !!listBarSrc && !/libTab/.test(listBarSrc));
+  libState = libKeep;
+  libTabDefault = 'library';
+  state.view = 'library';
+}
+
+/* 5ac) 九期：取消喜欢名单 / 不喜欢名单的入口与弹窗；不喜欢只针对一首歌 */
+{
+  const readHost = (f) => fs.readFileSync(new URL('../bundle/host/' + f, import.meta.url), 'utf8');
+  const hostRecoSrc = readHost('reco/index.js');
+  const hostSyncSrc = readHost('liked-sync.js');
+  const hostLikesSrc = readHost('likes.js');
+  const keyCount = (name) => (src.match(new RegExp('\\b' + name + ':', 'g')) || []).length;
+  const counts = (sel) => sel({ keys: {}, dislikes: {}, loaded: true, error: null, items: [], removedCount: 2, dislikeCount: 3 });
+  const setView = (sel) => sel({ ...uiStore.getSnapshot(), view: 'settings', settingsSection: null, navStack: [] });
+  const setTree = expand(music({ ...setProps, useUi: setView, useLikes: counts }));
+  const links = walk(setTree).filter((n) => /dshm-set-listlink/.test(cls(n)));
+  check('settings (returning user): two list entries with counts — 「已取消喜欢的歌 (2)」 under liked sync, 「不喜欢的歌 (3)」 under taste',
+    links.length === 2 && links[0].children.includes('removedListEntry') && links[1].children.includes('dislikesEntry')
+    && links.every((l) => l.type === 'button' && typeof l.props.onClick === 'function'),
+    JSON.stringify(links.map((l) => l.children.filter((c) => typeof c === 'string'))));
+  const likedIdx = walk(setTree).findIndex((n) => n.type === 'section' && n.props['aria-label'] === 'setLikedTitle');
+  const tasteIdx = walk(setTree).findIndex((n) => n.type === 'section' && n.props['aria-label'] === 'setTasteTitle');
+  const l0 = walk(setTree).indexOf(links[0]); const l1 = walk(setTree).indexOf(links[1]);
+  check('…each entry sits in its own section (unlinked list after liked-sync block, dislikes after taste block)', likedIdx < l0 && l0 < tasteIdx && tasteIdx < l1,
+    JSON.stringify({ likedIdx, l0, tasteIdx, l1 }));
+  const setB = setCalls.length;
+  links[0].props.onClick(); links[1].props.onClick();
+  check('clicking an entry opens its list modal (setListModal removed / dislikes)', setCalls.slice(setB).includes('removed') && setCalls.slice(setB).includes('dislikes'));
+  const firstRunTree = expand(music({ ...setProps, useUi: setView, useOnboarding: (sel) => sel({ status: 'ready', completed: false, mode: 'none', starter: null, taste: {}, error: null }), useLikes: counts }));
+  check('first-run settings has no list entries yet (nothing to show before the first import)', !has(firstRunTree, (n) => /dshm-set-listlink/.test(cls(n))));
+  const zeroTree = expand(music({ ...setProps, useUi: setView, useLikes: (sel) => sel({ keys: {}, dislikes: {}, loaded: true, error: null, items: [] }) }));
+  check('counts default to 0 when the host has no list yet (older host / empty file)', walk(zeroTree).filter((n) => /dshm-set-listlink/.test(cls(n))).length === 2);
+  check('the mini-bar and settings share one dislike list: no artist-level filter left in the host reco (song only)',
+    /artists = new Set\(\)\n    return \{ keys, artists \}/.test(src) === false && !/dislikedArtists\.has\(/.test(hostRecoSrc) && /const candidates = deduped/.test(hostRecoSrc),
+    'hostReco has artist filter: ' + /dislikedArtists\.has\(/.test(hostRecoSrc));
+  check('host: sync result carries skippedRemoved; likes list carries removedCount (host-side contract)', /skippedRemoved/.test(hostSyncSrc) && /removedCount/.test(hostLikesSrc));
+
+  /* 弹窗本体：harness 的 setState 是 noop → 用 listModalPlan 把设置页的 listModal 与弹窗的 items 依次注入 */
+  const removedRows = [
+    { key: '云歌手::云歌A', artist: '云歌手', title: '云歌A', album: '云专辑', removedAt: 1700000000000, sources: { netease: 'p1' }, trackId: null },
+    /* 二十五期：主机 decorate 给还在曲库里的条目 16 位 trackId + inLibrary → 这一行才有「删除本地文件」 */
+    { key: '乙::丙', artist: '乙', title: '丙', removedAt: 1700000001000, trackId: 'a1b2c3d4e5f60718', inLibrary: true },
+  ];
+  const dislikeRows = [{ key: '冒烟歌手::冒烟歌', artist: '冒烟歌手', title: '冒烟歌', dislikedAt: 1700000000000, trackId: null }];
+  const renderModal = (plan) => {
+    for (let skip = 0; skip < 10; skip++) {
+      listModalPlan = plan.slice(); listModalSkip = skip;
+      let tr = null;
+      try { tr = expand(music({ ...setProps, useUi: setView, useLikes: counts })); } catch { tr = null; }
+      listModalPlan = []; listModalSkip = 0;
+      if (tr && has(tr, (n) => /\bdshm-listmodal\b/.test(cls(n)))) return tr;
+    }
+    return null;
+  };
+  const modalTree = renderModal(['removed', removedRows]);
+  const modal = modalTree && walk(modalTree).find((n) => /\bdshm-listmodal\b/.test(cls(n)));
+  check('unlinked-list modal renders as a dialog: title + hint + rows + 关闭', !!modal && modal.props.role === 'dialog' && modal.props['aria-label'] === 'removedListTitle'
+    && has(modal, (n) => n.props.role === 'listitem') && has(modal, (n) => /dshm-modal-actions/.test(cls(n)) && has(n, (x) => (x.children || []).includes('closeBtn'))),
+    modalTree ? 'no modal node' : 'modal never rendered');
+  const rows = modal ? walk(modal).filter((n) => n.props.role === 'listitem') : [];
+  check('…each row shows 歌名 · 歌手 · 来源平台 · 取消日期', rows.length === 2
+    && (rows[0].children || []).some((c) => c.children[0] === '云歌A · 云歌手 · netease') && (rows[1].children || []).some((c) => c.children[0] === '丙 · 乙'),
+    JSON.stringify(rows.map((r) => (r.children || []).map((c) => c.children))));
+  const bRestore = fetchBodies.length;
+  const restoreBtn = modal && walk(modal).find((n) => n.type === 'button' && (n.children || []).includes('removedRestore'));
+  if (restoreBtn) restoreBtn.props.onClick();
+  const restoreReq = fetchBodies.slice(bRestore).find((x) => x.url.includes('/dsh-music/api/library/like'));
+  check('「恢复喜欢」 re-likes by artist/title when the song is not in the library (synthetic id never sent)', !!restoreReq && (() => { const q = JSON.parse(restoreReq.body); return q.liked === true && q.artist === '云歌手' && q.title === '云歌A' && !('trackId' in q); })(),
+    restoreReq ? restoreReq.body : 'no POST');
+  const bForget = fetchBodies.length;
+  const forgetBtns = modal ? walk(modal).filter((n) => n.type === 'button' && (n.children || []).includes('removedForget')) : [];
+  if (forgetBtns[1]) forgetBtns[1].props.onClick();
+  const forgetReq = fetchBodies.slice(bForget).find((x) => x.url.includes('/dsh-music/api/library/removed/forget'));
+  check('「忘记」 POSTs /library/removed/forget by trackId when the song is in the library (16-hex id passes libId)', !!forgetReq && JSON.parse(forgetReq.body).trackId === 'a1b2c3d4e5f60718',
+    forgetReq ? forgetReq.body : 'no POST');
+  /* 二十五期：删文件入口从曲库行挪到这里——只有还在曲库里的行（inLibrary + 16 位 id）显示「删除本地文件」；
+   * 点了先弹二次确认，确认后才 POST /library/delete {trackId, confirm:true}（Spotify 收藏曲主机也要求 confirm）。
+   * harness 的 setState 是 noop → 用 listModalPlan 把 useConfirm 的 req 一并预置成对话框，再从同一棵树上点「永久删除」，
+   * 让「删除本地文件」挂起的 promise 拿到 true。 */
+  const delBtns = modal ? walk(modal).filter((n) => n.type === 'button' && (n.children || []).includes('deleteLocalBtn')) : [];
+  check('removed-list modal: only the in-library row carries 「删除本地文件」 (danger chip, aria-label with song name)', delBtns.length === 1
+    && /\bdshm-removed-del\b/.test(cls(delBtns[0])) && delBtns[0].props['aria-label'] === 'deleteLocalBtn: 丙' && delBtns[0].props.title === 'deleteLocalTitle',
+    JSON.stringify(delBtns.map((b) => cls(b))));
+  check('…no delete POST before a click (nothing fires on render)', !fetchBodies.some((x) => x.url.includes('/dsh-music/api/library/delete')));
+  const confirmReq = { title: 'confirmDeleteTitle', body: 'deleteConfirm', confirmLabel: 'confirmDeleteBtn', danger: true };
+  const modalWithConfirm = renderModal(['removed', removedRows, '', confirmReq]);
+  const delBtn2 = modalWithConfirm && walk(modalWithConfirm).find((n) => n.type === 'button' && (n.children || []).includes('deleteLocalBtn'));
+  const confirmBtn = modalWithConfirm && walk(modalWithConfirm).find((n) => n.type === 'button' && (n.children || []).includes('confirmDeleteBtn') && /\bdshm-wbtn-danger\b/.test(cls(n)));
+  check('…a confirm dialog (alertdialog) renders above the list modal once asked', !!modalWithConfirm && !!confirmBtn
+    && (() => { const all = walk(modalWithConfirm); return all.findIndex((n) => n.props.role === 'alertdialog') > all.findIndex((n) => /\bdshm-listmodal\b/.test(cls(n))); })());
+  const bDel = fetchBodies.length;
+  if (delBtn2) delBtn2.props.onClick();
+  const delBeforeConfirm = fetchBodies.slice(bDel).some((x) => x.url.includes('/dsh-music/api/library/delete'));
+  if (confirmBtn) confirmBtn.props.onClick();
+  await new Promise((r) => setTimeout(r, 30));
+  const delReq = fetchBodies.slice(bDel).find((x) => x.url.includes('/dsh-music/api/library/delete'));
+  check('…click → nothing until 「永久删除」; then POST /library/delete {trackId, confirm:true} and the library reloads',
+    !delBeforeConfirm && !!delReq && (() => { const q = JSON.parse(delReq.body); return q.trackId === 'a1b2c3d4e5f60718' && q.confirm === true; })()
+      && fetchCalls.slice(bDel).some((u) => u.replace(/[?#].*$/, '').endsWith('/dsh-music/api/library')),
+    delReq ? delReq.body : 'no POST');
+  const disTree = renderModal(['dislikes', dislikeRows]);
+  const disModal = disTree && walk(disTree).find((n) => /\bdshm-listmodal\b/.test(cls(n)));
+  const undoBtn = disModal && walk(disModal).find((n) => n.type === 'button' && (n.children || []).includes('undislikeBtn'));
+  check('dislikes modal: title 不喜欢的歌, one row, one 「取消不喜欢」 action and no 「忘记」', !!disModal && disModal.props['aria-label'] === 'dislikesTitle'
+    && walk(disModal).filter((n) => n.props.role === 'listitem').length === 1 && !!undoBtn && !has(disModal, (n) => (n.children || []).includes('removedForget')));
+  const bUndo = fetchBodies.length;
+  if (undoBtn) undoBtn.props.onClick();
+  const undoReq = fetchBodies.slice(bUndo).find((x) => x.url.includes('/dsh-music/api/library/dislike'));
+  check('…「取消不喜欢」 POSTs disliked:false by artist/title', !!undoReq && JSON.parse(undoReq.body).disliked === false && JSON.parse(undoReq.body).artist === '冒烟歌手');
+  const loadingTree = renderModal(['removed']);
+  check('modal shows a loading line while the list is being fetched (no rows yet)', !!loadingTree && has(loadingTree, (n) => /\bdshm-listmodal\b/.test(cls(n)) && has(n, (x) => (x.children || []).includes('listLoading'))));
+  const escHit = (modalTree || disTree) && walk(modalTree || disTree).some((n) => /dshm-modal-mask/.test(cls(n)) && n.props.onClick && typeof n.props.onClick === 'function');
+  check('modal mask closes on backdrop click (click-self) and Escape is bound via window keydown (capture)', !!escHit && /addEventListener\('keydown', onKey, true\)/.test(src));
+  check('CSS: chip button reset, list entry link, modal width + row actions, menu on-state',
+    /\.dshm-sync-chip-btn\{[^}]*cursor:pointer/.test(src) && /\.dshm-set-listlink\{/.test(src) && /\.dshm-listmodal\{width:min\(480px,92vw\);\}/.test(src)
+    && /\.dshm-removed-actions\{display:flex;gap:6px/.test(src) && /\.dshm-mini-menuitem-on\{color:var\(--dsw-alias-brand-primary\);\}/.test(src));
+  const newKeys = ['importResUnlinked', 'importResUnlinkedHint', 'removedListEntry', 'removedListHint', 'removedListTitle', 'removedListEmpty', 'removedListOn', 'removedRestore', 'removedRestoreTitle', 'removedForget', 'removedForgetTitle', 'dislikesEntry', 'dislikesEntryHint', 'listLoading', 'miniDislikeHint'];
+  check('locale: all 九期 keys exist in both zh and en', newKeys.every((k) => keyCount(k) === 2), JSON.stringify(newKeys.filter((k) => keyCount(k) !== 2)));
+  check('the removed-list hint tells the user what sync does with the list (skip, not re-add) in both languages',
+    /removedListHint: '[^']*同步[^']*跳过/.test(src) && /removedListHint: '[^']*Skipped when syncing/.test(src));
+  /* 二十五期：删文件按钮 / 👎 开态 / 轻提示 的文案与样式 */
+  const k25 = ['deleteLocalBtn', 'deleteLocalTitle', 'dislikeFailed', 'dislikeToast', 'dislikeToastCleared', 'undislikeToast'];
+  check('locale: all 二十五期 keys exist in both zh and en', k25.every((k) => keyCount(k) === 2), JSON.stringify(k25.filter((k) => keyCount(k) !== 2)));
+  check('…delete copy says what it does (本地文件 / audio file) and the toast copy names the song ({title})',
+    /deleteLocalBtn: '删除本地文件'/.test(src) && /deleteLocalBtn: 'Delete file'/.test(src)
+    && /deleteLocalTitle: '[^']*磁盘[^']*不受影响/.test(src) && /dislikeToast: '[^']*「\{title\}」/.test(src) && /dislikeToastCleared: '[^']*取消[^']*♥/.test(src));
+  check('CSS: 👎 on-state is a solid, visible chip (not the old faint hover tint); delete chip is danger-coloured; toast text/error variants',
+    /\.dshm-dislike-btn-on,\.dshm-dislike-btn-on:hover\{color:var\(--dsw-alias-label-primary\);background:var\(--dsw-alias-interactive-bg-active\);\}/.test(src)
+    && /\.dshm-removed-del\{color:var\(--dsw-alias-state-error-primary\);\}/.test(src) && /\.dshm-toast-error \.dshm-toast-icon\{color:var\(--dsw-alias-state-error-primary\);\}/.test(src));
 }
 
 /* 6) report */

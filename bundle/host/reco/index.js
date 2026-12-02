@@ -78,7 +78,9 @@ export function createReco({ history, library, storage, config = {}, logger, ver
   }
 
   /** 不喜欢标记（八期④）：只读 likes.json v2 的 dislikes，不进播放画像（口味事件不参与历史统计）。
-   * 返回归一后的「歌手::歌名」集合 + 小写歌手集合（歌手级软降权用）。文件不存在视为零。 */
+   * 返回归一后的「歌手::歌名」集合。文件不存在视为零。
+   * 九期：不喜欢只针对这一首歌——不再汇总歌手集合，同歌手的其他歌照常推荐（用户决定：屏蔽整位歌手太狠）。
+   * artists 恒为空集，只为保持 discover.js 的参数形状。 */
   async function readDislikes() {
     const saved = await readJson(join(storage.dataDir, 'likes.json'), null)
     const dislikes = saved && typeof saved.dislikes === 'object' && saved.dislikes !== null ? saved.dislikes : {}
@@ -90,7 +92,6 @@ export function createReco({ history, library, storage, config = {}, logger, ver
       const title = typeof d.title === 'string' ? d.title : ''
       if (!artist || !title) continue
       keys.add(normKey(artist, title))
-      artists.add(artist.trim().toLowerCase())
     }
     return { keys, artists }
   }
@@ -437,12 +438,8 @@ export function createReco({ history, library, storage, config = {}, logger, ver
       ...similar,
       ...exploreResult.candidates.filter((c) => !recentRecommended.has(normKey(c.artist, c.title))),
     ].filter((c) => !dislikedKeys.has(normKey(c.artist, c.title)))
-    // ④ 避开不喜欢：标记过的歌直接排除；同歌手的其余曲目软降权（排到最后，仅在候选不足时补位）
-    const isDislikedArtist = (c) => dislikedArtists.has(String(c.artist ?? '').trim().toLowerCase())
-    const candidates = [
-      ...deduped.filter((c) => !isDislikedArtist(c)),
-      ...deduped.filter((c) => isDislikedArtist(c)),
-    ]
+    // ④ 避开不喜欢：标记过的歌直接排除；只排这一首，同歌手的其他歌照常推荐（九期：不再按歌手降权）
+    const candidates = deduped
     const needSimilar = bootstrap ? 0 : SIMILAR_SLOTS
     if (candidates.length < needSimilar + EXPLORE_SLOTS) {
       throw new Error(`候选发现不足（${candidates.length}/${needSimilar + EXPLORE_SLOTS}），MusicBrainz 可能限速，请稍后重试`)

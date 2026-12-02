@@ -503,9 +503,9 @@ try {
       { platformId: '5', artist: '', title: '无歌手' },
       { platformId: '6', artist: '林俊杰', title: '' },
     ])
-    assert.deepEqual(first, { source: 'netease', added: 2, existed: 1, skippedDisliked: 1 })
+    assert.deepEqual(first, { source: 'netease', added: 2, existed: 1, skippedDisliked: 1, skippedRemoved: 0 })
     const second = await likes.importItems('qq', [{ platformId: 'q1', artist: '周杰伦/费玉清', title: '千里之外' }])
-    assert.deepEqual(second, { source: 'qq', added: 0, existed: 1, skippedDisliked: 0 })
+    assert.deepEqual(second, { source: 'qq', added: 0, existed: 1, skippedDisliked: 0, skippedRemoved: 0 })
     const saved = JSON.parse(await readFile(join(dataDir, 'likes.json'), 'utf8'))
     assert.equal(saved.v, 2)
     assert.equal(Object.keys(saved.items).length, 3)

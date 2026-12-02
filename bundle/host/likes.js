@@ -4,7 +4,9 @@
  * （红线：删除仅由用户主动触发）。不喜欢（dislike）只记口味信号，永不下载、永不删文件。
  * 喜欢与不喜欢互斥（同一 key 不能同时成立）：口味是二值信号，避免推荐读到矛盾偏好；
  * 切换方向只改标记，不动本地文件。数据仅存 ~/.dsh/dsh-music/，不上传。
- * importItems：外部平台（QQ音乐/网易云）喜欢列表的只读导入入口——只打 ♥、不下载、不写平台账号。 */
+ * importItems：外部平台（QQ音乐/网易云）喜欢列表的只读导入入口——只打 ♥、不下载、不写平台账号。
+ * 取消喜欢名单（removed）：取消喜欢的歌记入 likes.json.removed，平台同步先过一遍这份名单再入库——
+ * 本地取消但云端仍喜欢的歌不会再被同步加回；重新喜欢即移出名单。名单只做同步过滤，不影响播放与推荐。 */
 import fs from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { normalizeZh } from './t2s.js'
@@ -54,7 +56,7 @@ function withIsrc(entry, isrc) {
 export function createLikes({ storage, library, download, logger, history }) {
   const warn = (msg) => logger?.warn?.(msg)
   const file = () => `${storage.dataDir}/likes.json`
-  let cache = null // { items, dislikes }
+  let cache = null // { items, dislikes, removed }
   let chain = Promise.resolve()
 
   async function load() {
@@ -62,14 +64,15 @@ export function createLikes({ storage, library, download, logger, history }) {
     const saved = await storage.readJson(file(), null)
     const items = saved && typeof saved.items === 'object' && saved.items !== null ? saved.items : {}
     const dislikes = saved && typeof saved.dislikes === 'object' && saved.dislikes !== null ? saved.dislikes : {}
-    // v1（只有 items）自然迁移为 v2：dislikes 为空，下次写入升版
-    cache = { items, dislikes }
+    // v1（只有 items）自然迁移为 v2：dislikes 为空，下次写入升版；removed（取消喜欢名单）同理，旧文件没有即空
+    const removed = saved && typeof saved.removed === 'object' && saved.removed !== null ? saved.removed : {}
+    cache = { items, dislikes, removed }
     return cache
   }
 
   async function persist() {
     const data = await load()
-    const write = chain.then(() => storage.writeJson(file(), { v: 2, items: data.items, dislikes: data.dislikes }))
+    const write = chain.then(() => storage.writeJson(file(), { v: 2, items: data.items, dislikes: data.dislikes, removed: data.removed }))
     chain = write.catch((err) => warn(`dsh-music: 写 likes.json 失败: ${err.message}`))
     return write
   }
@@ -154,14 +157,24 @@ export function createLikes({ storage, library, download, logger, history }) {
 
     if (!liked) {
       const existed = Boolean(data.items[key])
+      const entry = data.items[key]
       delete data.items[key]
+      // 取消喜欢 → 记入「取消喜欢名单」：平台同步（importItems）按这份名单跳过，云端仍喜欢的歌不会被加回。
+      // 保留原条目的 sources / isrc / likedAt，名单页能看到它来自哪个平台、何时喜欢。
+      // （从不曾 ♥ 的歌走 dislikes，不进这份名单；👎 掉一首已 ♥ 的歌则两处都记——见 setDislike）
+      if (existed) {
+        const { source: _scanHit, ...rest } = entry || {}
+        data.removed[key] = { ...rest, key, artist, title, removedAt: Date.now() }
+      }
       if (existed) await persist()
-      return { key, liked: false, disliked: false, trackId: resolvedId, inLibrary: Boolean(local) }
+      return { key, liked: false, disliked: false, trackId: resolvedId, inLibrary: Boolean(local), removed: existed }
     }
 
-    // 喜欢与不喜欢互斥：置喜欢时清掉不喜欢标记
+    // 喜欢与不喜欢互斥：置喜欢时清掉不喜欢标记；重新喜欢 = 移出取消喜欢名单（下次同步恢复合并来源）
     const clearedDislike = Boolean(data.dislikes[key])
     if (clearedDislike) delete data.dislikes[key]
+    const wasRemoved = Boolean(data.removed[key])
+    if (wasRemoved) delete data.removed[key]
 
     if (local) {
       if (!data.items[key]) data.items[key] = withIsrc({ key, artist, title, album, durationMs, likedAt: Date.now() }, isrc)
@@ -190,7 +203,8 @@ export function createLikes({ storage, library, download, logger, history }) {
   }
 
   /** 设置/取消「不喜欢」。入参 {trackId} 或 {artist,title,...}；disliked 布尔。
-   * 不喜欢绝不下载、绝不删文件；取消不喜欢（disliked=false）也不影响其他标记。 */
+   * 不喜欢绝不下载、绝不删文件；取消不喜欢（disliked=false）也不影响其他标记。
+   * 不喜欢一首已 ♥ 的歌 = 顺带取消 ♥，并像取消喜欢一样记入「取消喜欢名单」（删文件入口在那份名单里）。 */
   async function setDislike(input = {}) {
     const { artist, title, album, durationMs, trackId } = await resolveInput(input)
     const disliked = input.disliked === true
@@ -210,13 +224,21 @@ export function createLikes({ storage, library, download, logger, history }) {
     }
 
     const clearedLike = Boolean(data.items[key])
+    const entry = data.items[key]
     if (clearedLike) delete data.items[key]
     if (!data.dislikes[key]) {
       data.dislikes[key] = { key, artist, title, album, durationMs, dislikedAt: Date.now() }
     }
+    // 二十五期：👎 一首已 ♥ 的歌 = 同时取消 ♥ → 与 set({liked:false}) 同口径记入「取消喜欢名单」
+    // （保留 sources / isrc / likedAt）。删本地文件的入口只在这份名单里（客户端二次确认后才删），
+    // 平台同步（importItems）先查 dislikes 再查 removed，两处都有也只是按「不喜欢」跳过，不会加回。
+    if (clearedLike) {
+      const { source: _scanHit, ...rest } = entry || {}
+      data.removed[key] = { ...rest, key, artist, title, removedAt: Date.now() }
+    }
     await persist()
     await logTaste('dislike', { artist, title, trackId: resolvedId })
-    return { key, disliked: true, liked: false, clearedLike, trackId: resolvedId, inLibrary: Boolean(local) }
+    return { key, disliked: true, liked: false, clearedLike, removed: clearedLike, trackId: resolvedId, inLibrary: Boolean(local) }
   }
 
   /** 宽松键：仅用于导入去重（歌手分隔符 / feat. / 空白差异），不改变 likeKey 体系与既有数据。 */
@@ -231,6 +253,7 @@ export function createLikes({ storage, library, download, logger, history }) {
   /**
    * 批量导入外部平台（QQ音乐 / 网易云）的喜欢列表——只打 ♥ 标记，绝不触发下载（导入 ≠ 自动入库）。
    * - 已在「不喜欢」里的曲跳过并计数（本地显式 👎 优先于平台旧喜欢）；
+   * - 在「取消喜欢名单」里的曲同样跳过并计数（skippedRemoved）：本地取消过、云端仍喜欢的歌不加回；
    * - 同一曲多平台来源合并进同一条目的 sources（{ netease: {id, likedAt}, qq: {...} }）；
    * - 去重：先按 likeKey 精确命中，再按 looseKey 宽松命中，命中即视为「已在喜欢」只补来源。
    * tracks: [{ platformId, title, artist, album, durationMs, likedAt }]
@@ -240,6 +263,7 @@ export function createLikes({ storage, library, download, logger, history }) {
     const data = await load()
     const looseItems = new Map()
     const looseDislikes = new Map()
+    const looseRemoved = new Map()
     for (const key of Object.keys(data.items)) {
       const e = data.items[key]
       looseItems.set(looseKey(e.artist, e.title), key)
@@ -248,10 +272,15 @@ export function createLikes({ storage, library, download, logger, history }) {
       const e = data.dislikes[key]
       looseDislikes.set(looseKey(e.artist, e.title), key)
     }
+    for (const key of Object.keys(data.removed)) {
+      const e = data.removed[key]
+      looseRemoved.set(looseKey(e.artist, e.title), key)
+    }
     const now = Date.now()
     let added = 0
     let existed = 0
     let skippedDisliked = 0
+    let skippedRemoved = 0
     for (const tr of Array.isArray(tracks) ? tracks : []) {
       const artist = typeof tr.artist === 'string' ? tr.artist.trim() : ''
       const title = typeof tr.title === 'string' ? tr.title.trim() : ''
@@ -265,6 +294,7 @@ export function createLikes({ storage, library, download, logger, history }) {
       }
       if (!itemKey) {
         if (data.dislikes[key] || looseDislikes.has(lk)) { skippedDisliked++; continue }
+        if (data.removed[key] || looseRemoved.has(lk)) { skippedRemoved++; continue }
         data.items[key] = {
           key, artist, title,
           album: typeof tr.album === 'string' && tr.album ? tr.album : null,
@@ -278,11 +308,13 @@ export function createLikes({ storage, library, download, logger, history }) {
       } else {
         const entry = data.items[itemKey]
         entry.sources = { ...(entry.sources || {}), [source]: src }
+        /* 已在喜欢表却还挂在名单里（手动改过文件）→ 以喜欢表为准 */
+        if (data.removed[itemKey]) { delete data.removed[itemKey]; looseRemoved.delete(lk) }
         existed++
       }
     }
     await persist()
-    return { source, added, existed, skippedDisliked }
+    return { source, added, existed, skippedDisliked, skippedRemoved }
   }
 
   function findForEntry(entry) {
@@ -340,13 +372,13 @@ export function createLikes({ storage, library, download, logger, history }) {
     return Boolean(data.items[key] && findForEntry(data.items[key]))
   }
 
-  /** 喜欢列表：曲库内条目实时解析 trackId/audioUrl/coverUrl（前端可直接播）。 */
+  /** 喜欢列表：曲库内条目实时解析 trackId/audioUrl/coverUrl（前端可直接播）；removedCount 给设置页「取消喜欢名单」入口计数。 */
   async function list() {
     await library.ensureScanned()
     const data = await load()
     const out = Object.values(data.items).map(decorate)
     out.sort((a, b) => (b.likedAt ?? 0) - (a.likedAt ?? 0))
-    return { items: out, total: out.length }
+    return { items: out, total: out.length, removedCount: Object.keys(data.removed).length }
   }
 
   /** 不喜欢列表：同样实时解析曲库状态；不入库的条目 inLibrary=false。 */
@@ -356,6 +388,27 @@ export function createLikes({ storage, library, download, logger, history }) {
     const out = Object.values(data.dislikes).map(decorate)
     out.sort((a, b) => (b.dislikedAt ?? 0) - (a.dislikedAt ?? 0))
     return { items: out, total: out.length }
+  }
+
+  /** 取消喜欢名单：平台同步按它跳过；条目带 sources（来自哪个平台）与 removedAt，供名单页展示。 */
+  async function listRemoved() {
+    await library.ensureScanned()
+    const data = await load()
+    const out = Object.values(data.removed).map(decorate)
+    out.sort((a, b) => (b.removedAt ?? 0) - (a.removedAt ?? 0))
+    return { items: out, total: out.length }
+  }
+
+  /** 把一首歌移出取消喜欢名单（「忘记」）：下次平台同步会按云端状态重新加回；不改喜欢/不喜欢标记。 */
+  async function forgetRemoved(input = {}) {
+    const { artist, title, trackId } = await resolveInput(input)
+    const key = likeKey(artist, title)
+    const data = await load()
+    const lk = looseKey(artist, title)
+    const hit = data.removed[key] ? key : Object.keys(data.removed).find((k) => looseKey(data.removed[k].artist, data.removed[k].title) === lk)
+    if (hit) delete data.removed[hit]
+    if (hit) await persist()
+    return { key, forgotten: Boolean(hit), trackId }
   }
 
   /** 统计卡用摘要（不返回全部条目，避免 stats 响应变大）。 */
@@ -401,7 +454,7 @@ export function createLikes({ storage, library, download, logger, history }) {
     }
   }
 
-  return { set, setDislike, importItems, list, listDislikes, summary, statusOf, tasteOf, file, get, setSource, missingKeys, inLibrary }
+  return { set, setDislike, importItems, list, listDislikes, listRemoved, forgetRemoved, summary, statusOf, tasteOf, file, get, setSource, missingKeys, inLibrary }
 }
 
 export function registerLikesRoutes(webServer, { likes, logger, scan }) {
@@ -484,6 +537,25 @@ export function registerLikesRoutes(webServer, { likes, logger, scan }) {
     handler: async (req, res) => {
       if (req.method !== 'GET') return sendJson(res, 405, { error: '方法不允许' })
       return handle(res, () => likes.listDislikes(), '不喜欢列表')
+    },
+  }))
+  /* 取消喜欢名单（九期）：GET 列表；POST /removed/forget {trackId | artist,title} 移出名单（下次同步可再加回） */
+  disposers.push(webServer.register({
+    kind: 'exact',
+    path: '/dsh-music/api/library/removed',
+    handler: async (req, res) => {
+      if (req.method !== 'GET') return sendJson(res, 405, { error: '方法不允许' })
+      return handle(res, () => likes.listRemoved(), '取消喜欢名单')
+    },
+  }))
+  disposers.push(webServer.register({
+    kind: 'exact',
+    path: '/dsh-music/api/library/removed/forget',
+    handler: async (req, res) => {
+      if (req.method !== 'POST') return sendJson(res, 405, { error: '方法不允许' })
+      const body = await readJsonBody(req, res)
+      if (!body) return
+      return handle(res, () => likes.forgetRemoved(body), '取消喜欢名单')
     },
   }))
   disposers.push(webServer.register({

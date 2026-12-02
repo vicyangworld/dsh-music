@@ -5,10 +5,12 @@
  *   GET/HEAD prefix /dsh-music/audio/<id>   Range 音频流
  *   GET/HEAD prefix /dsh-music/cover/<id>   内嵌封面
  *   GET/HEAD exact  /dsh-music/icon.png      插件图标（设置页首启 Logo，读包内 icon.png）
+ *   POST exact  /dsh-music/api/client-report 客户端自诊断上报（错误边界 / 全局错误 / slot crash），追加到 <dataDir>/client-report.log
+ *   GET  exact  /dsh-music/api/debug/self-check 自检：存在 <dataDir>/SELF_CHECK_NOW 时返回 {run:true} 并消费该文件（一次性）
  * 安全：id 只经内存索引解析为路径，绝不拼接用户输入； realpath 必须落在曲库根内。
  * 非 2xx 一律 JSON {error:"中文原因"}。 */
-import { readFile, writeFile, realpath } from 'node:fs/promises'
-import { sep } from 'node:path'
+import { appendFile, readFile, writeFile, realpath, unlink } from 'node:fs/promises'
+import { join, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { serveRangeFile } from './media-core.js'
 
@@ -248,6 +250,67 @@ export function registerRoutes(webServer, { library, playback, storage, logger }
       kind: 'exact',
       path: ICON_PATH,
       handler: (req, res) => serveIcon(req, res),
+    }),
+  )
+
+  /* 客户端自诊断上报：插件内的错误边界、window error/unhandledrejection、console.error 捕获的 slot crash
+   * 都 POST 到这里，追加到 <dataDir>/client-report.log（JSONL，超过 512 KB 先清空再写）。
+   * DSH 自己不会把 slot 渲染错误落盘，这是唯一能事后读到真实异常文本的渠道。 */
+  const reportFile = join(storage.dataDir, 'client-report.log')
+  disposers.push(
+    webServer.register({
+      kind: 'exact',
+      path: '/dsh-music/api/client-report',
+      handler: async (req, res) => {
+        if (req.method !== 'POST') return fail(res, 405, '方法不允许')
+        try {
+          const body = JSON.parse((await readBody(req, 64 * 1024)) || '{}')
+          const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : undefined)
+          const record = {
+            at: new Date().toISOString(),
+            kind: str(body.kind, 32) ?? 'unknown',
+            event: str(body.event, 64),
+            view: str(body.view, 32),
+            message: str(body.message, 4000),
+            stack: str(body.stack, 8000),
+            componentStack: str(body.componentStack, 8000),
+            detail: body.detail && typeof body.detail === 'object' ? JSON.stringify(body.detail).slice(0, 4000) : undefined,
+          }
+          try {
+            if ((await readFile(reportFile)).length > 512 * 1024) await writeFile(reportFile, '')
+          } catch { /* 首次写入，文件不存在 */ }
+          await appendFile(reportFile, JSON.stringify(record) + '\n')
+          if (record.kind !== 'event') warn(`dsh-music: 客户端 ${record.kind} @${record.view ?? '-'}: ${(record.message ?? record.event ?? '').slice(0, 300)}`)
+          sendJson(res, 200, { ok: true })
+        } catch {
+          fail(res, 400, '上报格式无效')
+        }
+      },
+    }),
+  )
+
+  /* 自检开关：客户端启动时询问是否跑「正在播放」回归自检。由 <dataDir>/SELF_CHECK_NOW 标志文件控制，消费一次即删除。 */
+  const selfCheckFlag = join(storage.dataDir, 'SELF_CHECK_NOW')
+  let consumingSelfCheck = false
+  disposers.push(
+    webServer.register({
+      kind: 'exact',
+      path: '/dsh-music/api/debug/self-check',
+      handler: async (req, res) => {
+        if (req.method !== 'GET') return fail(res, 405, '方法不允许')
+        if (consumingSelfCheck) return sendJson(res, 200, { run: false })
+        consumingSelfCheck = true
+        let run = false
+        try {
+          await unlink(selfCheckFlag)
+          run = true
+        } catch (err) {
+          if (err.code !== 'ENOENT') warn(`dsh-music: 无法消费自检标志: ${err.message}`)
+        } finally {
+          consumingSelfCheck = false
+        }
+        sendJson(res, 200, { run })
+      },
     }),
   )
 

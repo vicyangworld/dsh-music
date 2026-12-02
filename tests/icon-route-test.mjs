@@ -3,13 +3,14 @@
  * 其它方法 405；图标缺失时 404 JSON（客户端据此退回内嵌 Logo）。 */
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { Readable } from 'node:stream'
 import { registerRoutes } from '../bundle/host/routes.js'
 
 const routes = []
 const webServer = { register: (r) => { routes.push(r); return () => {}; } }
 registerRoutes(webServer, {
-  library: {}, playback: {}, storage: {},
+  library: {}, playback: {}, storage: { dataDir: tmpdir() },
   logger: { warn: () => {} },
 })
 const icon = routes.find((r) => r.path === '/dsh-music/icon.png')

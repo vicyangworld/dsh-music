@@ -221,6 +221,8 @@ export function createLikedSync({ likes, accounts, storage, logger, netease, qqm
         added: merged.added,
         existed: merged.existed,
         skippedDisliked: merged.skippedDisliked,
+        /* 九期：本地取消过、云端仍喜欢 → 按「取消喜欢名单」跳过的首数（前端给出提示与名单入口） */
+        skippedRemoved: Number.isFinite(merged.skippedRemoved) ? merged.skippedRemoved : 0,
         removed: removedItems.length,
         removedItems: removedItems.slice(0, REMOVED_PREVIEW).map((r) => ({ title: r.title, artist: r.artist })),
       }

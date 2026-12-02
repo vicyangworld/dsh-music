@@ -100,7 +100,7 @@ test('zero verified matches keep the last eligible list through refresh, disk an
   assert.deepEqual(r.savedState.recentNew, r.state.recentNew)
 })
 
-test('fallback rechecks dislikes, recent plays, library, today and dedupe exclusions', async (t) => {
+test('fallback excludes disliked songs, recent plays, library and duplicates while keeping other songs by the same artist', async (t) => {
   const disliked = track('Hidden song', 'Disliked Artist')
   const sameArtist = track('Different song', 'DISLIKED artist ')
   const played = track('Recently played', 'Other Artist')
@@ -114,9 +114,10 @@ test('fallback rechecks dislikes, recent plays, library, today and dedupe exclus
     library: [{ artist: owned.artist, title: 'Owned' }], today: [today],
     excluded: [normKey(excluded.artist, excluded.title)],
   })
-  assert.deepEqual(r.refreshed.new, [old])
-  assert.deepEqual(r.cached.new, [old])
-  assert.deepEqual(r.snapshot.new.items, [old])
+  const expected = [old, sameArtist]
+  assert.deepEqual(r.refreshed.new, expected)
+  assert.deepEqual(r.cached.new, expected)
+  assert.deepEqual(r.snapshot.new.items, expected)
 })
 
 test('partial verification still publishes the new verified results only', async (t) => {
