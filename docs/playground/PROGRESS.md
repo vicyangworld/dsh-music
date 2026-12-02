@@ -4,9 +4,13 @@ Updated 2026-12-03. Scope: Playground_PRD_v1.0.md and Playground_TDD_v1.0.md. Th
 
 ## Evidence and checkpoint
 
+- [B1 PostgreSQL transactional core and A5 native evidence](verification/2026-12-03-b1-postgres-core.md)
+- A5 native CI run 46949579412 on 83500fc1960a2c31b4ceb002b21cc4b1ddd76505: 28/28 TAP, 420/420 smoke, package dry-run 78 entries. Actual host still unverified.
+- B1 private SQL schema + join/nominate/vote transactions, PostgreSQL test harness and CI service committed; new DB test execution pending. No HTTP/auth service deployed.
+
 - [A5 native CI and eligibility evidence](verification/2026-12-03-a5-native-eligibility.md)
 - A4 native CI on 96e59e4509e4828757cc868845eb1f371ac70c72: 28/28 TAP tests, 420/420 existing smoke assertions, package dry-run required paths present (78 entries). Real local HTTP relay/concurrency/restart cases passed. Run 46937631897; actual DSH host remains unverified.
-- A5: eligibility gate + localized client reasons + duplicate selection protection committed through 83500fc1960a2c31b4ceb002b21cc4b1ddd76505. Red test reproduced repeat-nomination UI bug; adapted V8 domain 17, controller 9, client 13 passed. Native CI for A5 pending.
+- A5: eligibility gate + localized client reasons + duplicate selection protection committed through 83500fc1960a2c31b4ceb002b21cc4b1ddd76505. Red test reproduced repeat-nomination UI bug; adapted V8 domain 17, controller 9, client 13 passed. Native CI for A5 passed; see B1 evidence above.
 
 - [A2 domain and tie proof](verification/2026-12-02-a2.md)
 - [A3 local persistence](verification/2026-12-03-a3-local-store.md)
@@ -23,9 +27,9 @@ Updated 2026-12-03. Scope: Playground_PRD_v1.0.md and Playground_TDD_v1.0.md. Th
 | Work | Implemented evidence | Remaining exit gate |
 |---|---|---|
 | A1 | Host/client/package contract inspected; baseline adapted smoke | Native checkout, baseline scripts, actual cold installation |
-| A2 | Domain rules, score boundaries, wallet, tie, local clock and durable store | A4 unified native suite passed; rerun A5 and continue invariant coverage |
-| A3 | Real bundle source tab, local Host endpoint, opt-in simulator, UI and playback callback | Actual host startup/route origin/disposal, A4 full persistent HTTP relay and npm dry-run passed; A5 eligibility implemented, native rerun pending; visual/keyboard/theme/local audio verification and actual install |
-| B1 | Not started | Real PostgreSQL migrations, transactions, invitation identity, authorization, concurrency, canonical recording resolution |
+| A2 | Domain rules, score boundaries, wallet, tie, local clock and durable store | A4 and A5 native suites passed; continue invariant coverage |
+| A3 | Real bundle source tab, local Host endpoint, opt-in simulator, UI and playback callback | Actual host startup/route origin/disposal, A4 full persistent HTTP relay and npm dry-run passed; A5 eligibility implemented, native rerun passed; visual/keyboard/theme/local audio verification and actual install |
+| B1 | Initial migration + join/nominate/vote SQL and real DB tests authored | CI execution pending; identity, authorization, reward/settlement, ratings, HTTP and 100 concurrent clients, canonical recording resolution |
 | B2 | Not started | Durable scheduling, outbox, human approval, actual invite-only shared story |
 | C1 | Not started | Safe adapters, Story Bible, structured workflows, budget guards |
 | C2 | Not started | Ten real chapters, independent human blind review; no synthetic substitute |
@@ -45,7 +49,7 @@ Partial indicates local evidence only; **no final production acceptance is claim
 | T-05 | Partial | Local daily reward/cap; multi-device shared DB |
 | T-06 | Partial | Injected simulation clock; DB authoritative time and actual scheduler |
 | T-07 | Partial | Local votes/quorum; real identity/qualification and DB locking |
-| T-08 | Partial | Relocated native proof tests passed on A4; A5 native rerun and shared proof audit |
+| T-08 | Partial | Relocated native proof tests passed on A4; A5 native rerun passed; shared proof audit |
 | T-09 | Partial | Local cooldown; actual persisted rounds and shared DB |
 | T-10 | Partial | Local scoring/pause; real shared workflow |
 | T-11 | Partial | Exact local score thresholds and archive; natural completion implemented and adapted cases passed; native full relay passed on A4; shared workflow and actual host outstanding |
@@ -53,8 +57,8 @@ Partial indicates local evidence only; **no final production acceptance is claim
 | T-13 | Pending | Model adapter/budget/safety gates and failure recovery |
 | T-14 | Pending | Actual continuous 10 chapters and independent blind review |
 | T-15 | Partial | Local custom write-header, origin/type/body validation; real DSH scheme and identity/CSRF/RBAC integration |
-| T-16 | Partial | Native Node smoke 420 assertions and package dry-run on A4; actual installed player, lyrics, keyboard, theme and A5 rerun |
+| T-16 | Partial | Native Node smoke 420 assertions and package dry-run on A4; actual installed player, lyrics, keyboard, theme and installed A5 verification |
 | T-17 | Pending | Actual database/service load and timing evidence |
 | T-18 | Partial | Local persistence/recovery and cancellation; production backup/recovery, audits/identity deletion |
 
-Next implementation priority: check A5 native CI logs; real DSH installation and browser/keyboard/contrast/audio checks remain blocked without the host. Continue independent Phase B transaction and service implementation/tests where possible, without network deployment or paid services. Local tracks remain local identities, not canonical cross-source recordings; all mock actors and story content remain labelled as simulation. Feature remains disabled by default.
+Next implementation priority: obtain and fix B1 PostgreSQL CI results; real DSH installation and browser/keyboard/contrast/audio checks remain blocked without the host. Continue independent Phase B transaction and service implementation/tests where possible, without network deployment or paid services. Local tracks remain local identities, not canonical cross-source recordings; all mock actors and story content remain labelled as simulation. Feature remains disabled by default.
