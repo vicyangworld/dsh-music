@@ -68,13 +68,13 @@ export function createPlaygroundController({enabled,getStore,resolveLocal=()=>nu
         requireThat(Number.isSafeInteger(input.target)&&input.target===nextAt(v)&&input.target>=v.clock,'STALE_CHECKPOINT');
         result=s.advanceTo(input.target);break;
       case 'PUBLISH':
-        requireThat(v.round?.id===input.round&&v.round.status==='WRITING','STALE_ROUND');
+        requireThat(typeof input.round==='string'&&input.round.length<=256,'BAD_FIELDS');
         requireThat(textOK(input.title,200)&&textOK(input.body,4000),'BAD_CHAPTER');
-        result=s.operator({type:'PUBLISH',key:'manual:'+key,approved:true,title:input.title.trim(),body:input.body.trim()});break;
+        result=s.operator({type:'PUBLISH',key:'manual:'+key,round:input.round,approved:true,title:input.title.trim(),body:input.body.trim()});break;
       case 'CANCEL':
-        requireThat(v.round?.id===input.round&&['NOMINATING','VOTING','WRITING'].includes(v.round.status),'STALE_ROUND');
+        requireThat(typeof input.round==='string'&&input.round.length<=256,'BAD_FIELDS');
         requireThat(textOK(input.reason,200),'BAD_REASON');
-        result=s.operator({type:'CANCEL',key:'manual:'+key,reason:input.reason.trim()});break;
+        result=s.operator({type:'CANCEL',key:'manual:'+key,round:input.round,reason:input.reason.trim()});break;
       case 'RESUME_RATING':result=s.operator({type:'RESUME_RATING',key:'manual:'+key});break;
       case 'EPILOGUE':
         requireThat(textOK(input.title,200)&&textOK(input.body,4000),'BAD_CHAPTER');
