@@ -45,7 +45,22 @@ function assertMember(s,id){const u=userOf(s,id);check(u.joined,"JOIN_REQUIRED")
 
 function chapterScore(ratings){const a=Object.values(ratings);return {n:a.length,sum2:a.reduce((x,r)=>x+r.score2,0)}}
 
-function meanExact(results){if(!results.length)return null;let num=0n,den=1n;for(const r of results){const d=2n*BigInt(r.n);num=num*d+BigInt(r.sum2)*den;den*=d}den*=BigInt(results.length);const grade=num>=9n*den?"S":num>=8n*den?"A":num>=7n*den?"B":num>=6n*den?"C":"D";return {score:Number(num)/Number(den),grade}}
+// Reduce each exact rational addition; keep threshold comparisons exact, then
+// convert the bounded mean to a rounded display number without Infinity/Infinity.
+function meanExact(results){
+ if(!results.length)return null;
+ const gcd=(a,b)=>{while(b){const r=a%b;a=b;b=r}return a};
+ let num=0n,den=1n;
+ for(const r of results){
+  const d=2n*BigInt(r.n), g=gcd(den,d);
+  num=num*(d/g)+BigInt(r.sum2)*(den/g);den=den*(d/g);
+  const reduce=gcd(num,den);num/=reduce;den/=reduce;
+ }
+ den*=BigInt(results.length);
+ const grade=num>=9n*den?"S":num>=8n*den?"A":num>=7n*den?"B":num>=6n*den?"C":"D";
+ const scale=1000000000000n;
+ return {score:Number((num*scale+den/2n)/den)/Number(scale),grade}
+}
 
 function closeRating(s,t){const c=latest(s);check(c.kind!=="EPILOGUE"&&!c.result&&c.ratingClose!==null&&t>=c.ratingClose,"RATING_NOT_DUE");check(["ACTIVE","WARNING"].includes(s.story.status),"STORY_NOT_ACTIVE");const v=chapterScore(c.ratings);
  if(v.n<C.minRatings&&!c.extended){c.extended=true;c.ratingClose+=DAY;return {status:"EXTENDED",ratingClose:c.ratingClose}}
