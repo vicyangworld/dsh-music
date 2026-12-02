@@ -377,3 +377,19 @@ Release 说明至少写：七期变更（悬浮标/应用内顶层与跨应用�
 
 - 本次经验：① `check-submission.mjs` 比较的是 `upstream/main...HEAD` 的**已提交**差异，改完条目要先 commit 再跑，否则报「no entry files added or changed — nothing to verify」；② 测试跟着 UI 契约走：`client-render-smoke` 里「入库跑起来 → 停止钮」那段原来在**曲库首页**树里找按钮，0.8.13 首页头部换成「播放」后要在 `libTabDefault = 'likes'` 的树里找，并顺手加一条「首页任务跑起来也不换回入库 / 停止钮」的断言；`ingestCta` 的停止钮保留 `aria-label = t('ingestStopAll')`（与浮层停止钮同一契约），可见文字才是「停止入库 · 已处理/总数」。
 - 本机 profile 的 `@vicyangorg/dsh-music` 仍是 `link:` 到仓库 `bundle/`，发版不影响它；主机模块（`sync.js` / `download.js` 等）有改动，需 `plugin_manager set_plugin include:dsh-music enabled=false/true` 重载一次。
+
+## 24. v0.8.14 实际发布记录（2026-12-02）
+
+用户：「继续，验证完成之后发布提插件PR（如果有没有合并的，直接合并更新，不需要新建PR）」。0.8.14 = 面板底部播放栏（三次迭代：常驻控制层 → 歌词常态 / 悬停控制 + 开关搬入 → `···` 内容平铺 + `IconMini` 图标）＋ 0.8.14 三项修复（「正在播放」#31 白屏 · 面板错误兜底 + client-report 诊断 · 曲库 / 喜欢两行合一 ListBar）。0.8.13 之后的目录 PR #20299 已合并，仓库侧无未合并的同类 PR，故按新分支提 0.8.14。
+
+| 步骤 | 结果 | 记录 |
+|---|---|---|
+| 版本决定 | ✅ | 并入 0.8.14（未发布过，一次发版），`bundle/package.json` 0.8.13 → 0.8.14 |
+| main 提交 | ✅ | `84fb0f8` `feat(0.8.14)`：17 文件，+1902 / −291——`bundle/client/index.js`（PlayBar `dshm-playbar*` 两层：歌词层 + 控制层，侧区 ♥ / 👎 / 模式 / 迷你条开关平铺、新 `IconMini` 画中画图标；`ui.panelActive` + 迷你条让位；报头开关删除；窄宽 760 / 560 容器规则；reduced-motion）、`bundle/host/{likes,routes,liked-sync,reco/discover,reco/index}.js`（sourceLabel / client-report / debug/self-check / reco 冷启动与去重）、`tests/client-diagnostic-routes.test.mjs`、`scripts/client-render-smoke.mjs` 414 例、README / bundle README / DETAIL / publishing 版本行。未提交：`stage-ui/`、`src/`、`scripts/companion/`（同 §23） |
+| 发布前门禁 | ✅ | `client-render-smoke` 414/414、`packaging-check` 16/16、`import-smoke` 34、`cold-install-smoke` 20/20（`npm pack ./bundle` → 72 文件、shasum `4281fb3f…`）；host 套件全绿：icon-route 4、liked-sync 31、liked-sync-client 21、download-queue、source-scan 8、ingest 7 组、match 15、verify-rank、download-service-client 5、bundled-spotify-sync、platform-verify、cold-start-sections、lock-and-sync-discovery、media-core-search、download-resilience、binary-resolver、client-diagnostic-routes、new-releases-refresh 7；`reco-test` 222、`v8-taste-test`、`s3-test`、`v2b1/2/3`（v2b3 「1 项失败」为数据漂移，干净 HEAD `3942d57` 的 worktree 上同样如此）、`v3b1`、`v5b1`、`v6b4`、`v7b2`、`v7b2-starter-smoke` 全通过。早期见过的 `icon-route-test` / `new-releases-refresh` 两条红测已转绿（HEAD worktree 对照确认非本次引入） |
+| GitHub tag / Release | ✅ | `v0.8.14` → `84fb0f8`；Release 资产 `vicyangorg-dsh-music-0.8.14.tgz`（635720 B，shasum `4281fb3f…`，https://github.com/vicyangworld/dsh-music/releases/tag/v0.8.14 ） |
+| npm | ✅ | `npm publish --access public` → `+ @vicyangorg/dsh-music@0.8.14`（72 文件）；约 1 分钟后 `npm view --prefer-online`：`version=0.8.14`、`dist-tags.latest=0.8.14`、shasum `4281fb3f…`，与本地 pack / Release 资产一致 |
+| 目录 PR | ✅ | 新建 fork 分支 `bump-dsh-music-0.8.14`（基于 upstream/main `8d8c8abda`）单 commit `1e0e5c9f3`「Update dsh-music to 0.8.14」，只改 `data/plugins/vicyangworld__dsh-music--bundle.yml`（tarball → `v0.8.14`，中英描述各补 0.8.14 一段，英文无 `'`）；`check-submission --base upstream/main` → 1 entry all pass（需先 `npm ci` 装 `js-yaml`）；已推送并开 PR https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/20542 「Update dsh-music to 0.8.14」 |
+| 本机 profile | ✅ | 仍为 `link:` 安装，发版不影响；host 模块有改动，需 `plugin_manager set_plugin include:dsh-music enabled=false/true` 重载一次 |
+
+- 本次经验：① 真实 GUI 里悬停截图必须用合成鼠标移动（`browser_drag` 从空白处拖进栏内，`from` 要传坐标而不是 ref），并先注入 `user-select:none` 防止拖选文本；合成拖拽经过进度条区域时 `.dshm-time` 会瞬时显示负值（`formatTime(<0)` 返回 `--:--`，`Slider` 入参已夹取 0–1），属合成输入的瞬态渲染。② `browser_shot` 的 region 截图在部分会话里会从页面顶部截起，改用整页截图 + PIL 裁切更稳。③ 目录条目里英文描述不能出现 `'`（单引号字符串），新增句子写成无撇号形式。
