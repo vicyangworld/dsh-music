@@ -74,6 +74,13 @@ window.__ModuleLoader__.load({
       pgRatingHint: "评分在结算后按规则获得 Echo。",
       pgRound: "下一章接龙",
       pgSlots: "候选席位",
+      pgAlreadyNominated: "本轮已提名，每人只有一个席位。",
+      pgCooldown: "获胜冷却：还需等待成功发布的章节数",
+      pgInsufficientEcho: "可用 Echo 不足12，评分和投票仍可赚取积分。",
+      pgJoinRequired: "先加入共创（5 Echo），才能提名。",
+      pgSlotsFull: "10席已满，仍可在投票开放后投票。",
+      pgDuplicateSong: "该录音已在本轮候选或原声歌单中。",
+      pgNominationClosed: "当前无法提名，请刷新状态。",
       pgNominate: "提名 · 冻结12 Echo",
       pgReason: "推荐理由（最多100字）",
       pgSelectSong: "选择候选曲目",
@@ -658,6 +665,13 @@ window.__ModuleLoader__.load({
       pgRatingHint: "Echo rewards are settled according to the rules.",
       pgRound: "Next chapter relay",
       pgSlots: "Candidate slots",
+      pgAlreadyNominated: "You already nominated a track this round.",
+      pgCooldown: "Winner cooldown: successful chapters remaining",
+      pgInsufficientEcho: "12 available Echo required; rating and voting can still earn Echo.",
+      pgJoinRequired: "Join the story (5 Echo) before nominating.",
+      pgSlotsFull: "All 10 seats are taken; you can still vote when voting opens.",
+      pgDuplicateSong: "This recording is already a candidate or on the soundtrack.",
+      pgNominationClosed: "Nominations are unavailable. Refresh the state.",
       pgNominate: "Nominate · hold 12 Echo",
       pgReason: "Reason (up to 100 characters)",
       pgSelectSong: "Choose a candidate track",
@@ -7447,13 +7461,18 @@ window.__ModuleLoader__.load({
           h('div',{className:'dshm-pg-controls'},local?button(t('pgPlay'),()=>player.playTracks([local],0),busy):null,extra||null));
       };
       const filtered=tracks.filter(x=>x&&typeof x.id==='string'&&/^[a-f0-9]{16}$/.test(x.id)&&((String(x.title||'')+' '+String(x.artist||'')).toLowerCase().includes(filter.toLowerCase()))).slice(0,80);
-      const songChoice=!!songId;
-      const canNominate=active&&r?.status==='NOMINATING'&&v.wallet.joined&&v.wallet.available>=12&&r.slotsUsed<10;
+      const blockedSongs=new Set([...(v?.playlist||[]).map(x=>x.song.id),...(r?.candidates||[]).map(x=>x.song.id)]);
+      const duplicateSong=!!songId&&blockedSongs.has(songId);
+      const songChoice=!!songId&&!duplicateSong;
+      const eligibility=v?.nomination;
+      const eligibilityLabels={JOIN_REQUIRED:'pgJoinRequired',STORY_NOT_ACTIVE:'pgNominationClosed',NOMINATION_CLOSED:'pgNominationClosed',SLOTS_FULL:'pgSlotsFull',ALREADY_NOMINATED:'pgAlreadyNominated',WINNER_COOLDOWN:'pgCooldown',INSUFFICIENT_ECHO:'pgInsufficientEcho',DUPLICATE_SONG:'pgDuplicateSong'};
+      const nominationMessage=code=>eligibilityLabels[code]?t(eligibilityLabels[code])+(code==='WINNER_COOLDOWN'&&eligibility?.remaining>0?' · '+eligibility.remaining:''):'';
+      const canNominate=active&&r?.status==='NOMINATING'&&eligibility?.code===null;
       const canVote=active&&r?.status==='VOTING'&&v.wallet.joined;
       const intro=h('div',{className:'dshm-pg-head'},h('div',null,h('p',{className:'dshm-pg-kicker'},t('pgKicker')),h('h1',{className:'dshm-pg-name'},v?v.story.title:t('pgTitle'))),
         h('div',{className:'dshm-pg-controls'},d?.started?h('label',null,t('pgActor'),h('select',{value:actor,disabled:busy,onChange:e=>{setActor(e.target.value);setChapterNo(null);setSongId('');setReason('');}},d.actors.map(a=>h('option',{key:a,value:a},a)))):null,button(t('pgRefresh'),refresh,busy)));
       const notice=h('p',{className:'dshm-pg-note'},t('pgDemo'));
-      const feedback=error?h('p',{className:'dshm-pg-alert',role:'alert'},t('pgError')+' · '+error):busy?h('p',{className:'dshm-pg-sub',role:'status'},t('pgLoading')):null;
+      const feedback=error?h('p',{className:'dshm-pg-alert',role:'alert'},t('pgError')+' · '+(nominationMessage(error)||error)):busy?h('p',{className:'dshm-pg-sub',role:'status'},t('pgLoading')):null;
       const shell=children=>h('section',{className:'dshm-pg','aria-label':'Playground','aria-busy':busy},h('div',{className:'dshm-pg-inner'},intro,notice,feedback,children));
       if(!d)return shell(null);
       if(!d.enabled)return shell(h('p',{className:'dshm-pg-sub'},t('pgDisabled')));
@@ -7471,8 +7490,8 @@ window.__ModuleLoader__.load({
       const wallet=h('section',{className:'dshm-pg-section'},h('div',{className:'dshm-pg-status'},h('span',null,t('pgAvailable')+' ',h('strong',null,v.wallet.available)),h('span',null,t('pgFrozen')+' ',h('strong',null,v.wallet.held))),
         v.wallet.joined?h('p',{className:'dshm-pg-sub'},t('pgJoined')):button(t('pgJoin'),()=>send('JOIN'),busy||!active||v.wallet.available<5),
         h('details',null,h('summary',null,t('pgLedger')),h('ul',{className:'dshm-pg-list'},v.ledger.slice(-12).reverse().map(e=>h('li',{key:e.id,className:'dshm-pg-row'},h('span',null,e.kind,h('small',null,fmtClock(e.at))),h('span',null,(e.da>0?'+':'')+e.da+' / '+(e.dh>0?'+':'')+e.dh))))));
-      const nomination=r?.status==='NOMINATING'?h('section',{className:'dshm-pg-section'},h('h3',null,t('pgSelectSong')),h('label',null,t('pgFilter'),h('input',{value:filter,disabled:busy,onChange:e=>setFilter(e.target.value)})),
-        h('label',null,t('pgSelectSong'),h('select',{value:songId,disabled:busy||!canNominate,onChange:e=>setSongId(e.target.value)},h('option',{value:''},'—'),h('optgroup',{label:t('pgFixtures')},d.songs.map(s=>h('option',{key:s.id,value:s.id},s.title+' · '+s.artist))),h('optgroup',{label:t('pgLocalTracks')},filtered.map(s=>h('option',{key:s.id,value:'local:'+s.id},s.title+' · '+s.artist))))),
+      const nomination=r?.status==='NOMINATING'?h('section',{className:'dshm-pg-section'},h('h3',null,t('pgSelectSong')),(!canNominate||duplicateSong)?h('p',{className:'dshm-pg-sub',role:'status'},nominationMessage(eligibility?.code)||(duplicateSong?t('pgDuplicateSong'):t('pgNominationClosed'))):null,h('label',null,t('pgFilter'),h('input',{value:filter,disabled:busy,onChange:e=>setFilter(e.target.value)})),
+        h('label',null,t('pgSelectSong'),h('select',{value:songId,disabled:busy||!canNominate,onChange:e=>setSongId(e.target.value)},h('option',{value:''},'—'),h('optgroup',{label:t('pgFixtures')},d.songs.map(s=>h('option',{key:s.id,value:s.id,disabled:blockedSongs.has(s.id)},s.title+' · '+s.artist))),h('optgroup',{label:t('pgLocalTracks')},filtered.map(s=>h('option',{key:s.id,value:'local:'+s.id,disabled:blockedSongs.has('local:'+s.id)},s.title+' · '+s.artist))))),
         h('label',null,t('pgReason'),h('textarea',{value:reason,disabled:busy||!canNominate,maxLength:100,onChange:e=>setReason(e.target.value)})),button(t('pgNominate'),()=>send('NOMINATE',{round:r.id,songId,reason}),busy||!canNominate||!songChoice||!reason.trim())):null;
       const relay=h('section',{className:'dshm-pg-section'},h('div',{className:'dshm-pg-row'},h('h2',null,t('pgRound')),h('strong',null,r?status(r.status):t('pgNoRound'))),
         h('p',{className:'dshm-pg-sub'},t('pgRule')),r?h('div',{className:'dshm-pg-row'},h('span',null,t('pgSlots')),h('strong',null,r.slotsUsed+'/10')):null,
