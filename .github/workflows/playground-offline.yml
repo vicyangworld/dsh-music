@@ -1,0 +1,41 @@
+name: Playground offline verification
+on:
+  push:
+    branches: [feat/playground-phase-a]
+    paths:
+      - 'bundle/**'
+      - 'packages/playground-contract/**'
+      - 'scripts/client-render-smoke.mjs'
+      - '.github/workflows/playground-offline.yml'
+permissions:
+  contents: read
+concurrency:
+  group: playground-offline-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  offline:
+    # Standard runner on this public repository; no larger runner, paid service,
+    # secrets, uploads, artifacts, caches, deployment or publishing.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Identify exact source and runtime
+        run: |
+          git rev-parse HEAD
+          node --version
+          npm --version
+      - name: Native Playground tests
+        run: node --test packages/playground-contract/*.test.mjs
+      - name: Existing player regression
+        run: node scripts/client-render-smoke.mjs
+      - name: Verify package contents without publishing
+        working-directory: bundle
+        run: |
+          npm pack --dry-run --json --ignore-scripts > /tmp/playground-pack.json
+          node --input-type=module -e 'import fs from "node:fs";import assert from "node:assert/strict";const p=JSON.parse(fs.readFileSync("/tmp/playground-pack.json","utf8"))[0];const files=new Set(p.files.map(f=>f.path));for(const f of ["client/index.js","host/main.js","host/playground/index.js","host/playground/controller.js","host/playground/http.js","host/playground/domain.js","host/playground/tie.js","host/playground/local-store.js"])assert.ok(files.has(f),f);console.log("Required package files present:",files.size)'
