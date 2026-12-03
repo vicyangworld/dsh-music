@@ -565,9 +565,11 @@ window.__ModuleLoader__.load({
       appleMethodNative: 'Music.app',
       appleMethodFile: '导入文件',
       appleWebStep1Title: '把「{label}」拖到书签栏',
-      appleWebStep1Hint: '拖不动就复制脚本：在 music.apple.com 页面按 ⌥⌘J / F12 打开控制台粘贴运行（Chrome 首次需先输入 allow pasting）。书签可长期复用，每次点击都会同步一次。',
+      appleWebStep1Hint: '拖不动就复制脚本：在 music.apple.com 页面按 ⌥⌘J / F12 打开控制台粘贴运行（Chrome 首次需先输入 allow pasting）。书签长期可用，DSH 重启也不用重拖；每次点击同步一次。',
       appleWebStep2Title: '打开 music.apple.com 登录，然后点书签栏里的它',
-      appleWebStep2Hint: '脚本在页面内读取「喜爱的歌曲」与歌单并分批回传到本机；若本机没在运行会自动下载一份文件，稍后在「导入文件」里放回来即可。',
+      appleWebStep2Hint: '脚本在页面内读取「喜爱的歌曲」与歌单，下载一个 apple-music-日期.dsh-music.json 到 {dir}；Apple 页面的安全策略不允许脚本直接连本机，所以请回到「导入文件」里选它。',
+      appleWebStep2HintAuto: '点完就结束：脚本在页面内读取「喜爱的歌曲」与歌单，下载到 {dir}，dsh-music 会自动导入（只认自己书签导出的文件），结果会显示在这里。',
+      appleAutoImported: '已自动导入刚才下载的 Apple Music 文件。',
       appleWebBookmarkLabel: 'Apple Music → dsh-music',
       appleWebDragTitle: '按住拖到浏览器书签栏（Safari 为「个人收藏」栏）',
       appleGenScript: '生成脚本',
@@ -576,7 +578,8 @@ window.__ModuleLoader__.load({
       appleOpenSite: '打开 music.apple.com',
       appleProgress: '正在接收 {n} / {total} 首',
       appleProgressIdle: '等待页面回传…',
-      appleNativeHint: '直接读取 Music.app 里标为「喜爱」的歌曲（与界面语言无关）和你的歌单；同步时会顺手打开 Music.app，之后每 {h} 小时自动同步一次。',
+      appleNativeHint: '直接读取 Music.app 里标为「喜爱」的歌曲（与界面语言无关）和你的歌单；同步时会顺手打开 Music.app。',
+      appleNativeHintAuto: '直接读取 Music.app 里标为「喜爱」的歌曲（与界面语言无关）和你的歌单，不用手动操作：DSH 启动后自动同步一次，之后每 {h} 小时一次（Music.app 没开就每 10 分钟补试）。',
       appleNativeStatus: 'Music.app {state}',
       appleNativeRunning: '运行中',
       appleNativeNotRunning: '未运行',
@@ -1112,9 +1115,11 @@ window.__ModuleLoader__.load({
       appleMethodNative: 'Music.app',
       appleMethodFile: 'Import file',
       appleWebStep1Title: 'Drag “{label}” to the bookmarks bar',
-      appleWebStep1Hint: 'Or copy the script and paste it into the music.apple.com console (⌥⌘J / F12; Chrome asks you to type “allow pasting” first). The bookmark stays usable — each click syncs once.',
+      appleWebStep1Hint: 'Or copy the script and paste it into the music.apple.com console (⌥⌘J / F12; Chrome asks you to type “allow pasting” first). The bookmark keeps working across DSH restarts; each click syncs once.',
       appleWebStep2Title: 'Sign in at music.apple.com, then click it in the bookmarks bar',
-      appleWebStep2Hint: 'The script reads Favorite Songs and your playlists inside the page and posts them to this computer in batches. If dsh-music is not running it downloads a file instead — drop it back in via “Import file”.',
+      appleWebStep2Hint: 'The script reads Favorite Songs and your playlists inside the page and downloads apple-music-<date>.dsh-music.json to {dir}; Apple’s page policy forbids the script from connecting to this computer directly, so pick that file in “Import file”.',
+      appleWebStep2HintAuto: 'That is all: the script reads Favorite Songs and your playlists inside the page, downloads to {dir}, and dsh-music imports it automatically (only files its own bookmark exported). The result shows up here.',
+      appleAutoImported: 'Imported the Apple Music file you just downloaded.',
       appleWebBookmarkLabel: 'Apple Music → dsh-music',
       appleWebDragTitle: 'Drag onto the browser bookmarks bar (Favorites bar in Safari)',
       appleGenScript: 'Generate script',
@@ -1123,7 +1128,8 @@ window.__ModuleLoader__.load({
       appleOpenSite: 'Open music.apple.com',
       appleProgress: 'Receiving {n} / {total} tracks',
       appleProgressIdle: 'Waiting for the page…',
-      appleNativeHint: 'Reads tracks marked “loved” in Music.app (independent of UI language) plus your playlists. Sync opens Music.app if needed, then repeats every {h} hours.',
+      appleNativeHint: 'Reads tracks marked “loved” in Music.app (independent of UI language) plus your playlists. Sync opens Music.app if needed.',
+      appleNativeHintAuto: 'Reads tracks marked “loved” in Music.app (independent of UI language) plus your playlists — no clicks needed: syncs once after DSH starts, then every {h} hours (retries every 10 minutes while Music.app is closed).',
       appleNativeStatus: 'Music.app {state}',
       appleNativeRunning: 'running',
       appleNativeNotRunning: 'not running',
@@ -2127,6 +2133,7 @@ window.__ModuleLoader__.load({
 .dshm-imp-hint{font-size:12px;line-height:1.7;color:var(--dsw-alias-label-tertiary);}
 .dshm-imp-hint-path{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;word-break:break-all;color:var(--dsw-alias-label-secondary);}
 .dshm-imp-hint-warn{color:var(--dsw-alias-state-warn-primary);}
+.dshm-imp-ok{color:var(--dsw-alias-state-success-primary);}
 .dshm-imp-cookie{font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l1);border-radius:9px;padding:9px 11px;box-sizing:border-box;width:100%;outline:none;}
 .dshm-imp-actions{display:flex;gap:8px;flex-wrap:wrap;}
 .dshm-qr{display:block;}
@@ -3542,9 +3549,9 @@ window.__ModuleLoader__.load({
     function createAppleSyncService(api, onChange, opts) {
       const pollMs = (opts && opts.pollMs) || 1500
       const store = createStore({ open: false, tab: null, loaded: false, enabled: true, error: null, status: null, session: null,
-        method: 'web', bookmark: null, copying: false, copied: false, syncing: false, importing: false, result: null,
+        method: null, bookmark: null, copying: false, copied: false, syncing: false, importing: false, result: null,
         notice: null, playlistsOpen: false, playlists: null, playlistsError: null })
-      let pollTimer = null, disposed = false, noticeTimer = null
+      let pollTimer = null, idleTimer = null, idleUntil = 0, disposed = false, noticeTimer = null
       const set = (patch) => { if (!disposed) store.set(patch) }
       const fail = (err) => set({ error: err && err.message ? err.message : String(err), copying: false, syncing: false, importing: false })
       const flash = (key) => {
@@ -3553,6 +3560,20 @@ window.__ModuleLoader__.load({
         noticeTimer = setTimeout(() => set({ notice: null }), 7000)
       }
       const stopPoll = () => { if (pollTimer) { clearTimeout(pollTimer); pollTimer = null } }
+      /* 慢轮询：面板打开后 3 分钟内每 4 s 看一眼主机状态——书签脚本是「下载文件 → 主机自动导入」，
+       * 没有会话可跟，只能靠这里把导入结果 / 自动同步结果及时摆出来；页面切到后台就停，不再占主机 */
+      const ensureIdlePoll = () => {
+        idleUntil = Date.now() + IDLE_POLL_WINDOW_MS
+        if (idleTimer || disposed) return
+        const tick = async () => {
+          idleTimer = null
+          if (disposed || Date.now() > idleUntil || (typeof document !== 'undefined' && document.hidden)) return
+          try { applyStatus(await api.appleStatus()) } catch { /* 下次再试 */ }
+          if (disposed || Date.now() > idleUntil || (typeof document !== 'undefined' && document.hidden)) return
+          idleTimer = setTimeout(tick, IDLE_POLL_MS)
+        }
+        idleTimer = setTimeout(tick, IDLE_POLL_MS)
+      }
       /* 轮询用 setTimeout 链（不用 interval）：会话结束就停，页面休眠恢复后不会积压 */
       const ensurePoll = () => {
         if (pollTimer || disposed) return
@@ -3568,6 +3589,15 @@ window.__ModuleLoader__.load({
         const prev = store.getSnapshot()
         const session = status && status.session ? status.session : null
         const patch = { status, loaded: true, enabled: !status || status.enabled !== false }
+        /* 主机侧自己完成了一次同步（启动自动同步 / 下载目录自动导入）：lastSyncAt 往前走了就把结果摆出来、刷新 ♥ 列表 */
+        const prevSyncAt = prev.status && prev.status.favorites ? prev.status.favorites.lastSyncAt || 0 : 0
+        const nextSyncAt = status && status.favorites ? status.favorites.lastSyncAt || 0 : 0
+        if (prev.status && nextSyncAt > prevSyncAt) {
+          patch.result = (status.favorites && status.favorites.lastResult) || null
+          patch.error = null
+          onChange && onChange()
+          if (status.favorites && status.favorites.source === 'file') flash('autoImported')
+        }
         if (session) {
           patch.session = Object.assign({}, prev.session || {}, session, { done: false })
           ensurePoll()
@@ -3586,6 +3616,7 @@ window.__ModuleLoader__.load({
       const load = async () => {
         try { applyStatus(await api.appleStatus()) } catch (err) { set({ loaded: true, error: err.message }) }
         ensureBookmark()
+        ensureIdlePoll()
       }
       /* 面板一打开就把长期书签备好（只拼脚本、不建会话）：行第一次展开看到的直接是「拖书签」，不是「生成脚本」 */
       const ensureBookmark = async () => {
@@ -3607,15 +3638,14 @@ window.__ModuleLoader__.load({
           set({ playlistsOpen: true, playlistsError: null })
           if (!st.playlists) { try { set({ playlists: await api.applePlaylists() }) } catch (err) { set({ playlistsError: err.message }) } }
         },
-        /* 网页脚本：一次性会话 30 分钟有效（对上号本次回传）；书签本身长期可用，脚本会在页面里自己申请新会话 */
+        /* 网页脚本：书签长期可用（不带端口 / 会话，DSH 重启也不用重拖）。apple 页面 CSP 拦页内 fetch，
+         * 脚本现在是「下载带令牌的 JSON → 主机监视下载目录自动导入」，所以不再建会话、不跟进度，靠慢轮询看结果 */
         prepareWeb: async (kind) => {
-          set({ copying: true, copied: false, error: null })
+          set({ copying: true, copied: false, error: null, result: null })
           try {
-            const res = await api.appleSession(kind || 'all')
-            const prev = store.getSnapshot()
-            set({ bookmark: res.bookmark || res.script, copying: false,
-              session: res.session ? Object.assign({}, prev.session || {}, { code: res.session, createdAt: Date.now(), done: false }) : prev.session })
-            ensurePoll()
+            const res = await api.appleSession(kind || 'all', { bookmarkOnly: true })
+            set({ bookmark: (res && res.bookmark) || null, copying: false })
+            ensureIdlePoll()
             return res
           } catch (err) { fail(err); return null }
         },
@@ -3655,9 +3685,10 @@ window.__ModuleLoader__.load({
           catch (err) { fail(err); return false }
         },
         openSite: () => { try { window.open('https://music.apple.com', '_blank', 'noopener') } catch { /* ignore */ } },
-        dispose: () => { disposed = true; stopPoll(); clearTimeout(noticeTimer) },
+        dispose: () => { disposed = true; stopPoll(); clearTimeout(idleTimer); clearTimeout(noticeTimer) },
       }
     }
+    const IDLE_POLL_MS = 4000, IDLE_POLL_WINDOW_MS = 3 * 60 * 1000
 
     /* 苹果标志（Simple Icons 路径，CC0）：只用来标示来源，不做品牌延伸 */
     function IconApple({ size = 16, className }) {
@@ -3673,7 +3704,8 @@ window.__ModuleLoader__.load({
       const pl = st.playlists || {}
       const native = st.native || {}
       const busy = !!st.busy || s.syncing || s.importing
-      const method = s.method || 'web'
+      /* 方法页签：macOS（有 Music.app）默认落在 Music.app——零操作、数据也最全；其它平台默认网页脚本。用户点过就记住 */
+      const method = s.method || (native.supported === true ? 'native' : 'web')
       const progress = s.session && s.session.progress ? s.session.progress : null
       const favTot = (progress && progress.favorites && progress.favorites.total) || 0
       const plTot = (progress && progress.playlists && progress.playlists.total) || 0
@@ -3691,7 +3723,8 @@ window.__ModuleLoader__.load({
         onClick,
       }, opts && opts.icon, label)
       let fileInput = null
-      const methods = h('div', { className: 'dshm-apple-methods', role: 'tablist' }, ['web', 'native', 'file'].map((m) => h('button', {
+      const methodOrder = native.supported === true ? ['native', 'web', 'file'] : ['web', 'file', 'native']
+      const methods = h('div', { className: 'dshm-apple-methods', role: 'tablist' }, methodOrder.map((m) => h('button', {
         key: m, type: 'button', role: 'tab', 'aria-selected': method === m,
         className: cx('dshm-apple-method', method === m && 'dshm-apple-method-on'),
         onClick: () => appleSync.selectMethod(m),
@@ -3700,6 +3733,7 @@ window.__ModuleLoader__.load({
       /* ── 网页脚本 ── */
       let webBody = null
       if (method === 'web') {
+        const autoImport = st.autoImport || null
         const st1 = s.bookmark ? 'done' : 'active'
         const receiving = !!s.session && (total > 0 || (s.session.batches || 0) > 0)
         const st2 = receiving ? 'active' : fav.lastSyncAt ? 'done' : s.bookmark ? 'active' : 'todo'
@@ -3722,8 +3756,9 @@ window.__ModuleLoader__.load({
                 ? chip(t('appleCopyScript'), () => appleSync.copyScript(), { icon: s.copied ? h(IconCheck, { size: 13 }) : undefined, disabled: s.copying })
                 : chip(t('appleGenScript'), () => appleSync.prepareWeb('all'), { primary: true, disabled: s.copying }))),
           h(Step, { n: 2, state: st2, title: t('appleWebStep2Title') },
-            h('p', { className: 'dshm-imp-hint' }, t('appleWebStep2Hint')),
+            h('p', { className: 'dshm-imp-hint' }, fmt(t(autoImport && autoImport.enabled ? 'appleWebStep2HintAuto' : 'appleWebStep2Hint'), { dir: autoImport && autoImport.dir ? autoImport.dir : '' })),
             h('div', { className: 'dshm-imp-actions' }, chip(t('appleOpenSite'), () => appleSync.openSite(), { icon: h(IconExternal, { size: 12 }) })),
+            s.notice === 'autoImported' ? h('p', { className: 'dshm-imp-hint dshm-imp-ok', role: 'status' }, t('appleAutoImported')) : null,
             progLine))
       }
 
@@ -3733,7 +3768,7 @@ window.__ModuleLoader__.load({
         const supported = native.supported === true
         nativeBody = supported
           ? h('div', null,
-              h('p', { className: 'dshm-imp-hint' }, fmt(t('appleNativeHint'), { h: st.autoSyncHours || 0 })),
+              h('p', { className: 'dshm-imp-hint' }, fmt(t(st.autoSyncHours ? 'appleNativeHintAuto' : 'appleNativeHint'), { h: st.autoSyncHours || 0 })),
               h('p', { className: 'dshm-imp-hint' },
                 fmt(t('appleNativeStatus'), { state: t(native.running ? 'appleNativeRunning' : 'appleNativeNotRunning') }),
                 native.automation === false ? ' · ' + t('appleNativeNoAutomation') : '',

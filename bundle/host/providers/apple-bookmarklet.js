@@ -5,7 +5,9 @@
  *  - 不读 cookie / 不碰 developerToken / media-user-token：请求由页面自己的 MusicKit 实例签名发出，脚本只拿 JSON；
  *  - 只 GET，不做任何写操作，不绕过登录（未登录就提示去登录）；
  *  - 连不上本地服务（端口变了 / 权限被拒）→ 退化为下载 JSON 文件，由用户在 dsh-music 里「导入文件」。
- * 这段代码会被 toString() 序列化进书签，所以只能引用页面全局（document / fetch / MusicKit …），配置经 cfg 注入。 */
+ * 这段代码会被 toString() 序列化进书签，所以只能引用页面全局（document / fetch / MusicKit …），配置经 cfg 注入。
+ * 回传方式：cfg.token 存在 → 直接下载带令牌的 JSON（本机监视下载目录自动导入；apple 的 CSP 拦页内 fetch，这是唯一稳的路）；
+ * 否则（旧书签）→ 先试页内 fetch 分批回传，连不上再下载（需手动导入）。 */
 
 /* eslint-disable no-unused-expressions */
 function pageMain(cfg) {
@@ -123,8 +125,11 @@ function pageMain(cfg) {
 
   return (async () => {
     try {
-      /* 长期书签（无会话码）：先向 dsh-music 申请本次会话；连不上就退化为下载文件 */
-      if (!cfg.session) {
+      /* 带导出令牌（0.8.16 起的默认）：music.apple.com 的 CSP（connect-src 只放行 *.apple.com）会拦掉页内 fetch，
+       * 所以不再尝试连本机，直接走「下载文件 → dsh-music 监视下载目录自动导入」；令牌写进文件让本机敢自动导入 */
+      if (cfg.token) { local = false; cfg.collect = true }
+      /* 旧书签（无令牌）：先向 dsh-music 申请本次会话；连不上就退化为下载文件（需手动导入） */
+      if (local && !cfg.session) {
         say('正在连接 dsh-music…')
         try {
           const res = await fetch(cfg.origin + '/dsh-music/api/apple-music/session', {
@@ -258,8 +263,11 @@ function pageMain(cfg) {
 
       /* ── 4. 收尾 ── */
       if (!local) {
+        if (cfg.token) result.token = cfg.token
         download(result)
-        finish('已导出文件 apple-music-…json：请在 dsh-music › 设置 › Apple Music ›「导入文件」里选择它', true)
+        finish(cfg.token
+          ? '已导出 ' + (result.favorites ? result.favorites.count + ' 首收藏' : '') + (wantPl ? (result.favorites ? '，' : '') + result.playlists.length + ' 个歌单' : '') + '：dsh-music 会自动导入，不用再操作（没反应就到「导入文件」里选 Downloads 里的 apple-music-…json）'
+          : '已导出文件 apple-music-…json：请在 dsh-music › 设置 › Apple Music ›「导入文件」里选择它', true)
         return
       }
       await send({ type: 'done', kind: cfg.kind, meta: { storefront, favorites: result.favorites ? { id: result.favorites.playlist && result.favorites.playlist.id, name: result.favorites.playlist && result.favorites.playlist.name, count: result.favorites.count, complete: result.favorites.complete, note: result.favorites.note || null } : null, playlists: result.playlists.length, tracks: result.playlists.reduce((n, p) => n + p.count, 0) } })
@@ -273,8 +281,8 @@ function pageMain(cfg) {
 }
 
 /** 生成可直接放进书签的 javascript: URL（整体 encodeURIComponent，浏览器执行前会解码）。 */
-export function buildBookmarklet({ origin, session, kind = 'all', favoritesNames = [] }) {
-  const cfg = { origin: String(origin || '').replace(/\/+$/, ''), session: String(session || ''), kind, favoritesNames, collect: false }
+export function buildBookmarklet({ origin, session, kind = 'all', favoritesNames = [], token = '' }) {
+  const cfg = { origin: String(origin || '').replace(/\/+$/, ''), session: String(session || ''), kind, favoritesNames, token: String(token || ''), collect: false }
   const code = '(' + pageMain.toString() + ')(' + JSON.stringify(cfg) + ')'
   return 'javascript:' + encodeURIComponent(code)
 }

@@ -6,8 +6,8 @@
 |---|---|---|
 | 不购买 Developer Program | 不走 MusicKit JS 官方 token 路线；网页数据由页面自身的 `MusicKit` 实例在用户已登录页面上读取 | ✓ |
 | 不使用付费 API / 第三方服务 | 全部请求打到 Apple 公开网页端点或本机 Music.app | ✓ |
-| 不部署服务器 / 签发服务 | 回传目标是 Harness 自带的 loopback `webServer`（`http://127.0.0.1:<port>`），随 Harness 启停 | ✓ |
-| 不要求用户申请 token | 书签脚本不包含任何 token；用户只需在 music.apple.com 登录 | ✓ |
+| 不部署服务器 / 签发服务 | 不需要任何服务：0.8.16 起长期书签**不再连接本机**（Apple 页面 CSP 拦页内 fetch，见 §2），导出文件经浏览器下载目录由 Harness 进程内的文件监视器导入；`/session` `/ingest` loopback 路由仍保留给一次性脚本与测试 | ✓ |
+| 不要求用户申请 token | 书签脚本不包含任何凭据；只带一个本机「导出令牌」（`randomBytes(12)`，非秘密，仅用于让本机认出自己书签导出的文件）；用户只需在 music.apple.com 登录 | ✓ |
 | 不收集 Apple ID 密码 | 登录只发生在 Apple 自己的页面；dsh-music 没有账号密码输入框 | ✓ |
 | 不提取浏览器凭据 | 书签脚本**不读** `document.cookie`、`localStorage`、`media-user-token`、`developerToken`；只用 `MusicKit.getInstance().api.get()`，由页面内部附带它自己的授权头。测试里有一条静态断言：生成的脚本源码不得含 `cookie|media-user-token|developerToken` 字样 | ✓ |
 | 不破解 DRM / 不下载 | 同步只写歌曲元数据到「我喜欢」；不请求音频流，不缓存音频 | ✓ |
@@ -16,6 +16,10 @@
 
 ## 2. 回传通道的安全设计
 
+> 0.8.16 变更：music.apple.com 的响应头 `content-security-policy: default-src 'self' https://*.apple.com; connect-src 'self' https://*.apple.com https://*.applemusic.com …` 不允许页面脚本向 `127.0.0.1` 发请求（Chrome / Safari / Firefox 都会执行），`child-src` 也禁止 iframe 到本机；只有**顶层导航**和**下载**不受限。因此长期书签的默认回传改为「下载带令牌的 JSON → 本机监视下载目录自动导入」。下文 Origin / 会话 / PNA 设计仍适用于一次性脚本（无令牌，先试直连、失败即下载）。
+
+- **下载目录自动导入的边界**（`bundle/host/providers/apple-import-watcher.js`）：只看文件名以 `.dsh-music.json` 结尾的文件；只读内容为 `format: dsh-music-apple-music` 且 `token` 与本机一致的；其它文件连内容都不碰，令牌不符只记一条日志。导入走与手动「导入文件」完全相同的 `run('file')`。处理过的文件挪到 `~/.dsh/dsh-music/apple-music/imports/`，下载目录不留副本。令牌不是秘密（apple 页面里的脚本能看到），它只证明「这个文件是本机书签导出的」，防止任意网页诱导浏览器下载一个同名文件就改写「我喜欢」（一个伪造的 `complete:true` 快照会解除现有 Apple 来源关系）。可用 `config.appleWatchDownloads=false` 关闭，`config.appleDownloadsDir` 指定目录。
+- **自动同步**（macOS）：启动后 15 s 若从未同步 / 已到期就同步一次；Music.app 没开或失败则每 10 分钟补试直到成功；成功后按「上次成功 + autoSyncHours」定时（不随重启清零）。只在 `native.supported && running` 时读 Music.app，仍只经 AppleScript 读元数据。
 - **Origin 白名单**：`/dsh-music/api/apple-music/ingest` 与 `/session` 只接受 `Origin: https://music.apple.com`（可配置 `allowedOrigins`）；其它 Origin → 403，且**不回显** `Access-Control-Allow-Origin`。`/session` 允许无 Origin（面板自己的同源调用），`ingest` 必须带 Origin。
 - **会话票据**：一次性脚本携带 `randomBytes(16)` 的会话 id，30 分钟过期；长期书签的 `session` 为空串，点击时先向本机申请一个会话。未知/过期会话 → 401。
 - **Private Network Access**：预检回复 `Access-Control-Allow-Private-Network: true`、`Access-Control-Allow-Methods: POST, OPTIONS`、`Access-Control-Allow-Headers: content-type`、`Max-Age: 600`。
@@ -44,8 +48,8 @@
 3. **Music.app 路径没有 ISRC / catalog id**：只能按元数据匹配其他平台；订阅歌单是否在 Music.app 中以播放列表形式出现未验证。
 4. **文件导入列名未验证**：privacy.apple.com 导出 CSV 的真实表头无法在线核实；解析器用模糊匹配，识别不到的列会被忽略并在结果里给出 warnings。播放历史文件会被拒绝（`history-only`）。
 5. **Windows / Linux 没有实机**：书签脚本是同一段页面脚本 + 同一套 loopback 路由，理论一致；Windows 的 Apple Music 客户端没有公开脚本接口。
-6. **浏览器差异**：Chrome 的 Private Network Access 预检、Safari 对 `javascript:` 书签的处理、企业策略都可能拦截 → 退化路径是脚本下载 `.dsh-music.json` 再导入。
+6. **浏览器差异**：Safari / Firefox 对 `javascript:` 书签的处理、企业策略可能拦截书签本身；浏览器「每次下载都问我」会让文件不在默认目录 → 用「导入文件」手动选，或设 `appleDownloadsDir`。页内 fetch 直连本机这条路已被 Apple CSP 判定不可用（见 §2），不再是依赖项。
 7. **不能在 dsh-music 内播放 Apple Music 曲目**：DRM + 无 token。收藏与播放解耦，这是有意为之。
-8. **自动同步只在 macOS**：其它平台的「自动」是用户点一下书签，面板不会把它包装成自动同步。
+8. **自动同步只在 macOS**：其它平台是「点一下书签 → 自动导入」的一步同步，面板不会把它包装成自动同步。
 9. **歌单曲目顺序**：网页路径保留 `position`；Music.app 路径按播放列表内 index；文件导入的歌单顺序取决于导出文件。
 10. **大量收藏的分页**：网页路径按 `next` 链接 / offset 100 续页，最多 2000 页、200 000 首；超出即判不完整。

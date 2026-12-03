@@ -6,11 +6,11 @@
 
 | 能力 | macOS（实测 27.2.1） | Windows | Linux |
 |---|---|---|---|
-| 网页书签导入（收藏 + 歌单 + ISRC） | ✓（脚本 vm 沙箱 + 真实 loopback 路由） | △ 同一页面脚本、同一 `/session` `/ingest` 路由；Harness `webServer` 在三平台都是 loopback HTTP | △ 同左 |
+| 网页书签导入（收藏 + 歌单 + ISRC） | ✓（脚本 vm 沙箱 + 下载目录监视器真实落盘导入） | △ 同一页面脚本；0.8.16 起不连本机（Apple CSP），改为下载 → 监视下载目录导入，无平台分支 | △ 同左 |
 | 一次性脚本（30 分钟会话） | ✓ | △ | △ |
-| 回传失败退化为下载文件 | ✓ | △ | △ |
+| 下载目录自动导入（默认 ~/Downloads，可配 `appleDownloadsDir`；`appleWatchDownloads=false` 关闭） | ✓（macOS 实机 Chrome 158 验证 CSP 拦截 + 文件下载） | △ Windows 取 `%USERPROFILE%\Downloads` | △ |
 | 文件导入（privacy.apple.com CSV / 本插件 JSON） | ✓ | ✓ 纯 Node 解析，无平台分支 | ✓ |
-| Music.app 自动同步（每 6 h）+ 手动 | ✓（本机未订阅资料库；订阅账号 ?） | ✗ 客户端无公开脚本接口（? 有无其它方式） | ✗ 无官方客户端 |
+| Music.app 自动同步（启动 15 s 内 + 每 6 h，未开则每 10 min 补试）+ 手动 | ✓（本机未订阅资料库；订阅账号 ?） | ✗ 客户端无公开脚本接口（? 有无其它方式） | ✗ 无官方客户端 |
 | 自动同步展示 | 面板显示「Music.app」页签 | 面板隐藏 Music.app 页签、显示「此平台仅支持网页 / 文件导入」 | 同左 |
 | 面板 UI（第四个 provider 行） | ✓ 渲染冒烟 447 项 | ✓（client 与平台无关） | ✓ |
 | 路由 / CORS / PNA | ✓ 真实 Harness 实机 curl | △ | △ |
@@ -20,7 +20,7 @@
 ### macOS
 - `bundle/host/providers/apple-music-native.js` 通过 `osascript`（stdin 传脚本）执行只读 AppleScript；首次通过 System Events 查询 Music 进程会触发系统「自动化」授权，拒绝后面板显示「未授权自动化」并保留网页 / 文件路径。
 - 实测：`status()` → `supported / running / automation`；`favorites()` 读到 2 首 ♥（persistent ID、时长、`date added`）；`playlists()` 读到 1 个用户播放列表 7 首带顺序；总耗时 0.6 s。
-- 自动同步：`autoSyncHours`（默认 6）定时器 `unref`，Music 未运行时跳过；手动同步可先 `open -g -j -a Music` 拉起（10 × 700 ms 轮询）。
+- 自动同步：启动后 15 s 内若从未同步 / 已到期即同步；Music 未运行或失败则每 10 分钟补试直到成功；成功后按 `autoSyncHours`（默认 6）从上次成功起算（`unref` 定时器，重启不清零）；`autoSyncHours=0` 关闭。手动同步可先 `open -g -j -a Music` 拉起（10 × 700 ms 轮询）。
 - **? 未验证**：订阅账号「喜爱的歌曲」是否以播放列表形式出现在 Music.app、其 `special kind`；实现上主判定用 `track.favorited`，与名称匹配（30 个语言）取并集。
 
 ### Windows

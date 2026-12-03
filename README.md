@@ -15,8 +15,8 @@ DeepSeek Harness Desktop 的音乐插件：播放本地曲库、同步歌词与�
 
 - npm 包名：`@vicyangorg/dsh-music`；品牌名与 GitHub 仓库仍为 `dsh-music`（原名 `dsh-music` 在 npm 被占位包占用，故用 scoped 名，见 `docs/publishing.md`）
 - 形态：DSH bundle（Host 服务 + Web 客户端面板）
-- 验证状态：一期～十四期均已验收通过（验收证据为内部文档，含本机数据，不随公开仓库发布）；`v0.8.16` 的试听缓存进度行（`client-render-smoke` 435）、`v0.8.15` 的播放栏歌词三行显示 / 细进度线（`client-render-smoke` 420）、`v0.8.14` 的面板底部播放栏（`client-render-smoke` 414）与三条修复，`v0.8.13` 的「我喜欢」单行页头 / 首页播放直达，并随包推出 0.8.11 的冷启动三栏兜底 · Spotify 检测修复与 0.8.12 的内置 spotify-sync · 下载续传 · 平台核实层（`client-render-smoke` 321、`packaging-check` 16、`platform-verify` 12、`cold-start-sections` 6、`bundled-spotify-sync` 6、`download-resilience` 4、`lock-and-sync-discovery` 7、`media-core-search` 4、`binary-resolver` 3、`v6b4-test` 全过）、`v0.8.10` 的入库行级状态 / 可停止 / 音源匹配修复（`client-render-smoke` 317、`match-test` 15、`ingest-test` 7 组、`source-scan-test` 8、`verify-rank-test`、`download-queue-test`）、`v0.8.9` 的迷你条 ··· 菜单层叠修复（`client-render-smoke` 301）、`v0.8.8` 的新歌栏加满 / 华语补位（`reco-test` 222、`new-releases-refresh` 7）、`v0.8.7` 的新歌刷新兜底（6 个 HTTP 路由回归测试）、`v0.8.6` 的新歌推荐重推换批 / 试听播放体验、`v0.8.5` 的设置页改版（两列清单 / 自动保存 / 对比度）、`v0.8.4` 的背景预设重做 / 设置页即时背景 / 历史页透明卡片与 `v0.8.2` 的历史实时刷新、桌面歌词跳转修复均通过全套自动化测试（歌词跳转经真实桌面端复验），详见 `docs/publishing.md` §12–§19
-- 分发：`@vicyangorg/dsh-music@0.8.15` 已发布 GitHub Release + npm（https://github.com/vicyangworld/dsh-music/releases/tag/v0.8.15 ；npm `latest`）；`0.8.16` 已就绪、待发布；`0.9.0`（Apple Music 收藏 / 歌单同步）已就绪、待发布
+- 验证状态：一期～十四期均已验收通过（验收证据为内部文档，含本机数据，不随公开仓库发布）；`v0.8.16` 的 Apple Music 同步（`apple-sync-test` 50 + `apple-sync-realfs-test` 59，`client-render-smoke` 453）与试听缓存进度行、`v0.8.15` 的播放栏歌词三行显示 / 细进度线（`client-render-smoke` 420）、`v0.8.14` 的面板底部播放栏（`client-render-smoke` 414）与三条修复，`v0.8.13` 的「我喜欢」单行页头 / 首页播放直达，并随包推出 0.8.11 的冷启动三栏兜底 · Spotify 检测修复与 0.8.12 的内置 spotify-sync · 下载续传 · 平台核实层（`client-render-smoke` 321、`packaging-check` 16、`platform-verify` 12、`cold-start-sections` 6、`bundled-spotify-sync` 6、`download-resilience` 4、`lock-and-sync-discovery` 7、`media-core-search` 4、`binary-resolver` 3、`v6b4-test` 全过）、`v0.8.10` 的入库行级状态 / 可停止 / 音源匹配修复（`client-render-smoke` 317、`match-test` 15、`ingest-test` 7 组、`source-scan-test` 8、`verify-rank-test`、`download-queue-test`）、`v0.8.9` 的迷你条 ··· 菜单层叠修复（`client-render-smoke` 301）、`v0.8.8` 的新歌栏加满 / 华语补位（`reco-test` 222、`new-releases-refresh` 7）、`v0.8.7` 的新歌刷新兜底（6 个 HTTP 路由回归测试）、`v0.8.6` 的新歌推荐重推换批 / 试听播放体验、`v0.8.5` 的设置页改版（两列清单 / 自动保存 / 对比度）、`v0.8.4` 的背景预设重做 / 设置页即时背景 / 历史页透明卡片与 `v0.8.2` 的历史实时刷新、桌面歌词跳转修复均通过全套自动化测试（歌词跳转经真实桌面端复验），详见 `docs/publishing.md` §12–§19
+- 分发：`@vicyangorg/dsh-music@0.8.15` 已发布 GitHub Release + npm（https://github.com/vicyangworld/dsh-music/releases/tag/v0.8.15 ；npm `latest`）；`0.8.16`（Apple Music 收藏 / 歌单同步 + 试听缓存进度 + 三项同步缺陷修复）已就绪、待发布
 
 ## 功能
 | 模块 | 说明 |
@@ -182,25 +182,25 @@ DeepSeek Harness Desktop 的音乐插件：播放本地曲库、同步歌词与�
 | 卡片架头部「我喜欢」「N 首」可点 | 非空曲库顶部的「我喜欢」标题和「N 首」计数本身就是按钮（`dshm-favs-jump`，保留原字体样式，hover 变品牌色），onClick 与「查看全部 ›」完全相同 → `setLibTab('likes')`；空态那枚头也同样可点 |
 | 回归测试 | 新增 `tests/verify-rank-test.mjs`（stub 全局 fetch：1973 原版胜过排在最前的现场版与翻唱 / 短语转义 + limit 25 / 缓存复用 / 翻唱不算核实通过 / 负缓存 / 时长佐证 / 网络失败不落负缓存）；`download-queue-test` 补 key + stage + progress 回传 + 停止（按 key / all、kill 一次、cancelled 收尾、路由 400 / 405 / 200）；`ingest-test` 补交给下载队列的 hit 带 key + 停止时按 key 取消下载 / 作废 buffer / 计数一致；`client-render-smoke` 317/317，新增 16 项——下载中 42% 进度环 + 禁点 + 连点不发请求、搜索中、排价位次角标、核实中（任务 / 当场两种来源）、已入库 ✓、失败红描边 + 点击重试带 key、时长不符黄描边、浮层阶段文案、页头运行中变「停止入库」且点击调取消路由、浮层 pending=0 仍有停止、停止下载 → `cancel {all:true}`、cancelled 行「已停止」+ 汇总、停止后行回到普通态、过期任务排队态不算数 |
 
-## 0.9.0 新增（Apple Music「喜爱的歌曲」+ 个人歌单零成本同步）
+## 0.8.16 新增（Apple Music「喜爱的歌曲」+ 个人歌单同步：macOS 零操作 / 网页书签一步到位 · 试听缓存进度进浮层 · 三项同步缺陷修复）
 
 | 模块 | 说明 |
 |---|---|
-| Apple Music 来源 | 「设置 → 喜欢列表同步」第四行。**零成本、不申请开发者账号、不收集 Apple ID、不读浏览器凭据、不碰 DRM**。组合适配器按平台自动择优：**网页书签**（全平台主路径——在已登录的 music.apple.com 页面点一下书签，脚本用页面自带的 `MusicKit` 对象和页面自己的登录态读「喜爱的歌曲」与歌单，分批回传本机 DSH，连不上就退化为下载文件）、**Music.app**（仅 macOS：系统 AppleScript 读 ♥ 曲目与歌单顺序，开着 DSH 每 6 小时自动同步，Music 没开就跳过）、**privacy.apple.com 文件导入**（全平台兜底：模糊表头解析 `Apple Music Likes and Dislikes.csv` / 本插件导出 json；只有播放历史的导出会被明确拒绝）。 |
+| Apple Music 来源 | 「设置 → 喜欢列表同步」第四行。**零成本、不申请开发者账号、不收集 Apple ID、不读浏览器凭据、不碰 DRM**。组合适配器按平台自动择优：**Music.app**（仅 macOS，默认且零操作：系统 AppleScript 读 ♥ 曲目与歌单顺序，启动即同步、之后每 6 小时）、**网页书签**（Windows / Linux 主路径——在已登录的 music.apple.com 页面点一下书签，脚本用页面自带的 `MusicKit` 对象和页面自己的登录态读「喜爱的歌曲」与歌单，现改为下载文件由本机自动导入，见上）、**privacy.apple.com 文件导入**（全平台兜底：模糊表头解析 `Apple Music Likes and Dislikes.csv` / 本插件导出 json；只有播放历史的导出会被明确拒绝）。 |
 | 收藏识别 | 不靠语言：网页用 Apple 自打的 `favorited` 标签，Music.app 用曲目 `favorited` 属性，再辅以 20 多种语言的「喜爱的歌曲」歌单名；收藏但未加资料库的歌也抓得到（读的是收藏列表本身）。 |
 | 去重与差分 | 同曲按「歌手 + 歌名」归一化去重，ISRC / catalog id / 链接另存；重复同步零重复。**不完整快照不删歌**；只有完整快照才处理「取消收藏」，且只解除 Apple 来源关系——其他平台（网易云 / QQ / Spotify）或手动 ♥ 的条目一律保留，纯 Apple 导入的条目收起且不进「已取消」名单；网络异常 / 登录失效只记错误、不动数据。`likes.js` 新增 `removeSource(source, keys, createdKeys)`，`importItems` 对已存在条目回填 ISRC。 |
 | 歌单 | 保留来源 id、顺序号、描述、是否收藏歌单；快照存 `~/.dsh/dsh-music/apple-music/playlists.json`，同步结果里报新增 / 更新 / 移除；不完整时保留旧快照。 |
 | 与播放解耦 | Apple Music 曲目在插件内不能完整播放（DRM、无 token）；收藏只标 ♥，想听走既有「入库」音源核实流程。 |
-| 安全 | 网页脚本不读 cookie / `media-user-token` / developer token（测试里有静态断言），只向本机 DSH 回传；后端校验 `Origin` 白名单（`https://music.apple.com`），拒绝时不回 `Access-Control-Allow-Origin`；一次性会话码 30 分钟过期；ingest 体上限 48 MB。 |
-| 验证 | 新增 `tests/apple-sync-test.mjs` 45 项：文件解析 / AppleScript 输出解析 / 书签脚本在 vm 沙箱里真跑（假 MusicKit：tags 识别、去重、isrc 补齐、未登录、无会话、本机不通下载）/ 同步编排（重复零新增、取消只解绑、不完整不删、跨平台保留、万首 ≤3s、20 万首 413）/ HTTP 路由（CORS、Origin 白名单、端到端 session→ingest→done）/ 客户端服务与渲染（真实 client 在沙箱跑）；既有 11 个测试脚本无回归。本机 macOS 真实 Music.app 只读实测通过；**订阅账号的真实收藏列表与 Windows / Linux 实机未验证**（见 `docs/apple-music/compatibility.md`）。 |
+| 安全 | 网页脚本不读 cookie / `media-user-token` / developer token（测试里有静态断言）；只下载带本机导出令牌的文件，本机只自动导入令牌一致的文件；后端校验 `Origin` 白名单（`https://music.apple.com`），拒绝时不回 `Access-Control-Allow-Origin`；一次性会话码 30 分钟过期；ingest 体上限 48 MB。 |
+| 验证（Apple Music 单元） | 新增 `tests/apple-sync-test.mjs` 50 项：文件解析 / AppleScript 输出解析 / 书签脚本在 vm 沙箱里真跑（假 MusicKit：tags 识别、去重、isrc 补齐、未登录、无会话、本机不通下载）/ 同步编排（重复零新增、取消只解绑、不完整不删、跨平台保留、万首 ≤3s、20 万首 413）/ HTTP 路由（CORS、Origin 白名单、端到端 session→ingest→done）/ 客户端服务与渲染（真实 client 在沙箱跑）；既有 11 个测试脚本无回归。本机 macOS 真实 Music.app 只读实测通过；**订阅账号的真实收藏列表与 Windows / Linux 实机未验证**（见 `docs/apple-music/compatibility.md`）。 |
 | 文档 | `docs/apple-music/`：`research.md`（技术调研报告）、`decision.md`（候选方案对比与决策依据）、`user-guide.md`、`security-and-limitations.md`、`test-report.md`、`compatibility.md`。 |
-
-## 0.8.16 新增（试听缓存进度进右下角浮层 · 复用入库提示）
-
-| 模块 | 说明 |
-|---|---|
+| 根因修复：网页书签「连不上 dsh-music（Failed to fetch）」 | 不是本机没开，是 music.apple.com 的内容安全策略（`connect-src` 只放行 `*.apple.com`）把页面脚本发往 `127.0.0.1` 的请求整个拦掉，Chrome / Safari / Firefox 一视同仁；只有顶层导航和下载不受限。所以**长期书签不再尝试直连本机**：点一下 → 下载带本机导出令牌的 `apple-music-日期.dsh-music.json` → dsh-music 监视下载目录（默认 `~/Downloads`）自动导入并把文件挪进 `~/.dsh/dsh-music/apple-music/imports/`。书签不含端口 / 会话，DSH 重启不用重拖。只自动导入令牌与本机一致的文件；`config.appleWatchDownloads=false` 关闭，`config.appleDownloadsDir` 改目录。一次性脚本（「生成脚本」）保留旧的直连回传路径。 |
+| macOS 零操作自动同步 | DSH 启动后 15 s 内若从未同步 / 已到期就自动读一次 Music.app；Music 没开或失败则每 10 分钟补试直到成功；成功后按「上次成功 + 6 h」定时，重启不清零（`autoSyncHours=0` 关闭）。面板默认落在「Music.app」页签（其它平台默认「网页书签」）。 |
+| 面板 | 书签模式下面板每 4 s 看一眼主机状态（打开后 3 分钟内），自动同步 / 自动导入的结果直接显示；第二步提示按是否开启监视给出「点完就结束」或「请手动导入」。 |
+| 缺陷修复（发布前已修） | 开发期版本任何干净数据目录首次同步必 500 ENOENT（`storage.writeJson` 不建父目录）；不完整快照覆盖掉已知 id（CSV 导入后旧收藏变孤儿）；请求体超限 413 从未真正送达客户端（连接先被销毁）。详见 `docs/apple-music/deep-verification-2026-12-03.md`。 |
+| 测试（真实 fs / HTTP 回归） | 新增 `tests/apple-sync-realfs-test.mjs`（真实 fs / HTTP / 书签脚本真实执行 / 1 万首规模 / 下载目录监视 / 启动自动同步）59 项；原 50 项、渲染冒烟 453 项、包装 16 项全部通过。 |
 | 试听缓存进度 | 推荐页 / 歌手页 / 搜索点一首不在本地曲库的歌，以前只有封面按钮转圈 + 工具栏一行小字；现在同一件事也在右下角那块「入库队列」浮层里占一行（它本来就是"现在正在发生什么"的地方）：浮层自动弹出，行状态 排队中 → 试听加载中（转圈）→ 已就绪（绿点，点行即重播缓存流）/ 试听失败（红点 + 主机原因，如管线锁被占）。浮层里只有试听行时标题改成「试听缓存」、底部注明「试听缓存不入库，点 ♥ 才会下载」，不冒充入库队列，也没有停止 / 打开曲库按钮；与入库批次同屏时保留「入库队列」标题、试听块自带小节头。就绪 / 失败的行留 12 秒再收走（与单首核实行同节奏）；留档期内再点同一首，原行翻回加载中。整栏预热（点列头 ▶）时每首一行。实现：warm service 的 store 多一张 `rows`（`rowStatus` / `rowDone`），`DownloadFloat` 通过 `hooks.warm` 读它；搜索页与歌手页的点歌改为与推荐页同一套 `playSong(…, warm)` 路径。主机不改：preview 状态接口仍只有 downloading / ready / fail，所以行里没有百分比——要加需让 `host/preview.js` 把 `processItem` 的 hooks 透出来，留作下一步。 |
-| 验证 | `client-render-smoke` 420 → 435，新增 15 项：点歌即出加载行、浮层自开 + 「试听缓存」标题 / 不入库底注 / 无停止与打开曲库按钮、role=status + 转圈 + 「试听加载中」、单行时计数文案、胶囊文案与 aria-label、就绪 → 可点播按钮（id `preview:<key>`）且全程无入库 / 下载请求、失败行带原因、运行中再点 busy 不加行、与下载同屏时保留「入库队列」标题 + 小节头、12s 自收、空行不渲染、zh / en 文案、搜索 / 歌手页走 warm 路径。 |
+| 验证（试听缓存进度） | `client-render-smoke` 420 → 435，新增 15 项：点歌即出加载行、浮层自开 + 「试听缓存」标题 / 不入库底注 / 无停止与打开曲库按钮、role=status + 转圈 + 「试听加载中」、单行时计数文案、胶囊文案与 aria-label、就绪 → 可点播按钮（id `preview:<key>`）且全程无入库 / 下载请求、失败行带原因、运行中再点 busy 不加行、与下载同屏时保留「入库队列」标题 + 小节头、12s 自收、空行不渲染、zh / en 文案、搜索 / 歌手页走 warm 路径。 |
 
 ## 0.8.15 新增（播放栏歌词三行显示 · 细进度线）
 
@@ -305,8 +305,8 @@ DeepSeek Harness Desktop 的音乐插件：播放本地曲库、同步歌词与�
 ## 安装
 插件以 bundle 形式安装在 desktop profile，**只用 `plugin_manager install_bundle`**（不手写 profile 配置）：
 ```
-plugin_manager install_bundle  target=@vicyangorg/dsh-music@0.9.0
-# 或 GitHub Release 附件：target=https://github.com/vicyangworld/dsh-music/releases/download/v0.9.0/vicyangorg-dsh-music-0.9.0.tgz
+plugin_manager install_bundle  target=@vicyangorg/dsh-music@0.8.16
+# 或 GitHub Release 附件：target=https://github.com/vicyangworld/dsh-music/releases/download/v0.8.16/vicyangorg-dsh-music-0.8.16.tgz
 # 或本地源码：target=<项目>/bundle
 ```
 以返回 `application: applied` 为准。安装后刷新现有 GUI 页面，左侧栏出现「音乐」面板。

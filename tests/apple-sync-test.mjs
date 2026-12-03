@@ -284,7 +284,7 @@ console.log('4. 同步编排（去重 / 差分 / 不完整不删 / 只解绑本�
   const storage = memStorage();
   const likes = await makeLikes(storage);
   let importedCalls = 0;
-  const sync = createAppleSync({ likes, storage, native: fakeNative({ favTracks: [tr('Native Song', 'NA', { platformId: 'F123ABC' })] }), onImported: () => { importedCalls++; } });
+  const sync = createAppleSync({ likes, storage, autoSyncHours: 0, native: fakeNative({ favTracks: [tr('Native Song', 'NA', { platformId: 'F123ABC' })] }), onImported: () => { importedCalls++; } });
   const session = sync.createSession({ kind: 'all', origin: 'http://127.0.0.1:65459' });
   await test('createSession：返回会话码 + 一次性脚本 + 长期书签（无会话码）', () => {
     assert.equal(session.session.length, 32);
@@ -340,7 +340,7 @@ console.log('4. 同步编排（去重 / 差分 / 不完整不删 / 只解绑本�
     await assert.rejects(sync.ingest({ session: s2.session, type: 'hack' }), (e) => e.status === 400);
     assert.throws(() => sync.createSession({ kind: 'bogus' }), (e) => e.status === 400);
     let clock = Date.now();
-    const late = createAppleSync({ likes, storage, native: fakeNative(), now: () => clock });
+    const late = createAppleSync({ likes, storage, autoSyncHours: 0, native: fakeNative(), now: () => clock });
     const s3 = late.createSession({ kind: 'all', origin: '' });
     await assert.deepEqual(await late.ingest({ session: s3.session, type: 'progress' }, {}), { ok: true });
     clock += 31 * 60 * 1000;
@@ -410,7 +410,7 @@ console.log('4. 同步编排（去重 / 差分 / 不完整不删 / 只解绑本�
   });
   await test('错误只记 lastError，不改数据：Music.app 没运行 → 409 EMUSICNOTRUNNING，♥ 数量不变', async () => {
     const before = (await likes.list()).total;
-    const offline = createAppleSync({ likes, storage, native: { supported: true, status: async () => ({ supported: true, running: false }), favorites: async () => { throw new Error('no'); }, playlists: async () => ({ playlists: [] }) } });
+    const offline = createAppleSync({ likes, storage, autoSyncHours: 0, native: { supported: true, status: async () => ({ supported: true, running: false }), favorites: async () => { throw new Error('no'); }, playlists: async () => ({ playlists: [] }) } });
     await assert.rejects(offline.run('native', { launch: false }), (e) => e.status === 409 && e.code === 'EMUSICNOTRUNNING');
     const st = await offline.status();
     assert.equal(typeof st.favorites.lastError.message, 'string');
@@ -463,7 +463,7 @@ console.log('4. 同步编排（去重 / 差分 / 不完整不删 / 只解绑本�
 {
   const storage = memStorage();
   const likes = await makeLikes(storage);
-  const sync = createAppleSync({ likes, storage, native: fakeNative() });
+  const sync = createAppleSync({ likes, storage, autoSyncHours: 0, native: fakeNative() });
   await test('万首规模：10000 首完整快照 ≤ 3s 落地，零重复；取消 1000 首后精确解绑 1000', async () => {
     const big = [];
     for (let i = 0; i < 10000; i++) big.push(tr('Song ' + i, 'Artist ' + (i % 500), { platformId: 'i.' + i, album: 'Album ' + (i % 2000), isrc: 'ISRC' + String(i).padStart(8, '0') }));
@@ -503,7 +503,7 @@ console.log('5. HTTP 路由');
 {
   const storage = memStorage();
   const likes = await makeLikes(storage);
-  const sync = createAppleSync({ likes, storage, native: fakeNative(), allowNoOrigin: false });
+  const sync = createAppleSync({ likes, storage, autoSyncHours: 0, native: fakeNative(), allowNoOrigin: false });
   const routes = new Map();
   const webServer = { register: ({ kind, path, handler }) => { if (routes.has(path)) throw new Error('duplicate ' + path); routes.set(path, handler); return () => routes.delete(path); }, getOrigin: () => 'http://127.0.0.1:65459' };
   const disposers = registerAppleSyncRoutes(webServer, { appleSync: sync, logger: null });
@@ -656,21 +656,30 @@ console.log('6. 客户端服务（真实 bundle/client/index.js）');
     await svc.ensureBookmark();
     assert.equal(calls.length, n);
   });
-  await test('prepareWeb：生成一次性脚本 + 长期书签；复制走剪贴板；会话轮询到结束后摆出结果并刷新 ♥', async () => {
-    replies = { '/apple-music/status': idle, '/apple-music/session': { session: 'c1', kind: 'all', origin: 'http://127.0.0.1:1', expiresAt: Date.now() + 1000, script: 'javascript:one', bookmark: 'javascript:bookmark' } };
+  await test('prepareWeb（0.8.16）：只要长期书签（bookmarkOnly，带令牌、不建会话）；复制走剪贴板；结果清空', async () => {
+    replies = { '/apple-music/status': idle, '/apple-music/session': { session: null, kind: 'all', origin: 'http://127.0.0.1:1', expiresAt: null, bookmark: 'javascript:bookmark', source: null } }
     const res = await svc.prepareWeb('all');
-    assert.equal(res.session, 'c1');
+    assert.equal(res.session, null);
     assert.equal(snap().bookmark, 'javascript:bookmark');
-    assert.equal(snap().session.code, 'c1');
-    assert.equal(calls[calls.length - 1].body.kind, 'all');
+    assert.equal(snap().session, null, '不建会话');
+    const call = calls[calls.length - 1];
+    assert.equal(call.body.kind, 'all');
+    assert.equal(call.body.bookmarkOnly, true, '显式 bookmarkOnly');
     assert.equal(await svc.copyScript(), true);
     assert.equal(sandbox.__copied, 'javascript:bookmark');
     assert.equal(snap().copied, true);
-    /* 轮询：第一次仍在进行，第二次结束并带结果 */
-    const done = { ...idle, favorites: { ...idle.favorites, knownCount: 3, lastSyncAt: snap().session.createdAt + 5, source: 'browser', complete: true, lastResult: { provider: 'apple', source: 'browser', total: 3, added: 3, existed: 0, removed: 0, playlists: {} } } };
+    assert.equal(snap().result, null, '重新准备时清掉上次结果');
+    /* 书签不再嵌会话 / 端口：apple 页面 CSP 拦页内 fetch，脚本改为下载带令牌的文件，由主机监视下载目录导入 */
+    const src = await fs.promises.readFile(new URL('../bundle/client/index.js', import.meta.url), 'utf8');
+    assert.ok(/appleSession\(kind \|\| 'all', \{ bookmarkOnly: true \}\)/.test(src));
+    assert.ok(/IDLE_POLL_MS = 4000/.test(src), '慢轮询常量');
+  });
+  await test('旧版带会话的页面脚本：轮询到结束后摆出结果并刷新 ♥（兼容老书签）', async () => {
+    replies = { '/apple-music/status': idle }
+    svc.source.set({ session: { code: 'c1', createdAt: Date.now() - 1000, done: false } });
+    const done = { ...idle, favorites: { ...idle.favorites, knownCount: 3, lastSyncAt: Date.now(), source: 'browser', complete: true, lastResult: { provider: 'apple', source: 'browser', total: 3, added: 3, removed: 0, playlists: { total: 0 } } } };
     let polls = 0;
-    replies['/apple-music/status'] = () => { polls++; return polls === 1 ? { ...idle, session: { kind: 'all', createdAt: Date.now() - 1000, batches: 1, received: 2, progress: { favorites: { loaded: 2, total: 3 }, playlists: null } } } : done; };
-    /* 轮询链（pollMs=1500）在这里用 load() 手动推进两次：第一次仍在进行，第二次结束并带结果 */
+    replies['/apple-music/status'] = () => { polls++; return polls === 1 ? { ...idle, session: { kind: 'all', createdAt: Date.now() - 1000, batches: 1, received: 2, progress: { favorites: { loaded: 2, total: 3 }, playlists: { loaded: 0, total: 0 } } } } : { ...done, session: null }; };
     await svc.load();
     assert.equal(snap().session.progress.favorites.loaded, 2);
     assert.equal(snap().result, null, '进行中不摆结果');
@@ -678,6 +687,27 @@ console.log('6. 客户端服务（真实 bundle/client/index.js）');
     assert.equal(snap().session, null);
     assert.equal(snap().result.total, 3);
     assert.equal(snap().result.added, 3);
+  });
+  await test('主机自己完成了同步（启动自动同步 / 下载目录自动导入）：lastSyncAt 前移 → 摆出结果、刷新 ♥、文件来源提示已自动导入', async () => {
+    replies = { '/apple-music/status': idle }
+    await svc.load();
+    const before = calls.filter((c) => c.url.includes('/likes')).length;
+    const auto = { ...idle, favorites: { ...idle.favorites, knownCount: 2, lastSyncAt: (snap().status.favorites.lastSyncAt || 0) + 1000, source: 'native', complete: true, lastResult: { provider: 'apple', source: 'native', total: 2, added: 2, removed: 0, playlists: { total: 1 } } } };
+    replies['/apple-music/status'] = auto;
+    await svc.load();
+    assert.equal(snap().result.source, 'native');
+    assert.equal(snap().error, null);
+    assert.ok(calls.filter((c) => c.url.includes('/likes')).length >= before, 'likes 刷新不被打断');
+    assert.equal(snap().notice, null, 'native 自动同步不弹"已自动导入"');
+    const imported = { ...auto, favorites: { ...auto.favorites, lastSyncAt: auto.favorites.lastSyncAt + 1000, source: 'file', lastResult: { provider: 'apple', source: 'file', total: 1, added: 1, removed: 0, playlists: { total: 0 } } } };
+    replies['/apple-music/status'] = imported;
+    await svc.load();
+    assert.equal(snap().result.source, 'file');
+    assert.equal(snap().notice, 'autoImported');
+    /* 同一个 lastSyncAt 再来一次（没有新同步）→ 不重复弹提示 */
+    svc.source.set({ notice: null });
+    await svc.load();
+    assert.equal(snap().notice, null);
   });
   await test('脚本端报错（未登录）→ error 文案，不显示结果', async () => {
     replies['/apple-music/status'] = { ...idle, favorites: { ...idle.favorites, lastError: { at: Date.now(), message: 'Apple Music 未登录或登录已过期', source: 'browser' } } };

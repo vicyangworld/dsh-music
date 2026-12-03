@@ -42,7 +42,7 @@
 
 ## 4. 实机验证（运行中的 Harness）
 
-- `plugin_manager install_bundle` → `application: applied`，`@vicyangorg/dsh-music 0.9.0`。
+- `plugin_manager install_bundle` → `application: applied`，`@vicyangorg/dsh-music 0.8.16`（开发期编号 0.9.0）。
 - `GET /dsh-music/api/apple-music/status` → `enabled / platform darwin / native running:true automation:true`。
 - `OPTIONS /session`（`Origin: https://music.apple.com`）→ 204 + `access-control-allow-origin` / methods / headers / `access-control-allow-private-network: true` / `max-age: 600`；evil Origin → 403 且无 ACAO。
 - `POST /session {"kind":"all"}` → 返回 `session / expiresAt / script / copy / bookmark`；bookmark 不含凭据字样。
@@ -56,3 +56,19 @@
 - privacy.apple.com 导出文件的真实列名与「取消喜欢」记录形态。
 - Windows / Linux 实机；Chrome 各版本 PNA 行为；Safari / Firefox 书签行为。
 - 未对用户真实 `likes.json` 做导入（避免污染真实「我喜欢」）；第一次真实使用即是在用户数据上的首次验证。
+
+## 6. 补遗（2026-12-03 下午 · 深度验证）
+
+§4 的实机验证只打到了 `status / OPTIONS / session / ingest-401`，**没有真正执行过一次同步写盘**，因此漏掉了阻断级缺陷：`storage.writeJson` 不建父目录，而 Apple 状态文件在 `<dataDir>/apple-music/` 子目录 → 运行中的 Harness 点「立即同步」实际返回 **500 ENOENT**（`lastError` 落在 status 里）。同一次深度验证还发现并修复：不完整快照（CSV / 网页未读完）整体覆盖 `known` 导致关系孤儿化；请求体超限时 `req.destroy()` 让客户端永远收不到 413（真实 socket 上是 `fetch failed` / EPIPE）。
+
+- 新增 `node tests/apple-sync-realfs-test.mjs`（真实 fs + 真实 HTTP + 书签脚本真实执行 + 1 万首规模）：**45 / 45 通过**。
+- 真实 Music.app（osascript）→ 临时数据目录：2 首收藏 / 1 个歌单落盘，再跑幂等。
+- 详见 [deep-verification-2026-12-03.md](./deep-verification-2026-12-03.md)。运行中的 Harness 需重启才能加载修复（`link:` 包，`restart-required`）。
+
+## 7. 补遗（2026-12-03 傍晚 · 「Failed to fetch」根因 + 0.8.16 简化）
+
+- **根因**：用户在 music.apple.com 点书签看到「连不上 dsh-music（Failed to fetch）」。实测 music.apple.com 响应头 `content-security-policy: … connect-src 'self' https://*.apple.com https://*.apple-mapkit.com https://*.applemusic.com https://*.mzstatic.com https://mediaservices.cdn-apple.com https://*.push.apple.com wss://*.push.apple.com data:; child-src 'self' https://*.apple.com …`——页面脚本发往 `127.0.0.1` 的 fetch 与 iframe 都被浏览器拦掉，与本机是否在跑无关（当时 65459 端口的探针全部正常）。所以 §4 里「脚本分批回传」这条路在真实站点上从未可用过，vm 沙箱测试里的 fetch 是假的。
+- **另一个事实**：用户下载的 `apple-music-2026-12-03.dsh-music.json` 显示网页账号 `storefront: cn`、收藏 0 首、歌单 0 个（`note: no-favorites-playlist`），而 Music.app 里有 2 首 ♥。对该用户，网页路径本身就没有数据，Music.app 路径才对。
+- **改动**：长期书签带导出令牌、不再连本机，直接下载；主机新增 `apple-import-watcher.js` 监视下载目录自动导入（只认令牌一致的文件）；macOS 启动自动同步（15 s / 10 min 补试 / 成功后按 N 小时）；面板默认页签按平台、慢轮询显示后台同步结果。
+- **测试**：`tests/apple-sync-realfs-test.mjs` 由 45 项扩到 **59 项**（新增：带令牌书签在 vm 里真实执行且 0 次 fetch、下载 blob 带令牌；下载目录监视 7 项：自动导入 / 令牌不符不碰 / 非导出格式忽略 / EBUSY 重试 / 启动扫目录 / 关闭开关；启动自动同步 6 项：从未同步 15 s / Music 没开 10 min 补试 / 重启不清零 / 到期重启 / 关闭 / 抛错重试）。`tests/apple-sync-test.mjs` 50 / 50，`scripts/client-render-smoke.mjs` 453 / 453，`tests/packaging-check.mjs` 16 / 16，liked-sync 31 + 21，其余 `node --test` 54 / 54。
+- **未验证**：真实浏览器里点新书签 → 文件落到 `~/Downloads` → 运行中的 DSH 自动导入（需要 DSH 重启加载 0.8.16 主机代码后，由用户点一次确认）；Windows / Linux 的默认下载目录；Safari / Firefox 的 `javascript:` 书签与下载行为。

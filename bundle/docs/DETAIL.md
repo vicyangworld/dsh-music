@@ -71,9 +71,9 @@ plugin_manager install_bundle  target=@vicyangorg/dsh-music
 - 连接 / 导入错误只显示在对应平台的那一行。
 - 导入结果：一行「已导入 N 首到「我喜欢」：新增 a，之前已有 b」；只有出现异常（云端已移除 / 已下架 / 本地 👎 跳过）才追加提示 chip，云端移除仅提示、不取消本地 ♥。再次导入只处理差异；老用户还可以点「查看「我喜欢」」直接跳过去。
 - 全程**只读**：不改云端账号、不下载、不从两家取音频。登录态存本机 `~/.dsh/dsh-music/accounts.json`（权限 0600），「断开连接」即删除。
-- **Apple Music（0.9.0 起，第四行）**：零成本、不申请开发者账号、不碰你的 Apple ID。三种方式按平台自动择优，行头直接写状态：
-  - **网页导入（macOS / Windows / Linux 通用，推荐）**：①把「导入 Apple Music」按钮拖到浏览器书签栏（或复制脚本）→ ②在已登录的 `music.apple.com` 页面点一下这个书签 → 页面右下角出现进度浮层，脚本在**页面自己的登录态里**读取「喜爱的歌曲」与个人歌单（含曲目顺序、专辑、时长、Apple Music 链接，并补齐 ISRC），分批回传给 dsh-music；dsh-music 这边同一条行里显示进度和结果。脚本不读取 cookie、不取 token、不发请求到 Apple 以外的地方；连不上 dsh-music（比如 DSH 没开）就退化为下载一个 `apple-music-日期.dsh-music.json`，稍后在「导入文件」里放回来。**书签是长期有效的**，以后想更新快照再去页面点一下。
-  - **Music.app 自动同步（仅 macOS）**：Music.app 在运行时，直接点「立即同步」——通过系统自带的 AppleScript 接口读取资料库里 ♥ 标记的曲目与全部歌单（不登录、不联网，首次需在系统设置里允许 DSH 控制 Music）。开着 DSH 时每 6 小时自动同步一次（只读、不唤醒 Music）；Music 没开就跳过。
+- **Apple Music（0.8.16 起，第四行）**：零成本、不申请开发者账号、不碰你的 Apple ID。三种方式按平台自动择优（macOS 默认 Music.app，其它平台默认网页书签），行头直接写状态：
+  - **网页导入（macOS / Windows / Linux 通用，推荐）**：①把「导入 Apple Music」按钮拖到浏览器书签栏（或复制脚本）→ ②在已登录的 `music.apple.com` 页面点一下这个书签 → 页面右下角出现进度浮层，脚本在**页面自己的登录态里**读取「喜爱的歌曲」与个人歌单（含曲目顺序、专辑、时长、Apple Music 链接，并补齐 ISRC），下载一个带本机导出令牌的 `apple-music-日期.dsh-music.json` 到浏览器下载目录（默认 `~/Downloads`），dsh-music 监视该目录、**自动导入**并把文件挪进自己的数据目录，面板里直接显示结果——点一下书签就结束。为什么要绕下载：music.apple.com 的内容安全策略不允许页面脚本连本机（Chrome / Safari / Firefox 一视同仁）。脚本不读取 cookie、不取 token、不发请求到 Apple 以外的地方；dsh-music 只自动导入令牌与本机书签一致的文件，别的网页诱导下载同名文件不会动你的 ♥（也可到「导入文件」手动选）。**书签长期有效、不含端口**，DSH 重启不用重拖；`config.appleWatchDownloads=false` 可关掉自动导入、`config.appleDownloadsDir` 改目录。
+  - **Music.app 自动同步（仅 macOS，零操作）**：通过系统自带的 AppleScript 接口读取资料库里 ♥ 标记的曲目与全部歌单（不登录、不联网，首次需在系统设置里允许 DSH 控制 Music）。DSH 启动后 15 秒内若从未同步 / 已到期就自动同步一次；Music 没开或失败则每 10 分钟补试直到成功；之后每 6 小时一次，重启不清零（`config.appleAutoSyncHours=0` 关闭）。也可随时点「立即同步」。
   - **导入文件（全平台兜底）**：到 [privacy.apple.com](https://privacy.apple.com) 申请「复制数据」，拿到 `Apple Music Likes and Dislikes.csv`（或本插件导出的 `.dsh-music.json`），在行内选择文件即可；只有播放历史没有点赞记录的导出会被明确拒绝，不会把历史当成收藏。
   - 收藏识别不依赖语言/地区：网页走 Apple 自己打的 `favorited` 标签，Music.app 走曲目的 `favorited` 属性，再辅以 20 多种语言的「喜爱的歌曲」歌单名。收藏但没加进资料库的歌也能抓到（网页 / 文件两条路都读的是收藏列表本身，不是资料库）。
   - **重复同步零重复**：同一首歌按「歌手 + 歌名」归一化去重（ISRC / 平台 id 另存），多次同步只补差异。**不完整的结果不删歌**：只有读到完整列表时才会处理「取消收藏」，而且取消只解除 Apple 来源关系——本地还有 ♥（网易云 / Spotify / 手动喜欢 / 本地文件）的条目一律保留；只有「纯粹由 Apple 导入、从未被你手动 ♥、也没被其他平台收藏」的条目才会从 ♥ 列表收起，并且**不**进「已取消」名单（以后再收藏不会被拦）。网络异常 / 登录失效只记录错误，已有数据不动。
@@ -141,7 +141,7 @@ plugin_manager install_bundle  target=@vicyangorg/dsh-music
 | 推荐与喜欢记录 | `~/.dsh/dsh-music/`（`reco-*.json`、`likes.json`） | 只在本机 |
 | 网易云 / QQ 音乐登录态 | `~/.dsh/dsh-music/accounts.json` | **权限 0600**；仅在你主动扫码 / 粘贴 Cookie 时写入，「断开连接」即删除；摘要接口不含 Cookie。QQ 扫码过程中的 ptlogin 会话 cookie 只存在于内存，登录成功即丢弃 |
 | 喜欢列表导入状态 | `~/.dsh/dsh-music/liked-sync.json` | 两平台已知歌曲 id 与上次导入结果，只在本机 |
-| Apple Music 同步状态 / 歌单快照 | `~/.dsh/dsh-music/apple-music/sync.json`、`playlists.json` | 已知曲目 id、上次结果与歌单列表（含顺序），只在本机；**不存任何 Apple 登录信息**——网页导入用的是 30 分钟过期的一次性会话码，断开 / 清理缓存即删 |
+| Apple Music 同步状态 / 歌单快照 | `~/.dsh/dsh-music/apple-music/sync.json`、`playlists.json` | 已知曲目 id、上次结果、歌单列表（含顺序）与书签导出令牌（不是秘密，只用来认出本机书签导出的文件），只在本机；**不存任何 Apple 登录信息**；自动导入过的导出文件挪到 `apple-music/imports/`；断开 / 清理缓存即清 |
 
 - **starter 曲库**：4 首公有领域（Public domain）古典录音（肖邦 ×2、德彪西、萨蒂），来自 Wikimedia Commons，下载前逐首再核对 Commons 元数据；来源页面 / 许可（CC PD Mark 1.0）/ 演奏者署名保存在 `~/.dsh/dsh-music/starter.json`。
 - **不读取任何 Spotify 凭据**：Spotify 同步是把工作交给 `spotify-sync`（系统里装的命令行 / 技能脚本，或 0.8.12 起插件自带的 `bundle/spotify-sync/sync.py`），凭据由脚本自己管理，本插件主机从不读取 `refresh_token`；设置页的「完成 Spotify 授权」只是启动自带的 `auth.py`，token 由脚本写盘，同样不经过插件。
@@ -153,7 +153,7 @@ plugin_manager install_bundle  target=@vicyangorg/dsh-music
   - **LRCLIB**：歌词
   - **YouTube**：试听 / 下载音源（上限 YT Music 约 128k AAC）
   - **网易云音乐 / QQ 音乐**：仅在你主动连接并点「导入」时读取喜欢列表（只读，不写账号、不取音频）；不连接时插件不会向它们发任何请求
-  - **Apple Music**：插件主机自己**从不**连 Apple——网页导入是你在 `music.apple.com` 页面里点书签，脚本在页面内用它自己的登录态读列表，再回传到本机 DSH（`127.0.0.1`）；macOS 自动同步走本机 Music.app 的 AppleScript，不联网
+  - **Apple Music**：插件主机自己**从不**连 Apple——网页导入是你在 `music.apple.com` 页面里点书签，脚本在页面内用它自己的登录态读列表，下载成文件交给本机 dsh-music 自动导入（Apple 页面策略不允许脚本直连本机）；macOS 自动同步走本机 Music.app 的 AppleScript，不联网
 
 ---
 

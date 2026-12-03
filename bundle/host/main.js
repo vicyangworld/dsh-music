@@ -23,6 +23,7 @@ import { createOnboarding, registerOnboardingRoutes } from './onboarding.js'
 import { createAccounts } from './accounts.js'
 import { createLikedSync, registerLikedSyncRoutes } from './liked-sync.js'
 import { createAppleSync, registerAppleSyncRoutes } from './apple-sync.js'
+import { createAppleImportWatcher } from './providers/apple-import-watcher.js'
 import { createNetease } from './providers/netease.js'
 import { createQQMusic } from './providers/qqmusic.js'
 import { createQQLogin } from './providers/qqlogin.js'
@@ -72,11 +73,15 @@ export function apply(ctx, config = {}) {
   })
   // 十九期：Apple Music 收藏 / 歌单同步（macOS Music.app 原生 + 网页书签脚本 + 文件导入三条路径汇到同一快照）；
   // 同样默认开启但完全被动：不连接、不触发就不发任何请求；config.appleMusic=false 关闭，config.appleAutoSyncHours=0 关掉自动同步。
+  // 自动同步（macOS）：启动后 15 s 内若从未同步 / 已到期就先同步一次，Music.app 没开则每 10 分钟补试，成功后每 N 小时一次。
   const appleSync = config.appleMusic === false ? null : createAppleSync({
     likes, storage, logger,
     autoSyncHours: config.appleAutoSyncHours,
     onImported: () => { sourceScan.scheduleMissing().catch((err) => logger.warn?.(`dsh-music: 音源扫描排队失败: ${err.message}`)) },
   })
+  // 网页脚本的回传：apple 页面 CSP 拦页内 fetch，脚本改为下载带令牌的 JSON；这里监视下载目录自动导入。
+  // config.appleWatchDownloads=false 关掉，config.appleDownloadsDir 指定目录（默认 ~/Downloads）。
+  const appleWatcher = appleSync ? createAppleImportWatcher({ appleSync, storage, logger, dir: config.appleDownloadsDir, enabled: config.appleWatchDownloads !== false }) : null
 
   ctx.effect(() => {
     const disposers = [
@@ -99,6 +104,7 @@ export function apply(ctx, config = {}) {
     return () => {
       for (const dispose of disposers) dispose()
       if (likedSync) likedSync.dispose()
+      if (appleWatcher) appleWatcher.dispose()
       if (appleSync) appleSync.dispose()
       sourceScan.dispose()
       ingest.dispose()

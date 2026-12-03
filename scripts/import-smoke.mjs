@@ -31,6 +31,7 @@ const modules = [
   'metadata/lyrics.js', 'metadata/artist.js', 'metadata/embedded.js',
   'reco/index.js', 'reco/mb.js', 'reco/verify.js', 'reco/quota.js', 'reco/discover.js',
   'reco/images.js', 'reco/style.js', 'reco/pools.js', 'reco/diversity.js',
+  'apple-sync.js', 'providers/apple-import-watcher.js', 'providers/apple-bookmarklet.js', 'providers/apple-import.js', 'providers/apple-music-native.js',
 ]
 for (const rel of modules) {
   const url = new URL(`../bundle/host/${rel}`, import.meta.url)

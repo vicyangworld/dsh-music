@@ -408,12 +408,12 @@ Release 说明至少写：七期变更（悬浮标/应用内顶层与跨应用�
 
 - 本次经验：① `git push --force-with-lease` 需显式写旧 sha（`--force-with-lease=<branch>:<old-sha>`）才可靠；② 分支先 `reset --hard upstream/main` 再追加改动会丢掉原 PR commit 的全部内容，需用 `git show <old-commit>:<path>` 恢复 PR 版文件后再叠加；③ npm 新版本传播本轮约 3 分钟，`npm view --prefer-online` 轮询即可，不必重发。
 
-## 26. v0.9.0 开发记录（2026-12-03，未发布）
+## 26. v0.8.16 开发记录（2026-12-03；开发期曾编号 0.9.0 / 0.9.1，发布时统一为 0.8.16）
 
 | 步骤 | 结果 | 记录 |
 |---|---|---|
-| 版本决定 | ✅ | 新增 Apple Music 收藏 / 歌单同步（功能级变更），`bundle/package.json` 0.8.16 → 0.9.0；0.8.16 从未发到 npm，README / DETAIL 的安装提示已改为 `@vicyangorg/dsh-music@0.9.0` |
+| 版本决定 | ✅ | 新增 Apple Music 收藏 / 歌单同步（功能级变更），`bundle/package.json` 开发期 0.8.16 → 0.9.0 → 0.9.1；三者都未发到 npm，发布时按用户决定统一为 **0.8.16**（Apple Music 与试听缓存进度同包发布），README / DETAIL 安装提示已改为 `@vicyangorg/dsh-music@0.8.16` |
 | main 提交 | ✅ | `feat(0.9.0)`：见 `git log`；新增 `bundle/host/apple-sync.js`、`bundle/host/providers/{apple-bookmarklet,apple-import,apple-music-native}.js`、`tests/apple-sync-test.mjs`、`docs/apple-music/*.md`；修改 `likes.js`（`removeSource` + ISRC 回填）、`main.js`（挂线）、`client/index.js`（第四个 provider 行）、README / DETAIL / `scripts/client-render-smoke.mjs` |
 | 发布前门禁 | ✅ | `client-render-smoke` 447/447、`packaging-check` 16/16、`apple-sync-test` 48/48；既有 host 套件全绿（见 docs/apple-music/test-report.md）|
-| 本机 profile | ✅ | `plugin_manager install_bundle` → `application: applied` 0.9.0（link 到源码目录）；loopback 路由实机 curl 通过 |
+| 本机 profile | ✅ | `plugin_manager install_bundle` → `application: applied`（link 到源码目录，开发期编号 0.9.0）；loopback 路由实机 curl 通过 |
 | GitHub tag / Release / npm | ⏳ | 待维护者执行；真实订阅账号与 Windows / Linux 实机验证标记为未验证（docs/apple-music/compatibility.md） |

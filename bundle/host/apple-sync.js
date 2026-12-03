@@ -20,6 +20,10 @@ import { cleanText } from './providers/common.js'
 
 const SOURCE = 'apple'
 const SESSION_TTL_MS = 30 * 60 * 1000
+/* 自动同步：启动后首次尝试 / 未成功时的重试间隔 / 距下次定时的最小间隔 */
+const AUTO_BOOT_DELAY_MS = 15 * 1000
+const AUTO_RETRY_MS = 10 * 60 * 1000
+const AUTO_MIN_DELAY_MS = 60 * 1000
 const DEFAULT_ALLOWED_ORIGINS = ['https://music.apple.com']
 const REMOVED_PREVIEW = 10
 const MAX_INGEST_BYTES = 48 * 1024 * 1024
@@ -98,6 +102,10 @@ export function createAppleSync(params) {
   if (!likes || !storage) throw new Error('createAppleSync 需要 likes 与 storage')
   const now = params.now || (() => Date.now())
   const autoSyncHours = Number.isFinite(params.autoSyncHours) ? params.autoSyncHours : 6
+  /* 自动同步定时器可注入（测试用假时钟）；默认走全局 setTimeout */
+  const timers = params.timers && typeof params.timers.setTimeout === 'function' ? params.timers : null
+  const setTimer = timers ? timers.setTimeout : setTimeout
+  const clearTimer = timers && typeof timers.clearTimeout === 'function' ? timers.clearTimeout : clearTimeout
   const allowedOrigins = new Set((Array.isArray(params.allowedOrigins) && params.allowedOrigins.length ? params.allowedOrigins : DEFAULT_ALLOWED_ORIGINS).map((o) => String(o).replace(/\/+$/, '')))
   const allowNoOrigin = params.allowNoOrigin === true
   const warn = (msg) => logger?.warn?.(msg)
@@ -110,11 +118,15 @@ export function createAppleSync(params) {
   let busy = false
   let disposed = false
   let timer = null
+  let autoRetrying = false
   let nativeStatusCache = null
+  let exportToken = null
+  let autoImport = null
   const sessions = new Map()
 
   const emptyState = () => ({
     v: 1,
+    exportToken: null,
     favorites: { ids: [], known: {}, createdKeys: [], lastSyncAt: null, lastResult: null, lastError: null, source: null, complete: false },
     playlists: { ids: [], known: {}, lastSyncAt: null, lastResult: null, lastError: null },
   })
@@ -127,9 +139,24 @@ export function createAppleSync(params) {
       for (const section of ['favorites', 'playlists']) {
         if (saved[section] && typeof saved[section] === 'object') base[section] = { ...base[section], ...saved[section] }
       }
+      if (typeof saved.exportToken === 'string' && saved.exportToken) base.exportToken = saved.exportToken
     }
+    /* createSession 可能先于 loadState 跑（面板一打开就预热书签）：以内存里已发出的 token 为准，别被旧文件盖掉 */
+    if (exportToken) base.exportToken = exportToken
+    exportToken = base.exportToken
     stateCache = base
     return base
+  }
+
+  /* 导出令牌：书签脚本把它写进下载的 JSON，本机只自动导入带正确令牌的文件——
+   * 防止任意网页诱导浏览器下载一个同名文件就把 ♥ 列表改掉（手动「导入文件」不验令牌，因为那是用户亲手选的）。
+   * 首次需要时生成并异步落盘到 sync.json；不是秘密（apple 页面里的脚本能看到），只用于证明「文件是本机书签导出的」。 */
+  function ensureExportToken() {
+    if (!exportToken) {
+      exportToken = randomBytes(12).toString('base64url')
+      loadState().then((st) => { st.exportToken = exportToken; return persistState() }).catch((err) => warn(`dsh-music: 写 apple-music 导出令牌失败: ${err.message}`))
+    }
+    return exportToken
   }
 
   let persistChain = Promise.resolve()
@@ -151,19 +178,26 @@ export function createAppleSync(params) {
     for (const [code, s] of sessions) if (s.expiresAt < t || (s.doneAt && now() - s.doneAt > 10 * 60 * 1000)) sessions.delete(code)
   }
 
-  /* bookmarkOnly：只拿长期书签、不建会话（面板打开时预热用，不占 30 分钟会话表） */
+  /* bookmarkOnly：只拿长期书签、不建会话（面板打开时预热用，不占 30 分钟会话表）。
+   * 长期书签带导出令牌：apple 页面的 CSP（connect-src 只放行 *.apple.com）会拦掉页内 fetch，
+   * 带令牌的脚本不再尝试连本机，直接走「下载文件 + 本机监视下载目录自动导入」，令牌让本机敢自动导入。
+   * 带会话码的一次性脚本不带令牌，维持旧行为（先试页内 fetch 分批回传，连不上再下载、需手动导入）——
+   * 既给老书签 / 测试留一条真实回传路径，也不让一个 30 分钟就过期的会话把令牌模式绑死。 */
   function createSession({ kind = 'all', origin, bookmarkOnly = false } = {}) {
     if (!['all', 'favorites', 'playlists'].includes(kind)) throw httpError('kind 只能是 all / favorites / playlists', 400)
     pruneSessions()
     const base = String(origin || '').replace(/\/+$/, '')
-    if (bookmarkOnly) return { session: null, kind, origin: base, expiresAt: null, bookmark: buildBookmarklet({ origin: base, session: '', kind, favoritesNames: FAVORITE_PLAYLIST_NAMES }), source: null }
+    const token = bookmarkOnly ? ensureExportToken() : ''
+    const cfg = { origin: base, kind, favoritesNames: FAVORITE_PLAYLIST_NAMES, token }
+    /* 长期书签在令牌模式下不连本机，所以书签里不放端口（DSH 每次启动端口都会变）——真正与实例无关、永久有效 */
+    if (bookmarkOnly) return { session: null, kind, origin: base, expiresAt: null, bookmark: buildBookmarklet({ ...cfg, session: '', origin: '' }), token, source: null }
     const code = randomBytes(16).toString('hex')
     const session = { code, kind, origin: base, createdAt: now(), expiresAt: now() + SESSION_TTL_MS, favorites: new Map(), playlists: [], progress: { favorites: null, playlists: null }, doneAt: null, error: null, result: null, batches: 0 }
     sessions.set(code, session)
-    const script = buildBookmarklet({ origin: base, session: code, kind, favoritesNames: FAVORITE_PLAYLIST_NAMES })
+    const script = buildBookmarklet({ ...cfg, session: code })
     /* bookmark：无会话码的长期书签——脚本在页面里先向本机申请新会话（/session 允许 music.apple.com 跨源），再用它回传 */
-    const bookmark = buildBookmarklet({ origin: base, session: '', kind, favoritesNames: FAVORITE_PLAYLIST_NAMES })
-    return { session: code, kind, origin: base, expiresAt: session.expiresAt, script, copy: script, bookmark, source: pageScriptSource({ origin: base, session: code, kind, favoritesNames: FAVORITE_PLAYLIST_NAMES, collect: false }) }
+    const bookmark = buildBookmarklet({ ...cfg, session: '' })
+    return { session: code, kind, origin: base, expiresAt: session.expiresAt, script, copy: script, bookmark, source: pageScriptSource({ ...cfg, session: code, collect: false }) }
   }
 
   function checkOrigin(reqOrigin) {
@@ -276,7 +310,15 @@ export function createAppleSync(params) {
     result.complete = complete
     result.playlistName = snapshot.favorites && snapshot.favorites.playlist ? cleanText(snapshot.favorites.playlist.name, 100) : null
     result.note = (snapshot.favorites && snapshot.favorites.note) || snapshot.note || null
-    st.favorites = { ids, known, createdKeys: [...createdKeys], lastSyncAt: now(), lastResult: result, lastError: null, source: snapshot.source, complete }
+    /* 不完整快照（CSV 导出 / 网页未找全「喜爱的歌曲」）只做增量：之前记住的 id/known 必须保留，
+     * 否则这些歌会从差分状态里消失——以后再取消喜欢也解绑不掉，而下一次完整同步反而会误解绑这次导入的歌。 */
+    let nextIds = ids, nextKnown = known
+    if (!complete) {
+      const prevKnown = prevFav.known && typeof prevFav.known === 'object' ? prevFav.known : {}
+      nextKnown = { ...prevKnown, ...known }
+      nextIds = [...(Array.isArray(prevFav.ids) ? prevFav.ids.filter((id) => !(id in known)) : []), ...ids]
+    }
+    st.favorites = { ids: nextIds, known: nextKnown, createdKeys: [...createdKeys], lastSyncAt: now(), lastResult: result, lastError: null, source: snapshot.source, complete }
 
     /* 2. 歌单：全量快照（按 id 比对新增 / 变更 / 移除） */
     const incoming = (Array.isArray(snapshot.playlists) ? snapshot.playlists : []).map(normalizePlaylist).filter(Boolean)
@@ -404,12 +446,37 @@ export function createAppleSync(params) {
     return result
   }
 
+  /* 自动同步节奏（目标：macOS 用户零操作）
+   *  - 从未同步过、或距上次成功同步已超过 autoSyncHours：启动后 15 s 就试一次；
+   *  - 那一次没成功（Music.app 没开 / 忙 / 报错）：之后每 10 分钟再试，直到成功为止——只在启动后这段时间，不是常驻轮询；
+   *  - 成功过后：按「上次成功 + autoSyncHours」定时，刷新页 / 重启都不会清零。 */
   function schedule() {
-    clearTimeout(timer)
+    clearTimer(timer)
+    timer = null
     if (disposed || !autoSyncHours || autoSyncHours <= 0) return
-    timer = setTimeout(() => { timer = null; refresh({ schedule: false }).then(schedule).catch((err) => { warn('dsh-music: apple auto sync failed: ' + err.message); schedule() }) }, autoSyncHours * 3600 * 1000)
-    timer.unref?.()
+    const interval = autoSyncHours * 3600 * 1000
+    const arm = (delay) => {
+      timer = setTimer(() => {
+        timer = null
+        refresh({ schedule: false })
+          .then((r) => { autoRetrying = r && typeof r.total === 'number' ? false : true; schedule() })
+          .catch((err) => { autoRetrying = true; warn('dsh-music: apple auto sync failed: ' + err.message); schedule() })
+      }, delay)
+      timer.unref?.()
+    }
+    loadState()
+      .then((st) => {
+        if (disposed || timer) return
+        const lastSyncAt = st && st.favorites && st.favorites.lastSyncAt ? st.favorites.lastSyncAt : 0
+        const since = lastSyncAt ? now() - lastSyncAt : Infinity
+        if (since >= interval) arm(autoRetrying ? AUTO_RETRY_MS : AUTO_BOOT_DELAY_MS)
+        else arm(Math.max(AUTO_MIN_DELAY_MS, interval - since))
+      })
+      .catch((err) => warn('dsh-music: apple auto sync schedule failed: ' + err.message))
   }
+
+  /* 下载目录监视器（main.js 挂的）把自己的状态登记进来，面板据此提示「导出后会自动导入」 */
+  function setAutoImport(info) { autoImport = info || null }
 
   async function status() {
     const st = await loadState()
@@ -430,6 +497,7 @@ export function createAppleSync(params) {
       platform: process.platform,
       busy,
       autoSyncHours,
+      autoImport,
       native: nativeStatus,
       session: session ? { kind: session.kind, createdAt: session.createdAt, expiresAt: session.expiresAt, batches: session.batches, received: session.favorites.size, progress: session.progress } : null,
       favorites: { knownCount: f.ids.length, lastSyncAt: f.lastSyncAt, lastResult: f.lastResult, lastError: f.lastError, source: f.source, complete: f.complete },
@@ -468,7 +536,7 @@ export function createAppleSync(params) {
   }
 
   schedule()
-  return { SOURCE, native, status, createSession, ingest, checkOrigin, syncNative, importFiles, applySnapshot, run, refresh, getPlaylists, clearCache, disconnect, stateFile, playlistsFile, dispose() { disposed = true; clearTimeout(timer); sessions.clear() } }
+  return { SOURCE, native, status, createSession, ingest, checkOrigin, syncNative, importFiles, applySnapshot, run, refresh, getPlaylists, clearCache, disconnect, setAutoImport, exportToken: () => ensureExportToken(), stateFile, playlistsFile, dispose() { disposed = true; clearTimer(timer); sessions.clear() } }
 }
 
 /** HTTP 路由。ingest 路由单独处理 CORS / OPTIONS / Origin 校验（书签脚本来自 https://music.apple.com）。 */
@@ -481,13 +549,22 @@ export function registerAppleSyncRoutes(webServer, { appleSync, logger }) {
     res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'content-length': Buffer.byteLength(body), 'cache-control': 'no-store', ...(extraHeaders || {}) })
     res.end(body)
   }
+  /* 超限：立刻 reject 让路由回 413，但不要 destroy socket——那样客户端只会看到 EPIPE / "Failed to fetch"，
+   * 永远收不到 413。剩余请求体继续读走丢掉（只丢不存），连接按 keep-alive 正常收尾；实测 undici 能拿到 413。 */
   const readBody = (req, limit) => new Promise((resolve, reject) => {
-    let size = 0
+    let size = 0, overflowed = false
     const chunks = []
-    req.on('data', (c) => { size += c.length; if (size > limit) { reject(httpError('请求体过大', 413)); req.destroy() } else chunks.push(c) })
-    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')))
-    req.on('error', reject)
+    req.on('data', (c) => {
+      if (overflowed) return
+      size += c.length
+      if (size > limit) { overflowed = true; chunks.length = 0; reject(httpError('请求体过大', 413)); return }
+      chunks.push(c)
+    })
+    req.on('end', () => { if (!overflowed) resolve(Buffer.concat(chunks).toString('utf8')) })
+    req.on('error', (err) => { if (!overflowed) reject(err) })
   })
+  /* 路由层统一的错误响应体：message + code，再把 httpError 附带的明细（rejected / errors）带给客户端 */
+  const errorPayload = (err) => ({ error: err && err.message || '内部错误', code: err && err.code || null, ...(err && (err.rejected || err.errors) ? { rejected: err.rejected || [], errors: err.errors || [] } : {}) })
   const handle = (fn) => async (req, res) => {
     try {
       const value = await fn(req, res)
@@ -496,7 +573,7 @@ export function registerAppleSyncRoutes(webServer, { appleSync, logger }) {
       if (err && err.code === 'EORIGIN') { json(res, 403, { error: err.message }); return }
       const status = err && err.status ? err.status : 500
       if (status >= 500) warn(`dsh-music: apple-music route error: ${err && err.stack || err}`)
-      if (!res.headersSent) json(res, status, { error: err && err.message || '内部错误', code: err && err.code || null })
+      if (!res.headersSent) json(res, status, errorPayload(err))
       else res.end()
     }
   }
@@ -542,7 +619,7 @@ export function registerAppleSyncRoutes(webServer, { appleSync, logger }) {
         const status = err && err.status ? err.status : 500
         if (status >= 500) warn(`dsh-music: apple-music route error: ${err && err.stack || err}`)
         const allowed = !(err && err.code === 'EORIGIN')
-        if (!res.headersSent) json(res, status, { error: err && err.message || '内部错误', code: err && err.code || null }, allowed ? corsHeaders(origin) : undefined)
+        if (!res.headersSent) json(res, status, errorPayload(err), allowed ? corsHeaders(origin) : undefined)
         else res.end()
       }
     },
@@ -580,7 +657,7 @@ export function registerAppleSyncRoutes(webServer, { appleSync, logger }) {
         const status = err && err.status ? err.status : 500
         if (status >= 500) warn(`dsh-music: apple-music ingest error: ${err && err.stack || err}`)
         const allowed = !(err && err.code === 'EORIGIN')
-        if (!res.headersSent) json(res, status, { error: err && err.message || '内部错误', code: err && err.code || null }, allowed ? corsHeaders(origin) : undefined)
+        if (!res.headersSent) json(res, status, errorPayload(err), allowed ? corsHeaders(origin) : undefined)
         else res.end()
       }
     },

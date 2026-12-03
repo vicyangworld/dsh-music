@@ -122,7 +122,7 @@ let pickerDefault = null; /* 十七期 test hook：渲染时注入的候选弹�
 let listModalPlan = []; /* 九期 test hook：依次替换 useState(null) 的初始值（'removed' | 'dislikes' | 行数组） */
 let listModalSkip = 0;
 let dislikeMockCleared = false; /* 二十五期 test hook：/library/dislike mock 是否回报 clearedLike（👎 掉一首已 ♥ 的歌） */
-let applePlaylistsMock = { syncedAt: 1, playlists: [] }; /* 0.9.0 test hook：/apple-music/playlists 回包 */
+let applePlaylistsMock = { syncedAt: 1, playlists: [] }; /* Apple Music test hook：/apple-music/playlists 回包 */
 let previewMock = null; /* 二十七期 test hook：/library/preview 回包覆盖（{status:409,error} 模拟管线锁被占 → 试听失败行） */
 const setCalls = []; /* 十七期 test hook：记录每次 setState 的目标值（noop setter 本身不改状态） */
 function recordSet(next) { setCalls.push(typeof next === 'function' ? next : next); }
@@ -138,7 +138,7 @@ const fetchMock = async (url, init) => {
     : url.includes('/sync/status')
       ? { running: false, result: null, error: null }
       : url.includes('/apple-music/status')
-        /* 0.9.0：Apple Music 行的宿主状态 mock（macOS、Music 在跑、从未同步） */
+        /* Apple Music 行的宿主状态 mock（macOS、Music 在跑、从未同步） */
         ? { enabled: true, provider: 'apple', platform: 'darwin', busy: false, autoSyncHours: 6, native: { supported: true, platform: 'darwin', running: true, automation: true }, session: null,
           favorites: { knownCount: 0, lastSyncAt: null, lastResult: null, lastError: null, source: null, complete: false }, playlists: { count: 0, trackCount: 0, lastSyncAt: null, lastResult: null, syncedAt: null } }
         : url.includes('/apple-music/session')
@@ -1462,7 +1462,7 @@ const says = (node, text) => !!node && has(node, (x) => (x.children || []).inclu
 const stepsOf = (tree, id) => { const r = rowOf(tree, id); return r ? walk(r).filter((n) => /^dshm-step /.test(cls(n))).map(cls) : []; };
 check('settings lists four provider rows (netease / qq / spotify / apple)', rowsOf(setTree).map((n) => n.props['data-provider']).join(',') === 'netease,qq,spotify,apple',
   rowsOf(setTree).map((n) => n.props['data-provider']).join(','));
-/* 0.9.0 Apple Music 行（第四行）：图标 / 从未同步状态 / 展开后默认「网页」方法（拖书签 + 打开站点 + 进度条）、
+/* Apple Music 行（第四行）：图标 / 从未同步状态 / 展开后默认「网页」方法（拖书签 + 打开站点 + 进度条）、
  *     方法 tab 切换（macOS 显示 Music.app 自动同步、含每 N 小时文案；文件 = 隐藏 input[type=file]）、管理按钮、CSS 只用主题 token */
 {
   const svcApple = svc.appleSync;
@@ -1484,7 +1484,18 @@ check('settings lists four provider rows (netease / qq / spotify / apple)', rows
     && svcApple.source.getSnapshot().bookmark.startsWith('javascript:') && svcApple.source.getSnapshot().session === null && svcApple.source.getSnapshot().copying === false
     && /appleSession\('all', \{ bookmarkOnly: true \}\)/.test(src), 'bookmark=' + String(svcApple.source.getSnapshot().bookmark).slice(0, 40));
   aTree = expand(music(appleProps));
-  check('apple row expands (and only it is open): intro + two steps (bookmark ready → ① done, ② active) + drag-bookmark link (javascript:, draggable) + copy + open-site; no "generate", no progress bar while idle', isOpen(rowOf(aTree, 'apple')) && !isOpen(rowOf(aTree, 'netease'))
+  const methodBtn = (tree, key) => walk(rowOf(tree, 'apple')).find((n) => /\bdshm-apple-method(-on)?\b/.test(cls(n)) && (n.children || []).includes(key));
+  const methodOrderOf = (tree) => walk(rowOf(tree, 'apple')).filter((n) => /\bdshm-apple-method(-on)?\b/.test(cls(n))).map((n) => (n.children || []).join('')).join('|');
+  /* macOS（native.supported）默认落在 Music.app 页签：零操作；页签顺序 native → web → file */
+  check('apple on macOS opens on the Music.app tab by default (zero-click): native active, order native|web|file, auto-sync hint (startup + every N hours), status line, sync-now', methodOrderOf(aTree) === 'appleMethodNative|appleMethodWeb|appleMethodFile'
+    && cls(methodBtn(aTree, 'appleMethodNative')).includes('dshm-apple-method-on') && !cls(methodBtn(aTree, 'appleMethodWeb')).includes('dshm-apple-method-on')
+    && has(rowOf(aTree, 'apple'), (n) => (n.children || []).includes('appleNativeHintAuto')) && !has(rowOf(aTree, 'apple'), (n) => (n.children || []).includes('appleWebStep1Title'))
+    && /native\.supported === true \? 'native' : 'web'/.test(src) && /native\.supported === true \? \['native', 'web', 'file'\] : \['web', 'file', 'native'\]/.test(src),
+    'order=' + methodOrderOf(aTree));
+  methodBtn(aTree, 'appleMethodWeb').props.onClick();
+  await tick();
+  aTree = expand(music(appleProps));
+  check('apple web tab: intro + two steps (bookmark ready → ① done, ② active) + drag-bookmark link (javascript:, draggable) + copy + open-site; no "generate", no progress bar while idle', isOpen(rowOf(aTree, 'apple')) && !isOpen(rowOf(aTree, 'netease'))
     && stepsOf(aTree, 'apple').join('|') === 'dshm-step dshm-step-done|dshm-step dshm-step-active'
     && has(rowOf(aTree, 'apple'), (n) => (n.children || []).includes('appleIntro'))
     && has(rowOf(aTree, 'apple'), (n) => (n.children || []).includes('appleWebStep1Title')) && has(rowOf(aTree, 'apple'), (n) => (n.children || []).includes('appleWebStep2Title'))
@@ -1502,18 +1513,47 @@ check('settings lists four provider rows (netease / qq / spotify / apple)', rows
     && (progNode.props || {})['aria-valuenow'] === 40 && (progNode.props || {})['aria-valuemax'] === 120 && !!progBar && !/indet/.test(cls(progBar)) && /33%/.test(String((progBar.props || {}).style && progBar.props.style.width))
     && has(rowOf(aTree, 'apple'), (n) => cls(n) === 'dshm-imp-hint' && (n.children || []).includes('appleProgress')) && !has(rowOf(aTree, 'apple'), (n) => (n.children || []).includes('appleProgressIdle')),
     'node=' + !!progNode + ' now=' + (progNode && progNode.props['aria-valuenow']) + ' max=' + (progNode && progNode.props['aria-valuemax']) + ' bar=' + cls(progBar || {}) + ' width=' + (progBar && JSON.stringify(progBar.props.style)));
-  const methodBtn = (tree, key) => walk(rowOf(tree, 'apple')).find((n) => /\bdshm-apple-method(-on)?\b/.test(cls(n)) && (n.children || []).includes(key));
-  check('apple method tabs: web (active) / native / file', !!methodBtn(aTree, 'appleMethodWeb') && !!methodBtn(aTree, 'appleMethodNative') && !!methodBtn(aTree, 'appleMethodFile')
+  check('apple method tabs after clicking web: web active, native/file not', !!methodBtn(aTree, 'appleMethodWeb') && !!methodBtn(aTree, 'appleMethodNative') && !!methodBtn(aTree, 'appleMethodFile')
     && cls(methodBtn(aTree, 'appleMethodWeb')).includes('dshm-apple-method-on') && !cls(methodBtn(aTree, 'appleMethodNative')).includes('dshm-apple-method-on'));
+  /* 网页步骤 ② 的提示随主机是否监视下载目录变化：没有 autoImport → 让用户手动导入；有 → "点完就结束" */
+  check('apple web step 2 hint: manual-import wording when the host reports no download watcher', has(rowOf(aTree, 'apple'), (n) => (n.children || []).includes('appleWebStep2Hint'))
+    && !has(rowOf(aTree, 'apple'), (n) => (n.children || []).includes('appleWebStep2HintAuto')));
+  svcApple.source.set({ status: { ...svcApple.source.getSnapshot().status, autoImport: { enabled: true, dir: '/Users/me/Downloads' } } });
+  await tick();
+  aTree = expand(music(appleProps));
+  check('apple web step 2 hint: auto-import wording when the host reports a download watcher (mock locale returns keys, dir is interpolated at runtime)', has(rowOf(aTree, 'apple'), (n) => (n.children || []).includes('appleWebStep2HintAuto'))
+    && !has(rowOf(aTree, 'apple'), (n) => (n.children || []).includes('appleWebStep2Hint'))
+    && /fmt\(t\(autoImport && autoImport\.enabled \? 'appleWebStep2HintAuto' : 'appleWebStep2Hint'\), \{ dir: autoImport && autoImport\.dir \? autoImport\.dir : '' \}\)/.test(src),
+    walk(rowOf(aTree, 'apple')).filter((n) => cls(n) === 'dshm-imp-hint').map((n) => JSON.stringify(n.children)).join(' / ').slice(0, 300));
+  svcApple.source.set({ notice: 'autoImported' });
+  await tick();
+  aTree = expand(music(appleProps));
+  check('apple web tab shows the "imported automatically" notice after the host picked up the downloaded file', has(rowOf(aTree, 'apple'), (n) => /\bdshm-imp-ok\b/.test(cls(n)) && (n.children || []).includes('appleAutoImported')));
+  const keyCount = (name) => (src.match(new RegExp('\\b' + name + ':', 'g')) || []).length;
+  const zhHint = (k) => { const m = new RegExp("^\\s*" + k + ": '([^']*)'", 'm').exec(zhBlock.text || ''); return m ? m[1] : '' }
+  const enHint = (k) => { const m = new RegExp("^\\s*" + k + ": '([^']*)'", 'm').exec(enBlock.text || ''); return m ? m[1] : '' }
+  check('0.8.16 locale: new apple keys exist in zh+en; both step-2 hints carry the {dir} placeholder, native auto hint carries {h}', ['appleWebStep2HintAuto', 'appleAutoImported', 'appleNativeHintAuto'].every((k) => keyCount(k) === 2)
+    && /\{dir\}/.test(zhHint('appleWebStep2Hint')) && /\{dir\}/.test(zhHint('appleWebStep2HintAuto')) && /\{dir\}/.test(enHint('appleWebStep2Hint')) && /\{dir\}/.test(enHint('appleWebStep2HintAuto'))
+    && /\{h\}/.test(zhHint('appleNativeHintAuto')) && /\{h\}/.test(enHint('appleNativeHintAuto'))
+    && !/Failed to fetch|CSP|connect-src/.test(zhHint('appleWebStep2HintAuto')),
+    'zh=' + zhHint('appleWebStep2HintAuto').slice(0, 60));
+  svcApple.source.set({ notice: null });
   check('apple management actions present: playlists / clear cache / disconnect (never-connected wording)', has(rowOf(aTree, 'apple'), (n) => (n.children || []).includes('appleDisconnect'))
     && has(rowOf(aTree, 'apple'), (n) => (n.children || []).includes('appleClearCache')) && has(rowOf(aTree, 'apple'), (n) => (n.children || []).includes('applePlaylists')));
   methodBtn(aTree, 'appleMethodNative').props.onClick();
   await tick();
   aTree = expand(music(appleProps));
-  check('apple native tab (macOS): hint (auto every N hours via fmt) + status line (running) + sync-now button, no "unsupported"', has(rowOf(aTree, 'apple'), (n) => (n.children || []).includes('appleNativeHint'))
+  check('apple native tab (macOS): auto-sync hint (every N hours via fmt) + status line (running) + sync-now button, no "unsupported"', has(rowOf(aTree, 'apple'), (n) => (n.children || []).includes('appleNativeHintAuto'))
     && has(rowOf(aTree, 'apple'), (n) => (n.children || []).includes('appleNativeStatus')) && has(rowOf(aTree, 'apple'), (n) => (n.children || []).includes('appleNativeSync'))
-    && /fmt\(t\('appleNativeHint'\), \{ h: st\.autoSyncHours \|\| 0 \}\)/.test(src) && /t\(native\.running \? 'appleNativeRunning' : 'appleNativeNotRunning'\)/.test(src)
+    && /fmt\(t\(st\.autoSyncHours \? 'appleNativeHintAuto' : 'appleNativeHint'\), \{ h: st\.autoSyncHours \|\| 0 \}\)/.test(src) && /t\(native\.running \? 'appleNativeRunning' : 'appleNativeNotRunning'\)/.test(src)
     && !has(rowOf(aTree, 'apple'), (n) => (n.children || []).includes('appleNativeUnsupported')));
+  svcApple.source.set({ status: { ...svcApple.source.getSnapshot().status, autoSyncHours: 0 } });
+  await tick();
+  aTree = expand(music(appleProps));
+  check('apple native tab with auto-sync disabled (autoSyncHours 0): plain hint, no auto-sync promise', has(rowOf(aTree, 'apple'), (n) => (n.children || []).includes('appleNativeHint'))
+    && !has(rowOf(aTree, 'apple'), (n) => (n.children || []).includes('appleNativeHintAuto')));
+  svcApple.source.set({ status: { ...svcApple.source.getSnapshot().status, autoSyncHours: 6 } });
+  await tick();
   methodBtn(aTree, 'appleMethodFile').props.onClick();
   await tick();
   aTree = expand(music(appleProps));
