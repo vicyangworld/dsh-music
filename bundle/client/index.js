@@ -554,6 +554,52 @@ window.__ModuleLoader__.load({
       panelCrashedTitle: '音乐面板出了点问题',
       panelCrashedBody: '这一页渲染时出错，已在这里兜住：其他页面和迷你播放条不受影响。',
       panelCrashedReset: '回到曲库',
+      /* 十九期：Apple Music 收藏 / 歌单同步（网页书签脚本 · macOS Music.app · 隐私导出文件） */
+      importTabApple: 'Apple Music',
+      appleStateNever: '未同步',
+      appleStateReady: '已同步 · {n} 首收藏',
+      appleStatePartial: '快照不完整 · {n} 首',
+      appleStateBusy: '同步中…',
+      appleIntro: '只读取你自己的「喜爱的歌曲」与个人歌单，不碰 Apple ID 密码和登录凭据；三台电脑（macOS / Windows / Linux）走同一条网页脚本路径，macOS 另可由 Music.app 自动同步。',
+      appleMethodWeb: '网页脚本',
+      appleMethodNative: 'Music.app',
+      appleMethodFile: '导入文件',
+      appleWebStep1Title: '把「{label}」拖到书签栏',
+      appleWebStep1Hint: '拖不动就复制脚本：在 music.apple.com 页面按 ⌥⌘J / F12 打开控制台粘贴运行（Chrome 首次需先输入 allow pasting）。书签可长期复用，每次点击都会同步一次。',
+      appleWebStep2Title: '打开 music.apple.com 登录，然后点书签栏里的它',
+      appleWebStep2Hint: '脚本在页面内读取「喜爱的歌曲」与歌单并分批回传到本机；若本机没在运行会自动下载一份文件，稍后在「导入文件」里放回来即可。',
+      appleWebBookmarkLabel: 'Apple Music → dsh-music',
+      appleWebDragTitle: '按住拖到浏览器书签栏（Safari 为「个人收藏」栏）',
+      appleGenScript: '生成脚本',
+      appleCopyScript: '复制脚本',
+      appleCopyFailed: '复制失败：浏览器拒绝了剪贴板访问，请手动全选复制',
+      appleOpenSite: '打开 music.apple.com',
+      appleProgress: '正在接收 {n} / {total} 首',
+      appleProgressIdle: '等待页面回传…',
+      appleNativeHint: '直接读取 Music.app 里标为「喜爱」的歌曲（与界面语言无关）和你的歌单；同步时会顺手打开 Music.app，之后每 {h} 小时自动同步一次。',
+      appleNativeStatus: 'Music.app {state}',
+      appleNativeRunning: '运行中',
+      appleNativeNotRunning: '未运行',
+      appleNativeNoAutomation: '未授权自动化：首次同步时系统会弹窗，请允许',
+      appleNativeSync: '立即同步',
+      appleNativeUnsupported: 'Music.app 原生读取仅 macOS 可用；Windows / Linux 请用网页脚本。',
+      appleFileHint: '支持 privacy.apple.com 导出的「Apple Music Likes and Dislikes.csv」「Apple Music Library Activity.json」，以及本插件网页脚本导出的 JSON。文件只在本机解析，不会上传。',
+      appleFilePick: '选择文件',
+      appleFileParsing: '解析中…',
+      applePlaylists: '歌单',
+      applePlaylistsEmpty: '还没有歌单快照：先用网页脚本或 Music.app 同步一次',
+      applePlaylistFavorite: '收藏歌单',
+      applePlaylistTracks: '{n} 首',
+      applePlaylistIncomplete: '不完整',
+      appleClearCache: '清理缓存',
+      appleDisconnect: '断开连接',
+      appleLastSync: '上次同步 {time}',
+      appleSourceWeb: '来源：网页脚本',
+      appleSourceNative: '来源：Music.app',
+      appleSourceFile: '来源：文件导入',
+      appleNoticeCleared: '已清理 Apple Music 的本地快照（♥ 列表不受影响）',
+      appleNoticeDisconnected: '已断开：Apple Music 来源关系与快照已清除；已导入的 ♥ 会保留，可在喜欢列表里手动取消',
+      appleError: '操作失败：{msg}',
     };
     const en = {
       panel: 'Music',
@@ -1056,6 +1102,51 @@ window.__ModuleLoader__.load({
       panelCrashedTitle: 'The music panel hit an error',
       panelCrashedBody: 'This view failed to render. It was caught here, so the other pages and the mini player keep working.',
       panelCrashedReset: 'Back to library',
+      importTabApple: 'Apple Music',
+      appleStateNever: 'Not synced',
+      appleStateReady: 'Synced · {n} favorites',
+      appleStatePartial: 'Partial snapshot · {n}',
+      appleStateBusy: 'Syncing…',
+      appleIntro: 'Reads only your own Favorite Songs and playlists — never your Apple ID password or sign-in tokens. The web-script path works the same on macOS, Windows and Linux; macOS can also sync automatically through Music.app.',
+      appleMethodWeb: 'Web script',
+      appleMethodNative: 'Music.app',
+      appleMethodFile: 'Import file',
+      appleWebStep1Title: 'Drag “{label}” to the bookmarks bar',
+      appleWebStep1Hint: 'Or copy the script and paste it into the music.apple.com console (⌥⌘J / F12; Chrome asks you to type “allow pasting” first). The bookmark stays usable — each click syncs once.',
+      appleWebStep2Title: 'Sign in at music.apple.com, then click it in the bookmarks bar',
+      appleWebStep2Hint: 'The script reads Favorite Songs and your playlists inside the page and posts them to this computer in batches. If dsh-music is not running it downloads a file instead — drop it back in via “Import file”.',
+      appleWebBookmarkLabel: 'Apple Music → dsh-music',
+      appleWebDragTitle: 'Drag onto the browser bookmarks bar (Favorites bar in Safari)',
+      appleGenScript: 'Generate script',
+      appleCopyScript: 'Copy script',
+      appleCopyFailed: 'Copy failed: the browser blocked clipboard access — select and copy manually',
+      appleOpenSite: 'Open music.apple.com',
+      appleProgress: 'Receiving {n} / {total} tracks',
+      appleProgressIdle: 'Waiting for the page…',
+      appleNativeHint: 'Reads tracks marked “loved” in Music.app (independent of UI language) plus your playlists. Sync opens Music.app if needed, then repeats every {h} hours.',
+      appleNativeStatus: 'Music.app {state}',
+      appleNativeRunning: 'running',
+      appleNativeNotRunning: 'not running',
+      appleNativeNoAutomation: 'Automation not granted yet: macOS will ask on first sync — allow it',
+      appleNativeSync: 'Sync now',
+      appleNativeUnsupported: 'Native Music.app reading is macOS only; on Windows / Linux use the web script.',
+      appleFileHint: 'Accepts “Apple Music Likes and Dislikes.csv” and “Apple Music Library Activity.json” from privacy.apple.com, plus JSON exported by this plugin. Files are parsed locally and never uploaded.',
+      appleFilePick: 'Choose file',
+      appleFileParsing: 'Parsing…',
+      applePlaylists: 'Playlists',
+      applePlaylistsEmpty: 'No playlist snapshot yet — run the web script or Music.app sync once',
+      applePlaylistFavorite: 'Favorites',
+      applePlaylistTracks: '{n} tracks',
+      applePlaylistIncomplete: 'partial',
+      appleClearCache: 'Clear cache',
+      appleDisconnect: 'Disconnect',
+      appleLastSync: 'Last sync {time}',
+      appleSourceWeb: 'Source: web script',
+      appleSourceNative: 'Source: Music.app',
+      appleSourceFile: 'Source: file import',
+      appleNoticeCleared: 'Apple Music local snapshot cleared (your ♥ list is untouched)',
+      appleNoticeDisconnected: 'Disconnected: Apple Music source links and snapshot removed; imported ♥ stay in your likes list, remove them there if you want',
+      appleError: 'Failed: {msg}',
     };
 
     /* ================================================================
@@ -2050,6 +2141,25 @@ window.__ModuleLoader__.load({
 .dshm-prv-icon{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:10px;flex:none;color:var(--dsw-alias-brand-primary);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 12%,transparent);}
 .dshm-prv-netease .dshm-prv-icon{color:var(--dsw-alias-state-error-primary);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 12%,transparent);}
 .dshm-prv-spotify .dshm-prv-icon{color:var(--dsw-alias-state-success-primary);background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 12%,transparent);}
+.dshm-prv-apple .dshm-prv-icon{color:var(--dsw-alias-label-primary);background:color-mix(in srgb,var(--dsw-alias-label-secondary) 14%,transparent);}
+.dshm-apple{display:flex;flex-direction:column;gap:10px;}
+.dshm-apple-methods{display:flex;gap:6px;flex-wrap:wrap;}
+.dshm-apple-method{font:inherit;font-size:12px;line-height:1;padding:6px 10px;border-radius:999px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);cursor:pointer;transition:background .15s,color .15s,border-color .15s;}
+.dshm-apple-method:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);}
+.dshm-apple-method-on{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-primary);}
+.dshm-apple-bookmark{cursor:grab;text-decoration:none;user-select:none;}
+.dshm-apple-bookmark:active{cursor:grabbing;}
+.dshm-apple-progress{height:4px;border-radius:2px;background:var(--dsw-alias-bg-layer-2);overflow:hidden;margin:6px 0 4px;}
+.dshm-apple-progress-bar{height:100%;background:var(--dsw-alias-brand-primary);transition:width .4s ease;}
+.dshm-apple-progress-indet{width:30%;animation:dshm-apple-slide 1.2s ease-in-out infinite alternate;}
+@keyframes dshm-apple-slide{from{transform:translateX(0)}to{transform:translateX(230%)}}
+@media (prefers-reduced-motion: reduce){.dshm-apple-progress-indet{animation:none;width:100%;opacity:.5}}
+.dshm-apple-spacer{flex:1;}
+.dshm-apple-file{display:none;}
+.dshm-apple-pls{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;max-height:260px;overflow:auto;}
+.dshm-apple-pl{display:flex;align-items:center;gap:8px;font-size:12px;padding:6px 8px;border-radius:8px;background:var(--dsw-alias-bg-layer-1);}
+.dshm-apple-pl-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-primary);}
+.dshm-apple-pl-count{color:var(--dsw-alias-label-tertiary);white-space:nowrap;}
 .dshm-prv-name{font-size:13.5px;font-weight:600;flex:none;}
 .dshm-prv-state{margin-left:auto;display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;}
 .dshm-prv-state::before{content:'';width:7px;height:7px;border-radius:50%;background:currentColor;flex:none;}
@@ -2620,6 +2730,16 @@ window.__ModuleLoader__.load({
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cookie }),
         }),
         likedSyncAction: (provider, action) => request('/dsh-music/api/liked-sync/' + encodeURIComponent(provider) + '/' + encodeURIComponent(action), { method: 'POST' }),
+        /* 十九期：Apple Music 收藏 / 歌单（网页书签脚本 · macOS Music.app · 文件导入） */
+        appleStatus: () => request('/dsh-music/api/apple-music/status'),
+        applePlaylists: () => request('/dsh-music/api/apple-music/playlists'),
+        appleSession: (kind, extra) => request('/dsh-music/api/apple-music/session', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ kind: kind || 'all' }, extra || {})),
+        }),
+        appleSync: (source, extra) => request('/dsh-music/api/apple-music/sync', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ source }, extra || {})),
+        }),
+        appleAction: (action) => request('/dsh-music/api/apple-music/' + encodeURIComponent(action), { method: 'POST' }),
       };
     }
 
@@ -3417,6 +3537,265 @@ window.__ModuleLoader__.load({
      *       qr{provider,key,url,matrix,png}/qrPhase(idle|loading|waiting|confirmed|done|expired|error)/qrMessage ·
      *       qqMode(qr|cookie)/qqCookie/connecting · syncing/provider · result · notice
      * ================================================================ */
+    /* 十九期：Apple Music 收藏 / 歌单同步服务。
+     * 客户端只做三件事：拿脚本 / 轮询会话进度 / 触发同步与清理；所有数据都在主机侧落地（apple-music/sync.json、playlists.json）。 */
+    function createAppleSyncService(api, onChange, opts) {
+      const pollMs = (opts && opts.pollMs) || 1500
+      const store = createStore({ open: false, tab: null, loaded: false, enabled: true, error: null, status: null, session: null,
+        method: 'web', bookmark: null, copying: false, copied: false, syncing: false, importing: false, result: null,
+        notice: null, playlistsOpen: false, playlists: null, playlistsError: null })
+      let pollTimer = null, disposed = false, noticeTimer = null
+      const set = (patch) => { if (!disposed) store.set(patch) }
+      const fail = (err) => set({ error: err && err.message ? err.message : String(err), copying: false, syncing: false, importing: false })
+      const flash = (key) => {
+        set({ notice: key })
+        clearTimeout(noticeTimer)
+        noticeTimer = setTimeout(() => set({ notice: null }), 7000)
+      }
+      const stopPoll = () => { if (pollTimer) { clearTimeout(pollTimer); pollTimer = null } }
+      /* 轮询用 setTimeout 链（不用 interval）：会话结束就停，页面休眠恢复后不会积压 */
+      const ensurePoll = () => {
+        if (pollTimer || disposed) return
+        const tick = async () => {
+          try { applyStatus(await api.appleStatus()) } catch { /* 下次再试 */ }
+          if (!disposed && pollTimer && store.getSnapshot().session) pollTimer = setTimeout(tick, pollMs)
+          else pollTimer = null
+        }
+        pollTimer = setTimeout(tick, pollMs)
+      }
+      /* 主机状态 → store；会话从有到无 = 一次回传结束（done / error / 过期），此时把结果或错误摆出来并刷新 ♥ 列表 */
+      const applyStatus = (status) => {
+        const prev = store.getSnapshot()
+        const session = status && status.session ? status.session : null
+        const patch = { status, loaded: true, enabled: !status || status.enabled !== false }
+        if (session) {
+          patch.session = Object.assign({}, prev.session || {}, session, { done: false })
+          ensurePoll()
+        } else {
+          if (prev.session && !prev.session.done) {
+            const fav = (status && status.favorites) || {}
+            const startedAt = prev.session.createdAt || 0
+            if (fav.lastError && !(fav.lastSyncAt >= startedAt)) { patch.error = (fav.lastError && fav.lastError.message) || String(fav.lastError); patch.result = null }
+            else if (fav.lastSyncAt >= startedAt) { patch.result = fav.lastResult || null; onChange && onChange() }
+          }
+          patch.session = null
+          stopPoll()
+        }
+        set(patch)
+      }
+      const load = async () => {
+        try { applyStatus(await api.appleStatus()) } catch (err) { set({ loaded: true, error: err.message }) }
+        ensureBookmark()
+      }
+      /* 面板一打开就把长期书签备好（只拼脚本、不建会话）：行第一次展开看到的直接是「拖书签」，不是「生成脚本」 */
+      const ensureBookmark = async () => {
+        const st = store.getSnapshot()
+        if (st.bookmark || st.copying) return st.bookmark
+        set({ copying: true })
+        try { const res = await api.appleSession('all', { bookmarkOnly: true }); set({ bookmark: (res && res.bookmark) || null, copying: false }); return res && res.bookmark }
+        catch (err) { set({ copying: false }); return null } /* 预热失败不打扰：行里仍有「生成脚本」按钮 */
+      }
+      return {
+        source: store,
+        load,
+        ensureBookmark,
+        selectMethod: (method) => set({ method }),
+        dismissError: () => set({ error: null }),
+        togglePlaylists: async () => {
+          const st = store.getSnapshot()
+          if (st.playlistsOpen) { set({ playlistsOpen: false }); return }
+          set({ playlistsOpen: true, playlistsError: null })
+          if (!st.playlists) { try { set({ playlists: await api.applePlaylists() }) } catch (err) { set({ playlistsError: err.message }) } }
+        },
+        /* 网页脚本：一次性会话 30 分钟有效（对上号本次回传）；书签本身长期可用，脚本会在页面里自己申请新会话 */
+        prepareWeb: async (kind) => {
+          set({ copying: true, copied: false, error: null })
+          try {
+            const res = await api.appleSession(kind || 'all')
+            const prev = store.getSnapshot()
+            set({ bookmark: res.bookmark || res.script, copying: false,
+              session: res.session ? Object.assign({}, prev.session || {}, { code: res.session, createdAt: Date.now(), done: false }) : prev.session })
+            ensurePoll()
+            return res
+          } catch (err) { fail(err); return null }
+        },
+        copyScript: async () => {
+          const st = store.getSnapshot()
+          if (!st.bookmark) return false
+          set({ copying: true, copied: false, error: null })
+          try {
+            if (typeof navigator === 'undefined' || !navigator.clipboard) throw new Error('no clipboard')
+            await navigator.clipboard.writeText(st.bookmark)
+            set({ copying: false, copied: true })
+            setTimeout(() => set({ copied: false }), 2500)
+            return true
+          } catch { set({ copying: false, error: 'clipboard' }); return false }
+        },
+        syncNative: async () => {
+          set({ syncing: true, error: null, result: null })
+          try { const result = await api.appleSync('native'); set({ syncing: false, result }); onChange && onChange(); return result }
+          catch (err) { fail(err); return null }
+        },
+        importFiles: async (files) => {
+          const list = []
+          for (const file of files || []) {
+            try { list.push({ name: file.name, content: await file.text() }) } catch (err) { fail(new Error(file.name + ': ' + err.message)); return null }
+          }
+          if (!list.length) return null
+          set({ importing: true, error: null, result: null })
+          try { const result = await api.appleSync('file', { files: list }); set({ importing: false, result }); onChange && onChange(); return result }
+          catch (err) { fail(err); return null }
+        },
+        clearCache: async () => {
+          try { await api.appleAction('clear-cache'); set({ playlists: null, result: null }); flash('cleared'); await load(); return true }
+          catch (err) { fail(err); return false }
+        },
+        disconnect: async () => {
+          try { await api.appleAction('disconnect'); set({ playlists: null, result: null, session: null, bookmark: null }); flash('disconnected'); onChange && onChange(); await load(); return true }
+          catch (err) { fail(err); return false }
+        },
+        openSite: () => { try { window.open('https://music.apple.com', '_blank', 'noopener') } catch { /* ignore */ } },
+        dispose: () => { disposed = true; stopPoll(); clearTimeout(noticeTimer) },
+      }
+    }
+
+    /* 苹果标志（Simple Icons 路径，CC0）：只用来标示来源，不做品牌延伸 */
+    function IconApple({ size = 16, className }) {
+      return h('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'currentColor', className, 'aria-hidden': 'true' },
+        h('path', { d: 'M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701' }))
+    }
+
+    /* Apple Music 行的展开体：方法切换（网页脚本 / Music.app / 导入文件）→ 分步 → 结果 → 歌单与管理按钮 */
+    function AppleProviderBody({ t, appleSync, useAppleSync, onViewLikes }) {
+      const s = (useAppleSync ? useAppleSync((st) => st) : (appleSync && appleSync.source ? appleSync.source.getSnapshot() : {})) || {}
+      const st = s.status || {}
+      const fav = st.favorites || {}
+      const pl = st.playlists || {}
+      const native = st.native || {}
+      const busy = !!st.busy || s.syncing || s.importing
+      const method = s.method || 'web'
+      const progress = s.session && s.session.progress ? s.session.progress : null
+      const favTot = (progress && progress.favorites && progress.favorites.total) || 0
+      const plTot = (progress && progress.playlists && progress.playlists.total) || 0
+      const loaded = ((progress && progress.favorites && progress.favorites.loaded) || 0) + ((progress && progress.playlists && progress.playlists.loaded) || 0)
+      const total = favTot + plTot
+      const lastSync = fav.lastSyncAt ? fmt(t('appleLastSync'), { time: formatSyncTime(fav.lastSyncAt) }) : null
+      const sourceLabel = fav.source ? t(fav.source === 'native' ? 'appleSourceNative' : fav.source === 'file' ? 'appleSourceFile' : 'appleSourceWeb') : null
+      const errLine = s.error
+        ? h('p', { className: 'dshm-errorline', role: 'alert' }, h(IconAlert, { size: 13 }),
+            fmt(t('appleError'), { msg: s.error === 'clipboard' ? t('appleCopyFailed') : s.error }))
+        : null
+      const chip = (label, onClick, opts) => h('button', {
+        type: 'button', title: opts && opts.title, disabled: !!(opts && opts.disabled),
+        className: cx('dshm-chipbtn', opts && opts.primary && 'dshm-chipbtn-primary', opts && opts.disabled && 'dshm-chipbtn-off'),
+        onClick,
+      }, opts && opts.icon, label)
+      let fileInput = null
+      const methods = h('div', { className: 'dshm-apple-methods', role: 'tablist' }, ['web', 'native', 'file'].map((m) => h('button', {
+        key: m, type: 'button', role: 'tab', 'aria-selected': method === m,
+        className: cx('dshm-apple-method', method === m && 'dshm-apple-method-on'),
+        onClick: () => appleSync.selectMethod(m),
+      }, t(m === 'web' ? 'appleMethodWeb' : m === 'native' ? 'appleMethodNative' : 'appleMethodFile'))))
+
+      /* ── 网页脚本 ── */
+      let webBody = null
+      if (method === 'web') {
+        const st1 = s.bookmark ? 'done' : 'active'
+        const receiving = !!s.session && (total > 0 || (s.session.batches || 0) > 0)
+        const st2 = receiving ? 'active' : fav.lastSyncAt ? 'done' : s.bookmark ? 'active' : 'todo'
+        const pct = total ? Math.min(100, Math.round((100 * loaded) / total)) : 0
+        const progLine = s.session
+          ? h('div', null,
+              h('div', { className: 'dshm-apple-progress', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': total || 100, 'aria-valuenow': loaded || 0 },
+                h('div', { className: 'dshm-apple-progress-bar' + (receiving ? '' : ' dshm-apple-progress-indet'), style: receiving ? { width: pct + '%' } : undefined })),
+              h('p', { className: 'dshm-imp-hint' }, receiving && total ? fmt(t('appleProgress'), { n: loaded, total }) : t('appleProgressIdle')))
+          : null
+        webBody = h(Steps, null,
+          h(Step, { n: 1, state: st1, title: fmt(t('appleWebStep1Title'), { label: t('appleWebBookmarkLabel') }) },
+            h('p', { className: 'dshm-imp-hint' }, t('appleWebStep1Hint')),
+            h('div', { className: 'dshm-imp-actions' },
+              s.bookmark ? h('a', {
+                className: 'dshm-chipbtn dshm-chipbtn-primary dshm-apple-bookmark', href: s.bookmark, draggable: 'true',
+                title: t('appleWebDragTitle'), onClick: (e) => e.preventDefault(),
+              }, h(IconApple, { size: 13 }), t('appleWebBookmarkLabel')) : null,
+              s.bookmark
+                ? chip(t('appleCopyScript'), () => appleSync.copyScript(), { icon: s.copied ? h(IconCheck, { size: 13 }) : undefined, disabled: s.copying })
+                : chip(t('appleGenScript'), () => appleSync.prepareWeb('all'), { primary: true, disabled: s.copying }))),
+          h(Step, { n: 2, state: st2, title: t('appleWebStep2Title') },
+            h('p', { className: 'dshm-imp-hint' }, t('appleWebStep2Hint')),
+            h('div', { className: 'dshm-imp-actions' }, chip(t('appleOpenSite'), () => appleSync.openSite(), { icon: h(IconExternal, { size: 12 }) })),
+            progLine))
+      }
+
+      /* ── Music.app（macOS）── */
+      let nativeBody = null
+      if (method === 'native') {
+        const supported = native.supported === true
+        nativeBody = supported
+          ? h('div', null,
+              h('p', { className: 'dshm-imp-hint' }, fmt(t('appleNativeHint'), { h: st.autoSyncHours || 0 })),
+              h('p', { className: 'dshm-imp-hint' },
+                fmt(t('appleNativeStatus'), { state: t(native.running ? 'appleNativeRunning' : 'appleNativeNotRunning') }),
+                native.automation === false ? ' · ' + t('appleNativeNoAutomation') : '',
+                sourceLabel && fav.source === 'native' ? ' · ' + sourceLabel : ''),
+              fav.lastSyncAt ? h('p', { className: 'dshm-imp-hint' }, lastSync) : null,
+              h('div', { className: 'dshm-imp-actions' },
+                chip(s.syncing ? t('appleStateBusy') : t('appleNativeSync'), () => appleSync.syncNative(), { primary: true, disabled: busy,
+                  icon: h(IconRefresh, { size: 13, className: s.syncing ? 'dshm-spin' : undefined }) })))
+          : h('p', { className: 'dshm-imp-hint' }, t('appleNativeUnsupported'))
+      }
+
+      /* ── 导入文件 ── */
+      let fileBody = null
+      if (method === 'file') {
+        fileBody = h('div', null,
+          h('p', { className: 'dshm-imp-hint' }, t('appleFileHint')),
+          h('input', {
+            type: 'file', multiple: true, accept: '.json,.csv,application/json,text/csv', className: 'dshm-apple-file', 'aria-hidden': 'true', tabIndex: -1,
+            ref: (el) => { fileInput = el },
+            onChange: (e) => {
+              const files = Array.from((e.target && e.target.files) || [])
+              if (e.target) e.target.value = ''
+              if (files.length) appleSync.importFiles(files)
+            },
+          }),
+          h('div', { className: 'dshm-imp-actions' },
+            chip(s.importing ? t('appleFileParsing') : t('appleFilePick'), () => { if (fileInput) fileInput.click() }, { primary: true, disabled: busy }),
+            fav.source === 'file' && lastSync ? h('span', { className: 'dshm-imp-time' }, lastSync) : null),
+          fav.lastSyncAt && fav.source !== 'file' ? h('p', { className: 'dshm-imp-hint' }, lastSync) : null)
+      }
+
+      const result = s.result || fav.lastResult || null
+      const open = !!s.playlistsOpen
+      const hasData = !!fav.lastSyncAt || (pl.count || 0) > 0
+      const pls = s.playlists && Array.isArray(s.playlists.playlists) ? s.playlists.playlists : []
+      return h('div', { className: 'dshm-apple' },
+        h('p', { className: 'dshm-imp-hint' }, t('appleIntro')),
+        methods,
+        method === 'web' ? webBody : method === 'native' ? nativeBody : fileBody,
+        method === 'web' && (lastSync || sourceLabel) ? h('p', { className: 'dshm-imp-hint' }, [sourceLabel, lastSync].filter(Boolean).join(' · ')) : null,
+        errLine,
+        result ? h(ImportResult, { t, result, onViewLikes }) : null,
+        h('div', { className: 'dshm-imp-actions' },
+          chip(t('applePlaylists') + (pl.count ? ' ' + pl.count : ''), () => appleSync.togglePlaylists(),
+            { icon: h(open ? IconChevronUp : IconChevronDown, { size: 12 }) }),
+          h('span', { className: 'dshm-apple-spacer' }),
+          chip(t('appleClearCache'), () => appleSync.clearCache(), { disabled: busy }),
+          chip(t('appleDisconnect'), () => appleSync.disconnect(), { disabled: busy || !hasData })),
+        open
+          ? (s.playlistsError
+            ? h('p', { className: 'dshm-imp-hint dshm-imp-hint-warn' }, s.playlistsError)
+            : pls.length
+              ? h('ul', { className: 'dshm-apple-pls' }, pls.map((p) => h('li', { key: p.id, className: 'dshm-apple-pl' },
+                  h('span', { className: 'dshm-apple-pl-name', title: p.name }, p.name),
+                  p.favorite ? h('span', { className: 'dshm-sync-chip dshm-sync-chip-ok' }, t('applePlaylistFavorite')) : null,
+                  p.complete === false ? h('span', { className: 'dshm-sync-chip dshm-sync-chip-warn' }, t('applePlaylistIncomplete')) : null,
+                  h('span', { className: 'dshm-apple-pl-count' }, fmt(t('applePlaylistTracks'), { n: p.count || 0 })))))
+              : h('p', { className: 'dshm-imp-hint' }, t('applePlaylistsEmpty')))
+          : null,
+        s.notice ? h('p', { className: 'dshm-imp-hint', role: 'status' }, t(s.notice === 'cleared' ? 'appleNoticeCleared' : 'appleNoticeDisconnected')) : null)
+    }
+
     function createLikedSyncService(api, onChange) {
       const store = createStore({
         open: false, tab: null, enabled: true, providers: {}, loaded: false, error: null, errorProvider: null,
@@ -4391,7 +4770,7 @@ window.__ModuleLoader__.load({
           : null);
     }
 
-    function SettingsView({ t, onboarding, useOnboarding, sync, useSync, likedSync, useLikedSync, section, onExit, onRoute, onViewLikes, useUi, onBg, useLikes, likes, library }) {
+    function SettingsView({ t, onboarding, useOnboarding, sync, useSync, likedSync, useLikedSync, appleSync, useAppleSync, section, onExit, onRoute, onViewLikes, useUi, onBg, useLikes, likes, library }) {
       const snap = useOnboarding((st) => st) || {};
       const firstRun = snap.completed !== true;
       /* 导入过的「我喜欢」里还没入库的数量：决定首启出口落到哪里（有 → 「我喜欢」列表，把「入库」摆到眼前；导入只标 ♥，新用户在这里最容易断线） */
@@ -4554,7 +4933,7 @@ window.__ModuleLoader__.load({
       const likedSection = h('section', { className: 'dshm-set-section', ref: likedRef, 'aria-label': t('setLikedTitle') },
         sectionHead('dshm-set-liked', t('setLikedTitle'), t('setLikedSub')),
         h('div', { className: 'dshm-set-body' }, h(LikedProviders, {
-          t, sync, useSync, likedSync, useLikedSync, firstRun, onViewLikes,
+          t, sync, useSync, likedSync, useLikedSync, appleSync, useAppleSync, firstRun, onViewLikes,
           /* 同步结果里「已取消喜欢未加回」→ 打开取消喜欢名单弹窗 */
           onViewRemoved: likes ? () => setListModal('removed') : null }),
           /* 名单入口：同步先过这份名单，用户得能看见里面有什么、能恢复 */
@@ -6635,7 +7014,7 @@ window.__ModuleLoader__.load({
         expanded ? h('div', { className: 'dshm-prv-body' }, children) : null);
     }
 
-    function LikedProviders({ t, sync, useSync, likedSync, useLikedSync, firstRun, onViewLikes, onViewRemoved }) {
+    function LikedProviders({ t, sync, useSync, likedSync, useLikedSync, appleSync, useAppleSync, firstRun, onViewLikes, onViewRemoved }) {
       /* useLikedSync 由宿主 hooks 注入；直接读取服务 store 作为兜底（独立渲染/测试场景） */
       const s = (useLikedSync ? useLikedSync((st) => st) : (likedSync && likedSync.source ? likedSync.source.getSnapshot() : {})) || {};
       const ss = sync ? (useSync ? useSync((st) => st) : sync.source.getSnapshot()) : { phase: 'idle' };
@@ -6833,6 +7212,16 @@ window.__ModuleLoader__.load({
       const neState = neOn ? nameOf(ne) : (neQrAlive ? t('importQrWaiting') : t('prvNeteaseHow'));
       const qqState = qqOn ? nameOf(qq) : (qqQrAlive ? t('importQrWaiting') : t(qqQr ? 'prvQqHow' : 'prvQqHowCookie'));
       const spState = spAvail === false ? t('spStateNoCli') : spAvail === true ? (spAuth === false ? t('spStateNoAuth') : t('spStateReady')) : t('spStateChecking');
+      /* Apple Music 行的状态文案：同步中 / 接收中 / 已同步 n 首 / 快照不完整 / 未同步 */
+      const ap = (useAppleSync ? useAppleSync((x) => x) : (appleSync && appleSync.source ? appleSync.source.getSnapshot() : {})) || {};
+      const apSt = ap.status || {};
+      const apFav = apSt.favorites || {};
+      const apProg = ap.session && ap.session.progress ? ap.session.progress : null;
+      const apLoaded = ((apProg && apProg.favorites && apProg.favorites.loaded) || 0) + ((apProg && apProg.playlists && apProg.playlists.loaded) || 0);
+      const apBusy = !!apSt.busy || ap.syncing || ap.importing || !!ap.session;
+      const apState = apBusy ? (ap.session && apLoaded ? fmt(t('appleProgress'), { n: apLoaded, total: ((apProg.favorites && apProg.favorites.total) || 0) + ((apProg.playlists && apProg.playlists.total) || 0) }) : t('appleStateBusy'))
+        : apFav.lastSyncAt ? (apFav.complete === false ? fmt(t('appleStatePartial'), { n: apFav.knownCount || 0 }) : fmt(t('appleStateReady'), { n: apFav.knownCount || 0 }))
+        : t('appleStateNever');
       return h('div', { className: 'dshm-prvs', role: 'list' },
         h(ProviderRow, {
           provider: 'netease', icon: IconDisc, title: t('importTabNetease'), stateText: neState,
@@ -6847,7 +7236,13 @@ window.__ModuleLoader__.load({
           provider: 'spotify', icon: IconSpotify, title: 'Spotify', stateText: spState,
           stateTone: spAvail === true && spAuth !== false ? 'ok' : spAvail === false ? 'off' : 'busy',
           expanded: tab === 'spotify', onToggle: () => toggle('spotify'),
-        }, spBody) : null);
+        }, spBody) : null,
+        /* 十九期：Apple Music（网页脚本 / Music.app / 文件导入三合一；主机 config.appleMusic=false 时不出现） */
+        appleSync ? h(ProviderRow, {
+          provider: 'apple', icon: IconApple, title: t('importTabApple'), stateText: apState,
+          stateTone: apBusy ? 'busy' : apFav.lastSyncAt ? 'ok' : 'off',
+          expanded: tab === 'apple', onToggle: () => toggle('apple'),
+        }, h(AppleProviderBody, { t, appleSync, useAppleSync, onViewLikes })) : null);
     }
 
     /* ================================================================
@@ -7220,7 +7615,7 @@ window.__ModuleLoader__.load({
     /* ================================================================
      * 12. Music panel (main slot): header + tabs + per-view body
      * ================================================================ */
-    function MusicPanel({ t, player, library, lyrics, reco, download, sync, history, likes, preview, warm, openView, openArtistPage, goBack, backLabel, setMiniHidden, ui, artistImages, artistPage, onboarding, likedSync, ingest, useUi, useLibrary, usePlayer, useLyrics, useReco, useDownload, useSync, useHistory, useLikes, usePreview, useWarm, useArtistImages, useArtistPage, useOnboarding, useLikedSync, useIngest }) {
+    function MusicPanel({ t, player, library, lyrics, reco, download, sync, history, likes, preview, warm, openView, openArtistPage, goBack, backLabel, setMiniHidden, ui, artistImages, artistPage, onboarding, likedSync, appleSync, ingest, useUi, useLibrary, usePlayer, useLyrics, useReco, useDownload, useSync, useHistory, useLikes, usePreview, useWarm, useArtistImages, useArtistPage, useOnboarding, useLikedSync, useAppleSync, useIngest }) {
       const view = useUi((s) => s.view);
       const settingsSection = useUi((s) => s.settingsSection);
       const libTabWish = useUi((s) => s.libTabWish);
@@ -7350,7 +7745,7 @@ window.__ModuleLoader__.load({
         return h('div', { className: 'dshm-panel', 'data-dshm-view': 'settings' },
           h(BgLayer, { bg, kind: 'panel' }),
           h(SettingsView, {
-            t, onboarding, useOnboarding, sync, useSync, likedSync, useLikedSync,
+            t, onboarding, useOnboarding, sync, useSync, likedSync, useLikedSync, appleSync, useAppleSync,
             useUi, useLikes, likes, library,
             onBg: (id) => { ui.set({ bg: id }); writePrefs({ bg: id }); },
             section: settingsSection,
@@ -8248,6 +8643,8 @@ const DRAG_THRESHOLD = 4;
       };
       /* 喜欢列表导入（网易云 / QQ 音乐）：导入完成后刷新 ♥ 列表 */
       const likedSyncService = createLikedSyncService(api, () => likesService.load());
+      /* 十九期：Apple Music 收藏 / 歌单同步——回传或同步完成后刷新 ♥ 列表 */
+      const appleSyncService = createAppleSyncService(api, () => likesService.load());
       /* 十八期：一键入库任务——每核实一首就刷新 ♥ 列表（找到的行亮起）与曲库（下好的能播）；面板重开时接上还在跑的任务 */
       /* 核实任务把歌交给下载管线时（downloadRunning），顺手让下载浮层接上队列——续跑 / 别处发起的批次也能看见 */
       const ingestService = createIngestService(api, (s) => { library.load(); likesService.load(); if (s && s.downloadRunning) downloadService.warm(); });
@@ -8256,10 +8653,12 @@ const DRAG_THRESHOLD = 4;
         syncService.dispose();
         previewService.dispose();
         likedSyncService.dispose();
+        appleSyncService.dispose();
         historyService.dispose();
         ingestService.dispose();
       }, 'dsh-music: s3 poll timers');
       likedSyncService.load();
+      appleSyncService.load();
       downloadService.warm();
       syncService.warm();
       /* First run: open the settings page only when the host explicitly says the
@@ -8441,7 +8840,7 @@ const DRAG_THRESHOLD = 4;
         inject: () => ({
           player, library, lyrics: lyricsService, artist: artistService, artistImages: artistImageService, onboarding: onboardingService,
           reco: recoService, download: downloadService, sync: syncService, history: historyService,
-          likes: likesService, preview: previewService, warm: warmService, likedSync: likedSyncService, ingest: ingestService,
+          likes: likesService, preview: previewService, warm: warmService, likedSync: likedSyncService, appleSync: appleSyncService, ingest: ingestService,
           openView, openArtistPage, goBack, backLabel, setMiniHidden, ui, artistPage: artistPageService,
           hooks: {
             player: player.source, library: library.source, ui,
@@ -8449,7 +8848,7 @@ const DRAG_THRESHOLD = 4;
             reco: recoService.source, download: downloadService.source,
             sync: syncService.source, history: historyService.source,
             likes: likesService.source, preview: previewService.source,
-            warm: warmService.source, likedSync: likedSyncService.source, ingest: ingestService.source,
+            warm: warmService.source, likedSync: likedSyncService.source, appleSync: appleSyncService.source, ingest: ingestService.source,
           },
         }),
       }, PanelRoot)), 'dsh-music: main panel');

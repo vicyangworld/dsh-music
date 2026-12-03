@@ -22,6 +22,7 @@ import { createStarter } from './starter.js'
 import { createOnboarding, registerOnboardingRoutes } from './onboarding.js'
 import { createAccounts } from './accounts.js'
 import { createLikedSync, registerLikedSyncRoutes } from './liked-sync.js'
+import { createAppleSync, registerAppleSyncRoutes } from './apple-sync.js'
 import { createNetease } from './providers/netease.js'
 import { createQQMusic } from './providers/qqmusic.js'
 import { createQQLogin } from './providers/qqlogin.js'
@@ -69,6 +70,13 @@ export function apply(ctx, config = {}) {
     // 导入完成后立刻把新 ♥ 排进后台扫描（found 的会跳过，只扫还没结果的）
     onImported: () => { sourceScan.scheduleMissing().catch((err) => logger.warn?.(`dsh-music: 音源扫描排队失败: ${err.message}`)) },
   })
+  // 十九期：Apple Music 收藏 / 歌单同步（macOS Music.app 原生 + 网页书签脚本 + 文件导入三条路径汇到同一快照）；
+  // 同样默认开启但完全被动：不连接、不触发就不发任何请求；config.appleMusic=false 关闭，config.appleAutoSyncHours=0 关掉自动同步。
+  const appleSync = config.appleMusic === false ? null : createAppleSync({
+    likes, storage, logger,
+    autoSyncHours: config.appleAutoSyncHours,
+    onImported: () => { sourceScan.scheduleMissing().catch((err) => logger.warn?.(`dsh-music: 音源扫描排队失败: ${err.message}`)) },
+  })
 
   ctx.effect(() => {
     const disposers = [
@@ -86,10 +94,12 @@ export function apply(ctx, config = {}) {
       ...registerRecoRoutes(ctx.webServer, { reco, logger }),
       ...registerOnboardingRoutes(ctx.webServer, { onboarding, logger }),
       ...registerLikedSyncRoutes(ctx.webServer, { likedSync, logger }),
+      ...(appleSync ? registerAppleSyncRoutes(ctx.webServer, { appleSync, logger }) : []),
     ]
     return () => {
       for (const dispose of disposers) dispose()
       if (likedSync) likedSync.dispose()
+      if (appleSync) appleSync.dispose()
       sourceScan.dispose()
       ingest.dispose()
       reco.dispose()

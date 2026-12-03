@@ -122,6 +122,7 @@ let pickerDefault = null; /* 十七期 test hook：渲染时注入的候选弹�
 let listModalPlan = []; /* 九期 test hook：依次替换 useState(null) 的初始值（'removed' | 'dislikes' | 行数组） */
 let listModalSkip = 0;
 let dislikeMockCleared = false; /* 二十五期 test hook：/library/dislike mock 是否回报 clearedLike（👎 掉一首已 ♥ 的歌） */
+let applePlaylistsMock = { syncedAt: 1, playlists: [] }; /* 0.9.0 test hook：/apple-music/playlists 回包 */
 let previewMock = null; /* 二十七期 test hook：/library/preview 回包覆盖（{status:409,error} 模拟管线锁被占 → 试听失败行） */
 const setCalls = []; /* 十七期 test hook：记录每次 setState 的目标值（noop setter 本身不改状态） */
 function recordSet(next) { setCalls.push(typeof next === 'function' ? next : next); }
@@ -136,7 +137,17 @@ const fetchMock = async (url, init) => {
     ? { available: true, hint: null, authorized: url.includes('refresh=1') }
     : url.includes('/sync/status')
       ? { running: false, result: null, error: null }
-      : url.includes('/liked-sync/status')
+      : url.includes('/apple-music/status')
+        /* 0.9.0：Apple Music 行的宿主状态 mock（macOS、Music 在跑、从未同步） */
+        ? { enabled: true, provider: 'apple', platform: 'darwin', busy: false, autoSyncHours: 6, native: { supported: true, platform: 'darwin', running: true, automation: true }, session: null,
+          favorites: { knownCount: 0, lastSyncAt: null, lastResult: null, lastError: null, source: null, complete: false }, playlists: { count: 0, trackCount: 0, lastSyncAt: null, lastResult: null, syncedAt: null } }
+        : url.includes('/apple-music/session')
+          ? (init && init.body && JSON.parse(String(init.body)).bookmarkOnly
+            ? { session: null, kind: 'all', origin: 'http://127.0.0.1', expiresAt: null, bookmark: 'javascript:(function(){})()', source: null }
+            : { session: 'as1', kind: 'all', origin: 'http://127.0.0.1', expiresAt: Date.now() + 1800000, script: 'javascript:(function(){})()', copy: 'javascript:(function(){})()', bookmark: 'javascript:(function(){})()', source: 'x' })
+          : url.includes('/apple-music/playlists')
+            ? applePlaylistsMock
+            : url.includes('/liked-sync/status')
         ? { enabled: true, providers: {
           netease: { label: '网易云音乐', connected: false, account: null, busy: false, lastSyncAt: null, lastResult: null, knownCount: 0 },
           qq: { label: 'QQ 音乐', connected: qqConnected, account: qqConnected ? { uid: '1001', nickname: '小Q', loginAt: 1 } : null, busy: false, lastSyncAt: 0, lastResult: null, knownCount: qqConnected ? 5 : 0 },
@@ -551,7 +562,7 @@ check('first-run foot: skip + finish', has(firstTree, (n) => cls(n) === 'dshm-wb
 const sectionIds = walk(firstTree).filter((n) => cls(n) === 'dshm-set-section').map((n) => (n.props || {})['aria-label']);
 check('three sections in order: liked / taste / library', JSON.stringify(sectionIds) === JSON.stringify(['setLikedTitle', 'setTasteTitle', 'setLibTitle']),
   JSON.stringify(sectionIds));
-check('liked section = three provider rows: 网易云 / QQ 音乐 / Spotify', walk(firstTree).filter(isCard).map((n) => n.props['data-provider']).join(',') === 'netease,qq,spotify',
+check('liked section = four provider rows: 网易云 / QQ 音乐 / Spotify / Apple Music', walk(firstTree).filter(isCard).map((n) => n.props['data-provider']).join(',') === 'netease,qq,spotify,apple',
   walk(firstTree).filter(isCard).map((n) => n.props['data-provider']).join(','));
 svc.likedSync.selectTab('spotify');
 const spotBtn = walk(expand(music({ ...baseProps, useOnboarding: (sel) => sel(firstRunSnap) }))).find((n) => cls(n) === 'dshm-chipbtn dshm-chipbtn-primary' && (n.children || []).includes('syncBtn'));
@@ -1275,7 +1286,7 @@ check('artist page back label names the page you came from', (() => {
 const realSettingsTree = expand(music(realProps));
 check('returning settings view renders a compact title row (back arrow + title; no first-run hero, no gear/hint)', has(realSettingsTree, (n) => cls(n) === 'dshm-set-top'
     && has(n, (x) => cls(x) === 'dshm-set-title' && (x.children || []).includes('settingsTitle')))
-  && !has(realSettingsTree, (n) => cls(n) === 'dshm-logo') && walk(realSettingsTree).filter(isCard).length === 3
+  && !has(realSettingsTree, (n) => cls(n) === 'dshm-logo') && walk(realSettingsTree).filter(isCard).length === 4
   && !has(realSettingsTree, (n) => /dshm-count|dshm-set-head-icon/.test(cls(n))));
 const retLabels = walk(realSettingsTree).filter((n) => cls(n) === 'dshm-set-label').map((n) => (n.children || []).join(','));
 const retSections = walk(realSettingsTree).filter((n) => cls(n) === 'dshm-set-section');
@@ -1449,8 +1460,91 @@ const isOpen = (row) => !!row && cls(row).includes('dshm-prv-open');
 const headOf = (tree, id) => { const r = rowOf(tree, id); return r ? (r.children || []).find((c) => cls(c) === 'dshm-prv-head') || null : null; };
 const says = (node, text) => !!node && has(node, (x) => (x.children || []).includes(text));
 const stepsOf = (tree, id) => { const r = rowOf(tree, id); return r ? walk(r).filter((n) => /^dshm-step /.test(cls(n))).map(cls) : []; };
-check('settings lists three provider rows (netease / qq / spotify)', rowsOf(setTree).map((n) => n.props['data-provider']).join(',') === 'netease,qq,spotify',
+check('settings lists four provider rows (netease / qq / spotify / apple)', rowsOf(setTree).map((n) => n.props['data-provider']).join(',') === 'netease,qq,spotify,apple',
   rowsOf(setTree).map((n) => n.props['data-provider']).join(','));
+/* 0.9.0 Apple Music 行（第四行）：图标 / 从未同步状态 / 展开后默认「网页」方法（拖书签 + 打开站点 + 进度条）、
+ *     方法 tab 切换（macOS 显示 Music.app 自动同步、含每 N 小时文案；文件 = 隐藏 input[type=file]）、管理按钮、CSS 只用主题 token */
+{
+  const svcApple = svc.appleSync;
+  check('apple-sync service is injected into the panel (hooks.appleSync + appleSync)', !!svcApple && !!svcApple.source && typeof svcApple.prepareWeb === 'function'
+    && !!comps && typeof comps.music === 'function');
+  uiStore.set({ view: 'settings', settingsSection: 'liked' });
+  const appleProps = { ...realProps, useLikedSync: useLikedSyncReal, useAppleSync: (sel) => sel(svcApple.source.getSnapshot()), useSync: (sel) => sel(svcSync.source.getSnapshot()) };
+  svcLiked.selectTab(null);
+  await tick();
+  let aTree = expand(music(appleProps));
+  const aRow = rowOf(aTree, 'apple');
+  check('apple row (collapsed): brand icon + title + "appleStateNever" state text, not open', !!aRow && !isOpen(aRow)
+    && has(aRow, (n) => cls(n) === 'dshm-prv-icon') && has(aRow, (n) => (n.children || []).includes('importTabApple'))
+    && says(headOf(aTree, 'apple'), 'appleStateNever'), aRow ? walk(aRow).map((n) => (n.children || []).filter((c) => typeof c === 'string').join('|')).filter(Boolean).join(' / ') : 'no apple row');
+  headOf(aTree, 'apple').props.onClick();
+  await tick();
+  await tick();
+  check('apple web step 1 is prepared on first open: load() warmed the long-lived bookmark (javascript:), no session created, no "generate" button', typeof svcApple.source.getSnapshot().bookmark === 'string'
+    && svcApple.source.getSnapshot().bookmark.startsWith('javascript:') && svcApple.source.getSnapshot().session === null && svcApple.source.getSnapshot().copying === false
+    && /appleSession\('all', \{ bookmarkOnly: true \}\)/.test(src), 'bookmark=' + String(svcApple.source.getSnapshot().bookmark).slice(0, 40));
+  aTree = expand(music(appleProps));
+  check('apple row expands (and only it is open): intro + two steps (bookmark ready → ① done, ② active) + drag-bookmark link (javascript:, draggable) + copy + open-site; no "generate", no progress bar while idle', isOpen(rowOf(aTree, 'apple')) && !isOpen(rowOf(aTree, 'netease'))
+    && stepsOf(aTree, 'apple').join('|') === 'dshm-step dshm-step-done|dshm-step dshm-step-active'
+    && has(rowOf(aTree, 'apple'), (n) => (n.children || []).includes('appleIntro'))
+    && has(rowOf(aTree, 'apple'), (n) => (n.children || []).includes('appleWebStep1Title')) && has(rowOf(aTree, 'apple'), (n) => (n.children || []).includes('appleWebStep2Title'))
+    && !!walk(rowOf(aTree, 'apple')).find((n) => /\bdshm-apple-bookmark\b/.test(cls(n)) && String((n.props || {}).href || '').startsWith('javascript:') && String((n.props || {}).draggable) === 'true')
+    && has(rowOf(aTree, 'apple'), (n) => (n.children || []).includes('appleCopyScript')) && has(rowOf(aTree, 'apple'), (n) => (n.children || []).includes('appleOpenSite'))
+    && !has(rowOf(aTree, 'apple'), (n) => (n.children || []).includes('appleGenScript'))
+    && !has(rowOf(aTree, 'apple'), (n) => /\bdshm-apple-progress\b/.test(cls(n))),
+    'steps=' + stepsOf(aTree, 'apple').join('|') + ' tab=' + svcLiked.source.getSnapshot().tab);
+  /* 空闲时没有进度条；页面脚本申请新会话后（下一次轮询带回 session）出现进度条 + "已接收 n / total" 文案 + 不定态条 */
+  svcApple.source.set({ session: { code: 'page-s1', createdAt: Date.now(), done: false, batches: 1, progress: { favorites: { loaded: 40, total: 120 }, playlists: { loaded: 0, total: 0 } } } });
+  aTree = expand(music(appleProps));
+  const progNode = walk(rowOf(aTree, 'apple')).find((n) => /\bdshm-apple-progress\b/.test(cls(n)));
+  const progBar = progNode ? walk(progNode).find((n) => /\bdshm-apple-progress-bar\b/.test(cls(n))) : null;
+  check('apple progress bar appears once a page session is active: role=progressbar, 40/120 ≈ 33% width, "receiving" hint, no indeterminate class', !!progNode
+    && (progNode.props || {})['aria-valuenow'] === 40 && (progNode.props || {})['aria-valuemax'] === 120 && !!progBar && !/indet/.test(cls(progBar)) && /33%/.test(String((progBar.props || {}).style && progBar.props.style.width))
+    && has(rowOf(aTree, 'apple'), (n) => cls(n) === 'dshm-imp-hint' && (n.children || []).includes('appleProgress')) && !has(rowOf(aTree, 'apple'), (n) => (n.children || []).includes('appleProgressIdle')),
+    'node=' + !!progNode + ' now=' + (progNode && progNode.props['aria-valuenow']) + ' max=' + (progNode && progNode.props['aria-valuemax']) + ' bar=' + cls(progBar || {}) + ' width=' + (progBar && JSON.stringify(progBar.props.style)));
+  const methodBtn = (tree, key) => walk(rowOf(tree, 'apple')).find((n) => /\bdshm-apple-method(-on)?\b/.test(cls(n)) && (n.children || []).includes(key));
+  check('apple method tabs: web (active) / native / file', !!methodBtn(aTree, 'appleMethodWeb') && !!methodBtn(aTree, 'appleMethodNative') && !!methodBtn(aTree, 'appleMethodFile')
+    && cls(methodBtn(aTree, 'appleMethodWeb')).includes('dshm-apple-method-on') && !cls(methodBtn(aTree, 'appleMethodNative')).includes('dshm-apple-method-on'));
+  check('apple management actions present: playlists / clear cache / disconnect (never-connected wording)', has(rowOf(aTree, 'apple'), (n) => (n.children || []).includes('appleDisconnect'))
+    && has(rowOf(aTree, 'apple'), (n) => (n.children || []).includes('appleClearCache')) && has(rowOf(aTree, 'apple'), (n) => (n.children || []).includes('applePlaylists')));
+  methodBtn(aTree, 'appleMethodNative').props.onClick();
+  await tick();
+  aTree = expand(music(appleProps));
+  check('apple native tab (macOS): hint (auto every N hours via fmt) + status line (running) + sync-now button, no "unsupported"', has(rowOf(aTree, 'apple'), (n) => (n.children || []).includes('appleNativeHint'))
+    && has(rowOf(aTree, 'apple'), (n) => (n.children || []).includes('appleNativeStatus')) && has(rowOf(aTree, 'apple'), (n) => (n.children || []).includes('appleNativeSync'))
+    && /fmt\(t\('appleNativeHint'\), \{ h: st\.autoSyncHours \|\| 0 \}\)/.test(src) && /t\(native\.running \? 'appleNativeRunning' : 'appleNativeNotRunning'\)/.test(src)
+    && !has(rowOf(aTree, 'apple'), (n) => (n.children || []).includes('appleNativeUnsupported')));
+  methodBtn(aTree, 'appleMethodFile').props.onClick();
+  await tick();
+  aTree = expand(music(appleProps));
+  const fileInput = walk(rowOf(aTree, 'apple')).find((n) => (n.props || {}).type === 'file');
+  check('apple file tab: hidden <input type=file multiple accept=json/csv> + pick button + privacy.apple.com hint', !!fileInput && (fileInput.props || {}).multiple === true
+    && /json/.test((fileInput.props || {}).accept || '') && /csv/.test((fileInput.props || {}).accept || '')
+    && has(rowOf(aTree, 'apple'), (n) => (n.children || []).includes('appleFilePick')) && has(rowOf(aTree, 'apple'), (n) => (n.children || []).includes('appleFileHint')));
+  /* 状态文案：已同步 → 行头 "appleStateReady"，来源 / 上次同步 / 歌单计数（先把上面的活动会话清掉，行头才回到状态文案） */
+  svcApple.source.set({ session: null });
+  applePlaylistsMock = { syncedAt: 1, playlists: [{ id: 'p.a', name: '夜跑', favorite: false, complete: true, count: 2 }, { id: 'p.fav', name: '喜爱的歌曲', favorite: true, complete: false, count: 0 }] };
+  svcApple.source.set({ status: { ...svcApple.source.getSnapshot().status, favorites: { knownCount: 12, lastSyncAt: 1796000000000, lastResult: null, lastError: null, source: 'web', complete: true }, playlists: { count: 2, trackCount: 2, lastSyncAt: null, lastResult: null, syncedAt: 1 } }, method: 'web' });
+  await svcApple.togglePlaylists();
+  await tick();
+  aTree = expand(music(appleProps));
+  check('apple playlists toggle fetches /apple-music/playlists once and opens the list', fetchCalls.filter((u) => u.includes('/apple-music/playlists')).length >= 1 && svcApple.source.getSnapshot().playlistsOpen === true
+    && svcApple.source.getSnapshot().playlists.playlists.length === 2);
+  const strChildren = (node) => walk(node).flatMap((n) => (n.children || []).filter((c) => typeof c === 'string'));
+  const syncedText = strChildren(rowOf(aTree, 'apple')).join(' / ');
+  check('apple synced state: header "appleStateReady" + "source web · last sync" line + playlist rows (favorite chip / incomplete chip / n tracks)', says(headOf(aTree, 'apple'), 'appleStateReady')
+    && /appleSourceWeb · appleLastSync/.test(syncedText) && /applePlaylistFavorite/.test(syncedText) && /applePlaylistIncomplete/.test(syncedText) && /applePlaylistTracks/.test(syncedText)
+    && /夜跑/.test(syncedText) && /喜爱的歌曲/.test(syncedText)
+    && has(rowOf(aTree, 'apple'), (n) => /\bdshm-apple-pl\b/.test(cls(n))), syncedText);
+  svcApple.source.set({ error: 'Apple Music 未登录或登录已过期：请先在页面上登录后重试' });
+  await tick();
+  aTree = expand(music(appleProps));
+  check('apple error shows in its own row as role=alert (errorline) and nothing elsewhere', has(rowOf(aTree, 'apple'), (n) => cls(n) === 'dshm-errorline' && (n.props || {}).role === 'alert')
+    && !has(rowOf(aTree, 'netease'), (n) => cls(n) === 'dshm-errorline'));
+  svcApple.source.set({ error: null, session: null, playlistsOpen: false, playlists: null, status: { ...svcApple.source.getSnapshot().status, favorites: { knownCount: 0, lastSyncAt: null, lastResult: null, lastError: null, source: null, complete: false }, playlists: { count: 0, trackCount: 0, lastSyncAt: null, lastResult: null, syncedAt: null } } });
+  svcLiked.selectTab(null);
+  await tick();
+}
 check('netease row is expanded first (new-user path); the others are collapsed', isOpen(rowOf(setTree, 'netease')) && !isOpen(rowOf(setTree, 'qq')) && !isOpen(rowOf(setTree, 'spotify')));
 check('netease shows a 2-step guide: scan (active) → auto import (todo)', stepsOf(setTree, 'netease').join('|') === 'dshm-step dshm-step-active|dshm-step dshm-step-todo',
   stepsOf(setTree, 'netease').join('|'));

@@ -308,13 +308,46 @@ export function createLikes({ storage, library, download, logger, history }) {
       } else {
         const entry = data.items[itemKey]
         entry.sources = { ...(entry.sources || {}), [source]: src }
-        /* 已在喜欢表却还挂在名单里（手动改过文件）→ 以喜欢表为准 */
+        /* 已在喜欢表却还挂着名单里（手动改过文件）→ 以喜欢表为准 */
         if (data.removed[itemKey]) { delete data.removed[itemKey]; looseRemoved.delete(lk) }
+        /* 十九期：条目还没有 ISRC 而这次导入带来了（Apple Music 目录 / Spotify）→ 回填，供音源匹配用 */
+        if (!entry.isrc && normalizeIsrc(tr.isrc)) entry.isrc = normalizeIsrc(tr.isrc)
         existed++
       }
     }
     await persist()
     return { source, added, existed, skippedDisliked, skippedRemoved }
+  }
+
+  /**
+   * 十九期：撤销某平台的收藏关系（Apple Music 取消喜欢 / 断开连接）。只动 entry.sources[source]，
+   * 其他平台的来源与本地 ♥ 一律保留；条目没有任何来源且是外部导入创建的（keys 在 createdKeys 里）才整条删除，
+   * 且不进「取消喜欢名单」（那是用户在本地的显式决定，不该被远端状态写入）。
+   * 返回 { source, unlinked, deleted, kept }。
+   */
+  async function removeSource(source, keys = [], createdKeys = []) {
+    if (!source) return { source, unlinked: 0, deleted: 0, kept: 0 }
+    const created = new Set(Array.isArray(createdKeys) ? createdKeys : [])
+    const data = await load()
+    let unlinked = 0
+    let deleted = 0
+    let kept = 0
+    for (const raw of Array.isArray(keys) ? keys : []) {
+      const key = String(raw || '')
+      const entry = data.items[key]
+      if (!entry || !entry.sources || !entry.sources[source]) continue
+      delete entry.sources[source]
+      unlinked++
+      const others = Object.keys(entry.sources)
+      if (others.length === 0 && !entry.source && created.has(key)) {
+        delete data.items[key]
+        deleted++
+      } else {
+        kept++
+      }
+    }
+    if (unlinked) await persist()
+    return { source, unlinked, deleted, kept }
   }
 
   function findForEntry(entry) {
@@ -454,7 +487,7 @@ export function createLikes({ storage, library, download, logger, history }) {
     }
   }
 
-  return { set, setDislike, importItems, list, listDislikes, listRemoved, forgetRemoved, summary, statusOf, tasteOf, file, get, setSource, missingKeys, inLibrary }
+  return { set, setDislike, importItems, removeSource, list, listDislikes, listRemoved, forgetRemoved, summary, statusOf, tasteOf, file, get, setSource, missingKeys, inLibrary }
 }
 
 export function registerLikesRoutes(webServer, { likes, logger, scan }) {
