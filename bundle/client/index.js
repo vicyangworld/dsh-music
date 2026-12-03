@@ -297,6 +297,11 @@ window.__ModuleLoader__.load({
       previewFail: '试听失败',
       previewNoVerify: '该曲目缺少核实记录，暂无法试听',
       previewLabel: '试听（不入库）',
+      /* 二十七期：右下角浮层里的「试听缓存」块（点歌 → 缓存中 → 就绪可点播 / 失败原因） */
+      previewFloatTitle: '试听缓存',
+      previewFloatReady: '已就绪',
+      previewQueued: '排队中',
+      previewFloatHint: '试听缓存不入库，点 ♥ 才会下载',
       modeHintOne: '单曲循环：反复播放当前这首',
       modeHintOrder: '顺序播放：按队列依次播放',
       modeCycleHint: '点击切换播放模式',
@@ -801,6 +806,10 @@ window.__ModuleLoader__.load({
       previewFail: 'Preview failed',
       previewNoVerify: 'This track has no verification record yet — preview unavailable.',
       previewLabel: 'Preview (not added to library)',
+      previewFloatTitle: 'Preview cache',
+      previewFloatReady: 'Ready',
+      previewQueued: 'Queued',
+      previewFloatHint: 'Preview cache never enters your library; tap ♥ to download',
       modeHintOne: 'Repeat one: loop the current song',
       modeHintOrder: 'Play in order through the queue',
       modeCycleHint: 'Click to switch play mode',
@@ -3656,9 +3665,40 @@ window.__ModuleLoader__.load({
      * 转圈期间再点任何一首都被忽略，避免连点重复下载。
      * ================================================================ */
     function createWarmService(preview, player) {
-      const store = createStore({ pending: {}, running: false });
+      const store = createStore({ pending: {}, running: false, rows: [] });
       function isPending(item) {
         return !!store.getSnapshot().pending[likeKey(item)];
+      }
+      /* 二十七期：浮层里的试听行（与下载的 matching 行同形）：loading / queued → ready / error；
+       * 就绪 / 失败的行留 12s 让人看见结果再收走；同一首在留档期内再点 → 原行翻回 loading（旧计时器作废） */
+      let rowSeq = 0;
+      const rowTimers = new Map();
+      function rowStatus(item, status, extra) {
+        const key = likeKey(item);
+        const cur = store.getSnapshot().rows || [];
+        const idx = cur.findIndex((r) => r.key === key);
+        const base = idx >= 0 ? cur[idx] : {
+          id: 'p' + (++rowSeq), key, artist: item.artist || '', title: item.title || '',
+          album: item.album || '', coverUrl: item.coverUrl || null, durationMs: item.durationMs || null,
+        };
+        const row = Object.assign({}, base, extra || {}, { status });
+        const rows = idx >= 0 ? cur.map((r, i) => (i === idx ? row : r)) : cur.concat([row]);
+        if (status === 'loading' || status === 'queued') {
+          const oldT = rowTimers.get(row.id);
+          if (oldT) { clearTimeout(oldT); rowTimers.delete(row.id); }
+        }
+        store.set({ rows });
+        return row.id;
+      }
+      function rowDone(item, status, extra) {
+        const id = rowStatus(item, status, extra);
+        const oldT = rowTimers.get(id);
+        if (oldT) clearTimeout(oldT);
+        rowTimers.set(id, setTimeout(() => {
+          rowTimers.delete(id);
+          const rows = (store.getSnapshot().rows || []).filter((r) => r.id !== id);
+          store.set({ rows });
+        }, 12000));
       }
       function mark(items, on) {
         const next = Object.assign({}, store.getSnapshot().pending);
@@ -3708,14 +3748,19 @@ window.__ModuleLoader__.load({
         }
         if (!remote.length) return;
         mark(remote, true);
+        /* 二十七期：整栏预热 → 浮层里每首一行：先全部「排队中」，轮到的翻成「缓存中」，就绪即翻绿 */
+        for (const it of remote) rowStatus(it, 'queued');
         store.set({ running: true });
         let firstError = null;
         try {
           for (const it of remote) {
+            rowStatus(it, 'loading');
             const res = await warmOne(it);
             mark([it], false);
             if (!res.audioUrl && res.error && !firstError) firstError = res.error;
-            if (handle(it, res, !started)) started = true;
+            const ok = handle(it, res, !started);
+            rowDone(it, ok ? 'ready' : 'error', ok ? { audioUrl: res.audioUrl } : { note: (res && res.error) || '试听失败' });
+            if (ok) started = true;
           }
         } finally {
           mark(remote, false);
@@ -3729,12 +3774,14 @@ window.__ModuleLoader__.load({
           return isPending(item) ? null : { busy: true };
         }
         mark([item], true);
+        rowStatus(item, 'loading');
         store.set({ running: true });
         let err = null;
         try {
           const res = await warmOne(item);
           if (res && res.error) err = res.error;
-          handle(item, res, true);
+          const ok = handle(item, res, true);
+          rowDone(item, ok ? 'ready' : 'error', ok ? { audioUrl: res.audioUrl } : { note: err || '试听失败' });
         } finally {
           mark([item], false);
           store.set({ running: false });
@@ -5075,7 +5122,7 @@ window.__ModuleLoader__.load({
           : null);
     }
     /* 9b. LibraryView：曲库（含首页「我喜欢」卡片架 + 工具栏 + 列表）与「我喜欢」子页（页头 + 列表） */
-    function LibraryView({ t, player, library, sync, download, preview, likes, openArtistPage, artistImages, likedSync, openSettings, ingest, useSync, useDownload, useLibrary, usePlayer, useLikes, useArtistImages, useIngest, tabWish, onTabWishDone }) {
+    function LibraryView({ t, player, library, sync, download, preview, likes, openArtistPage, artistImages, likedSync, openSettings, ingest, warm, useSync, useDownload, useLibrary, usePlayer, useLikes, useArtistImages, useIngest, tabWish, onTabWishDone }) {
       const status = useLibrary((s) => s.status);
       const tracks = useLibrary((s) => s.tracks);
       const error = useLibrary((s) => s.error);
@@ -5191,7 +5238,8 @@ window.__ModuleLoader__.load({
        * only ♥ puts a song into the library. Same flow as recommendations. */
       function playRemote(item) {
         setPlayNotice('');
-        playSong(item, player, tracks, preview, setPlayNotice, t);
+        /* 二十七期：走 warm → 右下角浮层里有「试听缓存」行（与推荐页同一套反馈） */
+        playSong(item, player, tracks, preview, setPlayNotice, t, warm);
       }
 
       const filtered = useMemo(() => {
@@ -6308,7 +6356,7 @@ window.__ModuleLoader__.load({
     /* ================================================================
      * 11a2. Artist page (V3): profile + songs, play/preview + like
      * ================================================================ */
-    function ArtistPageView({ t, reco, player, likes, preview, library, openView, openArtistPage, goBack, backLabel, artistImages, artistPage, useUi, useLikes, useLibrary, usePlayer, useArtistImages, useArtistPage }) {
+    function ArtistPageView({ t, reco, player, likes, preview, library, openView, openArtistPage, goBack, backLabel, artistImages, artistPage, warm, useUi, useLikes, useLibrary, usePlayer, useWarm, useArtistImages, useArtistPage }) {
       const name = useUi((s) => s.artistName);
       const tracks = useLibrary((st) => st.tracks);
       const currentId = usePlayer((st) => (st.track ? st.track.id : null));
@@ -6330,7 +6378,8 @@ window.__ModuleLoader__.load({
       }, [name, cachedPage]);
       const st = { status: cachedPage ? 'ready' : (pageError ? 'error' : 'loading'), data: cachedPage, error: pageError };
       function onPlaySong(item) {
-        playSong(item, player, tracks, preview, setNotice, t);
+        /* 二十七期：走 warm → 右下角浮层里有「试听缓存」行（与推荐页同一套反馈） */
+        playSong(item, player, tracks, preview, setNotice, t, warm);
       }
       function isCur(item) {
         const lc = (item.trackId && tracks.find((tr) => tr.id === item.trackId))
@@ -6411,7 +6460,7 @@ window.__ModuleLoader__.load({
                           onPlay: (it) => playListFrom(songs, it),
                           onToggle: () => player.toggle(),
                           onOpenArtist: openArtistPage, showReason: false,
-                          isCurrent: isCur(item), playing,
+                          isCurrent: isCur(item), playing, warm, useWarm,
                         }))))));
     }
 
@@ -7330,11 +7379,11 @@ window.__ModuleLoader__.load({
       ];
 
       const body = view === 'library'
-        ? h(LibraryView, { t, player, library, sync, download, preview, likes, openArtistPage, artistImages, likedSync, openSettings, ingest, useLikes, useSync, useDownload, useLibrary, usePlayer, useArtistImages, useLikedSync, useIngest, tabWish: libTabWish, onTabWishDone: () => ui.set({ libTabWish: null }) })
+        ? h(LibraryView, { t, player, library, sync, download, preview, likes, openArtistPage, artistImages, likedSync, openSettings, ingest, warm, useLikes, useSync, useDownload, useLibrary, usePlayer, useArtistImages, useLikedSync, useIngest, tabWish: libTabWish, onTabWishDone: () => ui.set({ libTabWish: null }) })
         : view === 'reco'
           ? h(RecoView, { t, reco, download, player, library, likes, preview, history, openArtistPage, warm, useReco, useDownload, useLibrary, useLikes, usePlayer, useHistory, useWarm })
           : view === 'artist'
-            ? h(ArtistPageView, { t, reco, player, likes, preview, library, openView, openArtistPage, goBack, backLabel, artistImages, artistPage, useUi, useLikes, useLibrary, usePlayer, useArtistImages, useArtistPage })
+            ? h(ArtistPageView, { t, reco, player, likes, preview, library, openView, openArtistPage, goBack, backLabel, artistImages, artistPage, warm, useUi, useLikes, useLibrary, usePlayer, useWarm, useArtistImages, useArtistPage })
             : view === 'history'
               ? h(HistoryView, { t, history, player, openArtistPage, artistImages, likes, useHistory, useLibrary, useArtistImages, useLikes })
               : h(NowPlayingView, { t, player, lyrics, usePlayer, useLyrics, openView, openArtistPage, artistImages, useArtistImages, likes, useLikes });
@@ -7885,10 +7934,15 @@ const DRAG_THRESHOLD = 4;
      * 14b. Download status float (shell.overlay — persistent, bottom-left)
      *     入库/下载进度悬浮面板：运行中自动弹出；结束后可收成胶囊或关闭；
      *     每行可播放已入库曲目；「打开曲库」跳回曲库。
+     *     二十七期：也是「现在正在发生什么」的唯一一块地方——推荐页 / 歌手页点歌触发的
+     *     试听缓存（warm service，不入库）同样在这里占一行：缓存中… → 已就绪（可点播）/ 失败原因；
+     *     只有试听行时标题改成「试听缓存」，不冒充「入库队列」。
      * ================================================================ */
-    function DownloadFloat({ t, download, library, player, ui, useUi, useDownload, useLibrary, openLibrary, ingest, useIngest }) {
+    function DownloadFloat({ t, download, library, player, ui, useUi, useDownload, useLibrary, openLibrary, ingest, useIngest, useWarm }) {
       const s = useDownload((st) => st) || {};
       const panel = useUi((st) => st.downloadFloat);
+      /* 二十七期：试听缓存行（warm store 的 rows），形态与下面的 matching 行一致 */
+      const warmRows = useWarm ? (useWarm((st) => st.rows) || []) : [];
       /* 十八期：浮层同时呈现三个阶段——① 单首当场核实（客户端 matching 行）② 一键入库任务（主机 ingest：逐首核实 → 成批交给下载）
        * ③ 下载队列（原有逐首状态）。任何一开始就自动弹出，让"点了之后正在发生什么"立刻可见。 */
       const matching = Array.isArray(s.matching) ? s.matching : [];
@@ -7914,14 +7968,19 @@ const DRAG_THRESHOLD = 4;
       })();
       const running = !!s.running;
       const checking = matching.some((r) => r.status === 'checking');
-      const busy = running || checking || ingestRunning;
+      const warmLoading = warmRows.some((r) => r.status === 'loading' || r.status === 'queued');
+      const warmReadyN = warmRows.filter((r) => r.status === 'ready').length;
+      const warmFailN = warmRows.filter((r) => r.status === 'error').length;
+      const busy = running || checking || ingestRunning || warmLoading;
       useEffect(() => {
         if (busy && !panel) ui.set({ downloadFloat: 'open' });
         return undefined;
       }, [busy, panel]);
       if (!panel) return null;
-      if (!running && s.items.length === 0 && !s.error && !showIngest && matching.length === 0) return null;
+      if (!running && s.items.length === 0 && !s.error && !showIngest && matching.length === 0 && warmRows.length === 0) return null;
       const items = s.items || [];
+      /* 二十七期：浮层里只有试听行 → 标题 / 计数 / 进度条 / 底注都按试听说话（它不是入库） */
+      const onlyPreview = warmRows.length > 0 && !running && items.length === 0 && !s.error && !showIngest && matching.length === 0;
       const total = s.total || items.length;
       const done = s.done || items.filter((it) => it.status !== 'pending' && it.status !== 'downloading').length;
       const okN = items.filter((it) => it.status === 'ok' || it.status === 'skip').length;
@@ -7933,8 +7992,18 @@ const DRAG_THRESHOLD = 4;
       const pct = total ? Math.min(100, Math.round((done / total) * 100)) : 0;
       const ingDone = ing.done || 0, ingTotal = ing.total || 0, ingFound = ing.found || 0, ingNone = ing.none || 0, ingFailed = ing.failed || 0;
       const ingPct = ingTotal ? Math.min(100, Math.round((ingDone / ingTotal) * 100)) : 0;
-      /* 进度条：任务核实中显示核实进度（下载行各自有状态），否则显示下载进度 */
-      const barPct = ingestRunning ? ingPct : pct;
+      /* 进度条：任务核实中显示核实进度（下载行各自有状态），否则显示下载进度；只有试听时显示试听就绪比例 */
+      const barPct = onlyPreview ? (warmRows.length ? Math.min(100, Math.round((warmReadyN / warmRows.length) * 100)) : 0)
+        : ingestRunning ? ingPct : pct;
+      const warmChip = warmLoading ? (warmRows.length > 1 ? warmReadyN + ' / ' + warmRows.length : t('previewLoading')) : (warmFailN ? t('previewFail') : t('previewFloatReady'));
+      /* 就绪的试听行可点播：与 warm service 的 trackOf 同一 id（preview:<key>），播放器里认作同一条 */
+      const playPreview = (r) => {
+        if (!r || !r.audioUrl || !player) return;
+        player.playTracks([{
+          id: 'preview:' + r.key, title: r.title || '', artist: r.artist || '', album: r.album || '',
+          coverUrl: r.coverUrl || null, audioUrl: r.audioUrl, duration: null,
+        }], 0);
+      };
       const ingStatusText = (st, it) => (st === 'checking' ? t('ingestChecking')
         : st === 'cancelled' ? t('ingestStopped')
         : st === 'error' ? t('ingestError')
@@ -7994,11 +8063,15 @@ const DRAG_THRESHOLD = 4;
               : st === 'downloading' ? rowProgressText(it || {}) : rowQueueText(it || {}));
       if (panel === 'collapsed') {
         return portalToBody(h('button', {
-          type: 'button', className: 'dshm-dl-pill', style: floatStyle, title: t('downloadExpand'), 'aria-label': t('downloadTitle'),
+          type: 'button', className: 'dshm-dl-pill', style: floatStyle, title: t('downloadExpand'), 'aria-label': onlyPreview ? t('previewFloatTitle') : t('downloadTitle'),
           onClick: () => ui.set({ downloadFloat: 'open' }),
         },
-          running || ingestRunning ? h(IconRefresh, { size: 13, className: 'dshm-spin' }) : h(IconDownload, { size: 13 }),
-          h('span', { className: 'dshm-ellipsis' }, running
+          onlyPreview
+            ? h(IconNote, { size: 13, className: warmLoading ? 'dshm-spin' : undefined, style: { color: 'var(--dsw-alias-brand-primary)' } })
+            : running || ingestRunning ? h(IconRefresh, { size: 13, className: 'dshm-spin' }) : h(IconDownload, { size: 13 }),
+          h('span', { className: 'dshm-ellipsis' }, onlyPreview
+            ? (warmLoading ? t('previewLoading') : warmChip)
+            : running
             ? fmt(t('downloadPillRunning'), { done, total })
             : ingestRunning
               ? fmt(t('ingestPill'), { done: ingDone, total: ingTotal })
@@ -8007,11 +8080,13 @@ const DRAG_THRESHOLD = 4;
                   : (ingNone ? fmt(t('ingestPillNone'), { none: ingNone }) : fmt(t('downloadPillDone'), { ok: okN })))),
           h('span', { className: 'dshm-dl-pill-bar', 'aria-hidden': true }, h('span', { style: { width: barPct + '%' } }))));
       }
-      return portalToBody(h('div', { className: 'dshm-dl-float', style: floatStyle, role: 'region', 'aria-label': t('downloadTitle') },
+      return portalToBody(h('div', { className: 'dshm-dl-float', style: floatStyle, role: 'region', 'aria-label': onlyPreview ? t('previewFloatTitle') : t('downloadTitle') },
         h('div', { className: 'dshm-dl-head' },
-          h(IconDownload, { size: 14 }),
-          h('span', { className: 'dshm-dl-title' }, t('downloadTitle')),
-          h('span', { className: 'dshm-count' }, running ? done + ' / ' + total : ingestRunning ? fmt(t('ingestPill'), { done: ingDone, total: ingTotal }) : t('downloadFinished')),
+          onlyPreview
+            ? h(IconNote, { size: 14, className: warmLoading ? 'dshm-spin' : undefined, style: { color: 'var(--dsw-alias-brand-primary)' } })
+            : h(IconDownload, { size: 14 }),
+          h('span', { className: 'dshm-dl-title' }, onlyPreview ? t('previewFloatTitle') : t('downloadTitle')),
+          h('span', { className: 'dshm-count' }, onlyPreview ? warmChip : running ? done + ' / ' + total : ingestRunning ? fmt(t('ingestPill'), { done: ingDone, total: ingTotal }) : t('downloadFinished')),
           h('span', { style: { marginLeft: 'auto' } }),
           /* 十九期·停止：下载队列还有没下完的就能停——取消全部待下载、中断正在下载的那首；已下载的保留 */
           running && items.some((it) => it && (it.status === 'pending' || it.status === 'downloading')) && download && typeof download.cancel === 'function'
@@ -8031,6 +8106,46 @@ const DRAG_THRESHOLD = 4;
               ingest && typeof ingest.start === 'function'
                 ? h('button', { type: 'button', className: 'dshm-chipbtn', style: { flex: 'none', marginLeft: 'auto' }, onClick: () => ingest.start({ keys: stuckKeys }) }, t('downloadRetry'))
                 : null)
+          : null,
+        /* ⓿ 试听缓存（二十七期）：点歌 → 先缓存再播（不入库）。缓存中转圈；就绪行可点着重播；失败行带原因（tooltip 全文）。
+         * 与入库同时出现时带一个小节头说明「不入库，点 ♥ 才会下载」；只有试听时标题已经是「试听缓存」，省掉节头 */
+        warmRows.length
+          ? h('div', { className: 'dshm-dl-ingest', role: 'status', 'aria-label': t('previewFloatTitle') },
+              !onlyPreview
+                ? h('div', { className: 'dshm-dl-ingest-head' },
+                    h(IconNote, { size: 12, className: warmLoading ? 'dshm-spin' : undefined, style: { color: 'var(--dsw-alias-brand-primary)' } }),
+                    h('span', { className: 'dshm-dl-ingest-title' }, t('previewFloatTitle')),
+                    h('span', { className: 'dshm-dl-ingest-sum dshm-ellipsis' }, t('previewFloatHint')))
+                : null,
+              warmRows.map((r, i) => {
+                const active = r.status === 'loading' || r.status === 'queued';
+                const playable = r.status === 'ready' && !!r.audioUrl;
+                const stText = r.status === 'loading' ? t('previewLoading')
+                  : r.status === 'queued' ? t('previewQueued')
+                    : r.status === 'error' ? t('previewFail') : t('previewFloatReady');
+                const rowInner = [
+                  h('span', { key: 'dot', className: cx('dshm-dl-dot', r.status === 'ready' && 'dshm-dl-ok', r.status === 'error' && 'dshm-dl-fail', active && 'dshm-dl-wait') }),
+                  h('span', { key: 'name', className: 'dshm-ellipsis', style: { flex: 1 } }, nameOf(r)),
+                  r.status === 'error' && r.note
+                    ? h('span', { key: 'note', className: 'dshm-dl-note dshm-ellipsis', title: r.note }, r.note)
+                    : null,
+                  r.status === 'loading' ? h('span', { key: 'spin', className: 'dshm-spin', style: { flex: 'none' } }) : null,
+                  h('span', { key: 'st', className: 'dshm-dl-status', style: active ? { color: 'var(--dsw-alias-brand-primary)' } : undefined }, stText),
+                  playable
+                    ? h('span', { key: 'play', className: 'dshm-dl-playico', 'aria-hidden': true }, h(IconPlay, { size: 12 }))
+                    : null,
+                ];
+                return playable
+                  ? h('button', {
+                      type: 'button',
+                      className: 'dshm-dl-row dshm-dl-row-play',
+                      key: r.id || ('p' + i),
+                      title: t('downloadPlayOne'),
+                      'aria-label': t('downloadPlayOne'),
+                      onClick: () => playPreview(r),
+                    }, rowInner)
+                  : h('div', { className: 'dshm-dl-row', key: r.id || ('p' + i), title: r.status === 'error' ? (r.note || '') : '' }, rowInner);
+              }))
           : null,
         /* ② 一键入库任务：标题 + 一行进度（核实 done/total · 找到 · 未找到）+ 停止；下面只列"核实中 / 没找到 / 出错"的（已交给下载的在下载列表里） */
         showIngest
@@ -8087,7 +8202,10 @@ const DRAG_THRESHOLD = 4;
                 }, rowInner)
               : h('div', { className: 'dshm-dl-row', key: i, title: it.note || '' }, rowInner);
           })),
-        !running
+        /* 只有试听行：底注换成一句「不入库」说明（不显示入库汇总，也没有「打开曲库」） */
+        onlyPreview
+          ? h('div', { className: 'dshm-dl-foot' }, h('span', { className: 'dshm-dl-sum' }, t('previewFloatHint')))
+          : !running
           ? h('div', { className: 'dshm-dl-foot' },
             h('span', { className: cx('dshm-dl-sum', failN ? 'dshm-dl-sum-warn' : 'dshm-dl-sum-ok') },
               (failN ? fmt(t('downloadSummary'), { ok: okN, fail: failN }) : fmt(t('downloadSummaryAll'), { ok: okN })) + (cancelN ? ' · ' + fmt(t('downloadCancelledCount'), { n: cancelN }) : '')),
@@ -8356,9 +8474,9 @@ const DRAG_THRESHOLD = 4;
         id: 'dsh-music.download-float',
         locale: NS,
         inject: () => ({
-          download: downloadService, library, player, ui, ingest: ingestService,
+          download: downloadService, library, player, ui, ingest: ingestService, warm: warmService,
           openLibrary: () => openView('library'),
-          hooks: { download: downloadService.source, library: library.source, ui, ingest: ingestService.source },
+          hooks: { download: downloadService.source, library: library.source, ui, ingest: ingestService.source, warm: warmService.source },
         }),
       }, DownloadFloat)), 'dsh-music: download float');
 

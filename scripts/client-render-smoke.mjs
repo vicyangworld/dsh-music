@@ -122,6 +122,7 @@ let pickerDefault = null; /* 十七期 test hook：渲染时注入的候选弹�
 let listModalPlan = []; /* 九期 test hook：依次替换 useState(null) 的初始值（'removed' | 'dislikes' | 行数组） */
 let listModalSkip = 0;
 let dislikeMockCleared = false; /* 二十五期 test hook：/library/dislike mock 是否回报 clearedLike（👎 掉一首已 ♥ 的歌） */
+let previewMock = null; /* 二十七期 test hook：/library/preview 回包覆盖（{status:409,error} 模拟管线锁被占 → 试听失败行） */
 const setCalls = []; /* 十七期 test hook：记录每次 setState 的目标值（noop setter 本身不改状态） */
 function recordSet(next) { setCalls.push(typeof next === 'function' ? next : next); }
 const fetchMock = async (url, init) => {
@@ -204,6 +205,7 @@ const fetchMock = async (url, init) => {
                       ? histAppendMock(JSON.parse(String(init.body)))
                       : { events: histEventsMock, total: histEventsMock.length })
                     : { imageUrl: 'http://img/orig.jpg', thumbnailUrl: 'http://img/thumb.jpg' };
+  if (previewMock && url.includes('/library/preview')) return { ok: false, status: previewMock.status || 409, json: async () => ({ error: previewMock.error }) };
   return { ok: true, json: async () => body };
 };
 /* ---- minimal HTMLAudioElement mock: lets the real player engine load/seek ----
@@ -2126,6 +2128,105 @@ uiStore.set({ view: 'library', settingsSection: null });
   uiStore.set({ downloadFloat: null, view: 'library' });
 }
 function saysRow(node, text) { return !!node && has(node, (x) => (x.children || []).includes(text)); }
+
+/* 5w2) 二十七期「试听缓存」进度行（复用右下角入库提示浮层）：推荐 / 歌手页 / 搜索点一首不在本地的歌 →
+ *    浮层自动弹出；只有试听时标题改「试听缓存」、底部说明「不入库」；行：试听加载中（转圈）→ 已就绪（可点播缓存流）/ 试听失败（带原因）；
+ *    与下载队列同屏时保留「入库队列」标题、试听块自带小标题；全程不触发任何入库 / 下载请求；就绪 / 失败行 12s 后自动收走 */
+{
+  const floatComp = comps['dsh-music.download-float'];
+  const floatSvc = services['dsh-music.download-float'];
+  const warmSvc = (services['music'] || {}).warm;
+  const played = [];
+  const idle = { running: false, total: 0, done: 0, items: [], error: null, matching: [] };
+  const snap = () => warmSvc.source.getSnapshot();
+  const fp = (dlState) => ({ t: (k) => k, ...floatSvc, ingest: { cancel: async () => true }, useIngest: (sel) => sel({}), useWarm: (sel) => sel(snap()), useUi: (sel) => sel(uiStore.getSnapshot()), useDownload: (sel) => sel(dlState || idle), player: { playTracks: (...a) => played.push(a) } });
+  const previewRegion = (tree) => walk(tree).find((n) => cls(n) === 'dshm-dl-ingest' && (n.props || {})['aria-label'] === 'previewFloatTitle');
+  const rowsOf = (tree) => { const rg = previewRegion(tree); return rg ? walk(rg).filter((n) => cls(n).split(' ').includes('dshm-dl-row')) : []; };
+  const chipOf = (tree) => { const c = walk(tree).find((n) => cls(n) === 'dshm-count'); return c ? (c.children || []).join('|') : null; };
+  check('download float receives the warm store (hooks.warm) so 试听 rows can render', !!floatSvc && !!floatSvc.hooks && !!warmSvc && floatSvc.hooks.warm === warmSvc.source);
+  warmSvc.source.set({ rows: [], pending: {}, running: false }); /* 4x 列播放留下的两行就绪行（12s 计时器在 harness 里不会到期）先清掉 */
+  uiStore.set({ downloadFloat: null, view: 'reco' });
+  const item = { title: '试听曲X', artist: '试听歌手', album: '专辑X', coverUrl: null, durationMs: 200000, verification: { ok: true } };
+  const calls0 = fetchCalls.length;
+  const run = warmSvc.playOne(item);
+  const snapLoading = snap();
+  check('playOne publishes a loading row for the clicked song while its preview cache is being fetched',
+    snapLoading.running === true && (snapLoading.rows || []).length === 1 && snapLoading.rows[0].status === 'loading' && snapLoading.rows[0].artist === '试听歌手' && snapLoading.rows[0].title === '试听曲X',
+    JSON.stringify(snapLoading.rows));
+  const firstPass = expand(floatComp(fp()));
+  const opened = uiStore.getSnapshot().downloadFloat;
+  const loadTree = expand(floatComp(fp()));
+  const loadRows = rowsOf(loadTree);
+  const isBtn = (n, text) => n && n.type === 'button' && (n.children || []).includes(text);
+  check('a 试听 click opens the float by itself with the 「试听缓存」 title + 不入库 hint, and no 停止 / 打开曲库 button (nothing is being ingested)',
+    (!firstPass || firstPass.length === 0) && opened === 'open'
+    && has(loadTree, (n) => cls(n) === 'dshm-dl-title' && (n.children || []).includes('previewFloatTitle'))
+    && !has(loadTree, (n) => cls(n) === 'dshm-dl-title' && (n.children || []).includes('downloadTitle'))
+    && has(loadTree, (n) => cls(n).split(' ').includes('dshm-dl-sum') && (n.children || []).includes('previewFloatHint'))
+    && !walk(loadTree).some((n) => isBtn(n, 'downloadStop') || isBtn(n, 'downloadOpenLibrary') || isBtn(n, 'ingestStopAll')),
+    JSON.stringify({ opened, title: chipOf(loadTree) }));
+  const region = previewRegion(loadTree);
+  check('the 试听 block is a live status (role=status); the loading row is a plain row with a spinner and 「试听加载中」',
+    !!region && region.props.role === 'status' && loadRows.length === 1 && loadRows[0].type === 'div' && has(loadRows[0], (n) => cls(n) === 'dshm-spin')
+    && saysRow(loadRows[0], 'previewLoading') && saysRow(loadRows[0], '试听歌手 - 试听曲X'),
+    JSON.stringify(loadRows.map((r) => [r.type, r.children])));
+  check('header count chip reads 试听加载中 while a single preview is loading', chipOf(loadTree) === 'previewLoading', JSON.stringify(chipOf(loadTree)));
+  uiStore.set({ downloadFloat: 'collapsed' });
+  const pillL = walk(expand(floatComp(fp()))).find((n) => cls(n) === 'dshm-dl-pill');
+  check('collapsed pill during a preview shows the loading text (not the download title)', !!pillL && has(pillL, (x) => (x.children || []).includes('previewLoading')) && (pillL.props || {})['aria-label'] === 'previewFloatTitle');
+  uiStore.set({ downloadFloat: 'open' });
+  await run; await tick();
+  const snapReady = snap();
+  const readyTree = expand(floatComp(fp()));
+  const readyRows = rowsOf(readyTree);
+  check('once cached the row turns 已就绪 and becomes a play button for the preview stream; no download / likes / ingest request was made',
+    snapReady.running === false && (snapReady.rows || []).length === 1 && snapReady.rows[0].status === 'ready' && snapReady.rows[0].audioUrl === '/dsh-music/preview/abc.m4a'
+    && readyRows.length === 1 && readyRows[0].type === 'button' && readyRows[0].props['aria-label'] === 'downloadPlayOne' && cls(readyRows[0]).includes('dshm-dl-row-play')
+    && saysRow(readyRows[0], 'previewFloatReady') && !has(readyRows[0], (n) => cls(n) === 'dshm-spin')
+    && chipOf(readyTree) === 'previewFloatReady' && has(readyRows[0], (n) => cls(n).split(' ').includes('dshm-dl-ok'))
+    && !fetchCalls.slice(calls0).some((u) => /\/api\/(download|ingest|library\/likes)/.test(String(u))),
+    JSON.stringify({ rows: snapReady.rows, calls: fetchCalls.slice(calls0).map(String) }));
+  if (readyRows[0]) readyRows[0].props.onClick();
+  check('clicking the 已就绪 row plays the cached preview stream (id preview:<key>, index 0 — never a library track)',
+    played.length === 1 && played[0][0].length === 1 && String(played[0][0][0].id).startsWith('preview:') && played[0][0][0].title === '试听曲X' && played[0][0][0].audioUrl === '/dsh-music/preview/abc.m4a' && played[0][1] === 0,
+    JSON.stringify(played.map((a) => [a[0].map((x) => x && x.id), a[1]])));
+  previewMock = { status: 409, error: '下载管线正在运行' };
+  await warmSvc.playOne({ title: '试听曲Y', artist: '试听歌手', verification: { ok: true } });
+  await tick();
+  previewMock = null;
+  const snapErr = snap();
+  const errTree = expand(floatComp(fp()));
+  const errRows = rowsOf(errTree);
+  const errRow = errRows.find((r) => has(r, (x) => (x.children || []).includes('试听歌手 - 试听曲Y')));
+  check('a failed preview shows 试听失败 + the host reason (409 pipeline lock) as a non-clickable row; the chip switches to 试听失败',
+    snapErr.rows.length === 2 && snapErr.rows.some((r) => r.status === 'error' && r.note === '下载管线正在运行')
+    && !!errRow && errRow.type === 'div' && saysRow(errRow, 'previewFail') && has(errRow, (x) => (x.children || []).includes('下载管线正在运行')) && has(errRow, (x) => cls(x).split(' ').includes('dshm-dl-fail'))
+    && chipOf(errTree) === 'previewFail',
+    JSON.stringify(snapErr.rows));
+  warmSvc.source.set({ running: true });
+  const busyRes = await warmSvc.playOne({ title: '试听曲Z', artist: '试听歌手', verification: { ok: true } });
+  check('while another preview is running a new click is refused as busy and adds no row', !!busyRes && busyRes.busy === true && snap().rows.length === 2, JSON.stringify(busyRes));
+  warmSvc.source.set({ running: false });
+  const mix = expand(floatComp(fp({ running: true, total: 1, done: 0, error: null, items: [{ artist: '甲', title: '乙', status: 'downloading', note: null, progress: 10, stage: 'downloading' }] })));
+  check('alongside a running download the float keeps its 「入库队列」 title + 停止下载, and the 试听 block gets its own 「试听缓存」 sub-head',
+    has(mix, (n) => cls(n) === 'dshm-dl-title' && (n.children || []).includes('downloadTitle'))
+    && has(mix, (n) => cls(n).split(' ').includes('dshm-dl-ingest-title') && (n.children || []).includes('previewFloatTitle'))
+    && has(mix, (n) => cls(n).split(' ').includes('dshm-dl-ingest-title') && (n.children || []).includes('ingestTitle')) === false
+    && !!walk(mix).find((n) => isBtn(n, 'downloadStop')),
+    JSON.stringify({ chip: chipOf(mix) }));
+  check('done rows are removed by their own 12s timer inside the warm service (not by the download queue)', /rowTimers\.set\(id, setTimeout\(\(\) => \{\s*rowTimers\.delete\(id\);[\s\S]{0,200}?\}, 12000\)\);/.test(src));
+  warmSvc.source.set({ rows: [] });
+  const gone = expand(floatComp(fp()));
+  check('…empty warm rows + idle download → the float renders nothing even while the panel is open', !gone || gone.length === 0);
+  uiStore.set({ downloadFloat: null, view: 'library' });
+  const keyCount = (name) => (src.match(new RegExp('\\b' + name + ':', 'g')) || []).length;
+  const k27 = ['previewFloatTitle', 'previewFloatReady', 'previewQueued', 'previewFloatHint'];
+  check('locale: all 二十七期 keys exist in both zh and en', k27.every((k) => keyCount(k) === 2), JSON.stringify(k27.filter((k) => keyCount(k) !== 2)));
+  check('the hint says the preview cache never enters the library (zh/en); search + artist page clicks go through the same warm path',
+    /previewFloatHint: '[^']*不入库/.test(src) && /previewFloatHint: '[^']*never enters your library/.test(src)
+    && /function playRemote\(item\) \{[\s\S]{0,260}?playSong\(item, player, tracks, preview, setPlayNotice, t, warm\)/.test(src)
+    && /function onPlaySong\(item\) \{[\s\S]{0,260}?playSong\(item, player, tracks, preview, setNotice, t, warm\)/.test(src));
+}
 
 /* 5z) 歌词点击跳转回归：真实 player 引擎 + Audio mock。
  * 点正在播放页任意一句 → audio.currentTime 与 position 都必须落到那句的时间；
