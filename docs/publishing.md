@@ -431,3 +431,17 @@ Release 说明至少写：七期变更（悬浮标/应用内顶层与跨应用�
 | 本机 profile | ✅ | 仍为 `link:` 安装，发版不影响；本次改了 host 模块（apple-sync / storage / main / 新监视器），**需重启 DSH** 才生效 |
 
 - 本次经验：① `npm publish dist/xxx.tgz`（相对路径不带 `./`）会被 npm 当成 GitHub 简写 `dist/xxx` 去 `git ls-remote`，报「Connection closed by … port 22」——发布 tarball 文件要写 `./dist/…` 或绝对路径；② 直接发布 `npm pack` 产出的 tgz，再把它挂到 Release，可保证 npm 包与 Release 资产字节一致（sha256 相同）；③ `check-submission.mjs` 只看已提交的差异，未 `git commit` 前会报「no entry files added or changed」。④ npm 新版本的元数据先可见、tarball 后可见（本轮相差约 4 分钟）：验证发布要以 `curl -sIL <dist.tarball>` 返回 200 且校验和一致为准，别只看 `npm view version`；期间 `plugin_manager install_bundle target=@…@x.y.z` 会因 404 失败，等一等再装。
+
+## 28. v0.8.17 实际发布记录（2026-12-04）
+
+| 步骤 | 结果 | 记录 |
+|---|---|---|
+| 版本决定 | ✅ | **0.8.17**（补丁号）：三次会话需求同包发布——① 全面测试 ♥ / 👎 逻辑并修复暴露的边界；② 推荐列表点歌加行内动效；③ 迷你条开关看得见状态；另按用户要求把「界面主题」分节暂不开放（`THEME_SETTINGS_OPEN = false`，唱片舞台代码保留在开关后，故不升次版本号） |
+| main 提交 | ✅ | `5453352` `feat(0.8.17)`：9 文件——`bundle/host/likes.js`（unlike 如实回报 `disliked`；👍 只在首次标记时记口味事件）、`bundle/client/index.js`（`likeKey` 裁剪空格、`loadSeq` 丢弃过期响应、`flashRow` + `.dshm-srow-flash`、`MiniToggle` / `IconMiniOff` / 迷你条 toast、`THEME_SETTINGS_OPEN`）、`scripts/like-dislike-matrix-test.mjs`（新，136 项）、`scripts/client-render-smoke.mjs`（453 → 519）、`bundle/package.json`、README、bundle README、`bundle/docs/DETAIL.md`、本文。未提交：`.playground-*/`、`docs/Playground_*`、`scripts/companion/`、`src/`、`stage-ui/` |
+| 发布前门禁 | ✅ | `client-render-smoke` 519/519、`like-dislike-matrix-test` 136/136、`packaging-check` 16/16、`import-smoke` 39、`cold-install-smoke` 20/20（真实 tgz）、`reco-test` 222/222、`liked-sync` 31/31、`liked-sync-client` 21/21、`apple-sync-test` 50/50、`apple-sync-realfs-test` 59/59、`download-queue` / `download-service-client` / `icon-route` / `ingest` / `match` / `source-scan` / `verify-rank` / `v8-taste` / `v3b1` / `v5b1` / `v6b4` / `v7b2` / `s3` 全过；`v2b3-test` 仍 1 项失败「大小写不敏感匹配 Beyond」= 既知数据漂移（§24），`scan-test` 未跑（§21）。变异复核：撤掉任一修复，对应用例必挂。`npm pack ./bundle` → 77 文件、697259 B、解包 1.6 MB，sha256 `259b51adbf80fb4624c94e11792862fcbf2a6079357ac8e32d2cefaed1a4d045`（`dist/` 与 Release 资产同一份） |
+| GitHub tag / Release | ✅ | `v0.8.17` → `5453352`；Release https://github.com/vicyangworld/dsh-music/releases/tag/v0.8.17 ，资产 `vicyangorg-dsh-music-0.8.17.tgz` 697259 B（`curl -sIL` 200，sha256 一致），说明含新增 / 修复表 / 验证 / 安装 / 数据位置 / 已知限制 |
+| npm | ✅ | `npm publish ./dist/vicyangorg-dsh-music-0.8.17.tgz --access public` → 「being processed」→ `+ @vicyangorg/dsh-music@0.8.17`；元数据约 105 s 后 `version=0.8.17`、`dist-tags.latest=0.8.17`；**tarball 再晚约 60 s**（404 → 200 共约 165 s），下载 sha256 `259b51ad…` 与本地完全一致 |
+| 目录 PR | ✅ | 新 PR https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/21053 （#20816 已合并，从 upstream/main `c7dc134ba` 新开分支 `bump-dsh-music-0.8.17`），单 commit `d89033df0`「Update dsh-music to 0.8.17」只改 `data/plugins/vicyangworld__dsh-music--bundle.yml`（tarball → `v0.8.17`，中英描述各补 0.8.17 一段，英文无 `'`）；`check-submission.mjs --base upstream/main` → 1 entry all pass |
+| 本机 profile | ✅ | 仍为 `link:` 安装；本次改了 `host/likes.js`，**需重启 DSH**（或禁用再启用插件）才生效；客户端改动刷新页面即生效 |
+
+- 本次经验：① 目录仓库里用 `git -c user.email="$(… | sed 's/.*//')` 这类拼出来的作者邮箱会提交出空邮箱（`vicyangworld <>`），要 `git commit --amend --reset-author` 回到仓库 `user.name/user.email` 配置；② npm 202 之后元数据先于 tarball 可见（本轮 105 s / 165 s，比上轮快），验证仍以 `curl` tarball 200 + sha256 为准；③ 发版前用 `git diff -U0 | grep` 扫一遍 `/Users/`、本机路径、`refresh_token`，确认没把本机信息带进公开 diff；④ 发布号未指定时：新功能在开关后不开放 → 补丁号，开关翻开的那一版再升次版本号。
