@@ -45,6 +45,18 @@ window.__ModuleLoader__.load({
      * 1. Locale dictionaries (zh primary, en fallback)
      * ================================================================ */
     const zh = {
+      themeTitle: '界面主题',
+      themeClassic: '默认',
+      themeRecord: '晨雾唱片',
+      playgroundComing: '即将开发',
+      playgroundLab: '音乐实验室',
+      playgroundPlaylist: 'AI 歌单',
+      playgroundBox: '音乐盲盒',
+      playgroundStory: '共创故事',
+      recordLocal: '本地曲库',
+      recordLibraryDetails: '完整曲库',
+      recordRecoDetails: '全部推荐',
+      recordClose: '关闭',
       panel: '音乐',
       welcomeTitle: '欢迎使用 dsh-music',
       welcomeSub: '本地优先的音乐库与推荐。花一分钟告诉我你想听什么，我把界面调到合你口味。',
@@ -535,7 +547,13 @@ window.__ModuleLoader__.load({
       miniFabPaused: '已暂停：{title} — {artist}（点击展开）',
       /* 二十六期：面板底部播放栏 + 迷你条开关的新语义（面板内由播放栏控制，悬浮条只在离开面板后出现） */
       barLabel: '播放栏',
-      miniToggleHint: '悬浮迷你条：离开音乐面板后显示；面板内由底部播放栏控制',
+      miniToggleHint: '悬浮迷你条已开启：离开音乐面板后显示；面板内由底部播放栏控制。点击关闭',
+      /* 二十九期：开关要让人看懂——图标分「开 / 关」两枚，标签 / 提示 / 轻提示都把状态说出口 */
+      miniToggleOn: '迷你条：已开启',
+      miniToggleOff: '迷你条：已关闭',
+      miniToggleHintOff: '悬浮迷你条已关闭：离开音乐面板后不再悬浮。点击开启',
+      miniShownToast: '悬浮迷你条已开启 · 离开音乐面板后显示',
+      miniHiddenToast: '悬浮迷你条已关闭 · 离开音乐面板后不再显示',
       backTo: '返回{target}',
       artistPageTitle: '歌手',
       confirmDeleteTitle: '删除本地音频',
@@ -605,6 +623,18 @@ window.__ModuleLoader__.load({
       appleError: '操作失败：{msg}',
     };
     const en = {
+      themeTitle: 'Theme',
+      themeClassic: 'Default',
+      themeRecord: 'Misty Vinyl',
+      playgroundComing: 'Coming soon',
+      playgroundLab: 'Music Lab',
+      playgroundPlaylist: 'AI Playlists',
+      playgroundBox: 'Music Blind Box',
+      playgroundStory: 'Collaborative Stories',
+      recordLocal: 'Local library',
+      recordLibraryDetails: 'Full library',
+      recordRecoDetails: 'All recommendations',
+      recordClose: 'Close',
       panel: 'Music',
       welcomeTitle: 'Welcome to dsh-music',
       welcomeSub: 'A local-first music library and recommender. Tell me what you like and I will tune the panel to you.',
@@ -1086,7 +1116,12 @@ window.__ModuleLoader__.load({
       miniFabPlaying: 'Playing: {title} — {artist} (click to expand)',
       miniFabPaused: 'Paused: {title} — {artist} (click to expand)',
       barLabel: 'Play bar',
-      miniToggleHint: 'Floating mini bar: shown once you leave the music panel; inside, the bottom play bar has the controls',
+      miniToggleHint: 'Floating mini bar is on: it appears once you leave the music panel; inside, the bottom play bar has the controls. Click to turn off',
+      miniToggleOn: 'Mini bar: on',
+      miniToggleOff: 'Mini bar: off',
+      miniToggleHintOff: 'Floating mini bar is off: nothing floats once you leave the music panel. Click to turn on',
+      miniShownToast: 'Floating mini bar on · it appears once you leave the music panel',
+      miniHiddenToast: 'Floating mini bar off · it no longer appears outside the music panel',
       backTo: 'Back to {target}',
       artistPageTitle: 'Artist',
       confirmDeleteTitle: 'Delete local file',
@@ -1183,6 +1218,28 @@ window.__ModuleLoader__.load({
     const reducedMotion = () => {
       try { return !!(typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
       catch (_) { return false; }
+    };
+    /* 点歌反馈（二十八期）：被点的那一行闪一下——品牌色底 + 轻微按压回弹，动画结束即摘掉类名。
+     * 同一行连点要先摘再加并强制回流，否则同名动画不会重播；animationend 只认行自己的（子元素的转圈 / 其它动画会冒泡上来）；
+     * 兜底定时器保证高亮不会留在行上；系统「减少动态效果」时不闪。返回是否闪了。 */
+    const flashRow = (e, className = 'dshm-srow-flash') => {
+      let el = null;
+      try { el = e && e.currentTarget && typeof e.currentTarget.closest === 'function' ? e.currentTarget.closest('.dshm-srow, .dshm-row') : null; } catch { el = null; }
+      if (!el || !el.classList || reducedMotion()) return false;
+      el.classList.remove(className);
+      void el.offsetWidth;
+      el.classList.add(className);
+      let done = false;
+      const onEnd = (ev) => { if (!ev || ev.target === el || ev.target == null) finish(); };
+      const finish = () => {
+        if (done) return;
+        done = true;
+        el.classList.remove(className);
+        if (typeof el.removeEventListener === 'function') el.removeEventListener('animationend', onEnd);
+      };
+      if (typeof el.addEventListener === 'function') el.addEventListener('animationend', onEnd);
+      if (typeof setTimeout === 'function') setTimeout(finish, 1600);
+      return true;
     };
     /* 0.8.11：主机返回的试听错误自带「试听失败：」前缀（host/preview.js），再拼 t('previewFail') 会显示成
      * 「试听失败：试听失败：ENOENT …」；这里只在主机文案没有该前缀时才补。 */
@@ -1635,6 +1692,12 @@ window.__ModuleLoader__.load({
       ['rect', { x: 3, y: 4.5, width: 18, height: 15, rx: 2.5 }],
       ['rect', { x: 11.5, y: 11.5, width: 8, height: 6, rx: 1.3, ...FILLED }],
     ]);
+    /* 迷你条开关（关）：同一块面板，小条改成虚线空框、再压一道斜杠——「有 / 没有」靠形状分辨，不靠颜色。 */
+    const IconMiniOff = makeIcon([
+      ['rect', { x: 3, y: 4.5, width: 18, height: 15, rx: 2.5 }],
+      ['rect', { x: 11.5, y: 11.5, width: 8, height: 6, rx: 1.3, strokeDasharray: '2.2 1.6' }],
+      ['path', { d: 'M10.6 20.4 20.4 9.6' }],
+    ]);
     /* 设置：齿轮（喜欢列表同步 / 推荐口味 / 音乐库 都收在这一个入口里）。 */
     const IconGear = makeIcon([
       ['circle', { cx: 12, cy: 12, r: 3 }],
@@ -1826,6 +1889,10 @@ window.__ModuleLoader__.load({
 /* 进入列表 / 点「定位」胶囊时，当前行闪一下品牌色再回到常态（约 1.4s；JS 在 animationend 后摘掉这个类） */
 .dshm-row-flash{animation:dshm-row-flash 1.4s ease-out;}
 @keyframes dshm-row-flash{0%,60%{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 22%,transparent);}100%{background:var(--dsw-alias-interactive-bg-active);}}
+/* 二十八期：点歌反馈——被点的推荐行品牌色轻闪 + 轻微按压回弹，结束时回到透明（不像 dshm-row-flash 那样停在当前行底色）。
+   transform-origin 默认居中；系统「减少动态效果」时整段动画关掉（见下方 reduced-motion 列表）。 */
+.dshm-srow-flash{animation:dshm-srow-flash 1.1s ease-out;}
+@keyframes dshm-srow-flash{0%{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 26%,transparent);transform:scale(.985);}35%{transform:scale(1);}100%{background:transparent;transform:scale(1);}}
 .dshm-row-info{min-width:0;flex:1;}
 .dshm-row-title{display:flex;align-items:center;gap:7px;font-size:13.5px;font-weight:520;color:var(--dsw-alias-label-primary);}
 .dshm-row-sub{font-size:12px;color:var(--dsw-alias-label-tertiary);margin-top:2px;}
@@ -1867,6 +1934,9 @@ window.__ModuleLoader__.load({
 .dshm-iconbtn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px;}
 .dshm-iconbtn-active{color:var(--dsw-alias-brand-text);}
 .dshm-iconbtn-active:hover:not(:disabled){color:var(--dsw-alias-brand-text);}
+/* 二十九期：迷你条开关「开着」要看得出来——品牌色底 + 品牌色图标（不只换文字色）；关着时图标本身换成虚线空框 + 斜杠 */
+.dshm-minitoggle-on,.dshm-minitoggle-on:hover:not(:disabled){color:var(--dsw-alias-brand-text);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 16%,transparent);}
+.dshm-minitoggle-on:hover:not(:disabled){background:color-mix(in srgb,var(--dsw-alias-brand-primary) 26%,transparent);}
 .dshm-iconbtn-danger:hover:not(:disabled){color:var(--dsw-alias-state-error-primary);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 10%,transparent);}
 .dshm-spin{animation:dshm-spin 1s linear infinite;}
 @keyframes dshm-spin{to{transform:rotate(360deg);}}
@@ -2594,7 +2664,7 @@ window.__ModuleLoader__.load({
 .dshm-hgroup-label{background:color-mix(in srgb,var(--dsw-alias-bg-base) 46%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);}
 .dshm-group-head,.dshm-set-foot{background:color-mix(in srgb,var(--dsw-alias-bg-base) 82%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);}
 @media (prefers-reduced-motion:reduce){
-  .dshm-eq-on i,.dshm-tab-dot,.dshm-skel-box,.dshm-spin,.dshm-state-spin,.dshm-mini,.dshm-mini-fab,.dshm-playbar,.dshm-drawer,.dshm-welcome-fish,.dshm-settings,.dshm-logo,.dshm-toast,.dshm-dl-float,.dshm-dl-pill,.dshm-modal,.dshm-modal-mask,.dshm-row-flash{animation:none;}
+  .dshm-eq-on i,.dshm-tab-dot,.dshm-skel-box,.dshm-spin,.dshm-state-spin,.dshm-mini,.dshm-mini-fab,.dshm-playbar,.dshm-drawer,.dshm-welcome-fish,.dshm-settings,.dshm-logo,.dshm-toast,.dshm-dl-float,.dshm-dl-pill,.dshm-modal,.dshm-modal-mask,.dshm-row-flash,.dshm-srow-flash{animation:none;}
   .dshm-row,.dshm-iconbtn,.dshm-chipbtn,.dshm-playbtn,.dshm-playbar-play,.dshm-slider-thumb,.dshm-mini-progress>div,.dshm-reco-card,.dshm-dl-bar>div,.dshm-dl-pill-bar>span,.dshm-like-btn,.dshm-playround,.dshm-artcard,.dshm-mode-btn,.dshm-prv,.dshm-prv-chev,.dshm-lyric-line,.dshm-row-actions,.dshm-srow-tail,.dshm-playcover::after,.dshm-playcover-ico,.dshm-locate-pill{transition:none;}
   .dshm-lyric-line{transform:none;}
 }
@@ -2604,6 +2674,226 @@ window.__ModuleLoader__.load({
 .dshm-crash p{margin:0;font-size:13px;line-height:1.5;}
 .dshm-crash pre{margin:0;max-width:100%;max-height:36vh;overflow:auto;text-align:left;font-size:11px;line-height:1.5;padding:10px 12px;border-radius:10px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-secondary);white-space:pre-wrap;word-break:break-word;user-select:text;}
 .dshm-crash-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;}
+/* Appearance tiles */
+.dshm-theme-choices { display:flex; flex-wrap:wrap; gap:10px; }
+.dshm-theme-swatch { width:64px; height:64px; display:grid; align-content:center; gap:5px; padding:10px; box-sizing:border-box; }
+.dshm-theme-swatch > i { display:block; height:4px; border-radius:4px; background:var(--dsw-alias-border-l2); }
+.dshm-theme-swatch > i:first-child { width:64%; background:var(--dsw-alias-label-secondary); }
+.dshm-theme-swatch > i:last-of-type { width:82%; }
+[data-theme-choice="record"] .dshm-theme-swatch { place-items:center; background:linear-gradient(145deg,#d0d4df,#f2d8c4); }
+.dshm-theme-swatch > i.dshm-theme-record {
+  width:38px; height:38px; border-radius:50%; border:1px solid #eed1b5;
+  background:repeating-radial-gradient(circle,#22232a 0 2px,#2e3037 3px 4px);
+  box-shadow:0 3px 8px #22232a44;
+}
+
+/* Misty Vinyl */
+.dshm-record-panel { isolation:isolate; }
+.dshm-record-stage {
+  --record-text:#282931;
+  --record-muted:#5a575e;
+  --record-accent:#89593f;
+  --record-highlight:#f3d6b6;
+  --dsw-alias-label-primary:var(--record-text);
+  --dsw-alias-label-secondary:var(--record-muted);
+  --dsw-alias-label-tertiary:#6b6368;
+  --dsw-alias-brand-primary:var(--record-accent);
+  --dsw-alias-brand-text:var(--record-accent);
+  --dsw-alias-bg-layer-1:#fffaf48f;
+  --dsw-alias-bg-layer-2:#ede4df;
+  --dsw-alias-border-l1:#4d485423;
+  --dsw-alias-border-l2:#4d48543d;
+  --dsw-alias-interactive-bg-hover:#fffdf575;
+  --dsw-alias-interactive-bg-active:#f8e7da;
+  flex:1; min-height:0; min-width:0; position:relative; isolation:isolate; overflow:auto;
+  color-scheme:light; color:var(--record-text);
+  background:radial-gradient(ellipse at 95% 79%,#f8d9b6 0,transparent 37%),linear-gradient(157deg,#cbd0dc,#e4dee0 52%,#f0ddcf 82%,#c8c9d1);
+}
+.dshm-record-stage[data-record-bg="mist"] { background:radial-gradient(ellipse at 85% 79%,#f5e6dd 0,transparent 40%),linear-gradient(155deg,#c8d4e3,#dce4ec 53%,#d5d8e2); }
+.dshm-record-stage[data-record-bg="dune"] { background:radial-gradient(ellipse at 89% 80%,#ffe6ba 0,transparent 39%),linear-gradient(140deg,#d8cec7,#f2ded0 55%,#ded1be); }
+.dshm-record-stage[data-record-bg="vinyl"] { background:radial-gradient(ellipse at 85% 78%,#e4cbbd 0,transparent 45%),linear-gradient(145deg,#bdc1ce,#d7d3dc 65%,#c1c1ce); }
+.dshm-record-landscape { position:absolute; inset:auto 0 0; height:33%; z-index:-1; pointer-events:none; overflow:hidden; }
+.dshm-record-landscape::before,.dshm-record-landscape::after {
+  content:""; position:absolute; inset:0; background:linear-gradient(180deg,#8994a6,#aaa9b5 85%);
+}
+.dshm-record-landscape::before {
+  opacity:.37;
+  clip-path:polygon(0 27%,4% 25%,7% 32%,11% 29%,17% 43%,21% 37%,27% 55%,32% 63%,38% 60%,49% 78%,58% 75%,68% 63%,76% 57%,80% 46%,84% 48%,91% 34%,96% 29%,100% 20%,100% 100%,0 100%);
+}
+.dshm-record-landscape::after {
+  opacity:.29;
+  clip-path:polygon(0 49%,5% 46%,9% 53%,12% 50%,16% 58%,20% 56%,26% 68%,32% 69%,39% 79%,47% 81%,57% 79%,68% 75%,73% 67%,81% 62%,85% 53%,90% 55%,95% 43%,100% 40%,100% 100%,0 100%);
+}
+.dshm-record-header { display:flex; align-items:center; justify-content:space-between; padding:16px clamp(18px,3cqw,44px) 2px; }
+.dshm-record-header h1 { margin:0; display:flex; align-items:center; gap:9px; font-size:16px; letter-spacing:-.04em; font-weight:650; }
+.dshm-record-header .dshm-iconbtn { width:36px; height:36px; border-radius:50%; }
+.dshm-record-room {
+  --record-disc-size:clamp(360px,min(44cqw,calc(100dvh - 250px)),560px);
+  display:grid; align-items:center; max-width:1580px; margin:0 auto;
+  padding:0 clamp(18px,2.8cqw,42px) 24px;
+  grid-template-columns:minmax(0,1fr) var(--record-disc-size) minmax(0,1fr);
+  grid-template-areas:". recent ." "library disc reco" "playground playground playground";
+  gap:12px 14px;
+}
+.dshm-record-recent { grid-area:recent; display:grid; justify-items:center; min-width:0; gap:7px; }
+.dshm-record-history,.dshm-record-label button {
+  appearance:none; border:0; background:none; color:inherit; font:inherit; cursor:pointer; padding:3px 8px; border-radius:6px;
+}
+.dshm-record-history:hover,.dshm-record-label button:hover { background:#ffffff38; }
+.dshm-record-history { font-weight:650; font-size:15px; }
+.dshm-record-albums { display:flex; gap:clamp(5px,1cqw,13px); justify-content:center; padding-bottom:14px; }
+.dshm-record-albums button {
+  display:block; border:0; padding:0; background:transparent; border-radius:8px; cursor:pointer;
+  box-shadow:0 4px 9px #34334227;
+  transform:translateY(var(--record-album-y)) rotate(var(--record-album-angle));
+  transition:translate .18s;
+}
+.dshm-record-albums button:hover,.dshm-record-albums button:focus-visible { translate:0 -4px; }
+.dshm-record-muted { color:var(--record-muted); font-size:12px; }
+
+.dshm-record-center { grid-area:disc; min-width:0; }
+.dshm-record-disc {
+  aspect-ratio:1; position:relative; isolation:isolate; overflow:hidden; box-sizing:border-box;
+  color:#f7eee6; border:2px solid #f5dfc4; border-radius:50%;
+  background:repeating-radial-gradient(circle,#ffffff08 0 1px,transparent 1px 4px),radial-gradient(circle,#2e3038,#202127 75%);
+  box-shadow:0 0 0 1px #24252b,0 9px 28px #29262f42,inset 0 0 0 4px #15161a;
+  --dsw-alias-label-primary:#f8ece3;
+  --dsw-alias-label-secondary:#d9c9c1;
+  --dsw-alias-label-tertiary:#bfb3b6;
+  --dsw-alias-brand-primary:#f1c59d;
+  --dsw-alias-brand-text:#f1c59d;
+  --dsw-alias-bg-layer-1:#35343d;
+  --dsw-alias-bg-layer-2:#504650;
+  --dsw-alias-bg-layer-3:#6a5e60;
+  --dsw-alias-border-l1:#efe0d52c;
+  --dsw-alias-border-l2:#efe0d545;
+  --dsw-alias-interactive-bg-hover:#fff4e817;
+  --dsw-alias-scrollbar-bg-l2:#d4bfa557;
+  --dshm-love:#f1bd9b;
+}
+.dshm-record-sheen { position:absolute; inset:2px; z-index:-1; border-radius:50%; pointer-events:none; background:conic-gradient(from 47deg,transparent,#e4e6ff14 37deg,transparent 71deg 182deg,#fff3df1a 240deg,transparent 289deg); }
+.dshm-record-disc[data-playing="true"] .dshm-record-sheen { animation:dshm-record-spin 38s linear infinite; }
+@keyframes dshm-record-spin { to { transform:rotate(1turn); } }
+.dshm-record-progress { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:1; }
+.dshm-record-progress path { fill:none; stroke-linecap:round; }
+.dshm-record-progress-track { stroke:#c7bdb36b; stroke-width:1.6; }
+.dshm-record-progress-fill { stroke:var(--record-highlight); stroke-width:2.6; }
+.dshm-record-progress-knob { fill:var(--record-highlight); stroke:#9a7052; stroke-width:1; }
+.dshm-record-progress-input { stroke:transparent; stroke-width:15; pointer-events:stroke; cursor:pointer; touch-action:none; }
+.dshm-record-progress-input:focus-visible { outline:none; stroke:#f3d6b644; }
+.dshm-record-time { position:absolute; top:10%; width:100%; text-align:center; color:#e0d2c8; font-size:12px; font-variant-numeric:tabular-nums; }
+.dshm-record-label { position:absolute; top:15%; inset-inline:16%; text-align:center; min-width:0; }
+.dshm-record-label h2 { margin:0; font-size:clamp(16px,2cqw,26px); font-weight:620; letter-spacing:-.025em; }
+.dshm-record-label button { max-width:100%; color:#d6c6bd; font-size:12px; }
+.dshm-record-lyrics { position:absolute; inset:28% 13% 33%; min-height:0; display:flex; align-items:stretch; justify-content:center; }
+.dshm-record-lyrics .dshm-lyrics { width:100%; min-height:0; margin:0; padding:0; border:0; color:inherit; background:none; box-shadow:none; text-align:center; }
+.dshm-record-lyrics .dshm-lyrics-head { justify-content:center; flex-wrap:wrap; padding:0; font-size:10px; opacity:.8; }
+.dshm-record-lyrics .dshm-lyrics-head > .dshm-lyrics-hint { display:none; }
+.dshm-record-lyrics .dshm-lyrics-scroll { min-height:0; padding:10px 5px; }
+.dshm-record-lyrics .dshm-lyric-line { font-size:clamp(12px,1.35cqw,17px); line-height:1.4; text-align:center; border-left:0; padding:6px 4px; }
+.dshm-record-lyrics .dshm-lyric-line-active { color:#ffe0bb; background:transparent; font-weight:650; font-size:clamp(14px,1.7cqw,22px); }
+.dshm-record-lyrics .dshm-plain-lyrics { min-height:0; overflow:auto; }
+.dshm-record-lyrics .dshm-lyrics-hint { margin:auto; color:#d4c5bf; }
+.dshm-record-idle,.dshm-record-error { align-self:center; display:grid; place-items:center; gap:9px; text-align:center; }
+.dshm-record-idle { color:#e2c8b3; }
+.dshm-record-error { color:#ffd0bd; overflow-wrap:anywhere; }
+.dshm-record-transport,.dshm-record-utilities { position:absolute; inset-inline:0; display:flex; align-items:center; justify-content:center; gap:clamp(4px,1cqw,15px); }
+.dshm-record-transport { bottom:18%; }
+.dshm-record-transport :is(button:first-child,button:last-child) { translate:0 -10px; }
+.dshm-record-transport :is(button:nth-child(2),button:nth-last-child(2)) { translate:0 -3px; }
+.dshm-record-transport .dshm-record-play {
+  width:clamp(38px,4.3cqw,56px); height:clamp(38px,4.3cqw,56px);
+  border:1px solid #f1cfab; border-radius:50%; color:#ffe6cb; background:#17171e;
+}
+.dshm-record-transport .dshm-record-play:hover { background:#3c3439; }
+.dshm-record-utilities { bottom:7%; gap:3px; }
+.dshm-record-utilities .dshm-slider { flex:0 0 clamp(44px,8cqw,100px); }
+
+.dshm-record-wing { display:grid; align-self:stretch; min-width:0; grid-template-rows:minmax(64px,1fr) auto minmax(64px,1fr); }
+.dshm-record-wing[data-side="left"] { grid-area:library; }
+.dshm-record-wing[data-side="right"] { grid-area:reco; }
+.dshm-record-wing-head,.dshm-record-wing-foot { min-width:0; text-align:center; }
+.dshm-record-wing-head { align-self:end; padding-bottom:10px; }
+.dshm-record-wing-head h2 { margin:0 0 9px; font-size:18px; letter-spacing:.035em; font-weight:650; }
+.dshm-record-wing-foot { align-self:start; padding-top:10px; display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:5px; }
+.dshm-record-wing-foot .dshm-record-notice { flex-basis:100%; }
+.dshm-record-switch {
+  display:inline-flex; max-width:100%; align-items:center; border:1px solid #5d525c21;
+  border-radius:999px; background:#fff9f143; padding:2px; box-sizing:border-box;
+}
+.dshm-record-switch button {
+  min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  appearance:none; border:0; border-radius:999px; padding:5px clamp(6px,.85cqw,14px);
+  color:var(--record-muted); font:inherit; font-size:12px; background:transparent; cursor:pointer;
+}
+.dshm-record-switch button[aria-pressed="true"] { background:#e9cbb7; color:#4b3022; font-weight:650; }
+.dshm-record-switch button:hover { background:#f2dbcd; }
+.dshm-record-arc { box-sizing:border-box; min-height:156px; display:grid; align-content:center; grid-auto-rows:var(--record-row-height); min-width:0; }
+.dshm-record-arc[data-side="left"] { padding-inline:0 calc(var(--record-orbit-gutter) - 14px); }
+.dshm-record-arc[data-side="right"] { padding-inline:calc(var(--record-orbit-gutter) - 14px) 0; }
+.dshm-record-arc-row { display:flex; align-items:center; min-width:0; transform:translateX(var(--record-row-x)); }
+.dshm-record-arc-row > :is(.dshm-row,.dshm-srow,.dshm-arow) {
+  box-sizing:border-box; width:100%; min-width:0; padding:5px 7px; border-radius:9px;
+  border:0; background:transparent; gap:7px;
+}
+.dshm-record-arc-row > :is(.dshm-row,.dshm-srow,.dshm-arow):hover { background:#fffaf79c; }
+.dshm-record-arc-row > .dshm-row-current { background:#b5866645; }
+.dshm-record-arc-row :is(.dshm-row-title,.dshm-srow-title) { font-size:13px; }
+.dshm-record-arc-row :is(.dshm-row-sub,.dshm-srow-sub) { font-size:11px; }
+.dshm-record-arc-row :is(.dshm-row-dur,.dshm-src-chips,.dshm-row-add-slot) { display:none; }
+.dshm-record-arc-row :is(.dshm-row-tail,.dshm-srow-tail) { gap:0; opacity:1; }
+.dshm-record-arc-row :is(.dshm-row-tail,.dshm-srow-tail) button { width:24px; }
+.dshm-record-wing > .dshm-record-muted { display:grid; place-items:center; min-height:156px; margin:0; text-align:center; }
+.dshm-record-playground { grid-area:playground; justify-self:center; min-width:0; text-align:center; margin-top:8px; }
+.dshm-record-playground div,.dshm-record-playground ul { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:8px; }
+.dshm-record-playground strong { font-size:14px; font-weight:650; }
+.dshm-record-playground div span { color:var(--record-accent); background:#f4e1d2ad; border-radius:20px; padding:3px 8px; font-size:11px; }
+.dshm-record-playground ul { margin:7px 0 0; padding:0; list-style:none; color:var(--record-muted); font-size:12px; gap:4px 0; }
+.dshm-record-playground li + li::before { content:"·"; padding-inline:9px; color:#695b5a; }
+
+.dshm-record-scrim {
+  position:absolute; z-index:3; inset:0; display:grid; place-items:center; padding:16px;
+  background:#25253043; backdrop-filter:blur(4px);
+}
+.dshm-record-sheet {
+  box-sizing:border-box; width:min(1020px,100%); height:min(720px,100%); min-height:0;
+  display:flex; flex-direction:column; border-radius:19px;
+  background:var(--dsw-alias-bg-base); border:1px solid var(--dsw-alias-border-l1);
+  box-shadow:0 20px 70px #25263055; overflow:hidden; container-type:inline-size;
+}
+.dshm-record-sheet > header { flex:none; display:flex; align-items:center; justify-content:space-between; padding:10px 17px; border-bottom:1px solid var(--dsw-alias-border-l1); }
+.dshm-record-sheet > header h2 { margin:0; font-size:16px; }
+.dshm-record-sheet-content { display:flex; flex-direction:column; flex:1; min-height:0; overflow:auto; }
+.dshm-record-sheet-content > .dshm-settings { flex:1; min-height:0; height:auto; }
+.dshm-record-sheet-content:focus { outline:none!important; }
+
+@container (max-width:1020px) {
+  .dshm-record-room {
+    --record-disc-size:clamp(300px,62cqw,510px);
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    grid-template-areas:"recent recent" "disc disc" "library reco" "playground playground";
+    row-gap:18px;
+  }
+  .dshm-record-center { width:var(--record-disc-size); max-width:100%; justify-self:center; }
+  .dshm-record-wing { grid-template-rows:auto 1fr auto; align-self:start; }
+  .dshm-record-arc[data-side] { padding:0; }
+  .dshm-record-arc-row { transform:none; }
+}
+@container (max-width:590px) {
+  .dshm-record-room {
+    grid-template-columns:minmax(0,1fr);
+    grid-template-areas:"recent" "disc" "library" "reco" "playground";
+    --record-disc-size:min(100%,420px);
+  }
+  .dshm-record-albums .dshm-tile { width:clamp(30px,10cqw,40px)!important; height:clamp(30px,10cqw,40px)!important; }
+  .dshm-record-utilities :is(.dshm-iconbtn,.dshm-like-btn) { width:25px; }
+  .dshm-record-scrim { padding:6px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .dshm-record-disc[data-playing="true"] .dshm-record-sheen { animation:none; }
+  .dshm-record-albums button { transition:none; }
+}
+
 `;
 
     /* ================================================================
@@ -3439,8 +3729,10 @@ window.__ModuleLoader__.load({
     /* ================================================================
      * 6d. V3 services: likes (♥才入库) + preview (试听不入库)
      * ================================================================ */
+    /* 与主机 bundle/host/likes.js likeKey 同口径：繁→简 + 小写 + 去首尾空白。
+     * 少了 trim 时，歌手/歌名带首尾空格的条目（搜索结果、平台导入）在本地算出的 key 会和主机回包的 key 对不上，♥/👎 开态就查不到。 */
     function likeKey(o) {
-      return normalizeZh(o.artist) + '::' + normalizeZh(o.title);
+      return normalizeZh(o.artist).trim() + '::' + normalizeZh(o.title).trim();
     }
 
     function createLikesService(api, onAutoDownload, onTasteChange) {
@@ -3452,17 +3744,24 @@ window.__ModuleLoader__.load({
       const store = createStore({ keys: {}, dislikes: {}, items: [], dislikeItems: [], removedCount: 0, dislikeCount: 0, loaded: false, error: null, scan: null, notice: null });
       const notify = (notice) => { try { store.set({ notice: { ...notice, at: Date.now() } }); } catch { /* 提示是尽力而为 */ } };
       const errMsg = (err) => (err && err.message) || String(err);
+      /* 刷新序号：每次 ♥/👎 之后都会再 load 一次；若前一次 load 的回包更晚到，不许它覆盖后一次结果或刚做的乐观更新
+       * （否则会出现同一首歌 ♥ 与 👎 同时亮着的瞬时错态）。序号落后的回包直接丢弃。 */
+      let loadSeq = 0;
       async function load() {
+        const seq = ++loadSeq;
         try {
           const data = await api.likes();
+          if (seq !== loadSeq) return;
           const keys = {};
           for (const it of (data && data.items) || []) if (it.liked !== false) keys[likeKey(it)] = it;
           store.set({ keys, items: (data && data.items) || [], loaded: true, error: null, scan: (data && data.scan) || null, removedCount: (data && data.removedCount) || 0 });
         } catch (err) {
+          if (seq !== loadSeq) return;
           store.set({ loaded: true, error: (err && err.message) || String(err) });
         }
         try {
           const d = await api.dislikes();
+          if (seq !== loadSeq) return;
           const dislikes = {};
           for (const it of (d && d.items) || []) dislikes[likeKey(it)] = it;
           store.set({ dislikes, dislikeItems: (d && d.items) || [], dislikeCount: (d && d.total) || 0 });
@@ -3513,7 +3812,8 @@ window.__ModuleLoader__.load({
           : { artist: item.artist, title: item.title, album: item.album, durationMs: item.durationMs, disliked };
         let res = null;
         try { res = await api.dislike(body); } catch (err) { notify({ kind: 'error', message: errMsg(err) }); return { error: errMsg(err) }; }
-        const key = res && res.key ? res.key : likeKey(item);
+        /* 和 toggle 同口径：主机回的 key 拆回歌手/歌名再过一遍本地 likeKey（小写 + 繁转简 + trim），两边的 key 永远同形 */
+        const key = res && res.key ? likeKey({ artist: res.key.split('::')[0], title: res.key.split('::')[1] }) : likeKey(item);
         const keys = { ...store.getSnapshot().keys };
         const dislikes = { ...store.getSnapshot().dislikes };
         if (res && res.clearedLike) delete keys[key];
@@ -4587,6 +4887,20 @@ window.__ModuleLoader__.load({
       }, children);
     }
 
+    /* 迷你条开关（面板内唯一的控制面，播放栏 / 唱片主题都在用）：面板内悬浮条本来就让位，切一下眼前什么都不会变——
+     * 所以图标自己报状态（开 = 面板右下角浮着实心小条；关 = 虚线空框 + 斜杠），开着时按钮底色也亮（不只换文字色：
+     * label-secondary → brand-text 在暗色主题下几乎看不出），标签与提示把「已开启 / 已关闭」说出口；切换后的结果另有轻提示（见 setMiniHidden）。 */
+    function MiniToggle({ t, miniHidden, setMiniHidden, size = 16, className }) {
+      const on = !miniHidden;
+      return h(IconButton, {
+        label: on ? t('miniToggleOn') : t('miniToggleOff'),
+        title: on ? t('miniToggleHint') : t('miniToggleHintOff'),
+        className: cx('dshm-minitoggle', on && 'dshm-minitoggle-on', className),
+        active: on,
+        onClick: () => setMiniHidden(on), /* 开着 → 收起（hidden=true）；关着 → 放出来（hidden=false） */
+      }, h(on ? IconMini : IconMiniOff, { size }));
+    }
+
     /* 行内确认弹窗：替代浏览器原生 window.confirm（它会把 DSH 的暗色主题
      * 撕开一道灰色系统对话框）。一次说清、一次决定 —— Spotify 曲目把两段
      * 警告合并成一句，不再连环追问。 */
@@ -4792,6 +5106,246 @@ window.__ModuleLoader__.load({
     ];
     const BG_IDS = BG_PRESETS.map((p) => p.id);
 
+    /* The record stage shares the plugin's player, lists and navigation. */
+    const THEMES = [
+      { id: 'classic', label: 'themeClassic' },
+      { id: 'record', label: 'themeRecord' },
+    ];
+    /* 三十期：「界面主题」分节暂不开放（用户 2026-12-04 要求先从设置里藏起来）。关着时设置页不渲染这一节；
+     * 已存成唱片的偏好原样保留（唱片舞台照常可用），要重新开放把这里改成 true 即可（设置页组件也可用 themeSettingsOpen 覆盖，供测试走两种状态）。 */
+    const THEME_SETTINGS_OPEN = false;
+
+    function themeHome(theme) {
+      return theme === 'record' ? 'record' : 'library';
+    }
+
+    function ThemeChoices({ t, theme, onTheme }) {
+      return h('div', { className: 'dshm-theme-choices', role: 'radiogroup', 'aria-label': t('themeTitle') },
+        THEMES.map(({ id, label }) => h('button', {
+          key: id, type: 'button', className: 'dshm-bg-tilebtn dshm-theme-choice', 'data-theme-choice': id,
+          'aria-checked': theme === id, role: 'radio', tabIndex: theme === id ? 0 : -1,
+          onClick: () => onTheme(id),
+          onKeyDown: (event) => {
+            if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
+            event.preventDefault();
+            const next = event.key === 'Home' ? THEMES[0] : event.key === 'End' ? THEMES[1] : THEMES.find((option) => option.id !== id);
+            onTheme(next.id);
+            event.currentTarget.parentElement.querySelector('[data-theme-choice="' + next.id + '"]').focus();
+          },
+        }, h('span', { className: 'dshm-bg-tile dshm-theme-swatch', 'aria-hidden': true },
+          id === 'classic' ? h(React.Fragment, null, h('i'), h('i'), h('i')) : h('i', { className: 'dshm-theme-record' }),
+          h('span', { className: 'dshm-bg-tilecheck dshm-theme-check' }, h(IconCheck, { size: 10 }))),
+        t(label))));
+    }
+
+    const RECORD_PREVIEW_COUNT = 5;
+    const RECORD_ROW_STEP = 52;
+    const RECORD_ORBIT_GUTTER = 48;
+
+    function RecordArc({ rows, radius, side, label }) {
+      return h('div', { className: 'dshm-record-arc', 'data-side': side, role: 'group', 'aria-label': label,
+        style: { '--record-row-height': RECORD_ROW_STEP + 'px' } },
+        rows.map((row, index) => {
+          // Move each row horizontally to the disc's concentric circle.
+          const y = (index - (rows.length - 1) / 2) * RECORD_ROW_STEP;
+          const offset = radius - Math.sqrt(radius * radius - y * y);
+          return h('div', { className: 'dshm-record-arc-row', key: row.key ?? index,
+            style: { '--record-row-x': (side === 'left' ? offset : -offset) + 'px' } }, row);
+        }));
+    }
+
+    function RecordSwitch({ t, options, selected, onSelect, label }) {
+      return h('div', { className: 'dshm-record-switch', role: 'group', 'aria-label': t(label) },
+        options.map(([value, labelKey]) => h('button', {
+          key: value, type: 'button', 'aria-pressed': selected === value, onClick: () => onSelect(value),
+        }, t(labelKey))));
+    }
+
+    function RecordRecent({ t, history, useHistory, useLibrary, player, openDetails }) {
+      const status = useHistory((s) => s.status);
+      const events = useHistory((s) => s.events);
+      const tracks = useLibrary((s) => s.tracks);
+      useEffect(() => { if (history.source.getSnapshot().status === 'idle') history.load(50); }, [history]);
+
+      const recent = useMemo(() => {
+        const indexed = new Map(tracks.map((track) => [track.id, track]));
+        const seen = new Set();
+        const entries = [];
+        for (const event of events || []) {
+          const key = event.trackId || likeKey(event);
+          if (seen.has(key)) continue;
+          seen.add(key);
+          entries.push({ key, event, track: indexed.get(event.trackId) });
+          if (entries.length === 6) break;
+        }
+        return entries;
+      }, [events, tracks]);
+
+      return h('section', { className: 'dshm-record-recent', 'aria-label': t('historyTitle') },
+        h('button', { type: 'button', className: 'dshm-record-history', onClick: openDetails }, t('tabHistory')),
+        recent.length > 0
+          ? h('div', { className: 'dshm-record-albums' },
+              recent.map(({ key, event, track }, index) => {
+                const label = [event.title || t('untitled'), event.artist].filter(Boolean).join(' · ');
+                const tilt = index - (recent.length - 1) / 2;
+                return h('button', {
+                  key, type: 'button', title: label, 'aria-label': label,
+                  style: { '--record-album-angle': tilt * 5 + 'deg', '--record-album-y': tilt * tilt * 1.9 + 'px' },
+                  onClick: () => {
+                    if (!track) { openDetails(); return; }
+                    const queue = recent.map((entry) => entry.track).filter(Boolean);
+                    player.playTracks(queue, queue.indexOf(track));
+                  },
+                }, h(Thumb, { src: track?.coverUrl, size: 54 }));
+              }))
+          : h('span', { className: 'dshm-record-muted' }, t(status === 'idle' || status === 'loading' ? 'historyLoading' : status === 'error' ? 'historyError' : 'historyEmpty')));
+    }
+
+    function RecordSeek({ t, player, usePlayer }) {
+      const position = usePlayer((s) => s.position);
+      const duration = usePlayer((s) => s.duration);
+      const svg = useRef(null);
+      const [dragTime, setDragTime] = useState(null);
+      const active = duration > 0;
+      const displayed = dragTime ?? position;
+      const fraction = active ? Math.min(1, Math.max(0, displayed / duration)) : 0;
+      const path = 'M12 200 A188 188 0 0 1 388 200';
+      const angle = Math.PI * fraction;
+
+      function readPointer(event) {
+        const box = svg.current.getBoundingClientRect();
+        const x = (event.clientX - box.left) / box.width - 0.5;
+        const y = (event.clientY - box.top) / box.height - 0.5;
+        const part = y >= 0 ? (x > 0 ? 1 : 0) : 1 + Math.atan2(y, x) / Math.PI;
+        return Math.max(0, Math.min(duration, part * duration));
+      }
+
+      return h(React.Fragment, null,
+        h('svg', { ref: svg, className: 'dshm-record-progress', viewBox: '0 0 400 400' },
+          h('path', { d: path, className: 'dshm-record-progress-track', 'aria-hidden': true }),
+          h('path', { d: path, className: 'dshm-record-progress-fill', pathLength: 100,
+            strokeDasharray: fraction * 100 + ' 100', 'aria-hidden': true }),
+          active ? h('circle', { cx: 200 - 188 * Math.cos(angle), cy: 200 - 188 * Math.sin(angle), r: 3.8,
+            className: 'dshm-record-progress-knob', 'aria-hidden': true }) : null,
+          active ? h('path', { d: path, className: 'dshm-record-progress-input', role: 'slider',
+            tabIndex: 0, 'aria-label': t('seekLabel'), 'aria-valuemin': 0, 'aria-valuemax': duration,
+            'aria-valuenow': Math.min(duration, Math.max(0, displayed)),
+            'aria-valuetext': formatTime(displayed) + ' / ' + formatTime(duration),
+            onPointerDown: (event) => {
+              if (event.button !== 0 || event.isPrimary === false) return;
+              event.currentTarget.focus();
+              event.currentTarget.setPointerCapture(event.pointerId);
+              setDragTime(readPointer(event));
+            },
+            onPointerMove: (event) => {
+              if (event.currentTarget.hasPointerCapture(event.pointerId)) setDragTime(readPointer(event));
+            },
+            onPointerUp: (event) => {
+              if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+              player.seek(readPointer(event));
+              setDragTime(null);
+            },
+            onLostPointerCapture: () => setDragTime(null),
+            onKeyDown: (event) => {
+              const next = { Home: 0, End: duration, ArrowLeft: position - 5, ArrowDown: position - 5,
+                ArrowRight: position + 5, ArrowUp: position + 5 }[event.key];
+              if (next == null) return;
+              event.preventDefault();
+              event.stopPropagation();
+              player.seek(Math.min(duration, Math.max(0, next)));
+            },
+          }) : null),
+        h('span', { className: 'dshm-record-time', 'aria-hidden': true }, formatTime(displayed) + ' / ' + formatTime(duration)));
+    }
+
+    function RecordDisc({ t, player, lyrics, usePlayer, useLyrics, likes, useLikes, openArtistPage, openView, miniHidden, setMiniHidden }) {
+      const track = usePlayer((s) => s.track);
+      const playing = usePlayer((s) => s.playing);
+      const volume = usePlayer((s) => s.volume);
+      const muted = usePlayer((s) => s.muted);
+      const shuffle = usePlayer((s) => s.shuffle);
+      const repeat = usePlayer((s) => s.repeat);
+      const error = usePlayer((s) => s.error);
+      const mode = modeMeta(t, shuffle, repeat);
+
+      return h('section', { className: 'dshm-record-disc', 'data-playing': playing, 'aria-label': t('tabNow') },
+        h('div', { className: 'dshm-record-sheen', 'aria-hidden': true }),
+        h(RecordSeek, { key: track?.id, t, player, usePlayer }),
+        track ? h('div', { className: 'dshm-record-label' },
+          h('h2', { className: 'dshm-ellipsis', title: track.title }, track.title || t('untitled')),
+          track.artist ? h('button', { type: 'button', className: 'dshm-ellipsis', onClick: () => openArtistPage(track.artist) }, track.artist) : null) : null,
+        h('div', { className: 'dshm-record-lyrics' },
+          error ? h('div', { className: 'dshm-record-error', role: 'alert' }, error)
+            : track ? h(LyricsPanel, { t, lyrics, player, useLyrics, usePlayer })
+            : h('div', { className: 'dshm-record-idle' }, h(IconNote, { size: 28 }), t('noTrackTitle'))),
+        h('div', { className: 'dshm-record-transport', role: 'group', 'aria-label': t('barLabel') },
+          h(IconButton, { label: mode.label, title: mode.hint, active: shuffle || repeat === 'one', onClick: () => player.cycleMode() }, h(mode.icon, { size: 17 })),
+          h(IconButton, { label: t('prev'), disabled: !track, onClick: () => player.prev() }, h(IconPrev, { size: 19 })),
+          h(IconButton, {
+            className: 'dshm-record-play', label: t(!track ? 'goLibrary' : playing ? 'pause' : 'play'),
+            onClick: () => track ? player.toggle() : openView('library'),
+          }, h(playing ? IconPause : IconPlay, { size: 24 })),
+          h(IconButton, { label: t('next'), disabled: !track, onClick: () => player.next() }, h(IconNext, { size: 19 })),
+          h(IconButton, { label: t('tabNowQueue'), disabled: !track, onClick: () => openView('now', { recordQueue: true }) }, h(IconQueue, { size: 17 }))),
+        h('div', { className: 'dshm-record-utilities' },
+          track && likes ? h(LikeButton, { t, item: track, likes, useLikes }) : null,
+          track && likes ? h(DislikeButton, { t, item: track, likes, useLikes }) : null,
+          h(IconButton, { label: t(muted ? 'unmute' : 'mute'), onClick: () => player.toggleMute() }, h(muted || !volume ? IconMute : IconVolume, { size: 15 })),
+          h(Slider, { value: muted ? 0 : volume, label: t('volume'), onChange: (value) => player.setVolume(value) }),
+          h(MiniToggle, { t, miniHidden, setMiniHidden, size: 15, className: 'dshm-record-minitoggle' })));
+    }
+
+    function RecordStage({ t, bg, blocked, libraryProps, recoProps, nowProps, history, useHistory, miniHidden, setMiniHidden, openSettings, openView }) {
+      const measure = useRef(null);
+      const [radius, setRadius] = useState(328);
+      useEffect(() => {
+        const element = measure.current;
+        if (!element) return undefined;
+        const update = () => setRadius(Math.max(170, element.clientWidth / 2 + RECORD_ORBIT_GUTTER));
+        update();
+        if (typeof ResizeObserver === 'undefined') return undefined;
+        const observer = new ResizeObserver(update);
+        observer.observe(element);
+        return () => observer.disconnect();
+      }, []);
+
+      return h('div', {
+        className: 'dshm-record-stage', 'data-record-bg': bg,
+        ref: (node) => { if (node) node.inert = blocked; },
+        style: { '--record-orbit-gutter': RECORD_ORBIT_GUTTER + 'px' },
+      },
+        h('div', { className: 'dshm-record-landscape', 'aria-hidden': true }),
+        h('header', { className: 'dshm-record-header' },
+          h('h1', null, h(PluginLogo, { size: 26, alt: '' }), 'dsh-music'),
+          h(IconButton, { label: t('settingsTitle'), onClick: () => openSettings() }, h(IconGear, { size: 19 }))),
+        h('div', { className: 'dshm-record-room' },
+          h(RecordRecent, { t, history, useHistory, useLibrary: libraryProps.useLibrary, player: nowProps.player, openDetails: () => openView('history') }),
+          h('div', { className: 'dshm-record-center', ref: measure },
+            h(RecordDisc, { ...nowProps, miniHidden, setMiniHidden })),
+          h(LibraryView, { ...libraryProps, arcRadius: radius, openDetails: (tab, search) => openView('library', { libTabWish: tab, recordSearch: !!search }) }),
+          h(RecoView, { ...recoProps, arcRadius: radius, openDetails: () => openView('reco') }),
+          h('footer', { className: 'dshm-record-playground' },
+            h('div', null, h(IconSparkles, { size: 15 }), h('strong', null, 'Playground'), h('span', null, t('playgroundComing'))),
+            h('ul', null, ['playgroundLab', 'playgroundPlaylist', 'playgroundBox', 'playgroundStory'].map((key) => h('li', { key }, t(key)))))));
+    }
+
+    function RecordSheet({ t, label, children, onClose, settings, bar }) {
+      const content = useRef(null);
+      useEffect(() => {
+        const previous = document.activeElement;
+        if (!content.current?.contains(previous)) content.current?.focus();
+        return () => { if (previous?.isConnected && !previous.closest('[inert]')) previous.focus(); };
+      }, []);
+      return h('div', { className: 'dshm-record-scrim', onClick: (event) => {
+        if (event.target === event.currentTarget) onClose();
+      } }, h('section', { className: 'dshm-record-sheet', role: 'dialog', 'aria-label': label },
+        !settings ? h('header', null, h('h2', null, label), h(IconButton, {
+          label: t('recordClose'), onClick: onClose,
+        }, h(IconClose, { size: 18 }))) : null,
+        h('div', { className: 'dshm-record-sheet-content', tabIndex: -1, ref: content }, children), bar));
+    }
+
+
     /* 背景层：绝对定位铺满容器、pointer-events:none，内容在其上（见 CSS z-index 提升）。
      * kind 决定几何：panel 大鱼右下角 / mini 条内小鱼 / fab 只上底纹 / tile 设置页预览。 */
     function BgLayer({ bg, kind }) {
@@ -4805,7 +5359,7 @@ window.__ModuleLoader__.load({
           : null);
     }
 
-    function SettingsView({ t, onboarding, useOnboarding, sync, useSync, likedSync, useLikedSync, appleSync, useAppleSync, section, onExit, onRoute, onViewLikes, useUi, onBg, useLikes, likes, library }) {
+    function SettingsView({ t, onboarding, useOnboarding, sync, useSync, likedSync, useLikedSync, appleSync, useAppleSync, section, onExit, onRoute, onViewLikes, useUi, onBg, theme, onTheme, useLikes, likes, library, themeSettingsOpen = THEME_SETTINGS_OPEN }) {
       const snap = useOnboarding((st) => st) || {};
       const firstRun = snap.completed !== true;
       /* 导入过的「我喜欢」里还没入库的数量：决定首启出口落到哪里（有 → 「我喜欢」列表，把「入库」摆到眼前；导入只标 ♥，新用户在这里最容易断线） */
@@ -5017,6 +5571,11 @@ window.__ModuleLoader__.load({
             ? h('p', { className: 'dshm-whint' }, t(firstRun ? 'welcomeStarterHint' : 'welcomeStarterBody'))
             : pathInput));
 
+      /* 「界面主题」：THEME_SETTINGS_OPEN 关着就不渲染这一节（三十期：暂不开放） */
+      const themeSection = onTheme && themeSettingsOpen ? h('section', { className: 'dshm-set-section', 'aria-label': t('themeTitle') },
+        sectionHead('dshm-set-theme', t('themeTitle')),
+        h('div', { className: 'dshm-set-body' }, h(ThemeChoices, { t, theme, onTheme }))) : null;
+
       /* ── ④ 面板背景（老用户）：五套预设，点选立即生效并与迷你条/悬浮球同步；选中态 = 描边 + 角标，不只靠颜色 ── */
       const bgSection = !firstRun && useUi ? h('section', { className: 'dshm-set-section', 'aria-label': t('bgTitle') },
         sectionHead('dshm-set-bg', t('bgTitle')),
@@ -5109,6 +5668,7 @@ window.__ModuleLoader__.load({
             likedSection,
             tasteSection,
             libSection,
+            themeSection,
             bgSection),
           foot),
         listModal && likes ? h(SongListModal, { key: listModal, t, kind: listModal, likes, useLikes, library, onClose: () => setListModal(null) }) : null);
@@ -5536,7 +6096,7 @@ window.__ModuleLoader__.load({
           : null);
     }
     /* 9b. LibraryView：曲库（含首页「我喜欢」卡片架 + 工具栏 + 列表）与「我喜欢」子页（页头 + 列表） */
-    function LibraryView({ t, player, library, sync, download, preview, likes, openArtistPage, artistImages, likedSync, openSettings, ingest, warm, useSync, useDownload, useLibrary, usePlayer, useLikes, useArtistImages, useIngest, tabWish, onTabWishDone }) {
+    function LibraryView({ t, player, library, sync, download, preview, likes, openArtistPage, artistImages, likedSync, openSettings, ingest, warm, useSync, useDownload, useLibrary, usePlayer, useLikes, useArtistImages, useIngest, tabWish, onTabWishDone, arcRadius, openDetails, focusSearch }) {
       const status = useLibrary((s) => s.status);
       const tracks = useLibrary((s) => s.tracks);
       const error = useLibrary((s) => s.error);
@@ -5553,9 +6113,11 @@ window.__ModuleLoader__.load({
         setLibTab(tabWish);
         if (onTabWishDone) onTabWishDone();
       }, [tabWish]);
+      const compact = arcRadius != null;
       const [rowError, setRowError] = useState('');
       const [playNotice, setPlayNotice] = useState('');
       const searchRef = useRef(null);
+      useEffect(() => { if (focusSearch) searchRef.current?.focus(); }, [focusSearch]);
       useEffect(() => {
         if (typeof window === 'undefined') return undefined;
         const onClear = () => setQuery('');
@@ -5614,11 +6176,11 @@ window.__ModuleLoader__.load({
       const scanTimer = useRef(null);
       const scanRunning = !!(likesScan && likesScan.running);
       useEffect(() => {
-        if (libTab !== 'likes' || !scanRunning || typeof setTimeout !== 'function') return undefined;
+        if (compact || libTab !== 'likes' || !scanRunning || typeof setTimeout !== 'function') return undefined;
         const tickScan = () => { scanTimer.current = null; likes.load(); };
         scanTimer.current = setTimeout(tickScan, 5000);
         return () => { if (scanTimer.current) clearTimeout(scanTimer.current); scanTimer.current = null; };
-      }, [libTab, scanRunning, likes]);
+      }, [compact, libTab, scanRunning, likes]);
       const likedPlayable = useMemo(() => likedTracks.filter((tr) => !!tr.audioUrl), [likedTracks]);
       /* 导入但还没入库的数量（行尾给「入库」按钮） */
       const likedMissing = useMemo(() => likedTracks.filter((tr) => !tr.inLibrary).length, [likedTracks]);
@@ -5972,6 +6534,32 @@ window.__ModuleLoader__.load({
           : h('div', { className: 'dshm-row', key: 'r' + i, role: 'listitem' }, body);
       }
 
+      const busy = status === 'loading';
+      if (compact) {
+        const loved = libTab === 'likes';
+        const rows = (loved ? likedFiltered : shownList).slice(0, RECORD_PREVIEW_COUNT);
+        const empty = loved ? t('likesEmptyTitle') : t(busy ? 'rescanning' : status === 'error' ? 'loadError' : 'emptyLibraryTitle');
+        return h('section', { className: 'dshm-record-wing', 'data-side': 'left', 'aria-label': t('tabLibrary') },
+          h('div', { className: 'dshm-record-wing-head' },
+            h('h2', null, t('tabLibrary')),
+            h(RecordSwitch, { t, options: [['library', 'recordLocal'], ['likes', 'libTabLikes']], selected: libTab,
+              onSelect: setLibTab, label: 'tabLibrary' })),
+          rows.length
+            ? h(RecordArc, { radius: arcRadius, side: 'left', label: t(loved ? 'libTabLikes' : 'recordLocal'),
+                rows: rows.map((tr, index) => loved
+                  ? h(TrackRow, {
+                      key: tr.id || index, t, track: tr, index, isCurrent: currentId === tr.id, playing, muted: tr.muted,
+                      onPlay: tr.audioUrl ? playLiked : () => openDetails('likes'), onToggle: player.toggle, onOpenArtist: openArtistPage, likes, useLikes,
+                    })
+                  : renderRow(tr, index)) })
+            : h('p', { className: 'dshm-record-muted', role: 'status' }, empty),
+          h('div', { className: 'dshm-record-wing-foot' },
+            h('button', { type: 'button', className: 'dshm-chipbtn', onClick: () => openDetails(libTab) }, t('recordLibraryDetails')),
+            h(IconButton, { label: t('emptySearchCta'), onClick: () => openDetails(libTab, true) }, h(IconSearch, { size: 15 })),
+            h(IconButton, { label: t('rescan'), disabled: busy, onClick: () => library.rescan() }, h(IconRefresh, { size: 15 })),
+            rowError ? h('span', { className: 'dshm-record-notice', role: 'alert' }, rowError) : null));
+      }
+
       let content;
       const remoteList = searching && searchState.status === 'ready' ? searchState.remote : [];
       if (libTab === 'likes') {
@@ -6088,7 +6676,6 @@ window.__ModuleLoader__.load({
           locatePill);
       }
 
-      const busy = status === 'loading';
       /* 列表级播放按钮的三态（我喜欢页头「播放」/ 曲库工具栏「播放全部」）：
        *   正在播的歌不在这个列表里 → 「▶ 播放」从头（随机态随机起播）；在这个列表里且在播 → 「⏸ 暂停」；
        *   在这个列表里但暂停着 → 「▶ 继续」（续播，而不是从头再来一遍打断当前这首）。 */
@@ -6223,7 +6810,7 @@ window.__ModuleLoader__.load({
     /* ================================================================
      * 10. Now-playing view — hero + transport + queue
      * ================================================================ */
-    function NowPlayingView({ t, player, lyrics, usePlayer, useLyrics, openView, openArtistPage, artistImages, useArtistImages, likes, useLikes }) {
+    function NowPlayingView({ t, player, lyrics, usePlayer, useLyrics, openView, openArtistPage, artistImages, useArtistImages, likes, useLikes, rightTabWish }) {
       const track = usePlayer((s) => s.track);
       const playing = usePlayer((s) => s.playing);
       const position = usePlayer((s) => s.position);
@@ -6253,7 +6840,7 @@ window.__ModuleLoader__.load({
       const RepeatIcon = repeat === 'one' ? IconRepeatOne : IconRepeat;
       const repeatLabel = repeat === 'one' ? t('repeatOne') : repeat === 'all' ? t('repeatAll') : t('repeatOff');
       const lyricsEmpty = !!(lyrSnap && lyrSnap.status === 'ready' && lyrSnap.data && (lyrSnap.data.source === 'none' || (!lyrSnap.data.synced && !lyrSnap.data.plain)));
-      const activeRightTab = rightTab || (lyricsEmpty ? 'queue' : 'lyrics');
+      const activeRightTab = rightTab || rightTabWish || (lyricsEmpty ? 'queue' : 'lyrics');
 
       const sourceName = nowSourceLabel(track, t);
       return h('div', { className: 'dshm-now' },
@@ -6413,7 +7000,9 @@ window.__ModuleLoader__.load({
       /* 十期②：该行的缓存转圈态由 warm store 驱动（整栏播放时整栏一起转）。 */
       const pending = warm && useWarm ? !!useWarm((st) => !!(st.pending && st.pending[likeKey(item)])) : false;
       const playLabel = pending ? t('previewLoading') : (isCurrent && playing ? t('pause') : t('previewLabel'));
-      const handleRowPlay = () => {
+      /* 二十八期：点歌除了原来的提示，被点的这一行也要闪一下（见 flashRow）；连点同一行会重播。 */
+      const handleRowPlay = (e) => {
+        flashRow(e);
         if (isCurrent && onToggle) onToggle();
         else onPlay(item);
       };
@@ -6455,7 +7044,7 @@ window.__ModuleLoader__.load({
             'aria-label': liked ? t('unlikeBtn') : t('likeBtn'),
             'aria-pressed': !!liked,
             title: liked ? t('likedBtn') : t('likeBtn'),
-            onClick: () => likes.toggle(item, !liked),
+            onClick: (e) => { e.stopPropagation(); likes.toggle(item, !liked); },
           }, h(IconHeart, { size: 15, style: liked ? { fill: 'currentColor' } : undefined })),
           likes ? h(DislikeButton, { t, item, likes, useLikes }) : null));
     }
@@ -6474,7 +7063,7 @@ window.__ModuleLoader__.load({
         h('span', { className: 'dshm-arow-arrow', 'aria-hidden': true }, '›'));
     }
 
-    function RecoView({ t, reco, download, player, library, likes, preview, history, openArtistPage, warm, useReco, useDownload, useLibrary, useLikes, usePlayer, useHistory, useWarm }) {
+    function RecoView({ t, reco, download, player, library, likes, preview, history, openArtistPage, warm, useReco, useDownload, useLibrary, useLikes, usePlayer, useHistory, useWarm, arcRadius, openDetails, onStage }) {
       const s = useReco((st) => st);
       const histStats = useHistory ? useHistory((st) => st.stats) : null;
       const coldStart = !(histStats && histStats.totalPlays > 0);
@@ -6483,6 +7072,7 @@ window.__ModuleLoader__.load({
       const currentId = usePlayer((st) => (st.track ? st.track.id : null));
       const playing = usePlayer((st) => st.playing);
       const [notice, setNotice] = useState('');
+      const [recordAxis, setRecordAxis] = useState('today');
       const [styleQ, setStyleQ] = useState('');
       const [styleState, setStyleState] = useState({ status: 'idle', q: '', items: [], interpretedTags: [], fallback: false, message: null, error: null });
       function runStyle() {
@@ -6504,7 +7094,7 @@ window.__ModuleLoader__.load({
       // Finished downloads trigger a client-side library refresh as well; the
       // Host rescans on its side, this only picks the new rows up sooner.
       useEffect(() => { if (finishedAt) library.load(); }, [finishedAt]);
-      useEffect(() => { reco.load(); }, []);
+      useEffect(() => { if ((arcRadius == null && !onStage) || s.status === 'idle') reco.load(); }, []);
       function findLocal(item) {
         return (item.trackId && tracks.find((tr) => tr.id === item.trackId))
           || tracks.find((tr) =>
@@ -6550,11 +7140,11 @@ window.__ModuleLoader__.load({
         const lc = findLocal(item);
         return lc ? currentId === lc.id : currentId === ('preview:' + likeKey(item));
       }
-      function songRows(list, showReason) {
+      function songRows(list, showReason, queue = list) {
         if (!list.length) return h('div', { className: 'dshm-lyrics-hint' }, t('recoSectionEmpty'));
         return list.map((item, i) => h(SongRow, {
           key: i, t, item, likes, useLikes,
-          onPlay: (it) => playListFrom(list, it),
+          onPlay: (it) => playListFrom(queue, it),
           onToggle: () => player.toggle(),
           onOpenArtist: openArtistPage, showReason,
           isCurrent: isCur(item), playing, warm, useWarm,
@@ -6623,6 +7213,31 @@ window.__ModuleLoader__.load({
           type: 'button', className: 'dshm-chipbtn', style: { marginLeft: 'auto' },
           disabled: s.status === 'generating', onClick: () => reco.generate(),
         }, h(IconSparkles, { size: 13 }), t('recoRegenerate')));
+
+      if (arcRadius != null) {
+        const list = sections[recordAxis] || [];
+        const artists = recordAxis === 'artist';
+        const visible = list.slice(0, RECORD_PREVIEW_COUNT);
+        const rows = artists
+          ? visible.map((a, index) => h(ArtistTile, { key: a.name || index, t, a, onOpen: openArtistPage }))
+          : songRows(visible, false, list);
+        return h('section', { className: 'dshm-record-wing', 'data-side': 'right', 'aria-label': t('tabReco') },
+          h('div', { className: 'dshm-record-wing-head' },
+            h('h2', null, t('tabReco')),
+            h(RecordSwitch, { t, options: [['today', 'colToday'], ['new', 'colNew'], ['artist', 'colArtist']],
+              selected: recordAxis, onSelect: setRecordAxis, label: 'tabReco' })),
+          visible.length && s.status !== 'generating'
+            ? h(RecordArc, { rows, radius: arcRadius, side: 'right', label: t(artists ? 'colArtist' : recordAxis === 'new' ? 'colNew' : 'colToday') })
+            : h('p', { className: 'dshm-record-muted', role: 'status' }, t(s.status === 'generating' ? 'recoGenerating' : s.status === 'error' ? 'recoError' : 'recoSectionEmpty')),
+          h('div', { className: 'dshm-record-wing-foot' },
+            h('button', { type: 'button', className: 'dshm-chipbtn', onClick: openDetails }, t('recordRecoDetails')),
+            visible.length
+              ? h(React.Fragment, null,
+                  artists ? null : h(IconButton, { label: t('playColumn'), onClick: () => playColumn(list) }, h(IconPlay, { size: 14 })),
+                  colRefresh(recordAxis))
+              : h(IconButton, { label: t('recoGenerate'), disabled: s.status === 'generating', onClick: () => reco.generate() }, h(IconSparkles, { size: 15 })),
+            notice || s.refreshError ? h('span', { className: 'dshm-record-notice dshm-record-muted', role: 'status' }, notice || s.refreshError) : null));
+      }
 
       if (s.status === 'generating') {
         return h('div', { className: 'dshm-reco-page' }, toolbar,
@@ -7650,8 +8265,13 @@ window.__ModuleLoader__.load({
     /* ================================================================
      * 12. Music panel (main slot): header + tabs + per-view body
      * ================================================================ */
-    function MusicPanel({ t, player, library, lyrics, reco, download, sync, history, likes, preview, warm, openView, openArtistPage, goBack, backLabel, setMiniHidden, ui, artistImages, artistPage, onboarding, likedSync, appleSync, ingest, useUi, useLibrary, usePlayer, useLyrics, useReco, useDownload, useSync, useHistory, useLikes, usePreview, useWarm, useArtistImages, useArtistPage, useOnboarding, useLikedSync, useAppleSync, useIngest }) {
+    function MusicPanel({ t, player, library, lyrics, reco, download, sync, history, likes, preview, warm, openView, openArtistPage, goBack, backLabel, setMiniHidden, ui, artistImages, artistPage, onboarding, likedSync, appleSync, ingest, themeSettingsOpen, useUi, useLibrary, usePlayer, useLyrics, useReco, useDownload, useSync, useHistory, useLikes, usePreview, useWarm, useArtistImages, useArtistPage, useOnboarding, useLikedSync, useAppleSync, useIngest }) {
       const view = useUi((s) => s.view);
+      const theme = useUi((s) => s.theme) || 'classic';
+      const settingsFromTheme = useUi((s) => s.settingsFromTheme);
+      const record = (view === 'settings' ? settingsFromTheme : theme) === 'record';
+      const recordSearch = useUi((s) => s.recordSearch);
+      const recordQueue = useUi((s) => s.recordQueue);
       const settingsSection = useUi((s) => s.settingsSection);
       const libTabWish = useUi((s) => s.libTabWish);
       const miniHidden = useUi((s) => s.miniHidden);
@@ -7691,6 +8311,8 @@ window.__ModuleLoader__.load({
       }, [likeNotice]);
       useEffect(() => {
         if (!toast) return undefined;
+        /* 面板没挂时升起的提示（如在悬浮条 ··· 里关掉迷你条）重挂后不再补弹：超过 10 秒的直接清掉 */
+        if (toast.at && Date.now() - toast.at > 10000) { ui.set({ toast: null }); return undefined; }
         const timer = setTimeout(() => ui.set({ toast: null }), toast.kind === 'artist' ? 9000 : 4000);
         return () => clearTimeout(timer);
       }, [toast]);
@@ -7701,14 +8323,15 @@ window.__ModuleLoader__.load({
         const cur = ui.getSnapshot();
         /* 进入设置也压栈：退出时回到进来前的那一页 */
         const stack = cur.view !== 'settings' ? [...(cur.navStack || []), { view: cur.view, artistName: cur.artistName || null }].slice(-20) : (cur.navStack || []);
-        ui.set({ view: 'settings', settingsSection: section || null, navStack: stack });
+        ui.set({ view: 'settings', settingsSection: section || null, settingsFromTheme: cur.theme || 'classic', navStack: stack });
       };
       const exitSettings = () => {
         const cur = ui.getSnapshot();
         const stack = cur.navStack || [];
         const top = stack[stack.length - 1];
-        if (top) ui.set({ view: top.view, artistName: top.artistName, settingsSection: null, navStack: stack.slice(0, -1) });
-        else ui.set({ view: 'library', settingsSection: null, navStack: [] });
+        const changed = cur.settingsFromTheme !== (cur.theme || 'classic');
+        if (top && !changed) ui.set({ view: top.view, artistName: top.artistName, settingsSection: null, navStack: stack.slice(0, -1) });
+        else ui.set({ view: themeHome(cur.theme), settingsSection: null, navStack: [] });
       };
 
       /* 全局键盘快捷键（桌面端肌肉记忆）：必须放在所有条件 return 之前，严守 React Hooks 顺序。
@@ -7722,9 +8345,10 @@ window.__ModuleLoader__.load({
           if (mod && (e.key === 'k' || e.key === 'K')) {
             const inp = document.querySelector('.dshm-panel .dshm-search input');
             if (inp) { e.preventDefault(); inp.focus(); inp.select && inp.select(); }
+            else if (record && view === 'record') { e.preventDefault(); openView('library', { recordSearch: true }); }
             return;
           }
-          if (typing) return;
+          if (typing && !(record && e.key === 'Escape')) return;
           if (e.code === 'Space' || e.key === ' ') {
             /* 按钮与链接上的 Space 本身就是点击：不要劫持 */
             if (el && /^(BUTTON|A)$/.test(el.tagName)) return;
@@ -7750,15 +8374,18 @@ window.__ModuleLoader__.load({
             }
             if (view === 'artist') { e.preventDefault(); goBack(); return; }
             const inp = document.querySelector('.dshm-panel .dshm-search input');
-            if (inp && inp.value) {
+            if (inp && inp.value && (!record || document.activeElement === inp)) {
               e.preventDefault();
               window.dispatchEvent(new CustomEvent('dshm:clear-search'));
+            } else if (record && view !== 'record') {
+              e.preventDefault();
+              goBack();
             }
           }
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
-      }, [view, player, goBack, onboarding]);
+      }, [view, player, goBack, onboarding, record, openView]);
 
       /* 二十六期：面板挂载 = 用户正看着面板 → 悬浮迷你条让位（底部播放栏接管走带，不再压在列表右下角）；
        * 卸载（切到别的面板）再还回来。和快捷键一样必须放在所有条件 return 之前，严守 Hooks 顺序。 */
@@ -7774,31 +8401,32 @@ window.__ModuleLoader__.load({
         ? h(PlayBar, { t, player, lyrics, useLyrics, likes, useLikes, usePlayer, openNow: () => openView('now'), openArtistPage, miniHidden, setMiniHidden })
         : null;
 
-      if (view === 'settings') {
-        /* 设置页也铺面板背景：和主面板同一个 BgLayer（ui.bg 单一来源），点选预设立刻在本页生效，不用回主面板看。
-           之前这里直接 return SettingsView，没包 .dshm-panel 也没挂背景层，所以设置页一直是空白底。 */
+      const settings = view === 'settings' ? h(SettingsView, {
+        t, onboarding, useOnboarding, sync, useSync, likedSync, useLikedSync, appleSync, useAppleSync,
+        useUi, useLikes, likes, library, theme, themeSettingsOpen,
+        onTheme: (id) => { ui.set({ theme: id }); writePrefs({ theme: id }); },
+        onBg: (id) => { ui.set({ bg: id }); writePrefs({ bg: id }); },
+        section: settingsSection,
+        onViewLikes: () => {
+          const home = themeHome(ui.getSnapshot().theme);
+          ui.set({ view: 'library', settingsSection: null, libTabWish: 'likes', navStack: home === 'record' ? [{ view: home }] : [] });
+        },
+        onExit: exitSettings,
+        onRoute: (target) => {
+          const home = themeHome(ui.getSnapshot().theme);
+          if (target === 'library' || target === 'likes') {
+            library.load();
+            setTimeout(() => library.load(), 1500);
+          }
+          const next = target === 'likes' ? { view: 'library', libTabWish: 'likes' }
+            : { view: home === 'record' || target === 'library' ? home : 'reco' };
+          ui.set({ ...next, settingsSection: null, navStack: target === 'likes' && home === 'record' ? [{ view: home }] : [] });
+        },
+      }) : null;
+
+      if (settings && !record) {
         return h('div', { className: 'dshm-panel', 'data-dshm-view': 'settings' },
-          h(BgLayer, { bg, kind: 'panel' }),
-          h(SettingsView, {
-            t, onboarding, useOnboarding, sync, useSync, likedSync, useLikedSync, appleSync, useAppleSync,
-            useUi, useLikes, likes, library,
-            onBg: (id) => { ui.set({ bg: id }); writePrefs({ bg: id }); },
-            section: settingsSection,
-            /* 导入结果里的「去我喜欢入库」：回曲库并直接打开「我喜欢」子页 */
-            onViewLikes: () => { ui.set({ view: 'library', settingsSection: null, libTabWish: 'likes', navStack: [] }); },
-            /* 退出设置 = 回到进设置之前的那一页（首启除外：首启没有上一页，回曲库） */
-            onExit: exitSettings,
-            onRoute: (target) => {
-              ui.set({ settingsSection: null, navStack: [] });
-              if (target === 'library' || target === 'likes') {
-                library.load();
-                setTimeout(() => library.load(), 1500);
-              }
-              /* 'likes' = 首启导入了喜欢列表还没入库：落到曲库页的「我喜欢」子页（入库按钮就在页头） */
-              ui.set(target === 'likes' ? { view: 'library', libTabWish: 'likes' } : { view: target === 'library' ? 'library' : 'reco' });
-            },
-          }),
-          bar);
+          h(BgLayer, { bg, kind: 'panel' }), settings, bar);
       }
 
       const tabs = [
@@ -7808,15 +8436,53 @@ window.__ModuleLoader__.load({
         { id: 'history', label: t('tabHistory') },
       ];
 
+      const libraryProps = { t, player, library, sync, download, preview, likes, openArtistPage, artistImages, likedSync, openSettings, ingest, warm,
+        useLikes, useSync, useDownload, useLibrary, usePlayer, useArtistImages, useLikedSync, useIngest };
+      const recoProps = { t, reco, download, player, library, likes, preview, history, openArtistPage, warm,
+        useReco, useDownload, useLibrary, useLikes, usePlayer, useHistory, useWarm };
+      const nowProps = { t, player, lyrics, usePlayer, useLyrics, openView, openArtistPage, artistImages, useArtistImages, likes, useLikes };
       const body = view === 'library'
-        ? h(LibraryView, { t, player, library, sync, download, preview, likes, openArtistPage, artistImages, likedSync, openSettings, ingest, warm, useLikes, useSync, useDownload, useLibrary, usePlayer, useArtistImages, useLikedSync, useIngest, tabWish: libTabWish, onTabWishDone: () => ui.set({ libTabWish: null }) })
+        ? h(LibraryView, { ...libraryProps, tabWish: libTabWish, focusSearch: record && recordSearch,
+            onTabWishDone: () => ui.set({ libTabWish: null }) })
         : view === 'reco'
-          ? h(RecoView, { t, reco, download, player, library, likes, preview, history, openArtistPage, warm, useReco, useDownload, useLibrary, useLikes, usePlayer, useHistory, useWarm })
+          ? h(RecoView, { ...recoProps, onStage: record })
           : view === 'artist'
             ? h(ArtistPageView, { t, reco, player, likes, preview, library, openView, openArtistPage, goBack, backLabel, artistImages, artistPage, warm, useUi, useLikes, useLibrary, usePlayer, useWarm, useArtistImages, useArtistPage })
             : view === 'history'
               ? h(HistoryView, { t, history, player, openArtistPage, artistImages, likes, useHistory, useLibrary, useArtistImages, useLikes })
-              : h(NowPlayingView, { t, player, lyrics, usePlayer, useLyrics, openView, openArtistPage, artistImages, useArtistImages, likes, useLikes });
+              : view === 'now' ? h(NowPlayingView, { ...nowProps, rightTabWish: record && recordQueue ? 'queue' : null }) : null;
+
+      const toastNode = toast
+        ? h('div', { className: cx('dshm-toast', toast.kind === 'error' && 'dshm-toast-error'), role: 'status' },
+            h('span', { className: 'dshm-toast-icon' },
+              toast.kind === 'dislike' ? h(IconThumbDown, { size: 14 })
+                : toast.kind === 'error' ? h(IconClose, { size: 14 })
+                  : toast.kind === 'mini' ? h(toast.on ? IconMini : IconMiniOff, { size: 14 })
+                    : h(IconCheck, { size: 14 })),
+            toast.kind === 'artist'
+              ? h('button', {
+                type: 'button', className: 'dshm-toast-main',
+                onClick: () => { ui.set({ toast: null }); openArtistPage(toast.name); },
+              }, t('artistReadyToast') + ' · ' + toast.name)
+              : h('span', { className: 'dshm-toast-text' }, toast.text || t('pageReadyToast')),
+            h('button', {
+              type: 'button', className: 'dshm-toast-x', 'aria-label': t('closeNotice'),
+              onClick: () => ui.set({ toast: null }),
+            }, h(IconClose, { size: 12 })))
+        : null;
+
+      if (record) {
+        const label = settings ? t('settingsTitle') : view === 'artist' ? t('artistPageTitle') : tabs.find((tab) => tab.id === view)?.label;
+        return h(React.Fragment, null,
+          h('div', { className: 'dshm-panel dshm-record-panel', 'data-dshm-theme': 'record' },
+            h(RecordStage, { t, bg, blocked: !!label, libraryProps, recoProps, nowProps, history, useHistory,
+              miniHidden, setMiniHidden, openSettings, openView }),
+            label ? h(RecordSheet, {
+              key: view, t, label, settings: !!settings, onClose: settings ? exitSettings : goBack,
+              bar: view === 'now' ? null : bar,
+            }, settings || body) : null),
+          toastNode);
+      }
 
       return h(React.Fragment, null,
         h('div', { className: 'dshm-panel' },
@@ -7846,23 +8512,7 @@ window.__ModuleLoader__.load({
                 }, tab.label, tab.dot ? h('span', { className: 'dshm-tab-dot', 'aria-hidden': true }) : null))))),
           h('div', { className: 'dshm-body', role: 'tabpanel' }, body),
           bar),
-        toast
-          ? h('div', { className: cx('dshm-toast', toast.kind === 'error' && 'dshm-toast-error'), role: 'status' },
-              h('span', { className: 'dshm-toast-icon' },
-                toast.kind === 'dislike' ? h(IconThumbDown, { size: 14 })
-                  : toast.kind === 'error' ? h(IconClose, { size: 14 })
-                    : h(IconCheck, { size: 14 })),
-              toast.kind === 'artist'
-                ? h('button', {
-                  type: 'button', className: 'dshm-toast-main',
-                  onClick: () => { ui.set({ toast: null }); openArtistPage(toast.name); },
-                }, t('artistReadyToast') + ' · ' + toast.name)
-                : h('span', { className: 'dshm-toast-text' }, toast.text || t('pageReadyToast')),
-              h('button', {
-                type: 'button', className: 'dshm-toast-x', 'aria-label': t('closeNotice'),
-                onClick: () => ui.set({ toast: null }),
-              }, h(IconClose, { size: 12 })))
-          : null);
+        toastNode);
     }
 
     /* ================================================================
@@ -7994,12 +8644,8 @@ window.__ModuleLoader__.load({
               className: cx('dshm-playbar-mode', modeActive && 'dshm-iconbtn-active'),
               onClick: () => player.cycleMode(),
             }, h(mode.icon, { size: 16 })),
-            /* 迷你条开关（二十六期从报头搬来）：它管的是「面板外的悬浮条」，面板内走带就在脚下 */
-            h(IconButton, {
-              label: t('miniToggle'), title: t('miniToggleHint'), className: 'dshm-playbar-toggle',
-              active: !miniHidden,
-              onClick: () => setMiniHidden(miniHidden ? false : true),
-            }, h(IconMini, { size: 16 })))));
+            /* 迷你条开关（二十六期从报头搬来）：它管的是「面板外的悬浮条」，面板内走带就在脚下；图标 / 底色 / 标签按开关态切换（二十九期） */
+            h(MiniToggle, { t, miniHidden, setMiniHidden, className: 'dshm-playbar-toggle' }))));
     }
 
     /* ================================================================
@@ -8706,10 +9352,13 @@ const DRAG_THRESHOLD = 4;
        * One-time prefs migration makes the mini player visible by default for
        * users whose stored prefs come from the old floating-ball behaviour. */
       const savedPrefs = readPrefs();
+      const initialTheme = THEMES.some(({ id }) => id === savedPrefs.theme) ? savedPrefs.theme : 'classic';
       const miniPrefsOk = savedPrefs.miniVersion === 2;
       if (!miniPrefsOk) writePrefs({ miniVersion: 2, miniHidden: false, miniCollapsed: false });
       const ui = createStore({
-        view: 'library',
+        view: themeHome(initialTheme),
+        theme: initialTheme,
+        settingsFromTheme: 'classic',
         miniHidden: miniPrefsOk ? !!savedPrefs.miniHidden : false,
         miniCollapsed: miniPrefsOk ? !!savedPrefs.miniCollapsed : false,
         artistName: null,
@@ -8728,10 +9377,10 @@ const DRAG_THRESHOLD = 4;
       /* 主视图切换：栈里只记「能回到的」视图（带歌手名），上限 20 */
       const openView = (view, extra) => {
         const cur = ui.getSnapshot();
-        const prev = cur.view === 'settings' || cur.view === 'artist' || cur.view === 'now' || cur.view === 'reco' || cur.view === 'library' || cur.view === 'history'
+        const prev = cur.view === 'settings' || cur.view === 'artist' || cur.view === 'now' || cur.view === 'reco' || cur.view === 'library' || cur.view === 'history' || cur.view === 'record'
           ? cur.view : null;
         const stack = prev && prev !== view ? [...(cur.navStack || []), { view: prev, artistName: cur.artistName || null }].slice(-20) : (cur.navStack || []);
-        ui.set({ view, navStack: stack, ...(extra || {}) });
+        ui.set({ view, navStack: stack, recordSearch: false, recordQueue: false, ...(extra || {}) });
       };
       const openArtistPage = (name) => {
         const cur = ui.getSnapshot();
@@ -8746,17 +9395,19 @@ const DRAG_THRESHOLD = 4;
         const top = stack[stack.length - 1];
         ui.set(top
           ? { view: top.view, artistName: top.artistName, settingsSection: null, navStack: stack.slice(0, -1) }
-          : { view: 'library', settingsSection: null, navStack: [] });
+          : { view: themeHome(cur.theme), settingsSection: null, navStack: [] });
       };
       const backLabel = (t) => {
         const cur = ui.getSnapshot();
         const top = (cur.navStack || [])[(cur.navStack || []).length - 1];
-        const names = { library: t('tabLibrary'), reco: t('tabReco'), now: t('tabNow'), history: t('tabHistory'), artist: (top && top.artistName) || t('artistPageTitle'), settings: t('settingsTitle') };
+        const names = { record: t('themeRecord'), library: t('tabLibrary'), reco: t('tabReco'), now: t('tabNow'), history: t('tabHistory'), artist: (top && top.artistName) || t('artistPageTitle'), settings: t('settingsTitle') };
         return top ? fmt(t('backTo'), { target: names[top.view] || names.library }) : fmt(t('backTo'), { target: names.library });
       };
       const setMiniHidden = (hidden) => {
-        /* Showing the mini player always restores the full bar (fab -> bar). */
-        ui.set(hidden ? { miniHidden: true } : { miniHidden: false, miniCollapsed: false });
+        /* Showing the mini player always restores the full bar (fab -> bar).
+         * 面板内悬浮条本来就让位：切一下开关眼前什么都不会变，所以每次切换都弹一条轻提示说清「发生了什么、去哪儿看」。 */
+        const toast = { kind: 'mini', on: !hidden, text: t(hidden ? 'miniHiddenToast' : 'miniShownToast'), at: Date.now() };
+        ui.set(hidden ? { miniHidden: true, toast } : { miniHidden: false, miniCollapsed: false, toast });
         writePrefs(hidden ? { miniHidden: true } : { miniHidden: false, miniCollapsed: false });
       };
       const setMiniCollapsed = (collapsed) => {
@@ -8827,7 +9478,7 @@ const DRAG_THRESHOLD = 4;
         componentDidCatch(error, info) {
           try { report({ kind: 'boundary', message: String((error && error.message) || error), stack: error && error.stack, componentStack: info && info.componentStack }); } catch { /* ignore */ }
         }
-        reset = () => { try { openView('library'); } catch { /* ignore */ } this.setState({ failed: false, error: null }); };
+        reset = () => { try { ui.set({ view: themeHome(ui.getSnapshot().theme), navStack: [] }); } catch { /* ignore */ } this.setState({ failed: false, error: null }); };
         render() {
           if (!this.state.failed) return this.props.children;
           const { t } = this.props;

@@ -167,7 +167,8 @@ export function createLikes({ storage, library, download, logger, history }) {
         data.removed[key] = { ...rest, key, artist, title, removedAt: Date.now() }
       }
       if (existed) await persist()
-      return { key, liked: false, disliked: false, trackId: resolvedId, inLibrary: Boolean(local), removed: existed }
+      // 取消 ♥ 不碰 👎：这首歌若还标着「不喜欢」，响应里如实回报 disliked:true（客户端据 res.disliked 决定 👎 按钮开态）
+      return { key, liked: false, disliked: Boolean(data.dislikes[key]), trackId: resolvedId, inLibrary: Boolean(local), removed: existed }
     }
 
     // 喜欢与不喜欢互斥：置喜欢时清掉不喜欢标记；重新喜欢 = 移出取消喜欢名单（下次同步恢复合并来源）
@@ -226,7 +227,8 @@ export function createLikes({ storage, library, download, logger, history }) {
     const clearedLike = Boolean(data.items[key])
     const entry = data.items[key]
     if (clearedLike) delete data.items[key]
-    if (!data.dislikes[key]) {
+    const newlyDisliked = !data.dislikes[key]
+    if (newlyDisliked) {
       data.dislikes[key] = { key, artist, title, album, durationMs, dislikedAt: Date.now() }
     }
     // 二十五期：👎 一首已 ♥ 的歌 = 同时取消 ♥ → 与 set({liked:false}) 同口径记入「取消喜欢名单」
@@ -237,7 +239,8 @@ export function createLikes({ storage, library, download, logger, history }) {
       data.removed[key] = { ...rest, key, artist, title, removedAt: Date.now() }
     }
     await persist()
-    await logTaste('dislike', { artist, title, trackId: resolvedId })
+    // 口味事件只在「新标记」时记一条：重复提交 disliked:true（双击 / 两处界面同时点）不刷新 👎 计数
+    if (newlyDisliked) await logTaste('dislike', { artist, title, trackId: resolvedId })
     return { key, disliked: true, liked: false, clearedLike, removed: clearedLike, trackId: resolvedId, inLibrary: Boolean(local) }
   }
 

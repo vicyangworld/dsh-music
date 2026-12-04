@@ -15,8 +15,8 @@ DeepSeek Harness Desktop 的音乐插件：播放本地曲库、同步歌词与�
 
 - npm 包名：`@vicyangorg/dsh-music`；品牌名与 GitHub 仓库仍为 `dsh-music`（原名 `dsh-music` 在 npm 被占位包占用，故用 scoped 名，见 `docs/publishing.md`）
 - 形态：DSH bundle（Host 服务 + Web 客户端面板）
-- 验证状态：一期～十四期均已验收通过（验收证据为内部文档，含本机数据，不随公开仓库发布）；`v0.8.16` 的 Apple Music 同步（`apple-sync-test` 50 + `apple-sync-realfs-test` 59，`client-render-smoke` 453）与试听缓存进度行、`v0.8.15` 的播放栏歌词三行显示 / 细进度线（`client-render-smoke` 420）、`v0.8.14` 的面板底部播放栏（`client-render-smoke` 414）与三条修复，`v0.8.13` 的「我喜欢」单行页头 / 首页播放直达，并随包推出 0.8.11 的冷启动三栏兜底 · Spotify 检测修复与 0.8.12 的内置 spotify-sync · 下载续传 · 平台核实层（`client-render-smoke` 321、`packaging-check` 16、`platform-verify` 12、`cold-start-sections` 6、`bundled-spotify-sync` 6、`download-resilience` 4、`lock-and-sync-discovery` 7、`media-core-search` 4、`binary-resolver` 3、`v6b4-test` 全过）、`v0.8.10` 的入库行级状态 / 可停止 / 音源匹配修复（`client-render-smoke` 317、`match-test` 15、`ingest-test` 7 组、`source-scan-test` 8、`verify-rank-test`、`download-queue-test`）、`v0.8.9` 的迷你条 ··· 菜单层叠修复（`client-render-smoke` 301）、`v0.8.8` 的新歌栏加满 / 华语补位（`reco-test` 222、`new-releases-refresh` 7）、`v0.8.7` 的新歌刷新兜底（6 个 HTTP 路由回归测试）、`v0.8.6` 的新歌推荐重推换批 / 试听播放体验、`v0.8.5` 的设置页改版（两列清单 / 自动保存 / 对比度）、`v0.8.4` 的背景预设重做 / 设置页即时背景 / 历史页透明卡片与 `v0.8.2` 的历史实时刷新、桌面歌词跳转修复均通过全套自动化测试（歌词跳转经真实桌面端复验），详见 `docs/publishing.md` §12–§19
-- 分发：`@vicyangorg/dsh-music@0.8.15` 已发布 GitHub Release + npm（https://github.com/vicyangworld/dsh-music/releases/tag/v0.8.15 ；npm `latest`）；`0.8.16`（Apple Music 收藏 / 歌单同步 + 试听缓存进度 + 三项同步缺陷修复）已发布：npm `latest`、[GitHub Release v0.8.16](https://github.com/vicyangworld/dsh-music/releases/tag/v0.8.16)；目录 PR [#20816](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/20816) 待合并
+- 验证状态：一期～十四期均已验收通过（验收证据为内部文档，含本机数据，不随公开仓库发布）；`v0.8.17` 的喜欢 / 不喜欢边界修复 · 推荐点歌行动效 · 迷你条开关状态（`like-dislike-matrix-test` 136、`client-render-smoke` 519）、`v0.8.16` 的 Apple Music 同步（`apple-sync-test` 50 + `apple-sync-realfs-test` 59，`client-render-smoke` 453）与试听缓存进度行、`v0.8.15` 的播放栏歌词三行显示 / 细进度线（`client-render-smoke` 420）、`v0.8.14` 的面板底部播放栏（`client-render-smoke` 414）与三条修复，`v0.8.13` 的「我喜欢」单行页头 / 首页播放直达，并随包推出 0.8.11 的冷启动三栏兜底 · Spotify 检测修复与 0.8.12 的内置 spotify-sync · 下载续传 · 平台核实层（`client-render-smoke` 321、`packaging-check` 16、`platform-verify` 12、`cold-start-sections` 6、`bundled-spotify-sync` 6、`download-resilience` 4、`lock-and-sync-discovery` 7、`media-core-search` 4、`binary-resolver` 3、`v6b4-test` 全过）、`v0.8.10` 的入库行级状态 / 可停止 / 音源匹配修复（`client-render-smoke` 317、`match-test` 15、`ingest-test` 7 组、`source-scan-test` 8、`verify-rank-test`、`download-queue-test`）、`v0.8.9` 的迷你条 ··· 菜单层叠修复（`client-render-smoke` 301）、`v0.8.8` 的新歌栏加满 / 华语补位（`reco-test` 222、`new-releases-refresh` 7）、`v0.8.7` 的新歌刷新兜底（6 个 HTTP 路由回归测试）、`v0.8.6` 的新歌推荐重推换批 / 试听播放体验、`v0.8.5` 的设置页改版（两列清单 / 自动保存 / 对比度）、`v0.8.4` 的背景预设重做 / 设置页即时背景 / 历史页透明卡片与 `v0.8.2` 的历史实时刷新、桌面歌词跳转修复均通过全套自动化测试（歌词跳转经真实桌面端复验），详见 `docs/publishing.md` §12–§19
+- 分发：`@vicyangorg/dsh-music@0.8.15` 已发布 GitHub Release + npm（https://github.com/vicyangworld/dsh-music/releases/tag/v0.8.15 ；npm `latest`）；`0.8.17`（喜欢 / 不喜欢边界修复 + 推荐点歌行动效 + 迷你条开关状态）已发布：npm `latest`、[GitHub Release v0.8.17](https://github.com/vicyangworld/dsh-music/releases/tag/v0.8.17)，目录 PR 见 `docs/publishing.md` §28；`0.8.16`（Apple Music 收藏 / 歌单同步 + 试听缓存进度 + 三项同步缺陷修复）：[GitHub Release v0.8.16](https://github.com/vicyangworld/dsh-music/releases/tag/v0.8.16)，目录 PR [#20816](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/20816) 已合并
 
 ## 功能
 | 模块 | 说明 |
@@ -182,6 +182,16 @@ DeepSeek Harness Desktop 的音乐插件：播放本地曲库、同步歌词与�
 | 卡片架头部「我喜欢」「N 首」可点 | 非空曲库顶部的「我喜欢」标题和「N 首」计数本身就是按钮（`dshm-favs-jump`，保留原字体样式，hover 变品牌色），onClick 与「查看全部 ›」完全相同 → `setLibTab('likes')`；空态那枚头也同样可点 |
 | 回归测试 | 新增 `tests/verify-rank-test.mjs`（stub 全局 fetch：1973 原版胜过排在最前的现场版与翻唱 / 短语转义 + limit 25 / 缓存复用 / 翻唱不算核实通过 / 负缓存 / 时长佐证 / 网络失败不落负缓存）；`download-queue-test` 补 key + stage + progress 回传 + 停止（按 key / all、kill 一次、cancelled 收尾、路由 400 / 405 / 200）；`ingest-test` 补交给下载队列的 hit 带 key + 停止时按 key 取消下载 / 作废 buffer / 计数一致；`client-render-smoke` 317/317，新增 16 项——下载中 42% 进度环 + 禁点 + 连点不发请求、搜索中、排价位次角标、核实中（任务 / 当场两种来源）、已入库 ✓、失败红描边 + 点击重试带 key、时长不符黄描边、浮层阶段文案、页头运行中变「停止入库」且点击调取消路由、浮层 pending=0 仍有停止、停止下载 → `cancel {all:true}`、cancelled 行「已停止」+ 汇总、停止后行回到普通态、过期任务排队态不算数 |
 
+## 0.8.17 新增（喜欢 / 不喜欢边界修复 · 推荐点歌行动效 · 迷你条开关看得见状态）
+
+| 模块 | 说明 |
+|---|---|
+| 喜欢 / 不喜欢 | `bundle/host/likes.js` 两处修复：`set({liked:false})` 的响应 `disliked` 改为如实回报（原固定 `false`，取消 ♥ 后若歌仍在 👎 名单会误报）；`setDislike({disliked:true})` 只在首次标记时记 `dislike` 口味事件（原对已标不喜欢的歌重复记）。客户端 `likeKey()` 补首尾空格裁剪与主机对齐（原界面查不到带空格曲目的 ♥ 状态）；`createLikesService.load()` 加 `loadSeq`，慢返回的旧列表响应不再覆盖刚写入的乐观状态（原偶发同时显示已喜欢又已不喜欢）。 |
+| 状态机测试 | 新增 `scripts/like-dislike-matrix-test.mjs`：7 种初始状态（从未标记 / 已 ♥ / 已 👎 / 取消过喜欢在名单 / 👎 掉已 ♥ 的歌 / 手改文件同时 ♥ 与 👎 / 手改文件 ♥ 却还在名单）× 4 种操作 × 4 种曲目（曲库按 id / 按歌手歌名含大小写与空格变体 / 非曲库无核实 / 非曲库有核实触发下载）共 136 项，逐项比对响应字段、`likes.json` v2、`tasteOf`、三张列表、`statusOf`、事件种类与计数、音频文件 size / mtime 不变、下载次数；参数校验（404 无效 id / 404 曲目不存在 / 400 缺歌手或歌名）与 HTTP 路由方法。 |
+| 推荐点歌行动效 | `SongRow` 的封面 ▶ 与标题区点击先 `flashRow(e)`：找最近 `.dshm-srow / .dshm-row`，加 `dshm-srow-flash`（1.1s：品牌色 26% 底 + scale .985→1，`color-mix` 走主题 token），`animationend` 收尾 + 1.6s 兜底、可重放；`reducedMotion()` 时不加类。工具栏提示 / 封面转圈等原反馈全部保留；行内 ♥ 按钮补 `stopPropagation`。 |
+| 迷你条开关 | 新 `MiniToggle` 组件（播放栏 `dshm-playbar-toggle`）：开启 = `IconMini`，关闭 = 新画的 `IconMiniOff`（虚线小窗 + 斜杠），开启态 `.dshm-minitoggle-on` 品牌色底；`aria-label` 「迷你条：已开启 / 已关闭」、title 与点击后的 toast 明说「离开音乐面板后显示 / 不再悬浮」；toast 带 `at` 时间戳，面板挂载时超过 10 秒的旧 toast 直接清掉。 |
+| 验证 | `client-render-smoke` 453 → 519（新增 ♥/👎 服务状态机 12 组、各入口按钮态、stale 响应竞争、flash 行为、开关方向 / toast / 图标切换）；`like-dislike-matrix-test` 136/136；变异复核：去掉任一修复对应用例必挂。既有 host 套件全绿，见 `docs/publishing.md` §28。 |
+
 ## 0.8.16 新增（Apple Music「喜爱的歌曲」+ 个人歌单同步：macOS 零操作 / 网页书签一步到位 · 试听缓存进度进浮层 · 三项同步缺陷修复）
 
 | 模块 | 说明 |
@@ -305,8 +315,8 @@ DeepSeek Harness Desktop 的音乐插件：播放本地曲库、同步歌词与�
 ## 安装
 插件以 bundle 形式安装在 desktop profile，**只用 `plugin_manager install_bundle`**（不手写 profile 配置）：
 ```
-plugin_manager install_bundle  target=@vicyangorg/dsh-music@0.8.16
-# 或 GitHub Release 附件：target=https://github.com/vicyangworld/dsh-music/releases/download/v0.8.16/vicyangorg-dsh-music-0.8.16.tgz
+plugin_manager install_bundle  target=@vicyangorg/dsh-music@0.8.17
+# 或 GitHub Release 附件：target=https://github.com/vicyangworld/dsh-music/releases/download/v0.8.17/vicyangorg-dsh-music-0.8.17.tgz
 # 或本地源码：target=<项目>/bundle
 ```
 以返回 `application: applied` 为准。安装后刷新现有 GUI 页面，左侧栏出现「音乐」面板。

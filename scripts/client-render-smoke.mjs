@@ -124,6 +124,17 @@ let listModalSkip = 0;
 let dislikeMockCleared = false; /* 二十五期 test hook：/library/dislike mock 是否回报 clearedLike（👎 掉一首已 ♥ 的歌） */
 let applePlaylistsMock = { syncedAt: 1, playlists: [] }; /* Apple Music test hook：/apple-music/playlists 回包 */
 let previewMock = null; /* 二十七期 test hook：/library/preview 回包覆盖（{status:409,error} 模拟管线锁被占 → 试听失败行） */
+/* 二十八期 test hook：有状态的 ♥/👎 主机模型（和 bundle/host/likes.js 同口径：♥ 与 👎 互斥、👎 掉已 ♥ 的歌回 clearedLike 并进名单）。
+   非空时接管 /library/likes、/library/dislikes、POST /library/like、POST /library/dislike 四条路由；为 null 时走原来各自的静态 mock。 */
+let tasteMock = null; /* { items:{}, dislikes:{}, removed:{} } */
+let likesGate = null; /* 下一次 GET /library/likes 先算好回包再等这个闸门（模拟「慢的旧请求后到」）；{ promise } */
+let tasteFailNext = false; /* 下一次 POST /library/like 回 500 */
+const tasteIds = { t1: { artist: '测试歌手', title: '测试歌曲' }, t2: { artist: '别的歌手', title: '另一首' } }; /* 曲库 id → 歌手/歌名（主机按 id 查曲库） */
+const tasteKey = (artist, title) => String(artist).trim() + '::' + String(title).trim();
+const tasteResolve = (q) => {
+  const meta = q.trackId ? tasteIds[q.trackId] : (q.artist && q.title ? { artist: q.artist, title: q.title } : null);
+  return meta ? { key: tasteKey(meta.artist, meta.title), artist: meta.artist.trim(), title: meta.title.trim(), trackId: q.trackId || null, inLibrary: !!q.trackId } : null;
+};
 const setCalls = []; /* 十七期 test hook：记录每次 setState 的目标值（noop setter 本身不改状态） */
 function recordSet(next) { setCalls.push(typeof next === 'function' ? next : next); }
 const fetchMock = async (url, init) => {
@@ -193,7 +204,38 @@ const fetchMock = async (url, init) => {
               ? { runId: 'r1', total: 1 }
             : url.includes('/liked-sync/qq/sync')
               ? { provider: 'qq', at: 1, durationMs: 5, total: 10, unavailable: 1, playlistName: '我喜欢', added: 3, existed: 5, skippedDisliked: 1, skippedRemoved: 2, removed: 2, removedItems: [{ title: '旧歌', artist: '某人' }] }
-              : url.includes('/library/removed/forget')
+              : tasteMock && url.includes('/library/likes')
+              ? (() => { /* 先按当下状态算好回包，再（可选）等闸门——闸门放行时回的仍是旧快照 */
+                  const body = { items: Object.values(tasteMock.items), total: Object.keys(tasteMock.items).length, removedCount: Object.keys(tasteMock.removed).length };
+                  const g = likesGate; likesGate = null;
+                  return g ? g.promise.then(() => body) : body;
+                })()
+            : tasteMock && url.includes('/library/dislikes')
+              ? { items: Object.values(tasteMock.dislikes), total: Object.keys(tasteMock.dislikes).length }
+            : tasteMock && url.includes('/library/like') && init && init.method === 'POST'
+              ? (() => {
+                  const q = JSON.parse(String(init.body)); const m = tasteResolve(q); const host = tasteMock;
+                  if (!m) return { error: '缺少歌手名 artist 或歌名 title' };
+                  if (q.liked === false) {
+                    const existed = !!host.items[m.key];
+                    if (existed) { const { source, ...rest } = host.items[m.key]; host.removed[m.key] = { ...rest, key: m.key, removedAt: 1700000000000 }; delete host.items[m.key]; }
+                    return { key: m.key, liked: false, disliked: !!host.dislikes[m.key], trackId: m.trackId, inLibrary: m.inLibrary, removed: existed };
+                  }
+                  delete host.dislikes[m.key]; delete host.removed[m.key];
+                  host.items[m.key] = { key: m.key, artist: m.artist, title: m.title, album: q.album || null, durationMs: q.durationMs || null, trackId: m.trackId, inLibrary: m.inLibrary };
+                  return { key: m.key, liked: true, disliked: false, trackId: m.trackId, inLibrary: m.inLibrary, removed: false };
+                })()
+            : tasteMock && url.includes('/library/dislike') && init && init.method === 'POST'
+              ? (() => {
+                  const q = JSON.parse(String(init.body)); const m = tasteResolve(q); const host = tasteMock;
+                  if (!m) return { error: '缺少歌手名 artist 或歌名 title' };
+                  if (q.disliked === false) { delete host.dislikes[m.key]; return { key: m.key, disliked: false, liked: !!host.items[m.key], trackId: m.trackId, inLibrary: m.inLibrary }; }
+                  const clearedLike = !!host.items[m.key];
+                  if (clearedLike) { const { source, ...rest } = host.items[m.key]; host.removed[m.key] = { ...rest, key: m.key, removedAt: 1700000000000 }; delete host.items[m.key]; }
+                  if (!host.dislikes[m.key]) host.dislikes[m.key] = { key: m.key, artist: m.artist, title: m.title, album: q.album || null, durationMs: q.durationMs || null, dislikedAt: 1700000000000 };
+                  return { key: m.key, disliked: true, liked: false, clearedLike, removed: clearedLike, trackId: m.trackId, inLibrary: m.inLibrary };
+                })()
+            : url.includes('/library/removed/forget')
                 ? { forgotten: true }
                 : url.includes('/library/removed')
                   ? { items: [{ key: '云歌手::云歌A', artist: '云歌手', title: '云歌A', album: '云专辑', removedAt: 1700000000000, sources: { netease: 'p1' }, trackId: null }], total: 1 }
@@ -216,6 +258,10 @@ const fetchMock = async (url, init) => {
                       ? histAppendMock(JSON.parse(String(init.body)))
                       : { events: histEventsMock, total: histEventsMock.length })
                     : { imageUrl: 'http://img/orig.jpg', thumbnailUrl: 'http://img/thumb.jpg' };
+  if (tasteFailNext && tasteMock && init && init.method === 'POST' && /\/library\/(like|dislike)(\?|$)/.test(String(url))) {
+    tasteFailNext = false;
+    return { ok: false, status: 500, json: async () => ({ error: '喜欢服务内部错误' }) };
+  }
   if (previewMock && url.includes('/library/preview')) return { ok: false, status: previewMock.status || 409, json: async () => ({ error: previewMock.error }) };
   return { ok: true, json: async () => body };
 };
@@ -560,8 +606,14 @@ check('hero shows title + first-run note + three selling points', has(firstTree,
 check('first-run foot: skip + finish', has(firstTree, (n) => cls(n) === 'dshm-wbtn dshm-wbtn-primary' && (n.children || []).includes('welcomeFinish'))
   && has(firstTree, (n) => cls(n) === 'dshm-wbtn' && (n.children || []).includes('welcomeSkip')));
 const sectionIds = walk(firstTree).filter((n) => cls(n) === 'dshm-set-section').map((n) => (n.props || {})['aria-label']);
-check('three sections in order: liked / taste / library', JSON.stringify(sectionIds) === JSON.stringify(['setLikedTitle', 'setTasteTitle', 'setLibTitle']),
+check('first-run sections in order: liked / taste / library (三十期：theme section closed by default — THEME_SETTINGS_OPEN=false)', JSON.stringify(sectionIds) === JSON.stringify(['setLikedTitle', 'setTasteTitle', 'setLibTitle'])
+  && !has(firstTree, (n) => (n.props || {})['data-theme-choice']),
   JSON.stringify(sectionIds));
+const firstTreeOpen = expand(music({ ...baseProps, useOnboarding: (sel) => sel(firstRunSnap), themeSettingsOpen: true }));
+check('…with themeSettingsOpen=true the first-run page gains the theme section (4 sections, two swatches)', (() => {
+  const ids = walk(firstTreeOpen).filter((n) => cls(n) === 'dshm-set-section').map((n) => (n.props || {})['aria-label']);
+  return JSON.stringify(ids) === JSON.stringify(['setLikedTitle', 'setTasteTitle', 'setLibTitle', 'themeTitle']) && walk(firstTreeOpen).filter((n) => (n.props || {})['data-theme-choice']).length === 2;
+})(), JSON.stringify(walk(firstTreeOpen).filter((n) => cls(n) === 'dshm-set-section').map((n) => (n.props || {})['aria-label'])));
 check('liked section = four provider rows: 网易云 / QQ 音乐 / Spotify / Apple Music', walk(firstTree).filter(isCard).map((n) => n.props['data-provider']).join(',') === 'netease,qq,spotify,apple',
   walk(firstTree).filter(isCard).map((n) => n.props['data-provider']).join(','));
 svc.likedSync.selectTab('spotify');
@@ -960,7 +1012,8 @@ check('floating badge hides the bar controls', !has(collapsedTree, (n) => cls(n)
     && /\.dshm-group-head,\.dshm-set-foot\{background:color-mix\(in srgb,var\(--dsw-alias-bg-base\) 82%,transparent\);backdrop-filter:blur\(10px\);-webkit-backdrop-filter:blur\(10px\);\}/.test(src));
   check('settings page sits inside the panel shell above its own background layer',
     /\.dshm-panel > \.dshm-settings\{flex:1 1 0;min-height:0;height:auto;z-index:1;\}/.test(src)
-    && /if \(view === 'settings'\) \{[\s\S]{0,400}return h\('div', \{ className: 'dshm-panel', 'data-dshm-view': 'settings' \},\s*h\(BgLayer, \{ bg, kind: 'panel' \}\),\s*h\(SettingsView,/.test(src));
+    && has(firstTree, (n) => cls(n) === 'dshm-panel' && n.props['data-dshm-view'] === 'settings'
+      && cls(n.children[0]) === 'dshm-bg' && cls(n.children[1]).includes('dshm-settings')));
   check('0.8.5 settings: returning mode = 132px label column grid + hairline separators; one selection colour (brand) for chips and tiles; status/placeholder contrast tokens',
     /\.dshm-settings-returning \.dshm-set-section\{display:grid;grid-template-columns:132px minmax\(0,1fr\);column-gap:24px;padding:22px 0;border-bottom:1px solid var\(--dsw-alias-border-l1\);scroll-margin-top:64px;\}/.test(src)
     && /\.dshm-wchip-on,\.dshm-wchip-on:hover\{background:color-mix\(in srgb,var\(--dsw-alias-brand-primary\) 9%,var\(--dsw-alias-bg-layer-1\)\);color:var\(--dsw-alias-label-primary\);/.test(src)
@@ -1036,14 +1089,14 @@ const uiStoreEarly = svc.hooks && svc.hooks.ui;
     return parts.every(Boolean);
   })(), 'parts=' + JSON.stringify(checkParts) + ' dis=' + JSON.stringify((() => { const d = barNode && walk(barNode).find((n) => cls(n).split(' ').includes('dshm-playbar-dislike')); return d && [d.props['aria-label'], d.props['aria-pressed']]; })())
     + ' mode=' + JSON.stringify((() => { const m = barNode && walk(barNode).find((n) => cls(n).split(' ').includes('dshm-playbar-mode')); return m && [m.props['aria-label'], !!m.props['aria-pressed'], cls(m)]; })()));
-  check('…source-level: PlayBar calls cycleMode + setDislike directly (no menu markup), and the mini-bar toggle uses the picture-in-picture IconMini', (() => {
+  check('…source-level: PlayBar calls cycleMode + setDislike directly (no menu markup), and the mini-bar toggle is the shared MiniToggle (二十九期: picture-in-picture icon pair)', (() => {
     const a = src.indexOf('function PlayBar(');
     const fn = src.slice(a, src.indexOf('\n    }\n', a));
     const iconA = src.indexOf('const IconMini = makeIcon([');
     const icon = iconA >= 0 ? src.slice(iconA, src.indexOf(']);', iconA)) : '';
     return /player\.cycleMode\(\)/.test(fn) && /likes\.setDislike\(track, !dislikedNow\)/.test(fn)
       && !/role: 'menu'|aria-haspopup|dshm-mini-menu|collapseToFab|setMiniCollapsed|hideMini|miniCollapse|modeHintShort/.test(fn)
-      && /className: 'dshm-playbar-toggle',[\s\S]{0,200}h\(IconMini, \{ size: 16 \}\)/.test(fn)
+      && /h\(MiniToggle, \{ t, miniHidden, setMiniHidden, className: 'dshm-playbar-toggle' \}\)/.test(fn)
       && /\['rect', \{ x: 3, y: 4\.5, width: 18, height: 15, rx: 2\.5 \}\]/.test(icon) && /\['rect', \{ x: 11\.5, y: 11\.5, width: 8, height: 6, rx: 1\.3, \.\.\.FILLED \}\]/.test(icon);
   })(), 'iconMini=' + /const IconMini = makeIcon\(/.test(src));
   const part = (tree, name) => walk(tree).find((n) => cls(n).split(' ').includes('dshm-playbar-' + name));
@@ -1139,17 +1192,23 @@ const uiStoreEarly = svc.hooks && svc.hooks.ui;
   check('…settings page gets the bar too (bg → settings → bar)', settingsKids.length === 3 && cls(settingsKids[2]).split(' ').includes('dshm-playbar'),
     'kids=' + settingsKids.map(cls).join('|'));
   state.view = 'library';
-  /* 迷你条开关搬到了栏内（二十六期第二版）：报头不再有开关；栏内开关 title 解释「面板外的悬浮条」语义，aria-pressed 跟 miniHidden 反向 */
+  /* 迷你条开关搬到了栏内（二十六期第二版）：报头不再有开关；栏内开关 title 解释「面板外的悬浮条」语义，aria-pressed 跟 miniHidden 反向
+   * 二十九期：开着 = 实心小条图标 + 品牌色底类 + 「已开启」标签；关着 = 虚线空框 + 斜杠图标 + 「已关闭」标签 / 提示 */
   const toggle = walk(withBar).find((n) => cls(n).split(' ').includes('dshm-playbar-toggle'));
   const headerNode = walk(withBar).find((n) => cls(n) === 'dshm-header');
-  check('…mini-bar toggle lives on the bar (header carries none now); tooltip explains the scope (floating bar = outside the panel)', (() => {
+  const svgParts = (node) => (node ? walk(node).filter((n) => n.type === 'rect' || n.type === 'path').map((n) => n.type) : []);
+  check('…mini-bar toggle lives on the bar (header carries none now); tooltip explains the scope (floating bar = outside the panel); ON = solid mini-bar icon + tinted + "已开启"', (() => {
     const inHeader = headerNode ? walk(headerNode).filter((n) => /dshm-chipbtn-toggle/.test(cls(n)) || (n.props || {})['aria-label'] === 'miniToggle').length : -1;
-    return !!toggle && toggle.type === 'button' && toggle.props.title === 'miniToggleHint' && toggle.props['aria-pressed'] === true && toggle.props['aria-label'] === 'miniToggle' && inHeader === 0;
-  })(), 'title=' + (toggle && toggle.props.title) + ' header=' + !!headerNode);
+    return !!toggle && toggle.type === 'button' && toggle.props.title === 'miniToggleHint' && toggle.props['aria-pressed'] === true && toggle.props['aria-label'] === 'miniToggleOn'
+      && cls(toggle).split(' ').includes('dshm-minitoggle-on') && inHeader === 0
+      && JSON.stringify(svgParts(toggle)) === JSON.stringify(['rect', 'rect']);
+  })(), 'title=' + (toggle && toggle.props.title) + ' header=' + !!headerNode + ' parts=' + JSON.stringify(svgParts(toggle)));
   const offTree = expand(music({ ...baseProps, useUi: (sel) => sel({ ...state, miniHidden: true }) }));
   const offToggle = walk(offTree).find((n) => cls(n).split(' ').includes('dshm-playbar-toggle'));
-  check('…toggle reflects prefs (miniHidden=true → aria-pressed=false) and stays on the bar — the only control surface inside the panel',
-    !!offToggle && offToggle.props['aria-pressed'] === false && !walk(offTree).some((n) => /dshm-chipbtn-toggle/.test(cls(n))), 'pressed=' + (offToggle && offToggle.props['aria-pressed']));
+  check('…toggle reflects prefs (miniHidden=true → aria-pressed=false), switches to the OFF icon (dashed frame + slash) and says "已关闭", stays on the bar — the only control surface inside the panel',
+    !!offToggle && offToggle.props['aria-pressed'] === false && offToggle.props['aria-label'] === 'miniToggleOff' && offToggle.props.title === 'miniToggleHintOff'
+      && !cls(offToggle).split(' ').includes('dshm-minitoggle-on') && JSON.stringify(svgParts(offToggle)) === JSON.stringify(['rect', 'rect', 'path'])
+      && !walk(offTree).some((n) => /dshm-chipbtn-toggle/.test(cls(n))), 'pressed=' + (offToggle && offToggle.props['aria-pressed']));
   /* 悬浮条让位 */
   uiStoreEarly.set({ miniRect: { left: 1200, top: 800, w: 380, h: 96, collapsed: false } });
   state.panelActive = true;
@@ -1290,10 +1349,17 @@ check('returning settings view renders a compact title row (back arrow + title; 
   && !has(realSettingsTree, (n) => /dshm-count|dshm-set-head-icon/.test(cls(n))));
 const retLabels = walk(realSettingsTree).filter((n) => cls(n) === 'dshm-set-label').map((n) => (n.children || []).join(','));
 const retSections = walk(realSettingsTree).filter((n) => cls(n) === 'dshm-set-section');
-check('returning settings is a two-column list: 4 labelled sections (liked / taste / library / background), each = label + body, no subs', JSON.stringify(retLabels) === JSON.stringify(['setLikedTitle', 'setTasteTitle', 'setLibTitle', 'bgTitle'])
+check('returning settings is a two-column list: 4 labelled sections (liked / taste / library / background — 三十期：theme closed by default), each = label + body, no subs', JSON.stringify(retLabels) === JSON.stringify(['setLikedTitle', 'setTasteTitle', 'setLibTitle', 'bgTitle'])
   && retSections.length === 4 && retSections.every((s) => { const k = s.children || []; return cls(k[0]) === 'dshm-set-label' && cls(k[1]) === 'dshm-set-body'; })
+  && !has(realSettingsTree, (n) => (n.props || {})['data-theme-choice'] || (n.props || {})['aria-label'] === 'themeTitle')
   && !has(realSettingsTree, (n) => cls(n) === 'dshm-wstep-sub') && has(realSettingsTree, (n) => cls(n) === 'dshm-settings dshm-settings-returning'),
   JSON.stringify(retLabels));
+const openSettingsTree = expand(music({ ...realProps, themeSettingsOpen: true }));
+check('…with themeSettingsOpen=true the returning page is back to 5 sections with the theme swatches (classic checked)', (() => {
+  const labels = walk(openSettingsTree).filter((n) => cls(n) === 'dshm-set-label').map((n) => (n.children || []).join(','));
+  const sw = walk(openSettingsTree).filter((n) => (n.props || {})['data-theme-choice']);
+  return JSON.stringify(labels) === JSON.stringify(['setLikedTitle', 'setTasteTitle', 'setLibTitle', 'themeTitle', 'bgTitle']) && sw.length === 2 && sw[0].props['aria-checked'] === true;
+})(), JSON.stringify(walk(openSettingsTree).filter((n) => cls(n) === 'dshm-set-label').map((n) => (n.children || []).join(','))));
 check('first-run wizard keeps the card/foot layout and only loses the icon chips', !/dshm-set-head-icon/.test(src)
   && /\.dshm-settings-first \.dshm-set-body\{display:contents;\}/.test(src));
 const backBtn = walk(realSettingsTree).find((n) => cls(n) === 'dshm-set-back');
@@ -2600,7 +2666,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   check('no locate pill is rendered when the current row is on screen (IntersectionObserver absent ⇒ visible)', !has(tree, (n) => cls(n) === 'dshm-locate-pill'));
   check('CSS: locate pill is sticky-bottom inside the list; current-row play button stays visible; flash honours reduced motion',
     /\.dshm-locate-pill\{position:sticky;bottom:12px/.test(src) && /\.dshm-row-current \.dshm-row-play-cur\{opacity:1/.test(src)
-    && /\.dshm-row-flash\{animation:dshm-row-flash 1\.4s/.test(src) && /\.dshm-modal-mask,\.dshm-row-flash\{animation:none;\}/.test(src));
+    && /\.dshm-row-flash\{animation:dshm-row-flash 1\.4s/.test(src) && /\.dshm-modal-mask,\.dshm-row-flash,\.dshm-srow-flash\{animation:none;\}/.test(src));
   check('locale: resume / locate keys exist in both languages', /resume: '继续'/.test(src) && /resume: 'Resume'/.test(src) && /locate: '定位'/.test(src) && /locate: 'Locate'/.test(src));
   store.set({ track: null, queue: [], queueIndex: -1, position: 0, duration: 0, playing: false });
   libState = libKeep;
@@ -2788,6 +2854,335 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   check('CSS: 👎 on-state is a solid, visible chip (not the old faint hover tint); delete chip is danger-coloured; toast text/error variants',
     /\.dshm-dislike-btn-on,\.dshm-dislike-btn-on:hover\{color:var\(--dsw-alias-label-primary\);background:var\(--dsw-alias-interactive-bg-active\);\}/.test(src)
     && /\.dshm-removed-del\{color:var\(--dsw-alias-state-error-primary\);\}/.test(src) && /\.dshm-toast-error \.dshm-toast-icon\{color:var\(--dsw-alias-state-error-primary\);\}/.test(src));
+}
+
+/* Theme selection and record playback use the production components. */
+{
+  const store = svc.ui;
+  store.set({ view: 'settings', theme: 'classic', settingsFromTheme: 'classic', navStack: [{ view: 'library' }], settingsSection: null });
+  const props = { ...baseProps, useUi: (selector) => selector(store.getSnapshot()), themeSettingsOpen: true };
+  const render = () => expand(music(props));
+  const find = (tree, predicate) => walk(tree).find(predicate);
+  /* 三十期：默认（不传 themeSettingsOpen）设置页没有主题分节——经典主题与唱片主题（sheet）都没有；入口关着不等于唱片舞台不可用 */
+  check('三十期: by default the settings page carries no theme section (classic) and none in the record sheet either', (() => {
+    const closedClassic = walk(expand(music({ ...baseProps, useUi: (sel) => sel({ ...store.getSnapshot(), theme: 'classic' }) })));
+    const closedRecord = walk(expand(music({ ...baseProps, useUi: (sel) => sel({ ...store.getSnapshot(), theme: 'record', settingsFromTheme: 'record' }) })));
+    return !closedClassic.some((n) => (n.props || {})['data-theme-choice'] || (n.props || {})['aria-label'] === 'themeTitle')
+      && !closedRecord.some((n) => (n.props || {})['data-theme-choice'] || (n.props || {})['aria-label'] === 'themeTitle')
+      && closedClassic.filter((n) => cls(n) === 'dshm-set-section').length === 4
+      && /const THEME_SETTINGS_OPEN = false;/.test(src);
+  })(), 'src=' + /const THEME_SETTINGS_OPEN = (true|false);/.exec(src)?.[1]);
+  const options = walk(render()).filter((node) => node.props['data-theme-choice']);
+  check('theme settings use two keyboard-focusable swatches', options.length === 2 &&
+    options[0].props['aria-checked'] === true && options.every((node) => node.type === 'button'));
+  const keptTrack = svc.player.source.getSnapshot().track;
+  options[1].props.onClick();
+  check('record theme persists without resetting playback', store.getSnapshot().theme === 'record' &&
+    JSON.parse(localStorage.getItem('dsh-music.prefs')).theme === 'record' && svc.player.source.getSnapshot().track === keptTrack);
+  find(render(), (node) => node.props['aria-label'] === 'settingsBack').props.onClick();
+  check('exiting settings lands on the record stage', store.getSnapshot().view === 'record');
+  const stage = render();
+  check('record stage shows lyrics, seek arc, history, both lists and Playground',
+    ['dshm-record-disc', 'dshm-lyric-line', 'dshm-record-progress-input', 'dshm-record-recent', 'dshm-record-playground']
+      .every((name) => has(stage, (node) => cls(node).includes(name))) &&
+    walk(stage).filter((node) => cls(node) === 'dshm-record-wing').length === 2 &&
+    has(stage, (node) => node.children.includes('playgroundComing')));
+  const seek = find(stage, (node) => cls(node) === 'dshm-record-progress-input');
+  const positions = [];
+  const originalSeek = svc.player.seek;
+  svc.player.seek = (seconds) => positions.push(seconds);
+  seek.props.onKeyDown({ key: 'End', preventDefault: noop, stopPropagation: noop });
+  seek.props.onKeyDown({ key: 'Home', preventDefault: noop, stopPropagation: noop });
+  svc.player.seek = originalSeek;
+  check('the circular seek control supports Home and End', positions.join(',') === '200,0', positions.join(','));
+  find(stage, (node) => node.type === 'button' && node.children.includes('recordLibraryDetails')).props.onClick();
+  const library = render();
+  check('the record library sheet carries the existing search', has(library, (node) =>
+    node.props.role === 'dialog' && node.props['aria-label'] === 'tabLibrary') &&
+    has(library, (node) => node.type === 'input' && node.props.type === 'search'));
+  find(library, (node) => node.props['aria-label'] === 'recordClose').props.onClick();
+  find(render(), (node) => node.type === 'button' && node.props['aria-label'] === 'tabNowQueue').props.onClick();
+  check('the disc queue button opens the existing queue', store.getSnapshot().view === 'now' &&
+    has(render(), (node) => cls(node) === 'dshm-queue-list'));
+  svc.goBack();
+  find(render(), (node) => node.type === 'button' && node.props['aria-label'] === 'settingsTitle').props.onClick();
+  const recordSettings = render();
+  check('record settings opens in a sheet with the saved theme selected',
+     has(recordSettings, (node) => node.props.role === 'dialog' && node.props['aria-label'] === 'settingsTitle') &&
+     has(recordSettings, (node) => node.props['data-theme-choice'] === 'record' && node.props['aria-checked'] === true));
+  find(recordSettings, (node) => node.props['data-theme-choice'] === 'classic').props.onClick();
+  find(render(), (node) => node.props['aria-label'] === 'settingsBack').props.onClick();
+  check('switching back restores the classic tabs', store.getSnapshot().view === 'library' &&
+    !has(render(), (node) => node.props['data-dshm-theme'] === 'record') &&
+    has(render(), (node) => cls(node) === 'dshm-tabs'));
+}
+
+/* 二十八期：♥ / 👎 逻辑关系全量复核（客户端服务层状态机 + 各界面按钮）+ 点推荐行的动效。
+ * 换上有状态的主机模型 tasteMock（与 bundle/host/likes.js 同口径：♥ 与 👎 互斥、👎 掉已 ♥ 的歌回 clearedLike 并进名单），
+ * 按「从未标记 → ♥ → 👎 → 取消 ♥ → 取消 👎 → 👎 → ♥ → 取消 ♥」逐步走，每步核对 store / 请求体 / 提示；再验错误路径与「慢的旧回包后到」竞争。 */
+{
+  const L = svc.likes;
+  const snap = () => L.source.getSnapshot();
+  const song = { artist: '测试歌手', title: '测试歌曲', album: '测试专辑', durationMs: 200000 };
+  const KEY = '测试歌手::测试歌曲';
+  const wait = () => new Promise((r) => setTimeout(r, 0));
+  const lastBody = (path) => { const b = fetchBodies.filter((x) => x.url.includes(path) && !x.url.includes(path + 's')); return b.length ? JSON.parse(b[b.length - 1].body) : null; };
+  const reset = () => {
+    tasteMock = { items: {}, dislikes: {}, removed: {} };
+    L.source.set({ keys: {}, dislikes: {}, items: [], dislikeItems: [], removedCount: 0, dislikeCount: 0, loaded: true, error: null, notice: null });
+  };
+  reset();
+  /* 1. 从未标记 → ♥：推荐条目没有曲库 id → 按歌手+歌名请求；乐观更新，主机确认 */
+  const r1 = await L.toggle(song, true); await wait();
+  const b1 = lastBody('/library/like');
+  check('♥ from neutral: POSTs artist+title (no trackId), store marks liked and not disliked', !!b1 && b1.liked === true && b1.trackId === undefined
+    && b1.artist === '测试歌手' && b1.title === '测试歌曲' && L.isLiked(song) && !L.isDisliked(song) && r1.liked === true && r1.disliked === false, JSON.stringify(b1));
+  check('…after the follow-up refresh the ♥ survives (host list agrees with the optimistic update)', !!snap().keys[KEY] && !snap().dislikes[KEY] && snap().removedCount === 0);
+  /* 2. 再 ♥ 一次（幂等） */
+  await L.toggle(song, true); await wait();
+  check('♥ again is idempotent (still liked, host keeps exactly one entry, no 👎)', L.isLiked(song) && !L.isDisliked(song) && Object.keys(tasteMock.items).length === 1 && r1.key === KEY);
+  /* 3. 已 ♥ → 👎：主机 clearedLike，客户端撤 ♥、标 👎、名单计数 +1，提示是「同时取消了 ♥」变体 */
+  const r3 = await L.setDislike(song, true); await wait();
+  check('👎 on a ♥-ed song clears the ♥, marks the dislike and bumps removedCount', r3.clearedLike === true && r3.removed === true && !L.isLiked(song) && L.isDisliked(song)
+    && snap().removedCount === 1 && !!tasteMock.dislikes[KEY] && !tasteMock.items[KEY] && !!tasteMock.removed[KEY], JSON.stringify(r3));
+  check('…the notice says dislike + clearedLike (toast copy = 同时取消了 ♥)', !!snap().notice && snap().notice.kind === 'dislike' && snap().notice.clearedLike === true && snap().notice.title === '测试歌曲');
+  /* 4. 再 👎 一次（双击 / 重复点）：幂等，名单不重复计数，提示不再是「同时取消了 ♥」 */
+  const r4 = await L.setDislike(song, true); await wait();
+  check('👎 again is idempotent (still disliked, removedCount not bumped again, clearedLike false)', r4.clearedLike === false && r4.removed === false && L.isDisliked(song) && !L.isLiked(song)
+    && snap().removedCount === 1 && !!snap().notice && snap().notice.clearedLike === false, JSON.stringify(r4));
+  /* 5. 已 👎 的歌点「取消喜欢」（其它入口可能发出 liked:false）：主机如实回报仍 👎，客户端不许把 👎 清掉 */
+  const r5 = await L.toggle(song, false); await wait();
+  check('unlike on a disliked song keeps the dislike (host reports disliked:true, client leaves it)', r5.liked === false && r5.disliked === true && r5.removed === false
+    && L.isDisliked(song) && !L.isLiked(song) && snap().removedCount === 1, JSON.stringify(r5));
+  /* 6. 取消 👎 */
+  const r6 = await L.setDislike(song, false); await wait();
+  check('undislike clears it, leaves an undislike notice, and never touches the removed list', r6.disliked === false && !L.isDisliked(song) && !L.isLiked(song)
+    && !!snap().notice && snap().notice.kind === 'undislike' && snap().removedCount === 1 && !tasteMock.dislikes[KEY] && !!tasteMock.removed[KEY]);
+  /* 7. 从未标记 → 👎：不进名单、计数不变 */
+  reset();
+  const r7 = await L.setDislike(song, true); await wait();
+  check('👎 from neutral: no clearedLike, removedCount stays 0, host removed list empty', r7.clearedLike === false && r7.removed === false && L.isDisliked(song) && !L.isLiked(song)
+    && snap().removedCount === 0 && Object.keys(tasteMock.removed).length === 0);
+  /* 8. 已 👎 → ♥：互斥——主机清掉 👎，客户端同步 */
+  const r8 = await L.toggle(song, true); await wait();
+  check('♥ on a disliked song clears the dislike (mutual exclusion on both sides)', r8.liked === true && r8.disliked === false && L.isLiked(song) && !L.isDisliked(song)
+    && !tasteMock.dislikes[KEY] && !!tasteMock.items[KEY], JSON.stringify(r8));
+  /* 9. 同一首歌按曲库 id 走 trackId，和按歌手+歌名落到同一个 key */
+  reset();
+  await L.toggle({ id: 't1', artist: '测试歌手', title: '测试歌曲' }, true); await wait();
+  const b9 = lastBody('/library/like');
+  check('♥ by library id POSTs {trackId, liked} and lands on the same key as by-name lookups', !!b9 && b9.trackId === 't1' && b9.artist === undefined
+    && L.isLiked(song) && L.isLiked({ id: 't1', artist: '测试歌手', title: '测试歌曲' }) && snap().keys[KEY] && snap().keys[KEY].inLibrary === true, JSON.stringify(b9));
+  /* 10. 歌手/歌名带空白：本地 key 与主机同形（都 trim），请求体原样带空白让主机裁 */
+  check('…lookup with leading/trailing whitespace resolves to the same key (likeKey trims like the host)', L.isLiked({ artist: ' 测试歌手 ', title: '\t测试歌曲 ' }));
+  await L.toggle({ artist: ' 测试歌手 ', title: ' 测试歌曲 ' }, false); await wait();
+  const b10 = lastBody('/library/like');
+  check('…unlike with whitespace sends the raw artist/title and still clears the ♥ (host trims → same key)', !!b10 && b10.liked === false && b10.artist === ' 测试歌手 '
+    && !L.isLiked(song) && !!tasteMock.removed[KEY], JSON.stringify(b10));
+  /* 11. 主机 500：返回 error、store 不动、提示变 error 轻提示 */
+  reset(); await L.toggle(song, true); await wait();
+  const keysBefore = Object.keys(snap().keys).join(',');
+  tasteFailNext = true;
+  const r11 = await L.setDislike(song, true); await wait();
+  check('host 500 on 👎 → {error}, store untouched, error notice', !!r11.error && r11.error === '喜欢服务内部错误' && Object.keys(snap().keys).join(',') === keysBefore
+    && L.isLiked(song) && !L.isDisliked(song) && !!snap().notice && snap().notice.kind === 'error' && snap().notice.message === '喜欢服务内部错误', JSON.stringify(r11));
+  tasteFailNext = true;
+  const r11b = await L.toggle(song, false); await wait();
+  check('…host 500 on ♥ → {error}, ♥ kept', !!r11b.error && r11b.error === '喜欢服务内部错误' && L.isLiked(song), JSON.stringify(r11b));
+  expand(music({ ...realProps, useLikes: useLikesReal })); expand(music({ ...realProps, useLikes: useLikesReal }));
+  check('…the error becomes an error toast (操作失败：+ 主机原因)', (uiStore.getSnapshot().toast || {}).kind === 'error' && String((uiStore.getSnapshot().toast || {}).text) === 'dislikeFailed：喜欢服务内部错误', JSON.stringify(uiStore.getSnapshot().toast));
+  uiStore.set({ toast: null });
+  /* 12. 竞争：♥ 后的刷新回包被拖慢，期间又 👎 了同一首——旧回包后到时不许把 ♥ 画回去 */
+  reset();
+  let release; likesGate = { promise: new Promise((r) => { release = r; }) };
+  await L.toggle(song, true); await wait();
+  check('…while the first refresh is in flight the ♥ shows (optimistic)', L.isLiked(song) && !L.isDisliked(song));
+  const r12 = await L.setDislike(song, true); await wait();
+  check('…👎 during the flight clears the ♥ and marks the dislike', r12.clearedLike === true && !L.isLiked(song) && L.isDisliked(song));
+  release(); await wait();
+  check('…the late stale reply (still listing the song as ♥) is dropped, not painted back', !L.isLiked(song) && L.isDisliked(song), JSON.stringify({ keys: Object.keys(snap().keys), dislikes: Object.keys(snap().dislikes) }));
+
+  /* --- 界面：推荐行 ♥/👎 的亮灭与点击（真实 store） --- */
+  reset();
+  uiStore.set({ view: 'reco', theme: 'classic' });
+  const recoRender = () => expand(music({ ...realProps, useLikes: useLikesReal }));
+  const rowOf = (tree) => walk(tree).find((n) => cls(n) === 'dshm-srow');
+  const heartOf = (row) => walk(row).find((n) => n.type === 'button' && /\bdshm-like-btn\b/.test(cls(n)));
+  const thumbOf = (row) => walk(row).find((n) => n.type === 'button' && /\bdshm-dislike-btn\b/.test(cls(n)));
+  const recoSong = { artist: '推荐歌手', title: '推荐曲', coverUrl: null };
+  const RKEY = '推荐歌手::推荐曲';
+  let row = rowOf(recoRender());
+  check('reco row carries both ♥ and 👎; ♥ sits in the row tail, outside the clickable title block', !!row && !!heartOf(row) && !!thumbOf(row)
+    && !has(walk(row).find((n) => cls(n) === 'dshm-srow-main'), (n) => n === heartOf(row)));
+  check('…neutral state: both buttons off (aria-pressed false, labels likeBtn / dislikeBtn)', heartOf(row).props['aria-pressed'] === false && heartOf(row).props['aria-label'] === 'likeBtn'
+    && thumbOf(row).props['aria-pressed'] === false && thumbOf(row).props['aria-label'] === 'dislikeBtn' && !/\bdshm-like-btn-on\b/.test(cls(heartOf(row))));
+  const clicks = []; let stopped = 0;
+  const fakeClick = (extra) => ({ stopPropagation: () => { stopped++; }, ...extra });
+  heartOf(row).props.onClick(fakeClick()); await wait();
+  row = rowOf(recoRender());
+  check('…clicking ♥ POSTs liked:true and the heart lights (on-class, aria-pressed, label unlikeBtn); the click does not bubble to the row', stopped === 1
+    && lastBody('/library/like').liked === true && lastBody('/library/like').artist === '推荐歌手'
+    && /\bdshm-like-btn-on\b/.test(cls(heartOf(row))) && heartOf(row).props['aria-pressed'] === true && heartOf(row).props['aria-label'] === 'unlikeBtn'
+    && !/\bdshm-dislike-btn-on\b/.test(cls(thumbOf(row))));
+  thumbOf(row).props.onClick(fakeClick()); await wait();
+  row = rowOf(recoRender());
+  check('…clicking 👎 on the ♥-ed row POSTs disliked:true, the heart goes dark and 👎 lights (aria-pressed, label undislikeBtn)', lastBody('/library/dislike').disliked === true
+    && !/\bdshm-like-btn-on\b/.test(cls(heartOf(row))) && heartOf(row).props['aria-pressed'] === false && heartOf(row).props['aria-label'] === 'likeBtn'
+    && /\bdshm-dislike-btn-on\b/.test(cls(thumbOf(row))) && thumbOf(row).props['aria-pressed'] === true && thumbOf(row).props['aria-label'] === 'undislikeBtn'
+    && !!tasteMock.removed[RKEY]);
+  check('…the row itself is not marked as current/playing by a taste click (no dshm-row-current)', !/\bdshm-row-current\b/.test(cls(row)));
+  thumbOf(row).props.onClick(fakeClick()); await wait();
+  row = rowOf(recoRender());
+  check('…clicking 👎 again (undislike) POSTs disliked:false and 👎 goes dark', lastBody('/library/dislike').disliked === false
+    && !/\bdshm-dislike-btn-on\b/.test(cls(thumbOf(row))) && thumbOf(row).props['aria-label'] === 'dislikeBtn' && !L.isDisliked(recoSong) && !L.isLiked(recoSong));
+  /* 同一首歌的 toast 文案：👎 掉已 ♥ 的歌 → 「同时取消了 ♥」；重复 👎 → 普通「已不喜欢」 */
+  reset();
+  await L.toggle(recoSong, true); await wait(); await L.setDislike(recoSong, true); await wait();
+  expand(music({ ...realProps, useLikes: useLikesReal })); expand(music({ ...realProps, useLikes: useLikesReal }));
+  check('…toast for 👎 on a ♥-ed reco song uses the 同时取消 ♥ copy', (uiStore.getSnapshot().toast || {}).text === 'dislikeToastCleared', JSON.stringify(uiStore.getSnapshot().toast));
+  await L.setDislike(recoSong, true); await wait();
+  expand(music({ ...realProps, useLikes: useLikesReal })); expand(music({ ...realProps, useLikes: useLikesReal }));
+  check('…toast for a repeated 👎 uses the plain copy (no fake ♥ cleared)', (uiStore.getSnapshot().toast || {}).text === 'dislikeToast', JSON.stringify(uiStore.getSnapshot().toast));
+  uiStore.set({ toast: null });
+  /* 曲库行（TrackRow）与播放条：真实 store 驱动亮灭 */
+  reset(); await L.toggle({ id: 't1', artist: '测试歌手', title: '测试歌曲' }, true); await wait();
+  await L.setDislike({ id: 't2', artist: '别的歌手', title: '另一首' }, true); await wait();
+  uiStore.set({ view: 'library' });
+  const libTree = expand(music({ ...realProps, useLikes: useLikesReal }));
+  const rows = walk(libTree).filter((n) => /^dshm-row(\s|$)/.test(cls(n)) && has(n, (x) => /\bdshm-row-tail\b/.test(cls(x))));
+  const t1row = rows.find((r) => has(r, (n) => n.children.includes && n.children.includes('测试歌曲')));
+  const t2row = rows.find((r) => has(r, (n) => n.children.includes && n.children.includes('另一首')));
+  check('library rows mirror the store: t1 ♥ on / 👎 off, t2 ♥ off / 👎 on', !!t1row && !!t2row
+    && /\bdshm-like-btn-on\b/.test(cls(heartOf(t1row))) && !/\bdshm-dislike-btn-on\b/.test(cls(thumbOf(t1row)))
+    && !/\bdshm-like-btn-on\b/.test(cls(heartOf(t2row))) && /\bdshm-dislike-btn-on\b/.test(cls(thumbOf(t2row))));
+  let stopped2 = 0;
+  thumbOf(t2row).props.onClick({ stopPropagation: () => { stopped2++; } }); await wait();
+  check('…un-👎 from a library row POSTs {trackId:t2, disliked:false} and stops propagation', stopped2 === 1 && lastBody('/library/dislike').trackId === 't2' && lastBody('/library/dislike').disliked === false && !L.isDisliked({ id: 't2', artist: '别的歌手', title: '另一首' }));
+  const barTree = expand(music({ ...realProps, useLikes: useLikesReal }));
+  const barThumb = walk(barTree).find((n) => /\bdshm-playbar-dislike\b/.test(cls(n)));
+  check('…playbar 👎 reflects the store for the current track (t1 is ♥-ed → 👎 off)', !!barThumb && barThumb.props['aria-pressed'] === false && barThumb.props['aria-label'] === 'dislikeBtn');
+  await L.setDislike({ id: 't1', artist: '测试歌手', title: '测试歌曲' }, true); await wait();
+  const barTree2 = expand(music({ ...realProps, useLikes: useLikesReal }));
+  const barThumb2 = walk(barTree2).find((n) => /\bdshm-playbar-dislike\b/.test(cls(n)));
+  const barHeart2 = walk(barTree2).find((n) => /\bdshm-playbar-like\b/.test(cls(n)));
+  check('…after 👎-ing the current track the playbar shows 👎 on and ♥ off', !!barThumb2 && barThumb2.props['aria-pressed'] === true && barThumb2.props['aria-label'] === 'undislikeBtn'
+    && !!barHeart2 && barHeart2.props['aria-pressed'] === false && !L.isLiked({ id: 't1', artist: '测试歌手', title: '测试歌曲' }));
+  barThumb2.props.onClick(); await wait();
+  check('…clicking the playbar 👎 un-dislikes (disliked:false)', lastBody('/library/dislike').disliked === false && !L.isDisliked({ id: 't1', artist: '测试歌手', title: '测试歌曲' }));
+
+  /* --- 点推荐行：原提示保留 + 被点的行闪一下 --- */
+  reset();
+  uiStore.set({ view: 'reco' });
+  const cssFlash = (src.match(/\.dshm-srow-flash\{[^}]*\}/g) || []).join(' ');
+  check('the row flash is a theme-token keyframe (brand color-mix, no hardcoded hex) ending transparent', /\.dshm-srow-flash\{animation:dshm-srow-flash [\d.]+s ease-out;\}/.test(cssFlash)
+    && src.includes('@keyframes dshm-srow-flash{0%{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 26%,transparent);transform:scale(.985);}35%{transform:scale(1);}100%{background:transparent;transform:scale(1);}}')
+    && !/#[0-9a-f]{3,8}\b/i.test(cssFlash));
+  check('…reduced-motion turns the flash off too', /\.dshm-row-flash,\.dshm-srow-flash\{animation:none;\}/.test(src));
+  const mkRow = () => {
+    const state = { cls: new Set(), listeners: [], adds: 0, removes: 0 };
+    state.el = {
+      offsetWidth: 0,
+      classList: { add: (c) => { state.adds++; state.cls.add(c); }, remove: (c) => { state.removes++; state.cls.delete(c); }, contains: (c) => state.cls.has(c) },
+      addEventListener: (name, fn) => { if (name === 'animationend') state.listeners.push(fn); },
+      removeEventListener: (name, fn) => { state.listeners = state.listeners.filter((f) => f !== fn); },
+    };
+    return state;
+  };
+  const flashClick = (el) => ({ currentTarget: { closest: (sel) => (sel === '.dshm-srow, .dshm-row' ? el : null) }, stopPropagation: noop });
+  row = rowOf(recoRender());
+  const setBefore = setCalls.length;
+  const s1 = mkRow();
+  walk(row).find((n) => cls(n) === 'dshm-srow-main').props.onClick(flashClick(s1.el));
+  check('clicking the reco row title: the original notice is still raised AND the clicked row gets the flash class', setCalls.length === setBefore + 1 && setCalls[setCalls.length - 1] === 'previewNoVerify'
+    && s1.cls.has('dshm-srow-flash') && s1.adds === 1 && s1.listeners.length === 1, JSON.stringify(setCalls.slice(setBefore)));
+  s1.listeners[0]({ target: s1.el });
+  check('…animationend on the row itself removes the class and the listener', !s1.cls.has('dshm-srow-flash') && s1.listeners.length === 0);
+  const s2 = mkRow();
+  const coverBtn = walk(row).find((n) => cls(n) === 'dshm-playcover');
+  coverBtn.props.onClick(flashClick(s2.el));
+  s2.listeners[0]({ target: {} }); /* 子元素（转圈等）的 animationend 冒泡上来：不是行自己的，不能提前结束 */
+  check('…the cover ▶ button flashes the same row; a bubbling child animationend does not end it early', s2.cls.has('dshm-srow-flash') && s2.listeners.length === 1);
+  coverBtn.props.onClick(flashClick(s2.el));
+  check('…clicking the same row again replays: class removed, forced reflow, re-added', s2.removes === 2 && s2.adds === 2 && s2.cls.has('dshm-srow-flash'));
+  const s3 = mkRow();
+  walk(row).find((n) => cls(n) === 'dshm-srow-main').props.onClick(flashClick(s3.el));
+  walk(row).find((n) => cls(n) === 'dshm-srow-main').props.onClick(flashClick(s3.el));
+  s3.listeners.forEach((fn) => fn({ target: s3.el }));
+  check('…every animationend listener registered on the row is honoured (no listener leaks between replays)', !s3.cls.has('dshm-srow-flash') && s3.listeners.length === 0, s3.listeners.length + ' left');
+  check('…clicking a row without a DOM target does not throw and still raises the notice', (() => { const n = setCalls.length; try { walk(row).find((x) => cls(x) === 'dshm-srow-main').props.onClick({ stopPropagation: noop }); } catch (err) { return false; } return setCalls.length === n + 1; })());
+  windowMock.matchMedia = () => ({ matches: true });
+  const s4 = mkRow();
+  walk(row).find((n) => cls(n) === 'dshm-srow-main').props.onClick(flashClick(s4.el));
+  delete windowMock.matchMedia;
+  check('…prefers-reduced-motion: no flash class, no listener, but the click still plays / notices', !s4.cls.has('dshm-srow-flash') && s4.adds === 0 && s4.listeners.length === 0 && setCalls[setCalls.length - 1] === 'previewNoVerify');
+  check('…the flash is wired in SongRow (not just a helper) and the ♥ click stops propagation', /function SongRow\([\s\S]*?const handleRowPlay = \(e\) => \{\s*flashRow\(e\);/.test(src)
+    && /onClick: \(e\) => \{ e\.stopPropagation\(\); likes\.toggle\(item, !liked\); \}/.test(src));
+  uiStore.set({ view: 'library' });
+  tasteMock = null;
+}
+
+/* 5z) 二十九期：迷你条开关要让人看懂——图标分「开 / 关」两枚、开着有品牌色底、标签说状态、切换后弹轻提示；
+ * 面板内悬浮条本来就让位，没有这三样用户点了就像没点。 */
+{
+  const k29 = ['miniToggleOn', 'miniToggleOff', 'miniToggleHintOff', 'miniShownToast', 'miniHiddenToast'];
+  const keyCount29 = (name) => (src.match(new RegExp('\\b' + name + ':', 'g')) || []).length;
+  check('locale: all 二十九期 keys exist in both zh and en', k29.every((k) => keyCount29(k) === 2), JSON.stringify(k29.filter((k) => keyCount29(k) !== 2)));
+  const store = svc.ui;
+  const saved = { ...store.getSnapshot() };
+  const clicks = [];
+  const toggleIn = (tree) => walk(tree).find((n) => cls(n).split(' ').includes('dshm-playbar-toggle'));
+  const parts = (node) => (node ? walk(node).filter((n) => n.type === 'rect' || n.type === 'path').map((n) => n.type) : []);
+  const renderWith = (hidden) => expand(music({ ...baseProps, setMiniHidden: (v) => clicks.push(v), useUi: (sel) => sel({ ...store.getSnapshot(), view: 'library', theme: 'classic', miniHidden: hidden }) }));
+  const onBar = toggleIn(renderWith(false));
+  onBar.props.onClick();
+  const offBar = toggleIn(renderWith(true));
+  offBar.props.onClick();
+  check('…toggle click direction: on → setMiniHidden(true) hides, off → setMiniHidden(false) shows', JSON.stringify(clicks) === JSON.stringify([true, false]), JSON.stringify(clicks));
+  check('…ON: solid picture-in-picture icon (2 rects), tinted class, "已开启" label, pressed', parts(onBar).join(',') === 'rect,rect' && cls(onBar).split(' ').includes('dshm-minitoggle-on')
+    && onBar.props['aria-label'] === 'miniToggleOn' && onBar.props['aria-pressed'] === true && onBar.props.title === 'miniToggleHint');
+  check('…OFF: dashed frame + slash icon (2 rects + path), no tint, "已关闭" label + hint, not pressed', parts(offBar).join(',') === 'rect,rect,path' && !cls(offBar).split(' ').includes('dshm-minitoggle-on')
+    && offBar.props['aria-label'] === 'miniToggleOff' && offBar.props['aria-pressed'] === false && offBar.props.title === 'miniToggleHintOff');
+  check('…the OFF icon is dashed (shape carries the state, not colour) and the ON icon stays solid', /const IconMiniOff = makeIcon\(\[[\s\S]{0,260}strokeDasharray: '2\.2 1\.6'[\s\S]{0,120}\['path', \{ d: 'M10\.6 20\.4 20\.4 9\.6' \}\]/.test(src)
+    && /const IconMini = makeIcon\(\[\s*\['rect'[^\n]*\n\s*\['rect', \{ x: 11\.5, y: 11\.5, width: 8, height: 6, rx: 1\.3, \.\.\.FILLED \}\]/.test(src));
+  /* 真开关：状态、prefs、轻提示一起落地 */
+  localStorage.removeItem('dsh-music.prefs');
+  svc.setMiniHidden(true);
+  let snap = store.getSnapshot();
+  const prefsHidden = JSON.parse(localStorage.getItem('dsh-music.prefs') || '{}');
+  check('…real setMiniHidden(true): ui.miniHidden, prefs, and a "closed" toast (kind mini, on:false, text)', snap.miniHidden === true && prefsHidden.miniHidden === true
+    && snap.toast && snap.toast.kind === 'mini' && snap.toast.on === false && snap.toast.text === 'miniHiddenToast' && typeof snap.toast.at === 'number', JSON.stringify(snap.toast));
+  const closedToastTree = expand(music({ ...baseProps, useUi: (sel) => sel(store.getSnapshot()) }));
+  const closedToast = walk(closedToastTree).find((n) => cls(n) === 'dshm-toast');
+  const toastIconParts = (node) => { const ic = node && walk(node).find((n) => cls(n) === 'dshm-toast-icon'); return parts(ic); };
+  check('…the closed toast renders with the OFF icon and the text', !!closedToast && toastIconParts(closedToast).join(',') === 'rect,rect,path' && has(closedToast, (n) => cls(n) === 'dshm-toast-text' && n.children.includes('miniHiddenToast')),
+    'icon=' + toastIconParts(closedToast).join(','));
+  svc.setMiniHidden(false);
+  snap = store.getSnapshot();
+  const prefsShown = JSON.parse(localStorage.getItem('dsh-music.prefs') || '{}');
+  check('…real setMiniHidden(false): shown + full bar restored, prefs, "shown" toast', snap.miniHidden === false && snap.miniCollapsed === false && prefsShown.miniHidden === false && prefsShown.miniCollapsed === false
+    && snap.toast && snap.toast.kind === 'mini' && snap.toast.on === true && snap.toast.text === 'miniShownToast');
+  const shownToast = walk(expand(music({ ...baseProps, useUi: (sel) => sel(store.getSnapshot()) }))).find((n) => cls(n) === 'dshm-toast');
+  check('…the shown toast renders with the ON icon', !!shownToast && toastIconParts(shownToast).join(',') === 'rect,rect' && has(shownToast, (n) => cls(n) === 'dshm-toast-text' && n.children.includes('miniShownToast')),
+    'icon=' + toastIconParts(shownToast).join(','));
+  /* 面板没挂时升起的提示重挂后不补弹（>10s），新鲜的照常 */
+  store.set({ toast: { kind: 'mini', on: false, text: 'stale', at: Date.now() - 11000 } });
+  expand(music({ ...baseProps, useUi: (sel) => sel(store.getSnapshot()) }));
+  const staleGone = store.getSnapshot().toast === null;
+  store.set({ toast: { kind: 'mini', on: true, text: 'fresh', at: Date.now() } });
+  expand(music({ ...baseProps, useUi: (sel) => sel(store.getSnapshot()) }));
+  check('…a toast raised while the panel was unmounted is not replayed after 10s; a fresh one stays', staleGone && store.getSnapshot().toast && store.getSnapshot().toast.text === 'fresh');
+  /* 唱片主题的圆盘上也用同一个开关 */
+  store.set({ toast: null, theme: 'record', view: 'record', miniHidden: false, navStack: [] });
+  const discOn = walk(expand(music({ ...baseProps, useUi: (sel) => sel(store.getSnapshot()) }))).find((n) => cls(n).split(' ').includes('dshm-record-minitoggle'));
+  store.set({ miniHidden: true });
+  const discOff = walk(expand(music({ ...baseProps, useUi: (sel) => sel(store.getSnapshot()) }))).find((n) => cls(n).split(' ').includes('dshm-record-minitoggle'));
+  check('…record theme uses the same toggle on the disc: on = tinted + miniToggleOn, off = miniToggleOff', !!discOn && !!discOff
+    && cls(discOn).split(' ').includes('dshm-minitoggle-on') && discOn.props['aria-label'] === 'miniToggleOn' && parts(discOn).join(',') === 'rect,rect'
+    && !cls(discOff).split(' ').includes('dshm-minitoggle-on') && discOff.props['aria-label'] === 'miniToggleOff' && parts(discOff).join(',') === 'rect,rect,path');
+  check('CSS: the on-state tint is token-only (brand-text + brand-primary color-mix), hover deepens it', /\.dshm-minitoggle-on,\.dshm-minitoggle-on:hover:not\(:disabled\)\{color:var\(--dsw-alias-brand-text\);background:color-mix\(in srgb,var\(--dsw-alias-brand-primary\) 16%,transparent\);\}/.test(src)
+    && /\.dshm-minitoggle-on:hover:not\(:disabled\)\{background:color-mix\(in srgb,var\(--dsw-alias-brand-primary\) 26%,transparent\);\}/.test(src));
+  localStorage.removeItem('dsh-music.prefs');
+  store.set({ ...saved, toast: null });
 }
 
 /* 6) report */
