@@ -182,6 +182,15 @@ DeepSeek Harness Desktop 的音乐插件：播放本地曲库、同步歌词与�
 | 卡片架头部「我喜欢」「N 首」可点 | 非空曲库顶部的「我喜欢」标题和「N 首」计数本身就是按钮（`dshm-favs-jump`，保留原字体样式，hover 变品牌色），onClick 与「查看全部 ›」完全相同 → `setLibTab('likes')`；空态那枚头也同样可点 |
 | 回归测试 | 新增 `tests/verify-rank-test.mjs`（stub 全局 fetch：1973 原版胜过排在最前的现场版与翻唱 / 短语转义 + limit 25 / 缓存复用 / 翻唱不算核实通过 / 负缓存 / 时长佐证 / 网络失败不落负缓存）；`download-queue-test` 补 key + stage + progress 回传 + 停止（按 key / all、kill 一次、cancelled 收尾、路由 400 / 405 / 200）；`ingest-test` 补交给下载队列的 hit 带 key + 停止时按 key 取消下载 / 作废 buffer / 计数一致；`client-render-smoke` 317/317，新增 16 项——下载中 42% 进度环 + 禁点 + 连点不发请求、搜索中、排价位次角标、核实中（任务 / 当场两种来源）、已入库 ✓、失败红描边 + 点击重试带 key、时长不符黄描边、浮层阶段文案、页头运行中变「停止入库」且点击调取消路由、浮层 pending=0 仍有停止、停止下载 → `cancel {all:true}`、cancelled 行「已停止」+ 汇总、停止后行回到普通态、过期任务排队态不算数 |
 
+## 0.8.19 新增（前奏倒计时 · 无同步歌词兜底）
+
+| 模块 | 说明 |
+|---|---|
+| 前奏不再空白 | 还没到第一句（前奏 / 长间奏）时，播放栏中央显示一枚「♪ 前奏 0:12」胶囊 + 首句预览（50% 透明度、超宽省略）。倒计时按播放位置每秒更新（`ceil(第一句时间 - 当前位置)`），第一句到点后胶囊重新挂载、三行歌词接上；暂停时节奏条冻结、数字停住；系统「减弱动态效果」时两个动画都关掉。只用本地歌词时间轴，不发请求。 |
+| 没有同步歌词的兜底 | 整首没有歌词时中央给一枚胶囊：provider 明确说没有 →「♪ 纯音乐」，只有文本没有时间轴 →「♪ 暂无同步歌词」，右侧一行「点任意处进「正在播放」」。歌词还在加载 / 快照未知时保持空白，不把「还没加载」误报成「没有歌词」。 |
+| 窄面板 | ≤560px 时同一条提示落在第二行歌词位（第一行仍是封面 + 歌名 / 歌手），悬停时第二行让给进度条，和前奏之外的行为一致。 |
+| 验证 | `client-render-smoke` 548/548：倒计时 0:05 / 0:03 / 0:01、暂停冻结节奏条、纯音乐 / 暂无同步歌词两种胶囊、加载中不误报、胶囊与节奏条的 token / reduced-motion 契约；真 CSS 在 1445px 与 500px 渲染对照（前奏 / 有歌词 / 悬停 / 纯音乐 / 暂无同步歌词）。 |
+
 ## 0.8.18 新增（播放栏歌名 / 歌手常驻 · 点条面进「正在播放」）
 
 | 模块 | 说明 |
@@ -325,8 +334,8 @@ DeepSeek Harness Desktop 的音乐插件：播放本地曲库、同步歌词与�
 ## 安装
 插件以 bundle 形式安装在 desktop profile，**只用 `plugin_manager install_bundle`**（不手写 profile 配置）：
 ```
-plugin_manager install_bundle  target=@vicyangorg/dsh-music@0.8.18
-# 或 GitHub Release 附件：target=https://github.com/vicyangworld/dsh-music/releases/download/v0.8.18/vicyangorg-dsh-music-0.8.18.tgz
+plugin_manager install_bundle  target=@vicyangorg/dsh-music@0.8.19
+# 或 GitHub Release 附件：target=https://github.com/vicyangworld/dsh-music/releases/download/v0.8.19/vicyangorg-dsh-music-0.8.19.tgz
 # 或本地源码：target=<项目>/bundle
 ```
 以返回 `application: applied` 为准。安装后刷新现有 GUI 页面，左侧栏出现「音乐」面板。

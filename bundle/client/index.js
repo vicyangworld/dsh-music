@@ -547,6 +547,13 @@ window.__ModuleLoader__.load({
       miniFabPaused: '已暂停：{title} — {artist}（点击展开）',
       /* 二十六期：面板底部播放栏 + 迷你条开关的新语义（面板内由播放栏控制，悬浮条只在离开面板后出现） */
       barLabel: '播放栏',
+      /* 前奏 / 没有同步歌词时的中央提示（0.8.19） */
+      barIntro: '前奏',
+      barIntroAria: '前奏还剩 {time}，即将「{line}」。点击打开正在播放',
+      barInstrumental: '纯音乐',
+      barNoSynced: '暂无同步歌词',
+      barNoLyricsHint: '点任意处进「正在播放」',
+      barNoLyricsAria: '暂无同步歌词。点击打开正在播放',
       miniToggleHint: '悬浮迷你条已开启：离开音乐面板后显示；面板内由底部播放栏控制。点击关闭',
       /* 二十九期：开关要让人看懂——图标分「开 / 关」两枚，标签 / 提示 / 轻提示都把状态说出口 */
       miniToggleOn: '迷你条：已开启',
@@ -1116,6 +1123,12 @@ window.__ModuleLoader__.load({
       miniFabPlaying: 'Playing: {title} — {artist} (click to expand)',
       miniFabPaused: 'Paused: {title} — {artist} (click to expand)',
       barLabel: 'Play bar',
+      barIntro: 'Intro',
+      barIntroAria: 'Intro, {time} until the first line: "{line}". Click to open Now Playing',
+      barInstrumental: 'Instrumental',
+      barNoSynced: 'No synced lyrics',
+      barNoLyricsHint: 'Click anywhere for Now Playing',
+      barNoLyricsAria: 'No synced lyrics. Click to open Now Playing',
       miniToggleHint: 'Floating mini bar is on: it appears once you leave the music panel; inside, the bottom play bar has the controls. Click to turn off',
       miniToggleOn: 'Mini bar: on',
       miniToggleOff: 'Mini bar: off',
@@ -2069,6 +2082,20 @@ window.__ModuleLoader__.load({
 .dshm-playbar-lyric-next{text-align:start;}
 .dshm-playbar-lyric-text{display:block;}
 .dshm-playbar-lyric-out{position:absolute;inset:0;opacity:0;}
+/* 前奏 / 整首没有同步歌词时的中央位：前奏给倒计时 + 首句预览，没有同步歌词给一枚纯音乐 / 暂无歌词胶囊。
+ * 两者都只读本地歌词时间轴与播放位置，不发请求；和前奏无关的空白（还在加载）保持空。 */
+.dshm-playbar-intro{display:flex;align-items:center;justify-content:center;gap:10px;min-width:0;max-width:100%;animation:dshm-playbar-intro-in .2s ease-out;}
+.dshm-playbar-intro-pill{display:inline-flex;align-items:center;gap:6px;flex:none;height:20px;padding:0 8px;border-radius:999px;
+  background:color-mix(in srgb,var(--dsw-alias-bg-layer-2) 55%,transparent);font-size:11px;line-height:1;color:var(--dsw-alias-label-secondary);white-space:nowrap;font-variant-numeric:tabular-nums;}
+.dshm-playbar-intro-eq{display:inline-flex;align-items:flex-end;gap:2px;height:9px;}
+.dshm-playbar-intro-eq i{width:2px;height:100%;border-radius:1px;background:var(--dsw-alias-brand-primary);opacity:.55;transform-origin:50% 100%;animation:dshm-playbar-intro-eq 1.1s ease-in-out infinite;}
+.dshm-playbar-intro-eq i:nth-child(2){animation-delay:.18s;}
+.dshm-playbar-intro-eq i:nth-child(3){animation-delay:.36s;}
+.dshm-playbar-intro-pill-paused .dshm-playbar-intro-eq i{animation-play-state:paused;}
+.dshm-playbar-intro-line{min-width:0;font-size:15px;line-height:20px;font-weight:500;color:var(--dsw-alias-label-secondary);opacity:.5;}
+.dshm-playbar-intro-hint{flex:none;font-size:12px;color:var(--dsw-alias-label-tertiary);white-space:nowrap;}
+@keyframes dshm-playbar-intro-in{from{opacity:0;transform:translateY(2px);}}
+@keyframes dshm-playbar-intro-eq{0%,100%{transform:scaleY(.35);}50%{transform:scaleY(1);}}
 @keyframes dshm-playbar-lyric-step{0%,25%{transform:translateX(6px);opacity:0;}}
 @keyframes dshm-playbar-lyric-exit{from{opacity:1;}70%,to{transform:translateX(-6px);opacity:0;}}
 @media (prefers-reduced-motion:no-preference){
@@ -2089,7 +2116,7 @@ window.__ModuleLoader__.load({
 @media (hover:none){
   .dshm-playbar{--dshm-playbar-lyric-visibility:hidden;--dshm-playbar-ui-opacity:1;--dshm-playbar-ui-events:auto;}
 }
-@media (prefers-reduced-motion:reduce){.dshm-playbar-ui>*{transition:none;}}
+@media (prefers-reduced-motion:reduce){.dshm-playbar-ui>*{transition:none;}.dshm-playbar-intro{animation:none;}.dshm-playbar-intro-eq i{animation:none;}}
 .dshm-playbar-info{position:relative;grid-area:1/1;display:flex;align-items:center;gap:8px;min-width:0;}
 /* 歌名 / 歌手两行常驻（专辑封面旁一直看得见歌手）：整块 32px 在 40px 封面里上下各留 4px，
  * flex 居中的就是这两行；不再靠悬停把歌手淡出来（旧做法是歌手绝对定位、整块上移 8px）。 */
@@ -8584,6 +8611,18 @@ window.__ModuleLoader__.load({
         activeIdx = i;
       }
       const activeLine = activeIdx >= 0 ? (lines[activeIdx].text || '♪') : '';
+      /* 前奏（还没到第一句）与整首没有同步歌词是两种不同的空白：前者给倒计时 + 首句预览，
+       * 后者给一枚纯音乐 / 暂无同步歌词胶囊。歌词还在加载时两者都不成立，保持空。 */
+      const lyrReady = !!(snap && snap.status === 'ready' && snap.data);
+      const firstLine = lines.length > 0 ? lines[0] : null;
+      const intro = !!(lyrReady && firstLine && activeIdx < 0);
+      const introLead = intro ? Math.max(0, Math.ceil(firstLine.time - position)) : 0;
+      const introLine = intro ? (firstLine.text || '♪') : '';
+      const noLyrics = !!(lyrReady && !firstLine);
+      const noLyricsLabel = noLyrics ? (snap.data.source === 'none' ? t('barInstrumental') : t('barNoSynced')) : '';
+      const lyricAria = activeLine ? t('miniLyrics') + '：' + activeLine
+        : intro ? t('barIntroAria', { time: formatTime(introLead), line: introLine })
+          : noLyrics ? t('barNoLyricsAria') : t('openNow');
       const modeActive = !!(shuffle || repeat === 'one');
       /* 条面上没绑功能的区域——封面、间距、时间文字、未知歌手 / 报错占位、隐藏态控件让出的空白——
        * 轻点即进「正在播放」（与 Apple Music / Spotify 底部条同一惯例）。按钮 / 滑块 / 链接各自处理，不冒泡到这里；
@@ -8599,11 +8638,24 @@ window.__ModuleLoader__.load({
         /* 歌词可用键盘打开「正在播放」；没有可显示的行时只留位置，不再用「歌名 · 歌手」顶上（歌名 / 歌手在封面旁常驻）。 */
         h('button', {
           type: 'button', className: 'dshm-playbar-lyric',
-          title: t('openNow'), 'aria-label': activeLine ? t('miniLyrics') + '：' + activeLine : t('openNow'),
+          title: t('openNow'), 'aria-label': lyricAria,
           onClick: openNow,
         }, activeLine
           ? h(PlayBarLyricLines, { key: trackId, lines, activeIdx, playing, seekVersion })
-          : null),
+          : intro
+            ? h('span', { className: 'dshm-playbar-intro' },
+              h('span', { className: cx('dshm-playbar-intro-pill', !playing && 'dshm-playbar-intro-pill-paused') },
+                h('span', { className: 'dshm-playbar-intro-eq', 'aria-hidden': true }, h('i'), h('i'), h('i')),
+                h('span', null, t('barIntro')),
+                h('span', null, formatTime(introLead))),
+              h('span', { className: 'dshm-playbar-intro-line dshm-ellipsis' }, introLine))
+            : noLyrics
+              ? h('span', { className: 'dshm-playbar-intro' },
+                h('span', { className: cx('dshm-playbar-intro-pill', !playing && 'dshm-playbar-intro-pill-paused') },
+                  h('span', { className: 'dshm-playbar-intro-eq', 'aria-hidden': true }, h('i'), h('i'), h('i')),
+                  h('span', null, noLyricsLabel)),
+                h('span', { className: 'dshm-playbar-intro-hint' }, t('barNoLyricsHint')))
+              : null),
         h('div', { className: 'dshm-playbar-info' },
           h(Cover, { track, size: 40 }),
           h('div', { className: 'dshm-playbar-text' },

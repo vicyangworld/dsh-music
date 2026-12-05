@@ -375,6 +375,12 @@ const cls = (n) => (n && n.props && n.props.className) || '';
 /* 平台行按整段 class 匹配（dshm-prv-head / -body / -open 不是行本身） */
 const isCard = (n) => cls(n).split(' ').includes('dshm-prv');
 const has = (tree, pred) => walk(tree).some(pred);
+const textOf = (n) => {
+  if (n == null || typeof n === 'boolean') return '';
+  if (typeof n === 'string' || typeof n === 'number') return String(n);
+  if (Array.isArray(n)) return n.map(textOf).join('');
+  return textOf(n.children);
+};
 
 const results = [];
 function check(name, ok, detail) { results.push({ name, ok, detail }); }
@@ -1190,9 +1196,25 @@ const uiStoreEarly = svc.hooks && svc.hooks.ui;
   const delayedLyrics = (sel) => sel({ ...lyricsState, data: { synced: true, lines: [
     { time: null, text: 'metadata' }, { time: 5, text: '第一句歌词' }, { time: 10, text: '' }, { time: 11, text: '第二句歌词' },
   ] } });
-  check('…before the first line the centre stays empty (title / artist already sit beside the cover), and a timed instrumental row keeps its place',
-    (part(atPosition(2, delayedLyrics), 'lyric')?.children || []).length === 0
-      && lyricTexts(atPosition(10, delayedLyrics)) === '第一句歌词|♪|第二句歌词');
+  const introNode = part(atPosition(2, delayedLyrics), 'lyric');
+  const introPill = introNode && walk(introNode).find((n) => cls(n).split(' ').includes('dshm-playbar-intro-pill'));
+  const introLine = introNode && walk(introNode).find((n) => cls(n).split(' ').includes('dshm-playbar-intro-line'));
+  check('…during the intro the centre shows a countdown to the first line plus that line as a preview; the bar does not call itself lyric-on yet',
+    !!introNode && introNode.props['aria-label'] === 'barIntroAria'
+      && !!introPill && textOf(introPill) === 'barIntro0:03'
+      && !!introLine && textOf(introLine) === '第一句歌词'
+      && !/dshm-playbar-lyric-on/.test(cls(part(atPosition(2, delayedLyrics), 'bar')))
+      && walk(introNode).filter((n) => cls(n) === 'dshm-playbar-intro-eq').length === 1,
+    'pill=' + textOf(introPill) + ' line=' + textOf(introLine));
+  const introLeadAt = (pos) => textOf(walk(part(atPosition(pos, delayedLyrics), 'lyric')).find((n) => cls(n).split(' ').includes('dshm-playbar-intro-pill')));
+  check('…the intro countdown follows the play head (5s → 0:05, 2s → 0:03, last second → 0:01) and never goes negative',
+    introLeadAt(0) === 'barIntro0:05' && introLeadAt(2) === 'barIntro0:03' && introLeadAt(4) === 'barIntro0:01');
+  const pausedIntro = expand(music({ ...baseProps, usePlayer: (sel) => sel({ ...playerState, position: 2, playing: false }), useLyrics: delayedLyrics }));
+  check('…a paused intro freezes the equalizer (the pill gets its paused modifier) while keeping the countdown readable',
+    walk(pausedIntro).some((n) => cls(n).split(' ').includes('dshm-playbar-intro-pill-paused'))
+      && textOf(walk(pausedIntro).find((n) => cls(n).split(' ').includes('dshm-playbar-intro-pill'))) === 'barIntro0:03');
+  check('…a timed instrumental row keeps its place after the intro',
+    lyricTexts(atPosition(10, delayedLyrics)) === '第一句歌词|♪|第二句歌词');
   check('…unknown duration omits the progress hairline', !part(expand(music({
     ...baseProps, usePlayer: (sel) => sel({ ...playerState, duration: 0 }),
   })), 'progress'));
@@ -1222,11 +1244,30 @@ const uiStoreEarly = svc.hooks && svc.hooks.ui;
   }
   const noLyricTree = expand(music({ ...baseProps, useLyrics: (sel) => sel(null) }));
   const noLyricNode = walk(noLyricTree).find((n) => cls(n).split(' ').includes('dshm-playbar-lyric'));
-  check('…without synced lyrics the centre stays empty (no duplicated label), the lyric-on modifier drops, and title / artist keep their place beside the cover',
+  check('…while the lyrics snapshot is absent or still loading the centre stays empty (no nagging placeholder), the lyric-on modifier drops, and title / artist keep their place beside the cover',
     !!noLyricNode && (noLyricNode.children || []).length === 0
       && !/dshm-playbar-lyric-on/.test(cls(walk(noLyricTree).find((n) => cls(n).split(' ').includes('dshm-playbar'))))
       && walk(noLyricTree).some((n) => cls(n).split(' ').includes('dshm-playbar-artist') && n.children[0] === '测试歌手'),
     'children=' + JSON.stringify(noLyricNode && noLyricNode.children));
+  const loadingTree = expand(music({ ...baseProps, useLyrics: (sel) => sel({ trackId: 't1', status: 'loading', data: null }) }));
+  check('…a lyrics fetch in flight also leaves the centre empty (the state is not mistaken for an instrumental)',
+    (walk(loadingTree).find((n) => cls(n).split(' ').includes('dshm-playbar-lyric'))?.children || []).length === 0);
+  const instrumentalTree = expand(music({ ...baseProps, useLyrics: (sel) => sel({ trackId: 't1', status: 'ready', data: { synced: false, plain: null, source: 'none', lines: [] } }) }));
+  const instrumentalNode = walk(instrumentalTree).find((n) => cls(n).split(' ').includes('dshm-playbar-lyric'));
+  check('…a track the provider says has no lyrics gets a calm 「纯音乐」 pill with a click hint instead of a hole',
+    !!instrumentalNode && instrumentalNode.props['aria-label'] === 'barNoLyricsAria'
+      && textOf(walk(instrumentalNode).find((n) => cls(n).split(' ').includes('dshm-playbar-intro-pill'))) === 'barInstrumental'
+      && textOf(walk(instrumentalNode).find((n) => cls(n).split(' ').includes('dshm-playbar-intro-hint'))) === 'barNoLyricsHint'
+      && !/dshm-playbar-lyric-on/.test(cls(walk(instrumentalTree).find((n) => cls(n).split(' ').includes('dshm-playbar')))));
+  const plainOnlyTree = expand(music({ ...baseProps, useLyrics: (sel) => sel({ trackId: 't1', status: 'ready', data: { synced: false, plain: '只有文本没有时间轴', source: 'lrclib', lines: [] } }) }));
+  check('…lyrics that exist only as untimed text say 「暂无同步歌词」 rather than pretending to be instrumental',
+    textOf(walk(plainOnlyTree).find((n) => cls(n).split(' ').includes('dshm-playbar-intro-pill'))) === 'barNoSynced');
+  check('CSS: the intro pill and its equalizer are built from theme tokens and respect reduced motion',
+    /\.dshm-playbar-intro-pill\{[^}]*height:20px;[^}]*border-radius:999px;[^}]*background:color-mix\(in srgb,var\(--dsw-alias-bg-layer-2\) 55%,transparent\);[^}]*font-variant-numeric:tabular-nums;/.test(src)
+      && /\.dshm-playbar-intro-line\{[^}]*font-size:15px;[^}]*opacity:\.5;/.test(src)
+      && /@keyframes dshm-playbar-intro-eq\{[\s\S]*?scaleY\(\.35\)[\s\S]*?scaleY\(1\)/.test(src)
+      && /\.dshm-playbar-intro-pill-paused \.dshm-playbar-intro-eq i\{animation-play-state:paused;\}/.test(src)
+      && /prefers-reduced-motion:reduce\)\{[\s\S]*?\.dshm-playbar-intro\{animation:none;\}[\s\S]*?\.dshm-playbar-intro-eq i\{animation:none;\}/.test(src));
   check('…lyrics of another track are ignored (snapshot must match the loaded track id)', (() => {
     const other = expand(music({ ...baseProps, useLyrics: (sel) => sel({ ...lyricsState, trackId: 'zzz' }) }));
     const n = walk(other).find((x) => cls(x).split(' ').includes('dshm-playbar-lyric'));
@@ -1311,7 +1352,7 @@ const uiStoreEarly = svc.hooks && svc.hooks.ui;
       && /\.dshm-playbar-ui>\*\{[^}]*opacity:var\(--dshm-playbar-ui-opacity,0\);pointer-events:var\(--dshm-playbar-ui-events,none\);transition:var\(--dshm-playbar-ui-transition,none\);\}/.test(r)
       && expanded.test(r.match(/\.dshm-playbar:is\(:hover,:has\(\.dshm-playbar-info :focus-visible,\.dshm-playbar-ui :focus-visible,\.dshm-slider-drag\)\):not\(:has\(\.dshm-playbar-lyric:focus-visible\)\)\{([^}]+)\}/)?.[1] || '')
       && expanded.test(r.match(/@media \(hover:none\)\{\s*\.dshm-playbar\{([^}]+)\}/)?.[1] || '')
-      && /@media \(prefers-reduced-motion:reduce\)\{\.dshm-playbar-ui>\*\{transition:none;\}\}/.test(r)
+      && /@media \(prefers-reduced-motion:reduce\)\{\.dshm-playbar-ui>\*\{transition:none;/.test(r)
       && !/dshm-playbar-more|dshm-playbar-menu/.test(r) && !/#[0-9a-fA-F]{3,8}\b/.test(r);
   })());
   check('CSS: title + artist sit together beside the cover, both stay visible at rest whenever lyrics are on (singer no longer waits for hover)', (() => {
