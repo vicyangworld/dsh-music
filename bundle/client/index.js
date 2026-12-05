@@ -326,7 +326,7 @@ window.__ModuleLoader__.load({
       miniNeedsTrack: '播放任意歌曲后，这里会出现迷你播放条',
       miniCollapse: '收起',
       miniExpand: '展开',
-      miniDrag: '拖动调整位置',
+      miniDrag: '点击打开正在播放 · 拖动调整位置',
       miniLyrics: '歌词',
       playList: '播放该列表',
       recoGenerate: '生成推荐',
@@ -901,7 +901,7 @@ window.__ModuleLoader__.load({
       miniNeedsTrack: 'Play any song and the mini player appears here',
       miniCollapse: 'Collapse',
       miniExpand: 'Expand',
-      miniDrag: 'Drag to move',
+      miniDrag: 'Click for Now Playing · drag to move',
       miniLyrics: 'Lyrics',
       playList: 'Play this list',
       recoGenerate: 'Generate',
@@ -2009,8 +2009,8 @@ window.__ModuleLoader__.load({
 .dshm-mini-fab:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;}
 .dshm-mini-fab-dragging{cursor:grabbing;animation:none;box-shadow:0 16px 40px var(--dsw-alias-bg-mask-2);}
 .dshm-mini-fab-badge{position:absolute;right:1px;bottom:1px;width:19px;height:19px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-inverted);border:2px solid var(--dsw-alias-bg-layer-1);pointer-events:none;}
-.dshm-mini-dragging{box-shadow:0 16px 40px var(--dsw-alias-bg-mask-2);transition:none;animation:none;}
-.dshm-mini{touch-action:none;user-select:none;-webkit-user-select:none;cursor:default;}
+.dshm-mini-dragging{box-shadow:0 16px 40px var(--dsw-alias-bg-mask-2);transition:none;animation:none;cursor:grabbing;}
+.dshm-mini{touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer;}
 @keyframes dshm-mini-in{from{opacity:0;transform:translateY(10px);}to{opacity:1;transform:none;}}
 .dshm-mini-inner{display:flex;align-items:center;gap:4px;padding:8px 8px 8px 22px;}
 .dshm-mini-main{display:flex;align-items:center;gap:10px;flex:1;min-width:0;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer;padding:2px;border-radius:9px;text-align:left;}
@@ -2058,7 +2058,7 @@ window.__ModuleLoader__.load({
 .dshm-transport>.dshm-now-actions .dshm-now-like{width:30px;height:30px;color:var(--dsw-alias-label-tertiary);}
 /* 底部播放栏：曲目封面保持原位，歌词和控件轮流显示。 */
 @keyframes dshm-playbar-in{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:none;}}
-.dshm-playbar{flex:none;position:relative;z-index:1;height:60px;--dshm-playbar-info-width:clamp(114px,18cqi,200px);display:grid;grid-template-columns:var(--dshm-playbar-info-width) auto minmax(0,1fr) auto;grid-template-rows:minmax(0,1fr);align-items:center;gap:0 14px;padding:0 var(--dshm-pad);box-sizing:border-box;border-top:1px solid var(--dsw-alias-border-l1);background:color-mix(in srgb,var(--dsw-alias-bg-base) 84%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);animation:dshm-playbar-in .22s ease-out;}
+.dshm-playbar{flex:none;position:relative;z-index:1;height:60px;cursor:pointer;--dshm-playbar-info-width:clamp(114px,18cqi,200px);display:grid;grid-template-columns:var(--dshm-playbar-info-width) auto minmax(0,1fr) auto;grid-template-rows:minmax(0,1fr);align-items:center;gap:0 14px;padding:0 var(--dshm-pad);box-sizing:border-box;border-top:1px solid var(--dsw-alias-border-l1);background:color-mix(in srgb,var(--dsw-alias-bg-base) 84%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);animation:dshm-playbar-in .22s ease-out;}
 .dshm-playbar-lyric{position:absolute;inset:0 calc(var(--dshm-pad) + var(--dshm-playbar-info-width) + 14px);display:flex;align-items:center;justify-content:center;padding:0;appearance:none;border:0;background:transparent;margin:0;font:inherit;font-size:15px;font-weight:500;letter-spacing:.01em;color:var(--dsw-alias-label-secondary);text-align:center;cursor:pointer;visibility:var(--dshm-playbar-lyric-visibility,visible);}
 .dshm-playbar-lyric-on .dshm-playbar-lyric{color:var(--dsw-alias-label-primary);}
 .dshm-playbar-lyric:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-3px;border-radius:8px;}
@@ -2091,14 +2091,14 @@ window.__ModuleLoader__.load({
 }
 @media (prefers-reduced-motion:reduce){.dshm-playbar-ui>*{transition:none;}}
 .dshm-playbar-info{position:relative;grid-area:1/1;display:flex;align-items:center;gap:8px;min-width:0;}
-.dshm-playbar-text{position:relative;flex:1;min-width:0;}
+/* 歌名 / 歌手两行常驻（专辑封面旁一直看得见歌手）：整块 32px 在 40px 封面里上下各留 4px，
+ * flex 居中的就是这两行；不再靠悬停把歌手淡出来（旧做法是歌手绝对定位、整块上移 8px）。 */
+.dshm-playbar-text{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;}
 .dshm-playbar-title,.dshm-playbar-artist{appearance:none;border:0;background:transparent;padding:0;margin:0;font:inherit;text-align:left;cursor:pointer;max-width:100%;border-radius:4px;}
 .dshm-playbar-title{display:block;font-size:13px;line-height:16px;font-weight:600;color:var(--dsw-alias-label-primary);}
-.dshm-playbar:not(.dshm-playbar-lyric-on) .dshm-playbar-title{opacity:var(--dshm-playbar-ui-opacity,0);pointer-events:var(--dshm-playbar-ui-events,none);}
-.dshm-playbar-artist{position:absolute;inset:calc(100% + 1px) auto auto 0;font-size:12px;line-height:16px;color:var(--dsw-alias-label-tertiary);opacity:var(--dshm-playbar-ui-opacity,0);pointer-events:var(--dshm-playbar-ui-events,none);}
+.dshm-playbar-artist{display:block;font-size:12px;line-height:16px;color:var(--dsw-alias-label-tertiary);}
 .dshm-playbar-title:hover,.dshm-playbar-artist:hover:not(.dshm-playbar-artist-static){color:var(--dsw-alias-brand-text);text-decoration:underline;}
 .dshm-playbar-title:focus-visible,.dshm-playbar-artist:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;}
-.dshm-playbar-artist-static{cursor:default;}
 .dshm-playbar-error{color:var(--dsw-alias-state-error-primary);}
 .dshm-playbar-controls,.dshm-playbar-side{display:flex;align-items:center;gap:2px;}
 .dshm-playbar-controls{grid-area:1/2;}
@@ -2118,8 +2118,9 @@ window.__ModuleLoader__.load({
 }
 @container (max-width:560px){
   .dshm-playbar{height:84px;grid-template-columns:minmax(0,1fr) auto auto;grid-template-rows:minmax(0,1fr) 24px;padding-block:4px;}
-  .dshm-playbar-title{opacity:var(--dshm-playbar-ui-opacity,0);pointer-events:var(--dshm-playbar-ui-events,none);}
-  .dshm-playbar-lyric{inset-inline:calc(var(--dshm-pad) + 44px);}
+  /* 窄条：封面旁照样常驻歌名 / 歌手，歌词挂到第二行（整条宽），悬停时让位给进度条 */
+  .dshm-playbar-lyric{inset:auto var(--dshm-pad) 2px;height:22px;}
+  .dshm-playbar-lyric-lines{grid-template-columns:minmax(0,1fr) fit-content(62%) minmax(0,1fr);column-gap:8px;}
   .dshm-playbar-seek{grid-area:2/1/3/-1;}
 }
 @container (max-width:380px){
@@ -8583,17 +8584,26 @@ window.__ModuleLoader__.load({
         activeIdx = i;
       }
       const activeLine = activeIdx >= 0 ? (lines[activeIdx].text || '♪') : '';
-      const trackLabel = artist ? titleText + ' · ' + artist : titleText;
       const modeActive = !!(shuffle || repeat === 'one');
-      return h('footer', { className: cx('dshm-playbar', activeLine && 'dshm-playbar-lyric-on'), role: 'region', 'aria-label': t('barLabel') },
-        /* 歌词可用键盘打开「正在播放」；控制组中也可以通过歌名进入。 */
+      /* 条面上没绑功能的区域——封面、间距、时间文字、未知歌手 / 报错占位、隐藏态控件让出的空白——
+       * 轻点即进「正在播放」（与 Apple Music / Spotify 底部条同一惯例）。按钮 / 滑块 / 链接各自处理，不冒泡到这里；
+       * 拖选文字后松手浏览器也会派发 click，那不算点击。 */
+      const onBarClick = (e) => {
+        const el = e.target;
+        if (el && typeof el.closest === 'function' && el.closest('button, a, input, textarea, select, [role="slider"], [role="button"], [role="menuitem"]')) return;
+        const sel = typeof window !== 'undefined' && typeof window.getSelection === 'function' ? window.getSelection() : null;
+        if (sel && !sel.isCollapsed && sel.rangeCount > 0 && sel.anchorNode && e.currentTarget.contains(sel.anchorNode)) return;
+        openNow();
+      };
+      return h('footer', { className: cx('dshm-playbar', activeLine && 'dshm-playbar-lyric-on'), role: 'region', 'aria-label': t('barLabel'), onClick: onBarClick },
+        /* 歌词可用键盘打开「正在播放」；没有可显示的行时只留位置，不再用「歌名 · 歌手」顶上（歌名 / 歌手在封面旁常驻）。 */
         h('button', {
           type: 'button', className: 'dshm-playbar-lyric',
           title: t('openNow'), 'aria-label': activeLine ? t('miniLyrics') + '：' + activeLine : t('openNow'),
           onClick: openNow,
         }, activeLine
           ? h(PlayBarLyricLines, { key: trackId, lines, activeIdx, playing, seekVersion })
-          : h('span', { className: 'dshm-ellipsis' }, trackLabel)),
+          : null),
         h('div', { className: 'dshm-playbar-info' },
           h(Cover, { track, size: 40 }),
           h('div', { className: 'dshm-playbar-text' },
@@ -8836,7 +8846,7 @@ window.__ModuleLoader__.load({
        * 旧实现把捕获设在 box、move/up 却挂在 grip 上，捕获后事件全部落到 box，
        * grip 收不到 move，整条只有在指针不离开把手的慢速拖动下才偶尔能动。
        * 这里统一挂在 box 上并按下即捕获（快速一甩时首个 move 可能已在条外，延迟捕获会丢拖动）；
-       * 捕获会让 Chrome 把 click 投递给 box，所以未拖动的轻点由我们转发给标题按钮，单击行为不变。 */
+       * 捕获会让 Chrome 把 click 投递给 box，所以未拖动的轻点由 barUp 直接进「正在播放」。 */
 const DRAG_THRESHOLD = 4;
       /* 只有真正的控件排除在拖动区之外；标题区(.dshm-mini-main / .dshm-mini-titlebtn)既是拖动区也保留单击 */
       const interactiveTarget = (target) => Boolean(target && typeof target.closest === 'function'
@@ -8874,9 +8884,10 @@ const DRAG_THRESHOLD = 4;
         dragRef.current = null;
         try { if (boxRef.current) boxRef.current.releasePointerCapture(e.pointerId); } catch { /* released */ }
         if (!d.active) {
-          /* 未拖动的轻点：捕获让 Chrome 把 click 投递给了 box，这里把标题按钮的单击补回去 */
-          const main = !cancelled && d.target && typeof d.target.closest === 'function' ? d.target.closest('.dshm-mini-main') : null;
-          if (main && boxRef.current && boxRef.current.contains(main)) main.click();
+          /* 未拖动的轻点：条面上凡是没绑功能的区域——标题区、把手、歌词、空白——都进「正在播放」
+           * （控件按钮 / 滑块在 barDown 就已排除，到不了这里）。指针捕获让 Chrome 把 click 投递给了 box，
+           * 子元素的 click 收不到，所以这里直接调用，不再经由标题按钮转发。取消（浏览器手势等）不算点击。 */
+          if (!cancelled) openNow();
           return;
         }
         setDragging(false);
@@ -8929,6 +8940,8 @@ const DRAG_THRESHOLD = 4;
           className: 'dshm-mini-grip', role: 'button', tabIndex: 0,
           title: t('miniDrag'), 'aria-label': t('miniDrag'),
           onKeyDown: (e) => {
+            /* role=button 的激活键：Enter / 空格 = 轻点（进「正在播放」）；方向键微调位置 */
+            if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') { e.preventDefault(); openNow(); return; }
             const step = 12;
             const cur = posRef.current || (boxRef.current ? { left: boxRef.current.getBoundingClientRect().left, top: boxRef.current.getBoundingClientRect().top } : { left: 0, top: 0 });
             const dl = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0;
@@ -8940,10 +8953,12 @@ const DRAG_THRESHOLD = 4;
             writePrefs({ miniPos: next });
           },
         }, h(IconGrip, { size: 14 })),
+        /* 标题区不挂 onClick：指针捕获让 Chrome 把 click 投递给 box，轻点由 barUp 统一进「正在播放」；
+         * 标题按钮自己保留 onClick 供键盘 Enter / 空格。 */
         h('div', { className: 'dshm-mini-inner' },
           h('div', {
             className: 'dshm-mini-main',
-            onClick: openNow, title: t('openNow'),
+            title: t('openNow'),
           },
             h(Cover, { track, size: 36 }),
             h('span', { className: 'dshm-mini-text' },

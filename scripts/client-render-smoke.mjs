@@ -783,18 +783,34 @@ check('mini grip stays as the keyboard handle (arrow keys) without its own point
   has(expanded, (n) => cls(n) === 'dshm-mini-grip' && typeof n.props.onKeyDown === 'function' && n.props.onPointerDown == null));
 /* simulate the real contract (verified against Chrome via CDP): the bar captures the pointer on
  * press, moves only past a 4px threshold, clamps inside the viewport, persists on drop; a plain tap
- * on the title button is forwarded as a click (capture made Chrome retarget the click to the bar);
- * controls never capture or drag. */
+ * on any part of the bar that has no control of its own (lyrics area, title area, grip, blank) opens
+ * 「正在播放」 straight from barUp — capture makes Chrome retarget the click to the bar, so a child
+ * onClick never fires for pointer taps (the title button keeps one for the keyboard); drags and
+ * cancelled pointers never open; controls never capture or drag. openNow is stubbed here so the
+ * REAL ui store stays untouched for the sections below. */
 {
   const capturedIds = [], releasedIds = [];
-  let clicks = 0;
-  const mainEl = { click: () => { clicks++; } };
+  let opens = 0;
+  const mainEl = {};
   const fakeEl = {
     getBoundingClientRect: () => ({ left: 100, top: 500, width: 380, height: 96 }),
     setPointerCapture: (id) => capturedIds.push(id), releasePointerCapture: (id) => releasedIds.push(id),
     contains: (el) => el === mainEl,
   };
-  miniBox.props.ref.current = fakeEl;
+  const box2 = walk(expand(mini({ ...miniProps, openNow: () => { opens++; } }))).find((n) => cls(n) === 'dshm-mini');
+  box2.props.ref.current = fakeEl;
+  const mainArea = walk(box2).find((n) => cls(n) === 'dshm-mini-main');
+  check('…the title area carries only the hover hint (no onClick of its own — barUp opens now-playing for every plain tap)',
+    !!mainArea && mainArea.props.onClick == null && mainArea.props.title === 'openNow');
+  const titleBtn = walk(box2).find((n) => cls(n).split(' ').includes('dshm-mini-titlebtn'));
+  check('…the title button keeps its own onClick for keyboard Enter / Space (and stops propagation)',
+    !!titleBtn && typeof titleBtn.props.onClick === 'function');
+  const gripEl = walk(box2).find((n) => cls(n) === 'dshm-mini-grip');
+  check('…grip hint says tap = now playing, drag = move (zh/en)',
+    /miniDrag: '点击打开正在播放 · 拖动调整位置'/.test(src) && /miniDrag: 'Click for Now Playing · drag to move'/.test(src));
+  check('CSS: mini bar shows the pointer cursor, grabbing while dragging, grip keeps grab',
+    /\.dshm-mini\{touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer;\}/.test(src)
+    && /\.dshm-mini-dragging\{[^}]*cursor:grabbing;\}/.test(src) && /\.dshm-mini-grip\{[^}]*cursor:grab;/.test(src));
   const target = (inMain, inControl) => ({
     closest: (sel) => {
       if (sel === '.dshm-mini-grip') return inMain === 'grip' ? {} : null;
@@ -805,50 +821,67 @@ check('mini grip stays as the keyboard handle (arrow keys) without its own point
   const lyrics = target(false, false), title = target(true, false), control = target(false, true), grip = target('grip', false);
   const mk = (x, y, tgt = lyrics) => ({ button: 0, buttons: 1, pointerId: 7, clientX: x, clientY: y, target: tgt, currentTarget: fakeEl, preventDefault: noop });
   let prevented = 0;
-  const press = (x, y, tgt) => { const ev = mk(x, y, tgt); ev.preventDefault = () => { prevented++; }; miniBox.props.onPointerDown(ev); return ev; };
+  const press = (x, y, tgt) => { const ev = mk(x, y, tgt); ev.preventDefault = () => { prevented++; }; box2.props.onPointerDown(ev); return ev; };
   localStorage.removeItem('dsh-music.prefs');
   press(200, 520);
   check('mini captures the pointer on press (so a fast flick that leaves the bar still drags)', capturedIds.length === 1 && capturedIds[0] === 7, JSON.stringify(capturedIds));
   check('pressing the lyrics area does not preventDefault (normal clicks untouched)', prevented === 0);
-  miniBox.props.onPointerMove(mk(201, 521));
-  miniBox.props.onPointerUp(mk(201, 521));
+  box2.props.onPointerMove(mk(201, 521));
+  box2.props.onPointerUp(mk(201, 521));
   let prefs = JSON.parse(localStorage.getItem('dsh-music.prefs') || '{}');
   check('a sub-threshold press/release is not a drag (nothing persisted)', !prefs.miniPos && releasedIds.length === 1, JSON.stringify(prefs));
+  check('…and a plain tap on the lyrics area (no control of its own) opens 「正在播放」', opens === 1, 'opens=' + opens);
   press(200, 520);
-  miniBox.props.onPointerMove(mk(320, 560));
-  miniBox.props.onPointerMove(mk(5000, 5000));
-  miniBox.props.onPointerUp(mk(5000, 5000));
+  box2.props.onPointerMove(mk(320, 560));
+  box2.props.onPointerMove(mk(5000, 5000));
+  box2.props.onPointerUp(mk(5000, 5000));
   prefs = JSON.parse(localStorage.getItem('dsh-music.prefs') || '{}');
   check('mini drag persists a position clamped inside the viewport', prefs.miniPos && prefs.miniPos.left === 1440 - 380 - 8 && prefs.miniPos.top === 900 - 96 - 8, JSON.stringify(prefs.miniPos));
   check('mini drag releases pointer capture on drop', releasedIds.length === 2);
+  check('…dragging the lyrics area moves the bar without opening 「正在播放」', opens === 1, 'opens=' + opens);
   press(200, 520, title);
-  miniBox.props.onPointerUp(mk(200, 520, title));
-  check('a plain tap on the title button is forwarded as a click (open now-playing)', clicks === 1 && releasedIds.length === 3, 'clicks=' + clicks);
+  box2.props.onPointerUp(mk(200, 520, title));
+  check('a plain tap on the title area opens 「正在播放」', opens === 2 && releasedIds.length === 3, 'opens=' + opens);
   press(200, 520, title);
-  miniBox.props.onPointerMove(mk(320, 560, title));
-  miniBox.props.onPointerUp(mk(320, 560, title));
-  check('dragging from the title area moves the bar without firing the title click', clicks === 1 && releasedIds.length === 4, 'clicks=' + clicks);
+  box2.props.onPointerMove(mk(320, 560, title));
+  box2.props.onPointerUp(mk(320, 560, title));
+  check('dragging from the title area moves the bar without opening 「正在播放」', opens === 2 && releasedIds.length === 4, 'opens=' + opens);
   press(200, 520, title);
-  miniBox.props.onPointerCancel(mk(200, 520, title));
-  check('a cancelled pointer (e.g. browser gesture) never forwards a click', clicks === 1 && releasedIds.length === 5, 'clicks=' + clicks);
+  box2.props.onPointerCancel(mk(200, 520, title));
+  check('a cancelled pointer (e.g. browser gesture) never opens 「正在播放」', opens === 2 && releasedIds.length === 5, 'opens=' + opens);
   press(110, 520, grip);
   check('pressing the grip prevents text selection', prevented === 1);
-  miniBox.props.onPointerUp(mk(110, 520, grip));
+  box2.props.onPointerUp(mk(110, 520, grip));
+  check('…a plain tap on the grip opens 「正在播放」 too', opens === 3, 'opens=' + opens);
   press(200, 520, control);
-  miniBox.props.onPointerMove(mk(320, 560, control));
-  miniBox.props.onPointerUp(mk(320, 560, control));
+  box2.props.onPointerMove(mk(320, 560, control));
+  box2.props.onPointerUp(mk(320, 560, control));
   check('pressing a control (button / slider) never captures or drags', capturedIds.length === 6 && prevented === 1, JSON.stringify(capturedIds));
+  check('…and a control tap never reaches barUp (no stray open)', opens === 3, 'opens=' + opens);
   const right = mk(200, 520);
   right.button = 2;
-  miniBox.props.onPointerDown(right);
-  miniBox.props.onPointerMove(mk(320, 560));
+  box2.props.onPointerDown(right);
+  box2.props.onPointerMove(mk(320, 560));
   check('non-primary buttons do not start a drag', capturedIds.length === 6);
   const other = mk(200, 520);
   other.pointerId = 9;
-  miniBox.props.onPointerDown(other);
-  miniBox.props.onPointerMove(mk(320, 560, lyrics));
-  miniBox.props.onPointerUp(mk(320, 560, lyrics));
-  check('a second pointer never disturbs the current drag', capturedIds.length === 7 && clicks === 1);
+  box2.props.onPointerDown(other);
+  box2.props.onPointerMove(mk(320, 560, lyrics));
+  box2.props.onPointerUp(mk(320, 560, lyrics));
+  check('a second pointer never disturbs the current drag', capturedIds.length === 7 && opens === 3, 'opens=' + opens);
+  /* 键盘：grip 是 role=button，Enter / 空格 = 轻点；方向键仍然微调位置 */
+  let kbPrevented = 0;
+  const keyEv = (key) => ({ key, preventDefault: () => { kbPrevented++; } });
+  localStorage.removeItem('dsh-music.prefs');
+  gripEl.props.onKeyDown(keyEv('Enter'));
+  check('grip: Enter opens 「正在播放」 (role=button activation key)', opens === 4 && kbPrevented === 1, 'opens=' + opens);
+  gripEl.props.onKeyDown(keyEv(' '));
+  check('grip: Space opens 「正在播放」 too', opens === 5 && kbPrevented === 2, 'opens=' + opens);
+  gripEl.props.onKeyDown(keyEv('ArrowLeft'));
+  prefs = JSON.parse(localStorage.getItem('dsh-music.prefs') || '{}');
+  check('grip: arrow keys still nudge the position (persisted) and do not open', opens === 5 && kbPrevented === 3 && !!prefs.miniPos, JSON.stringify(prefs.miniPos));
+  gripEl.props.onKeyDown(keyEv('a'));
+  check('grip: other keys are ignored', opens === 5 && kbPrevented === 3);
 }
 check('mini has seek slider', has(expanded, (n) => cls(n).includes('dshm-slider')));
 check('mini shows 3 lyric lines', walk(expanded).filter((n) => /dshm-mini-lyric\b/.test(cls(n))).length === 3,
@@ -1041,6 +1074,43 @@ const uiStoreEarly = svc.hooks && svc.hooks.ui;
   const barNode = walk(withBar).find((n) => cls(n).split(' ').includes('dshm-playbar'));
   check('panel renders the docked play bar as a region when a track is loaded', !!barNode && barNode.type === 'footer' && barNode.props.role === 'region' && barNode.props['aria-label'] === 'barLabel',
     'found=' + !!barNode + ' role=' + (barNode && barNode.props.role));
+  /* 三十期：条面上没绑功能的区域（封面 / 间距 / 时间文字 / 未知歌手与报错占位 / 隐藏态控件让出的空白）
+   * 轻点 → 正在播放；按钮 / 滑块 / 链接 / 菜单项交给控件自己；拖选文字后松手不算点击。
+   * 面板交给 PlayBar 的 openNow 走真实 openView('now') → ui.set：这里临时拦下 ui.set 计数并吞掉，真实 store 不受影响。 */
+  {
+    let opens = 0;
+    const realSet = uiStoreEarly.set;
+    uiStoreEarly.set = (patch) => { if (patch && patch.view === 'now') opens++; };
+    try {
+      check('…the bar itself takes a click (blank spots on the bar are no longer dead zones)', !!barNode && typeof barNode.props.onClick === 'function');
+      const anchorInside = {}, anchorOutside = {};
+      const host = { contains: (n) => n === anchorInside };
+      const click = (closest) => barNode.props.onClick({ target: { closest: () => closest }, currentTarget: host });
+      click(null);
+      check('…a tap on a blank spot (cover / gap / time text / static artist text) opens 「正在播放」', opens === 1, 'opens=' + opens);
+      click({});
+      check('…a tap on a control (button / link / slider / menu item) is left to the control', opens === 1, 'opens=' + opens);
+      click(null);
+      check('…a target without closest (text node in old engines) still opens', opens === 2, 'opens=' + opens);
+      const hadSel = Object.prototype.hasOwnProperty.call(windowMock, 'getSelection');
+      const savedSel = windowMock.getSelection;
+      windowMock.getSelection = () => ({ isCollapsed: false, rangeCount: 1, anchorNode: anchorInside });
+      click(null);
+      check('…releasing a text selection anchored inside the bar is not a tap', opens === 2, 'opens=' + opens);
+      windowMock.getSelection = () => ({ isCollapsed: false, rangeCount: 1, anchorNode: anchorOutside });
+      click(null);
+      check('…a selection anchored elsewhere does not block the tap', opens === 3, 'opens=' + opens);
+      windowMock.getSelection = () => ({ isCollapsed: true, rangeCount: 0, anchorNode: null });
+      click(null);
+      check('…a collapsed (caret-only) selection does not block the tap', opens === 4, 'opens=' + opens);
+      delete windowMock.getSelection;
+      click(null);
+      check('…no getSelection on the host at all still opens', opens === 5, 'opens=' + opens);
+      if (hadSel) windowMock.getSelection = savedSel;
+    } finally { uiStoreEarly.set = realSet; }
+    check('CSS: whole bar shows the pointer cursor; the static-artist span no longer opts out',
+      /\.dshm-playbar\{flex:none;position:relative;z-index:1;height:60px;cursor:pointer;/.test(src) && !/\.dshm-playbar-artist-static\{[^}]*cursor:default/.test(src));
+  }
   check('…bar is the last child of the panel shell (bg → header → body → bar), so the body flexes above it',
     kids.length === 4 && cls(kids[0]) === 'dshm-bg' && cls(kids[1]) === 'dshm-header' && cls(kids[2]) === 'dshm-body' && cls(kids[3]).split(' ').includes('dshm-playbar'),
     'kids=' + kids.map(cls).join('|'));
@@ -1120,8 +1190,8 @@ const uiStoreEarly = svc.hooks && svc.hooks.ui;
   const delayedLyrics = (sel) => sel({ ...lyricsState, data: { synced: true, lines: [
     { time: null, text: 'metadata' }, { time: 5, text: '第一句歌词' }, { time: 10, text: '' }, { time: 11, text: '第二句歌词' },
   ] } });
-  check('…the intro shows the track label, and a timed instrumental row keeps its place',
-    part(atPosition(2, delayedLyrics), 'lyric')?.children[0].props.children === '测试歌曲 · 测试歌手'
+  check('…before the first line the centre stays empty (title / artist already sit beside the cover), and a timed instrumental row keeps its place',
+    (part(atPosition(2, delayedLyrics), 'lyric')?.children || []).length === 0
       && lyricTexts(atPosition(10, delayedLyrics)) === '第一句歌词|♪|第二句歌词');
   check('…unknown duration omits the progress hairline', !part(expand(music({
     ...baseProps, usePlayer: (sel) => sel({ ...playerState, duration: 0 }),
@@ -1152,14 +1222,15 @@ const uiStoreEarly = svc.hooks && svc.hooks.ui;
   }
   const noLyricTree = expand(music({ ...baseProps, useLyrics: (sel) => sel(null) }));
   const noLyricNode = walk(noLyricTree).find((n) => cls(n).split(' ').includes('dshm-playbar-lyric'));
-  check('…without synced lyrics the bottom line falls back to 「歌名 · 歌手」 (never an empty bar) and drops the lyric-on modifier',
-    !!noLyricNode && noLyricNode.children[0].props.children === '测试歌曲 · 测试歌手'
-      && !/dshm-playbar-lyric-on/.test(cls(walk(noLyricTree).find((n) => cls(n).split(' ').includes('dshm-playbar')))),
-    'text=' + (noLyricNode && noLyricNode.children[0].props.children));
+  check('…without synced lyrics the centre stays empty (no duplicated label), the lyric-on modifier drops, and title / artist keep their place beside the cover',
+    !!noLyricNode && (noLyricNode.children || []).length === 0
+      && !/dshm-playbar-lyric-on/.test(cls(walk(noLyricTree).find((n) => cls(n).split(' ').includes('dshm-playbar'))))
+      && walk(noLyricTree).some((n) => cls(n).split(' ').includes('dshm-playbar-artist') && n.children[0] === '测试歌手'),
+    'children=' + JSON.stringify(noLyricNode && noLyricNode.children));
   check('…lyrics of another track are ignored (snapshot must match the loaded track id)', (() => {
     const other = expand(music({ ...baseProps, useLyrics: (sel) => sel({ ...lyricsState, trackId: 'zzz' }) }));
     const n = walk(other).find((x) => cls(x).split(' ').includes('dshm-playbar-lyric'));
-    return !!n && n.children[0].props.children === '测试歌曲 · 测试歌手';
+    return !!n && (n.children || []).length === 0 && !/dshm-playbar-lyric-on/.test(cls(walk(other).find((x) => cls(x).split(' ').includes('dshm-playbar'))));
   })(), '');
   /* 暂停也显示：显示条件是「有曲目」，不是「正在播放」 */
   const pausedTree = expand(music({ ...baseProps, usePlayer: (sel) => sel({ ...playerState, playing: false }) }));
@@ -1242,6 +1313,18 @@ const uiStoreEarly = svc.hooks && svc.hooks.ui;
       && expanded.test(r.match(/@media \(hover:none\)\{\s*\.dshm-playbar\{([^}]+)\}/)?.[1] || '')
       && /@media \(prefers-reduced-motion:reduce\)\{\.dshm-playbar-ui>\*\{transition:none;\}\}/.test(r)
       && !/dshm-playbar-more|dshm-playbar-menu/.test(r) && !/#[0-9a-fA-F]{3,8}\b/.test(r);
+  })());
+  check('CSS: title + artist sit together beside the cover, both stay visible at rest whenever lyrics are on (singer no longer waits for hover)', (() => {
+    const r = src.slice(src.indexOf('@keyframes dshm-playbar-in'), src.indexOf('@container (max-width:760px)', src.indexOf('@keyframes dshm-playbar-in')));
+    return /\.dshm-playbar-info\{[^}]*display:flex;align-items:center;gap:8px;/.test(r)   /* flex centres the whole two-line block */
+      && /\.dshm-playbar-text\{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;\}/.test(r)
+      && /\.dshm-playbar-title\{[^}]*line-height:16px;/.test(r) && /\.dshm-playbar-artist\{[^}]*line-height:16px;/.test(r)   /* two 16px lines = 32px block, 4px inside the 40px cover */
+      && /\.dshm-playbar-artist\{display:block;font-size:12px;line-height:16px;color:var\(--dsw-alias-label-tertiary\);\}/.test(r)
+      && !/\.dshm-playbar-artist\{display:block;[^}]*opacity/.test(r)   /* base artist rule: always opaque */
+      && !/\.dshm-playbar:not\(\.dshm-playbar-lyric-on\) \.dshm-playbar-(title|artist)\{opacity:/.test(r)   /* neither line ever falls back to hover-only */
+      && !/dshm-playbar-text-transition/.test(src) && !/translateY\(calc\(var\(--dshm-playbar-ui-opacity,0\) \* -8px\)\)/.test(src)   /* hover-only slide trick gone */
+      && /@container \(max-width:560px\)\{\s*\.dshm-playbar\{height:84px;[\s\S]*?\.dshm-playbar-lyric\{inset:auto var\(--dshm-pad\) 2px;height:22px;\}/.test(src)   /* narrow bar: lyrics move to the second row, singer keeps its place beside the cover */
+      && !/\.dshm-playbar-title,\.dshm-playbar-artist\{opacity:var\(--dshm-playbar-ui-opacity,0\)/.test(src);   /* narrow bar must not fade the title / artist out at rest */
   })());
 }
 

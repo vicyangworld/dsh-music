@@ -21,7 +21,7 @@ DeepSeek Harness Desktop 的音乐插件：播放本地曲库、同步歌词与�
 ## 功能
 | 模块 | 说明 |
 |---|---|
-| 曲库播放 | 扫描本地目录，封面/歌手/标题列表；播放/暂停/切歌/进度/音量；面板底部常驻播放栏（有曲目即显示；常态三行歌词：上一句 / 当前句 / 下一句，悬停出控制）+ 离开面板后的跨页迷你播放条 |
+| 曲库播放 | 扫描本地目录，封面/歌手/标题列表；播放/暂停/切歌/进度/音量；面板底部常驻播放栏（有曲目即显示；封面旁常驻歌名 / 歌手，常态三行歌词：上一句 / 当前句 / 下一句，悬停出控制）+ 离开面板后的跨页迷你播放条 |
 | 歌词 | 内嵌标签→LRCLIB→联网补齐，逐句同步滚动高亮；无词时优雅降级「暂无歌词，仅播放」 |
 | 歌手卡片 | 简介/近期动态/逸闻趣事（逐条注明来源与日期、区分事实与传闻）+ 相似歌手/歌曲 |
 | 推荐 | **传统算法（零 LLM）**：7 相近 + 3 探索，探索位轮换流派/语言/年代/场景/意外之喜轴，避开高频歌手；每首经 MusicBrainz 联网核实、带推荐理由 |
@@ -182,6 +182,16 @@ DeepSeek Harness Desktop 的音乐插件：播放本地曲库、同步歌词与�
 | 卡片架头部「我喜欢」「N 首」可点 | 非空曲库顶部的「我喜欢」标题和「N 首」计数本身就是按钮（`dshm-favs-jump`，保留原字体样式，hover 变品牌色），onClick 与「查看全部 ›」完全相同 → `setLibTab('likes')`；空态那枚头也同样可点 |
 | 回归测试 | 新增 `tests/verify-rank-test.mjs`（stub 全局 fetch：1973 原版胜过排在最前的现场版与翻唱 / 短语转义 + limit 25 / 缓存复用 / 翻唱不算核实通过 / 负缓存 / 时长佐证 / 网络失败不落负缓存）；`download-queue-test` 补 key + stage + progress 回传 + 停止（按 key / all、kill 一次、cancelled 收尾、路由 400 / 405 / 200）；`ingest-test` 补交给下载队列的 hit 带 key + 停止时按 key 取消下载 / 作废 buffer / 计数一致；`client-render-smoke` 317/317，新增 16 项——下载中 42% 进度环 + 禁点 + 连点不发请求、搜索中、排价位次角标、核实中（任务 / 当场两种来源）、已入库 ✓、失败红描边 + 点击重试带 key、时长不符黄描边、浮层阶段文案、页头运行中变「停止入库」且点击调取消路由、浮层 pending=0 仍有停止、停止下载 → `cancel {all:true}`、cancelled 行「已停止」+ 汇总、停止后行回到普通态、过期任务排队态不算数 |
 
+## 0.8.18 新增（播放栏歌名 / 歌手常驻 · 点条面进「正在播放」）
+
+| 模块 | 说明 |
+|---|---|
+| 播放栏常驻歌名 / 歌手 | 封面右侧两行（歌名 13px / 600，歌手 12px）在任何状态下都常驻：有当前歌词行、还没到第一句、整首没有同步歌词都一样。中央只放歌词，没有可显示的行时留白（不再用「歌名 · 歌手」顶上，避免与左侧重复）；悬停只把控制层淡入，文字不再进退。旧实现「没有同步歌词时藏起左侧两行、悬停才出现」正是用户反馈的「歌名和歌手只有悬停才出现」，已移除。 |
+| 窄面板重排 | ≤560px：第一行封面 + 歌名 / 歌手，第二行整条宽的三行歌词（上一句 / 当前句 / 下一句）；悬停时第二行让给进度条，文字不动。 |
+| 点条面进「正在播放」 | 播放栏条面上没绑功能的区域——封面、间距、时间文字、未知歌手 / 报错占位、隐藏态控件让出的空白——轻点即进「正在播放」；按钮 / 滑块 / 链接各自处理、不冒泡到这里；拖选文字后松手不算点击。 |
+| 迷你条轻点 / 拖动 | 跨页迷你条同样：轻点标题区、把手或空白打开「正在播放」，按住拖动仍移动位置（指针捕获改挂在整条盒子上，快速一甩也不丢拖动）；把手支持 Enter / 空格打开、方向键微调；浏览器手势取消不算点击。光标改 pointer、拖动中 grabbing，提示文案改为「点击打开正在播放 · 拖动调整位置」。 |
+| 验证 | `client-render-smoke` 541/541，新增条面死区点击、选择文本不触发、迷你条轻点 / 键盘 / 取消、播放栏文字常驻与窄条重排等断言；`packaging-check` / `import-smoke` / `cold-install-smoke` 全过，见 `docs/publishing.md` §29。 |
+
 ## 0.8.17 新增（喜欢 / 不喜欢边界修复 · 推荐点歌行动效 · 迷你条开关看得见状态）
 
 | 模块 | 说明 |
@@ -315,8 +325,8 @@ DeepSeek Harness Desktop 的音乐插件：播放本地曲库、同步歌词与�
 ## 安装
 插件以 bundle 形式安装在 desktop profile，**只用 `plugin_manager install_bundle`**（不手写 profile 配置）：
 ```
-plugin_manager install_bundle  target=@vicyangorg/dsh-music@0.8.17
-# 或 GitHub Release 附件：target=https://github.com/vicyangworld/dsh-music/releases/download/v0.8.17/vicyangorg-dsh-music-0.8.17.tgz
+plugin_manager install_bundle  target=@vicyangorg/dsh-music@0.8.18
+# 或 GitHub Release 附件：target=https://github.com/vicyangworld/dsh-music/releases/download/v0.8.18/vicyangorg-dsh-music-0.8.18.tgz
 # 或本地源码：target=<项目>/bundle
 ```
 以返回 `application: applied` 为准。安装后刷新现有 GUI 页面，左侧栏出现「音乐」面板。
