@@ -1276,7 +1276,9 @@ const uiStoreEarly = svc.hooks && svc.hooks.ui;
   check('CSS: the transport row keeps its controls centred between the two slider rows at every width',
     /\.dshm-transport\{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:4px;\}/.test(src)
       && /\.dshm-transport>\.dshm-now-actions\{margin:0 4px 0 12px;\}/.test(src)   /* ♥/👎 ride along inside the centred cluster */
-      && !/\.dshm-transport>\.dshm-now-actions\{margin:0 4px 0 auto;\}/.test(src));   /* the old auto margin pinned them to the right edge */
+      && !/\.dshm-transport>\.dshm-now-actions\{margin:0 4px 0 auto;\}/.test(src)   /* the old auto margin pinned them to the right edge */
+      && /\.dshm-now-actions\{display:inline-flex;align-self:center;/.test(src)   /* 30px buttons must sit on the same centre line as the 46px play button */
+      && !/\.dshm-now-actions\{[^}]*align-self:flex-start/.test(src));   /* flex-start lifted ♥/👎 8px above the transport */
   check('…lyrics of another track are ignored (snapshot must match the loaded track id)', (() => {
     const other = expand(music({ ...baseProps, useLyrics: (sel) => sel({ ...lyricsState, trackId: 'zzz' }) }));
     const n = walk(other).find((x) => cls(x).split(' ').includes('dshm-playbar-lyric'));

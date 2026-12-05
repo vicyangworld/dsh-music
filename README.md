@@ -182,6 +182,13 @@ DeepSeek Harness Desktop 的音乐插件：播放本地曲库、同步歌词与�
 | 卡片架头部「我喜欢」「N 首」可点 | 非空曲库顶部的「我喜欢」标题和「N 首」计数本身就是按钮（`dshm-favs-jump`，保留原字体样式，hover 变品牌色），onClick 与「查看全部 ›」完全相同 → `setLibTab('likes')`；空态那枚头也同样可点 |
 | 回归测试 | 新增 `tests/verify-rank-test.mjs`（stub 全局 fetch：1973 原版胜过排在最前的现场版与翻唱 / 短语转义 + limit 25 / 缓存复用 / 翻唱不算核实通过 / 负缓存 / 时长佐证 / 网络失败不落负缓存）；`download-queue-test` 补 key + stage + progress 回传 + 停止（按 key / all、kill 一次、cancelled 收尾、路由 400 / 405 / 200）；`ingest-test` 补交给下载队列的 hit 带 key + 停止时按 key 取消下载 / 作废 buffer / 计数一致；`client-render-smoke` 317/317，新增 16 项——下载中 42% 进度环 + 禁点 + 连点不发请求、搜索中、排价位次角标、核实中（任务 / 当场两种来源）、已入库 ✓、失败红描边 + 点击重试带 key、时长不符黄描边、浮层阶段文案、页头运行中变「停止入库」且点击调取消路由、浮层 pending=0 仍有停止、停止下载 → `cancel {all:true}`、cancelled 行「已停止」+ 汇总、停止后行回到普通态、过期任务排队态不算数 |
 
+## 0.8.21 修复（♥/👎 与控制键不在同一水平线）
+
+| 模块 | 说明 |
+|---|---|
+| 垂直对齐 | 0.8.20 把控制条整组居中后，♥/👎 那一组仍带着 `align-self:flex-start`：30px 的按钮贴着 46px 播放键所在的行的顶边，比其它键高出 8px。现在改成 `align-self:center`，整排按钮共用同一条水平中线（真 DOM 量：播放键 / 图标键 / 动作键的 `cy` 全部 139.16，差 0）。 |
+| 验证 | `client-render-smoke` 550/550（控制条契约里加了「`align-self:center` 且不得出现 `flex-start`」两条断言）；CDP 量 380px 面板下各键 `getBoundingClientRect` 的垂直中心。 |
+
 ## 0.8.20 新增（两条轨道等长 · 控制条整组居中）
 
 | 模块 | 说明 |
@@ -342,8 +349,8 @@ DeepSeek Harness Desktop 的音乐插件：播放本地曲库、同步歌词与�
 ## 安装
 插件以 bundle 形式安装在 desktop profile，**只用 `plugin_manager install_bundle`**（不手写 profile 配置）：
 ```
-plugin_manager install_bundle  target=@vicyangorg/dsh-music@0.8.20
-# 或 GitHub Release 附件：target=https://github.com/vicyangworld/dsh-music/releases/download/v0.8.20/vicyangorg-dsh-music-0.8.20.tgz
+plugin_manager install_bundle  target=@vicyangorg/dsh-music@0.8.21
+# 或 GitHub Release 附件：target=https://github.com/vicyangworld/dsh-music/releases/download/v0.8.21/vicyangorg-dsh-music-0.8.21.tgz
 # 或本地源码：target=<项目>/bundle
 ```
 以返回 `application: applied` 为准。安装后刷新现有 GUI 页面，左侧栏出现「音乐」面板。
