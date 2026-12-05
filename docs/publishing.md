@@ -503,3 +503,18 @@ Release 说明至少写：七期变更（悬浮标/应用内顶层与跨应用�
 | 目录 PR | ✅ | PR #21155 仍未合并 → 原地更新：从 upstream/main `9dd2d8e54` 重置，tarball 改 v0.8.21，中英描述补 0.8.18 / 0.8.19 / 0.8.20 / 0.8.21 四段（英文无 `'`），`check-submission.mjs --base upstream/main` → 1 entry all pass，`git push --force-with-lease=bump-dsh-music-0.8.18:e452fbd59…` → `e452fbd59`，标题「Update dsh-music to 0.8.21」，OPEN / MERGEABLE |
 
 - 本次经验：① 居中 / 对齐类改动要把「尺寸不同的子元素」当成回归风险，`align-self:flex-start` 在整组贴边时看不出来、一居中就露馅；② 用 CDP 读 `getBoundingClientRect` 的 `cy` 做等值断言，比目测可靠；③ 同一 PR 连续更新时，每次都从 `upstream/main` 重建描述最省心（把历史版本说明一次性补全，避免缺段）。
+
+## 33. v0.8.22 实际发布记录（2026-12-05）
+
+| 步骤 | 结果 | 记录 |
+|---|---|---|
+| 版本决定 | ✅ | **0.8.22**（补丁号）：修复「确实没有歌词时底部播放区完全空白」，并把歌词来源从 LRCLIB 单渠道扩到本地 `.lrc` / 内嵌标签 / LRCLIB / 网易云 / QQ 音乐 |
+| 根因 | ✅ | `source:'none'` 的载荷是 `data:null`，但 `PlayBar` 的 `lyrReady` 写成 `snap.status==='ready' && snap.data`，永远为假，进不了 `noLyrics` 提示分支；`MiniPlayer` 只在有歌词行时渲染，同样整块消失 |
+| 实现 | ✅ | 新增 `bundle/host/metadata/{sidecar,match,chinese,http,netease,qq}.js`，重写 `lyrics.js` / `lrc.js` / `embedded.js`；`lyrics.js` 按 缓存 → 本地 `.lrc` → 内嵌标签 → LRCLIB → 网易云 + QQ 并行 → 联网缓存 → none 查找；网易云 / QQ 单渠道 6.5s 超时，旧版 LRCLIB-only 的 `none` 缓存自动失效重查。客户端 `PlayBar` / `MiniPlayer` / `NowPlaying` / `LyricsPanel` 增加「暂无歌词 / 纯音乐 / 暂无同步歌词 / 加载失败」四态与「重新查找」；查找超过 1.5s 先显示「正在找歌词…」 |
+| main 提交 | ✅ | `b2bb928` `v0.8.22: 歌词多渠道补全，找不到时播放栏明确提示`；`ad78bcb` `播放栏：歌词查找超过 1.5 秒时显示正在找歌词`；已 push `origin/main` |
+| 发布前门禁 | ✅ | `client-render-smoke` 551/551、`lyrics-pipeline-test` 12/12、`packaging-check` 16/16、`import-smoke` 39 模块、`cold-install-smoke`（传 `bundle`）20/20；`npm pack ./bundle` → 83 文件、727450 B，sha256 `8e7e55eaa665e5283c89ddc4a0134a77bd45fc4fbe864c3e89b062a991e496cf` |
+| GitHub tag / Release | ✅ | `v0.8.22` → `ad78bcb`；Release https://github.com/vicyangworld/dsh-music/releases/tag/v0.8.22 ，资产 727450 B，API digest `sha256:8e7e55ea…` 与本地一致 |
+| npm | ✅ | `npm publish ./dist/vicyangorg-dsh-music-0.8.22.tgz --access public` → `+ @vicyangorg/dsh-music@0.8.22`；发布后约 70s registry 才出现，`time[0.8.22]` = 2026-12-05T14:10:21.434Z，latest = 0.8.22，shasum `4c7b28361431cb5864cd19cbcb744b4f005f957a`（= 本地 sha1）；`npm pack @v0.8.22` 下载件与 `dist/` `cmp` 字节一致 |
+| 目录 PR | ✅ | #21155 仍 OPEN → 原地更新：从 upstream/main `9dd2d8e54` 重置，tarball 改 `v0.8.22`，中英描述补 0.8.18 / 0.8.19 / 0.8.20 / 0.8.21 / 0.8.22 五段（英文无 `'`）；先 commit 再跑 `check-submission.mjs --base upstream/main`（未提交时脚本会报 `no entry files added or changed`）→ 1 entry all pass；`git push --force-with-lease=bump-dsh-music-0.8.18:e452fbd59…` → `0340946d1`，标题「Update dsh-music to 0.8.22」，OPEN / MERGEABLE / 1 commit |
+
+- 本次经验：① 「没有数据」和「还没加载」必须分开：`status` 管加载态，`data:null` 也是合法 ready；② 多源歌词匹配不能只看歌名，繁简 + 歌手 + 时长 + 版本标记四件套缺一不可；③ npm 发布后的 registry 传播可能超过 1 分钟，`npm view` 的 404 不等于发布失败，要用带时间戳的 packument 轮询；④ `check-submission.mjs` 只看已提交的 base..HEAD 差异，改完 yml 必须先 commit 再校验。
