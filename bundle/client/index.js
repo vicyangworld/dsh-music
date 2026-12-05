@@ -8644,6 +8644,15 @@ window.__ModuleLoader__.load({
       const rawLines = snap && snap.data && snap.data.synced ? snap.data.lines : null;
       const lines = useMemo(() => (rawLines || []).filter((line) => Number.isFinite(line?.time)), [rawLines]);
       useEffect(() => { if (trackId) lyrics.load(trackId); }, [trackId]);
+      /* 冷门歌要跨好几个渠道找，超过 1.5 秒还在 loading 就先给一句「正在找歌词…」，
+       * 别让人对着空白以为又没提示。1.5 秒内返回的常见情况仍然不闪。 */
+      const [slowLoading, setSlowLoading] = useState(false);
+      useEffect(() => {
+        setSlowLoading(false);
+        if (!trackId || !snap || snap.status !== 'loading') return undefined;
+        const timer = setTimeout(() => setSlowLoading(true), 1500);
+        return () => clearTimeout(timer);
+      }, [trackId, snap && snap.status]);
       if (!track) return null;
       const frac = duration > 0 ? Math.max(0, Math.min(1, position / duration)) : 0;
       const artist = track.artist || '';
@@ -8672,7 +8681,7 @@ window.__ModuleLoader__.load({
       const lyricAria = activeLine ? t('miniLyrics') + '：' + activeLine
         : intro ? t('barIntroAria', { time: formatTime(introLead), line: introLine })
           : noLyrics ? (instrumental ? t('barInstrumentalAria') : plainOnly ? t('barNoSyncedAria') : t('barNoLyricsAria'))
-            : lyrFailed ? t('barLyricsErrorAria') : t('openNow');
+            : lyrFailed ? t('barLyricsErrorAria') : slowLoading ? t('lyricsLoading') : t('openNow');
       const modeActive = !!(shuffle || repeat === 'one');
       /* 条面上没绑功能的区域——封面、间距、时间文字、未知歌手 / 报错占位、隐藏态控件让出的空白——
        * 轻点即进「正在播放」（与 Apple Music / Spotify 底部条同一惯例）。按钮 / 滑块 / 链接各自处理，不冒泡到这里；
@@ -8709,7 +8718,12 @@ window.__ModuleLoader__.load({
                 ? h('span', { className: 'dshm-playbar-intro' },
                   h('span', { className: 'dshm-playbar-intro-pill' }, h(IconAlert, { size: 11 }), h('span', null, t('barLyricsError'))),
                   h('span', { className: 'dshm-playbar-intro-hint' }, t('barLyricsErrorHint')))
-                : null),
+                : slowLoading
+                  ? h('span', { className: 'dshm-playbar-intro' },
+                    h('span', { className: 'dshm-playbar-intro-pill' },
+                      h('span', { className: 'dshm-playbar-intro-eq', 'aria-hidden': true }, h('i'), h('i'), h('i')),
+                      h('span', null, t('lyricsLoading'))))
+                  : null),
         h('div', { className: 'dshm-playbar-info' },
           h(Cover, { track, size: 40 }),
           h('div', { className: 'dshm-playbar-text' },
