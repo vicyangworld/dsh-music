@@ -473,3 +473,18 @@ Release 说明至少写：七期变更（悬浮标/应用内顶层与跨应用�
 | 本机 profile | ✅ | 仍为 `link:` 安装；本次只改客户端 CSS / JSX 与中文案，client-hmr 热更或刷新页面即生效，无需重启 |
 
 - 本次经验：① 用户给的「如果有未被合并的 PR 直接更新」= 复用原分支强推（保持单 commit），分支名可以留在 `bump-dsh-music-0.8.18`，只改标题与内容；② `git push --force-with-lease` 在本地没有 `origin/<branch>` 跟踪引用时会报 `stale info`，先 `git fetch origin` 再用 `--force-with-lease=<branch>:<sha>` 精确放行；③ 基线还是旧 tarball 时，更新 PR 要把「上一版没合并的说明」一并补上，否则合并后市场上会缺 0.8.18 的描述；④ `gh pr view --json mergeable` 在强推后短暂为 `UNKNOWN`，等几秒再读；⑤ 发布前先确认 worktree 里没有上一任务的半成品（本次先 `git add` 六个目标文件，未把 `dist/` 与 playground 目录带进去）。
+
+## 31. v0.8.20 实际发布记录（2026-12-05）
+
+| 步骤 | 结果 | 记录 |
+|---|---|---|
+| 版本决定 | ✅ | **0.8.20**（补丁号）：正在播放页两条轨道等长 + 控制条整组居中 |
+| main 提交 | ✅ | `6fcc90a` `release: 0.8.20 两条轨道等长 + 控制条整组居中`：6 文件——`bundle/client/index.js`（`.dshm-seekrow` / `.dshm-volumerow` 共用 `40px minmax(40px,1fr) 40px` 网格、去掉音量行 `max-width:240px`、`.dshm-transport` 加 `justify-content:center`、`.dshm-transport>.dshm-now-actions` 由 `margin:0 4px 0 auto` 改为 `margin:0 4px 0 12px`、`.dshm-time` / `.dshm-volume-pct` 右对齐规则）、`scripts/client-render-smoke.mjs`（550 项 + 2 条 CSS 契约）、`bundle/package.json`、`README.md`（0.8.20 节 + 安装指向）、`bundle/README.md`（两条功能条 + 安装指向）、`bundle/docs/DETAIL.md`（功能一览新增「拖进度 / 调音量」行） |
+| 发布前门禁 | ✅ | `client-render-smoke` 550/550、`packaging-check` 16/16、`import-smoke` 39 模块、`cold-install-smoke` 20/20（对真实 tgz）；`npm pack ./bundle` → 77 文件、700684 B，sha256 `710ac0cbb78aca640278e9155c4eaa03d104bd3aa69317681e892c98eda90cdb` |
+| 几何验证 | ✅ | 真 CSS + 真 DOM，脚本 `/tmp/measure-nowrows2.mjs`（CDP `getBoundingClientRect`）量 380 / 422 / 500 / 700 / 760 / 900 / 1200 / 1445 八档：两条 `.dshm-slider-track` 的 x 与 width 完全一致；另量控制条各按钮位置（380px 时整组 72–304，组中线 = 行中线） |
+| GitHub tag / Release | ✅ | `v0.8.20` → `6fcc90a`；Release https://github.com/vicyangworld/dsh-music/releases/tag/v0.8.20 ，资产 700684 B，digest `sha256:710ac0cb…` 与本地一致 |
+| npm | ✅ | `npm publish ./dist/vicyangorg-dsh-music-0.8.20.tgz --access public` → 「being processed」→ `+ @vicyangorg/dsh-music@0.8.20`；`time[0.8.20]` = 2026-12-05T04:19:58Z，latest = 0.8.20，shasum `f1766d3262c694596fb02d259a8ef9c42eb0132d`；`npm pack @0.8.20` 下载件与本地 `cmp` 字节一致 |
+| 目录 PR | ✅ | #21155 仍 OPEN → 继续原地更新：`git reset --hard upstream/main`（9dd2d8e54）→ tarball 改 `v0.8.20`、中英描述补 0.8.18 / 0.8.19 / 0.8.20 三段（英文无 `'`）→ 单 commit `be942464c`「Update dsh-music to 0.8.20」→ `check-submission --base upstream/main` 1 entry pass → `git push --force-with-lease=bump-dsh-music-0.8.18:60e6e7b44…`；标题改「Update dsh-music to 0.8.20」，OPEN / MERGEABLE / 1 commit |
+| 本机 profile | ✅ | 仍 `link:` 安装；纯客户端 CSS/测试改动，热更即生效 |
+
+- 本次经验：① 每轮更新市场 PR 时整段重写 en/zh 描述最省心——从 `upstream/main` 起重建、一次补全所有未合并版本的说明，避免多轮拼接出现重复或漏段；② 控制条居中的实现选「整组居中」而非「主控居中 + ♥/👎 右贴」：后者播放键能压中线，但要绝对定位或固定两侧列宽，窄面板会挤；整组居中在任何宽度都稳；③ `cold-install-smoke` 要传**解包后的包根**（`tar -xzf …/package`），直接传 tgz 会报找不到 `package.json`。
