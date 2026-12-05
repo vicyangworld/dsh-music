@@ -22,7 +22,7 @@ DeepSeek Harness Desktop 的音乐插件：播放本地曲库、同步歌词与�
 | 模块 | 说明 |
 |---|---|
 | 曲库播放 | 扫描本地目录，封面/歌手/标题列表；播放/暂停/切歌/进度/音量；面板底部常驻播放栏（有曲目即显示；封面旁常驻歌名 / 歌手，常态三行歌词：上一句 / 当前句 / 下一句，悬停出控制）+ 离开面板后的跨页迷你播放条 |
-| 歌词 | 内嵌标签→LRCLIB→联网补齐，逐句同步滚动高亮；无词时优雅降级「暂无歌词，仅播放」 |
+| 歌词 | 本地同名 `.lrc` → 内嵌标签 → LRCLIB → 网易云音乐 → QQ 音乐 → 联网缓存，多渠道补全；逐句同步滚动高亮。确实找不到时底部播放栏显示「暂无歌词」提示（纯音乐、仅有纯文本、加载失败各有独立状态），可在「正在播放」里一键重新查找 |
 | 歌手卡片 | 简介/近期动态/逸闻趣事（逐条注明来源与日期、区分事实与传闻）+ 相似歌手/歌曲 |
 | 推荐 | **传统算法（零 LLM）**：7 相近 + 3 探索，探索位轮换流派/语言/年代/场景/意外之喜轴，避开高频歌手；每首经 MusicBrainz 联网核实、带推荐理由 |
 | 下载 | 推荐歌曲经核实后下载到本地，带封面标签，自动入库即可播放；共享锁防并发 |
@@ -181,6 +181,16 @@ DeepSeek Harness Desktop 的音乐插件：播放本地曲库、同步歌词与�
 | 可停止（误操作的回头路） | 「一键入库」一跑起来，页头那枚按钮自己变成红色「■ 停止入库」（曲库页头 / 我喜欢页头 / 空态主按钮三处都是），右下角浮层里核实阶段和下载阶段都能停；下载队列另给「■ 停止下载」。停止的语义：不再核实 + 作废核实过但没交付的 + **按 key 取消这一任务已交给下载但还没下完的歌**（`download.cancelKeys(keys)`；用户手动点的、已下载完的都不动），正在下载的那首 `killAll` 掉 yt-dlp 且**不重试、不封装**（`media-core.processItem` 的 `hooks.aborted()` 检查点：搜到源后 / 每次尝试前 / catch 内 / 产物确认后），条目按 `cancelled`「已停止」收尾而不是 fail；新路由 `POST /dsh-music/api/download/cancel {keys \| all}`。被停掉的行回到普通态可以再点 |
 | 卡片架头部「我喜欢」「N 首」可点 | 非空曲库顶部的「我喜欢」标题和「N 首」计数本身就是按钮（`dshm-favs-jump`，保留原字体样式，hover 变品牌色），onClick 与「查看全部 ›」完全相同 → `setLibTab('likes')`；空态那枚头也同样可点 |
 | 回归测试 | 新增 `tests/verify-rank-test.mjs`（stub 全局 fetch：1973 原版胜过排在最前的现场版与翻唱 / 短语转义 + limit 25 / 缓存复用 / 翻唱不算核实通过 / 负缓存 / 时长佐证 / 网络失败不落负缓存）；`download-queue-test` 补 key + stage + progress 回传 + 停止（按 key / all、kill 一次、cancelled 收尾、路由 400 / 405 / 200）；`ingest-test` 补交给下载队列的 hit 带 key + 停止时按 key 取消下载 / 作废 buffer / 计数一致；`client-render-smoke` 317/317，新增 16 项——下载中 42% 进度环 + 禁点 + 连点不发请求、搜索中、排价位次角标、核实中（任务 / 当场两种来源）、已入库 ✓、失败红描边 + 点击重试带 key、时长不符黄描边、浮层阶段文案、页头运行中变「停止入库」且点击调取消路由、浮层 pending=0 仍有停止、停止下载 → `cancel {all:true}`、cancelled 行「已停止」+ 汇总、停止后行回到普通态、过期任务排队态不算数 |
+
+## 0.8.22 新增 / 修复（歌词多渠道补全 · 找不到歌词有提示）
+
+| 模块 | 说明 |
+|---|---|
+| 多渠道找词 | 管线改为：本地同名 `.lrc`（含 `Lyrics/` 子目录、UTF-16 / GB18030）→ 音频内嵌歌词标签 → LRCLIB（精确 + 搜索）→ 网易云音乐 → QQ 音乐 → 联网缓存 → `none`。网易云与 QQ 的搜索、取词都并行，单渠道 6.5s 超时、不拖住别的渠道；本地旧版 `none` 缓存（只有 LRCLIB 时代写下的）自动失效重查。 |
+| 匹配质量 | 新增歌名 / 歌手 / 时长打分与版本扣分（现场、翻唱、DJ、伴奏、国语版等），并用内置繁简映射处理 `黃家駒`↔`黄家驹`、`我不難過`↔`我不难过` 这类标题；LRC 里的作词 / 作曲 / 平台标题行、括号主题曲说明会被清掉。 |
+| 无歌词提示 | 根因是 `source:'none'` 的载荷 `data:null`，底部播放栏却用 `data` 判断 ready，导致「确实没歌词」永远落进空白分支。现在 `ready` 只看状态：底部栏显示「暂无歌词」或「纯音乐」胶囊 + 提示，加载失败显示「歌词加载失败」；迷你条、正在播放页同步兜底，「正在播放」里可点「重新查找」强制重跑全部渠道。 |
+| 纯音乐 | LRCLIB 的 `instrumental`、内嵌 genre/comment、网易云 `nolyric` / `pureMusic`、QQ 的 `pure` 都会识别成 `source:'instrumental'`（不再误报成「没有歌词」）；纯音乐缓存 30 天，`none` 缓存 6 小时。 |
+| 验证 | `client-render-smoke` 551/551、`lyrics-pipeline-test` 12/12（stub fetch：渠道回退、纯音乐、`none` 载荷 / 缓存 / `refresh=1`、繁简与匹配）；真实接口抽查：孙露《忘了你忘了我》与黄渤《我也曾经像你一样》由 QQ 补到 42 / 47 行，老狼·王婧《想把我唱给你听》由 LRCLIB 命中 48 行，Maksim《出埃及记》识别为纯音乐。 |
 
 ## 0.8.21 修复（♥/👎 与控制键不在同一水平线）
 
@@ -349,8 +359,8 @@ DeepSeek Harness Desktop 的音乐插件：播放本地曲库、同步歌词与�
 ## 安装
 插件以 bundle 形式安装在 desktop profile，**只用 `plugin_manager install_bundle`**（不手写 profile 配置）：
 ```
-plugin_manager install_bundle  target=@vicyangorg/dsh-music@0.8.21
-# 或 GitHub Release 附件：target=https://github.com/vicyangworld/dsh-music/releases/download/v0.8.21/vicyangorg-dsh-music-0.8.21.tgz
+plugin_manager install_bundle  target=@vicyangorg/dsh-music@0.8.22
+# 或 GitHub Release 附件：target=https://github.com/vicyangworld/dsh-music/releases/download/v0.8.22/vicyangorg-dsh-music-0.8.22.tgz
 # 或本地源码：target=<项目>/bundle
 ```
 以返回 `application: applied` 为准。安装后刷新现有 GUI 页面，左侧栏出现「音乐」面板。

@@ -244,6 +244,9 @@ window.__ModuleLoader__.load({
       lyricsRetry: '重试',
       lyricsSourceEmbedded: '内嵌标签',
       lyricsSourceLrclib: 'LRCLIB',
+      lyricsSourceSidecar: '本地歌词文件',
+      lyricsSourceNetease: '网易云音乐',
+      lyricsSourceQq: 'QQ 音乐',
       lyricsSourceWeb: '联网补齐',
       lyricsSource: '歌词来源',
       artistOpen: '查看歌手',
@@ -552,8 +555,20 @@ window.__ModuleLoader__.load({
       barIntroAria: '前奏还剩 {time}，即将「{line}」。点击打开正在播放',
       barInstrumental: '纯音乐',
       barNoSynced: '暂无同步歌词',
-      barNoLyricsHint: '点任意处进「正在播放」',
-      barNoLyricsAria: '暂无同步歌词。点击打开正在播放',
+      barNoSyncedAria: '只有文本歌词，没有时间轴。点击打开正在播放查看',
+      barNoSyncedHint: '仅有文本歌词，进「正在播放」查看',
+      barNoLyrics: '暂无歌词',
+      barNoLyricsHint: '点任意处进「正在播放」重新查找',
+      barNoLyricsAria: '暂时没有找到歌词。点击打开正在播放，可重新查找',
+      barInstrumentalHint: '纯音乐，没有歌词',
+      barInstrumentalAria: '纯音乐，没有歌词',
+      barLyricsError: '歌词加载失败',
+      barLyricsErrorHint: '点任意处进「正在播放」重试',
+      barLyricsErrorAria: '歌词加载失败。点击打开正在播放重试',
+      lyricsInstrumental: '这首歌是纯音乐，没有歌词',
+      lyricsNotFound: '没有找到歌词',
+      lyricsNotFoundBody: '已查过本地歌词文件、内嵌标签、LRCLIB、网易云和 QQ 音乐。',
+      lyricsSearchAgain: '重新查找',
       miniToggleHint: '悬浮迷你条已开启：离开音乐面板后显示；面板内由底部播放栏控制。点击关闭',
       /* 二十九期：开关要让人看懂——图标分「开 / 关」两枚，标签 / 提示 / 轻提示都把状态说出口 */
       miniToggleOn: '迷你条：已开启',
@@ -828,6 +843,9 @@ window.__ModuleLoader__.load({
       lyricsRetry: 'Retry',
       lyricsSourceEmbedded: 'Embedded tags',
       lyricsSourceLrclib: 'LRCLIB',
+      lyricsSourceSidecar: 'Local .lrc',
+      lyricsSourceNetease: 'NetEase Music',
+      lyricsSourceQq: 'QQ Music',
       lyricsSourceWeb: 'Web lookup',
       lyricsSource: 'Lyrics source',
       artistOpen: 'View artist',
@@ -1127,8 +1145,20 @@ window.__ModuleLoader__.load({
       barIntroAria: 'Intro, {time} until the first line: "{line}". Click to open Now Playing',
       barInstrumental: 'Instrumental',
       barNoSynced: 'No synced lyrics',
-      barNoLyricsHint: 'Click anywhere for Now Playing',
-      barNoLyricsAria: 'No synced lyrics. Click to open Now Playing',
+      barNoSyncedAria: 'Text-only lyrics without timings. Click to open Now Playing',
+      barNoSyncedHint: 'Text-only lyrics — open Now Playing to read them',
+      barNoLyrics: 'No lyrics',
+      barNoLyricsHint: 'Click anywhere for Now Playing to search again',
+      barNoLyricsAria: 'No lyrics found. Click to open Now Playing and search again',
+      barInstrumentalHint: 'Instrumental — no lyrics',
+      barInstrumentalAria: 'Instrumental — no lyrics',
+      barLyricsError: 'Lyrics failed to load',
+      barLyricsErrorHint: 'Click anywhere for Now Playing to retry',
+      barLyricsErrorAria: 'Lyrics failed to load. Click to open Now Playing and retry',
+      lyricsInstrumental: 'This track is instrumental — no lyrics',
+      lyricsNotFound: 'No lyrics found',
+      lyricsNotFoundBody: 'Checked local .lrc files, embedded tags, LRCLIB, NetEase and QQ Music.',
+      lyricsSearchAgain: 'Search again',
       miniToggleHint: 'Floating mini bar is on: it appears once you leave the music panel; inside, the bottom play bar has the controls. Click to turn off',
       miniToggleOn: 'Mini bar: on',
       miniToggleOff: 'Mini bar: off',
@@ -2040,6 +2070,7 @@ window.__ModuleLoader__.load({
 .dshm-mini-seek{padding:0 12px 0 22px;}
 .dshm-mini-seek .dshm-slider{height:20px;}
 .dshm-mini-lyrics{display:flex;flex-direction:column;gap:1px;padding:2px 14px 8px 22px;overflow:hidden;}
+.dshm-mini-lyrics-empty .dshm-mini-lyric{opacity:.75;}
 .dshm-mini-lyric{font-size:12px;line-height:16px;color:var(--dsw-alias-label-tertiary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.5;transition:opacity .25s ease,color .25s ease;}
 .dshm-mini-lyric-on{color:var(--dsw-alias-label-primary);opacity:1;font-weight:600;}
 .dshm-mode-cycle{min-width:32px;}
@@ -2967,7 +2998,7 @@ window.__ModuleLoader__.load({
       return {
         library: () => request('/dsh-music/api/library'),
         rescan: () => request('/dsh-music/api/rescan', { method: 'POST' }),
-        lyrics: (trackId) => request('/dsh-music/api/lyrics?track=' + encodeURIComponent(trackId)),
+        lyrics: (trackId, refresh) => request('/dsh-music/api/lyrics?track=' + encodeURIComponent(trackId) + (refresh ? '&refresh=1' : '')),
         artist: (name) => request('/dsh-music/api/artist?name=' + encodeURIComponent(name)),
         artistImage: (name) => request('/dsh-music/api/reco/artist-image?name=' + encodeURIComponent(name)),
         recoSections: (taste) => request('/dsh-music/api/reco/sections' + tasteQuery(taste)),
@@ -3128,16 +3159,18 @@ window.__ModuleLoader__.load({
     function createLyricsService(api) {
       const store = createStore({ trackId: null, status: 'idle', data: null, error: null });
       let inflightFor = null;
-      async function load(trackId) {
+      async function load(trackId, opts) {
+        const force = !!(opts && opts.force);
         if (!trackId || inflightFor === trackId) return;
         /* Mini player + now-playing panel both mount for the same track: keep
-         * the ready/loading result instead of firing a second request. */
+         * the ready/loading result instead of firing a second request.
+         * force=true（「重新查找」）跳过这条短路，带 refresh=1 重走所有渠道。 */
         const cur = store.getSnapshot();
-        if (cur.trackId === trackId && (cur.status === 'ready' || cur.status === 'loading')) return;
+        if (!force && cur.trackId === trackId && (cur.status === 'ready' || cur.status === 'loading')) return;
         inflightFor = trackId;
         store.set({ trackId, status: 'loading', data: null, error: null });
         try {
-          const data = await api.lyrics(trackId);
+          const data = await api.lyrics(trackId, force);
           if (store.getSnapshot().trackId !== trackId) return; // user moved on
           store.set({ status: 'ready', data });
         } catch (err) {
@@ -6865,7 +6898,9 @@ window.__ModuleLoader__.load({
       const frac = duration > 0 ? position / duration : 0;
       const RepeatIcon = repeat === 'one' ? IconRepeatOne : IconRepeat;
       const repeatLabel = repeat === 'one' ? t('repeatOne') : repeat === 'all' ? t('repeatAll') : t('repeatOff');
-      const lyricsEmpty = !!(lyrSnap && lyrSnap.status === 'ready' && lyrSnap.data && (lyrSnap.data.source === 'none' || (!lyrSnap.data.synced && !lyrSnap.data.plain)));
+      const lyricsEmpty = !!(lyrSnap && lyrSnap.status === 'ready'
+        && (!lyrSnap.data || lyrSnap.data.source === 'none' || lyrSnap.data.source === 'instrumental'
+          || lyrSnap.data.instrumental || (!lyrSnap.data.synced && !lyrSnap.data.plain)));
       const activeRightTab = rightTab || rightTabWish || (lyricsEmpty ? 'queue' : 'lyrics');
 
       const sourceName = nowSourceLabel(track, t);
@@ -8189,6 +8224,9 @@ window.__ModuleLoader__.load({
     function lyricsSourceLabel(source, t) {
       if (source === 'embedded') return t('lyricsSourceEmbedded');
       if (source === 'lrclib') return t('lyricsSourceLrclib');
+      if (source === 'sidecar') return t('lyricsSourceSidecar');
+      if (source === 'netease') return t('lyricsSourceNetease');
+      if (source === 'qq') return t('lyricsSourceQq');
       if (source === 'web') return t('lyricsSourceWeb');
       return source || '';
     }
@@ -8243,9 +8281,17 @@ window.__ModuleLoader__.load({
       } else if (snap.status === 'error') {
         body = h(React.Fragment, null,
           h('div', { className: 'dshm-errorline', role: 'alert' }, h(IconAlert, { size: 14 }), t('lyricsError') + '：' + snap.error),
-          h('button', { type: 'button', className: 'dshm-chipbtn', style: { alignSelf: 'flex-start', margin: '6px 10px 0' }, onClick: () => lyrics.load(trackId) }, t('lyricsRetry')));
-      } else if (snap.data && snap.data.source === 'none') {
-        body = h('div', { className: 'dshm-lyrics-hint' }, (snap.data.message || t('lyricsNone')));
+          h('button', { type: 'button', className: 'dshm-chipbtn', style: { alignSelf: 'flex-start', margin: '6px 10px 0' }, onClick: () => lyrics.load(trackId, { force: true }) }, t('lyricsRetry')));
+      } else if (!snap.data || snap.data.source === 'none' || snap.data.source === 'instrumental' || snap.data.instrumental) {
+        const instrumental = !!(snap.data && (snap.data.instrumental || snap.data.source === 'instrumental'));
+        body = h(React.Fragment, null,
+          h('div', { className: 'dshm-lyrics-empty' },
+            h('div', { className: 'dshm-lyrics-hint' }, instrumental ? t('lyricsInstrumental') : (snap.data && snap.data.message) || t('lyricsNotFound')),
+            instrumental ? null : h('div', { className: 'dshm-lyrics-hint' }, t('lyricsNotFoundBody')),
+            h('button', {
+              type: 'button', className: 'dshm-chipbtn', style: { marginTop: '6px' },
+              onClick: () => lyrics.load(trackId, { force: true }),
+            }, t('lyricsSearchAgain'))));
       } else if (lines && lines.length) {
         body = h('div', { className: 'dshm-lyrics-scroll', ref: scrollRef, role: 'list' },
           lines.map((line, i) => h('button', {
@@ -8271,7 +8317,7 @@ window.__ModuleLoader__.load({
         h('div', { className: 'dshm-lyrics-head' },
           h(IconNote, { size: 14 }),
           t('lyricsTitle'),
-          snap.data && snap.data.source && snap.data.source !== 'none'
+          snap.data && snap.data.source && snap.data.source !== 'none' && snap.data.source !== 'instrumental' && !snap.data.instrumental
             ? h('span', { className: 'dshm-source-chip' }, t('lyricsSource') + ' · ' + lyricsSourceLabel(snap.data.source, t))
             : null,
           synced ? h('span', { className: 'dshm-lyrics-hint' }, t('lyricsClickHint')) : null),
@@ -8611,16 +8657,22 @@ window.__ModuleLoader__.load({
       const activeLine = activeIdx >= 0 ? (lines[activeIdx].text || '♪') : '';
       /* 前奏（还没到第一句）与整首没有同步歌词是两种不同的空白：前者给倒计时 + 首句预览，
        * 后者给一枚纯音乐 / 暂无同步歌词胶囊。歌词还在加载时两者都不成立，保持空。 */
-      const lyrReady = !!(snap && snap.status === 'ready' && snap.data);
+      /* source:none 的载荷 data 是 null（不是「没有 data 就是还没加载」）：
+       * 以前把 data 也写进 ready 判断，导致「确实没歌词」永远进不了下面的提示分支。 */
+      const lyrReady = !!(snap && snap.status === 'ready');
+      const lyrFailed = !!(snap && snap.status === 'error');
       const firstLine = lines.length > 0 ? lines[0] : null;
       const intro = !!(lyrReady && firstLine && activeIdx < 0);
       const introLead = intro ? Math.max(0, Math.ceil(firstLine.time - position)) : 0;
       const introLine = intro ? (firstLine.text || '♪') : '';
       const noLyrics = !!(lyrReady && !firstLine);
-      const noLyricsLabel = noLyrics ? (snap.data.source === 'none' ? t('barInstrumental') : t('barNoSynced')) : '';
+      const instrumental = !!(snap && (snap.data?.instrumental || snap.data?.source === 'instrumental'));
+      const plainOnly = !!(snap && snap.data && !snap.data.synced && snap.data.plain && !instrumental);
+      const noLyricsLabel = noLyrics ? (instrumental ? t('barInstrumental') : plainOnly ? t('barNoSynced') : t('barNoLyrics')) : '';
       const lyricAria = activeLine ? t('miniLyrics') + '：' + activeLine
         : intro ? t('barIntroAria', { time: formatTime(introLead), line: introLine })
-          : noLyrics ? t('barNoLyricsAria') : t('openNow');
+          : noLyrics ? (instrumental ? t('barInstrumentalAria') : plainOnly ? t('barNoSyncedAria') : t('barNoLyricsAria'))
+            : lyrFailed ? t('barLyricsErrorAria') : t('openNow');
       const modeActive = !!(shuffle || repeat === 'one');
       /* 条面上没绑功能的区域——封面、间距、时间文字、未知歌手 / 报错占位、隐藏态控件让出的空白——
        * 轻点即进「正在播放」（与 Apple Music / Spotify 底部条同一惯例）。按钮 / 滑块 / 链接各自处理，不冒泡到这里；
@@ -8652,8 +8704,12 @@ window.__ModuleLoader__.load({
                 h('span', { className: cx('dshm-playbar-intro-pill', !playing && 'dshm-playbar-intro-pill-paused') },
                   h('span', { className: 'dshm-playbar-intro-eq', 'aria-hidden': true }, h('i'), h('i'), h('i')),
                   h('span', null, noLyricsLabel)),
-                h('span', { className: 'dshm-playbar-intro-hint' }, t('barNoLyricsHint')))
-              : null),
+                h('span', { className: 'dshm-playbar-intro-hint' }, instrumental ? t('barInstrumentalHint') : plainOnly ? t('barNoSyncedHint') : t('barNoLyricsHint')))
+              : lyrFailed
+                ? h('span', { className: 'dshm-playbar-intro' },
+                  h('span', { className: 'dshm-playbar-intro-pill' }, h(IconAlert, { size: 11 }), h('span', null, t('barLyricsError'))),
+                  h('span', { className: 'dshm-playbar-intro-hint' }, t('barLyricsErrorHint')))
+                : null),
         h('div', { className: 'dshm-playbar-info' },
           h(Cover, { track, size: 40 }),
           h('div', { className: 'dshm-playbar-text' },
@@ -8946,6 +9002,9 @@ const DRAG_THRESHOLD = 4;
 
             const frac = duration > 0 ? Math.min(1, position / duration) : 0;
       const lines = snap && snap.data && snap.data.synced ? snap.data.lines : null;
+      const noLyrics = !!(snap && snap.status === 'ready' && (!lines || lines.length === 0));
+      const instrumental = !!(snap && (snap.data?.instrumental || snap.data?.source === 'instrumental'));
+      const lyrFailed = !!(snap && snap.status === 'error');
       let activeIdx = -1;
       if (lines) {
         for (let i = 0; i < lines.length; i++) {
@@ -9068,7 +9127,11 @@ const DRAG_THRESHOLD = 4;
                 className: cx('dshm-mini-lyric', ln.i === activeIdx && 'dshm-mini-lyric-on'),
                 title: ln.text,
               }, ln.text)))
-          : null));
+          : noLyrics || lyrFailed
+            ? h('div', { className: 'dshm-mini-lyrics dshm-mini-lyrics-empty', 'aria-label': t('miniLyrics') },
+                h('div', { className: 'dshm-mini-lyric' },
+                  lyrFailed ? t('barLyricsError') : instrumental ? t('barInstrumental') : t('barNoLyrics')))
+            : null));
     }
 
     /* ================================================================

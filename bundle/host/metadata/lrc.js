@@ -1,4 +1,7 @@
-/** LRC 歌词解析：syncedLyrics → 逐句 {time, text}；纯文本兜底。零依赖。 */
+/** LRC 歌词解析：syncedLyrics / 平台 LRC → 逐句 {time, text}；纯文本兜底。
+ * 平台返回的 LRC 前后常夹着「作词 : …」「歌名 - 歌手」和纯音乐占位，统一在这里清掉，
+ * 免得底部播放栏把制作人员当成第一句歌词。零依赖。 */
+import { isCreditLine, isInstrumentalPlaceholder } from './match.js'
 
 /** 解析单行 LRC 时间标签 [mm:ss.xx] / [mm:ss.xxx] / [mm:ss]，返回秒数；非法返回 null。 */
 function parseTag(tag) {
@@ -49,15 +52,59 @@ export function plainToLines(plain) {
   return plain.split(/\r?\n/).map((text) => ({ time: null, text: text.trim() }))
 }
 
+/** 去掉制作人员 / 平台标题行 / 纯音乐占位，压缩连续空行。返回是否看起来像纯音乐。 */
+function cleanLines(lines) {
+  const out = []
+  let instrumental = false
+  let seen = 0
+  for (const line of lines) {
+    const text = String(line.text || '').trim()
+    if (!text) {
+      if (out.length > 0 && out[out.length - 1].text !== '') out.push({ ...line, text: '' })
+      continue
+    }
+    seen++
+    if (isInstrumentalPlaceholder(text)) { instrumental = true; continue }
+    // 只在前几行清理制作人员；正文里出现「曲：」这类字样不该删
+    if ((seen <= 8 || (line.time != null && line.time < 15)) && isCreditLine(text)) continue
+    out.push({ ...line, text })
+  }
+  // 去掉首尾空行
+  while (out.length && !out[0].text) out.shift()
+  while (out.length && !out[out.length - 1].text) out.pop()
+  return { lines: out, instrumental }
+}
+
+/**
+ * 把任意渠道拿到的歌词文本解析成统一结构。
+ * @param {string} text LRC 或纯文本
+ * @param {{ title?:string, artist?:string }} [meta] 用来额外剔除「歌名 - 歌手」标题行
+ * @returns {{synced:boolean, lines:{time:number|null,text:string}[], plain:string|null, instrumental:boolean}|null}
+ */
+export function parseLyricsText(text, meta = {}) {
+  if (typeof text !== 'string' || text.trim() === '') return null
+  const hasTime = /\[\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?\]/.test(text)
+  const parsed = hasTime ? parseLrc(text) : plainToLines(text)
+  const { lines, instrumental } = cleanLines(parsed)
+  const words = lines.filter((line) => line.text).length
+  if (words === 0) return instrumental ? { synced: false, lines: [], plain: null, instrumental: true } : null
+  return {
+    synced: hasTime && lines.some((line) => line.time != null),
+    lines,
+    plain: hasTime ? null : text.trim(),
+    instrumental,
+  }
+}
+
 /** 从 LRCLIB 记录构造统一歌词载荷。instrumental 视为无词。 */
 export function fromLrclibRecord(rec) {
   if (!rec || rec.instrumental) return null
   const synced = typeof rec.syncedLyrics === 'string' && rec.syncedLyrics.trim() !== ''
-  const lines = synced ? parseLrc(rec.syncedLyrics) : plainToLines(rec.plainLyrics)
-  if (lines.length === 0) return null
+  const parsed = parseLyricsText(synced ? rec.syncedLyrics : rec.plainLyrics)
+  if (!parsed || parsed.instrumental || parsed.lines.length === 0) return null
   return {
-    synced,
-    lines,
-    plain: typeof rec.plainLyrics === 'string' && rec.plainLyrics.trim() !== '' ? rec.plainLyrics : null,
+    synced: parsed.synced,
+    lines: parsed.lines,
+    plain: synced ? parsed.plain : (typeof rec.plainLyrics === 'string' && rec.plainLyrics.trim() !== '' ? rec.plainLyrics : null),
   }
 }

@@ -1252,16 +1252,24 @@ const uiStoreEarly = svc.hooks && svc.hooks.ui;
   const loadingTree = expand(music({ ...baseProps, useLyrics: (sel) => sel({ trackId: 't1', status: 'loading', data: null }) }));
   check('…a lyrics fetch in flight also leaves the centre empty (the state is not mistaken for an instrumental)',
     (walk(loadingTree).find((n) => cls(n).split(' ').includes('dshm-playbar-lyric'))?.children || []).length === 0);
-  const instrumentalTree = expand(music({ ...baseProps, useLyrics: (sel) => sel({ trackId: 't1', status: 'ready', data: { synced: false, plain: null, source: 'none', lines: [] } }) }));
+  /* 0.8.22: source:none 的 data 是 null —— 以前把 data 也写进 ready 判断，提示永远不出现。 */
+  const missingTree = expand(music({ ...baseProps, useLyrics: (sel) => sel({ trackId: 't1', status: 'ready', data: null }) }));
+  const missingNode = walk(missingTree).find((n) => cls(n).split(' ').includes('dshm-playbar-lyric'));
+  check('…a track with no lyrics at all (provider payload data:null) still gets a visible 「暂无歌词」 pill with a re-search hint instead of a hole',
+    !!missingNode && missingNode.props['aria-label'] === 'barNoLyricsAria'
+      && textOf(walk(missingNode).find((n) => cls(n).split(' ').includes('dshm-playbar-intro-pill'))) === 'barNoLyrics'
+      && textOf(walk(missingNode).find((n) => cls(n).split(' ').includes('dshm-playbar-intro-hint'))) === 'barNoLyricsHint'
+      && !/dshm-playbar-lyric-on/.test(cls(walk(missingTree).find((n) => cls(n).split(' ').includes('dshm-playbar')))));
+  const instrumentalTree = expand(music({ ...baseProps, useLyrics: (sel) => sel({ trackId: 't1', status: 'ready', data: { synced: false, plain: null, source: 'instrumental', instrumental: true, lines: [] } }) }));
   const instrumentalNode = walk(instrumentalTree).find((n) => cls(n).split(' ').includes('dshm-playbar-lyric'));
-  check('…a track the provider says has no lyrics gets a calm 「纯音乐」 pill with a click hint instead of a hole',
-    !!instrumentalNode && instrumentalNode.props['aria-label'] === 'barNoLyricsAria'
+  check('…a track the provider positively identifies as instrumental says 「纯音乐」, not 「暂无歌词」',
+    !!instrumentalNode && instrumentalNode.props['aria-label'] === 'barInstrumentalAria'
       && textOf(walk(instrumentalNode).find((n) => cls(n).split(' ').includes('dshm-playbar-intro-pill'))) === 'barInstrumental'
-      && textOf(walk(instrumentalNode).find((n) => cls(n).split(' ').includes('dshm-playbar-intro-hint'))) === 'barNoLyricsHint'
-      && !/dshm-playbar-lyric-on/.test(cls(walk(instrumentalTree).find((n) => cls(n).split(' ').includes('dshm-playbar')))));
+      && textOf(walk(instrumentalNode).find((n) => cls(n).split(' ').includes('dshm-playbar-intro-hint'))) === 'barInstrumentalHint');
   const plainOnlyTree = expand(music({ ...baseProps, useLyrics: (sel) => sel({ trackId: 't1', status: 'ready', data: { synced: false, plain: '只有文本没有时间轴', source: 'lrclib', lines: [] } }) }));
-  check('…lyrics that exist only as untimed text say 「暂无同步歌词」 rather than pretending to be instrumental',
-    textOf(walk(plainOnlyTree).find((n) => cls(n).split(' ').includes('dshm-playbar-intro-pill'))) === 'barNoSynced');
+  check('…lyrics that exist only as untimed text say 「暂无同步歌词」 rather than pretending to be instrumental or missing',
+    textOf(walk(plainOnlyTree).find((n) => cls(n).split(' ').includes('dshm-playbar-intro-pill'))) === 'barNoSynced'
+      && textOf(walk(plainOnlyTree).find((n) => cls(n).split(' ').includes('dshm-playbar-intro-hint'))) === 'barNoSyncedHint');
   check('CSS: the intro pill and its equalizer are built from theme tokens and respect reduced motion',
     /\.dshm-playbar-intro-pill\{[^}]*height:20px;[^}]*border-radius:999px;[^}]*background:color-mix\(in srgb,var\(--dsw-alias-bg-layer-2\) 55%,transparent\);[^}]*font-variant-numeric:tabular-nums;/.test(src)
       && /\.dshm-playbar-intro-line\{[^}]*font-size:15px;[^}]*opacity:\.5;/.test(src)

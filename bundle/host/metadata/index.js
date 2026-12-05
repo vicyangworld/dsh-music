@@ -5,6 +5,7 @@
  * 错误自捕写中文 JSON；降级走 200 + source:none，绝不 5xx。零外部依赖（node22 全局 fetch）。 */
 import { createMetadataCache } from './cache.js'
 import { createEmbeddedLyrics } from './embedded.js'
+import { createSidecarLyrics } from './sidecar.js'
 import { createLyricsPipeline } from './lyrics.js'
 import { createArtistContent } from './artist.js'
 
@@ -28,7 +29,8 @@ export function registerMetadataRoutes(webServer, { library, storage, logger, co
   const warn = (msg) => logger?.warn?.(msg)
   const cache = createMetadataCache(storage.dataDir)
   const embedded = createEmbeddedLyrics(config)
-  const lyrics = createLyricsPipeline({ library, cache, embedded, logger })
+  const sidecar = createSidecarLyrics()
+  const lyrics = createLyricsPipeline({ library, cache, embedded, sidecar, logger })
   const artist = createArtistContent({ cache, logger })
   const disposers = []
 
@@ -42,8 +44,10 @@ export function registerMetadataRoutes(webServer, { library, storage, logger, co
           const url = new URL(req.url ?? '/', 'http://dsh-music.local')
           const id = url.searchParams.get('track') ?? ''
           if (!ID_RE.test(id)) return fail(res, 404, '无效的曲目 id')
+          /* refresh=1：用户在「正在播放」里点「重新查找」，跳过 none 缓存再走一遍所有渠道 */
+          const refresh = url.searchParams.get('refresh') === '1'
           await library.ensureScanned()
-          const result = await lyrics.get(id)
+          const result = await lyrics.get(id, { refresh })
           if (result?.error === 'notfound') return fail(res, 404, '曲目不存在或尚未扫描，请先重新扫描')
           return sendJson(res, 200, result)
         } catch (err) {
