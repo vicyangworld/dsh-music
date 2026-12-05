@@ -488,3 +488,18 @@ Release 说明至少写：七期变更（悬浮标/应用内顶层与跨应用�
 | 本机 profile | ✅ | 仍 `link:` 安装；纯客户端 CSS/测试改动，热更即生效 |
 
 - 本次经验：① 每轮更新市场 PR 时整段重写 en/zh 描述最省心——从 `upstream/main` 起重建、一次补全所有未合并版本的说明，避免多轮拼接出现重复或漏段；② 控制条居中的实现选「整组居中」而非「主控居中 + ♥/👎 右贴」：后者播放键能压中线，但要绝对定位或固定两侧列宽，窄面板会挤；整组居中在任何宽度都稳；③ `cold-install-smoke` 要传**解包后的包根**（`tar -xzf …/package`），直接传 tgz 会报找不到 `package.json`。
+
+## 32. v0.8.21 实际发布记录（2026-12-05）
+
+| 步骤 | 结果 | 记录 |
+|---|---|---|
+| 版本决定 | ✅ | **0.8.21**（补丁号）：修正 0.8.20 引入的回归——控制条整组居中后，♥/👎 比随机 / 上一首 / 播放 / 下一首高 8px |
+| 根因 | ✅ | `bundle/client/index.js:2064` `.dshm-now-actions{display:inline-flex;align-self:flex-start;...}`：♥/👎 是 30px 的按钮，却贴着 46px 播放键那一行的**顶边**（`align-self:flex-start`），整组左对齐时代不显眼，居中后立刻露出来。CDP 实测改前 ♥ 的 cy=131.16、四枚控制键 cy=139.16 |
+| 修复 | ✅ | `align-self:flex-start` → `align-self:center`。改后四枚控制键与 ♥/👎 的 cy 全部 139.16，差 0 |
+| main 提交 | ✅ | `66d923a` `fix(0.8.21): ♥/👎 与控制键对齐（align-self:center）`：`bundle/client/index.js`、`scripts/client-render-smoke.mjs`（既有控制条契约追加 `align-self:center`、「不得出现 `align-self:flex-start`」两条断言，550/550）、`bundle/package.json`、`README.md`、`bundle/README.md` |
+| 发布前门禁 | ✅ | `client-render-smoke` 550/550、`packaging-check` 16/16、`import-smoke` 39 模块、`cold-install-smoke` 20/20；`npm pack ./bundle` → 77 文件、700752 B，sha256 `418811ebb23946c96bdaba73f803d660a855a4ae74655e05e6c146b26287b8bc` |
+| GitHub tag / Release | ✅ | `v0.8.21` → `66d923a`；Release https://github.com/vicyangworld/dsh-music/releases/tag/v0.8.21 ，资产 700752 B，API digest `sha256:418811eb…` 与本地一致 |
+| npm | ✅ | `npm publish ./dist/vicyangorg-dsh-music-0.8.21.tgz --access public` → `+ @vicyangorg/dsh-music@0.8.21`；`time[0.8.21]` = 2026-12-05T04:25:30Z，shasum `f57fdf665c6e44789d677618fa2319b955e36cbc`（= 本地 sha1）；`npm pack @0.8.21` 下载件与 `dist/` `cmp` 字节一致 |
+| 目录 PR | ✅ | PR #21155 仍未合并 → 原地更新：从 upstream/main `9dd2d8e54` 重置，tarball 改 v0.8.21，中英描述补 0.8.18 / 0.8.19 / 0.8.20 / 0.8.21 四段（英文无 `'`），`check-submission.mjs --base upstream/main` → 1 entry all pass，`git push --force-with-lease=bump-dsh-music-0.8.18:e452fbd59…` → `e452fbd59`，标题「Update dsh-music to 0.8.21」，OPEN / MERGEABLE |
+
+- 本次经验：① 居中 / 对齐类改动要把「尺寸不同的子元素」当成回归风险，`align-self:flex-start` 在整组贴边时看不出来、一居中就露馅；② 用 CDP 读 `getBoundingClientRect` 的 `cy` 做等值断言，比目测可靠；③ 同一 PR 连续更新时，每次都从 `upstream/main` 重建描述最省心（把历史版本说明一次性补全，避免缺段）。
