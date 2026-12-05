@@ -459,3 +459,17 @@ Release 说明至少写：七期变更（悬浮标/应用内顶层与跨应用�
 | 本机 profile | ✅ | 仍为 `link:` 安装；本次只改客户端 CSS / JSX，前端热更或刷新页面即生效，无需重启 |
 
 - 本次经验：① 用户截图的像素宽度要按 DPR 折算（2890px 截图 @DPR2 = 1445 CSS，说明面板是宽布局，别再往 ≤560 窄条断点上猜）；② 排查「静息态隐藏」先看带状态的选择器（`:not(.dshm-playbar-lyric-on)`、`.dshm-playbar-ui` 的 opacity 变量），再看兜底标签的渲染分支——用户说的「只有悬停才出现」往往是 fallback 状态整块被藏；③ `gh pr create` 偶发 graphql `i/o timeout`，重试一次即可；④ npm 本轮元数据 1 分钟内可见、tarball 近 5 分钟才 200，验证仍以 `curl` tarball 200 + sha256 为准。
+
+## 30. v0.8.19 实际发布记录（2026-12-05）
+
+| 步骤 | 结果 | 记录 |
+|---|---|---|
+| 版本决定 | ✅ | **0.8.19**（补丁号）：前奏不再空白——中央「♪ 前奏 0:12」胶囊 + 首句预览，倒计时跟播放位置每秒走、暂停冻结、第一句到点接三行歌词；整首没有同步歌词时「♪ 纯音乐」/「♪ 暂无同步歌词」胶囊 + 点击提示，歌词加载中保持空白；窄条落在第二行、暗色同一套 token、reduced-motion 关动效 |
+| main 提交 | ✅ | `d7ae053` `feat(0.8.19)`：6 文件——`bundle/client/index.js`（CSS `.dshm-playbar-intro*` + 两个 keyframes、reduced-motion 扩展、PlayBar 的 `lyrReady` / `intro` / `introLead` / `noLyrics` 与三态 aria、中英 6 个字符串）、`scripts/client-render-smoke.mjs`（541 → 548，含 `textOf` helper）、`bundle/package.json`、`README.md`（0.8.19 节 + 安装指向）、`bundle/README.md`（两条功能条 + 安装指向）、`bundle/docs/DETAIL.md`（播放栏段）。未提交：`.playground-*/`、`docs/Playground_*`、`scripts/companion/`、`src/`、`stage-ui/`、`dist/` |
+| 发布前门禁 | ✅ | `client-render-smoke` 548/548、`packaging-check` 16/16、`import-smoke` 39 模块、`cold-install-smoke` 20/20（真实 tgz）；`npm pack ./bundle` → 77 文件、700407 B，sha256 `fd1042264fa1e7ffaa357ae06c3a528f5c789b96e5cbd42344cab25c93a5e3ef`（`dist/` 与 Release 资产同一份）。真 CSS 另在 1445px / 500px / 暗色主题下逐状态渲染对照（前奏 / 有歌词 / 悬停 / 纯音乐 / 暂无同步歌词） |
+| GitHub tag / Release | ✅ | `v0.8.19` → `d7ae053`；Release https://github.com/vicyangworld/dsh-music/releases/tag/v0.8.19 ，资产 `vicyangorg-dsh-music-0.8.19.tgz` 700407 B，API digest `sha256:fd104226…` 与本地一致 |
+| npm | ✅ | `npm publish ./dist/vicyangorg-dsh-music-0.8.19.tgz --access public` → 「being processed」→ `+ @vicyangorg/dsh-music@0.8.19`；`time[0.8.19]` = 2026-12-05T03:41:23Z，`dist-tags.latest` = 0.8.19，`dist.shasum` `5bf9c369226e670285a94abf0658851b2d456ff2`（= 本地 tarball sha1）；`npm pack @0.8.19` 下载件与本地 `dist/` `cmp` 字节一致（sha256 `fd104226…`） |
+| 目录 PR | ✅ | 上一版 PR #21155（0.8.18）仍 **OPEN**，按用户要求直接更新同一 PR：`git reset --hard upstream/main`（`9dd2d8e54`，其 yml 还指 v0.8.17）→ 改 tarball 为 `v0.8.19`、中英描述各补 0.8.18 + 0.8.19 两段（英文无 `'`）→ 单 commit `60e6e7b44`「Update dsh-music to 0.8.19」；`check-submission.mjs --base upstream/main` → 1 entry all pass；`git push --force-with-lease=bump-dsh-music-0.8.18:df51916ff…`（首次 `--force-with-lease` 因本地无 remote-tracking 分支被拒 → 先 `git fetch origin` 拿到真实远端 tip 再带 lease 推）；PR 标题已改「Update dsh-music to 0.8.19」，状态 OPEN / MERGEABLE（1 commit） |
+| 本机 profile | ✅ | 仍为 `link:` 安装；本次只改客户端 CSS / JSX 与中文案，client-hmr 热更或刷新页面即生效，无需重启 |
+
+- 本次经验：① 用户给的「如果有未被合并的 PR 直接更新」= 复用原分支强推（保持单 commit），分支名可以留在 `bump-dsh-music-0.8.18`，只改标题与内容；② `git push --force-with-lease` 在本地没有 `origin/<branch>` 跟踪引用时会报 `stale info`，先 `git fetch origin` 再用 `--force-with-lease=<branch>:<sha>` 精确放行；③ 基线还是旧 tarball 时，更新 PR 要把「上一版没合并的说明」一并补上，否则合并后市场上会缺 0.8.18 的描述；④ `gh pr view --json mergeable` 在强推后短暂为 `UNKNOWN`，等几秒再读；⑤ 发布前先确认 worktree 里没有上一任务的半成品（本次先 `git add` 六个目标文件，未把 `dist/` 与 playground 目录带进去）。
