@@ -1268,6 +1268,11 @@ const uiStoreEarly = svc.hooks && svc.hooks.ui;
       && /@keyframes dshm-playbar-intro-eq\{[\s\S]*?scaleY\(\.35\)[\s\S]*?scaleY\(1\)/.test(src)
       && /\.dshm-playbar-intro-pill-paused \.dshm-playbar-intro-eq i\{animation-play-state:paused;\}/.test(src)
       && /prefers-reduced-motion:reduce\)\{[\s\S]*?\.dshm-playbar-intro\{animation:none;\}[\s\S]*?\.dshm-playbar-intro-eq i\{animation:none;\}/.test(src));
+  check('CSS: the seek row and the volume row share one column grid, so the two tracks are exactly the same length',
+    /\.dshm-seekrow\{display:grid;grid-template-columns:40px minmax\(40px,1fr\) 40px;align-items:center;gap:10px;width:100%;margin-top:2px;\}/.test(src)
+      && /\.dshm-volumerow\{display:grid;grid-template-columns:40px minmax\(40px,1fr\) 40px;align-items:center;gap:10px;width:100%;\}/.test(src)
+      && !/\.dshm-volumerow\{[^}]*max-width:240px/.test(src)      /* the old cap made the volume track roughly half as long */
+      && /\.dshm-volume-pct\{[^}]*min-width:0;[^}]*text-align:right;white-space:nowrap;\}/.test(src));
   check('…lyrics of another track are ignored (snapshot must match the loaded track id)', (() => {
     const other = expand(music({ ...baseProps, useLyrics: (sel) => sel({ ...lyricsState, trackId: 'zzz' }) }));
     const n = walk(other).find((x) => cls(x).split(' ').includes('dshm-playbar-lyric'));
