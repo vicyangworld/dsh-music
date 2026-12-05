@@ -1273,6 +1273,10 @@ const uiStoreEarly = svc.hooks && svc.hooks.ui;
       && /\.dshm-volumerow\{display:grid;grid-template-columns:40px minmax\(40px,1fr\) 40px;align-items:center;gap:10px;width:100%;\}/.test(src)
       && !/\.dshm-volumerow\{[^}]*max-width:240px/.test(src)      /* the old cap made the volume track roughly half as long */
       && /\.dshm-volume-pct\{[^}]*min-width:0;[^}]*text-align:right;white-space:nowrap;\}/.test(src));
+  check('CSS: the transport row keeps its controls centred between the two slider rows at every width',
+    /\.dshm-transport\{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:4px;\}/.test(src)
+      && /\.dshm-transport>\.dshm-now-actions\{margin:0 4px 0 12px;\}/.test(src)   /* ♥/👎 ride along inside the centred cluster */
+      && !/\.dshm-transport>\.dshm-now-actions\{margin:0 4px 0 auto;\}/.test(src));   /* the old auto margin pinned them to the right edge */
   check('…lyrics of another track are ignored (snapshot must match the loaded track id)', (() => {
     const other = expand(music({ ...baseProps, useLyrics: (sel) => sel({ ...lyricsState, trackId: 'zzz' }) }));
     const n = walk(other).find((x) => cls(x).split(' ').includes('dshm-playbar-lyric'));

@@ -1986,7 +1986,7 @@ window.__ModuleLoader__.load({
 .dshm-slider:hover .dshm-slider-thumb,.dshm-slider:focus-visible .dshm-slider-thumb,.dshm-slider-drag .dshm-slider-thumb{transform:translate(-50%,-50%) scale(1);}
 .dshm-slider:focus-visible .dshm-slider-track{box-shadow:0 0 0 2px var(--dsw-alias-brand-primary);}
 .dshm-slider-disabled{opacity:.4;cursor:default;}
-.dshm-transport{display:flex;align-items:center;gap:6px;margin-top:4px;}
+.dshm-transport{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:4px;}
 .dshm-transport-gap{width:6px;}
 .dshm-playbtn{width:46px;height:46px;border-radius:50%;border:0;background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-inverted);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:background .15s,transform .12s;box-shadow:0 4px 14px var(--dsw-alias-bg-mask-2);flex:none;padding:0;}
 .dshm-playbtn:hover{background:var(--dsw-alias-button-primary-hover);transform:scale(1.05);}
@@ -2065,7 +2065,7 @@ window.__ModuleLoader__.load({
 .dshm-now-like{width:34px;height:34px;border-radius:50%;}
 .dshm-now-like:hover{background:var(--dsw-alias-interactive-bg-hover);}
 .dshm-now-like.dshm-like-btn-on{background:transparent;}
-.dshm-transport>.dshm-now-actions{margin:0 4px 0 auto;}
+.dshm-transport>.dshm-now-actions{margin:0 4px 0 12px;}
 .dshm-transport>.dshm-now-actions .dshm-now-like{width:30px;height:30px;color:var(--dsw-alias-label-tertiary);}
 /* 底部播放栏：曲目封面保持原位，歌词和控件轮流显示。 */
 @keyframes dshm-playbar-in{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:none;}}
