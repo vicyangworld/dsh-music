@@ -445,3 +445,17 @@ Release 说明至少写：七期变更（悬浮标/应用内顶层与跨应用�
 | 本机 profile | ✅ | 仍为 `link:` 安装；本次改了 `host/likes.js`，**需重启 DSH**（或禁用再启用插件）才生效；客户端改动刷新页面即生效 |
 
 - 本次经验：① 目录仓库里用 `git -c user.email="$(… | sed 's/.*//')` 这类拼出来的作者邮箱会提交出空邮箱（`vicyangworld <>`），要 `git commit --amend --reset-author` 回到仓库 `user.name/user.email` 配置；② npm 202 之后元数据先于 tarball 可见（本轮 105 s / 165 s，比上轮快），验证仍以 `curl` tarball 200 + sha256 为准；③ 发版前用 `git diff -U0 | grep` 扫一遍 `/Users/`、本机路径、`refresh_token`，确认没把本机信息带进公开 diff；④ 发布号未指定时：新功能在开关后不开放 → 补丁号，开关翻开的那一版再升次版本号。
+
+## 29. v0.8.18 实际发布记录（2026-12-05）
+
+| 步骤 | 结果 | 记录 |
+|---|---|---|
+| 版本决定 | ✅ | **0.8.18**（补丁号）：两次会话的需求同包发布——① 底部播放栏静息态封面旁常驻歌名 / 歌手（有歌词 / 前奏 / 无同步歌词都一样；中央只放歌词，无行时留白），移除旧「无歌词时藏起两行、悬停才出现」的 `:not(.dshm-playbar-lyric-on)` 规则与「歌名 · 歌手」兜底；≤560px 窄条改第一行封面 + 文字、第二行整条宽歌词；② 播放栏与跨页迷你条条面上没绑控件的区域轻点进「正在播放」，迷你条指针捕获改挂整条盒子（快速一甩不丢拖动）、把手 Enter / 空格打开、方向键微调、手势取消不算点击 |
+| main 提交 | ✅ | `b3a1872` `feat(0.8.18)`：7 文件——`bundle/client/index.js`（PlayBar 常驻文字、移除兜底、窄条重排、onBarClick 死区点击；MiniPlayer 轻点 / 键盘 / 指针捕获）、`bundle/package.json`、`README.md`（0.8.18 节 + 安装指向）、`bundle/README.md`（两条功能条 + 安装指向）、`bundle/docs/DETAIL.md`（播放栏段落重写）、`scripts/client-render-smoke.mjs`（541）、`scripts/playbar-info-measure.py`（新，真 CSS 播放栏取样式与空行实测）。未提交：`.playground-*/`、`docs/Playground_*`、`scripts/companion/`、`src/`、`stage-ui/` |
+| 发布前门禁 | ✅ | `client-render-smoke` 541/541、`packaging-check` 16/16、`import-smoke` 39 模块、`cold-install-smoke` 20/20（真实 tgz）；`npm pack ./bundle` → 77 文件、698963 B，sha256 `c1444b9e386426f4a876d73c7f5851d3a58a27a0dfa242144fc07722643d9c07`（`dist/` 与 Release 资产同一份） |
+| GitHub tag / Release | ✅ | `v0.8.18` → `b3a1872`；Release https://github.com/vicyangworld/dsh-music/releases/tag/v0.8.18 ，资产 `vicyangorg-dsh-music-0.8.18.tgz` 698963 B（API digest 与本地 sha256 一致），说明含新增 / 验证 / 安装 / 数据位置 / 已知限制 |
+| npm | ✅ | `npm publish ./dist/vicyangorg-dsh-music-0.8.18.tgz --access public` → 「being processed」→ `+ @vicyangorg/dsh-music@0.8.18`；元数据 `time[0.8.18]` = 2026-12-05T01:33:19Z，`version` / `dist-tags.latest` = 0.8.18，`dist.shasum` `e7f397d941d27a27b126e119bfd8e2d21b547d0f`（= 本地 tarball sha1）；tarball 约 4 分 42 秒后才 200（09:33:19Z → 09:38:01 本地），下载 sha256 `c1444b9e…`、与本地 `cmp` 完全一致 |
+| 目录 PR | ✅ | 查得 v0.8.17 的 PR #21053 已 **MERGED**、vicyangworld 名下无其它 open PR，故从 upstream/main `9dd2d8e54` 新开分支 `bump-dsh-music-0.8.18`，单 commit `df51916ff`「Update dsh-music to 0.8.18」只改 `data/plugins/vicyangworld__dsh-music--bundle.yml`（tarball → `v0.8.18`，中英描述各补 0.8.18 一段，英文无 `'`）；`GITHUB_TOKEN=$(gh auth token) node scripts/check-submission.mjs --base upstream/main` → 1 entry all pass；PR https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/21155 状态 OPEN / MERGEABLE |
+| 本机 profile | ✅ | 仍为 `link:` 安装；本次只改客户端 CSS / JSX，前端热更或刷新页面即生效，无需重启 |
+
+- 本次经验：① 用户截图的像素宽度要按 DPR 折算（2890px 截图 @DPR2 = 1445 CSS，说明面板是宽布局，别再往 ≤560 窄条断点上猜）；② 排查「静息态隐藏」先看带状态的选择器（`:not(.dshm-playbar-lyric-on)`、`.dshm-playbar-ui` 的 opacity 变量），再看兜底标签的渲染分支——用户说的「只有悬停才出现」往往是 fallback 状态整块被藏；③ `gh pr create` 偶发 graphql `i/o timeout`，重试一次即可；④ npm 本轮元数据 1 分钟内可见、tarball 近 5 分钟才 200，验证仍以 `curl` tarball 200 + sha256 为准。
