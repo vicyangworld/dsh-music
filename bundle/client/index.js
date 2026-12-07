@@ -167,10 +167,6 @@ window.__ModuleLoader__.load({
       tabReco: '推荐',
       tabNow: '正在播放',
       searchPlaceholder: '搜索歌曲、歌手或专辑',
-      groupNone: '列表',
-      groupArtist: '按歌手',
-      groupAlbum: '按专辑',
-      groupLabel: '分组方式',
       rescan: '重新扫描',
       rescanning: '扫描中…',
       tracksUnit: '首',
@@ -827,10 +823,6 @@ window.__ModuleLoader__.load({
       tabReco: 'For You',
       tabNow: 'Now Playing',
       searchPlaceholder: 'Search songs, artists or albums',
-      groupNone: 'List',
-      groupArtist: 'By artist',
-      groupAlbum: 'By album',
-      groupLabel: 'Group by',
       rescan: 'Rescan',
       rescanning: 'Scanning…',
       tracksUnit: 'tracks',
@@ -1979,7 +1971,6 @@ window.__ModuleLoader__.load({
 .dshm-listbar .dshm-search:hover{background:var(--dsw-alias-bg-layer-2);}
 .dshm-listbar .dshm-search:focus-within{background:var(--dsw-alias-bg-layer-2);border-color:var(--dsw-alias-brand-primary);}
 .dshm-listbar .dshm-chipbtn{height:32px;border-radius:8px;}
-.dshm-listbar .dshm-select{height:32px;border-radius:8px;}
 .dshm-listbar-quiet{border-color:transparent;background:transparent;color:var(--dsw-alias-label-secondary);padding:0 8px;font-variant-numeric:tabular-nums;}
 .dshm-listbar-quiet:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);}
 .dshm-listbar-play{padding:0 14px;}
@@ -2025,8 +2016,6 @@ window.__ModuleLoader__.load({
 /* 搜索框内层 input 永不画焦点框：焦点态由外层 .dshm-search:focus-within 的边框变化提示（覆盖上面 .dshm-panel :is(input,select):focus-visible 的通用焦点框） */
 .dshm-search input:focus,.dshm-search input:focus-visible,.dshm-panel .dshm-search input:focus-visible{outline:none;outline-offset:0;box-shadow:none;}
 .dshm-search input::placeholder{color:var(--dsw-alias-label-tertiary);}
-.dshm-select{appearance:none;border:1px solid var(--dsw-alias-border-l1);background-color:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;border-radius:9px;padding:6px 26px 6px 10px;cursor:pointer;outline:none;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-position:calc(100% - 14px) 55%,calc(100% - 9px) 55%;background-size:5px 5px;background-repeat:no-repeat;}
-.dshm-select:focus-visible{border-color:var(--dsw-alias-brand-primary);}
 .dshm-chipbtn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;border-radius:9px;padding:6px 12px;cursor:pointer;transition:background .15s,color .15s,border-color .15s,transform .1s;}
 .dshm-chipbtn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);}
 .dshm-chipbtn:active:not(:disabled){transform:scale(.97);}
@@ -2702,8 +2691,7 @@ window.__ModuleLoader__.load({
 .dshm-hero-compact .dshm-hero-play,.dshm-hero-compact .dshm-hero-ghost{height:30px;padding:0 12px;font-size:12.5px;}
 .dshm-song-heart{position:absolute;right:6px;top:6px;z-index:2;display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.92);color:var(--dshm-love);box-shadow:0 1px 3px rgba(0,0,0,.18);}
 .dshm-list-wall{padding:6px 16px 24px;}
-.dshm-list-wall>.dshm-gsec,.dshm-list-wall>.dshm-wall{padding:2px 6px 8px;}
-.dshm-list-wall>.dshm-gsec+.dshm-gsec{margin-top:16px;}
+.dshm-list-wall>.dshm-wall{padding:2px 6px 8px;}
 .dshm-chipbtn.dshm-listmode{width:32px;height:32px;padding:0;justify-content:center;}
 .dshm-col-head{flex:none;display:flex;align-items:center;gap:8px;padding:12px 10px 8px;}
 .dshm-col-title{font-size:13.5px;font-weight:680;color:var(--dsw-alias-label-primary);display:flex;align-items:center;gap:6px;}
@@ -6547,7 +6535,6 @@ window.__ModuleLoader__.load({
       const currentTrack = usePlayer((s) => s.track || null);
       const [query, setQuery] = useState('');
       const [searchState, setSearchState] = useState({ status: 'idle', local: [], remote: [] });
-      const [groupBy, setGroupBy] = useState('none');
       /* 三十二期：列表形态——曲目单（默认）/ 封面墙，记在 prefs 里下次打开还是这个形态 */
       const [listMode, setListModeState] = useState(() => (readPrefs().listMode === 'wall' ? 'wall' : 'list'));
       const setListMode = (m) => { setListModeState(m); writePrefs({ listMode: m }); };
@@ -6696,17 +6683,6 @@ window.__ModuleLoader__.load({
       }, [libTab, currentId, likedFiltered, shownList]);
       const curTrack = currentId ? currentTrack : null;
 
-      const groups = useMemo(() => {
-        if (groupBy === 'none' || searching) return null;
-        const map = new Map();
-        for (const tr of shownList) {
-          const key = (groupBy === 'artist' ? tr.artist : tr.album) || (groupBy === 'artist' ? t('unknownArtist') : t('unknownAlbum'));
-          if (!map.has(key)) map.set(key, []);
-          map.get(key).push(tr);
-        }
-        return [...map.entries()].sort((a, b) => a[0].localeCompare(b[0], 'zh'));
-      }, [shownList, groupBy, searching, t]);
-
       // The queue is always the flat shown list, so grouped rows map back
       // to their flat index and next/prev keep walking the visible results.
       const playFromFiltered = useCallback((track) => {
@@ -6770,7 +6746,7 @@ window.__ModuleLoader__.load({
         }, { root: listEl, threshold: 1, rootMargin: '-32px 0px 0px 0px' });
         io.observe(rowEl);
         return () => io.disconnect();
-      }, [libTab, curInList, currentId, likedFiltered, shownList, groupBy, listMode]);
+      }, [libTab, curInList, currentId, likedFiltered, shownList, listMode]);
       /* 首页「我喜欢」横排卡片：进入曲库页时把当前曲那张横向滚到中间。只动横排自己的 scrollLeft
        * （不用 scrollIntoView，免得连带把外层页面纵向拉走）；切歌不跟随，和列表的规则一致。 */
       useEffect(() => {
@@ -7113,11 +7089,7 @@ window.__ModuleLoader__.load({
         });
       } else if (listMode === 'wall') {
         content = h('div', { className: 'dshm-list dshm-list-wall', ref: listRef },
-          groups ? groups.map(([name, list]) =>
-            h('section', { key: name, className: 'dshm-gsec' },
-              GroupHead({ name, count: list.length, onPlay: () => player.playTracks(list, 0), playLabel: t('playColumn') }),
-              wallTracks(list, playFromFiltered)))
-            : wallTracks(shownList, playFromFiltered),
+          wallTracks(shownList, playFromFiltered),
           remoteList.length > 0
             ? h('section', null,
                 h('div', { className: 'dshm-group-head' },
@@ -7129,16 +7101,7 @@ window.__ModuleLoader__.load({
           locatePill);
       } else {
         content = h('div', { className: 'dshm-list', ref: listRef },
-          groups ? groups.map(([name, list]) =>
-            h('section', { key: name },
-              h('div', { className: 'dshm-group-head' },
-                groupBy === 'artist' && name !== t('unknownArtist')
-                  ? h(ArtistAvatar, { name, size: 20, service: artistImages, useArtistImages })
-                  : h(groupBy === 'artist' ? IconNote : IconDisc, { size: 14 }),
-                h('span', { className: 'dshm-ellipsis' }, name),
-                h('span', { className: 'dshm-group-count' }, list.length + ' ' + t('tracksUnit'))),
-              list.map((tr, i) => renderRow(tr, i))))
-            : shownList.map((tr, i) => renderRow(tr, i)),
+          shownList.map((tr, i) => renderRow(tr, i)),
           remoteList.length > 0
             ? h('section', null,
                 h('div', { className: 'dshm-group-head' },
@@ -7270,16 +7233,6 @@ window.__ModuleLoader__.load({
                       : null)))
             : null,
           before: libTab === 'likes' && (likedMissing > 0 || pipelineRunning) && download && ingest ? ingestCta({ size: 12, quiet: true }) : null,
-          /* 「我喜欢」页没有分组概念：整个下拉都不渲染，而不是渲染一个空壳 */
-          tools: libTab === 'library'
-            ? h('select', {
-              className: 'dshm-select', value: groupBy, 'aria-label': t('groupLabel'),
-              onChange: (e) => setGroupBy(e.target.value),
-            },
-              h('option', { value: 'none' }, t('groupNone')),
-              h('option', { value: 'artist' }, t('groupArtist')),
-              h('option', { value: 'album' }, t('groupAlbum')))
-            : null,
         }),
         playNotice
           ? h('div', { className: 'dshm-mode-hint', style: { margin: '0 20px 6px', textAlign: 'right' }, role: 'status' }, playNotice)

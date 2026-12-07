@@ -38,7 +38,6 @@ let historyState = { status: 'ready', events: [
 let recoState = { status: 'ready', items: [], sections: { today: [{ title: '推荐曲', artist: '推荐歌手', coverUrl: null }], artist: [{ name: '歌手A', imageUrl: null, genreHint: 'rock' }], new: [] }, generatedAt: 1, error: null };
 
 const noop = () => {};
-let groupDefault = 'none';
 let libTabDefault = 'library';
 /* test hook: force the mini-bar ··· menu open so its items render (useState setter is a noop here) */
 let miniMenuDefault = false;
@@ -63,8 +62,6 @@ const React = {
     if (playBarLyricFrame && v && typeof v === 'object' && 'activeIdx' in v && 'animated' in v) {
       return [playBarLyricFrame, (frame) => { playBarLyricFrame = frame; }];
     }
-    /* test hook: force the library grouping mode so the group-header avatar path renders */
-    if (v === 'none') v = groupDefault;
     /* test hook: force the library sub-tab so the「我喜欢」list renders */
     if (v === 'library') v = libTabDefault;
     /* test hook: open the mini-bar ··· menu */
@@ -759,17 +756,11 @@ check('preview-welcome entry is gone', !has(backTree, (n) => (n.children || []).
 /* 4a) small round artist avatars where the brief asks for them */
 const isRoundThumb = (n) => cls(n).includes('dshm-tile') && n.props.style && n.props.style.borderRadius === '50%';
 state.view = 'now';
-state.view = 'library';
-groupDefault = 'artist';
-const groupAvatars = walk(expand(music(baseProps))).filter(isRoundThumb);
-check('library artist group header avatar rendered', groupAvatars.length >= 2, 'count=' + groupAvatars.length);
 const nowAvatars = walk(expand(music(baseProps))).filter(isRoundThumb);
 check('now-playing artist avatar rendered', nowAvatars.length >= 1, 'count=' + nowAvatars.length);
 state.view = 'history';
 const hisAvatars = walk(expand(music(baseProps))).filter(isRoundThumb);
 check('history row artist avatar rendered', hisAvatars.length >= 1, 'count=' + hisAvatars.length);
-
-groupDefault = 'none';
 
 /* 4b) row click queues the whole list and jumps to that row */
 const playerSvc = (services['music'] || {}).player;
@@ -2970,15 +2961,14 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   const isPlay = (b, title, text) => /dshm-chipbtn-primary dshm-listbar-play/.test(cls(b)) && b.props.title === title && (b.children || []).includes(text);
   const isListMode = (b) => cls(b) === 'dshm-chipbtn dshm-chipbtn-icon dshm-listmode' && typeof b.props.onClick === 'function';
   const noSkip = (list) => !list.some((x) => x.props.title === 'prev' || x.props.title === 'next');
-  /* 1) 曲库页：搜索 · 分组下拉（3 项）· 封面/列表切换 · ▶ 播放全部 · 模式；播放键紧挨着收尾的模式键；没有旧的 dshm-toolbar、没有走带键 */
+  /* 1) 曲库页：搜索 · 封面/列表切换 · ▶ 播放全部 · 模式；播放键紧挨着收尾的模式键；没有旧的 dshm-toolbar、没有走带键 */
   let tree = render('library');
   let b = bar(tree);
   let btns = barBtns(tree);
-  const sel = b ? walk(b).find((n) => n.type === 'select') : null;
-  check('library toolbar is the shared ListBar: [search][group select ×3][封面/列表][▶ 播放全部][mode] — play chip right before the trailing mode button, no prev/next, no dshm-toolbar',
+  check('library toolbar is the shared ListBar: [search][封面/列表][▶ 播放全部][mode] — no group-by dropdown any more, play chip right before the trailing mode button, no prev/next, no dshm-toolbar',
     !!b && !has(tree, (n) => cls(n).split(' ').includes('dshm-toolbar')) && !has(tree, (n) => cls(n) === 'dshm-likes-bar')
     && !!walk(b).find((n) => n.type === 'input' && n.props.type === 'search')
-    && !!sel && sel.props['aria-label'] === 'groupLabel' && (sel.children || []).length === 3
+    && !walk(b).some((n) => n.type === 'select')
     && btns.length === 3 && isListMode(btns[0]) && btns[0].props['aria-label'] === 'listModeWall' && isPlay(btns[1], 'playAll', 'playAll') && isMode(btns[2]) && noSkip(btns),
     JSON.stringify(btns.map((x) => cls(x))));
   /* 三十二期：点「封面墙」→ 列表变封面墙（同一份曲目，分组保留），选择写进 prefs；再点回曲目单 */
@@ -3009,7 +2999,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   localStorage.setItem('dsh-music.prefs', '{}');
   check('wall mode: locate / visibility / entry locate share one selector that also matches the current tile; the observer re-attaches on listMode change; the likes rail likewise; a located tile flashes',
     /const CUR_SEL = '\.dshm-row-current, \.dshm-song-current';/.test(src) && (src.match(/listEl\.querySelector\(CUR_SEL\)/g) || []).length === 3
-    && /\}, \[libTab, curInList, currentId, likedFiltered, shownList, groupBy, listMode\]\);/.test(src)
+    && /\}, \[libTab, curInList, currentId, likedFiltered, shownList, listMode\]\);/.test(src)
     && /rail\.querySelector\('\.dshm-song-current, \.dshm-favcard-current'\)/.test(src)
     && /:where\(\.dshm-song\)\.dshm-row-flash\{animation:dshm-row-flash 1\.4s ease-out;/.test(src)
     && has(wallCur, (n) => cls(n) === 'dshm-list dshm-list-wall'));
