@@ -1077,7 +1077,7 @@ check('floating badge hides the bar controls', !has(collapsedTree, (n) => cls(n)
     && /const BG_PRESETS = \[\s*\{ id: 'logo', nameKey: 'bgLogo' \},\s*\{ id: 'mist', nameKey: 'bgMist' \},\s*\{ id: 'dune', nameKey: 'bgDune' \},\s*\{ id: 'vinyl', nameKey: 'bgVinyl' \},\s*\];/.test(src));
   check('history cards transparent (border only) so the wash runs through; other big surfaces 66%; sticky heads frosted',
     /\.dshm-hist-hero,\.dshm-top-col,\.dshm-dislikes\{background:transparent;\}/.test(src)
-    && /\.dshm-reco-card,\.dshm-acard,\.dshm-prv,\.dshm-sync,\.dshm-dl,\.dshm-wcard\{background:color-mix\(in srgb,var\(--dsw-alias-bg-layer-1\) 66%,transparent\);\}/.test(src)
+    && /\.dshm-reco-card,\.dshm-acard,\.dshm-prv,\.dshm-prv-body,\.dshm-sync,\.dshm-dl,\.dshm-wcard\{background:color-mix\(in srgb,var\(--dsw-alias-bg-layer-1\) 66%,transparent\);\}/.test(src)
     && /\.dshm-hgroup-label\{background:color-mix\(in srgb,var\(--dsw-alias-bg-base\) 46%,transparent\);backdrop-filter:blur\(12px\);-webkit-backdrop-filter:blur\(12px\);\}/.test(src)
     && /\.dshm-group-head,\.dshm-set-foot\{background:color-mix\(in srgb,var\(--dsw-alias-bg-base\) 82%,transparent\);backdrop-filter:blur\(10px\);-webkit-backdrop-filter:blur\(10px\);\}/.test(src));
   check('settings page sits inside the panel shell above its own background layer',
@@ -1695,7 +1695,14 @@ check('QR session created from the host route and encoded locally', qrSnap.qr &&
 const setTree = expand(music(setProps));
 check('status route fetched on open', fetchCalls.some((u) => u.includes('/liked-sync/status')));
 const rowsOf = (tree) => walk(tree).filter(isCard);
-const rowOf = (tree, id) => rowsOf(tree).find((n) => n.props['data-provider'] === id) || null;
+/* 三十一期起平台是卡片网格，展开的正文不在卡里而在网格下面（.dshm-prv-body[data-provider]）；
+ * 这里把正文并回「行」，下面按行找步骤 / 二维码 / 按钮的检查照旧 */
+const bodyOf = (tree, id) => walk(tree).find((n) => cls(n) === 'dshm-prv-body' && n.props['data-provider'] === id) || null;
+const rowOf = (tree, id) => {
+  const card = rowsOf(tree).find((n) => n.props['data-provider'] === id) || null;
+  const body = card ? bodyOf(tree, id) : null;
+  return card && body ? { ...card, children: [...(card.children || []), body] } : card;
+};
 const isOpen = (row) => !!row && cls(row).includes('dshm-prv-open');
 const headOf = (tree, id) => { const r = rowOf(tree, id); return r ? (r.children || []).find((c) => cls(c) === 'dshm-prv-head') || null : null; };
 const says = (node, text) => !!node && has(node, (x) => (x.children || []).includes(text));
@@ -2015,7 +2022,8 @@ check('the jump is worded as the next action (not a passive “view”); zh/en b
 /* 错误按行归属，且主机的「缺 qm_keyst」换成新用户文案 */
 svcLiked.source.set({ error: 'Cookie 中缺少 qm_keyst / qqmusic_key（登录态）', errorProvider: 'qq' });
 const errTree = expand(music(setProps));
-const errRows = rowsOf(errTree).filter((n) => has(n, (x) => cls(x) === 'dshm-errorline'));
+/* 行 = 卡片 + 它的正文（正文在网格下面），错误行只会出现在正文的归属平台 */
+const errRows = rowsOf(errTree).map((n) => rowOf(errTree, n.props['data-provider'])).filter((n) => has(n, (x) => cls(x) === 'dshm-errorline'));
 check('error line shows only on the owning provider row, in plain wording', errRows.length === 1 && errRows[0].props['data-provider'] === 'qq'
   && has(errTree, (n) => cls(n) === 'dshm-errorline' && (n.children || []).includes('importQqNeedKey')), errRows.map((n) => n.props['data-provider']).join('|'));
 svcLiked.source.set({ error: null, errorProvider: null });
@@ -3879,6 +3887,97 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     && /\.dshm-spin,\.dshm-state-spin[\s\S]{0,400}\.dshm-srow-flash\{animation:none;\}/.test(src) && src.indexOf(':where(.dshm-srow-busy).dshm-srow-flash') < src.indexOf('.dshm-srow-flash{animation:none;}')
     && keyCount('previewRowLoading') === 2 && /previewRowLoading: '试听准备中…',/.test(src) && /previewRowLoading: 'Preparing…',/.test(src));
   recoState = savedReco;
+  uiStore.set({ view: 'library', downloadFloat: null });
+}
+
+/* 5x) 三十一期：平台卡片。品牌 logo（网易云 / QQ / 汽水 / Spotify 用平台原色标记，Apple 沿用苹果标）；
+ *     点亮 = 已登录或已授权且同步过 → 原色 logo + 右上角绿勾；没点亮 = 灰 logo、无角标（取码 / 检测 / 同步中给转圈）。
+ *     展开的正文接在卡片网格下面（卡片不跳位），网格顺序仍是 网易云 | QQ | 汽水 | Spotify | Apple Music。 */
+{
+  const snap0 = svcLiked.source.getSnapshot();
+  const sync0 = svcSync.source.getSnapshot();
+  const apple0 = svc.appleSync.source.getSnapshot();
+  const render = ({ on = {}, tab = null, sp = [true, false], appleAt = null } = {}) => {
+    svcLiked.source.set({ ...snap0, tab, error: null, errorProvider: null, qr: null, qrPhase: null, providers: Object.fromEntries(['netease', 'qq', 'qishui'].map((id) => [id, { ...snap0.providers[id], connected: !!on[id], busy: false, lastSyncAt: on[id] ? 1796000000000 : null }])) });
+    svc.appleSync.source.set({ ...apple0, status: { ...(apple0.status || {}), favorites: { ...((apple0.status || {}).favorites || {}), lastSyncAt: appleAt } }, session: null });
+    return expand(music({ ...setProps, useSync: (sel) => sel({ ...sync0, available: sp[0], authorized: sp[1] }) }));
+  };
+  const gridOf = (tree) => { const wrap = walk(tree).find((n) => cls(n) === 'dshm-prv-wrap'); return wrap && (wrap.children || []).find((n) => cls(n) === 'dshm-prvs') || null; };
+  const cardsOf = (tree) => { const g = gridOf(tree); return g ? (g.children || []).filter(Boolean) : []; };
+  const cardOf = (tree, id) => cardsOf(tree).find((n) => n.props['data-provider'] === id) || null;
+  const badgeOf = (card) => walk(card).find((n) => (cls(n) || '').split(' ').includes('dshm-prv-badge')) || null;
+  const checkBadgeOf = (card) => { const b = badgeOf(card); return b && !/dshm-prv-badge-busy/.test(cls(b)) ? b : null; };
+  const stateOf = (card) => walk(card).find((n) => (cls(n) || '').split(' ').includes('dshm-prv-state')) || null;
+  const logoOf = (card) => { const box = walk(card).find((n) => cls(n) === 'dshm-prv-icon'); const svg = box && (box.children || [])[0]; const p = svg && (svg.children || [])[0]; return { svg, d: svg && svg.props.fill === 'currentColor' && p && !p.props.stroke ? String(p.props.d || '') : '' }; };
+  /* QQ 和汽水共用圆角方块底，靠音符部分区分 */
+  const expectLogo = { netease: 'M13.046 9.388', qq: 'zM11.3 6.5', qishui: 'zM13.4 6.8', spotify: 'M12 0C5.4 0 0 5.4 0 12', apple: 'M12.152 6.896' };
+  const isLit = (card) => /(^|\s)dshm-prv-lit(\s|$)/.test(cls(card));
+  const fmt = (tree) => cardsOf(tree).map((c) => c.props['data-provider'] + ':' + cls(c).replace('dshm-prv dshm-prv-', '') + (badgeOf(c) ? '+' + cls(badgeOf(c)).replace('dshm-prv-badge', '') : '')).join('|');
+
+  uiStore.set({ view: 'settings', settingsSection: 'liked', libTabWish: null });
+  let tree = render();
+  let cards = cardsOf(tree);
+  check('provider cards: one grid (role=list) inside .dshm-prv-wrap, order 网易云 | QQ 音乐 | 汽水音乐 | Spotify | Apple Music, each role=listitem with a button head carrying aria-expanded + "name · state" title',
+    cards.length === 5 && cards.map((c) => c.props['data-provider']).join('|') === 'netease|qq|qishui|spotify|apple' && gridOf(tree).props.role === 'list'
+    && cards.every((c) => c.props.role === 'listitem' && cls((c.children || [])[0]) === 'dshm-prv-head' && typeof (c.children || [])[0].props['aria-expanded'] === 'boolean' && /^.+ · .+$/.test((c.children || [])[0].props.title)),
+    cards.map((c) => c.props['data-provider'] + ':' + cls(c) + ' title=' + (c.children || [])[0].props.title).join('|'));
+  check('provider cards: every card shows its own brand logo (30px filled mark, tinted by currentColor): netease / qq / qishui / spotify brand paths + the Apple silhouette',
+    cards.every((c) => { const { svg, d } = logoOf(c); return !!svg && svg.props.width === 30 && svg.props.height === 30 && d.includes(expectLogo[c.props['data-provider']]); }),
+    cards.map((c) => c.props['data-provider'] + ':' + logoOf(c).d.slice(0, 22)).join('|'));
+  check('provider cards: nothing logged in → no card lit, no badge at all (grey logos only); spotify available-but-unauthorized reads busy but gets NO spinner',
+    cards.every((c) => !isLit(c) && !badgeOf(c) && !/dshm-prv-state-ok/.test(cls(stateOf(c)))) && /dshm-prv-state-busy/.test(cls(stateOf(cardOf(tree, 'spotify')))),
+    fmt(tree));
+  tree = render({ on: { netease: true, qishui: true }, sp: [true, true], appleAt: 1796000000000 });
+  cards = cardsOf(tree);
+  check('provider cards: logged-in platforms light up (dshm-prv-lit + green check badge with the ✓ path); qq stays grey with no badge; apple lit by favorites.lastSyncAt; spotify lit by available+authorized',
+    isLit(cardOf(tree, 'netease')) && isLit(cardOf(tree, 'qishui')) && isLit(cardOf(tree, 'spotify')) && isLit(cardOf(tree, 'apple')) && !isLit(cardOf(tree, 'qq'))
+    && ['netease', 'qishui', 'spotify', 'apple'].every((id) => { const b = checkBadgeOf(cardOf(tree, id)); return b && walk(b).some((n) => n.type === 'path' && n.props.d === 'M5 12.5l4.4 4.4L19 7'); }) && !badgeOf(cardOf(tree, 'qq'))
+    && ['netease', 'qishui', 'spotify', 'apple'].every((id) => /dshm-prv-state-ok/.test(cls(stateOf(cardOf(tree, id))))),
+    fmt(tree));
+  tree = render({ sp: [true, false] });
+  const sp1 = cardOf(tree, 'spotify');
+  const t2 = render({ sp: [false, null] });
+  const sp2 = cardOf(t2, 'spotify');
+  check('provider cards: spotify available but not authorized → not lit, state busy, no spinner; CLI missing (available=false) → not lit, state off, no spinner; apple without lastSyncAt → not lit',
+    !isLit(sp1) && /dshm-prv-state-busy/.test(cls(stateOf(sp1))) && !badgeOf(sp1) && !isLit(sp2) && /dshm-prv-state-off/.test(cls(stateOf(sp2))) && !badgeOf(sp2) && !isLit(cardOf(tree, 'apple')),
+    'sp1=' + fmt(tree) + ' sp2=' + fmt(t2));
+  tree = render({ tab: 'qq' });
+  svcLiked.source.set({ qr: { provider: 'qq', key: 'k', matrix: null, png: 'data:image/png;base64,BBBB' }, qrPhase: 'waiting' });
+  tree = expand(music(setProps));
+  const wrap = walk(tree).find((n) => cls(n) === 'dshm-prv-wrap');
+  const body = walk(tree).find((n) => cls(n) === 'dshm-prv-body');
+  const qqCard = cardOf(tree, 'qq');
+  const qqBadge = badgeOf(qqCard);
+  check('provider cards: the open card gets dshm-prv-open + aria-expanded, and its body (the QR) renders ONCE as a sibling after the grid (data-provider=qq, role=region) — never inside a card, so the cards never jump; waiting for the scan → spinner badge, still not lit',
+    /dshm-prv-open/.test(cls(qqCard)) && qqCard.children[0].props['aria-expanded'] === true && cardsOf(tree).filter((c) => c.children[0].props['aria-expanded']).length === 1
+    && !!body && body.props['data-provider'] === 'qq' && body.props.role === 'region' && wrap.children.indexOf(body) === wrap.children.indexOf(gridOf(tree)) + 1
+    && !cardsOf(tree).some((c) => walk(c).some((n) => n === body)) && walk(tree).filter((n) => cls(n) === 'dshm-prv-body').length === 1
+    && has(body, (n) => (cls(n) || '').split(' ').includes('dshm-step'))
+    && !isLit(qqCard) && !!qqBadge && /dshm-prv-badge-busy/.test(cls(qqBadge)) && has(qqBadge, (n) => (cls(n) || '').includes('dshm-spin')),
+    'body idx=' + (body ? wrap.children.indexOf(body) : 'none') + ' wrap kids=' + (wrap ? wrap.children.length : 0) + ' ' + fmt(tree));
+  tree = render({ tab: null });
+  check('provider cards: nothing expanded → no body anywhere, every head aria-expanded=false',
+    !has(tree, (n) => cls(n) === 'dshm-prv-body') && cardsOf(tree).every((c) => c.children[0].props['aria-expanded'] === false));
+  const cssRules = [
+    [/^\.dshm-prv-wrap\{display:flex;flex-direction:column;gap:10px;min-width:0;\}$/m, 'wrap'],
+    [/^\.dshm-prvs\{display:grid;grid-template-columns:repeat\(auto-fit,minmax\(84px,1fr\)\);gap:10px;\}$/m, 'grid'],
+    [/@media \(max-width:520px\)\{(?:[^{}]*\{[^{}]*\})*\.dshm-prvs\{grid-template-columns:repeat\(3,minmax\(0,1fr\)\);\}/, '520px→3 columns'],
+    [/^\.dshm-prv-icon\{[^}]*color:var\(--dsw-alias-label-tertiary\);opacity:\.78;/m, 'unlit grey'],
+    [/^\.dshm-prv-lit \.dshm-prv-icon\{color:var\(--dshm-prv-brand,var\(--dsw-alias-label-primary\)\);opacity:1;\}/m, 'lit brand'],
+    [/^\.dshm-prv-netease\{--dshm-prv-brand:#d43c33;\}/m, 'netease var'], [/^\.dshm-prv-qq\{--dshm-prv-brand:#fdc600;\}/m, 'qq var'], [/^\.dshm-prv-qishui\{--dshm-prv-brand:#1cc6d6;\}/m, 'qishui var'],
+    [/^\.dshm-prv-spotify\{--dshm-prv-brand:#1db954;\}/m, 'spotify var'], [/^\.dshm-prv-apple\{--dshm-prv-brand:var\(--dsw-alias-label-primary\);\}/m, 'apple var'],
+    [/^\.dshm-prv-badge\{position:absolute;top:8px;right:8px;[^}]*width:18px;height:18px;border-radius:50%;background:var\(--dsw-alias-state-success-primary\);color:var\(--dsw-alias-label-primary-inverted\);pointer-events:none;\}/m, 'check badge'],
+    [/^\.dshm-prv-badge-busy\{background:transparent;color:var\(--dsw-alias-brand-primary\);\}/m, 'busy badge'],
+    [/^\.dshm-prv-body\{min-width:0;padding:14px 16px 16px;border:1px solid var\(--dsw-alias-border-l1\);border-radius:12px;background:var\(--dsw-alias-bg-layer-1\);\}/m, 'body panel'],
+  ];
+  const badCss = cssRules.filter(([r]) => !r.test(src)).map(([, n]) => n);
+  check('provider cards CSS: auto-fit grid ≥84px + 3 columns under 520px; unlit logo grey (label-tertiary, .78), lit logo takes --dshm-prv-brand; brand vars per platform; success-coloured 18px check badge top-right; body is a bordered panel after the grid',
+    badCss.length === 0, badCss.join(', '));
+  check('provider cards: the old strip-row pieces are gone (no chevron, no dot ::before, no ProviderRow) and brand marks are self-contained (no outline spotify icon left over)',
+    !/ProviderRow/.test(src) && !/dshm-prv-chev/.test(src) && !/\.dshm-prv-state::before/.test(src) && !/const IconSpotify = /.test(src)
+    && ['Netease', 'QQMusic', 'Qishui', 'SpotifyLogo'].every((n) => new RegExp('^\\s*const Icon' + n + ' = makeBrandIcon\\(', 'm').test(src)));
+  svcLiked.source.set({ ...snap0 });
+  svc.appleSync.source.set({ ...apple0 });
   uiStore.set({ view: 'library', downloadFloat: null });
 }
 

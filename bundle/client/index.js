@@ -1809,7 +1809,6 @@ window.__ModuleLoader__.load({
     ]);
     /* 喜欢列表导入：箭头进入一个盒（区别于下载的“落入托盘”）。 */
     const IconExternal = makeIcon([['path', { d: 'M14 4h6v6' }], ['path', { d: 'M20 4l-9 9' }], ['path', { d: 'M19 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-12A1.5 1.5 0 0 1 4 18.5v-12A1.5 1.5 0 0 1 5.5 5H10' }]]);
-    const IconSpotify = makeIcon([['path', { d: 'M6 9.5a12 12 0 0 1 12 0' }], ['path', { d: 'M7.5 12.8a9 9 0 0 1 9 0' }], ['path', { d: 'M9 16a5.5 5.5 0 0 1 6 0' }]]);
     const IconImport = makeIcon([
       ['path', { d: 'M19 13v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 17.5v-11A1.5 1.5 0 0 1 6.5 5H11' }],
       ['path', { d: 'M20 4l-8.5 8.5' }],
@@ -2377,18 +2376,23 @@ window.__ModuleLoader__.load({
 .dshm-qr-img-wrap{width:100%;height:100%;background:#fff;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;border-radius:10px;}
 .dshm-qr-img{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;}
 .dshm-sync-bare{margin:0;padding:10px 0 0;border-top:1px dashed var(--dsw-alias-border-l1);border-radius:0;background:transparent;border-left:0;border-right:0;border-bottom:0;}
-.dshm-prvs{display:flex;flex-direction:column;gap:8px;}
-.dshm-prv{background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:12px;overflow:hidden;transition:border-color .15s ease;}
+/* 三十一期：平台从「一行一个的手风琴」改成「一排卡片 + 下方正文」。卡片 = 平台 logo（已点亮用品牌色，没点亮灰色）
+ * + 名称 + 状态；点亮的卡右上角有绿勾。展开的正文接在网格下面，卡片位置不会跳。品牌色只在 .dshm-prv-lit 下生效 */
+.dshm-prv-wrap{display:flex;flex-direction:column;gap:10px;min-width:0;}
+.dshm-prvs{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:10px;}
+.dshm-prv{position:relative;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:12px;overflow:hidden;transition:border-color .15s ease,box-shadow .15s ease;}
 .dshm-prv:hover{border-color:var(--dsw-alias-border-l2);}
-.dshm-prv-open,.dshm-prv-open:hover{border-color:var(--dsw-alias-border-l3);}
-.dshm-prv-head{display:flex;align-items:center;gap:12px;width:100%;padding:11px 14px;background:transparent;border:0;color:var(--dsw-alias-label-primary);text-align:left;cursor:pointer;font:inherit;min-width:0;}
+.dshm-prv-open,.dshm-prv-open:hover{border-color:var(--dsw-alias-brand-primary);box-shadow:0 0 0 1px var(--dsw-alias-brand-primary) inset;}
+.dshm-prv-head{display:flex;flex-direction:column;align-items:center;gap:8px;width:100%;height:100%;box-sizing:border-box;min-height:112px;padding:18px 8px 12px;background:transparent;border:0;color:var(--dsw-alias-label-primary);text-align:center;cursor:pointer;font:inherit;min-width:0;}
 .dshm-prv-head:hover{background:var(--dsw-alias-interactive-bg-hover);}
 .dshm-prv-head:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px;}
-.dshm-prv-icon{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:10px;flex:none;color:var(--dsw-alias-brand-primary);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 12%,transparent);}
-.dshm-prv-netease .dshm-prv-icon{color:var(--dsw-alias-state-error-primary);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 12%,transparent);}
-.dshm-prv-spotify .dshm-prv-icon{color:var(--dsw-alias-state-success-primary);background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 12%,transparent);}
-.dshm-prv-qishui .dshm-prv-icon{color:var(--dsw-alias-state-warn-primary);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 12%,transparent);}
-.dshm-prv-apple .dshm-prv-icon{color:var(--dsw-alias-label-primary);background:color-mix(in srgb,var(--dsw-alias-label-secondary) 14%,transparent);}
+.dshm-prv-icon{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;flex:none;color:var(--dsw-alias-label-tertiary);opacity:.78;transition:color .2s ease,opacity .2s ease;}
+.dshm-prv-lit .dshm-prv-icon{color:var(--dshm-prv-brand,var(--dsw-alias-label-primary));opacity:1;}
+.dshm-prv-netease{--dshm-prv-brand:#d43c33;}
+.dshm-prv-qq{--dshm-prv-brand:#fdc600;}
+.dshm-prv-qishui{--dshm-prv-brand:#1cc6d6;}
+.dshm-prv-spotify{--dshm-prv-brand:#1db954;}
+.dshm-prv-apple{--dshm-prv-brand:var(--dsw-alias-label-primary);}
 .dshm-apple{display:flex;flex-direction:column;gap:10px;}
 .dshm-apple-methods{display:flex;gap:6px;flex-wrap:wrap;}
 .dshm-apple-method{font:inherit;font-size:12px;line-height:1;padding:6px 10px;border-radius:999px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);cursor:pointer;transition:background .15s,color .15s,border-color .15s;}
@@ -2407,15 +2411,14 @@ window.__ModuleLoader__.load({
 .dshm-apple-pl{display:flex;align-items:center;gap:8px;font-size:12px;padding:6px 8px;border-radius:8px;background:var(--dsw-alias-bg-layer-1);}
 .dshm-apple-pl-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-primary);}
 .dshm-apple-pl-count{color:var(--dsw-alias-label-tertiary);white-space:nowrap;}
-.dshm-prv-name{font-size:13.5px;font-weight:600;flex:none;}
-.dshm-prv-state{margin-left:auto;display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;}
-.dshm-prv-state::before{content:'';width:7px;height:7px;border-radius:50%;background:currentColor;flex:none;}
+.dshm-prv-text{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;max-width:100%;}
+.dshm-prv-name{font-size:12.5px;font-weight:600;line-height:17px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.dshm-prv-state{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;line-height:15px;color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;max-width:100%;}
 .dshm-prv-state-ok{color:color-mix(in srgb,var(--dsw-alias-state-success-primary) 55%,var(--dsw-alias-label-primary));}
 .dshm-prv-state-busy{color:var(--dsw-alias-brand-primary);}
-.dshm-prv-state-off::before{opacity:.45;}
-.dshm-prv-chev{flex:none;color:var(--dsw-alias-label-tertiary);transition:transform .18s ease;}
-.dshm-prv-open .dshm-prv-chev{transform:rotate(180deg);}
-.dshm-prv-body{padding:4px 16px 16px;border-top:1px solid var(--dsw-alias-border-l1);}
+.dshm-prv-badge{position:absolute;top:8px;right:8px;display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:var(--dsw-alias-state-success-primary);color:var(--dsw-alias-label-primary-inverted);pointer-events:none;}
+.dshm-prv-badge-busy{background:transparent;color:var(--dsw-alias-brand-primary);}
+.dshm-prv-body{min-width:0;padding:14px 16px 16px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-layer-1);}
 .dshm-prv-body p{margin:0;}
 .dshm-steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;}
 .dshm-step{display:grid;grid-template-columns:24px 1fr;gap:10px;padding:10px 0;position:relative;}
@@ -2533,11 +2536,6 @@ window.__ModuleLoader__.load({
 .dshm-mini-menuitem-on{color:var(--dsw-alias-brand-primary);}
 .dshm-settings-returning .dshm-set-body .dshm-wgroup,.dshm-settings-returning .dshm-set-body .dshm-whint{margin:0;}
 .dshm-settings-returning .dshm-set-body .dshm-wpath{margin-top:0;}
-.dshm-settings-returning .dshm-prvs{gap:0;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-layer-1);overflow:hidden;}
-.dshm-settings-returning .dshm-prv{border:0;border-radius:0;background:transparent;}
-.dshm-settings-returning .dshm-prv + .dshm-prv{border-top:1px solid var(--dsw-alias-border-l1);}
-.dshm-settings-returning .dshm-prv:hover,.dshm-settings-returning .dshm-prv-open,.dshm-settings-returning .dshm-prv-open:hover{border-color:var(--dsw-alias-border-l1);}
-.dshm-settings-returning .dshm-prv-head{padding:10px 14px;}
 .dshm-settings-returning .dshm-bg-tiles{gap:12px;}
 .dshm-settings-returning .dshm-bg-tile{width:96px;height:58px;}
 .dshm-settings-returning .dshm-bg[data-dshm-bg-kind="tile"] .dshm-bg-logo{width:44px;}
@@ -2547,7 +2545,7 @@ window.__ModuleLoader__.load({
 .dshm-set-foot{position:sticky;bottom:0;z-index:2;display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:4px -24px -150px;padding:14px 24px 28px;background:var(--dsw-alias-bg-base);border-top:1px solid var(--dsw-alias-border-l1);}
 .dshm-set-foot-hint{font-size:12px;color:var(--dsw-alias-label-tertiary);margin-left:auto;}
 .dshm-set-saved{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:color-mix(in srgb,var(--dsw-alias-state-success-primary) 55%,var(--dsw-alias-label-primary));}
-@media (max-width:520px){.dshm-imp-qr{flex-direction:column;align-items:center;}.dshm-settings-inner{padding:20px 16px 88px;}.dshm-set-foot{margin:4px -16px -88px;padding:10px 16px 18px;}}
+@media (max-width:520px){.dshm-imp-qr{flex-direction:column;align-items:center;}.dshm-prvs{grid-template-columns:repeat(3,minmax(0,1fr));}.dshm-settings-inner{padding:20px 16px 88px;}.dshm-set-foot{margin:4px -16px -88px;padding:10px 16px 18px;}}
 .dshm-hrow{display:flex;align-items:center;gap:12px;padding:7px 10px;border-radius:10px;}
 .dshm-hrow-play{appearance:none;border:0;background:transparent;padding:0;margin:0;cursor:pointer;flex:none;border-radius:8px;display:inline-flex;}
 .dshm-hrow-play:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px;}
@@ -2876,7 +2874,7 @@ window.__ModuleLoader__.load({
    reads as one continuous field instead of being chopped by opaque white cards;
    sticky heads frost instead of going solid. Floating UI (toast/menu/modal/drawer)
    stays opaque on purpose. */
-.dshm-reco-card,.dshm-acard,.dshm-prv,.dshm-sync,.dshm-dl,.dshm-wcard{background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 66%,transparent);}
+.dshm-reco-card,.dshm-acard,.dshm-prv,.dshm-prv-body,.dshm-sync,.dshm-dl,.dshm-wcard{background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 66%,transparent);}
 /* 历史页：统计卡 / 常听卡 / 不喜欢卡全部只留描边不铺底，背景整片透出来；
    sticky 日期头不能全透明（滚动时行会透进文字），改成 46% 底色 + 12px 磨砂。 */
 .dshm-hist-hero,.dshm-top-col,.dshm-dislikes{background:transparent;}
@@ -2884,7 +2882,7 @@ window.__ModuleLoader__.load({
 .dshm-group-head,.dshm-set-foot{background:color-mix(in srgb,var(--dsw-alias-bg-base) 82%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);}
 @media (prefers-reduced-motion:reduce){
   .dshm-eq-on i,.dshm-tab-dot,.dshm-skel-box,.dshm-spin,.dshm-state-spin,.dshm-mini,.dshm-mini-fab,.dshm-playbar,.dshm-drawer,.dshm-welcome-fish,.dshm-settings,.dshm-logo,.dshm-toast,.dshm-dl-float,.dshm-dl-pill,.dshm-modal,.dshm-modal-mask,.dshm-row-flash,.dshm-srow-flash{animation:none;}
-  .dshm-row,.dshm-iconbtn,.dshm-chipbtn,.dshm-playbtn,.dshm-playbar-play,.dshm-slider-thumb,.dshm-mini-progress>div,.dshm-reco-card,.dshm-dl-bar>div,.dshm-dl-pill-bar>span,.dshm-like-btn,.dshm-playround,.dshm-artcard,.dshm-mode-btn,.dshm-prv,.dshm-prv-chev,.dshm-lyric-line,.dshm-row-actions,.dshm-srow-tail,.dshm-playcover::after,.dshm-playcover-ico,.dshm-locate-pill{transition:none;}
+  .dshm-row,.dshm-iconbtn,.dshm-chipbtn,.dshm-playbtn,.dshm-playbar-play,.dshm-slider-thumb,.dshm-mini-progress>div,.dshm-reco-card,.dshm-dl-bar>div,.dshm-dl-pill-bar>span,.dshm-like-btn,.dshm-playround,.dshm-artcard,.dshm-mode-btn,.dshm-prv,.dshm-prv-icon,.dshm-lyric-line,.dshm-row-actions,.dshm-srow-tail,.dshm-playcover::after,.dshm-playcover-ico,.dshm-locate-pill{transition:none;}
   .dshm-lyric-line{transform:none;}
 }
 /* 面板级错误卡（PanelErrorBoundary 兜底页）。只用主题 token。 */
@@ -4255,6 +4253,22 @@ window.__ModuleLoader__.load({
       return h('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'currentColor', className, 'aria-hidden': 'true' },
         h('path', { d: 'M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701' }))
     }
+
+    /* 「喜欢列表同步」的平台 logo：都是 24×24 的单色填充路径，用 currentColor 上色——卡片点亮时给品牌色
+     * （.dshm-prv-lit 下的 --dshm-prv-brand），没点亮就跟卡片一起变灰。
+     * 网易云 / Spotify 来自 Simple Icons（CC0），Apple 复用上面的 IconApple；
+     * QQ 音乐、汽水音乐不在 Simple Icons：按官方 App 图标的公开外形自绘（圆角方块挖空音符 / 气泡音符），
+     * 不做像素级复刻，只用来标示平台，不做品牌延伸 */
+    function makeBrandIcon(d) {
+      return function BrandIcon({ size = 30, className } = {}) {
+        return h('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'currentColor', fillRule: 'evenodd', className, 'aria-hidden': 'true', focusable: false },
+          h('path', { d }));
+      };
+    }
+    const IconNetease = makeBrandIcon('M13.046 9.388a3.919 3.919 0 0 0-.66.19c-.809.312-1.447.991-1.666 1.775a2.269 2.269 0 0 0-.074.81c.048.546.333 1.05.764 1.35a1.483 1.483 0 0 0 2.01-.286c.406-.531.355-1.183.24-1.636-.098-.387-.22-.816-.345-1.249a64.76 64.76 0 0 1-.269-.954zm-.82 10.07c-3.984 0-7.224-3.24-7.224-7.223 0-.98.226-3.02 1.884-4.822A7.188 7.188 0 0 1 9.502 5.6a.792.792 0 1 1 .587 1.472 5.619 5.619 0 0 0-2.795 2.462 5.538 5.538 0 0 0-.707 2.7 5.645 5.645 0 0 0 5.638 5.638c1.844 0 3.627-.953 4.542-2.428 1.042-1.68.772-3.931-.627-5.238a3.299 3.299 0 0 0-1.437-.777c.172.589.334 1.18.494 1.772.284 1.12.1 2.181-.519 2.989-.39.51-.956.888-1.592 1.064a3.038 3.038 0 0 1-2.58-.44 3.45 3.45 0 0 1-1.44-2.514c-.04-.467.002-.93.128-1.376.35-1.256 1.356-2.339 2.622-2.826a5.5 5.5 0 0 1 .823-.246l-.134-.505c-.37-1.371.25-2.579 1.547-3.007.329-.109.68-.145 1.025-.105.792.09 1.476.592 1.709 1.023.258.507-.096 1.153-.706 1.153a.788.788 0 0 1-.54-.213c-.088-.08-.163-.174-.259-.247a.825.825 0 0 0-.632-.166.807.807 0 0 0-.634.551c-.056.191-.031.406.02.595.07.256.159.597.217.82 1.11.098 2.162.54 2.97 1.296 1.974 1.844 2.35 4.886.892 7.233-1.197 1.93-3.509 3.177-5.889 3.177zM0 12c0 6.627 5.373 12 12 12s12-5.373 12-12S18.627 0 12 0 0 5.373 0 12Z');
+    const IconQQMusic = makeBrandIcon('M7 2h10a5 5 0 0 1 5 5v10a5 5 0 0 1-5 5H7a5 5 0 0 1-5-5V7a5 5 0 0 1 5-5zM11.3 6.5v6.6a2.6 2.6 0 1 0 1.3 1.4V10.4c.9-.3 1.8-.4 2.7-.2 1.6.4 3 1.4 3.2 3.2.3-1.2.1-2.6-.6-3.8-1.4-1.7-3.6-2-5.3-3.1z');
+    const IconQishui = makeBrandIcon('M7 2h10a5 5 0 0 1 5 5v10a5 5 0 0 1-5 5H7a5 5 0 0 1-5-5V7a5 5 0 0 1 5-5zM13.4 6.8v5.8a3.4 3.4 0 1 0 1.2 2.6V6.8zM17.6 6.6a2 2 0 1 0 0 4 2 2 0 1 0 0-4zM17.2 11.9a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 1 0 0-2.2z');
+    const IconSpotifyLogo = makeBrandIcon('M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z');
 
     /* Apple Music 行的展开体：方法切换（网页脚本 / Music.app / 导入文件）→ 分步 → 结果 → 歌单与管理按钮 */
     function AppleProviderBody({ t, appleSync, useAppleSync, onViewLikes }) {
@@ -7975,15 +7989,23 @@ window.__ModuleLoader__.load({
           : null);
     }
 
-    /* 平台行：整行是展开/收起按钮；stateTone = ok | busy | off */
-    function ProviderRow({ provider, icon, title, stateText, stateTone, expanded, onToggle, children }) {
-      return h('div', { className: cx('dshm-prv', 'dshm-prv-' + provider, expanded && 'dshm-prv-open'), 'data-provider': provider, role: 'listitem' },
-        h('button', { type: 'button', className: 'dshm-prv-head', 'aria-expanded': expanded, onClick: onToggle },
-          h('span', { className: 'dshm-prv-icon' }, h(icon, { size: 18 })),
-          h('span', { className: 'dshm-prv-name' }, title),
-          h('span', { className: cx('dshm-prv-state', stateTone && 'dshm-prv-state-' + stateTone) }, stateText),
-          h(IconChevronDown, { size: 14, className: 'dshm-prv-chev' })),
-        expanded ? h('div', { className: 'dshm-prv-body' }, children) : null);
+    /* 平台卡片：整卡是展开/收起按钮。lit = 已登录 / 已授权且同步过（品牌色 logo + 右上角绿勾，等于「点亮」）；
+     * 没点亮只有灰 logo，正在取码 / 检测 / 同步中（busy）且没点亮时角标换成转圈。stateTone = ok | busy | off 只管状态文案颜色。
+     * 展开后的正文不塞在卡里，而是接在卡片网格下面（见 LikedProviders），卡片位置不会跳 */
+    function ProviderCard({ provider, icon, title, stateText, stateTone, lit, busy, expanded, onToggle }) {
+      return h('div', { className: cx('dshm-prv', 'dshm-prv-' + provider, lit && 'dshm-prv-lit', expanded && 'dshm-prv-open'), 'data-provider': provider, role: 'listitem' },
+        h('button', { type: 'button', className: 'dshm-prv-head', 'aria-expanded': expanded, title: title + ' · ' + stateText, onClick: onToggle },
+          h('span', { className: 'dshm-prv-icon' }, h(icon, { size: 30 })),
+          h('span', { className: 'dshm-prv-text' },
+            h('span', { className: 'dshm-prv-name' }, title),
+            h('span', { className: cx('dshm-prv-state', stateTone && 'dshm-prv-state-' + stateTone) }, stateText)),
+          lit
+            ? h('span', { className: 'dshm-prv-badge', 'aria-hidden': true },
+                h('svg', { viewBox: '0 0 24 24', width: 11, height: 11, fill: 'none', stroke: 'currentColor', strokeWidth: 3.4, strokeLinecap: 'round', strokeLinejoin: 'round' },
+                  h('path', { d: 'M5 12.5l4.4 4.4L19 7' })))
+            : busy
+              ? h('span', { className: 'dshm-prv-badge dshm-prv-badge-busy', 'aria-hidden': true }, h(IconRefresh, { size: 12, className: 'dshm-spin' }))
+              : null));
     }
 
     function LikedProviders({ t, sync, useSync, likedSync, useLikedSync, appleSync, useAppleSync, firstRun, onViewLikes, onViewRemoved }) {
@@ -8218,32 +8240,47 @@ window.__ModuleLoader__.load({
       const apState = apBusy ? (ap.session && apLoaded ? fmt(t('appleProgress'), { n: apLoaded, total: ((apProg.favorites && apProg.favorites.total) || 0) + ((apProg.playlists && apProg.playlists.total) || 0) }) : t('appleStateBusy'))
         : apFav.lastSyncAt ? (apFav.complete === false ? fmt(t('appleStatePartial'), { n: apFav.knownCount || 0 }) : fmt(t('appleStateReady'), { n: apFav.knownCount || 0 }))
         : t('appleStateNever');
-      return h('div', { className: 'dshm-prvs', role: 'list' },
-        h(ProviderRow, {
-          provider: 'netease', icon: IconDisc, title: t('importTabNetease'), stateText: neState,
-          stateTone: neOn ? 'ok' : (neQrAlive ? 'busy' : 'off'),
+      /* 三十一期：五个平台一排卡片（原色 logo = 点亮，灰 logo = 没登录），展开的那个正文接在网格下面、卡片位置不跳。
+       * 点亮条件就是各平台 stateTone 'ok' 的条件，与同步中无关：已登录的在重新导入时仍然点亮 */
+      const titles = { netease: t('importTabNetease'), qq: t('importTabQq'), qishui: t('importTabQishui'), spotify: 'Spotify', apple: t('importTabApple') };
+      const spLit = spAvail === true && spAuth !== false;
+      const cards = [
+        h(ProviderCard, {
+          provider: 'netease', icon: IconNetease, title: titles.netease, stateText: neState,
+          stateTone: neOn ? 'ok' : (neQrAlive ? 'busy' : 'off'), lit: neOn, busy: neQrAlive,
           expanded: tab === 'netease', onToggle: () => toggle('netease'),
-        }, neteaseBody),
-        h(ProviderRow, {
-          provider: 'qq', icon: IconNote, title: t('importTabQq'), stateText: qqState, stateTone: qqOn ? 'ok' : (qqQrAlive ? 'busy' : 'off'),
+        }),
+        h(ProviderCard, {
+          provider: 'qq', icon: IconQQMusic, title: titles.qq, stateText: qqState, stateTone: qqOn ? 'ok' : (qqQrAlive ? 'busy' : 'off'), lit: qqOn, busy: qqQrAlive,
           expanded: tab === 'qq', onToggle: () => toggle('qq'),
-        }, qqBody),
-        /* 0.8.25：汽水音乐「我收藏的」——主机 likedSync 为 null 或旧版主机没这个 provider 时 providers.qishui 不存在，行照样在（点了会提示未启用） */
-        h(ProviderRow, {
-          provider: 'qishui', icon: IconHeart, title: t('importTabQishui'), stateText: qsState, stateTone: qsOn ? 'ok' : (qsQrAlive ? 'busy' : 'off'),
+        }),
+        /* 0.8.25：汽水音乐「我收藏的」——主机 likedSync 为 null 或旧版主机没这个 provider 时 providers.qishui 不存在，卡照样在（点了会提示未启用） */
+        h(ProviderCard, {
+          provider: 'qishui', icon: IconQishui, title: titles.qishui, stateText: qsState, stateTone: qsOn ? 'ok' : (qsQrAlive ? 'busy' : 'off'), lit: qsOn, busy: qsQrAlive,
           expanded: tab === 'qishui', onToggle: () => toggle('qishui'),
-        }, qishuiBody),
-        sync ? h(ProviderRow, {
-          provider: 'spotify', icon: IconSpotify, title: 'Spotify', stateText: spState,
-          stateTone: spAvail === true && spAuth !== false ? 'ok' : spAvail === false ? 'off' : 'busy',
+        }),
+        sync ? h(ProviderCard, {
+          provider: 'spotify', icon: IconSpotifyLogo, title: 'Spotify', stateText: spState, /* Spotify 的 busy 文案有两种：检测中（available 未定，转圈）和待授权（available 已定，不转圈） */
+          stateTone: spLit ? 'ok' : spAvail === false ? 'off' : 'busy', lit: spLit, busy: spAvail == null,
           expanded: tab === 'spotify', onToggle: () => toggle('spotify'),
-        }, spBody) : null,
+        }) : null,
         /* 十九期：Apple Music（网页脚本 / Music.app / 文件导入三合一；主机 config.appleMusic=false 时不出现） */
-        appleSync ? h(ProviderRow, {
-          provider: 'apple', icon: IconApple, title: t('importTabApple'), stateText: apState,
-          stateTone: apBusy ? 'busy' : apFav.lastSyncAt ? 'ok' : 'off',
+        appleSync ? h(ProviderCard, {
+          provider: 'apple', icon: IconApple, title: titles.apple, stateText: apState,
+          stateTone: apBusy ? 'busy' : apFav.lastSyncAt ? 'ok' : 'off', lit: !!apFav.lastSyncAt, busy: apBusy,
           expanded: tab === 'apple', onToggle: () => toggle('apple'),
-        }, h(AppleProviderBody, { t, appleSync, useAppleSync, onViewLikes })) : null);
+        }) : null,
+      ].filter(Boolean);
+      const bodies = {
+        netease: neteaseBody, qq: qqBody, qishui: qishuiBody,
+        spotify: sync ? spBody : null,
+        apple: appleSync ? h(AppleProviderBody, { t, appleSync, useAppleSync, onViewLikes }) : null,
+      };
+      const openCard = cards.find((c) => c.props.expanded) || null;
+      const openId = openCard ? openCard.props.provider : null;
+      return h('div', { className: 'dshm-prv-wrap' },
+        h('div', { className: 'dshm-prvs', role: 'list' }, cards),
+        openId ? h('div', { className: 'dshm-prv-body', 'data-provider': openId, role: 'region', 'aria-label': titles[openId] }, bodies[openId]) : null);
     }
 
     /* ================================================================
