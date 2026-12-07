@@ -396,6 +396,10 @@ window.__ModuleLoader__.load({
       groupSurprise: '意外之喜',
       groupMore: '更多推荐',
       groupPlay: '播放这组',
+      favsLatest: '最近添加',
+      listModeWall: '封面墙视图',
+      listModeList: '曲目单视图',
+      listModeToggle: '切换封面墙 / 曲目单',
       recoRefreshBusy: '这一栏正在生成中，请稍后再试',
       recoEmptyTitle: '还没有推荐',
       recoEmptyBody: '基于你的收听历史生成一批 10 首：7 首口味相近 + 3 首强制探索（流派/语言/年代轮换），每首都先联网核实真实存在，杜绝幻觉歌曲。多听几首歌，推荐会更懂你。',
@@ -1049,6 +1053,10 @@ window.__ModuleLoader__.load({
       groupSurprise: 'Surprise pick',
       groupMore: 'More picks',
       groupPlay: 'Play this group',
+      favsLatest: 'Recently liked',
+      listModeWall: 'Cover wall view',
+      listModeList: 'Track list view',
+      listModeToggle: 'Switch cover wall / track list',
       recoRefreshBusy: 'This column is being generated — try again in a moment',
       recoEmptyTitle: 'No recommendations yet',
       recoEmptyBody: 'We build a batch of 10 from your listening history: 7 close to your taste + 3 forced explorations (genre / language / era rotation), each verified online before it shows up. Play a few more songs and it gets smarter.',
@@ -1820,6 +1828,9 @@ window.__ModuleLoader__.load({
       ['path', { d: 'M12 7.6v5.2M12 16.4v.1' }],
     ]);
     const IconQueue = makeIcon([['path', { d: 'M4 6.5h16M4 12h16M4 17.5h10' }]]);
+    /* 三十二期：曲库列表「封面墙 / 曲目单」切换 */
+    const IconGrid = makeIcon([['path', { d: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z' }]]);
+    const IconList = makeIcon([['path', { d: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01' }]]);
     const IconDownload = makeIcon([
       ['path', { d: 'M12 4v10' }],
       ['path', { d: 'M8 10.5 12 14.5 16 10.5' }],
@@ -1986,7 +1997,7 @@ window.__ModuleLoader__.load({
 .dshm-favs-jump:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;border-radius:4px;}
 .dshm-favs-all{margin-left:auto;}
 .dshm-favs-empty{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--dsw-alias-label-tertiary);padding:10px 12px;border:1px dashed var(--dsw-alias-border-l1);border-radius:10px;}
-.dshm-favs-rail{display:flex;gap:12px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:thin;}
+.dshm-favs-rail{display:grid;grid-auto-flow:column;grid-auto-columns:108px;gap:14px;overflow-x:auto;padding:2px 2px 10px;scrollbar-width:thin;}
 .dshm-favcard{appearance:none;border:0;background:transparent;padding:0;width:104px;flex:none;display:flex;flex-direction:column;gap:6px;cursor:pointer;text-align:left;color:inherit;font:inherit;border-radius:12px;}
 .dshm-favcard-cover{position:relative;display:block;width:104px;height:104px;border-radius:12px;overflow:hidden;background:var(--dsw-alias-bg-layer-2);}
 .dshm-favcard-heart{position:absolute;top:6px;right:6px;display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:var(--dsw-alias-bg-layer-1);color:var(--dshm-love);}
@@ -1999,7 +2010,7 @@ window.__ModuleLoader__.load({
 .dshm-favcard-current .dshm-favcard-cover{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px;}
 .dshm-favcard-current .dshm-favcard-title{color:var(--dsw-alias-brand-text);}
 .dshm-favcard-now{position:absolute;left:6px;bottom:6px;display:inline-flex;align-items:center;justify-content:center;height:20px;padding:0 6px;border-radius:10px;background:var(--dsw-alias-bg-layer-1);}
-.dshm-favcard-more{height:104px;justify-content:center;align-items:center;gap:6px;border-radius:12px;border:1px dashed var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);}
+.dshm-favcard-more{height:108px;justify-content:center;align-items:center;gap:6px;border-radius:12px;border:1px dashed var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);}
 .dshm-favcard-more-label{font-size:12px;}
 .dshm-toast{position:fixed;right:20px;bottom:96px;z-index:1200;display:flex;align-items:center;gap:8px;padding:8px 10px 8px 12px;border-radius:10px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);box-shadow:0 6px 20px var(--dsw-alias-bg-mask-2);font-size:12.5px;color:var(--dsw-alias-label-primary);animation:dshm-fade-in .18s ease-out;}
 .dshm-toast-icon{display:inline-flex;color:var(--dsw-alias-state-success-primary);}
@@ -2063,6 +2074,9 @@ window.__ModuleLoader__.load({
 .dshm-row-sub{font-size:12px;color:var(--dsw-alias-label-tertiary);margin-top:2px;}
 .dshm-row-dur{font-size:12px;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums;flex:none;}
 .dshm-row-tail{display:flex;align-items:center;gap:2px;margin-left:auto;flex:none;}
+/* 三十二期：精简曲目单——没点过 ♥ / 👎 的行平时只留歌名与时长，♥ / 👎 悬停、键盘聚焦、正在播放时才浮出；
+ * 已喜欢 / 已不喜欢的心常驻（是信息）；「入库」状态键与播放键各自的原有规则不变。 */
+.dshm-row:not(:hover):not(:focus-within):not(.dshm-row-current) .dshm-like-btn:not(.dshm-like-btn-on),.dshm-row:not(:hover):not(:focus-within):not(.dshm-row-current) .dshm-dislike-btn:not(.dshm-dislike-btn-on){opacity:0;transition:opacity .15s;}
 /* 搜索结果里的歌手行：整行可点，右侧一枚安静 › */
 .dshm-row-chev{color:var(--dsw-alias-label-tertiary);opacity:.6;transition:opacity .15s,transform .15s;}
 .dshm-row:hover .dshm-row-chev{opacity:1;transform:translateX(2px);}
@@ -2612,7 +2626,8 @@ window.__ModuleLoader__.load({
 .dshm-hero-bg{position:absolute;inset:-40px;z-index:-2;background-size:cover;background-position:center;filter:blur(34px) saturate(1.5) brightness(1.15);transform:scale(1.12);}
 .dshm-hero::after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(100deg,rgba(15,17,21,.74) 0%,rgba(15,17,21,.52) 52%,rgba(15,17,21,.34) 100%);}
 .dshm-hero-in{display:flex;align-items:center;gap:22px;flex:1;min-width:0;}
-.dshm-hero-cover{flex:none;width:148px;height:148px;border-radius:14px;overflow:hidden;box-shadow:0 14px 34px rgba(0,0,0,.32);}
+.dshm-hero-cover{position:relative;flex:none;width:148px;height:148px;border-radius:14px;overflow:hidden;box-shadow:0 14px 34px rgba(0,0,0,.32);}
+.dshm-hero-cover-current{box-shadow:0 0 0 3px rgba(255,255,255,.92),0 14px 34px rgba(0,0,0,.32);}
 .dshm-hero-text{display:flex;flex-direction:column;gap:6px;min-width:0;}
 .dshm-hero-kicker{font-size:12px;font-weight:600;color:rgba(255,255,255,.72);}
 .dshm-hero-title{margin:0;font-size:28px;line-height:1.2;font-weight:720;color:#fff;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
@@ -2672,6 +2687,17 @@ window.__ModuleLoader__.load({
 .dshm-ava-btn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-1px;}
 .dshm-ava-name{font-size:13px;font-weight:560;color:var(--dsw-alias-label-primary);width:100%;}
 .dshm-ava-hint{font-size:12px;color:var(--dsw-alias-label-tertiary);width:100%;}
+/* 二期：曲库首页「我喜欢」紧凑横幅 + 封面墙形态 + 列表形态切换 */
+.dshm-hero-compact{min-height:0;padding:16px 20px;gap:16px;}
+.dshm-hero-compact .dshm-hero-cover{width:112px;height:112px;border-radius:12px;}
+.dshm-hero-compact .dshm-hero-title{font-size:22px;}
+.dshm-hero-compact .dshm-hero-acts{margin-top:10px;}
+.dshm-hero-compact .dshm-hero-play,.dshm-hero-compact .dshm-hero-ghost{height:30px;padding:0 12px;font-size:12.5px;}
+.dshm-song-heart{position:absolute;right:6px;top:6px;z-index:2;display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.92);color:var(--dshm-love);box-shadow:0 1px 3px rgba(0,0,0,.18);}
+.dshm-list-wall{padding:6px 16px 24px;}
+.dshm-list-wall>.dshm-gsec,.dshm-list-wall>.dshm-wall{padding:2px 6px 8px;}
+.dshm-list-wall>.dshm-gsec+.dshm-gsec{margin-top:16px;}
+.dshm-chipbtn.dshm-listmode{width:32px;height:32px;padding:0;justify-content:center;}
 .dshm-col-head{flex:none;display:flex;align-items:center;gap:8px;padding:12px 10px 8px;}
 .dshm-col-title{font-size:13.5px;font-weight:680;color:var(--dsw-alias-label-primary);display:flex;align-items:center;gap:6px;}
 .dshm-col-count{font-size:12px;color:var(--dsw-alias-label-tertiary);}
@@ -2920,6 +2946,7 @@ window.__ModuleLoader__.load({
 .dshm-drawer-body{flex:1;min-height:0;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:20px;scrollbar-width:thin;scrollbar-color:var(--dsw-alias-scrollbar-bg-l2) transparent;}
 .dshm-asec{display:flex;flex-direction:column;gap:8px;}
 .dshm-asec-title{font-size:12px;font-weight:600;color:var(--dsw-alias-label-secondary);display:flex;align-items:center;gap:6px;}
+.dshm-asec .dshm-wall{margin-top:10px;}
 .dshm-acard{background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l1);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;}
 .dshm-acard-text{font-size:12.5px;line-height:1.7;color:var(--dsw-alias-label-primary);word-break:break-word;}
 .dshm-acard-meta{font-size:12px;color:var(--dsw-alias-label-tertiary);display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
@@ -6465,7 +6492,7 @@ window.__ModuleLoader__.load({
      *   主动作簇永远贴右缘，两页的播放键落在同一位置；不折行，窄屏搜索收缩到 72px。
      *   两页只差插槽：喜欢页给 leading（返回 + 标题 + 首数）与 before（入库 N 首）；曲库页给 tools（分组下拉）。
      *   上一首 / 下一首不在这里：迷你条常驻已有走带，列表头再放一组只是重复（Apple Music / Spotify 的列表头也都不放）。 */
-    function ListBar({ t, query, setQuery, searchRef, leading, tools, count, before, play, mode, player, syncRunning, onSyncClick }) {
+    function ListBar({ t, query, setQuery, searchRef, leading, tools, count, before, play, mode, player, syncRunning, onSyncClick, listMode, onToggleListMode }) {
       return h('div', { className: 'dshm-listbar' },
         leading || null,
         h('label', { className: 'dshm-search' },
@@ -6476,6 +6503,13 @@ window.__ModuleLoader__.load({
             onChange: (e) => setQuery(e.target.value),
             onKeyDown: (e) => { if (e.key === 'Escape' && query) { e.preventDefault(); setQuery(''); } },
           })),
+        /* 三十二期：曲目单 / 封面墙形态切换（曲库页与「我喜欢」页都有；记住上次的选择） */
+        listMode ? h('button', {
+          type: 'button', className: 'dshm-chipbtn dshm-chipbtn-icon dshm-listmode',
+          title: t(listMode === 'wall' ? 'listModeList' : 'listModeWall') + ' · ' + t('listModeToggle'),
+          'aria-label': t(listMode === 'wall' ? 'listModeList' : 'listModeWall'),
+          onClick: () => onToggleListMode(listMode === 'wall' ? 'list' : 'wall'),
+        }, h(listMode === 'wall' ? IconList : IconGrid, { size: 15 })) : null,
         tools || null,
         /* 搜索时右侧给「匹配 X / 总数」；「我喜欢」页不搜索时页头已有「N 首」，不再重复 */
         count ? h('span', { className: 'dshm-count dshm-listbar-count' }, count) : null,
@@ -6505,6 +6539,9 @@ window.__ModuleLoader__.load({
       const [query, setQuery] = useState('');
       const [searchState, setSearchState] = useState({ status: 'idle', local: [], remote: [] });
       const [groupBy, setGroupBy] = useState('none');
+      /* 三十二期：列表形态——曲目单（默认）/ 封面墙，记在 prefs 里下次打开还是这个形态 */
+      const [listMode, setListModeState] = useState(() => (readPrefs().listMode === 'wall' ? 'wall' : 'list'));
+      const setListMode = (m) => { setListModeState(m); writePrefs({ listMode: m }); };
       const [libTab, setLibTab] = useState(tabWish || 'library');
       /* 入口指定子页（设置页「查看我喜欢」）：挂载后或 wish 变化时切过去，用完即清 */
       useEffect(() => {
@@ -6892,6 +6929,11 @@ window.__ModuleLoader__.load({
         isCurrent: currentId === tr.id, playing,
         onPlay: playFromFiltered, onToggle: player.toggle, onReveal, onOpenArtist: openArtistPage, likes, useLikes, t,
       });
+      /* 三十二期：封面墙形态——同一份 shownList / 分组，tile 点一下 = 从这首起播整个筛选结果 */
+      const wallTracks = (list, onPlay) => h(SongWall, {
+        items: list, isCurrent: (tr) => currentId === tr.id, playing, t, likes, useLikes,
+        onPlay, onToggle: player.toggle, onOpenArtist: openArtistPage,
+      });
 
       function RemoteRow(item, i) {
         const isArtist = item.kind === 'artist';
@@ -6980,6 +7022,15 @@ window.__ModuleLoader__.load({
                 icon: h(IconSearch, { size: 28 }),
                 title: '“' + query.trim() + '”', body: t('searchNoLocal'),
               })
+            : listMode === 'wall'
+              ? h('div', { className: 'dshm-list dshm-list-wall', ref: listRef },
+                  h('div', { className: 'dshm-wall', role: 'list' },
+                    likedFiltered.map((tr, i) => h(SongTile, {
+                      key: tr.id || ('liked' + i), t, item: tr, likes, useLikes, noActs: true, heart: true,
+                      off: !!tr.muted, offTitle: tr.muted ? t('favsCardMuted') : '',
+                      isCurrent: currentId === tr.id, playing, onPlay: () => playLiked(tr), onToggle: player.toggle,
+                    }))),
+                  locatePill)
             : h('div', { className: 'dshm-list', ref: listRef },
                 likedFiltered.map((tr, i) => h(TrackRow, {
                   key: tr.id || ('liked' + i), track: tr, index: i,
@@ -7049,6 +7100,22 @@ window.__ModuleLoader__.load({
           title: query.trim() ? '“' + query.trim() + '”' : t('searchEmpty'),
           body: query.trim() ? t('searchNoLocal') : t('searchEmpty'),
         });
+      } else if (listMode === 'wall') {
+        content = h('div', { className: 'dshm-list dshm-list-wall', ref: listRef },
+          groups ? groups.map(([name, list]) =>
+            h('section', { key: name, className: 'dshm-gsec' },
+              GroupHead({ name, count: list.length, onPlay: () => player.playTracks(list, 0), playLabel: t('playColumn') }),
+              wallTracks(list, playFromFiltered)))
+            : wallTracks(shownList, playFromFiltered),
+          remoteList.length > 0
+            ? h('section', null,
+                h('div', { className: 'dshm-group-head' },
+                  h(IconSearch, { size: 14 }),
+                  h('span', { className: 'dshm-ellipsis' }, t('searchWebTitle')),
+                  h('span', { className: 'dshm-group-count' }, remoteList.length + ' ' + t('tracksUnit'))),
+                remoteList.map((item, i) => RemoteRow(item, i)))
+            : null,
+          locatePill);
       } else {
         content = h('div', { className: 'dshm-list', ref: listRef },
           groups ? groups.map(([name, list]) =>
@@ -7075,6 +7142,11 @@ window.__ModuleLoader__.load({
           locatePill);
       }
 
+      /* 首页「我喜欢」横幅主打：前 3 首里第一首有封面、且不是正在播放的（正在播放的留在墙上亮环），退而求其次 */
+      const recent = likedTracks.slice(0, 3);
+      const favsHero = recent.find((tr) => tr.coverUrl && tr.id !== currentId) || recent.find((tr) => tr.coverUrl)
+        || recent.find((tr) => tr.id !== currentId) || likedTracks[0] || null;
+      const favsRail = likedTracks.filter((tr) => tr !== favsHero).slice(0, 12);
       /* 列表级播放按钮的三态（我喜欢页头「播放」/ 曲库工具栏「播放全部」）：
        *   正在播的歌不在这个列表里 → 「▶ 播放」从头（随机态随机起播）；在这个列表里且在播 → 「⏸ 暂停」；
        *   在这个列表里但暂停着 → 「▶ 继续」（续播，而不是从头再来一遍打断当前这首）。 */
@@ -7128,37 +7200,36 @@ window.__ModuleLoader__.load({
                   : null),
               likeItems.length === 0
                 ? h('div', { className: 'dshm-favs-empty' }, h(IconHeart, { size: 16 }), t('favsEmpty'))
-                : h('div', { className: 'dshm-favs-rail', ref: favsRef },
-                    likedTracks.slice(0, 12).map((tr, i) => {
-                      const isCur = currentId === tr.id;
-                      return h('button', {
-                        key: tr.id || ('fav' + i), type: 'button',
-                        className: cx('dshm-favcard', tr.muted && 'dshm-favcard-off', isCur && 'dshm-favcard-current'),
-                        title: tr.muted ? t('favsCardMuted') : (tr.title || '') + (tr.artist ? ' · ' + tr.artist : '') + (isCur ? ' · ' + t('nowPlaying') : ''),
-                        onClick: () => playLiked(tr),
-                      },
-                        h('span', { className: 'dshm-favcard-cover' },
-                          h(Thumb, { src: tr.coverUrl, size: 104 }),
-                          h('span', { className: 'dshm-favcard-heart' }, h(IconHeart, { size: 11, style: { fill: 'currentColor' } })),
-                          /* 正在播放的那张：封面左下角挂跳动音条 + 品牌色描边 */
-                          isCur ? h('span', { className: 'dshm-favcard-now' }, h(EqBars, { playing })) : null),
-                        h('span', { className: 'dshm-favcard-title dshm-ellipsis' }, tr.title || t('untitled')),
-                        h('span', { className: 'dshm-favcard-sub dshm-ellipsis' }, tr.artist || t('unknownArtist')));
-                    }),
-                    /* 末尾「查看全部」卡只在真的有折叠（>12）时出现；否则顶部「查看全部 ›」已足够 */
-                    likeItems.length > 12
-                      ? h('button', {
-                        type: 'button', className: 'dshm-favcard dshm-favcard-more',
-                        onClick: () => setLibTab('likes'),
-                      },
-                        h(IconQueue, { size: 18 }),
-                        h('span', { className: 'dshm-favcard-more-label' }, t('favsViewAll')),
-                        h('span', { className: 'dshm-count' }, likeItems.length))
-                      : null)),
+                /* 三十二期：「我喜欢」从卡片架升格为「主打横幅 + 封面墙」——横幅 = 最近添加的那首（优先有封面的），
+                 * 下面一排封面 tile（横排可滚动，最多 12 张 + 「查看全部」卡）；tile 不放 ♥/👎（整面都是已喜欢），右上角一枚小红心 */
+                : h(React.Fragment, null,
+                    favsHero ? h(RecoHero, {
+                      key: 'favs-hero', t, compact: true, kicker: t('favsTitle'), groups: null, total: likeItems.length,
+                      item: favsHero, groupName: t('favsLatest'), isCurrent: currentId === favsHero.id, playing,
+                      onPlay: () => playLiked(favsHero), onPlayAll: () => { player.playAll(likedPlayable); setLibTab('likes'); },
+                    }) : null,
+                    /* 墙上没歌（只有一首且它就是横幅）且没有折叠时不渲染空轨 */
+                    favsRail.length || likeItems.length > 12 ? h('div', { className: 'dshm-favs-rail', ref: favsRef, role: 'list' },
+                      favsRail.map((tr, i) => h(SongTile, {
+                        key: tr.id || ('fav' + i), t, item: tr, likes, useLikes, noActs: true, heart: true,
+                        off: !!tr.muted, offTitle: tr.muted ? t('favsCardMuted') : '',
+                        isCurrent: currentId === tr.id, playing,
+                        onPlay: () => playLiked(tr), onToggle: player.toggle,
+                      })),
+                      /* 末尾「查看全部」卡只在真的有折叠（>12）时出现；否则横幅里的「播放全部 N 首」与页头「查看全部 ›」已足够 */
+                      likeItems.length > 12
+                        ? h('button', {
+                            type: 'button', className: 'dshm-favcard dshm-favcard-more',
+                            onClick: () => setLibTab('likes'),
+                          },
+                            h(IconQueue, { size: 18 }),
+                            h('span', { className: 'dshm-favcard-more-label' }, t('favsViewAll')),
+                            h('span', { className: 'dshm-count' }, likeItems.length))
+                        : null) : null)),
         /* 两页共用一条 ListBar：曲库页 = 搜索 · 分组 · 播放全部 · 模式；喜欢页 = 返回 · 标题与首数 · 搜索 · 入库 N 首 · 播放 · 模式。
          * 主动作簇贴右缘，两页的播放键在同一位置。喜欢页头不再放「喜欢列表同步」齿轮（与顶栏设置重复，从设置页「喜欢列表同步」一节进）。 */
         h(ListBar, {
-          t, query, setQuery, searchRef, mode, player,
+          t, query, setQuery, searchRef, mode, player, listMode, onToggleListMode: setListMode,
           syncRunning: !!(sync && syncState === 'running'),
           onSyncClick: () => openSettings('liked'),
           count: (query || (busy && tracks.length === 0))
@@ -7507,7 +7578,7 @@ window.__ModuleLoader__.load({
     /* 三十二期：封面墙的 tile——推荐页 / 搜风格结果 / 歌手页歌曲共用。
      * 封面即按钮（点 = 从这首起播整列；缓存中转圈、失败 ⚠ 可重试），下面一行歌名 + 歌手；
      * ♥ / 👎 悬停浮在封面右上，正在播放 = 品牌色环 + 左下角均衡器；探索类推荐在左上角挂场景标签。 */
-    function SongTile({ t, item, likes, useLikes, onPlay, onToggle, onOpenArtist, isCurrent, playing, warm, useWarm, tag }) {
+    function SongTile({ t, item, likes, useLikes, onPlay, onToggle, onOpenArtist, isCurrent, playing, warm, useWarm, tag, noActs, heart, off, offTitle }) {
       const liked = useLikes((st) => !!st.keys[likeKey(item)]);
       const { pending, failed, pendingLabel, failLabel, statusText } = useWarmState(item, warm, useWarm, t);
       const playLabel = pending ? pendingLabel : failed ? failLabel : (isCurrent && playing ? t('pause') : t('previewLabel'));
@@ -7518,7 +7589,7 @@ window.__ModuleLoader__.load({
         else onPlay(item);
       };
       return h('div', {
-        className: cx('dshm-song', isCurrent && 'dshm-song-current', pending && 'dshm-song-busy', failed && 'dshm-song-fail'),
+        className: cx('dshm-song', isCurrent && 'dshm-song-current', pending && 'dshm-song-busy', failed && 'dshm-song-fail', off && 'dshm-favcard-off'),
         role: 'listitem', 'aria-current': isCurrent ? 'true' : undefined,
       },
         h('button', {
@@ -7526,7 +7597,7 @@ window.__ModuleLoader__.load({
           'data-on': isCurrent && playing ? 'true' : undefined,
           'data-state': pending ? 'busy' : failed ? 'error' : undefined,
           'aria-label': playLabel, 'aria-busy': pending ? 'true' : undefined,
-          disabled: !!pending, title: playLabel + ' · ' + fullName,
+          disabled: !!pending, title: (off && offTitle ? offTitle + ' · ' : '') + playLabel + ' · ' + fullName,
           onClick: handlePlay,
         },
           h(Thumb, { src: item.coverUrl, size: 120, glyph: IconNote, style: { width: '100%', height: '100%', borderRadius: 0, border: 0, background: 'transparent' } }),
@@ -7546,7 +7617,10 @@ window.__ModuleLoader__.load({
                 }, item.artist)
               : (item.artist || t('unknownArtist'))),
           statusText ? h('span', { className: 'dshm-song-status', title: statusText }, statusText) : null),
-        h('span', { className: 'dshm-song-acts' },
+        /* noActs：曲库首页「我喜欢」墙不放 ♥/👎（整面都是已喜欢），只在右上角挂一枚小红心 */
+        noActs
+          ? (heart ? h('span', { className: 'dshm-song-heart', 'aria-hidden': true }, h(IconHeart, { size: 12, style: { fill: 'currentColor' } })) : null)
+          : h('span', { className: 'dshm-song-acts' },
           h('button', {
             type: 'button',
             className: cx('dshm-like-btn', liked && 'dshm-like-btn-on'),
@@ -7624,21 +7698,26 @@ window.__ModuleLoader__.load({
     /* 三十二期：主打横幅——今天最值得先听的一首（优先「意外之喜」，其次第一首有封面的），
      * 模糊封面做底、深色蒙版上放白字；右侧一张「今天这 N 首」的小目录，点哪组就滚到哪组。
      * 歌单太少（< 3 首）时不做横幅，让 tile 直接出场。 */
-    function RecoHero({ t, item, groupName, groups, total, freshCount, artistCount, onPlay, onPlayAll, refresh, onJump, dateLabel }) {
-      const kicker = t('colToday') + (dateLabel ? ' · ' + dateLabel : '');
-      return h('section', { className: 'dshm-hero', 'aria-label': kicker },
+    function RecoHero({ t, item, groupName, groups, total, freshCount, artistCount, onPlay, onPlayAll, refresh, onJump, dateLabel, kicker, compact, isCurrent, playing }) {
+      /* kicker 不传就是「今日推荐 · 日期」；曲库首页「我喜欢」横幅传自己的 */
+      const kickerText = kicker || (t('colToday') + (dateLabel ? ' · ' + dateLabel : ''));
+      return h('section', { className: cx('dshm-hero', compact && 'dshm-hero-compact'), 'aria-label': kickerText },
         h('div', { className: 'dshm-hero-bg', style: item.coverUrl ? { backgroundImage: 'url("' + imgUrl(item.coverUrl) + '")' } : undefined, 'aria-hidden': true }),
         h('div', { className: 'dshm-hero-in' },
-          h('div', { className: 'dshm-hero-cover' }, h(Thumb, { src: item.coverUrl, glyph: IconNote, style: { width: '100%', height: '100%', borderRadius: 14 } })),
+          /* 主打那首正在播放时（曲库首页的「我喜欢」横幅会碰到）：封面上挂白环 + 均衡器 */
+          h('div', { className: cx('dshm-hero-cover', isCurrent && playing && 'dshm-hero-cover-current') },
+            h(Thumb, { src: item.coverUrl, glyph: IconNote, style: { width: '100%', height: '100%', borderRadius: 14 } }),
+            isCurrent && playing ? h('span', { className: 'dshm-song-eq', 'aria-hidden': true }, h('span', { className: 'dshm-eq dshm-eq-on' }, h('i'), h('i'), h('i'))) : null),
           h('div', { className: 'dshm-hero-text' },
-            h('span', { className: 'dshm-hero-kicker' }, kicker),
+            h('span', { className: 'dshm-hero-kicker' }, kickerText),
             h('h2', { className: 'dshm-hero-title' }, item.title || t('untitled')),
             h('span', { className: 'dshm-hero-sub' }, [item.artist, item.album].filter(Boolean).join(' · ')),
-            groupName ? h('span', { className: 'dshm-hero-why' }, groupName) : null),
+            groupName ? h('span', { className: 'dshm-hero-why' }, groupName) : null,
+          /* 按钮组挂在文字块下面（竖排），不与标题抢一行 */
           h('div', { className: 'dshm-hero-acts' },
             h('button', { type: 'button', className: 'dshm-chipbtn dshm-hero-play', onClick: () => onPlay(item) }, h(IconPlay, { size: 13 }), t('heroPlay')),
             h('button', { type: 'button', className: 'dshm-chipbtn dshm-hero-ghost', onClick: onPlayAll }, fmt(t('heroPlayAll'), { n: total })),
-            refresh ? h('span', { className: 'dshm-hero-refresh' }, refresh) : null)),
+            refresh ? h('span', { className: 'dshm-hero-refresh' }, refresh) : null))),
         groups && groups.length
           ? h('div', { className: 'dshm-hero-toc' },
               h('div', { className: 'dshm-hero-toc-title' }, fmt(t('heroTocTitle'), { n: total })),
@@ -8138,14 +8217,14 @@ window.__ModuleLoader__.load({
                   h('div', { className: 'dshm-asec-title' }, h(IconPlay, { size: 13 }), t('artistSongs')),
                   songs.length === 0
                     ? h('div', { className: 'dshm-lyrics-hint' }, t('artistNoSongs'))
-                    : h('div', { className: 'dshm-col-list', style: { maxHeight: 'none' } },
-                        songs.map((item, i) => h(SongRow, {
-                          key: i, t, item, likes, useLikes,
-                          onPlay: (it) => playListFrom(songs, it),
-                          onToggle: () => player.toggle(),
-                          onOpenArtist: openArtistPage, showReason: false,
-                          isCurrent: isCur(item), playing, warm, useWarm,
-                        }))))));
+                    /* 三十二期：歌曲从文字行改成封面墙（与推荐页同一套 tile：点一下从这首起播、缓存中转圈、失败 ⚠） */
+                    : h(SongWall, {
+                      items: songs, t, likes, useLikes, warm, useWarm, playing,
+                      isCurrent: (item) => isCur(item),
+                      onPlay: (it) => playListFrom(songs, it),
+                      onToggle: () => player.toggle(),
+                      onOpenArtist: openArtistPage,
+                    }))));
     }
 
     /* ================================================================

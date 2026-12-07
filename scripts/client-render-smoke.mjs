@@ -1620,8 +1620,10 @@ const likedItemsState = (sel) => sel({
 });
 /* 「我喜欢」书架：≤12 首时只在顶部留「查看全部 ›」，末尾不再重复一张虚线卡（去双入口） */
 const railTree = expand(music({ ...baseProps, useUi: (sel) => sel({ ...state, view: 'library' }), useLikes: likedItemsState }));
-check('liked rail renders a card, no duplicate view-all card when ≤12', has(railTree, (n) => String(cls(n) || '').includes('dshm-favcard'))
-  && !has(railTree, (n) => String(cls(n) || '').includes('dshm-favcard-more')));
+/* 三十二期：卡片架 = 紧凑横幅 + 一排封面 tile（已喜欢的 tile 右上角小红心，无 ♥/👎 操作钮） */
+check('liked shelf renders a compact hero (kicker favsTitle) and, with one liked song, no empty rail; no duplicate view-all card when ≤12',
+  has(railTree, (n) => cls(n) === 'dshm-hero dshm-hero-compact' && has(n, (x) => cls(x) === 'dshm-hero-kicker' && (x.children || [])[0] === 'favsTitle'))
+  && !has(railTree, (n) => cls(n) === 'dshm-favs-rail') && !has(railTree, (n) => String(cls(n) || '').includes('dshm-favcard-more')));
 const manyLiked = (sel) => sel({
   keys: {}, dislikes: {}, loaded: true, error: null,
   items: Array.from({ length: 13 }, (_, i) => ({ key: 'k' + i, artist: '甲', title: '乙' + i, trackId: 't' + i, audioUrl: '/a' + i + '.mp3', coverUrl: null, inLibrary: true, durationMs: 1000 })),
@@ -2387,7 +2389,7 @@ if (addBtn) {
     !!allBtn && jumps.length === 2 && jumps.every((j) => j.props.title === 'favsViewAll' && typeof j.props.onClick === 'function' && String(j.props.onClick) === String(allBtn.props.onClick)),
     JSON.stringify({ all: allBtn && String(allBtn.props.onClick), jumps: jumps.map((j) => String(j.props.onClick)) }));
   check('muted shelf cards are clickable and say so (tooltip = 入库 hint, not “unplayable”; cursor pointer)',
-    src.includes(".dshm-favcard-off{opacity:.55;cursor:pointer;}") && src.includes("title: tr.muted ? t('favsCardMuted')")
+    src.includes(".dshm-favcard-off{opacity:.55;cursor:pointer;}") && src.includes("off: !!tr.muted, offTitle: tr.muted ? t('favsCardMuted') : ''")
     && src.includes("favsCardMuted: '还没入库 · 点击会先联网核实音源再下载，完成后播放'"));
   const noMissing = (sel) => sel({ keys: {}, dislikes: {}, loaded: true, error: null, items: [
     { key: 'kD', artist: '庚', title: '辛', audioUrl: 'http://local/a.mp3', inLibrary: true, durationMs: 1000 }] });
@@ -2901,8 +2903,8 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     !!fh && texts(fh) === 'nowPlaying' && cls(fh).includes('dshm-chipbtn-on'), fh && texts(fh));
   if (fh) fh.props.onClick();
   check('…clicking the status chip only navigates (nothing pauses or restarts)', store.getSnapshot().playing === true && store.getSnapshot().queue.length === 2 && store.getSnapshot().track.id === 't1');
-  const favCur = walk(tree).find((n) => cls(n).includes('dshm-favcard-current'));
-  check('homepage rail marks the playing song’s card (dshm-favcard-current + eq badge)', !!favCur && has(favCur, (n) => cls(n) === 'dshm-favcard-now'), 'found=' + !!favCur);
+  const favCur = walk(tree).find((n) => cls(n).split(' ').includes('dshm-song-current') && has(n, (x) => cls(x) === 'dshm-song-heart'));
+  check('homepage rail marks the playing song’s tile (dshm-song-current + eq badge on the cover)', !!favCur && has(favCur, (n) => cls(n) === 'dshm-song-eq'), 'found=' + !!favCur);
   const curRowLib = curRow(tree);
   check('library list still renders the playing row as current', !!curRowLib);
   store.set({ playing: false });
@@ -2951,18 +2953,38 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   const barBtns = (tree) => { const b = bar(tree); return b ? walk(b).filter((n) => n.type === 'button') : []; };
   const isMode = (b) => /dshm-chipbtn-icon dshm-mode-cycle/.test(cls(b));
   const isPlay = (b, title, text) => /dshm-chipbtn-primary dshm-listbar-play/.test(cls(b)) && b.props.title === title && (b.children || []).includes(text);
+  const isListMode = (b) => cls(b) === 'dshm-chipbtn dshm-chipbtn-icon dshm-listmode' && typeof b.props.onClick === 'function';
   const noSkip = (list) => !list.some((x) => x.props.title === 'prev' || x.props.title === 'next');
-  /* 1) 曲库页：搜索 · 分组下拉（3 项）· ▶ 播放全部 · 模式；播放键紧挨着收尾的模式键；没有旧的 dshm-toolbar、没有走带键 */
+  /* 1) 曲库页：搜索 · 分组下拉（3 项）· 封面/列表切换 · ▶ 播放全部 · 模式；播放键紧挨着收尾的模式键；没有旧的 dshm-toolbar、没有走带键 */
   let tree = render('library');
   let b = bar(tree);
   let btns = barBtns(tree);
   const sel = b ? walk(b).find((n) => n.type === 'select') : null;
-  check('library toolbar is the shared ListBar: [search][group select ×3][▶ 播放全部][mode] — play chip right before the trailing mode button, no prev/next, no dshm-toolbar',
+  check('library toolbar is the shared ListBar: [search][group select ×3][封面/列表][▶ 播放全部][mode] — play chip right before the trailing mode button, no prev/next, no dshm-toolbar',
     !!b && !has(tree, (n) => cls(n).split(' ').includes('dshm-toolbar')) && !has(tree, (n) => cls(n) === 'dshm-likes-bar')
     && !!walk(b).find((n) => n.type === 'input' && n.props.type === 'search')
     && !!sel && sel.props['aria-label'] === 'groupLabel' && (sel.children || []).length === 3
-    && btns.length === 2 && isPlay(btns[0], 'playAll', 'playAll') && isMode(btns[1]) && noSkip(btns),
+    && btns.length === 3 && isListMode(btns[0]) && btns[0].props['aria-label'] === 'listModeWall' && isPlay(btns[1], 'playAll', 'playAll') && isMode(btns[2]) && noSkip(btns),
     JSON.stringify(btns.map((x) => cls(x))));
+  /* 三十二期：点「封面墙」→ 列表变封面墙（同一份曲目，分组保留），选择写进 prefs；再点回曲目单 */
+  check('library list starts as the track list (rows, no wall)', !has(tree, (n) => cls(n) === 'dshm-list-wall') && walk(tree).filter((n) => /^dshm-row( |$)/.test(cls(n))).length === 3);
+  btns[0].props.onClick();
+  const prefRaw = localStorage.getItem('dsh-music.prefs');
+  let wallTree = render('library');
+  const listWall = walk(wallTree).find((n) => cls(n) === 'dshm-list dshm-list-wall');
+  const wallTiles = listWall ? walk(listWall).filter((n) => cls(n).split(' ').includes('dshm-song')) : [];
+  check('…toggling to 封面墙 renders every track as a wall tile inside .dshm-list-wall and remembers it in prefs',
+    !!listWall && !has(listWall, (n) => /^dshm-row( |$)/.test(cls(n)) && has(n, (x) => cls(x) === 'dshm-row-info'))
+    && wallTiles.length === 3 && JSON.parse(prefRaw || '{}').listMode === 'wall', JSON.stringify({ tiles: wallTiles.length, pref: prefRaw }));
+  const tileCover = (title) => walk(wallTiles.find((tl) => has(tl, (x) => (x.children || []).includes(title)))).find((n) => cls(n) === 'dshm-song-cover');
+  tileCover('另一首').props.onClick({ stopPropagation: noop, currentTarget: { closest: () => null } });
+  const afterClick = store.getSnapshot();
+  check('…clicking a wall tile plays the filtered list from that track', JSON.stringify((afterClick.queue || []).map((x) => x.id)) === '["t1","t2","t3"]' && afterClick.queueIndex === 1 && afterClick.track && afterClick.track.id === 't2',
+    JSON.stringify({ q: (afterClick.queue || []).map((x) => x.id), idx: afterClick.queueIndex, tr: afterClick.track && afterClick.track.id }));
+  const wallBtns = barBtns(wallTree);
+  check('…in wall mode the toggle offers 曲目单 and switches back', isListMode(wallBtns[0]) && wallBtns[0].props['aria-label'] === 'listModeList'
+    && (() => { wallBtns[0].props.onClick(); const back = render('library'); return !has(back, (n) => cls(n) === 'dshm-list-wall') && JSON.parse(localStorage.getItem('dsh-music.prefs') || '{}').listMode === 'list'; })());
+  store.set({ track: null, queue: [], queueIndex: -1, position: 0, duration: 0, playing: false });
   /* 2) 喜欢页：返回 · 标题+首数 · 搜索 · ▶ 播放 · 模式；没有分组下拉、没有走带键；播放键同样紧挨着收尾的模式键 */
   tree = render('likes');
   b = bar(tree);
@@ -2972,8 +2994,15 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     && !!walk(b).find((n) => n.type === 'input' && n.props.type === 'search')
     && !!walk(b).find((n) => cls(n) === 'dshm-listbar-title') && !!walk(b).find((n) => cls(n) === 'dshm-listbar-total' && (n.children || [])[0] === '2 tracksUnit')
     && !walk(b).some((n) => n.type === 'select')
-    && btns.length === 3 && btns[0].props['aria-label'] === 'favsBack' && isPlay(btns[1], 'playLikes', 'play') && isMode(btns[2]) && noSkip(btns),
+    && btns.length === 4 && btns[0].props['aria-label'] === 'favsBack' && isListMode(btns[1]) && isPlay(btns[2], 'playLikes', 'play') && isMode(btns[3]) && noSkip(btns),
     JSON.stringify(btns.map((x) => cls(x))));
+  /* 「我喜欢」页的封面墙：tile 带小红心、无 ♥/👎 钮、不在库的（muted）压暗并带「入库」提示 */
+  btns[1].props.onClick();
+  const likesWall = render('likes');
+  const likedTiles = walk(likesWall).filter((n) => cls(n).split(' ').includes('dshm-song'));
+  check('likes page wall: every liked track is a heart tile (no act buttons) inside .dshm-list-wall', has(likesWall, (n) => cls(n) === 'dshm-list dshm-list-wall') && likedTiles.length === 2
+    && likedTiles.every((tl) => has(tl, (x) => cls(x) === 'dshm-song-heart') && !has(tl, (x) => /dshm-like-btn|dshm-dislike-btn/.test(cls(x)))), JSON.stringify(likedTiles.map((tl) => cls(tl))));
+  barBtns(likesWall)[1].props.onClick();
   /* 3) 重新扫描且曲库为空：两页的计数位都显示 rescanning（同一插槽、同一文案） */
   libState = { status: 'loading', tracks: [], error: null };
   const rescanning = (tab) => { const bb = bar(render(tab)); const c = bb ? walk(bb).find((n) => cls(n).split(' ').includes('dshm-listbar-count')) : null; return c ? (c.children || [])[0] : null; };
@@ -3889,7 +3918,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     /function useWarmState\(item, warm, useWarm, t\) \{\s*const key = likeKey\(item\);[\s\S]{0,420}if \(st\.pending && st\.pending\[key\]\) return row && row\.status === 'queued' \? 'queued' : 'loading';\s*return row \? row\.status : null;/.test(src)
     && /const failLabel = previewNotice\(t, failNote\);/.test(src)
     && /className: cx\('dshm-srow', isCurrent && 'dshm-row-current', pending && 'dshm-srow-busy', failed && 'dshm-srow-fail'\)/.test(src)
-    && /className: cx\('dshm-song', isCurrent && 'dshm-song-current', pending && 'dshm-song-busy', failed && 'dshm-song-fail'\)/.test(src)
+    && /className: cx\('dshm-song', isCurrent && 'dshm-song-current', pending && 'dshm-song-busy', failed && 'dshm-song-fail', off && 'dshm-favcard-off'\)/.test(src)
     && /function SongRow\([\s\S]{0,400}useWarmState\(item, warm, useWarm, t\)/.test(src) && /function SongTile\([\s\S]{0,400}useWarmState\(item, warm, useWarm, t\)/.test(src)
     && /h\(failed \? IconAlert : isCurrent && playing \? IconPause : IconPlay, \{ size: 18 \}\)/.test(src));
   /* 实机（1073px 宽的 GUI）量到：行里文字列只有 99px，「试听准备中，请稍候…」要 118px 会被截成「试听准备中，请…」。
