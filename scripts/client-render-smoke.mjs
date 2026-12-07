@@ -498,8 +498,15 @@ check('history page root rendered with scroll class', has(hisTree, (n) => cls(n)
   check('history rows show completion as a meter (role=img, aria-label = historyComplete n%, fill width = pct)', rows.length > 0 && bars.length === rows.length
     && bars.every((b, i) => b && b.props.role === 'img' && /^historyComplete \d+%$/.test(b.props['aria-label']) && pctOf(b) === parseInt(b.props['aria-label'].replace(/\D/g, ''), 10)
       && /\bdshm-hbar-(good|mid|low)\b/.test(cls(b))), JSON.stringify(bars.map((b) => b && [cls(b), b.props['aria-label']])));
-  check('…the percentage number is written out only below 80% (meter alone when the song was mostly played)',
-    rows.every((r, i) => { const p = pctOf(bars[i]); return p < 80 ? !!badges[i] && badges[i].children[0] === p + '%' : !badges[i]; }), JSON.stringify(badges.map((b) => b && b.children[0])));
+  check('…the percentage number is written out only below 80% (the cell stays as an empty placeholder when the song was mostly played)',
+    rows.every((r, i) => { const p = pctOf(bars[i]); return !!badges[i] && badges[i].children[0] === (p < 80 ? p + '%' : ''); }), JSON.stringify(badges.map((b) => b && b.children[0])));
+  /* 用户反馈（2026-12-07）：跳过 / 进度条 / 百分比这一列看着乱——改成固定四列网格，没有的格也占位，各行才对得齐 */
+  const skips = rows.map((r) => walk(r).filter((n) => cls(n).split(' ').includes('dshm-hskip')));
+  check('history row meta is a fixed 4-column grid (跳过 / meter / % / time): every row renders exactly one skip cell (hidden placeholder when not skipped) and a badge cell, so the meters line up across rows; narrow breakpoints drop whole columns',
+    /\.dshm-hrow-meta\{display:grid;grid-template-columns:auto 30px 38px 56px;/.test(src) && /\.dshm-hskip-off\{visibility:hidden;\}/.test(src)
+    && rows.every((r, i) => skips[i].length === 1 && !!badges[i] && bars[i])
+    && /@media \(max-width:680px\)\{[\s\S]*?\.dshm-hrow-meta\{grid-template-columns:30px 38px;\}/.test(src) && /@media \(max-width:560px\)\{[\s\S]*?\.dshm-hrow-meta\{grid-template-columns:38px;\}/.test(src),
+    JSON.stringify(skips.map((s) => s.map(cls))));
   check('history day heads carry a hairline rule and the time stays on one line (CSS)',
     /\.dshm-hgroup-label::after\{content:'';flex:1;height:1px;background:var\(--dsw-alias-border-l1\);\}/.test(src)
     && /\.dshm-htime\{[^}]*white-space:nowrap;/.test(src) && /\.dshm-hbar\{display:inline-block;width:30px;height:4px;/.test(src));

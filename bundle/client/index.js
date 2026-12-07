@@ -2593,13 +2593,14 @@ window.__ModuleLoader__.load({
 .dshm-row-sub-btn:hover{color:var(--dsw-alias-brand-text);text-decoration:underline;text-underline-offset:3px;}
 .dshm-row-sub-btn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px;}
 .dshm-hrow:hover{background:var(--dsw-alias-interactive-bg-hover);}
-.dshm-hrow-meta{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex:none;}
+.dshm-hrow-meta{display:grid;grid-template-columns:auto 30px 38px 56px;align-items:center;justify-content:end;column-gap:10px;flex:none;}
 .dshm-hbar{display:inline-block;width:30px;height:4px;border-radius:2px;background:var(--dsw-alias-bg-layer-3);overflow:hidden;flex:none;}
 .dshm-hbar>div{height:100%;border-radius:2px;background:var(--dsw-alias-label-secondary);}
 .dshm-hbar-mid>div{background:var(--dsw-alias-state-warn-primary);}
 .dshm-hbar-low>div{background:var(--dsw-alias-label-tertiary);}
-.dshm-hskip{font-size:11px;color:var(--dsw-alias-label-tertiary);border:1px solid var(--dsw-alias-border-l2);border-radius:99px;padding:1px 7px;line-height:1.4;flex:none;}
-.dshm-htime{font-size:12px;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums;min-width:56px;white-space:nowrap;text-align:right;flex:none;}
+.dshm-hskip{font-size:11px;color:var(--dsw-alias-label-tertiary);border:1px solid var(--dsw-alias-border-l2);border-radius:99px;padding:1px 7px;line-height:1.4;white-space:nowrap;}
+.dshm-hskip-off{visibility:hidden;}
+.dshm-htime{font-size:12px;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right;}
 .dshm-hlist{margin-top:22px;padding:0 0 24px;}
 .dshm-hlist .dshm-queue-head{padding:0 10px 10px;margin-bottom:4px;}
 .dshm-hlist .dshm-queue-head .dshm-col-play{margin-left:auto;}
@@ -2944,7 +2945,7 @@ window.__ModuleLoader__.load({
 /* 三十二期：按日分组头 = 日期 + 数量 + 一条细线（与封面墙的组头同一语言），仍吸顶 */
 .dshm-hgroup-label{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--dsw-alias-bg-base);margin-bottom:2px;font-size:12.5px;font-weight:620;color:var(--dsw-alias-label-secondary);}
 .dshm-hgroup-label::after{content:'';flex:1;height:1px;background:var(--dsw-alias-border-l1);}
-.dshm-hbadge{font-size:12px;min-width:32px;text-align:right;flex:none;font-variant-numeric:tabular-nums;}
+.dshm-hbadge{font-size:12px;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;}
 .dshm-hbadge-good{color:var(--dsw-alias-label-secondary);}
 .dshm-hbadge-mid{color:var(--dsw-alias-state-warn-primary);font-weight:500;}
 .dshm-hbadge-low{color:var(--dsw-alias-label-tertiary);}
@@ -2956,11 +2957,13 @@ window.__ModuleLoader__.load({
 @media (max-width:680px){
   .dshm-tops{grid-template-columns:1fr;}
   .dshm-hrow .dshm-hskip,.dshm-hrow .dshm-htime{display:none;}
+  .dshm-hrow-meta{grid-template-columns:30px 38px;}
 }
 .dshm-state-spin{animation:dshm-spin 1.4s linear infinite;}
 .dshm-toolbar-flat{margin:0;padding:8px 0;border-bottom:0;}
 @media (max-width:560px){
   .dshm-hrow .dshm-hbar,.dshm-hrow .dshm-hskip,.dshm-hrow .dshm-htime{display:none;}
+  .dshm-hrow-meta{grid-template-columns:38px;}
   .dshm-sync{margin:12px 12px 0;}
   .dshm-reco-page{padding:16px 12px;}
 }
@@ -9045,11 +9048,12 @@ window.__ModuleLoader__.load({
                         h('span', { className: 'dshm-ellipsis' }, ev.artist))
                     : h('div', { className: 'dshm-row-sub dshm-ellipsis' }, '')),
                 h('div', { className: 'dshm-hrow-meta' },
-                  ev.skipped ? h('span', { className: 'dshm-hskip' }, t('historySkipped')) : null,
-                  /* 三十二期：完成度改成一小段进度条（整段听完的占多数，不再满屏 100%）；没听完整的才把数字写出来（55% 值得注意，100% 不用） */
+                  /* 三十二期：完成度改成一小段进度条（整段听完的占多数，不再满屏 100%）；没听完整的才把数字写出来（55% 值得注意，100% 不用）。
+                   * 四格都是固定列（跳过 / 进度条 / 百分比 / 时间）：没有的格也渲染占位（visibility:hidden 或空文本），进度条和数字才不会在行间左右跳 */
+                  h('span', { className: 'dshm-hskip' + (ev.skipped ? '' : ' dshm-hskip-off'), 'aria-hidden': ev.skipped ? undefined : true }, t('historySkipped')),
                   h('span', { className: 'dshm-hbar dshm-hbar-' + tone, title: t('historyComplete') + ' ' + pct + '%', role: 'img', 'aria-label': t('historyComplete') + ' ' + pct + '%' },
                     h('div', { style: { width: pct + '%' } })),
-                  pct < 80 ? h('span', { className: 'dshm-hbadge dshm-hbadge-' + tone }, pct + '%') : null,
+                  h('span', { className: 'dshm-hbadge dshm-hbadge-' + tone }, pct < 80 ? pct + '%' : ''),
                   h('span', { className: 'dshm-htime' },
                     ev.timestamp ? new Date(ev.timestamp).toLocaleString(undefined, { hour: '2-digit', minute: '2-digit' }) : '')));
             }))));
