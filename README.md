@@ -27,7 +27,7 @@ DeepSeek Harness Desktop 的音乐插件：播放本地曲库、同步歌词与�
 | 推荐 | **传统算法（零 LLM）**：7 相近 + 3 探索，探索位轮换流派/语言/年代/场景/意外之喜轴，避开高频歌手；每首经 MusicBrainz 联网核实、带推荐理由 |
 | 下载 | 推荐歌曲经核实后下载到本地，带封面标签，自动入库即可播放；共享锁防并发 |
 | Spotify 同步 | 一键同步收藏到本地，显示新增/缺失/失败；只经 spotify-sync CLI 间接用凭据 |
-| 喜欢列表导入 | 网易云音乐 / QQ 音乐都支持**手机扫码**登录（QQ 也保留粘贴 Cookie），把两平台的「我喜欢」**只读**导入到本地 ♥ 列表：不下载、不改云端账号、不取消本地 ♥ |
+| 喜欢列表导入 | 网易云音乐 / QQ 音乐 / 汽水音乐都支持**手机扫码**登录（汽水用汽水音乐 App 扫、需本机 Chrome；QQ 也保留粘贴 Cookie），把三个平台的「我喜欢」**只读**导入到本地 ♥ 列表：不下载、不改云端账号、不取消本地 ♥ |
 | 收听历史 | 记录播放完整度/跳过，仅存本地，作为推荐画像输入 |
 
 ## 二期新增
@@ -181,6 +181,19 @@ DeepSeek Harness Desktop 的音乐插件：播放本地曲库、同步歌词与�
 | 可停止（误操作的回头路） | 「一键入库」一跑起来，页头那枚按钮自己变成红色「■ 停止入库」（曲库页头 / 我喜欢页头 / 空态主按钮三处都是），右下角浮层里核实阶段和下载阶段都能停；下载队列另给「■ 停止下载」。停止的语义：不再核实 + 作废核实过但没交付的 + **按 key 取消这一任务已交给下载但还没下完的歌**（`download.cancelKeys(keys)`；用户手动点的、已下载完的都不动），正在下载的那首 `killAll` 掉 yt-dlp 且**不重试、不封装**（`media-core.processItem` 的 `hooks.aborted()` 检查点：搜到源后 / 每次尝试前 / catch 内 / 产物确认后），条目按 `cancelled`「已停止」收尾而不是 fail；新路由 `POST /dsh-music/api/download/cancel {keys \| all}`。被停掉的行回到普通态可以再点 |
 | 卡片架头部「我喜欢」「N 首」可点 | 非空曲库顶部的「我喜欢」标题和「N 首」计数本身就是按钮（`dshm-favs-jump`，保留原字体样式，hover 变品牌色），onClick 与「查看全部 ›」完全相同 → `setLibTab('likes')`；空态那枚头也同样可点 |
 | 回归测试 | 新增 `tests/verify-rank-test.mjs`（stub 全局 fetch：1973 原版胜过排在最前的现场版与翻唱 / 短语转义 + limit 25 / 缓存复用 / 翻唱不算核实通过 / 负缓存 / 时长佐证 / 网络失败不落负缓存）；`download-queue-test` 补 key + stage + progress 回传 + 停止（按 key / all、kill 一次、cancelled 收尾、路由 400 / 405 / 200）；`ingest-test` 补交给下载队列的 hit 带 key + 停止时按 key 取消下载 / 作废 buffer / 计数一致；`client-render-smoke` 317/317，新增 16 项——下载中 42% 进度环 + 禁点 + 连点不发请求、搜索中、排价位次角标、核实中（任务 / 当场两种来源）、已入库 ✓、失败红描边 + 点击重试带 key、时长不符黄描边、浮层阶段文案、页头运行中变「停止入库」且点击调取消路由、浮层 pending=0 仍有停止、停止下载 → `cancel {all:true}`、cancelled 行「已停止」+ 汇总、停止后行回到普通态、过期任务排队态不算数 |
+
+## 0.8.25 新增（汽水音乐「我喜欢的音乐」导入 · 汽水 App 扫码）
+
+| 模块 | 说明 |
+|---|---|
+| 为什么做 | 喜欢列表只能从网易云 / QQ 音乐搬；用汽水音乐（抖音旗下）的人在上面点的 ♥ 没法带过来，只能重新搜重新点。 |
+| 登录方式 | **汽水音乐 App 扫码**，登录链路是抖音 passport（`api.qishui.com/passport/web/get_qrcode/` → `check_qrconnect/`）。两件事必须做对，否则永远到不了「登录成功」：① passport 下发的二维码 **PNG 不能直接给手机扫**——解码出来是 `bff-pc.qishui.com/ucenter_web/app/sdk-next?…`，这个页面已 404（抖音 App 扫到只会打开「无法访问页面」）；二维码内容改成官方 PC 扫码路由 `https://bff-pc.qishui.com/light/invoke/scan_login?token=<passport token>&os=Windows&computer_name=…`，由 **汽水音乐 App**（首页右上 🔍 → 搜索页右上角取景框）识别成一次 PC 登录并弹确认；② token 进入 `scanned` 之后，passport 对**不带 `a_bogus` 签名**的 `check_qrconnect` 一律回 `error_code 7`「访问太频繁」——官方桌面端靠浏览器里的安全组件 `bdms.js 1.0.0.41` 给每个请求签名。所以主机的 `providers/qishui-signer.js`（零依赖）用本机 Chrome `--headless=new` 开一个隔离上下文，把 `https://api.qishui.com/__dsh_signer__` 就地应答成一页 HTML（origin 即 api.qishui.com），加载官方 CDN 的 `bdms.js` 并 `init({ aid: 386088, paths: ['/passport'] })`，再让页面用 XHR 发出我们拼好的 passport 请求（SDK 公共参数 + `msToken` + `account_sdk_source_info` + 设备身份 + `x-ss-stub`），校验最终 URL 里 `a_bogus` 44 字符且 `msToken` 一致；确认登录后从浏览器上下文读 `*.qishui.com` 的 cookie（含 HttpOnly 的 `sessionid`）。设备身份（`device_id` / `install_id` / `msToken`，不是账号凭据）落 `~/.dsh/dsh-music/qishui-device.json`（0600）。找不到 Chrome / Chromium / Edge 或 Node 无内置 WebSocket → 退回**未签名直连**（能出码，但扫码后可能被限流），二维码下方明示「装好 Chrome 后点重新生成」。二维码会话 6 分钟过期、90 秒没人轮询就关掉 Chrome；临时 profile 用完即删。 |
+| 读什么 | 汽水的「我喜欢」= 自动歌单 **「我喜欢的音乐」**（点 ♥ 的歌都在里面；`collection/mixed` 对很多账号只回空信封）：先 `GET /luna/pc/me/playlist`（`cursor=''&count=100`）找 `title==='我喜欢的音乐'`（否则 `type===1` 且标题含「喜欢」），再 `GET /luna/pc/playlist/detail?playlist_id=&cursor=&count=100` 翻页（只取 `type==='track'`，拆 `entity.track_wrapper.track`，按 id 去重，上限 20 页）。账号没有这个歌单时才退回 `/luna/pc/me/collection/mixed` → `/luna/pc/user/collection/mixed?user_id=` → `/luna/me/collection/mixed`（`item_types=playable`）。汽水不提供收藏时间，`likedAt` 为 `null`（与 QQ 同）。 |
+| 只读边界 | 主机只调 passport 登录、`/luna/pc/me`、我的歌单、歌单详情 / 收藏列表这些读接口；**不调用任何 `/collection/media`、歌单编辑等写接口**，不读 `track_player` 里的任何音频地址（音源仍只有 YT Music）。签名器只发 passport 的两个读接口。与网易云 / QQ 同一条导入链：`likes.importItems('qishui', tracks)` 合并进同一 ♥ 列表，行内来源小标「汽水音乐」，云端移除只提示不删。 |
+| 平台核实 | `platform-verify.js` 新增汽水：MusicBrainz 没收录的汽水导入曲用公开的 `GET /luna/h5/seo_track?track_id=`（**不带登录态**）查歌名 / 歌手 / 专辑 / 时长，对得上就留档 `level: 'platform'`、链接 `https://www.qishui.com/track/{id}`；`media-core.js` 的 `TRUSTED_HOSTS` 加 `www.qishui.com`。顺序 netease → qq → qishui。 |
+| 界面 | 「设置 → 喜欢列表同步」多一行「汽水音乐」（心形图标，QQ 音乐之后、Spotify 之前），展开就是二维码（本地按 url 画的 252px SVG，码在说明上方）+ 汽水 App 扫码指引 + 「登录后自动导入到「我喜欢」」；未签名通道时码下方多一行黄色提示。已登录显示昵称 / 已导入 N 首 / 「立即导入」「重新扫码登录」「断开连接」。`importBtnHint`、来源小标、`accounts.json` / `liked-sync.json` 的 `qishui` 键同步。主机是旧版（status 里没有 `qishui`）时行照样在，点了提示「汽水音乐导入需要更新主机插件」。 |
+| 接口细节 | 路由：`POST /dsh-music/api/liked-sync/qishui/qr` → `{ key, url, png, signed, expiresIn, hint }`；`GET …/qishui/qr/poll?key=`（码语义与网易云同：801 等待 / 802 已扫待确认 / 803 成功 / 800 过期 / 804 失败）；`POST …/qishui/connect {cookie}`（已有登录态直接接入，主机用 `/luna/pc/me` 校验后保存；cookie 不回显）；`…/qishui/sync|refresh|disconnect` 同其他平台。PC 读接口公共参数与 libresoda 对齐：`aid=386088 app_name=luna_pc version_code=30030000 device_platform=windows …`，头 `User-Agent: LunaPC/3.3.0(359450208)` + `x-luna-*`；`status_code 1000016`「登录状态已失效」→ 401。 |
+| 验证 | `qishui-provider-test` 16/16（含签名通道：请求经签名器、参数带 msToken / account_sdk_source_info / 设备身份、确认后 cookie 来自浏览器上下文、用完关闭；签名器打不开 → 直连 `signed:false` + warn；轮询中签名器断 → 804；空闲 90 秒由后台清扫关掉 Chrome、之后再轮询 → 800；dispose 关掉全部；歌单翻页 / 兜底 / 401）；`liked-sync-test` 33/33（路由 1+8+9，connect 校验，cookie 不出 host）；`platform-verify` 13/13；`liked-sync-client-test` 24/24；`client-render-smoke` 637/637（含未签名提示）。**真机（2026-12-07，用户本人账号）**：签名通道出码 → 汽水 App 扫码 → 21 次轮询 66 秒 `confirmed` → `/luna/pc/me` 200 → `POST qishui/sync` 660ms 导入「我喜欢的音乐」5 首（added 5 / existed 0）。未签名直连在同一账号复现了「scanned 后一直 error_code 7」。 |
 
 ## 0.8.24 修复（点歌后的行级状态 · 推荐行自己说「试听准备中」）
 
@@ -384,8 +397,8 @@ DeepSeek Harness Desktop 的音乐插件：播放本地曲库、同步歌词与�
 ## 安装
 插件以 bundle 形式安装在 desktop profile，**只用 `plugin_manager install_bundle`**（不手写 profile 配置）：
 ```
-plugin_manager install_bundle  target=@vicyangorg/dsh-music@0.8.24
-# 或 GitHub Release 附件：target=https://github.com/vicyangworld/dsh-music/releases/download/v0.8.24/vicyangorg-dsh-music-0.8.24.tgz
+plugin_manager install_bundle  target=@vicyangorg/dsh-music@0.8.25
+# 或 GitHub Release 附件：target=https://github.com/vicyangworld/dsh-music/releases/download/v0.8.25/vicyangorg-dsh-music-0.8.25.tgz
 # 或本地源码：target=<项目>/bundle
 ```
 以返回 `application: applied` 为准。安装后刷新现有 GUI 页面，左侧栏出现「音乐」面板。
@@ -407,9 +420,10 @@ plugin_manager install_bundle  target=@vicyangorg/dsh-music@0.8.24
 | `~/.dsh/dsh-music/history.jsonl` | 收听历史 |
 | `~/.dsh/dsh-music/cache/` | 歌词/歌手/推荐发现/核实/封面与歌手图缓存 |
 | `~/.dsh/dsh-music/reco-history.json` | 推荐批次留档 |
-| `~/.dsh/dsh-music/likes.json` | ♥ / 👎 列表（含网易云 / QQ 音乐导入来源 id） |
-| `~/.dsh/dsh-music/accounts.json` | 网易云 / QQ 音乐登录态（Cookie），**权限 0600**，仅在你主动连接时写入 |
-| `~/.dsh/dsh-music/liked-sync.json` | 两平台喜欢列表的导入状态（已知 id、上次结果） |
+| `~/.dsh/dsh-music/likes.json` | ♥ / 👎 列表（含网易云 / QQ 音乐 / 汽水音乐导入来源 id） |
+| `~/.dsh/dsh-music/accounts.json` | 网易云 / QQ 音乐 / 汽水音乐登录态（Cookie），**权限 0600**，仅在你主动连接时写入 |
+| `~/.dsh/dsh-music/qishui-device.json` | 汽水 passport 的设备身份（device_id / install_id / msToken，不是账号凭据），**权限 0600**，首次扫码时生成 |
+| `~/.dsh/dsh-music/liked-sync.json` | 三平台喜欢列表的导入状态（已知 id、上次结果） |
 
 ## 卸载
 ```
@@ -422,7 +436,7 @@ plugin_manager remove_bundle  target=@vicyangorg/dsh-music
 - 推荐为传统算法 + MusicBrainz 发现，探索多样性依赖曲库与历史规模；不依赖任何 LLM。
 - Spotify 取消收藏不触发本地删除，是否删本地文件由您决定。
 - 歌词候选来自 LRCLIB / 网易云 / QQ 的公开接口，候选列表偶尔会搜不全；「换一版」没取到词时主机会直接提示，换一个或粘贴即可。修正只在本机，换电脑不会跟着走。
-- 网易云 / QQ 音乐喜欢列表导入走的是两家**未公开的 Web 接口**，可能随版本变动或风控失效；登录态会过期（网易云 / QQ 重新扫码即可），Cookie 只存本机。导入**只读**：不会把本地 ♥ 推到云端，也不会从 QQ / 网易云取音频（音源仍只有 YT Music）。
+- 网易云 / QQ 音乐 / 汽水音乐喜欢列表导入走的是三家**未公开的 Web 接口**，可能随版本变动或风控失效；登录态会过期（重新扫码即可），Cookie 只存本机。导入**只读**：不会把本地 ♥ 推到云端，也不会从 QQ / 网易云 / 汽水取音频（音源仍只有 YT Music）。汽水扫码走抖音 passport：二维码内容是官方 PC 扫码路由（passport 自带的图指向已 404 的页面），必须用**汽水音乐 App**（不是抖音）扫；扫码后的轮询要带官方安全组件的签名，所以需要本机有 Chrome / Chromium / Edge（没有就退未签名通道，扫后可能一直「等待扫码」）。同一台机器反复取码可能被临时限流（等一会儿点「重新生成」）；汽水不提供收藏时间，导入的行按平台返回顺序记。
 
 ## 红线（设计约束）
 不并发下载管线；绝不查看/移动/删除 `~/.config/spotify-sync/refresh_token`；推荐候选先联网核实再下载；推荐下载只写 `~/Music/dsh-music/`；歌手内容注明来源与日期；历史/缓存仅存本地。

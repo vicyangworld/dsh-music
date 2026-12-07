@@ -385,8 +385,102 @@ await test('QQ 新手工具：无剪贴板环境 copyCookieCommand 返回 false 
   svc.openUrl('https://y.qq.com/');
 });
 
+/* ---------- 0.8.25 汽水音乐：抖音 passport 出码；二维码内容 = 官方 PC 扫码路由（客户端本地画 SVG），服务端 PNG 只兜底 ---------- */
+const QS_SCAN_URL = 'https://bff-pc.qishui.com/light/invoke/scan_login?token=9a8ce1063b3cab2a46257adc030c57d2_lq&os=Windows&computer_name=dsh-music';
+await test('汽水扫码：open("qishui") → POST /qishui/qr 拿到 url/key → 本地画成矩阵 → 801 → 802 已确认 → 803 登录 → 自动导入 /qishui/sync', async () => {
+  const qishuiOff = { ...off, label: '汽水音乐' };
+  replies = {
+    '/liked-sync/status': { enabled: true, providers: { netease: off, qq: off, qishui: qishuiOff } },
+    '/liked-sync/qishui/qr': { key: 'qs1', url: QS_SCAN_URL, png: 'data:image/png;base64,iVBORw0KGgo=', hint: '请使用「抖音 APP」扫码验证', expiresIn: 300 },
+    '/liked-sync/qishui/sync': { provider: 'qishui', at: 1, durationMs: 3, total: 2, unavailable: 0, playlistName: '我收藏的音乐', added: 2, existed: 0, skippedDisliked: 0, skippedRemoved: 0, removed: 0, removedItems: [] },
+  };
+  const gates = [Promise.withResolvers(), Promise.withResolvers(), Promise.withResolvers()];
+  let polls = 0;
+  const origFetch = sandbox.fetch;
+  const realSetTimeout = sandbox.setTimeout;
+  sandbox.setTimeout = (fn) => { realSetTimeout(fn, 0); return 1; };
+  sandbox.fetch = async (url, init) => {
+    if (url.includes('/qishui/qr/poll')) {
+      assert.match(url, /key=qs1/, '轮询带 key');
+      const i = polls++;
+      await gates[i].promise; /* 每次轮询用手动闸门放行，断言中间相位 */
+      const code = i === 0 ? 801 : i === 1 ? 802 : 803;
+      if (code === 803) replies['/liked-sync/status'] = { enabled: true, providers: { netease: off, qq: off, qishui: { ...qishuiOff, connected: true, account: { uid: '9001', nickname: '汽水小王', loginAt: 1 }, knownCount: 2, lastSyncAt: 1 } } };
+      return { ok: true, json: async () => (code === 803 ? { code, message: '登录成功', account: { uid: '9001', nickname: '汽水小王' } } : { code, message: code === 801 ? '等待扫码' : '已扫码' }) };
+    }
+    return origFetch(url, init);
+  };
+  const qrPosts = () => calls.filter((c) => c.url.includes('/liked-sync/qishui/qr') && !c.url.includes('poll') && c.method === 'POST').length;
+  const before = qrPosts();
+  svc.open('qishui');
+  await tick(20);
+  assert.equal(snap().tab, 'qishui');
+  assert.equal(qrPosts(), before + 1, '汽水页签一展开就 POST /qishui/qr');
+  assert.equal(snap().qr.provider, 'qishui');
+  assert.equal(snap().qr.key, 'qs1');
+  assert.equal(snap().qr.url, QS_SCAN_URL, '二维码内容 = 主机拼的官方 PC 扫码路由（汽水 App 认这个；服务端 PNG 里的 sdk-next 页面已 404）');
+  assert.equal(snap().qr.matrix && snap().qr.matrix.size, 49, '126 字节的地址本地画成 49×49 矩阵（版本 8，纠错 M）');
+  assert.equal(snap().qr.png, 'data:image/png;base64,iVBORw0KGgo=', '服务端 PNG 只作兜底');
+  assert.equal(snap().qr.hint, undefined, '服务端「请用抖音扫」的旧话术不再进客户端状态（提示用本地文案）');
+  assert.equal(snap().qrPhase, 'waiting');
+  gates[0].resolve(); await tick(20);
+  assert.equal(snap().qrPhase, 'waiting', '801 继续等');
+  gates[1].resolve(); await tick(20);
+  assert.equal(snap().qrPhase, 'confirmed', '802 已扫码待确认');
+  gates[2].resolve(); await tick(40);
+  assert.equal(snap().qrPhase, 'done');
+  assert.equal(snap().qrMessage, '登录成功');
+  /* notice 7 秒后自动清掉，这里定时器被换成即时的，不断言 notice */
+  assert.ok(calls.some((c) => c.url.includes('/liked-sync/qishui/sync') && c.method === 'POST'), '803 → 自动导入');
+  assert.equal(snap().result.provider, 'qishui');
+  assert.equal(snap().result.playlistName, '我收藏的音乐');
+  assert.equal(snap().providers.qishui.connected, true);
+  assert.equal(qrPosts(), before + 1, '登录后不再取码');
+  svc.close();
+  sandbox.fetch = origFetch;
+  sandbox.setTimeout = realSetTimeout;
+});
+
+await test('汽水扫码兜底：主机没给 url（旧主机 / 响应里取不到 token）→ 退回服务端 PNG，不重画；url 超出编码容量同样退回 PNG', async () => {
+  replies = {
+    '/liked-sync/status': { enabled: true, providers: { netease: off, qq: off, qishui: { ...off, label: '汽水音乐' } } },
+    '/liked-sync/qishui/qr': { key: 'qs2', url: '', png: 'data:image/png;base64,iVBORw0KGgo=', expiresIn: 300 },
+  };
+  await svc.load();
+  svc.open('qishui');
+  await tick(20);
+  assert.equal(snap().qr.provider, 'qishui');
+  assert.equal(snap().qr.key, 'qs2');
+  assert.equal(snap().qr.url, null);
+  assert.equal(snap().qr.matrix, null, '没有 url 就不重画');
+  assert.equal(snap().qr.png, 'data:image/png;base64,iVBORw0KGgo=', 'PNG data URL 原样给 <img>');
+  assert.equal(snap().qrPhase, 'waiting');
+  svc.close();
+  replies['/liked-sync/qishui/qr'] = { key: 'qs3', url: 'https://bff-pc.qishui.com/light/invoke/scan_login?token=' + 'x'.repeat(200), png: 'data:image/png;base64,iVBORw0KGgo=', expiresIn: 300 };
+  svc.open('qishui');
+  await tick(20);
+  assert.equal(snap().qr.key, 'qs3');
+  assert.equal(snap().qr.matrix, null, '超过 v10-M 容量 → null');
+  assert.equal(snap().qr.png, 'data:image/png;base64,iVBORw0KGgo=');
+  assert.equal(snap().qrPhase, 'waiting');
+  svc.close();
+});
+
+await test('汽水：主机 503（旧版主机没有该 provider）→ qrPhase error 带主机文案，不轮询', async () => {
+  replies = { '/liked-sync/status': { enabled: true, providers: { netease: off, qq: off } }, '/liked-sync/qishui/qr': { __http: { status: 503, error: '汽水音乐扫码登录未启用' } } };
+  /* open() 里的 autoStartQr 用的是当前快照（上一条测试里汽水已登录）→ 先把状态刷成「未登录」再开面板 */
+  await svc.load();
+  assert.equal(snap().providers.qishui, undefined, '旧版主机的 status 里没有 qishui');
+  svc.open('qishui');
+  await tick(20);
+  assert.equal(snap().qrPhase, 'error');
+  assert.match(snap().qrMessage, /未启用/);
+  assert.equal(snap().qr, null);
+  svc.close();
+});
+
 /* 轮询定时器会让进程挂着：显式 dispose 再退出 */
 svc.dispose();
-const total = 21;
+const total = 24;
 console.log(passed === total ? '\n全部通过（' + passed + ' 项）' : '\n通过 ' + passed + '/' + total + ' 项');
 setTimeout(() => process.exit(process.exitCode || 0), 50).unref();

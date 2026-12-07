@@ -5,7 +5,7 @@ import { chmod, mkdir, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { cleanText } from './providers/common.js'
 
-export const PROVIDER_KEYS = ['netease', 'qq']
+export const PROVIDER_KEYS = ['netease', 'qq', 'qishui']
 
 export function createAccounts({ storage, logger } = {}) {
   const file = () => join(storage.dataDir, 'accounts.json')
@@ -26,7 +26,8 @@ export function createAccounts({ storage, logger } = {}) {
   async function load() {
     if (cache) return cache
     const saved = await storage.readJson(file(), null)
-    cache = { v: 1, netease: pick(saved && saved.netease), qq: pick(saved && saved.qq) }
+    cache = { v: 1 }
+    for (const key of PROVIDER_KEYS) cache[key] = pick(saved && saved[key])
     return cache
   }
 

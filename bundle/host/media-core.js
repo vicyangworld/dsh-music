@@ -21,6 +21,8 @@ const TRUSTED_HOSTS = Object.freeze({
   netease: Object.freeze(['music.163.com']),
   // 0.8.12 平台核实层（用户同意）：导入自 QQ 音乐的喜欢曲目，歌曲页 y.qq.com 即凭证
   qq: Object.freeze(['y.qq.com']),
+  // 0.8.25：导入自汽水音乐「我收藏的」的曲目，歌曲页 www.qishui.com/track/{id} 即凭证（同一口径）
+  qishui: Object.freeze(['www.qishui.com', 'qishui.com']),
 })
 
 /** MB 缓存 key 规范（与 reco/verify.js norm 一致：小写+去常见标点空白）。 */

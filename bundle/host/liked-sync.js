@@ -1,16 +1,17 @@
-/** 国内平台喜欢列表只读导入（QQ音乐 / 网易云）：编排 + 路由（三期扩展，十一期）。
- * - 账号：网易云扫码登录（拿 MUSIC_U cookie）、QQ 音乐扫码登录（qqlogin.js，走 QQ 音乐网页版同款链路）或粘贴 Cookie；
+/** 国内平台喜欢列表只读导入（QQ音乐 / 网易云 / 汽水音乐）：编排 + 路由（三期扩展，十一期，0.8.25 加汽水）。
+ * - 账号：网易云扫码登录（拿 MUSIC_U cookie）、QQ 音乐扫码登录（qqlogin.js，走 QQ 音乐网页版同款链路）或粘贴 Cookie、
+ *   汽水音乐扫码登录（qishui.js，抖音 passport：二维码内容是官方 PC 扫码路由，要用「汽水音乐 App」扫，拿 sessionid 等 cookie）；
  *   凭据由 accounts.js 以 0600 存本机，cookie 不进日志、不进任何响应。
- * - 同步：拉取平台「喜欢」→ likes.importItems 只打 ♥（不下载、不写平台账号）→ 记录平台 id 做增量：
+ * - 同步：拉取平台「喜欢」（汽水是「我收藏的」全部歌曲）→ likes.importItems 只打 ♥（不下载、不写平台账号）→ 记录平台 id 做增量：
  *   云端移除只报数，本地标记与文件一律保留。状态文件 ~/.dsh/dsh-music/liked-sync.json。
- * - 红线：绝不调用任何写接口；绝不经这两个平台拉取音源（音源仍只走既有验证下载管线）。
+ * - 红线：绝不调用任何写接口；绝不经这些平台拉取音源（音源仍只走既有验证下载管线）。
  * - 可选开关：config.likedSync === false 时整个模块关闭，仅 status 返回 enabled:false（前端据此隐藏入口）。 */
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { cleanText } from './providers/common.js'
 import { likeKey } from './likes.js'
 
-export const PROVIDERS = { netease: { label: '网易云音乐' }, qq: { label: 'QQ 音乐' } }
+export const PROVIDERS = { netease: { label: '网易云音乐' }, qq: { label: 'QQ 音乐' }, qishui: { label: '汽水音乐' } }
 const QR_SESSION_TTL_MS = 10 * 60 * 1000
 const QR_SESSION_MAX = 8
 const REMOVED_PREVIEW = 10
@@ -31,19 +32,21 @@ function normalizeState(saved) {
   }
 }
 
-export function createLikedSync({ likes, accounts, storage, logger, netease, qqmusic, qqlogin, onImported }) {
+export function createLikedSync({ likes, accounts, storage, logger, netease, qqmusic, qqlogin, qishui, onImported }) {
   const warn = (msg) => logger?.warn?.(msg)
   const stateFile = () => join(storage.dataDir, 'liked-sync.json')
-  const busy = { netease: false, qq: false }
+  const busy = { netease: false, qq: false, qishui: false }
   const qrSessions = new Map() // 网易云 key -> createdAt
   const qqSessions = new Map() // QQ 扫码 key -> { createdAt, qrsig, cookies }（只在内存）
+  const qishuiSessions = new Map() // 汽水 token -> createdAt（passport cookie 由 provider 按内存持有）
   let state = null
   let stateChain = Promise.resolve()
 
   async function loadState() {
     if (state) return state
     const saved = await storage.readJson(stateFile(), null)
-    state = { v: 1, netease: normalizeState(saved && saved.netease), qq: normalizeState(saved && saved.qq) }
+    state = { v: 1 }
+    for (const key of Object.keys(PROVIDERS)) state[key] = normalizeState(saved && saved[key])
     return state
   }
 
@@ -157,6 +160,52 @@ export function createLikedSync({ likes, accounts, storage, logger, netease, qqm
     return { account: { uid: probed.uin, nickname: probed.nickname }, likedDir: probed.likedDir }
   }
 
+  // ---------- 汽水音乐扫码（抖音 passport：二维码内容 = 官方 PC 扫码路由 /light/invoke/scan_login，由客户端本地画；服务端 PNG 里的 sdk-next 页面已 404） ----------
+  // 有签名器时出码 / 轮询经本机 Chrome + 官方 bdms.js 签名（passport 对不签名的轮询在扫码后一律 error_code 7）；signed=false 表示走了未签名兜底
+  async function qishuiQrCreate() {
+    if (!qishui) fail('汽水音乐扫码登录未启用', 503)
+    const created = await qishui.qrCreate()
+    const now = Date.now()
+    for (const [k, at] of qishuiSessions) if (now - at > QR_SESSION_TTL_MS) qishuiSessions.delete(k)
+    while (qishuiSessions.size >= QR_SESSION_MAX) qishuiSessions.delete(qishuiSessions.keys().next().value)
+    qishuiSessions.set(created.key, now)
+    // 二维码内容（官方 PC 扫码路由 url，客户端本地画）、服务端 PNG（兜底）、有效秒数和服务端指引随 key 一起下发；passport cookie 留在 provider 内存
+    return { key: created.key, url: created.url || '', png: created.png || '', expiresIn: created.expiresIn, hint: created.hint || '', signed: created.signed !== false }
+  }
+
+  /** 汽水音乐登录态直连导入（给已拿到 sessionid 的场景：签名流程在插件外完成 / 恢复备份）：校验能读到账号才保存 */
+  async function qishuiConnect(body = {}) {
+    if (!qishui) fail('汽水音乐登录未启用', 503)
+    const cookie = typeof body.cookie === 'string' ? body.cookie.trim() : ''
+    if (!cookie) fail('请粘贴汽水音乐的 Cookie（含 sessionid）', 400)
+    const account = await qishui.account(cookie) // 401：登录态失效
+    const previous = await accounts.get('qishui')
+    await accounts.set('qishui', { uid: account.uid, nickname: account.nickname, cookie })
+    await loadState()
+    if (!previous || previous.uid !== account.uid) resetProviderState('qishui')
+    return { ok: true, provider: 'qishui', account: { uid: account.uid, nickname: account.nickname } }
+  }
+
+  async function qishuiQrPoll(key) {
+    if (!qishui) fail('汽水音乐扫码登录未启用', 503)
+    const k = typeof key === 'string' ? key.trim() : ''
+    const createdAt = qishuiSessions.get(k)
+    if (!k || k.length > 64 || createdAt === undefined) fail('二维码会话已过期，请重新生成', 404)
+    if (Date.now() - createdAt > QR_SESSION_TTL_MS) {
+      qishuiSessions.delete(k)
+      fail('二维码会话已过期，请重新生成', 404)
+    }
+    const polled = await qishui.qrPoll(k)
+    if (polled.code !== 803) return { code: polled.code, message: polled.message }
+    const account = await qishui.account(polled.cookie) // 401：换到的登录态读不到账号 → 让用户重扫
+    const previous = await accounts.get('qishui')
+    await accounts.set('qishui', { uid: account.uid, nickname: account.nickname, cookie: polled.cookie })
+    await loadState()
+    if (!previous || previous.uid !== account.uid) resetProviderState('qishui')
+    qishuiSessions.delete(k)
+    return { code: 803, message: polled.message, account: { uid: account.uid, nickname: account.nickname } }
+  }
+
   async function refresh(provider) {
     assertProvider(provider)
     const account = await accounts.get(provider)
@@ -164,6 +213,12 @@ export function createLikedSync({ likes, accounts, storage, logger, netease, qqm
     if (provider === 'netease') {
       const info = await netease.account(account.cookie)
       await accounts.set('netease', { uid: info.uid, nickname: info.nickname, cookie: account.cookie, loginAt: account.loginAt })
+      return { account: { uid: info.uid, nickname: info.nickname } }
+    }
+    if (provider === 'qishui') {
+      if (!qishui) fail('汽水音乐扫码登录未启用', 503)
+      const info = await qishui.account(account.cookie)
+      await accounts.set('qishui', { uid: info.uid, nickname: info.nickname, cookie: account.cookie, loginAt: account.loginAt })
       return { account: { uid: info.uid, nickname: info.nickname } }
     }
     const probed = await qqmusic.probe(account.cookie)
@@ -190,9 +245,12 @@ export function createLikedSync({ likes, accounts, storage, logger, netease, qqm
     try {
       const account = await accounts.get(provider)
       if (!account) fail(`请先登录${PROVIDERS[provider].label}`, 401)
-      const pulled = provider === 'netease'
-        ? await netease.likedTracks(account.cookie, account.uid)
-        : await qqmusic.likedTracks(account.cookie)
+      let pulled
+      if (provider === 'netease') pulled = await netease.likedTracks(account.cookie, account.uid)
+      else if (provider === 'qishui') {
+        if (!qishui) fail('汽水音乐扫码登录未启用', 503)
+        pulled = await qishui.likedTracks(account.cookie, account.uid)
+      } else pulled = await qqmusic.likedTracks(account.cookie)
       const tracks = Array.isArray(pulled.tracks) ? pulled.tracks : []
       const st = await loadState()
       const prev = st[provider]
@@ -237,9 +295,11 @@ export function createLikedSync({ likes, accounts, storage, logger, netease, qqm
   function dispose() {
     qrSessions.clear()
     qqSessions.clear()
+    qishuiSessions.clear()
+    qishui?.dispose?.()
   }
 
-  return { status, neteaseQrCreate, neteaseQrPoll, qqQrCreate, qqQrPoll, qqConnect, refresh, disconnect, sync, dispose, stateFile }
+  return { status, neteaseQrCreate, neteaseQrPoll, qqQrCreate, qqQrPoll, qqConnect, qishuiQrCreate, qishuiQrPoll, qishuiConnect, refresh, disconnect, sync, dispose, stateFile }
 }
 
 export function registerLikedSyncRoutes(webServer, { likedSync, logger }) {
@@ -305,6 +365,8 @@ export function registerLikedSyncRoutes(webServer, { likedSync, logger }) {
   route('GET', '/dsh-music/api/liked-sync/netease/qr/poll', (req) => likedSync.neteaseQrPoll(query(req).get('key')), '网易云扫码状态')
   route('POST', '/dsh-music/api/liked-sync/qq/qr', () => likedSync.qqQrCreate(), 'QQ 扫码二维码')
   route('GET', '/dsh-music/api/liked-sync/qq/qr/poll', (req) => likedSync.qqQrPoll(query(req).get('key')), 'QQ 扫码状态')
+  route('POST', '/dsh-music/api/liked-sync/qishui/qr', () => likedSync.qishuiQrCreate(), '汽水音乐扫码二维码')
+  route('GET', '/dsh-music/api/liked-sync/qishui/qr/poll', (req) => likedSync.qishuiQrPoll(query(req).get('key')), '汽水音乐扫码状态')
   disposers.push(webServer.register({
     kind: 'exact',
     path: '/dsh-music/api/liked-sync/qq/connect',
@@ -313,6 +375,16 @@ export function registerLikedSyncRoutes(webServer, { likedSync, logger }) {
       const body = await readJsonBody(req, res)
       if (!body) return
       return handle(res, () => likedSync.qqConnect(body), 'QQ 音乐登录')
+    },
+  }))
+  disposers.push(webServer.register({
+    kind: 'exact',
+    path: '/dsh-music/api/liked-sync/qishui/connect',
+    handler: async (req, res) => {
+      if (req.method !== 'POST') return sendJson(res, 405, { error: '方法不允许' })
+      const body = await readJsonBody(req, res)
+      if (!body) return
+      return handle(res, () => likedSync.qishuiConnect(body), '汽水音乐登录')
     },
   }))
   for (const provider of Object.keys(PROVIDERS)) {

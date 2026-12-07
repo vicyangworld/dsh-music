@@ -423,9 +423,15 @@ window.__ModuleLoader__.load({
       syncError: '同步失败',
       /* 喜欢列表导入（网易云 / QQ 音乐，只读） */
       importBtn: '导入喜欢列表',
-      importBtnHint: '从网易云音乐 / QQ 音乐的「我喜欢」只读导入到本地（不下载）',
+      importBtnHint: '从网易云音乐 / QQ 音乐 / 汽水音乐的「我喜欢」只读导入到本地（不下载）',
       importTabNetease: '网易云音乐',
       importTabQq: 'QQ 音乐',
+      importTabQishui: '汽水音乐',
+      importQishuiQrStep1: '用汽水音乐 App 扫码登录',
+      importQishuiQrHint: '打开汽水音乐 App，点首页右上角的「搜索」（放大镜），再点搜索页右上角的「扫码」图标（取景框），对准二维码后在手机上点「确认登录」。请用汽水音乐 App（不是抖音）：抖音扫到会打开一个已失效的网页。',
+      importQishuiQrNote: '导入的是你在汽水音乐里的「我喜欢的音乐」歌单（点 ♥ 收藏的歌都在里面）；汽水不提供收藏时间，列表按平台返回顺序记。',
+      importQishuiUnsignedNote: '没找到 Chrome，这次走的是未签名通道：能出码，但扫码后可能被汽水服务端限流、一直停在「等待扫码」。装好 Chrome 后点「重新生成」再试。',
+      prvQishuiHow: '汽水 App 扫码连接',
       importQrLoading: '正在生成二维码…',
       importQrWaiting: '等待扫码…',
       importQrConfirmed: '已扫码，请在手机上确认登录',
@@ -570,6 +576,7 @@ window.__ModuleLoader__.load({
       importCookieEmpty: '请先粘贴 Cookie',
       srcNetease: '网易云',
       srcQq: 'QQ 音乐',
+      srcQishui: '汽水音乐',
       tabHistory: '历史',
       historyTitle: '收听历史',
       historyEmpty: '还没有播放记录，去曲库放几首歌吧。',
@@ -1060,9 +1067,15 @@ window.__ModuleLoader__.load({
       syncError: 'Sync failed',
       /* Liked-list import (NetEase / QQ Music, read-only) */
       importBtn: 'Import liked',
-      importBtnHint: 'Read-only import of your NetEase Cloud Music / QQ Music liked list (no downloads)',
+      importBtnHint: 'Read-only import of your NetEase Cloud Music / QQ Music / Qishui Music liked list (no downloads)',
       importTabNetease: 'NetEase Cloud Music',
       importTabQq: 'QQ Music',
+      importTabQishui: 'Qishui Music',
+      importQishuiQrStep1: 'Scan with the Qishui Music app',
+      importQishuiQrHint: 'Open the Qishui Music app, tap the search button (magnifier) at the top right of the home page, then the scan icon (viewfinder) at the top right of the search page, point it at the QR code and tap “Confirm login” on your phone. Use the Qishui app, not Douyin: Douyin opens a retired web page.',
+      importQishuiQrNote: 'Imports your “Liked Music” playlist in Qishui Music (every track you favourited with ♥ lives there). Qishui exposes no favourite timestamps, so list order follows the platform.',
+      importQishuiUnsignedNote: 'Chrome was not found, so this QR uses the unsigned channel: it still renders, but after scanning the server may rate-limit you and the status stays on “waiting for scan”. Install Chrome, then press “Regenerate”.',
+      prvQishuiHow: 'Connect via Qishui app QR',
       importQrLoading: 'Generating QR code…',
       importQrWaiting: 'Waiting for scan…',
       importQrConfirmed: 'Scanned — confirm the login on your phone',
@@ -1204,6 +1217,7 @@ window.__ModuleLoader__.load({
       importCookieEmpty: 'Paste the cookie first',
       srcNetease: 'NetEase',
       srcQq: 'QQ Music',
+      srcQishui: 'Qishui',
       tabHistory: 'History',
       historyTitle: 'Listening history',
       historyEmpty: 'No plays yet — go play something from the library.',
@@ -2347,14 +2361,21 @@ window.__ModuleLoader__.load({
 .dshm-imp-qr-box{flex:none;width:196px;height:196px;border-radius:10px;overflow:hidden;display:flex;align-items:center;justify-content:center;color:var(--dsw-alias-label-tertiary);}
 .dshm-imp-qr-fallback{display:flex;flex-direction:column;align-items:center;gap:8px;font-size:12px;color:var(--dsw-alias-label-tertiary);text-align:center;padding:12px;}
 .dshm-imp-qr-side{flex:1;display:flex;flex-direction:column;gap:10px;min-width:0;}
+.dshm-imp-qr-stacked{flex-direction:column;align-items:center;}
+.dshm-imp-qr-stacked .dshm-imp-qr-side{width:100%;}
 .dshm-imp-step{font-size:13px;font-weight:600;color:var(--dsw-alias-label-primary);}
 .dshm-imp-hint{font-size:12px;line-height:1.7;color:var(--dsw-alias-label-tertiary);}
+.dshm-imp-warn{color:var(--dsw-alias-state-warn-primary);}
 .dshm-imp-hint-path{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;word-break:break-all;color:var(--dsw-alias-label-secondary);}
 .dshm-imp-hint-warn{color:var(--dsw-alias-state-warn-primary);}
 .dshm-imp-ok{color:var(--dsw-alias-state-success-primary);}
 .dshm-imp-cookie{font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l1);border-radius:9px;padding:9px 11px;box-sizing:border-box;width:100%;outline:none;}
 .dshm-imp-actions{display:flex;gap:8px;flex-wrap:wrap;}
 .dshm-qr{display:block;}
+/* 主机直接下发 PNG 的二维码（汽水 passport 是 512×512、自带 logo、四周没有静区）：盒子 196px 固定、overflow:hidden，
+   img 不限尺寸就只露出中间 38% 的裁片，手机扫不出来。白底包一层 + 16px 静区，img 以 max-width/max-height 收进 164px，小图不放大。 */
+.dshm-qr-img-wrap{width:100%;height:100%;background:#fff;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;border-radius:10px;}
+.dshm-qr-img{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;}
 .dshm-sync-bare{margin:0;padding:10px 0 0;border-top:1px dashed var(--dsw-alias-border-l1);border-radius:0;background:transparent;border-left:0;border-right:0;border-bottom:0;}
 .dshm-prvs{display:flex;flex-direction:column;gap:8px;}
 .dshm-prv{background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:12px;overflow:hidden;transition:border-color .15s ease;}
@@ -2366,6 +2387,7 @@ window.__ModuleLoader__.load({
 .dshm-prv-icon{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:10px;flex:none;color:var(--dsw-alias-brand-primary);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 12%,transparent);}
 .dshm-prv-netease .dshm-prv-icon{color:var(--dsw-alias-state-error-primary);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 12%,transparent);}
 .dshm-prv-spotify .dshm-prv-icon{color:var(--dsw-alias-state-success-primary);background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 12%,transparent);}
+.dshm-prv-qishui .dshm-prv-icon{color:var(--dsw-alias-state-warn-primary);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 12%,transparent);}
 .dshm-prv-apple .dshm-prv-icon{color:var(--dsw-alias-label-primary);background:color-mix(in srgb,var(--dsw-alias-label-secondary) 14%,transparent);}
 .dshm-apple{display:flex;flex-direction:column;gap:10px;}
 .dshm-apple-methods{display:flex;gap:6px;flex-wrap:wrap;}
@@ -3234,6 +3256,13 @@ window.__ModuleLoader__.load({
         likedSyncQqQr: () => request('/dsh-music/api/liked-sync/qq/qr', { method: 'POST' }),
         likedSyncQqQrPoll: (key) => request('/dsh-music/api/liked-sync/qq/qr/poll?key=' + encodeURIComponent(key || '')),
         likedSyncQqConnect: (cookie) => request('/dsh-music/api/liked-sync/qq/connect', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cookie }),
+        }),
+        /* 0.8.25 汽水音乐：二维码内容由主机拼（官方 PC 扫码路由 url → 本地画；服务端 PNG 只兜底），轮询语义与网易云同码 */
+        likedSyncQishuiQr: () => request('/dsh-music/api/liked-sync/qishui/qr', { method: 'POST' }),
+        likedSyncQishuiQrPoll: (key) => request('/dsh-music/api/liked-sync/qishui/qr/poll?key=' + encodeURIComponent(key || '')),
+        /* 已有登录态（如从别处拿到的 cookie）直接接入：主机校验 /luna/pc/me 后保存 */
+        likedSyncQishuiConnect: (cookie) => request('/dsh-music/api/liked-sync/qishui/connect', {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cookie }),
         }),
         likedSyncAction: (provider, action) => request('/dsh-music/api/liked-sync/' + encodeURIComponent(provider) + '/' + encodeURIComponent(action), { method: 'POST' }),
@@ -4370,7 +4399,7 @@ window.__ModuleLoader__.load({
       let pollTimer = null;
       let copiedTimer = null;
       /* 二维码到期能自动换一张：每次打开设置只自动续一次（风控 804 不自动续，要用户亲自点） */
-      const qrAutoRetries = { netease: 0, qq: 0 };
+      const qrAutoRetries = { netease: 0, qq: 0, qishui: 0 };
       let pollSeq = 0;
       function stopPolling() {
         if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
@@ -4395,6 +4424,7 @@ window.__ModuleLoader__.load({
         stopPolling();
         qrAutoRetries.netease = 0;
         qrAutoRetries.qq = 0;
+        qrAutoRetries.qishui = 0;
         store.set({ open: true, tab: next, qr: null, qrPhase: 'idle', qrMessage: '', result: null, notice: null, error: null, errorProvider: null, copied: false });
         load();
         autoStartQr(next);
@@ -4414,6 +4444,7 @@ window.__ModuleLoader__.load({
       function qrProviderFor(tab) {
         if (tab === 'netease') return 'netease';
         if (tab === 'qq' && (store.getSnapshot().qqMode || 'qr') === 'qr') return 'qq';
+        if (tab === 'qishui') return 'qishui';
         return null;
       }
       function autoStartQr(tab) {
@@ -4432,6 +4463,13 @@ window.__ModuleLoader__.load({
               ? { size: res.matrix.size, modules: Uint8Array.from(res.matrix.modules) } : null;
             if (!res || !res.key || (!matrix && !res.png)) throw new Error('QR unavailable');
             qr = { provider, key: res.key, matrix, png: res.png || null };
+          } else if (provider === 'qishui') {
+            /* 汽水（抖音 passport）：二维码内容用主机拼的官方 PC 扫码路由 url（服务端 PNG 里编的 sdk-next 页面已 404），
+               本地画成 SVG（比服务端那张 512px RGBA PNG 稀疏、自带静区、能按需要放大）；主机没给 url 才退回 PNG */
+            const res = await api.likedSyncQishuiQr();
+            const matrix = res && res.url ? qrEncode(res.url) : null;
+            if (!res || !res.key || (!matrix && !res.png)) throw new Error('QR unavailable');
+            qr = { provider, key: res.key, url: res.url || null, matrix, png: res.png || null, expiresIn: res.expiresIn || null, unsigned: res.signed === false };
           } else {
             const res = await api.likedSyncNeteaseQr();
             const matrix = qrEncode(res && res.url);
@@ -4448,7 +4486,8 @@ window.__ModuleLoader__.load({
       }
       async function pollQr(provider, key, seq) {
         try {
-          const r = provider === 'qq' ? await api.likedSyncQqQrPoll(key) : await api.likedSyncNeteaseQrPoll(key);
+          const r = provider === 'qq' ? await api.likedSyncQqQrPoll(key)
+            : provider === 'qishui' ? await api.likedSyncQishuiQrPoll(key) : await api.likedSyncNeteaseQrPoll(key);
           if (seq !== pollSeq) return;
           const code = r && r.code;
           if (code === 803) {
@@ -6110,7 +6149,7 @@ window.__ModuleLoader__.load({
         const sources = track.sources && typeof track.sources === 'object' ? track.sources : null;
         if (sources) {
           for (const p of Object.keys(sources)) {
-            const label = p === 'netease' ? t('srcNetease') : p === 'qq' ? t('srcQq') : String(p);
+            const label = p === 'netease' ? t('srcNetease') : p === 'qq' ? t('srcQq') : p === 'qishui' ? t('srcQishui') : String(p);
             if (label && !names.includes(label)) names.push(label);
           }
         }
@@ -6216,7 +6255,7 @@ window.__ModuleLoader__.load({
             track.album ? ' · ' + track.album : '',
             track.sources
               ? h('span', { className: 'dshm-src-chips' }, Object.keys(track.sources).map((p) => {
-                const label = p === 'netease' ? t('srcNetease') : p === 'qq' ? t('srcQq') : p;
+                const label = p === 'netease' ? t('srcNetease') : p === 'qq' ? t('srcQq') : p === 'qishui' ? t('srcQishui') : p;
                 return h('span', { key: p, className: 'dshm-src-chip dshm-src-' + p, title: label }, label);
               }))
               : null)),
@@ -7839,8 +7878,9 @@ window.__ModuleLoader__.load({
         h('rect', { x: -quiet, y: -quiet, width: n + 2 * quiet, height: n + 2 * quiet, fill: '#fff' }),
         h('g', { fill: '#000' }, cells));
     }
-    /* 二维码区（网易云 / QQ 共用）：左侧图（矩阵 → SVG；主机没解出矩阵就退回 PNG）+ 右侧状态与「重新生成」 */
-    function QrBox({ t, s, provider, likedSync, hint }) {
+    /* 二维码区（网易云 / QQ / 汽水共用）：图（矩阵 → SVG；主机没解出矩阵或下发的是 PNG 就走 .dshm-qr-img-wrap 白底静区）+ 状态与「重新生成」。
+       默认图在左、说明在右；stacked（汽水）改成图在上、说明在下，并把图放大到 size——passport 的码密，手机要每格 ≥4px 才扫得动 */
+    function QrBox({ t, s, provider, likedSync, hint, size = 196, stacked = false }) {
       const qr = s.qr && s.qr.provider === provider ? s.qr : null;
       const alive = !!qr && (s.qrPhase === 'waiting' || s.qrPhase === 'confirmed');
       const loading = s.qrPhase === 'loading' || (s.qrPhase === 'idle' && !s.loaded);
@@ -7849,14 +7889,16 @@ window.__ModuleLoader__.load({
         done: t('importQrDone'), expired: s.qrMessage ? `${t('importQrExpired')}（${s.qrMessage}）` : t('importQrExpired'),
         error: s.qrMessage || t('importQrExpired'),
       }[s.qrPhase] || '';
-      return h('div', { className: 'dshm-imp-qr' },
-        h('div', { className: 'dshm-imp-qr-box' },
+      const boxStyle = size === 196 ? undefined : { width: size + 'px', height: size + 'px' };
+      return h('div', { className: 'dshm-imp-qr' + (stacked ? ' dshm-imp-qr-stacked' : '') },
+        h('div', { className: 'dshm-imp-qr-box', style: boxStyle },
           loading
             ? h(IconRefresh, { size: 24, className: 'dshm-spin' })
             : alive
               ? (qr.matrix
-                ? h(QrSvg, { matrix: qr.matrix, label: t('importQrWaiting') })
-                : h('img', { className: 'dshm-qr dshm-qr-img', src: qr.png, alt: t('importQrWaiting') }))
+                ? h(QrSvg, { matrix: qr.matrix, size, label: t('importQrWaiting') })
+                : h('div', { className: 'dshm-qr-img-wrap' },
+                  h('img', { className: 'dshm-qr dshm-qr-img', src: qr.png, alt: t('importQrWaiting') })))
               : h('div', { className: 'dshm-imp-qr-fallback' }, h(IconAlert, { size: 22 }), h('div', null, text),
                 (s.qrPhase === 'expired' || s.qrPhase === 'error') && s.qrMessage
                   ? h('p', { className: 'dshm-imp-hint dshm-imp-hint-more' }, t('importQrReportHint'))
@@ -7955,6 +7997,8 @@ window.__ModuleLoader__.load({
       const qq = providers.qq || null;
       const neOn = !!(ne && ne.connected);
       const qqOn = !!(qq && qq.connected);
+      const qs = providers.qishui || null;
+      const qsOn = !!(qs && qs.connected);
       const enabled = !(s.loaded && !s.enabled);
       const spAvail = ss.available;
       const spAuth = ss.authorized;
@@ -7983,8 +8027,8 @@ window.__ModuleLoader__.load({
           onClick: () => likedSync.sync(provider),
         }, s.syncing === provider ? h(IconRefresh, { size: 13, className: 'dshm-spin' }) : h(IconHeart, { size: 13 }),
             s.syncing === provider ? t('importSyncing') : t('importSyncNow')),
-        provider === 'netease'
-          ? h('button', { type: 'button', className: 'dshm-chipbtn', onClick: () => likedSync.startQr('netease') }, t('importReQr'))
+        (provider === 'netease' || provider === 'qishui')
+          ? h('button', { type: 'button', className: 'dshm-chipbtn', onClick: () => likedSync.startQr(provider) }, t('importReQr'))
           : null,
         h('button', { type: 'button', className: 'dshm-chipbtn', onClick: () => likedSync.disconnect(provider) }, t('importDisconnect')));
       const recheck = h('button', { type: 'button', className: 'dshm-chipbtn', onClick: () => sync.recheck() },
@@ -7992,8 +8036,8 @@ window.__ModuleLoader__.load({
 
       /* 展开的平台处于扫码模式且未登录 → 自动取码（同一时刻只有一个二维码会话） */
       const qqQr = (s.qqMode || 'qr') === 'qr';
-      const qrProvider = tab === 'netease' ? 'netease' : (tab === 'qq' && qqQr ? 'qq' : null);
-      const qrOn = qrProvider ? (qrProvider === 'netease' ? neOn : qqOn) : true;
+      const qrProvider = tab === 'netease' ? 'netease' : (tab === 'qishui' ? 'qishui' : (tab === 'qq' && qqQr ? 'qq' : null));
+      const qrOn = qrProvider ? (qrProvider === 'netease' ? neOn : qrProvider === 'qishui' ? qsOn : qqOn) : true;
       useEffect(() => {
         /* 只有面板真的展开（open）且未登录才自动取码；折叠状态下 tab 仍可能是 netease，不能因此在后台拉码轮询 */
         if (!s.open || !enabled || !qrProvider || qrOn || s.qrPhase !== 'idle') return undefined;
@@ -8017,6 +8061,26 @@ window.__ModuleLoader__.load({
           h(Step, { n: 2, state: neRes ? 'done' : neBusy ? 'active' : 'todo', title: t('importQrStep2') },
             h('p', { className: 'dshm-imp-hint' }, t('importAutoNote')),
             errLine('netease')));
+      }
+
+      /* ── 汽水音乐（0.8.25）：汽水音乐 App 扫码 → 自动导入「我收藏的」（只读） ── */
+      let qishuiBody;
+      if (!enabled) {
+        qishuiBody = h('p', { className: 'dshm-imp-hint' }, t('importEnabledOff'));
+      } else if (qsOn) {
+        qishuiBody = h('div', { className: 'dshm-imp-logged' }, accountLine(qs), syncActions('qishui', qs),
+          h(ImportResult, { t, result: resOf('qishui'), onViewLikes: firstRun ? null : onViewLikes, onViewRemoved }), errLine('qishui'));
+      } else {
+        const qsRes = resOf('qishui');
+        const qsBusy = s.syncing === 'qishui';
+        qishuiBody = h(Steps, null,
+          h(Step, { n: 1, state: qsRes ? 'done' : 'active', title: t('importQishuiQrStep1') },
+            h(QrBox, { t, s, provider: 'qishui', likedSync, hint: t('importQishuiQrHint'), size: 252, stacked: true }),
+            s.qr && s.qr.provider === 'qishui' && s.qr.unsigned ? h('p', { className: 'dshm-imp-hint dshm-imp-warn' }, t('importQishuiUnsignedNote')) : null),
+          h(Step, { n: 2, state: qsRes ? 'done' : qsBusy ? 'active' : 'todo', title: t('importQrStep2') },
+            h('p', { className: 'dshm-imp-hint' }, t('importQishuiQrNote')),
+            h('p', { className: 'dshm-imp-hint' }, t('importAutoNote')),
+            errLine('qishui')));
       }
 
       /* ── QQ 音乐：手机 QQ 扫码（默认）→ 自动导入；微信登录的账号改走 Cookie 三步 ── */
@@ -8141,6 +8205,8 @@ window.__ModuleLoader__.load({
       const qqQrAlive = !!s.qr && s.qr.provider === 'qq' && (s.qrPhase === 'waiting' || s.qrPhase === 'confirmed');
       const neState = neOn ? nameOf(ne) : (neQrAlive ? t('importQrWaiting') : t('prvNeteaseHow'));
       const qqState = qqOn ? nameOf(qq) : (qqQrAlive ? t('importQrWaiting') : t(qqQr ? 'prvQqHow' : 'prvQqHowCookie'));
+      const qsQrAlive = !!s.qr && s.qr.provider === 'qishui' && (s.qrPhase === 'waiting' || s.qrPhase === 'confirmed');
+      const qsState = qsOn ? nameOf(qs) : (qsQrAlive ? t('importQrWaiting') : t('prvQishuiHow'));
       const spState = spAvail === false ? t('spStateNoCli') : spAvail === true ? (spAuth === false ? t('spStateNoAuth') : t('spStateReady')) : t('spStateChecking');
       /* Apple Music 行的状态文案：同步中 / 接收中 / 已同步 n 首 / 快照不完整 / 未同步 */
       const ap = (useAppleSync ? useAppleSync((x) => x) : (appleSync && appleSync.source ? appleSync.source.getSnapshot() : {})) || {};
@@ -8162,6 +8228,11 @@ window.__ModuleLoader__.load({
           provider: 'qq', icon: IconNote, title: t('importTabQq'), stateText: qqState, stateTone: qqOn ? 'ok' : (qqQrAlive ? 'busy' : 'off'),
           expanded: tab === 'qq', onToggle: () => toggle('qq'),
         }, qqBody),
+        /* 0.8.25：汽水音乐「我收藏的」——主机 likedSync 为 null 或旧版主机没这个 provider 时 providers.qishui 不存在，行照样在（点了会提示未启用） */
+        h(ProviderRow, {
+          provider: 'qishui', icon: IconHeart, title: t('importTabQishui'), stateText: qsState, stateTone: qsOn ? 'ok' : (qsQrAlive ? 'busy' : 'off'),
+          expanded: tab === 'qishui', onToggle: () => toggle('qishui'),
+        }, qishuiBody),
         sync ? h(ProviderRow, {
           provider: 'spotify', icon: IconSpotify, title: 'Spotify', stateText: spState,
           stateTone: spAvail === true && spAuth !== false ? 'ok' : spAvail === false ? 'off' : 'busy',

@@ -13,7 +13,7 @@ import { SCAN_VERSION } from '../bundle/host/match.js'
 
 const ITEM = { artist: '赵英俊', title: '都选C', album: '以电影的名义歌唱', durationMs: 177806, sources: { netease: { id: '1430560280' }, qq: { id: '004b1qRy1RcEYc' } } }
 
-function fakePlatforms({ neteaseTitle = '都选C', qqTitle = '都选C', neteaseArtist = '赵英俊', qqArtist = '赵英俊', failNetease = false } = {}) {
+function fakePlatforms({ neteaseTitle = '都选C', qqTitle = '都选C', neteaseArtist = '赵英俊', qqArtist = '赵英俊', failNetease = false, failQishui = false } = {}) {
   const calls = []
   const netease = {
     async songDetails(cookie, ids) {
@@ -33,7 +33,19 @@ function fakePlatforms({ neteaseTitle = '都选C', qqTitle = '都选C', neteaseA
       return m
     },
   }
-  return { netease, qq, calls }
+  /* 0.8.25 汽水：公开 seo_track 详情（不带 cookie），字段 name / artists[].name / album.name / durationMs */
+  const qishui = {
+    async songDetails(ids) {
+      calls.push('qishui:' + ids.join(','))
+      assert.equal(arguments.length, 1, '汽水平台核实不带登录 cookie')
+      if (failQishui) throw new Error('接口超时')
+      const m = new Map()
+      /* 与 providers/qishui.js songDetails 同形：artists 是名字数组、album 是字串 */
+      m.set(String(ids[0]), { name: '都选C', artists: ['赵英俊'], album: '汽水专辑', durationMs: 177806 })
+      return m
+    },
+  }
+  return { netease, qq, qishui, calls }
 }
 
 async function tmpStorage(t) {
@@ -77,6 +89,39 @@ test('只有 QQ 来源 → QQ 歌曲页核实（y.qq.com 在白名单）；网�
   const core = createMediaCore({ storage, config: {}, logger: null })
   await core.archiveVerification(r.hit)
   assert.equal(await core.checkVerification(r.hit), null)
+})
+
+test('只有汽水来源 → 汽水歌曲页核实（www.qishui.com 在白名单，与 QQ 同一口径）；汽水接口失败 → null 交回 MB 链；QQ 排在汽水前面', async (t) => {
+  const p = fakePlatforms({ failNetease: true })
+  const v = createPlatformVerifier({ ...p, logger: null })
+  const r = await v.verify({ ...ITEM, sources: { qishui: { id: '7079108541549643812' } } })
+  assert.ok(r.hit)
+  assert.equal(r.hit.verification.source, 'qishui')
+  assert.equal(r.hit.verification.url, 'https://www.qishui.com/track/7079108541549643812')
+  assert.equal(r.hit.verification.level, 'platform')
+  assert.equal(r.hit.verification.evidence.platformAlbum, '汽水专辑')
+  assert.equal(r.hit.verification.evidence.platformDurationMs, 177806)
+  assert.deepEqual(p.calls, ['qishui:7079108541549643812'])
+  const storage = await tmpStorage(t)
+  const core = createMediaCore({ storage, config: {}, logger: null })
+  await core.archiveVerification(r.hit)
+  assert.equal(await core.checkVerification(r.hit), null, '留档后放行')
+  assert.equal(core.checkVerification({ ...r.hit, verification: { ...r.hit.verification, url: 'https://qishui.evil.example/track/1' } }) instanceof Promise, true)
+  // 汽水接口失败、又没有别的平台 id → null，原因带平台名（交给 MusicBrainz 链）
+  const p2 = fakePlatforms({ failQishui: true })
+  const v2 = createPlatformVerifier({ ...p2, logger: null })
+  const r2 = await v2.verify({ ...ITEM, sources: { qishui: { id: 'x1' } } })
+  assert.equal(r2.hit, null)
+  assert.match(r2.reason, /^qishui:接口失败/)
+  assert.deepEqual(p2.calls, ['qishui:x1'])
+  // 同时有 QQ 和汽水 id：按 netease → qq → qishui 顺序，QQ 对上了就不再查汽水
+  const p3 = fakePlatforms()
+  const v3 = createPlatformVerifier({ ...p3, logger: null })
+  const r3 = await v3.verify({ ...ITEM, sources: { qishui: { id: 'x1' }, qq: { id: '004b1qRy1RcEYc' } } })
+  assert.equal(r3.hit.verification.source, 'qq')
+  assert.deepEqual(p3.calls, ['qq:004b1qRy1RcEYc'])
+  // platformIds 顺序跟 PLATFORM_SONG_URL：netease → qq → qishui
+  assert.deepEqual(platformIds({ sources: { qishui: { id: 'q' }, qq: { id: 'q2' }, netease: { id: 'n' } } }), [{ platform: 'netease', id: 'n' }, { platform: 'qq', id: 'q2' }, { platform: 'qishui', id: 'q' }])
 })
 
 test('歌名对不上 → 不生成 hit（两个平台都不对就 null，带原因）；没有导入 id 的条目直接 no-platform-id', async () => {

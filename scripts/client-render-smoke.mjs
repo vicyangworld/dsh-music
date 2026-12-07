@@ -111,6 +111,8 @@ const windowMock = {
   confirm: () => true,
 };
 const fetchCalls = [];
+/* 0.8.25 汽水：签名通道是否可用（signed:false = 主机没找到 Chrome，客户端要提示「扫后可能被限流」） */
+let qsSigned = true;
 const fetchBodies = [];
 /* 0.8.23 歌词反馈与修正：主机路由的可变 mock（见 5z3 块） */
 let lyricsGetMock = { trackId: 't1', source: 'lrclib', synced: true, instrumental: false, picked: false, cand: null, fetchedAt: 0,
@@ -179,9 +181,14 @@ const fetchMock = async (url, init) => {
         ? { enabled: true, providers: {
           netease: { label: '网易云音乐', connected: false, account: null, busy: false, lastSyncAt: null, lastResult: null, knownCount: 0 },
           qq: { label: 'QQ 音乐', connected: qqConnected, account: qqConnected ? { uid: '1001', nickname: '小Q', loginAt: 1 } : null, busy: false, lastSyncAt: 0, lastResult: null, knownCount: qqConnected ? 5 : 0 },
+          qishui: { label: '汽水音乐', connected: false, account: null, busy: false, lastSyncAt: null, lastResult: null, knownCount: 0 },
         } }
         : url.includes('/liked-sync/netease/qr/poll')
           ? { code: 801, message: '等待扫码' }
+          : url.includes('/liked-sync/qishui/qr/poll')
+            ? { code: 801, message: '等待扫码' }
+          : url.includes('/liked-sync/qishui/qr')
+            ? { key: 'qs1', url: 'https://bff-pc.qishui.com/light/invoke/scan_login?token=' + 'a'.repeat(32) + '_lq' + '&os=Windows&computer_name=dsh-music', png: 'data:image/png;base64,CCCC', expiresIn: 300, hint: '请使用「抖音 APP」扫码验证', signed: qsSigned }
           : url.includes('/liked-sync/qq/qr/poll')
             ? { code: 801, message: '二维码未失效' }
           : url.includes('/liked-sync/qq/qr')
@@ -644,7 +651,7 @@ check('…with themeSettingsOpen=true the first-run page gains the theme section
   const ids = walk(firstTreeOpen).filter((n) => cls(n) === 'dshm-set-section').map((n) => (n.props || {})['aria-label']);
   return JSON.stringify(ids) === JSON.stringify(['setLikedTitle', 'setTasteTitle', 'setLibTitle', 'themeTitle']) && walk(firstTreeOpen).filter((n) => (n.props || {})['data-theme-choice']).length === 2;
 })(), JSON.stringify(walk(firstTreeOpen).filter((n) => cls(n) === 'dshm-set-section').map((n) => (n.props || {})['aria-label'])));
-check('liked section = four provider rows: 网易云 / QQ 音乐 / Spotify / Apple Music', walk(firstTree).filter(isCard).map((n) => n.props['data-provider']).join(',') === 'netease,qq,spotify,apple',
+check('liked section = five provider rows: 网易云 / QQ 音乐 / 汽水音乐 / Spotify / Apple Music', walk(firstTree).filter(isCard).map((n) => n.props['data-provider']).join(',') === 'netease,qq,qishui,spotify,apple',
   walk(firstTree).filter(isCard).map((n) => n.props['data-provider']).join(','));
 svc.likedSync.selectTab('spotify');
 const spotBtn = walk(expand(music({ ...baseProps, useOnboarding: (sel) => sel(firstRunSnap) }))).find((n) => cls(n) === 'dshm-chipbtn dshm-chipbtn-primary' && (n.children || []).includes('syncBtn'));
@@ -1512,7 +1519,7 @@ check('artist page back label names the page you came from', (() => {
 const realSettingsTree = expand(music(realProps));
 check('returning settings view renders a compact title row (back arrow + title; no first-run hero, no gear/hint)', has(realSettingsTree, (n) => cls(n) === 'dshm-set-top'
     && has(n, (x) => cls(x) === 'dshm-set-title' && (x.children || []).includes('settingsTitle')))
-  && !has(realSettingsTree, (n) => cls(n) === 'dshm-logo') && walk(realSettingsTree).filter(isCard).length === 4
+  && !has(realSettingsTree, (n) => cls(n) === 'dshm-logo') && walk(realSettingsTree).filter(isCard).length === 5
   && !has(realSettingsTree, (n) => /dshm-count|dshm-set-head-icon/.test(cls(n))));
 const retLabels = walk(realSettingsTree).filter((n) => cls(n) === 'dshm-set-label').map((n) => (n.children || []).join(','));
 const retSections = walk(realSettingsTree).filter((n) => cls(n) === 'dshm-set-section');
@@ -1693,7 +1700,7 @@ const isOpen = (row) => !!row && cls(row).includes('dshm-prv-open');
 const headOf = (tree, id) => { const r = rowOf(tree, id); return r ? (r.children || []).find((c) => cls(c) === 'dshm-prv-head') || null : null; };
 const says = (node, text) => !!node && has(node, (x) => (x.children || []).includes(text));
 const stepsOf = (tree, id) => { const r = rowOf(tree, id); return r ? walk(r).filter((n) => /^dshm-step /.test(cls(n))).map(cls) : []; };
-check('settings lists four provider rows (netease / qq / spotify / apple)', rowsOf(setTree).map((n) => n.props['data-provider']).join(',') === 'netease,qq,spotify,apple',
+check('settings lists five provider rows (netease / qq / qishui / spotify / apple)', rowsOf(setTree).map((n) => n.props['data-provider']).join(',') === 'netease,qq,qishui,spotify,apple',
   rowsOf(setTree).map((n) => n.props['data-provider']).join(','));
 /* Apple Music 行（第四行）：图标 / 从未同步状态 / 展开后默认「网页」方法（拖书签 + 打开站点 + 进度条）、
  *     方法 tab 切换（macOS 显示 Music.app 自动同步、含每 N 小时文案；文件 = 隐藏 input[type=file]）、管理按钮、CSS 只用主题 token */
@@ -1871,6 +1878,70 @@ svcLiked.source.set({ qr: { provider: 'qq', key: 'k', matrix: null, png: 'data:i
 const pngTree = expand(music(setProps));
 check('back to scan mode; a host PNG fallback renders as an image', svcLiked.source.getSnapshot().qqMode === 'qr'
   && !!walk(pngTree).find((n) => cls(n) === 'dshm-qr dshm-qr-img' && n.props.src === 'data:image/png;base64,BBBB'));
+/* 0.8.25：主机下发的 PNG（汽水 passport 512×512、无静区）必须包在白底静区层里，且 img 以 max-width/max-height 收进 196px 盒子——
+   不限尺寸时盒子 overflow:hidden 只露出中间 38% 的裁片，手机扫不出来 */
+check('a host PNG QR sits in a white quiet-zone wrap (16px padding) and is constrained to the 196px box', (() => {
+  const box = walk(pngTree).find((n) => cls(n) === 'dshm-imp-qr-box');
+  const wrap = box && (box.children || []).find((n) => cls(n) === 'dshm-qr-img-wrap');
+  const img = wrap && (wrap.children || []).find((n) => cls(n) === 'dshm-qr dshm-qr-img');
+  return !!img && /\.dshm-qr-img-wrap\{width:100%;height:100%;background:#fff;[^}]*padding:16px;/.test(src)
+    && /\.dshm-qr-img\{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;\}/.test(src);
+})());
+/* 0.8.25 汽水：passport 下发的 PNG 编的是已 404 的 sdk-next 网页（抖音扫码只会打开死页）；主机把二维码内容换成官方 PC 扫码路由
+   /light/invoke/scan_login，客户端本地编码成矩阵（49×49）画 SVG，并把盒子放大到 252px（每格 ≥5px）、说明挪到码下方（stacked）——
+   156px 的码真机一直 new，280px 外框才扫得动 */
+const qsFetchStart = fetchCalls.length;
+headOf(expand(music(setProps)), 'qishui').props.onClick();
+await tick();
+const qsTree = expand(music(setProps));
+const qsSnap = svcLiked.source.getSnapshot();
+check('qishui row expands into the 2-step guide and draws the official scan_login route as a 49×49 SVG (not the host PNG)', isOpen(rowOf(qsTree, 'qishui')) && !isOpen(rowOf(qsTree, 'qq'))
+  && stepsOf(qsTree, 'qishui').join('|') === 'dshm-step dshm-step-active|dshm-step dshm-step-todo'
+  && has(qsTree, (n) => cls(n) === 'dshm-step-title' && (n.children || []).includes('importQishuiQrStep1'))
+  && !!qsSnap.qr && /^https:\/\/bff-pc\.qishui\.com\/light\/invoke\/scan_login\?token=a{32}_lq&os=Windows&computer_name=dsh-music$/.test(qsSnap.qr.url)
+  && !!qsSnap.qr.matrix && qsSnap.qr.matrix.size === 49 && qsSnap.qr.png === 'data:image/png;base64,CCCC' && qsSnap.qr.hint === undefined
+  && !!walk(rowOf(qsTree, 'qishui')).find((n) => cls(n) === 'dshm-qr' && (n.props || {}).viewBox === '-4 -4 57 57')
+  && !walk(rowOf(qsTree, 'qishui')).find((n) => cls(n) === 'dshm-qr dshm-qr-img')
+  && fetchCalls.slice(qsFetchStart).filter((u) => u.includes('/liked-sync/qishui/qr') && !u.includes('poll')).length === 1,
+  'steps=' + stepsOf(qsTree, 'qishui').join('|') + ' qr=' + (qsSnap.qr && qsSnap.qr.url) + ' phase=' + qsSnap.qrPhase);
+check('qishui QR box is stacked (code above the hint), 252px wide, and the hint tells the user to scan with the Qishui app', (() => {
+  const row = rowOf(qsTree, 'qishui');
+  const wrap = walk(row).find((n) => cls(n) === 'dshm-imp-qr dshm-imp-qr-stacked');
+  const box = wrap && (wrap.children || []).find((n) => cls(n) === 'dshm-imp-qr-box');
+  const svg = box && walk(box).find((n) => cls(n) === 'dshm-qr');
+  return !!wrap && !!box && box.props.style && box.props.style.width === '252px' && box.props.style.height === '252px'
+    && !!svg && svg.props.width === 252 && svg.props.height === 252
+    && /\.dshm-imp-qr-stacked\{flex-direction:column;align-items:center;\}/.test(src)
+    && /\.dshm-imp-qr-stacked \.dshm-imp-qr-side\{width:100%;\}/.test(src)
+    && has(row, (n) => cls(n) === 'dshm-imp-hint' && (n.children || []).includes('importQishuiQrHint'))
+    && has(row, (n) => (n.children || []).includes('importQishuiQrNote'))
+    && !has(row, (n) => cls(n) === 'dshm-qr-img-wrap');
+})());
+check('qishui header says “waiting for scan” while its QR is alive; the zh guide names the Qishui app (not Douyin) as the scanner', says(headOf(qsTree, 'qishui'), 'importQrWaiting')
+  && /importQishuiQrStep1: '用汽水音乐 App 扫码登录',/.test(zhBlock.text)
+  && /importQishuiQrHint: '[^']*汽水音乐 App（不是抖音）[^']*',/.test(zhBlock.text)
+  && /prvQishuiHow: '汽水 App 扫码连接',/.test(zhBlock.text));
+headOf(qsTree, 'qishui').props.onClick();
+await tick();
+check('collapsing the qishui row closes it (one tab at a time: opening qishui had closed QQ)', !isOpen(rowOf(expand(music(setProps)), 'qishui')) && svcLiked.source.getSnapshot().tab === null);
+/* 0.8.25：主机没找到 Chrome → 走未签名通道（signed:false）：码照出，但要明说「扫后可能被限流」 */
+qsSigned = false;
+headOf(expand(music(setProps)), 'qishui').props.onClick();
+await tick();
+const qsUnsignedTree = expand(music(setProps));
+const qsUnsignedNote = walk(rowOf(qsUnsignedTree, 'qishui')).find((n) => cls(n) === 'dshm-imp-hint dshm-imp-warn');
+check('qishui unsigned channel (no Chrome): the row still draws the QR and shows the rate-limit warning in the warn colour', !!qsUnsignedNote && [].concat(qsUnsignedNote.children).includes('importQishuiUnsignedNote')
+  && svcLiked.source.getSnapshot().qr.unsigned === true
+  && !!walk(rowOf(qsUnsignedTree, 'qishui')).find((n) => cls(n) === 'dshm-qr')
+  && /\.dshm-imp-warn\{color:var\(--dsw-alias-state-warn-primary\);\}/.test(src)
+  && /importQishuiUnsignedNote: '[^']*Chrome[^']*',/.test(zhBlock.text),
+  'note=' + JSON.stringify(qsUnsignedNote && { children: qsUnsignedNote.children, cls: cls(qsUnsignedNote) }) + ' unsigned=' + (svcLiked.source.getSnapshot().qr && svcLiked.source.getSnapshot().qr.unsigned)
+  + ' qr=' + !!walk(rowOf(qsUnsignedTree, 'qishui')).find((n) => cls(n) === 'dshm-qr') + ' css=' + /\.dshm-imp-warn\{color:var\(--dsw-alias-state-warn-primary\);\}/.test(src) + ' zh=' + /importQishuiUnsignedNote: '[^']*Chrome[^']*',/.test(zhBlock.text));
+qsSigned = true;
+headOf(qsUnsignedTree, 'qishui').props.onClick();
+await tick();
+headOf(expand(music(setProps)), 'qq').props.onClick();
+await tick();
 svcLiked.setQqMode('cookie');
 qqConnected = true;
 const beforeConnect = fetchCalls.length;

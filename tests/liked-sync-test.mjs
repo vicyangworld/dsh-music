@@ -566,7 +566,25 @@ try {
       return qqQrPolls === 1 ? { code: 801, message: '二维码未失效' } : { code: 803, message: '登录成功', cookie: 'qm_keyst=SECRET_QR; uin=o123456' }
     },
   }
-  const likedSync = createLikedSync({ likes, accounts, storage, logger: null, netease: fakeNetease, qqmusic: fakeQQ, qqlogin: fakeQQLogin })
+  let qishuiPolls = 0
+  const fakeQishui = {
+    qrCreate: async () => ({ key: 'QT7', url: 'https://bff-pc.qishui.com/light/invoke/scan_login?token=QT7&os=Windows&computer_name=dsh-music', png: 'data:image/png;base64,QQ==', expiresIn: 300, hint: '为保障账号安全，请使用「抖音 APP」扫码验证', signed: true }),
+    qrPoll: async (key) => {
+      if (key !== 'QT7') return { code: 800, message: '二维码会话已失效，请重新生成' }
+      qishuiPolls++
+      return qishuiPolls === 1 ? { code: 801, message: '等待扫码' } : { code: 803, message: '登录成功', cookie: 'sessionid=SECRET_QS; sid_tt=TT' }
+    },
+    account: async (cookie) => {
+      assert.match(cookie, /SECRET_QS/)
+      return { uid: '9001', nickname: '汽水小王', avatarUrl: '' }
+    },
+    likedTracks: async (cookie, uid) => {
+      assert.equal(cookie, 'sessionid=SECRET_QS; sid_tt=TT')
+      assert.equal(uid, '9001')
+      return { playlist: { id: 'qishui-collected', name: '我收藏的音乐', trackCount: 2 }, tracks: [T('s1', '陈粒', '小半'), T('s2', '周杰伦', '晴天')], unavailable: 0, path: '/luna/pc/me/collection/mixed' }
+    },
+  }
+  const likedSync = createLikedSync({ likes, accounts, storage, logger: null, netease: fakeNetease, qqmusic: fakeQQ, qqlogin: fakeQQLogin, qishui: fakeQishui })
 
   await test('QQ 扫码：check_sig 落在其它 qq.com 主机、页面用 JS 跳转也能拿到授权码；非 qq.com 地址 → 502 且文案带 host', async () => {
   const mk = (checkSig, loginJump) => mockFetch(async (call) => {
@@ -848,13 +866,89 @@ await test('liked-sync：未登录同步 → 401；扫码 → 登录；状态脱
     noLogin.dispose()
   })
 
+  /* ================= 6b. 汽水音乐（0.8.25） ================= */
+  await test('汽水扫码：二维码内容（官方 PC 扫码路由）、PNG 兜底与指引随 key 下发、cookie 不出 host；803 后落盘；同步只打 ♥ 并记 sources.qishui.id；换账号重置增量状态', async () => {
+    const qr = await likedSync.qishuiQrCreate()
+    assert.equal(qr.key, 'QT7')
+    assert.match(qr.url, /^https:\/\/bff-pc\.qishui\.com\/light\/invoke\/scan_login\?token=QT7&os=Windows&computer_name=dsh-music$/, '二维码内容 = 官方 PC 扫码路由（服务端 PNG 里的 sdk-next 页面已 404）')
+    assert.match(qr.png, /^data:image\/png;base64,/)
+    assert.equal(qr.expiresIn, 300)
+    assert.match(qr.hint, /抖音/, '服务端原话只作参考，客户端提示用的是自己的文案')
+    assert.doesNotMatch(JSON.stringify(qr), /SECRET_QS/)
+    assert.equal((await likedSync.qishuiQrPoll('QT7')).code, 801)
+    assert.equal((await likedSync.status()).providers.qishui.connected, false, '801 还没登录')
+    const done = await likedSync.qishuiQrPoll('QT7')
+    assert.equal(done.code, 803)
+    assert.deepEqual(done.account, { uid: '9001', nickname: '汽水小王' })
+    assert.doesNotMatch(JSON.stringify(done), /SECRET_QS/)
+    const saved = JSON.parse(await readFile(join(dataDir, 'accounts.json'), 'utf8'))
+    assert.equal(saved.qishui.uid, '9001')
+    assert.equal(saved.qishui.cookie, 'sessionid=SECRET_QS; sid_tt=TT')
+    const prov = (await likedSync.status()).providers.qishui
+    assert.equal(prov.label, '汽水音乐')
+    assert.equal(prov.connected, true)
+    assert.deepEqual(prov.account, { uid: '9001', nickname: '汽水小王', loginAt: prov.account.loginAt })
+    await expectStatus(likedSync.qishuiQrPoll('QT7'), 404, '803 后会话即销毁')
+
+    const res = await likedSync.sync('qishui')
+    assert.equal(res.provider, 'qishui')
+    assert.equal(res.playlistName, '我收藏的音乐')
+    assert.equal(res.total, 2)
+    assert.equal(res.removed, 0)
+    const likesJson = JSON.parse(await readFile(join(dataDir, 'likes.json'), 'utf8'))
+    assert.equal(likesJson.items['陈粒::小半'].sources.qishui.id, 's1', '新 ♥ 记 sources.qishui.id（平台核实层据此查汽水歌曲页）')
+    assert.ok(likesJson.items['周杰伦::晴天'].sources.qishui, '已喜欢的曲只补来源')
+    assert.ok(likesJson.items['周杰伦::晴天'].sources.netease, '原有来源不动')
+    const st = JSON.parse(await readFile(join(dataDir, 'liked-sync.json'), 'utf8'))
+    assert.deepEqual(st.qishui.ids, ['s1', 's2'])
+    assert.equal(st.qishui.lastResult.provider, 'qishui')
+    // 换账号：增量状态清空
+    const other = {
+      ...fakeQishui,
+      account: async () => ({ uid: '9002', nickname: '另一个', avatarUrl: '' }),
+      qrPoll: async () => ({ code: 803, message: '登录成功', cookie: 'sessionid=OTHER' }),
+      likedTracks: async () => ({ playlist: { id: 'qishui-collected', name: '我收藏的音乐', trackCount: 1 }, tracks: [T('s2', '周杰伦', '晴天')], unavailable: 0 }),
+    }
+    const ls2 = createLikedSync({ likes, accounts, storage, logger: null, netease: fakeNetease, qqmusic: fakeQQ, qishui: other })
+    await ls2.qishuiQrCreate()
+    await ls2.qishuiQrPoll('QT7')
+    const r2 = await ls2.sync('qishui')
+    assert.equal(r2.removed, 0, '换账号后不把上一个账号的「移除」误报出来（增量状态已重置）')
+    const st2 = JSON.parse(await readFile(join(dataDir, 'liked-sync.json'), 'utf8'))
+    assert.deepEqual(st2.qishui.ids, ['s2'])
+    // 断开
+    const out = await likedSync.disconnect('qishui')
+    assert.deepEqual(out, { ok: true, provider: 'qishui' })
+    assert.equal((await likedSync.status()).providers.qishui.connected, false)
+    await expectStatus(likedSync.sync('qishui'), 401)
+  })
+
+  await test('汽水：provider 未接入时扫码 / 刷新 / 同步 → 503（已登录也一样）；status 仍列出该平台且不依赖 provider；未知会话 404', async () => {
+    const noQishui = createLikedSync({ likes, accounts, storage, logger: null, netease: fakeNetease, qqmusic: fakeQQ })
+    await expectStatus(noQishui.qishuiQrCreate(), 503)
+    let prov = (await noQishui.status()).providers.qishui
+    assert.equal(prov.label, '汽水音乐')
+    assert.equal(prov.connected, false)
+    await expectStatus(noQishui.refresh('qishui'), 401, '未登录先报 401')
+    // 登着也不行：没有 provider 就不能碰汽水接口
+    await likedSync.qishuiQrCreate()
+    await likedSync.qishuiQrPoll('QT7')
+    prov = (await noQishui.status()).providers.qishui
+    assert.equal(prov.connected, true, 'status 只读 accounts，不依赖 provider')
+    await expectStatus(noQishui.refresh('qishui'), 503)
+    await expectStatus(noQishui.sync('qishui'), 503)
+    await expectStatus(likedSync.qishuiQrPoll('nope'), 404)
+    noQishui.dispose()
+    await likedSync.disconnect('qishui')
+  })
+
   /* ================= 7. 路由 ================= */
   await test('路由：status / 405 / 404 / 400 / 正常 200；likedSync=null 仅保留 status', async () => {
     const routes = []
     const webServer = { register: (r) => { routes.push(r); return () => {} } }
     registerLikedSyncRoutes(webServer, { likedSync, logger: null })
     const byPath = Object.fromEntries(routes.map((r) => [r.path, r]))
-    assert.equal(routes.length, 1 + 5 + 6)
+    assert.equal(routes.length, 1 + 8 + 9)
     let res = fakeRes()
     await byPath['/dsh-music/api/liked-sync/status'].handler(fakeReq('GET', '/dsh-music/api/liked-sync/status'), res)
     assert.equal(res.status, 200)
@@ -905,6 +999,43 @@ await test('liked-sync：未登录同步 → 401；扫码 → 登录；状态脱
     assert.equal(parse(res).matrix.size, 21)
     assert.match(parse(res).png, /^data:image\/png;base64,/)
     assert.doesNotMatch(res.body, /QRSIG/)
+    res = fakeRes()
+    await byPath['/dsh-music/api/liked-sync/qishui/qr'].handler(fakeReq('POST', '/x'), res)
+    assert.equal(parse(res).key, 'QT7')
+    assert.match(parse(res).png, /^data:image\/png;base64,/)
+    assert.equal(parse(res).signed, true, 'fake provider 没说 signed=false → 视为走了签名通道')
+    assert.equal(res.headers['Cache-Control'], 'no-store')
+    res = fakeRes()
+    await byPath['/dsh-music/api/liked-sync/qishui/connect'].handler(fakeReq('POST', '/x', '{bad'), res)
+    assert.equal(res.status, 400)
+    res = fakeRes()
+    await byPath['/dsh-music/api/liked-sync/qishui/connect'].handler(fakeReq('POST', '/x', '{}'), res)
+    assert.equal(res.status, 400)
+    assert.match(parse(res).error, /粘贴/)
+    res = fakeRes()
+    await byPath['/dsh-music/api/liked-sync/qishui/connect'].handler(fakeReq('POST', '/x', JSON.stringify({ cookie: 'sessionid=SECRET_QS; sid_tt=TT' })), res)
+    assert.equal(res.status, 200)
+    assert.deepEqual(parse(res), { ok: true, provider: 'qishui', account: { uid: '9001', nickname: '汽水小王' } })
+    assert.doesNotMatch(res.body, /SECRET_QS/, 'connect 响应不回显 cookie')
+    res = fakeRes()
+    await byPath['/dsh-music/api/liked-sync/qishui/qr/poll'].handler(fakeReq('GET', '/x?key=nope'), res)
+    assert.equal(res.status, 404)
+    res = fakeRes()
+    await byPath['/dsh-music/api/liked-sync/qishui/qr/poll'].handler(fakeReq('POST', '/x?key=QT7'), res)
+    assert.equal(res.status, 405)
+    res = fakeRes()
+    await byPath['/dsh-music/api/liked-sync/qishui/qr/poll'].handler(fakeReq('GET', '/x?key=QT7'), res)
+    assert.equal(parse(res).code, 803)
+    res = fakeRes()
+    await byPath['/dsh-music/api/liked-sync/qishui/sync'].handler(fakeReq('POST', '/x'), res)
+    assert.equal(parse(res).provider, 'qishui')
+    assert.equal(parse(res).playlistName, '我收藏的音乐')
+    res = fakeRes()
+    await byPath['/dsh-music/api/liked-sync/qishui/disconnect'].handler(fakeReq('POST', '/x'), res)
+    assert.equal(parse(res).ok, true)
+    res = fakeRes()
+    await byPath['/dsh-music/api/liked-sync/qishui/sync'].handler(fakeReq('POST', '/x'), res)
+    assert.equal(res.status, 401)
     // 内部错误 → 500（不泄漏细节）
     const broken = createLikedSync({ likes, accounts, storage, logger: null, netease: { ...fakeNetease, account: async () => { throw new Error('boom') } }, qqmusic: fakeQQ })
     const routes2 = []

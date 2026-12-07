@@ -1,6 +1,7 @@
 /** dsh-music Host 组装：存储 + 曲库 + 播放状态 + 路由。
  * 导出形式：apply(ctx, config) + inject（host-plugin.md 单一形式，不混用）。
  * 零外部依赖：仅 node: 内置模块；config 字段防御式读取，缺省即用。 */
+import { join } from 'node:path'
 import { createStorage } from './storage.js'
 import { createLibrary } from './library.js'
 import { createPlayback } from './playback.js'
@@ -26,6 +27,8 @@ import { createAppleSync, registerAppleSyncRoutes } from './apple-sync.js'
 import { createAppleImportWatcher } from './providers/apple-import-watcher.js'
 import { createNetease } from './providers/netease.js'
 import { createQQMusic } from './providers/qqmusic.js'
+import { createQishui } from './providers/qishui.js'
+import { createQishuiSigner, DEVICE_FILE as QISHUI_DEVICE_FILE } from './providers/qishui-signer.js'
 import { createQQLogin } from './providers/qqlogin.js'
 
 export const inject = ['webServer']
@@ -48,7 +51,7 @@ export function apply(ctx, config = {}) {
   // 十七期：导入曲目的「正宗音源」匹配器（结构化 MB 查询链 + 偏好原版评分 + 核实留档）；后台扫描与「入库」按钮/候选弹窗共用
   const matcher = createMatch({ storage, likes, logger })
   // 十三期：导入曲目后台找音源（只搜不下载；命中写回 likes.json 的 source，前端据此换成实心入库图标）
-  const platformVerify = createPlatformVerifier({ netease: createNetease({}), qq: createQQMusic({}), logger })
+  const platformVerify = createPlatformVerifier({ netease: createNetease({}), qq: createQQMusic({}), qishui: createQishui({}), logger })
   const sourceScan = createSourceScan({ likes, matcher, logger, storage, platform: platformVerify })
   // 十八期：喜欢列表「一键入库」任务（逐首核实音源 → 成批交给下载管线；一键入库 N 首 / 空态主按钮 / 点歌置顶共用）
   // 0.8.12 平台核实层：MB 没收录、但来自网易云 / QQ 导入的喜欢曲目，到自己平台的歌曲页核实（公开接口，不用登录态）；后台扫描与一键入库共用
@@ -61,13 +64,17 @@ export function apply(ctx, config = {}) {
   const reco = createReco({ history, library, storage, config, logger, platforms: config.recoCharts === false ? {} : { netease: createNetease({}) } })
   const starter = createStarter({ storage, library, config, logger })
   const onboarding = createOnboarding({ storage, library, starter, config, logger })
-  // QQ 音乐 / 网易云喜欢列表只读导入：默认开启但完全被动（不登录、不同步就不发任何请求）；config.likedSync=false 关闭。
+  // QQ 音乐 / 网易云 / 汽水音乐喜欢列表只读导入：默认开启但完全被动（不登录、不同步就不发任何请求）；config.likedSync=false 关闭。
   const accounts = createAccounts({ storage, logger })
+  // 汽水 passport 签名器：本机 Chrome + 官方 bdms.js；设备身份落盘到 ~/.dsh/dsh-music/qishui-device.json（不是账号凭据）
+  const qishuiSigner = createQishuiSigner({ logger, stateFile: join(storage.dataDir, QISHUI_DEVICE_FILE) })
   const likedSync = config.likedSync === false ? null : createLikedSync({
     likes, accounts, storage, logger,
     netease: createNetease({}),
     qqmusic: createQQMusic({}),
     qqlogin: createQQLogin({}),
+    // 汽水：有本机 Chrome 时经官方 bdms.js 给 passport 请求签名（扫码后才能到 confirmed）；找不到 Chrome 自动退回直连
+    qishui: createQishui({ signer: qishuiSigner, logger }),
     // 导入完成后立刻把新 ♥ 排进后台扫描（found 的会跳过，只扫还没结果的）
     onImported: () => { sourceScan.scheduleMissing().catch((err) => logger.warn?.(`dsh-music: 音源扫描排队失败: ${err.message}`)) },
   })
@@ -104,6 +111,7 @@ export function apply(ctx, config = {}) {
     return () => {
       for (const dispose of disposers) dispose()
       if (likedSync) likedSync.dispose()
+      qishuiSigner.dispose()
       if (appleWatcher) appleWatcher.dispose()
       if (appleSync) appleSync.dispose()
       sourceScan.dispose()

@@ -3,6 +3,8 @@
  * 于是能走和 MusicBrainz 命中完全相同的下载管线（checkVerification → YouTube 候选打分 → 下载封装）。
  * 为什么要有这一层：用户导入的 1000 多首喜欢里，MusicBrainz 查不到的有 170 首（影视配乐、华语新歌、预告片音乐…），按旧规则它们永远入不了库。
  * 用户已同意（2026-12-01）：核实来源官网从 musicbrainz.org / music.163.com 扩到 y.qq.com。
+ * 0.8.25：汽水音乐「我收藏的」导入（sources.qishui.id）同样走这一层——官网歌曲页 www.qishui.com/track/{id}，
+ *   数据来自公开的 /luna/h5/seo_track（不带登录态），与网易云 / QQ 同一口径（level: 'platform'）。
  * 没有平台 id 的条目（"未知歌手 - 027.陈奕迅、王菲-因为爱情" 这类把歌手裹在标题里的本地导入）：把标题拆成 歌手 + 歌名，
  * 到网易云公开搜索（不带登录态）找自己的歌曲页，歌手和歌名都对上才认；有 id 但两个平台都对不上歌名的也退到搜索再试一次。
  * 边界：只对用户自己喜欢的歌生效（ingest 一键入库 / 行尾「入库」/ 后台扫描）；推荐候选不走这条路。
@@ -14,6 +16,7 @@ import { normText, isUnknownArtist } from './match-text.js'
 export const PLATFORM_SONG_URL = Object.freeze({
   netease: (id) => `https://music.163.com/song?id=${encodeURIComponent(id)}`,
   qq: (id) => `https://y.qq.com/n/ryqq/songDetail/${encodeURIComponent(id)}`,
+  qishui: (id) => `https://www.qishui.com/track/${encodeURIComponent(id)}`,
 })
 
 /** 歌名是否对得上：归一（简繁 / 大小写 / 去标点空白）后相等，或一方包含另一方（导入时标题常带「电影《…》插曲」之类的尾巴）。 */
@@ -31,7 +34,7 @@ export function titleMatches(want, got) {
 export function platformIds(item) {
   const out = []
   const sources = item && item.sources && typeof item.sources === 'object' ? item.sources : {}
-  for (const platform of ['netease', 'qq']) {
+  for (const platform of Object.keys(PLATFORM_SONG_URL)) {
     const id = sources[platform] && sources[platform].id
     if (id != null && String(id).trim()) out.push({ platform, id: String(id).trim() })
   }
@@ -93,7 +96,7 @@ function buildHit({ artist, title, album, durationMs }, platform, id, detail, ex
  * netease: providers/netease.js 实例（需 songDetails(cookie, ids)、search(keyword)）；qq: providers/qqmusic.js 实例（需 songDetails(mids)）。
  * verify(item) → { hit } 或 { hit: null, reason }。hit 形如 match.js sanitizeHit 的产出 + verification。
  */
-export function createPlatformVerifier({ netease, qq, logger, now = () => Date.now() } = {}) {
+export function createPlatformVerifier({ netease, qq, qishui, logger, now = () => Date.now() } = {}) {
   const warn = (msg) => logger?.warn?.(msg)
   const canSearch = typeof netease?.search === 'function'
 
@@ -120,6 +123,19 @@ export function createPlatformVerifier({ netease, qq, logger, now = () => Date.n
         artist: (Array.isArray(s.singer) ? s.singer : []).map((a) => a && a.name).filter(Boolean).join(' / '),
         album: (s.album && (s.album.name || s.album.title)) || s.albumname || null,
         durationMs: s.interval ? Number(s.interval) * 1000 : null,
+      }
+    }
+    if (platform === 'qishui') {
+      // 0.8.25：汽水音乐公开歌曲页（/luna/h5/seo_track，不带登录态）——只用歌名 / 歌手 / 专辑 / 时长做核实，不碰任何音频地址
+      if (!qishui || typeof qishui.songDetails !== 'function') throw new Error('汽水音乐接口不可用')
+      const map = await qishui.songDetails([id])
+      const s = map && map.get(String(id))
+      if (!s) return null
+      return {
+        title: String(s.name || ''),
+        artist: (Array.isArray(s.artists) ? s.artists : []).filter(Boolean).join(' / '),
+        album: s.album || null,
+        durationMs: Number.isFinite(s.durationMs) ? Number(s.durationMs) : null,
       }
     }
     throw new Error(`未知平台 ${platform}`)
