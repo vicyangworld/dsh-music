@@ -499,6 +499,35 @@ check('history page root rendered with scroll class', has(hisTree, (n) => cls(n)
     /\.dshm-hgroup-label::after\{content:'';flex:1;height:1px;background:var\(--dsw-alias-border-l1\);\}/.test(src)
     && /\.dshm-htime\{[^}]*white-space:nowrap;/.test(src) && /\.dshm-hbar\{display:inline-block;width:30px;height:4px;/.test(src));
 }
+/* 三十二期 ⑤：历史统计卡——总览带与双榜单统一成 66% 卡片语言；趋势图带参考线、横轴写周几（今天写 dayToday）；
+ * 榜单前三名的名次变成奖牌圆点（dshm-top-rank-1/2/3） */
+{
+  const prev = historyState;
+  const localDay = (k) => { const d = new Date(Date.now() - k * 86400000); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  historyState = { ...prev, status: 'ready', error: null, stats: { ...prev.stats, totalPlays: 106, totalSeconds: 20000,
+    daily: [7, 12, 0, 18, 25, 20, 24].map((n, i) => ({ date: localDay(6 - i), plays: n })) } };
+  const tree = expand(music(baseProps));
+  const bars = walk(tree).filter((n) => cls(n).split(' ').includes('dshm-bar-col'));
+  const labels = walk(tree).filter((n) => cls(n).split(' ').includes('dshm-bar-label'));
+  check('trend chart: one column per day, today highlighted and labelled dayToday, the other six are weekday names (not MM-DD)',
+    bars.length === 7 && labels.length === 7 && /\bdshm-bar-col-today\b/.test(cls(bars[6])) && /\bdshm-bar-label-today\b/.test(cls(labels[6])) && labels[6].children[0] === 'dayToday'
+    && labels.slice(0, 6).every((l) => typeof l.children[0] === 'string' && l.children[0] && !/-/.test(l.children[0]) && !/^\d{1,2}$/.test(l.children[0])),
+    JSON.stringify(labels.map((l) => l.children[0])));
+  check('…a zero-play day still gets a column: value reads – and the bar is the stub (dshm-bar-zero)',
+    bars[2].children[0].children[0] === '–' && /\bdshm-bar-zero\b/.test(cls(bars[2].children[1])) && /\bdshm-bar-today\b/.test(cls(bars[6].children[1])), JSON.stringify(bars.map((b) => b.children[1].props.style)));
+  const topRows = walk(tree).filter((n) => /\bdshm-top-row\b/.test(cls(n)));
+  const rankOf = (row) => walk(row).find((n) => /\bdshm-top-rank\b/.test(cls(n)));
+  check('top rows: the first three ranks in each list are medallions (dshm-top-rank-1/2/3), nothing beyond the third',
+    topRows.length === 4 && /\bdshm-top-rank-1\b/.test(cls(rankOf(topRows[0]))) && /\bdshm-top-rank-2\b/.test(cls(rankOf(topRows[1]))) && /\bdshm-top-rank-3\b/.test(cls(rankOf(topRows[2])))
+    && /\bdshm-top-rank-1\b/.test(cls(rankOf(topRows[3]))) && !/dshm-top-rank-[4-9]/.test(src), JSON.stringify(topRows.map((r) => cls(rankOf(r)))));
+  check('history stats cards: 66% card language on the overview band and both lists, gridlines behind the bars, 34px headline, round medallion (CSS)',
+    /\.dshm-hist-hero\{[^}]*background:color-mix\(in srgb,var\(--dsw-alias-bg-layer-1\) 66%,transparent\);/.test(src)
+    && /\.dshm-top-col\{[^}]*background:color-mix\(in srgb,var\(--dsw-alias-bg-layer-1\) 66%,transparent\);/.test(src)
+    && /\.dshm-trend-bars\{[^}]*repeating-linear-gradient\(to top,var\(--dsw-alias-border-l1\) 0 1px,transparent 1px 28px\);/.test(src)
+    && /\.dshm-hist-big\{font-size:34px;font-weight:700;/.test(src)
+    && /\.dshm-top-rank\{[^}]*border-radius:50%;/.test(src) && /\.dshm-top-rank-1\{background:var\(--dsw-alias-brand-primary\);/.test(src));
+  historyState = prev;
+}
 
 /* 4) reco view: song artist clickable */
 state.view = 'reco';
@@ -1094,7 +1123,7 @@ check('floating badge hides the bar controls', !has(collapsedTree, (n) => cls(n)
     !/data-dshm-bg="plain"\]/.test(src) && !/id: 'plain'/.test(src) && !/bgPlain/.test(src)
     && /const BG_PRESETS = \[\s*\{ id: 'logo', nameKey: 'bgLogo' \},\s*\{ id: 'mist', nameKey: 'bgMist' \},\s*\{ id: 'dune', nameKey: 'bgDune' \},\s*\{ id: 'vinyl', nameKey: 'bgVinyl' \},\s*\];/.test(src));
   check('history cards transparent (border only) so the wash runs through; other big surfaces 66%; sticky heads frosted',
-    /\.dshm-hist-hero,\.dshm-top-col,\.dshm-dislikes\{background:transparent;\}/.test(src)
+    /\.dshm-dislikes\{background:transparent;\}/.test(src) && !/\.dshm-hist-hero,\.dshm-top-col/.test(src)
     && /\.dshm-reco-card,\.dshm-acard,\.dshm-prv,\.dshm-prv-body,\.dshm-sync,\.dshm-dl,\.dshm-wcard\{background:color-mix\(in srgb,var\(--dsw-alias-bg-layer-1\) 66%,transparent\);\}/.test(src)
     && /\.dshm-hgroup-label\{background:color-mix\(in srgb,var\(--dsw-alias-bg-base\) 46%,transparent\);backdrop-filter:blur\(12px\);-webkit-backdrop-filter:blur\(12px\);\}/.test(src)
     && /\.dshm-group-head,\.dshm-set-foot\{background:color-mix\(in srgb,var\(--dsw-alias-bg-base\) 82%,transparent\);backdrop-filter:blur\(10px\);-webkit-backdrop-filter:blur\(10px\);\}/.test(src));
