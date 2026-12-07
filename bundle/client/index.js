@@ -2060,6 +2060,8 @@ window.__ModuleLoader__.load({
 .dshm-row-current .dshm-row-title{color:var(--dsw-alias-brand-text);}
 /* 进入列表 / 点「定位」胶囊时，当前行闪一下品牌色再回到常态（约 1.4s；JS 在 animationend 后摘掉这个类） */
 .dshm-row-flash{animation:dshm-row-flash 1.4s ease-out;}
+/* 三十二期④：封面墙里被定位到的 tile 也闪一下（:where 压低优先级，减少动效清单里的 .dshm-row-flash{animation:none} 仍然生效） */
+:where(.dshm-song).dshm-row-flash{animation:dshm-row-flash 1.4s ease-out;border-radius:12px;}
 @keyframes dshm-row-flash{0%,60%{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 22%,transparent);}100%{background:var(--dsw-alias-interactive-bg-active);}}
 /* 二十八期：点歌反馈——被点的推荐行品牌色轻闪 + 轻微按压回弹，结束时回到透明（不像 dshm-row-flash 那样停在当前行底色）。
    transform-origin 默认居中；系统「减少动态效果」时整段动画关掉（见下方 reduced-motion 列表）。 */
@@ -2644,6 +2646,9 @@ window.__ModuleLoader__.load({
 .dshm-hero-refresh{display:inline-flex;margin-left:2px;}
 .dshm-hero-refresh .dshm-col-refresh{background:transparent;border-color:transparent;color:rgba(255,255,255,.75);}
 .dshm-hero-refresh .dshm-col-refresh:hover{color:#fff;}
+.dshm-hero-play .dshm-spin{display:inline-block;width:14px;height:14px;border-radius:50%;border:2px solid currentColor;border-top-color:transparent;box-sizing:border-box;}
+.dshm-hero-play.dshm-chipbtn-busy{opacity:.8;}
+.dshm-hero-play.dshm-hero-play-fail{background:var(--dsw-alias-state-error-primary);color:#fff;}
 .dshm-hero-toc{flex:none;width:208px;align-self:center;padding:12px 12px 10px;border-radius:12px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(8px);}
 .dshm-hero-toc-title{font-size:12px;font-weight:700;color:rgba(255,255,255,.72);margin-bottom:6px;}
 .dshm-hero-toc-list{display:flex;flex-direction:column;gap:2px;}
@@ -6720,10 +6725,12 @@ window.__ModuleLoader__.load({
       const railPending = useRef(false);
       const mountedRef = useRef(false);
       const [curRowVisible, setCurRowVisible] = useState(true);
+      /* 三十二期④：定位 / 可见性观察同时认曲目单的当前行和封面墙的当前 tile（.dshm-song-current） */
+      const CUR_SEL = '.dshm-row-current, .dshm-song-current';
       const locateRow = useCallback((smooth) => {
         const listEl = listRef.current;
         if (!listEl || typeof listEl.querySelector !== 'function') return;
-        const rowEl = listEl.querySelector('.dshm-row-current');
+        const rowEl = listEl.querySelector(CUR_SEL);
         if (!rowEl) return;
         scrollRowIntoView(listEl, rowEl, smooth);
         if (!rowEl.classList || reducedMotion()) return;
@@ -6744,7 +6751,7 @@ window.__ModuleLoader__.load({
         if (!entryPending.current) return;
         const listEl = listRef.current;
         if (!listEl || typeof listEl.querySelector !== 'function') return;
-        const rowEl = listEl.querySelector('.dshm-row-current');
+        const rowEl = listEl.querySelector(CUR_SEL);
         if (!rowEl) { entryPending.current = false; return; }
         entryPending.current = false;
         locateRow(false);
@@ -6756,14 +6763,14 @@ window.__ModuleLoader__.load({
           setCurRowVisible(true);
           return undefined;
         }
-        const rowEl = listEl.querySelector('.dshm-row-current');
+        const rowEl = listEl.querySelector(CUR_SEL);
         if (!rowEl) { setCurRowVisible(true); return undefined; }
         const io = new IntersectionObserver((entries) => {
           for (const en of entries) setCurRowVisible(en.isIntersecting);
         }, { root: listEl, threshold: 1, rootMargin: '-32px 0px 0px 0px' });
         io.observe(rowEl);
         return () => io.disconnect();
-      }, [libTab, curInList, currentId, likedFiltered, shownList, groupBy]);
+      }, [libTab, curInList, currentId, likedFiltered, shownList, groupBy, listMode]);
       /* 首页「我喜欢」横排卡片：进入曲库页时把当前曲那张横向滚到中间。只动横排自己的 scrollLeft
        * （不用 scrollIntoView，免得连带把外层页面纵向拉走）；切歌不跟随，和列表的规则一致。 */
       useEffect(() => {
@@ -6771,7 +6778,7 @@ window.__ModuleLoader__.load({
         if (!railPending.current) return;
         const rail = favsRef.current;
         if (!rail || typeof rail.querySelector !== 'function') return;
-        const card = rail.querySelector('.dshm-favcard-current');
+        const card = rail.querySelector('.dshm-song-current, .dshm-favcard-current');
         railPending.current = false;
         if (!card) return;
         const left = Math.max(0, card.offsetLeft - (rail.clientWidth - card.offsetWidth) / 2);
@@ -7499,7 +7506,7 @@ window.__ModuleLoader__.load({
      * 两个选择器都只返回字符串（原始值相等就不重渲染）；hooks 不做条件调用。
      * 三十二期：抽成 hook，推荐的行（SongRow）和封面墙的 tile（SongTile）共用。 */
     function useWarmState(item, warm, useWarm, t) {
-      const key = likeKey(item);
+      const key = item ? likeKey(item) : '';
       const warmState = warm && useWarm ? useWarm((st) => {
         const row = (st.rows || []).find((r) => r && r.key === key);
         if (st.pending && st.pending[key]) return row && row.status === 'queued' ? 'queued' : 'loading';
@@ -7702,7 +7709,7 @@ window.__ModuleLoader__.load({
     /* 三十二期：主打横幅——今天最值得先听的一首（优先「意外之喜」，其次第一首有封面的），
      * 模糊封面做底、深色蒙版上放白字；右侧一张「今天这 N 首」的小目录，点哪组就滚到哪组。
      * 歌单太少（< 3 首）时不做横幅，让 tile 直接出场。 */
-    function RecoHero({ t, item, groupName, groups, total, freshCount, artistCount, onPlay, onPlayAll, refresh, onJump, dateLabel, kicker, compact, isCurrent, playing }) {
+    function RecoHero({ t, item, groupName, groups, total, freshCount, artistCount, onPlay, onPlayAll, refresh, onJump, dateLabel, kicker, compact, isCurrent, playing, busy }) {
       /* kicker 不传就是「今日推荐 · 日期」；曲库首页「我喜欢」横幅传自己的 */
       const kickerText = kicker || (t('colToday') + (dateLabel ? ' · ' + dateLabel : ''));
       return h('section', { className: cx('dshm-hero', compact && 'dshm-hero-compact'), 'aria-label': kickerText },
@@ -7719,7 +7726,14 @@ window.__ModuleLoader__.load({
             groupName ? h('span', { className: 'dshm-hero-why' }, groupName) : null,
           /* 按钮组挂在文字块下面（竖排），不与标题抢一行 */
           h('div', { className: 'dshm-hero-acts' },
-            h('button', { type: 'button', className: 'dshm-chipbtn dshm-hero-play', onClick: () => onPlay(item) }, h(IconPlay, { size: 13 }), t('heroPlay')),
+            /* busy = useWarmState 的结果：预热中转圈并禁用；失败变 ⚠（仍可点 = 重试），和 tile 同一套 */
+            h('button', {
+              type: 'button',
+              className: cx('dshm-chipbtn dshm-hero-play', busy && busy.pending && 'dshm-chipbtn-busy', busy && busy.failed && 'dshm-hero-play-fail'),
+              disabled: !!(busy && busy.pending), 'aria-busy': busy && busy.pending ? 'true' : undefined,
+              title: busy && busy.pending ? busy.pendingLabel : busy && busy.failed ? busy.failLabel : t('heroPlay'),
+              onClick: () => onPlay(item),
+            }, busy && busy.pending ? h('span', { className: 'dshm-spin', 'aria-hidden': true }) : busy && busy.failed ? h(IconAlert, { size: 13 }) : h(IconPlay, { size: 13 }), t('heroPlay')),
             h('button', { type: 'button', className: 'dshm-chipbtn dshm-hero-ghost', onClick: onPlayAll }, fmt(t('heroPlayAll'), { n: total })),
             refresh ? h('span', { className: 'dshm-hero-refresh' }, refresh) : null))),
         groups && groups.length
@@ -7818,6 +7832,18 @@ window.__ModuleLoader__.load({
       }
 
       const sections = s.sections || { today: s.items, artist: [], new: [] };
+      /* 三十二期④：主打那首的挑选放在所有分支之前——它和 tile 一样要读自己的 warm 状态（预热中转圈、失败 ⚠ 可重试），
+       * 而 hooks 不能写在分支里；<3 首不做横幅时 item 为空，hook 返回常态。 */
+      const today = sections.today || [];
+      const fresh = sections.new || [];
+      const artists = sections.artist || [];
+      const groups = groupToday(today, t);
+      const useHero = today.length >= 3;
+      const heroPick = useHero
+        ? ((groups.find((g) => g.kind === 'surprise') || { items: [] }).items.find((it) => it.coverUrl)
+          || today.find((it) => it.coverUrl) || today[0])
+        : null;
+      const heroWarm = useWarmState(heroPick, warm, useWarm, t);
       const styleActive = styleState.status !== 'idle';
 
       const groupRefs = useRef({});
@@ -8003,15 +8029,6 @@ window.__ModuleLoader__.load({
       /* 三十二期：主打横幅 + 封面墙（见 RecoHero / SongTile）。今日推荐按「因为你常听 X」分组，主打那首从墙里拿掉；
        * 新歌是第二面墙，歌手是圆头像墙；每个区末尾保留收口说明（.dshm-col-end）。
        * 歌单太少（< 3 首）时不做横幅——那一首直接以 tile 出场。 */
-      const today = sections.today || [];
-      const fresh = sections.new || [];
-      const artists = sections.artist || [];
-      const groups = groupToday(today, t);
-      const useHero = today.length >= 3;
-      const heroPick = useHero
-        ? ((groups.find((g) => g.kind === 'surprise') || { items: [] }).items.find((it) => it.coverUrl)
-          || today.find((it) => it.coverUrl) || today[0])
-        : null;
       const heroGroup = heroPick ? groups.find((g) => g.items.includes(heroPick)) : null;
       const wallGroups = groups
         .map((g) => ({ ...g, items: g.items.filter((it) => it !== heroPick) }))
@@ -8040,7 +8057,7 @@ window.__ModuleLoader__.load({
                 key: 'hero', t, item: heroPick, groupName: heroGroup && heroGroup.name, groups: wallGroups, total: today.length,
                 freshCount: fresh.length, artistCount: artists.length, dateLabel,
                 onPlay: (it) => playListFrom(today, it), onPlayAll: () => playColumn(today),
-                refresh: colRefresh('today'), onJump: jumpTo,
+                refresh: colRefresh('today'), onJump: jumpTo, busy: heroWarm,
               })
             : null,
           h('section', { className: 'dshm-sec', key: 'today' },

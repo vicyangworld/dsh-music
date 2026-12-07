@@ -3000,6 +3000,19 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   check('…in wall mode the toggle offers 曲目单 and switches back', isListMode(wallBtns[0]) && wallBtns[0].props['aria-label'] === 'listModeList'
     && (() => { wallBtns[0].props.onClick(); const back = render('library'); return !has(back, (n) => cls(n) === 'dshm-list-wall') && JSON.parse(localStorage.getItem('dsh-music.prefs') || '{}').listMode === 'list'; })());
   store.set({ track: null, queue: [], queueIndex: -1, position: 0, duration: 0, playing: false });
+  /* 三十二期④：墙形态下当前曲滚出视野 → 复用同一颗「定位」胶囊；可见性观察认的是当前 tile（.dshm-song-current），不再只认曲目单的行 */
+  localStorage.setItem('dsh-music.prefs', JSON.stringify({ listMode: 'wall' }));
+  store.set({ ...store.getSnapshot(), track: T2, queue: [T1, T2, T3], queueIndex: 1, playing: true });
+  /* mock 里 listRef.current 是 null，观察器挂不上；退而验源码：三处 querySelector 共用含当前 tile 的选择器，观察器随 listMode 重挂，首页横排也认 tile */
+  const wallCur = render('library');
+  store.set({ track: null, queue: [], queueIndex: -1, position: 0, duration: 0, playing: false });
+  localStorage.setItem('dsh-music.prefs', '{}');
+  check('wall mode: locate / visibility / entry locate share one selector that also matches the current tile; the observer re-attaches on listMode change; the likes rail likewise; a located tile flashes',
+    /const CUR_SEL = '\.dshm-row-current, \.dshm-song-current';/.test(src) && (src.match(/listEl\.querySelector\(CUR_SEL\)/g) || []).length === 3
+    && /\}, \[libTab, curInList, currentId, likedFiltered, shownList, groupBy, listMode\]\);/.test(src)
+    && /rail\.querySelector\('\.dshm-song-current, \.dshm-favcard-current'\)/.test(src)
+    && /:where\(\.dshm-song\)\.dshm-row-flash\{animation:dshm-row-flash 1\.4s ease-out;/.test(src)
+    && has(wallCur, (n) => cls(n) === 'dshm-list dshm-list-wall'));
   /* 2) 喜欢页：返回 · 标题+首数 · 搜索 · ▶ 播放 · 模式；没有分组下拉、没有走带键；播放键同样紧挨着收尾的模式键 */
   tree = render('likes');
   b = bar(tree);
@@ -3930,7 +3943,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     && /\.dshm-dl-row>\.dshm-spin,\.dshm-srow \.dshm-playcover \.dshm-spin\{display:inline-block;width:12px;height:12px;border-radius:50%;border:2px solid currentColor;border-top-color:transparent;box-sizing:border-box;\}/.test(src)
     && /\.dshm-spin,\.dshm-state-spin[\s\S]{0,400}\.dshm-srow-flash\{animation:none;\}/.test(src));
   check('row state is wired in SongRow AND the wall tile through one shared hook useWarmState: warm status read by likeKey (queued before loading, else the kept row), error text via previewNotice, ⚠ icon when failed',
-    /function useWarmState\(item, warm, useWarm, t\) \{\s*const key = likeKey\(item\);[\s\S]{0,420}if \(st\.pending && st\.pending\[key\]\) return row && row\.status === 'queued' \? 'queued' : 'loading';\s*return row \? row\.status : null;/.test(src)
+    /function useWarmState\(item, warm, useWarm, t\) \{\s*const key = item \? likeKey\(item\) : '';[\s\S]{0,420}if \(st\.pending && st\.pending\[key\]\) return row && row\.status === 'queued' \? 'queued' : 'loading';\s*return row \? row\.status : null;/.test(src)
     && /const failLabel = previewNotice\(t, failNote\);/.test(src)
     && /className: cx\('dshm-srow', isCurrent && 'dshm-row-current', pending && 'dshm-srow-busy', failed && 'dshm-srow-fail'\)/.test(src)
     && /className: cx\('dshm-song', isCurrent && 'dshm-song-current', pending && 'dshm-song-busy', failed && 'dshm-song-fail', off && 'dshm-favcard-off'\)/.test(src)
@@ -4026,7 +4039,26 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   warmSvc.source.set({ rows: [], pending: {}, running: false });
   heroPlay.props.onClick();
   check('reco: 先听这首 warms the hero song only', pend() === 1 && Object.keys(warmSvc.source.getSnapshot().pending)[0].includes('大风吹') /* likeKey 繁→简 + 小写 */);
+  /* 三十二期④：横幅按钮自己会说状态——预热中转圈禁用；失败变 ⚠ 可重试；12 秒后回 ▶ */
+  const heroBtn = () => walk(expand(music({ ...baseProps, useUi: (sel) => sel(uiStore.getSnapshot()) }))).find((n) => cls(n).split(' ').includes('dshm-hero-play'));
+  let hb = heroBtn();
+  check('reco: while the hero song warms, 先听这首 spins and is disabled (aria-busy, title = full 请稍候 copy)',
+    /\bdshm-chipbtn-busy\b/.test(cls(hb)) && hb.props.disabled === true && hb.props['aria-busy'] === 'true' && hb.props.title === 'previewLoading' && has(hb, (n) => cls(n) === 'dshm-spin'),
+    JSON.stringify([cls(hb), hb.props.title]));
   for (let i = 0; i < 30 && warmSvc.source.getSnapshot().running; i++) await tick();
+  warmSvc.source.set({ rows: [], pending: {}, running: false });
+  previewMock = { status: 409, error: '下载管线正在运行' };
+  heroBtn().props.onClick();
+  for (let i = 0; i < 30 && warmSvc.source.getSnapshot().running; i++) await tick();
+  await tick();
+  previewMock = null;
+  hb = heroBtn();
+  check('reco: a failed hero preview turns the button into a red ⚠ that still retries (title = previewFail：原因, enabled)',
+    /\bdshm-hero-play-fail\b/.test(cls(hb)) && hb.props.disabled !== true && hb.props.title === 'previewFail：下载管线正在运行'
+    && has(hb, (n) => n.type === 'svg') && !has(hb, (n) => cls(n) === 'dshm-spin'), JSON.stringify([cls(hb), hb.props.title]));
+  warmSvc.source.set({ rows: [], pending: {}, running: false });
+  hb = heroBtn();
+  check('reco: once the 12s row is gone the hero button is back to ▶ (heroPlay)', !/\bdshm-hero-play-fail\b/.test(cls(hb)) && hb.props.title === 'heroPlay' && hb.props.disabled !== true);
   warmSvc.source.set({ rows: [], pending: {}, running: false });
   heroAll.props.onClick();
   check('reco: 播放全部 warms the whole today list (hero included = 6)', pend() === 6, 'pending=' + pend());
