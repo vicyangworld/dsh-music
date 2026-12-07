@@ -2,7 +2,7 @@
 
 本文件说明 dsh-music 如何从仓库发到 GitHub、npm 与 DSH 插件目录（market / awesome-dsh-plugin）。**发布动作只在用户提供凭据后执行**，仓库内不保存任何 token。
 
-版本：`0.8.17`（2026-12-04）。发布前请先读「发布前检查」。
+版本：`0.8.26`（2026-12-07）。发布前请先读「发布前检查」。
 
 ## 包名约定（批5 改名）
 
@@ -585,3 +585,17 @@ Release 说明至少写：七期变更（悬浮标/应用内顶层与跨应用�
 
 - 本次经验：① 「要不要某个控件」先用真实数据算一层账（组数 / 单元素组占比 / 平均每组条目），再谈审美——这次的 84% / 95% 比任何主观判断都有说服力；② 静态稿先交用户选型再动产品代码，四套稿的样式可以只写一次 `la-` 前缀的 CSS，落地时按选中方案翻译成组件；③ 设计系统里 `:where()` 是用来降 specific 的：给 tile 加闪动要写 `:where(.dshm-song).dshm-row-flash`，否则减少动效清单压不住；④ mock 运行时在 vm 沙箱里（自己的 realm），Node 侧改 `Date.prototype` 影响不到它，要在沙箱内 `vm.runInContext` 打补丁；⑤ 截图里的「英文时间 / 文案键」不是产品 bug，是工具链的 locale 与 i18n 样本问题，修工具比在截图里忍着强。
 - 留待（发布前）：README 里二～十九期的历史小节仍写着当时的「三栏」，属版本记录不再回改。
+
+## 38. v0.8.26 实际发布记录（2026-12-07）
+
+| 步骤 | 结果 | 记录 |
+|---|---|---|
+| 版本决定 | ✅ | **0.8.26**（补丁号）：0.8.23 / 0.8.24 / 0.8.25 三个版本此前都只做了本地提交、未发 npm，本次随 0.8.26 同包发布（Release 说明与目录描述把四个版本的说明一次补全） |
+| 预检 | ✅ | 待推 19 个本地提交（`b10eff1`…`a411ba3`）；发版前 grep 安装提示发现根 `README.md` 安装段与 `bundle/README.md` 安装行仍指 `@0.8.25` → 补一笔 `23a9e84` `docs(0.8.26): 安装提示改指 @vicyangorg/dsh-music@0.8.26`；`git diff -U0 origin/main..main` 扫 `/Users/`、`refresh_token`、token：仅 `qishui-signer.js` 的系统路径 `/Users/Shared/Applications`（Chrome 查找，非用户路径）；截图隐私复核 `bundle/docs/assets/*.webp` 七张均为音乐面板裁剪（无 DSH 侧栏 / 用户名 / 会话标题）。未提交（照旧不进仓库）：`.playground-*/`、`docs/Playground_*`、`scripts/companion/`、`src/`、`stage-ui/` |
+| 发布前门禁 | ✅ | `client-render-smoke` 689/689、`apple-sync-test` 50/50、`apple-sync-realfs-test` 59/59、`like-dislike-matrix-test` 136/136、`lyrics-pipeline-test` 36/36、`qishui-provider-test` 16/16、`liked-sync-test` 33/33、`platform-verify` 13/13、`liked-sync-client-test` 24/24、`download-queue` / `icon-route` 4 / `ingest` 7 组 / `match` 15 / `source-scan` 8 / `verify-rank` 全过；`packaging-check` 16/16、`import-smoke` 39 模块、`cold-install-smoke` 20/20（对真实 tgz 解包目录 `/tmp/dshm-cold-0826/package`）；`npm pack ./bundle --pack-destination dist` → 86 文件、823843 B、解包 1.9 MB，sha256 `359d3c2b36010839eadf01ce430ca56422b8d4498ce97788719db061ea0831ed`、sha1 `b6bf3ed71a13f1492ae63afe74a735a62f4c9136`；tarball 内无 `__pycache__` / `.pyc` / `.DS_Store` / tests（`dist/` 与 Release 资产同一份） |
+| GitHub | ✅ | `git push origin main` → `4708d4f..23a9e84`；`git tag -a v0.8.26 -m "dsh-music 0.8.26"`（tag 对象 `80750e90…` → `23a9e84`）已推；Release https://github.com/vicyangworld/dsh-music/releases/tag/v0.8.26 ，资产 `vicyangorg-dsh-music-0.8.26.tgz` 823843 B，API digest `sha256:359d3c2b…` 与本地一致；说明含 0.8.26 / 0.8.25 / 0.8.24 / 0.8.23 四节 + 验证 + 安装（含 sha256）+ 已知限制（`/tmp/dshm-0.8.26-release.md`） |
+| npm | ✅ | `npm publish ./dist/vicyangorg-dsh-music-0.8.26.tgz --access public` → 「being processed」→ `+ @vicyangorg/dsh-music@0.8.26`（86 文件，shasum `b6bf3ed7…` = 本地 tarball sha1）；`time[0.8.26]` = 2026-12-07T13:18:08Z；`npm view --prefer-online`：`version` / `dist-tags.latest` = 0.8.26，`dist.shasum` 一致；tarball HEAD 200 于本地 21:26:51（发布后约 9 分钟）；`npm pack @vicyangorg/dsh-music@0.8.26` 下载件 823843 B、sha256 `359d3c2b…`，与 `dist/` `cmp` 字节一致 |
+| 目录 PR | ✅ | 查得 #21155（0.8.22）已于 2026-12-07T10:10:33Z **MERGED**、vicyangworld 名下无其它 open PR → 新开：`/tmp/awesome-dsh-plugin` 里 `git fetch --depth=1 upstream main`（`9dd2d8e54` → `cec492a05`），`git worktree add /tmp/adp-0826 -b bump-dsh-music-0.8.26 upstream/main` 取干净基线（原克隆工作树有大量 `.agents/skills/*` 删除态，不 reset 它）+ `npm install --ignore-scripts`（11 包）；一次性脚本把 tarball 改 `v0.8.26`、中英描述各补 0.8.23 / 0.8.24 / 0.8.25 / 0.8.26 四段（英文无 `'`，en 8088 字符 / zh 2838 字符），单 commit `cb9e7748a`「Update dsh-music to 0.8.26」只改 `data/plugins/vicyangworld__dsh-music--bundle.yml`（+3 / −3）；`GITHUB_TOKEN=$(gh auth token) node scripts/check-submission.mjs --base upstream/main` → `checking 1 entry … all checked entries pass`；`git push -u origin bump-dsh-music-0.8.26` → PR https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/21615 「Update dsh-music to 0.8.26」（正文含四版变更 / 隐私声明 / 门禁结果 / npm 与 Release 链接），状态 OPEN / MERGEABLE / 1 commit |
+| 本机 profile | ✅ | 仍为 `link:` 安装；本次发布区间改了主机模块（`lyrics.js` / `metadata/*`、`providers/qishui*.js`、`platform-verify`、`main.js`），**需重启 DSH**（或禁用再启用插件）才生效；客户端改动刷新页面即生效 |
+
+- 本次经验：① 发版前除版本号外还要 grep **安装提示**（`dsh-music@0.8.`、`download/v0.8.`）——开发记录只改了功能节，两份 README 的安装段漏改仍指上一版；② 本机 `curl` 直连 `registry.npmjs.org` 下大文件会 SSL 超时 / 连接重置（HEAD 与 packument 却能通，`npm view` 也正常），字节校验改走 `npm pack @pkg@ver --prefer-online --fetch-retries=5`（npm 自己的客户端带重试）更稳；③ 目录克隆的工作树脏时，用 `git worktree add <dir> -b <branch> upstream/main` 拿干净基线，别在脏树上 `reset --hard`；④ 发布一个从未单独发过的版本区间时（0.8.23–0.8.25 只在本地），Release 说明、目录 en/zh 描述要一次补全全部中间版本，否则合并后市场上会缺段。
