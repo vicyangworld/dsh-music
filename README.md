@@ -6,25 +6,25 @@ DeepSeek Harness Desktop 的音乐插件：播放本地曲库、同步歌词与�
 
 ## 预览
 
-| 曲库 | 推荐三栏 | 歌手页 |
+| 曲库 | 推荐 | 歌手页 |
 | :---: | :---: | :---: |
-| 曲库（我喜欢卡片架） | 推荐三栏 | 歌手页 |
+| 曲库（我喜欢 + 卡片横排） | 推荐（主打横幅 + 分组封面墙） | 歌手页（横幅 + 歌曲墙） |
 | :---: | :---: | :---: |
-| <img src="https://raw.githubusercontent.com/vicyangworld/dsh-music/main/bundle/docs/assets/library-shelf.webp" width="280" alt="曲库卡片架"> | <img src="https://raw.githubusercontent.com/vicyangworld/dsh-music/main/bundle/docs/assets/reco-columns.webp" width="280" alt="推荐三栏"> | <img src="https://raw.githubusercontent.com/vicyangworld/dsh-music/main/bundle/docs/assets/artist-page.webp" width="280" alt="歌手页"> |
-| <img src="https://raw.githubusercontent.com/vicyangworld/dsh-music/main/bundle/docs/assets/liked-full.webp" width="280" alt="我喜欢完整列表"> | <img src="https://raw.githubusercontent.com/vicyangworld/dsh-music/main/bundle/docs/assets/shelf-synced.webp" width="280" alt="跨页喜欢同步"> | <img src="https://raw.githubusercontent.com/vicyangworld/dsh-music/main/bundle/docs/assets/library-toolbar.webp" width="280" alt="曲库工具栏"> |
+| <img src="https://raw.githubusercontent.com/vicyangworld/dsh-music/main/bundle/docs/assets/library-shelf.webp" width="280" alt="曲库：我喜欢横幅 + 卡片横排"> | <img src="https://raw.githubusercontent.com/vicyangworld/dsh-music/main/bundle/docs/assets/reco-hero.webp" width="280" alt="推荐：主打横幅 + 分组封面墙"> | <img src="https://raw.githubusercontent.com/vicyangworld/dsh-music/main/bundle/docs/assets/artist-page.webp" width="280" alt="歌手页：横幅 + 歌曲墙"> |
+| <img src="https://raw.githubusercontent.com/vicyangworld/dsh-music/main/bundle/docs/assets/liked-full.webp" width="280" alt="我喜欢完整列表"> | <img src="https://raw.githubusercontent.com/vicyangworld/dsh-music/main/bundle/docs/assets/queue.webp" width="280" alt="播放队列"> | <img src="https://raw.githubusercontent.com/vicyangworld/dsh-music/main/bundle/docs/assets/history.webp" width="280" alt="收听历史"> |
 
 - npm 包名：`@vicyangorg/dsh-music`；品牌名与 GitHub 仓库仍为 `dsh-music`（原名 `dsh-music` 在 npm 被占位包占用，故用 scoped 名，见 `docs/publishing.md`）
 - 形态：DSH bundle（Host 服务 + Web 客户端面板）
-- 验证状态：一期～十四期均已验收通过（验收证据为内部文档，含本机数据，不随公开仓库发布）；`v0.8.17` 的喜欢 / 不喜欢边界修复 · 推荐点歌行动效 · 迷你条开关状态（`like-dislike-matrix-test` 136、`client-render-smoke` 519）、`v0.8.16` 的 Apple Music 同步（`apple-sync-test` 50 + `apple-sync-realfs-test` 59，`client-render-smoke` 453）与试听缓存进度行、`v0.8.15` 的播放栏歌词三行显示 / 细进度线（`client-render-smoke` 420）、`v0.8.14` 的面板底部播放栏（`client-render-smoke` 414）与三条修复，`v0.8.13` 的「我喜欢」单行页头 / 首页播放直达，并随包推出 0.8.11 的冷启动三栏兜底 · Spotify 检测修复与 0.8.12 的内置 spotify-sync · 下载续传 · 平台核实层（`client-render-smoke` 321、`packaging-check` 16、`platform-verify` 12、`cold-start-sections` 6、`bundled-spotify-sync` 6、`download-resilience` 4、`lock-and-sync-discovery` 7、`media-core-search` 4、`binary-resolver` 3、`v6b4-test` 全过）、`v0.8.10` 的入库行级状态 / 可停止 / 音源匹配修复（`client-render-smoke` 317、`match-test` 15、`ingest-test` 7 组、`source-scan-test` 8、`verify-rank-test`、`download-queue-test`）、`v0.8.9` 的迷你条 ··· 菜单层叠修复（`client-render-smoke` 301）、`v0.8.8` 的新歌栏加满 / 华语补位（`reco-test` 222、`new-releases-refresh` 7）、`v0.8.7` 的新歌刷新兜底（6 个 HTTP 路由回归测试）、`v0.8.6` 的新歌推荐重推换批 / 试听播放体验、`v0.8.5` 的设置页改版（两列清单 / 自动保存 / 对比度）、`v0.8.4` 的背景预设重做 / 设置页即时背景 / 历史页透明卡片与 `v0.8.2` 的历史实时刷新、桌面歌词跳转修复均通过全套自动化测试（歌词跳转经真实桌面端复验），详见 `docs/publishing.md` §12–§19
+- 验证状态：`v0.8.26` 的歌曲列表改版（`client-render-smoke` 676、`apple-sync-test` 50、`like-dislike-matrix-test` 136、`packaging-check` 16、`cold-install-smoke` 20）、一期～十四期均已验收通过（验收证据为内部文档，含本机数据，不随公开仓库发布）；`v0.8.17` 的喜欢 / 不喜欢边界修复 · 推荐点歌行动效 · 迷你条开关状态（`like-dislike-matrix-test` 136、`client-render-smoke` 519）、`v0.8.16` 的 Apple Music 同步（`apple-sync-test` 50 + `apple-sync-realfs-test` 59，`client-render-smoke` 453）与试听缓存进度行、`v0.8.15` 的播放栏歌词三行显示 / 细进度线（`client-render-smoke` 420）、`v0.8.14` 的面板底部播放栏（`client-render-smoke` 414）与三条修复，`v0.8.13` 的「我喜欢」单行页头 / 首页播放直达，并随包推出 0.8.11 的冷启动三栏兜底 · Spotify 检测修复与 0.8.12 的内置 spotify-sync · 下载续传 · 平台核实层（`client-render-smoke` 321、`packaging-check` 16、`platform-verify` 12、`cold-start-sections` 6、`bundled-spotify-sync` 6、`download-resilience` 4、`lock-and-sync-discovery` 7、`media-core-search` 4、`binary-resolver` 3、`v6b4-test` 全过）、`v0.8.10` 的入库行级状态 / 可停止 / 音源匹配修复（`client-render-smoke` 317、`match-test` 15、`ingest-test` 7 组、`source-scan-test` 8、`verify-rank-test`、`download-queue-test`）、`v0.8.9` 的迷你条 ··· 菜单层叠修复（`client-render-smoke` 301）、`v0.8.8` 的新歌栏加满 / 华语补位（`reco-test` 222、`new-releases-refresh` 7）、`v0.8.7` 的新歌刷新兜底（6 个 HTTP 路由回归测试）、`v0.8.6` 的新歌推荐重推换批 / 试听播放体验、`v0.8.5` 的设置页改版（两列清单 / 自动保存 / 对比度）、`v0.8.4` 的背景预设重做 / 设置页即时背景 / 历史页透明卡片与 `v0.8.2` 的历史实时刷新、桌面歌词跳转修复均通过全套自动化测试（歌词跳转经真实桌面端复验），详见 `docs/publishing.md` §12–§19
 - 分发：`@vicyangorg/dsh-music@0.8.15` 已发布 GitHub Release + npm（https://github.com/vicyangworld/dsh-music/releases/tag/v0.8.15 ；npm `latest`）；`0.8.17`（喜欢 / 不喜欢边界修复 + 推荐点歌行动效 + 迷你条开关状态）已发布：npm `latest`、[GitHub Release v0.8.17](https://github.com/vicyangworld/dsh-music/releases/tag/v0.8.17)，目录 PR 见 `docs/publishing.md` §28；`0.8.16`（Apple Music 收藏 / 歌单同步 + 试听缓存进度 + 三项同步缺陷修复）：[GitHub Release v0.8.16](https://github.com/vicyangworld/dsh-music/releases/tag/v0.8.16)，目录 PR [#20816](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/20816) 已合并
 
 ## 功能
 | 模块 | 说明 |
 |---|---|
-| 曲库播放 | 扫描本地目录，封面/歌手/标题列表；播放/暂停/切歌/进度/音量；面板底部常驻播放栏（有曲目即显示；封面旁常驻歌名 / 歌手，常态三行歌词：上一句 / 当前句 / 下一句，悬停出控制）+ 离开面板后的跨页迷你播放条 |
+| 曲库播放 | 扫描本地目录，曲目单 / 封面墙两种视图（一键切换、记住选择）；播放/暂停/切歌/进度/音量；面板底部常驻播放栏（有曲目即显示；封面旁常驻歌名 / 歌手，常态三行歌词：上一句 / 当前句 / 下一句，悬停出控制）+ 离开面板后的跨页迷你播放条 |
 | 歌词 | 本地同名 `.lrc` → 内嵌标签 → LRCLIB → 网易云音乐 → QQ 音乐 → 联网缓存，多渠道补全；逐句同步滚动高亮。确实找不到时底部播放栏显示「暂无歌词」提示（纯音乐、仅有纯文本、加载失败各有独立状态），可在「正在播放」里一键重新查找；**找到的歌词不对也能改**：歌词页头「歌词不对？」→ 换一版（跨渠道候选）/ 粘贴 LRC / 标纯音乐 / 只反馈，修正后标「已修正」并可撤销 |
 | 歌手卡片 | 简介/近期动态/逸闻趣事（逐条注明来源与日期、区分事实与传闻）+ 相似歌手/歌曲 |
-| 推荐 | **传统算法（零 LLM）**：7 相近 + 3 探索，探索位轮换流派/语言/年代/场景/意外之喜轴，避开高频歌手；每首经 MusicBrainz 联网核实、带推荐理由 |
+| 推荐 | **传统算法（零 LLM）**：7 相近 + 3 探索，探索位轮换流派/语言/年代/场景/意外之喜轴，避开高频歌手；页面是主打横幅 + 按「因为你常听 X / 换换口味 / 意外之喜」分组的封面墙 + 新歌墙 + 歌手头像墙，每首经 MusicBrainz 联网核实、带推荐理由 |
 | 下载 | 推荐歌曲经核实后下载到本地，带封面标签，自动入库即可播放；共享锁防并发 |
 | Spotify 同步 | 一键同步收藏到本地，显示新增/缺失/失败；只经 spotify-sync CLI 间接用凭据 |
 | 喜欢列表导入 | 网易云音乐 / QQ 音乐 / 汽水音乐都支持**手机扫码**登录（汽水用汽水音乐 App 扫、需本机 Chrome；QQ 也保留粘贴 Cookie），把三个平台的「我喜欢」**只读**导入到本地 ♥ 列表：不下载、不改云端账号、不取消本地 ♥ |
@@ -181,6 +181,17 @@ DeepSeek Harness Desktop 的音乐插件：播放本地曲库、同步歌词与�
 | 可停止（误操作的回头路） | 「一键入库」一跑起来，页头那枚按钮自己变成红色「■ 停止入库」（曲库页头 / 我喜欢页头 / 空态主按钮三处都是），右下角浮层里核实阶段和下载阶段都能停；下载队列另给「■ 停止下载」。停止的语义：不再核实 + 作废核实过但没交付的 + **按 key 取消这一任务已交给下载但还没下完的歌**（`download.cancelKeys(keys)`；用户手动点的、已下载完的都不动），正在下载的那首 `killAll` 掉 yt-dlp 且**不重试、不封装**（`media-core.processItem` 的 `hooks.aborted()` 检查点：搜到源后 / 每次尝试前 / catch 内 / 产物确认后），条目按 `cancelled`「已停止」收尾而不是 fail；新路由 `POST /dsh-music/api/download/cancel {keys \| all}`。被停掉的行回到普通态可以再点 |
 | 卡片架头部「我喜欢」「N 首」可点 | 非空曲库顶部的「我喜欢」标题和「N 首」计数本身就是按钮（`dshm-favs-jump`，保留原字体样式，hover 变品牌色），onClick 与「查看全部 ›」完全相同 → `setLibTab('likes')`；空态那枚头也同样可点 |
 | 回归测试 | 新增 `tests/verify-rank-test.mjs`（stub 全局 fetch：1973 原版胜过排在最前的现场版与翻唱 / 短语转义 + limit 25 / 缓存复用 / 翻唱不算核实通过 / 负缓存 / 时长佐证 / 网络失败不落负缓存）；`download-queue-test` 补 key + stage + progress 回传 + 停止（按 key / all、kill 一次、cancelled 收尾、路由 400 / 405 / 200）；`ingest-test` 补交给下载队列的 hit 带 key + 停止时按 key 取消下载 / 作废 buffer / 计数一致；`client-render-smoke` 317/317，新增 16 项——下载中 42% 进度环 + 禁点 + 连点不发请求、搜索中、排价位次角标、核实中（任务 / 当场两种来源）、已入库 ✓、失败红描边 + 点击重试带 key、时长不符黄描边、浮层阶段文案、页头运行中变「停止入库」且点击调取消路由、浮层 pending=0 仍有停止、停止下载 → `cancel {all:true}`、cancelled 行「已停止」+ 汇总、停止后行回到普通态、过期任务排队态不算数 |
+
+## 0.8.26 改版（所有歌曲列表：主打横幅 + 封面墙）
+
+| 模块 | 说明 |
+|---|---|
+| 为什么改 | 一行一首、每行两行推荐理由的列表，扫起来慢、也看不出「为什么推给你」；改成封面卡 + 分组后，一眼看到歌、点开就是播，理由从每行挪到分组标题（同一批相近曲理由本来就一样）。 |
+| 推荐页 | 顶部**主打横幅**（模糊封面做底、今日推荐 · 日期、歌名 / 歌手 · 专辑、所属分组、「先听这首」「播放全部 N 首」，右侧「今天这 20 首」目录可点击跳到对应分组）；下面依次是**今日推荐**（按「因为你常听 X / 换换口味 / 意外之喜」分组的封面墙，探索卡角上标运动 / ambient / 西班牙语 / 2010s 这类标签）、**新歌推荐**（封面墙，标发行日期）、**歌手推荐**（圆头像墙）。当前曲品牌色描边 + 均衡器，试听准备中转圈、失败 ⚠ 可点重试。 |
+| 曲库 / 我喜欢 / 歌手页 / 队列 | 同一套卡片与精简行：曲库首页「我喜欢」是紧凑横幅 + 横向卡片（♥ 角标，>12 张给「查看全部」卡）；曲库 / 我喜欢支持**封面墙 ↔ 曲目单**切换；曲目单里 ♥ / 👎 悬停才出现，不再每行挂两个红点；歌手页歌曲、播放队列同样换成墙 / 精简行。 |
+| 历史 | 行更紧：标题 + 歌手 + 完成度小条（≥80% 不写数字）+ 时间（不换行），跳过标签保留，日头带细分隔线。 |
+| 删掉曲库分组下拉 | 原来的「列表 / 按歌手 / 按专辑」下拉删了：实测 430 首库里 318 位歌手有 268 位只有 1 首（84%），398 张专辑有 377 张只有 1 首（95%），分组后平均每组 1.08–1.35 首，全是「某某 1 首」的标题；而且下拉里的「列表」与新的封面墙 / 曲目单切换撞词。按歌手 / 专辑浏览以后做成「专辑」子标签，不塞回工具栏。 |
+| 验证 | `client-render-smoke` 676/676、`apple-sync-test` 50/50、`like-dislike-matrix-test` 136/136、`packaging-check` 16/16、`cold-install-smoke` 20/20；深浅色 + 窄屏的真实组件截图见 `docs/publishing.md` §37。 |
 
 ## 0.8.25 新增（汽水音乐「我喜欢的音乐」导入 · 汽水 App 扫码）
 

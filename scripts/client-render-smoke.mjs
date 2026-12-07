@@ -2095,9 +2095,9 @@ check('likes tab renders the shared ListBar as a single row and none of the old 
   && inBar((n) => n.type === 'button' && cls(n).includes('dshm-mode-cycle'))
   && !inBar((n) => n.type === 'select'),
   JSON.stringify(likesBar ? walk(likesBar).filter((n) => n.type === 'button').map((b) => cls(b)) : null));
-check('ListBar CSS keeps one row (flex-wrap:nowrap), the ghost search flexes to fill the middle, chips and the select are 32px tall',
+check('ListBar CSS keeps one row (flex-wrap:nowrap), the ghost search flexes to fill the middle, chips are 32px tall (the group <select> is gone)',
   /\.dshm-listbar\{[^}]*flex-wrap:nowrap/.test(src) && /\.dshm-listbar \.dshm-search\{[^}]*flex:1 1 120px/.test(src)
-  && /\.dshm-listbar \.dshm-search\{[^}]*background:transparent/.test(src) && /\.dshm-listbar \.dshm-chipbtn\{height:32px/.test(src) && /\.dshm-listbar \.dshm-select\{height:32px/.test(src));
+  && /\.dshm-listbar \.dshm-search\{[^}]*background:transparent/.test(src) && /\.dshm-listbar \.dshm-chipbtn\{height:32px/.test(src) && !/\.dshm-select/.test(src));
 /* 顶栏设置已有「喜欢列表同步」一节：喜欢页头不再放齿轮（与顶栏设置重复，用户要求删除） */
 const likedEntry = walk(srcTree2).find((n) => n.type === 'button' && n.props['aria-label'] === 'setLikedTitle');
 check('likes tab header has NO 「喜欢列表同步」gear (duplicate of the top settings gear)', !likedEntry && !inBar((n) => n.type === 'button' && n.props['aria-label'] === 'setLikedTitle'), JSON.stringify(likesBar ? walk(likesBar).filter((n) => n.type === 'button').map((b) => b.props['aria-label'] || b.props.title || cls(b)) : null));
