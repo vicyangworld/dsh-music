@@ -248,7 +248,47 @@ window.__ModuleLoader__.load({
       lyricsSourceNetease: '网易云音乐',
       lyricsSourceQq: 'QQ 音乐',
       lyricsSourceWeb: '联网补齐',
+      lyricsSourceManual: '手动修正',
       lyricsSource: '歌词来源',
+      lyricsFixOpen: '歌词不对？',
+      lyricsFixOpenAria: '反馈或修正这首歌词',
+      lyricsFixManualEntry: '手动贴歌词',
+      lyricsFixTitle: '歌词不对？',
+      lyricsFixSub: '换一版、贴一版，或只说说哪里不对。修正只保存在本机。',
+      lyricsFixReason: '哪里不对',
+      lyricsFixReasonWrong: '是别的歌',
+      lyricsFixReasonTiming: '时间轴对不上',
+      lyricsFixReasonText: '有错字 / 漏字',
+      lyricsFixReasonMissing: '歌词不全',
+      lyricsFixReasonInstrumental: '纯音乐识别错了',
+      lyricsFixReasonTranslation: '翻译有问题',
+      lyricsFixReasonOther: '其他',
+      lyricsFixNote: '补充一句说明（可选）',
+      lyricsFixNotePlaceholder: '比如：这是另一个歌手的同名歌',
+      lyricsFixCandidates: '换一版',
+      lyricsFixUseHint: '点一版就用它',
+      lyricsFixCandidatesLoading: '正在找其他版本…',
+      lyricsFixCandidatesEmpty: '没找到其他版本，试试粘贴歌词',
+      lyricsFixCandidatesError: '候选拉取失败',
+      lyricsFixCurrent: '当前',
+      lyricsFixArtistMatch: '歌手匹配',
+      lyricsFixSynced: '带时间轴',
+      lyricsFixWeak: '时长不符',
+      lyricsFixScriptMiss: '疑似同名不同歌',
+      lyricsFixPickedByYou: '你选的',
+      lyricsFixPasting: '或粘贴正确歌词',
+      lyricsFixPastePlaceholder: '[00:12.34] 第一句\n[00:15.00] 第二句\n……也可以只贴纯文本',
+      lyricsFixSave: '保存',
+      lyricsFixInstrumental: '这是纯音乐',
+      lyricsFixReset: '恢复自动匹配',
+      lyricsFixSend: '只反馈，不改',
+      lyricsFixSendHint: '先选一个原因，或写一句说明',
+      lyricsFixClose: '关闭',
+      lyricsFixBusy: '处理中…',
+      lyricsFixPicked: '已修正',
+      lyricsFixPickedHint: '这版歌词是你修正过的，不会被自动匹配覆盖',
+      lyricsFixUndo: '撤销',
+      lyricsFixNotInstrumental: '这不是纯音乐？',
       artistOpen: '查看歌手',
       artistIntro: '简介',
       artistNews: '近期动态',
@@ -558,9 +598,9 @@ window.__ModuleLoader__.load({
       barNoSyncedAria: '只有文本歌词，没有时间轴。点击打开正在播放查看',
       barNoSyncedHint: '仅有文本歌词，进「正在播放」查看',
       barNoLyrics: '暂无歌词',
-      barNoLyricsHint: '点任意处进「正在播放」重新查找',
+      barNoLyricsHint: '点任意处进「正在播放」重新查找，或手动贴歌词',
       barNoLyricsAria: '暂时没有找到歌词。点击打开正在播放，可重新查找',
-      barInstrumentalHint: '纯音乐，没有歌词',
+      barInstrumentalHint: '纯音乐，没有歌词；识别错了可进「正在播放」修正',
       barInstrumentalAria: '纯音乐，没有歌词',
       barLyricsError: '歌词加载失败',
       barLyricsErrorHint: '点任意处进「正在播放」重试',
@@ -847,7 +887,47 @@ window.__ModuleLoader__.load({
       lyricsSourceNetease: 'NetEase Music',
       lyricsSourceQq: 'QQ Music',
       lyricsSourceWeb: 'Web lookup',
+      lyricsSourceManual: 'Manual edit',
       lyricsSource: 'Lyrics source',
+      lyricsFixOpen: 'Wrong lyrics?',
+      lyricsFixOpenAria: 'Report or fix these lyrics',
+      lyricsFixManualEntry: 'Paste lyrics',
+      lyricsFixTitle: 'Wrong lyrics?',
+      lyricsFixSub: 'Pick another version, paste the right one, or just tell us what is off. Fixes stay on this device.',
+      lyricsFixReason: 'What is wrong',
+      lyricsFixReasonWrong: 'Different song',
+      lyricsFixReasonTiming: 'Timing is off',
+      lyricsFixReasonText: 'Typos / missing lines',
+      lyricsFixReasonMissing: 'Incomplete',
+      lyricsFixReasonInstrumental: 'Not instrumental',
+      lyricsFixReasonTranslation: 'Translation issue',
+      lyricsFixReasonOther: 'Other',
+      lyricsFixNote: 'Add a note (optional)',
+      lyricsFixNotePlaceholder: 'e.g. same title, another artist',
+      lyricsFixCandidates: 'Another version',
+      lyricsFixUseHint: 'Click a version to use it',
+      lyricsFixCandidatesLoading: 'Looking for other versions…',
+      lyricsFixCandidatesEmpty: 'No other versions found — try pasting the lyrics',
+      lyricsFixCandidatesError: 'Could not load candidates',
+      lyricsFixCurrent: 'Current',
+      lyricsFixArtistMatch: 'Artist match',
+      lyricsFixSynced: 'Timed',
+      lyricsFixWeak: 'Duration off',
+      lyricsFixScriptMiss: 'Looks like a different song',
+      lyricsFixPickedByYou: 'Yours',
+      lyricsFixPasting: 'Or paste the correct lyrics',
+      lyricsFixPastePlaceholder: '[00:12.34] First line\n[00:15.00] Second line\n…plain text works too',
+      lyricsFixSave: 'Save',
+      lyricsFixInstrumental: 'This is instrumental',
+      lyricsFixReset: 'Restore auto match',
+      lyricsFixSend: 'Send feedback only',
+      lyricsFixSendHint: 'Pick a reason or write a note first',
+      lyricsFixClose: 'Close',
+      lyricsFixBusy: 'Working…',
+      lyricsFixPicked: 'Fixed',
+      lyricsFixPickedHint: 'You fixed these lyrics; auto matching will not overwrite them',
+      lyricsFixUndo: 'Undo',
+      lyricsFixNotInstrumental: 'Not instrumental?',
       artistOpen: 'View artist',
       artistIntro: 'Intro',
       artistNews: 'Recent news',
@@ -1148,9 +1228,9 @@ window.__ModuleLoader__.load({
       barNoSyncedAria: 'Text-only lyrics without timings. Click to open Now Playing',
       barNoSyncedHint: 'Text-only lyrics — open Now Playing to read them',
       barNoLyrics: 'No lyrics',
-      barNoLyricsHint: 'Click anywhere for Now Playing to search again',
+      barNoLyricsHint: 'Click anywhere for Now Playing to search again or paste lyrics',
       barNoLyricsAria: 'No lyrics found. Click to open Now Playing and search again',
-      barInstrumentalHint: 'Instrumental — no lyrics',
+      barInstrumentalHint: 'Instrumental — no lyrics; if this is wrong, fix it in Now Playing',
       barInstrumentalAria: 'Instrumental — no lyrics',
       barLyricsError: 'Lyrics failed to load',
       barLyricsErrorHint: 'Click anywhere for Now Playing to retry',
@@ -2708,6 +2788,31 @@ window.__ModuleLoader__.load({
 .dshm-pick-album{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;}
 .dshm-pick-note{margin:0;font-size:11px;line-height:1.6;color:var(--dsw-alias-label-tertiary);}
 .dshm-modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:4px;}
+/* 0.8.23 歌词修正弹窗 + 面板入口 */
+.dshm-lyricsfix{width:min(560px,calc(100% - 32px));max-height:calc(100vh - 48px);overflow:auto;}
+.dshm-lyricsfix-head{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.dshm-lyricsfix-head .dshm-iconbtn{margin:-6px -8px -6px 0;}
+.dshm-lyricsfix-label{font-size:12px;font-weight:600;color:var(--dsw-alias-label-secondary);margin-top:2px;}
+.dshm-lyricsfix-reasons{display:flex;flex-wrap:wrap;gap:6px;}
+.dshm-lyricsfix-reasons .dshm-chipbtn{font-size:12px;padding:5px 10px;border-radius:99px;}
+.dshm-lyricsfix-input,.dshm-textarea{width:100%;box-sizing:border-box;font:inherit;font-size:13px;line-height:1.5;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l1);border-radius:9px;padding:8px 10px;outline:none;}
+.dshm-lyricsfix-input::placeholder,.dshm-textarea::placeholder{color:var(--dsw-alias-label-tertiary);}
+.dshm-lyricsfix-input:focus-visible,.dshm-textarea:focus-visible{border-color:var(--dsw-alias-brand-primary);box-shadow:0 0 0 3px color-mix(in srgb,var(--dsw-alias-brand-primary) 18%,transparent);}
+.dshm-textarea{min-height:78px;resize:vertical;font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;}
+.dshm-lyricsfix-paste{display:flex;gap:8px;align-items:flex-start;}
+.dshm-lyricsfix-paste .dshm-textarea{flex:1;min-width:0;}
+.dshm-lyricsfix-paste .dshm-wbtn{flex:none;margin-top:1px;}
+.dshm-lyricsfix-cands{max-height:min(32vh,250px);}
+.dshm-lyricsfix-empty{font-size:12px;color:var(--dsw-alias-label-tertiary);padding:6px 2px;}
+.dshm-lyricsfix-ok{color:var(--dsw-alias-state-success-primary);}
+.dshm-lyricsfix-cur{color:var(--dsw-alias-brand-text);font-weight:600;}
+.dshm-lyricsfix-actions{justify-content:flex-end;flex-wrap:wrap;}
+.dshm-lyricsfix-open{font-size:11px;padding:3px 9px;border-radius:99px;gap:4px;margin-left:auto;}
+.dshm-source-chip-picked{color:var(--dsw-alias-brand-text);border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 40%,transparent);}
+.dshm-lyricsfix-row{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:8px;}
+.dshm-lyrics-emptybar{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;flex:none;margin:0 0 8px;padding:7px 10px;font-size:12px;color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l1);border-radius:10px;}
+.dshm-lyrics-emptybar .dshm-lyricsfix-row{margin:0 0 0 auto;justify-content:flex-end;}
+.dshm-lyrics-emptybar .dshm-chipbtn{font-size:11px;padding:3px 9px;border-radius:99px;}
 .dshm-wbtn-danger{background:var(--dsw-alias-state-error-primary);border-color:transparent;color:var(--dsw-alias-label-primary-inverted);}
 .dshm-wbtn-danger:hover{background:var(--dsw-alias-state-error-primary);filter:brightness(1.08);color:var(--dsw-alias-label-primary-inverted);}
 /* Background continuity: large content surfaces go translucent so the panel wash
@@ -2851,6 +2956,11 @@ window.__ModuleLoader__.load({
 .dshm-record-lyrics .dshm-lyric-line-active { color:#ffe0bb; background:transparent; font-weight:650; font-size:clamp(14px,1.7cqw,22px); }
 .dshm-record-lyrics .dshm-plain-lyrics { min-height:0; overflow:auto; }
 .dshm-record-lyrics .dshm-lyrics-hint { margin:auto; color:#d4c5bf; }
+.dshm-record-lyrics .dshm-lyricsfix-open { font-size:10px; padding:2px 8px; border-color:rgba(255,255,255,.25); background:rgba(0,0,0,.18); color:#ead9cf; margin-left:0; }
+.dshm-record-lyrics .dshm-lyricsfix-open:hover:not(:disabled) { background:rgba(0,0,0,.32); color:#fff; }
+.dshm-record-lyrics .dshm-source-chip { font-size:10px; color:#d4c5bf; background:rgba(0,0,0,.18); border-color:rgba(255,255,255,.2); }
+.dshm-record-lyrics .dshm-source-chip-picked { color:#ffe0bb; border-color:rgba(255,224,187,.5); }
+.dshm-record-lyrics .dshm-lyrics-empty .dshm-chipbtn { font-size:11px; border-color:rgba(255,255,255,.25); background:rgba(0,0,0,.18); color:#ead9cf; }
 .dshm-record-idle,.dshm-record-error { align-self:center; display:grid; place-items:center; gap:9px; text-align:center; }
 .dshm-record-idle { color:#e2c8b3; }
 .dshm-record-error { color:#ffd0bd; overflow-wrap:anywhere; }
@@ -2989,7 +3099,9 @@ window.__ModuleLoader__.load({
           let message = 'HTTP ' + res.status;
           try {
             const body = await res.json();
-            if (body && typeof body.error === 'string') message = body.error;
+            /* 修正歌词类接口的错误带中文说明（message），比错误码（error）更适合作提示 */
+            if (body && typeof body.message === 'string' && body.message) message = body.message;
+            else if (body && typeof body.error === 'string') message = body.error;
           } catch { /* non-JSON error body */ }
           throw new Error(message);
         }
@@ -2999,6 +3111,12 @@ window.__ModuleLoader__.load({
         library: () => request('/dsh-music/api/library'),
         rescan: () => request('/dsh-music/api/rescan', { method: 'POST' }),
         lyrics: (trackId, refresh) => request('/dsh-music/api/lyrics?track=' + encodeURIComponent(trackId) + (refresh ? '&refresh=1' : '')),
+        /* 0.8.23 歌词反馈与修正：候选清单 / 选一版 / 手动粘贴 / 恢复自动 / 只反馈 */
+        lyricsCandidates: (trackId) => request('/dsh-music/api/lyrics/candidates?track=' + encodeURIComponent(trackId)),
+        lyricsPick: (trackId, candidate, feedback) => request('/dsh-music/api/lyrics/pick', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ track: trackId, candidate, reason: feedback?.reason, note: feedback?.note }) }),
+        lyricsEdit: (trackId, body) => request('/dsh-music/api/lyrics/edit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ track: trackId, text: body?.text, instrumental: body?.instrumental, reason: body?.reason, note: body?.note }) }),
+        lyricsReset: (trackId, feedback) => request('/dsh-music/api/lyrics/reset', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ track: trackId, reason: feedback?.reason, note: feedback?.note }) }),
+        lyricsFeedback: (trackId, feedback) => request('/dsh-music/api/lyrics/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ track: trackId, reason: feedback?.reason, note: feedback?.note }) }),
         artist: (name) => request('/dsh-music/api/artist?name=' + encodeURIComponent(name)),
         artistImage: (name) => request('/dsh-music/api/reco/artist-image?name=' + encodeURIComponent(name)),
         recoSections: (taste) => request('/dsh-music/api/reco/sections' + tasteQuery(taste)),
@@ -3180,7 +3298,26 @@ window.__ModuleLoader__.load({
           if (inflightFor === trackId) inflightFor = null;
         }
       }
-      return { source: store, load };
+      /* 0.8.23 修正：pick / edit / reset 成功后把新载荷直接塞进 store——播放栏和正在播放面板
+       * 同时立刻刷新，不用再发一次 GET。trackId 已切走（用户换了歌）就只落盘不刷新。 */
+      function apply(trackId, data) {
+        /* 只有歌词载荷（带 trackId）才进 store；「只反馈」的 {ok:true} 不是歌词，不能把面板刷成空 */
+        if (!data || data.error || !data.trackId) return;
+        const cur = store.getSnapshot();
+        if (cur.trackId !== trackId) return;
+        store.set({ status: 'ready', data });
+      }
+      async function fix(trackId, kind, body) {
+        const data = kind === 'pick' ? await api.lyricsPick(trackId, body && body.candidate, body)
+          : kind === 'edit' ? await api.lyricsEdit(trackId, body)
+            : kind === 'reset' ? await api.lyricsReset(trackId, body)
+              : await api.lyricsFeedback(trackId, body);
+        /* 主机拒收（400：这一版没取到歌词 / 文本解析不出歌词…）→ 统一抛 message，弹窗原样显示 */
+        if (data && data.error) throw new Error(data.message || data.error);
+        apply(trackId, data);
+        return data;
+      }
+      return { source: store, load, candidates: (trackId) => api.lyricsCandidates(trackId), fix };
     }
 
     function createArtistService(api) {
@@ -6885,7 +7022,8 @@ window.__ModuleLoader__.load({
       const trackId = track ? track.id : null;
       const lyrSnap = useLyrics((s) => (trackId && s.trackId === trackId ? s : null));
       const [rightTab, setRightTab] = useState(null);
-      useEffect(() => { setRightTab(null); }, [trackId]);
+      const [fixOpen, setFixOpen] = useState(false);
+      useEffect(() => { setRightTab(null); setFixOpen(false); }, [trackId]);
       useEffect(() => { if (trackId) lyrics.load(trackId); }, [trackId, lyrics]);
 
       if (!track) {
@@ -6901,6 +7039,7 @@ window.__ModuleLoader__.load({
       const lyricsEmpty = !!(lyrSnap && lyrSnap.status === 'ready'
         && (!lyrSnap.data || lyrSnap.data.source === 'none' || lyrSnap.data.source === 'instrumental'
           || lyrSnap.data.instrumental || (!lyrSnap.data.synced && !lyrSnap.data.plain)));
+      const lyricsInstrumental = !!(lyrSnap && lyrSnap.data && (lyrSnap.data.instrumental || lyrSnap.data.source === 'instrumental'));
       const activeRightTab = rightTab || rightTabWish || (lyricsEmpty ? 'queue' : 'lyrics');
 
       const sourceName = nowSourceLabel(track, t);
@@ -6974,6 +7113,18 @@ window.__ModuleLoader__.load({
             activeRightTab === 'lyrics'
               ? h(LyricsPanel, { t, lyrics, player, useLyrics, usePlayer })
               : h('div', { className: 'dshm-queue' },
+                  /* 0.8.23：无歌词自动切到队列时，修正入口不能跟着藏起来——队列顶上留一条「没找到歌词 · 重新查找 / 手动贴歌词」 */
+                  lyricsEmpty && lyrSnap.data
+                    ? h('div', { className: 'dshm-lyrics-emptybar', role: 'note' },
+                        h('span', { className: 'dshm-ellipsis' }, lyricsInstrumental ? t('lyricsInstrumental') : (lyrSnap.data.message || t('lyricsNotFound'))),
+                        h('div', { className: 'dshm-lyricsfix-row' },
+                          lyricsInstrumental ? null : h('button', {
+                            type: 'button', className: 'dshm-chipbtn', onClick: () => lyrics.load(trackId, { force: true }),
+                          }, t('lyricsSearchAgain')),
+                          h('button', {
+                            type: 'button', className: 'dshm-chipbtn', onClick: () => setFixOpen(true),
+                          }, lyricsInstrumental ? t('lyricsFixNotInstrumental') : t('lyricsFixManualEntry'))))
+                    : null,
                   queue.length === 0
                     ? h('div', { className: 'dshm-state-body', style: { padding: '12px 8px' } }, t('queueEmpty'))
                     : h('div', { className: 'dshm-queue-list' },
@@ -6981,7 +7132,9 @@ window.__ModuleLoader__.load({
                           key: (tr.id || '') + ':' + i, track: tr, index: i,
                           isCurrent: i === queueIndex, playing: playing && i === queueIndex,
                           onPlay: (_tr, idx) => player.jumpTo(idx), onToggle: player.toggle, onOpenArtist: openArtistPage, t,
-                        })))))));
+                        }))))),
+          /* 同一首歌的歌词修正弹窗（队列顶上的入口也能打开） */
+          fixOpen && track ? portalToBody(h(LyricsFixDialog, { t, track, lyrics, current: lyrSnap ? lyrSnap.data : null, onClose: () => setFixOpen(false) })) : null));
     }
 
     /* ================================================================
@@ -8228,7 +8381,140 @@ window.__ModuleLoader__.load({
       if (source === 'netease') return t('lyricsSourceNetease');
       if (source === 'qq') return t('lyricsSourceQq');
       if (source === 'web') return t('lyricsSourceWeb');
+      if (source === 'manual') return t('lyricsSourceManual');
       return source || '';
+    }
+
+    /* ================================================================
+     * 11b-2. 歌词修正弹窗（0.8.23）：选原因 → 换一版 / 贴一版 / 标纯音乐 / 恢复自动匹配 / 只反馈。
+     * 原因和说明跟着任何一个动作一起留档（feedback.jsonl，只在本机）。
+     * ================================================================ */
+    const LYRICS_FIX_REASONS = ['Wrong', 'Timing', 'Text', 'Missing', 'Instrumental', 'Translation', 'Other'];
+
+    function LyricsFixDialog({ t, track, lyrics, current, onClose }) {
+      const trackId = track.id;
+      const [reason, setReason] = useState(null);
+      const [note, setNote] = useState('');
+      const [text, setText] = useState('');
+      const [cands, setCands] = useState({ status: 'loading', list: [], meta: null });
+      const [busy, setBusy] = useState(null);
+      const [error, setError] = useState(null);
+      const closeRef = useRef(null);
+      const onCloseRef = useRef(onClose);
+      onCloseRef.current = onClose;
+
+      useEffect(() => {
+        let alive = true;
+        setCands({ status: 'loading', list: [], meta: null });
+        lyrics.candidates(trackId).then(
+          (c) => { if (alive) setCands({ status: 'ready', list: (c && c.list) || [], meta: c }); },
+          (err) => { if (alive) setCands({ status: 'error', list: [], error: (err && err.message) || String(err) }); },
+        );
+        return () => { alive = false; };
+      }, [trackId]);
+
+      /* 焦点只落一次；键盘监听不跟着每次重渲染重建（歌词面板随播放进度频繁重渲染，onClose 每次都是新函数） */
+      useEffect(() => {
+        if (closeRef.current && closeRef.current.focus) closeRef.current.focus();
+        const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); onCloseRef.current(); } };
+        window.addEventListener('keydown', onKey, true);
+        return () => window.removeEventListener('keydown', onKey, true);
+      }, [trackId]);
+
+      const feedback = { reason, note: note.trim() || undefined };
+      const canSend = !!(feedback.reason || feedback.note);
+      const isInstrumental = !!(current && (current.instrumental || current.source === 'instrumental'));
+
+      async function run(kind, body, after) {
+        setBusy(kind);
+        setError(null);
+        try {
+          const data = await lyrics.fix(trackId, kind, body);
+          if (data && data.error) throw new Error(data.message || data.error);
+          if (after) after(data); else onClose();
+        } catch (err) {
+          setError((err && err.message) || String(err));
+        } finally {
+          setBusy(null);
+        }
+      }
+
+      const list = cands.list || [];
+      let listBody;
+      if (cands.status === 'loading') listBody = h('div', { className: 'dshm-lyricsfix-empty' }, t('lyricsFixCandidatesLoading'));
+      else if (cands.status === 'error') listBody = h('div', { className: 'dshm-lyricsfix-empty dshm-errorline', role: 'alert' }, t('lyricsFixCandidatesError') + '：' + cands.error);
+      else if (!list.length) listBody = h('div', { className: 'dshm-lyricsfix-empty' }, t('lyricsFixCandidatesEmpty'));
+      else listBody = h('div', { className: 'dshm-picker-list dshm-lyricsfix-cands', role: 'list', 'aria-label': t('lyricsFixCandidates') },
+        list.map((c, i) => h('button', {
+          key: c.key || i,
+          type: 'button',
+          role: 'listitem',
+          className: cx('dshm-pick', c.current && 'dshm-pick-on'),
+          'aria-current': c.current ? 'true' : undefined,
+          disabled: !!busy || !!c.current,
+          title: c.current ? t('lyricsFixCurrent') : t('lyricsFixUseHint'),
+          onClick: () => run('pick', { candidate: { source: c.source, id: c.id, title: c.title, artists: c.artists, duration: c.duration }, ...feedback }),
+        },
+          h('div', { className: 'dshm-pick-main' },
+            h('span', { className: 'dshm-pick-title' }, c.title || ''),
+            h('span', { className: 'dshm-pick-artist' }, (c.artists || []).join(' / ') || t('unknownArtist'))),
+          h('div', { className: 'dshm-pick-meta' }, [
+            h('span', { key: 's' }, lyricsSourceLabel(c.source, t)),
+            Number.isFinite(c.duration) ? h('span', { key: 'd' }, formatTime(Math.round(c.duration))) : null,
+            c.current ? h('span', { key: 'c', className: 'dshm-lyricsfix-cur' }, t('lyricsFixCurrent')) : null,
+            c.artistMatch ? h('span', { key: 'a', className: 'dshm-lyricsfix-ok' }, t('lyricsFixArtistMatch')) : null,
+            c.synced ? h('span', { key: 't' }, t('lyricsFixSynced')) : null,
+            c.weak ? h('span', { key: 'w', className: 'dshm-pick-flag' }, t('lyricsFixWeak')) : null,
+            c.scriptMiss ? h('span', { key: 'x', className: 'dshm-pick-flag' }, t('lyricsFixScriptMiss')) : null,
+          ].filter(Boolean)))));
+
+      const pasteReady = !!text.trim();
+      return h('div', {
+        className: 'dshm-modal-mask', role: 'presentation',
+        onClick: (e) => { if (e.target === e.currentTarget) onClose(); },
+      }, h('div', { className: 'dshm-modal dshm-lyricsfix', role: 'dialog', 'aria-modal': true, 'aria-label': t('lyricsFixTitle') },
+        h('div', { className: 'dshm-lyricsfix-head' },
+          h('h3', { className: 'dshm-modal-title' }, t('lyricsFixTitle')),
+          h(IconButton, { ref: closeRef, label: t('lyricsFixClose'), onClick: onClose, disabled: !!busy }, h(IconClose, { size: 16 }))),
+        h('p', { className: 'dshm-modal-body' }, t('lyricsFixSub')),
+        h('div', { className: 'dshm-lyricsfix-label' }, t('lyricsFixReason')),
+        h('div', { className: 'dshm-lyricsfix-reasons', role: 'group', 'aria-label': t('lyricsFixReason') },
+          LYRICS_FIX_REASONS.map((r) => h('button', {
+            key: r, type: 'button', className: cx('dshm-chipbtn', reason === r && 'dshm-chipbtn-on'),
+            'aria-pressed': reason === r, disabled: !!busy,
+            onClick: () => setReason(reason === r ? null : r),
+          }, t('lyricsFixReason' + r)))),
+        h('input', {
+          className: 'dshm-lyricsfix-input', type: 'text', value: note, maxLength: 200, disabled: !!busy,
+          placeholder: t('lyricsFixNotePlaceholder'), 'aria-label': t('lyricsFixNote'),
+          onChange: (e) => setNote(e.target.value),
+        }),
+        h('div', { className: 'dshm-lyricsfix-label' }, t('lyricsFixCandidates')),
+        listBody,
+        h('div', { className: 'dshm-lyricsfix-label' }, t('lyricsFixPasting')),
+        h('div', { className: 'dshm-lyricsfix-paste' },
+          h('textarea', {
+            className: 'dshm-textarea', value: text, rows: 3, spellCheck: false, disabled: !!busy,
+            placeholder: t('lyricsFixPastePlaceholder'), 'aria-label': t('lyricsFixPasting'),
+            onChange: (e) => setText(e.target.value),
+          }),
+          h('button', {
+            type: 'button', className: cx('dshm-wbtn', pasteReady && 'dshm-wbtn-primary'),
+            disabled: !!busy || !pasteReady, onClick: () => run('edit', { text, ...feedback }),
+          }, busy === 'edit' ? t('lyricsFixBusy') : t('lyricsFixSave'))),
+        error ? h('div', { className: 'dshm-errorline', role: 'alert' }, h(IconAlert, { size: 14 }), error) : null,
+        h('div', { className: 'dshm-modal-actions dshm-lyricsfix-actions' },
+          current && current.picked
+            ? h('button', { type: 'button', className: 'dshm-wbtn', disabled: !!busy, onClick: () => run('reset', feedback) }, busy === 'reset' ? t('lyricsFixBusy') : t('lyricsFixReset'))
+            : null,
+          !isInstrumental
+            ? h('button', { type: 'button', className: 'dshm-wbtn', disabled: !!busy, onClick: () => run('edit', { instrumental: true, ...feedback }) }, t('lyricsFixInstrumental'))
+            : null,
+          h('button', {
+            type: 'button', className: cx('dshm-wbtn', canSend && 'dshm-wbtn-primary'),
+            disabled: !!busy || !canSend, title: canSend ? undefined : t('lyricsFixSendHint'),
+            onClick: () => run('feedback', feedback),
+          }, busy === 'feedback' ? t('lyricsFixBusy') : t('lyricsFixSend')))));
     }
 
     function LyricsPanel({ t, lyrics, player, useLyrics, usePlayer }) {
@@ -8237,6 +8523,8 @@ window.__ModuleLoader__.load({
       const duration = usePlayer((s) => s.duration);
       const trackId = track ? track.id : null;
       const snap = useLyrics((s) => (s.trackId === trackId ? s : null));
+      const [fixOpen, setFixOpen] = useState(false);
+      useEffect(() => { setFixOpen(false); }, [trackId]);
 
       useEffect(() => { if (trackId) lyrics.load(trackId); }, [trackId]);
 
@@ -8288,10 +8576,15 @@ window.__ModuleLoader__.load({
           h('div', { className: 'dshm-lyrics-empty' },
             h('div', { className: 'dshm-lyrics-hint' }, instrumental ? t('lyricsInstrumental') : (snap.data && snap.data.message) || t('lyricsNotFound')),
             instrumental ? null : h('div', { className: 'dshm-lyrics-hint' }, t('lyricsNotFoundBody')),
-            h('button', {
-              type: 'button', className: 'dshm-chipbtn', style: { marginTop: '6px' },
-              onClick: () => lyrics.load(trackId, { force: true }),
-            }, t('lyricsSearchAgain'))));
+            h('div', { className: 'dshm-lyricsfix-row' },
+              instrumental ? null : h('button', {
+                type: 'button', className: 'dshm-chipbtn',
+                onClick: () => lyrics.load(trackId, { force: true }),
+              }, t('lyricsSearchAgain')),
+              /* 没词可以贴一版；标成了纯音乐也可以说「不是」 */
+              h('button', {
+                type: 'button', className: 'dshm-chipbtn', onClick: () => setFixOpen(true),
+              }, instrumental ? t('lyricsFixNotInstrumental') : t('lyricsFixManualEntry')))));
       } else if (lines && lines.length) {
         body = h('div', { className: 'dshm-lyrics-scroll', ref: scrollRef, role: 'list' },
           lines.map((line, i) => h('button', {
@@ -8313,15 +8606,28 @@ window.__ModuleLoader__.load({
       }
 
       const synced = !!(lines && lines.length && snap.status !== 'loading');
+      const hasLyrics = !!(snap.data && snap.data.source && snap.data.source !== 'none' && snap.data.source !== 'instrumental' && !snap.data.instrumental);
+      const picked = !!(snap.data && snap.data.picked);
+      const openFix = () => setFixOpen(true);
       return h('section', { className: 'dshm-lyrics', 'aria-label': t('lyricsTitle') },
         h('div', { className: 'dshm-lyrics-head' },
           h(IconNote, { size: 14 }),
           t('lyricsTitle'),
-          snap.data && snap.data.source && snap.data.source !== 'none' && snap.data.source !== 'instrumental' && !snap.data.instrumental
-            ? h('span', { className: 'dshm-source-chip' }, t('lyricsSource') + ' · ' + lyricsSourceLabel(snap.data.source, t))
+          hasLyrics ? h('span', { className: 'dshm-source-chip' }, t('lyricsSource') + ' · ' + lyricsSourceLabel(snap.data.source, t)) : null,
+          picked ? h('span', { className: 'dshm-source-chip dshm-source-chip-picked', title: t('lyricsFixPickedHint') }, t('lyricsFixPicked')) : null,
+          picked ? h('button', {
+            type: 'button', className: 'dshm-chipbtn dshm-lyricsfix-open', disabled: snap.status === 'loading',
+            onClick: () => lyrics.fix(trackId, 'reset', {}).catch(() => {}),
+          }, t('lyricsFixUndo')) : null,
+          hasLyrics && snap.status === 'ready'
+            ? h('button', {
+              type: 'button', className: 'dshm-chipbtn dshm-lyricsfix-open', onClick: openFix,
+              'aria-label': t('lyricsFixOpenAria'), title: t('lyricsFixOpen'),
+            }, h(IconThumbDown, { size: 12 }), t('lyricsFixOpen'))
             : null,
           synced ? h('span', { className: 'dshm-lyrics-hint' }, t('lyricsClickHint')) : null),
-        body);
+        body,
+        fixOpen && track ? portalToBody(h(LyricsFixDialog, { t, track, lyrics, current: snap.data, onClose: () => setFixOpen(false) })) : null);
     }
 
     /* ================================================================

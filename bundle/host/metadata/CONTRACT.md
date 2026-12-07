@@ -61,6 +61,25 @@ title/artist/album/duration 在 **`record.meta`** 下（album/duration 可为 nu
 
 LRC 解析：`syncedLyrics` 行 `[mm:ss.xx] 文本` → `{time: mm*60+ss.xx, text}`；多时间标签复用同行文本；空文本行保留（间奏）。`plainLyrics` 原样作 plain。
 
+### 1b. 歌词反馈与修正（0.8.23）
+
+载荷新增两个字段：`picked: boolean`（true = 用户修正过的版本，refresh 不会覆盖，直到 reset）、`cand: { source, id, title, artists, duration } | null`（这一版歌词来自哪条候选；手动修正为 `{ source:"manual", id:null, … }`）。source 多一个 `"manual"`。
+
+| 方法 / 路径 | 请求体 | 成功 200 | 失败 |
+| --- | --- | --- | --- |
+| `GET /dsh-music/api/lyrics/candidates?track=<id>` | — | `{ trackId, title, artist, duration, current:{source,picked,cand}\|null, list:[{ key, source, id, title, artists, duration, synced(true/false/null), score, artistMatch, weak, scriptMiss, current }] }`，歌手匹配的排最前 | 404 同上 |
+| `POST /dsh-music/api/lyrics/pick` | `{ track, candidate:{ source, id, title?, artists?, duration? }, reason?, note? }` | 新的歌词载荷（`picked:true`） | 400 `{error:"badcandidate"\|"empty", message}` |
+| `POST /dsh-music/api/lyrics/edit` | `{ track, text?, instrumental?, reason?, note? }` | 新的歌词载荷（source `manual` 或 `instrumental`，`picked:true`） | 400 `{error:"empty", message}` |
+| `POST /dsh-music/api/lyrics/reset` | `{ track, reason?, note? }` | 重新自动匹配后的载荷（会重新联网） | 404 同上 |
+| `POST /dsh-music/api/lyrics/feedback` | `{ track, reason?, note? }` | `{ ok:true }` | 400 `{error:"empty"}`（原因和说明都为空） |
+
+请求体非对象 / 非法 JSON → 400；超过 256 KB → 413。`reason` ≤ 64 字符、`note` ≤ 500 字符。
+所有修正与反馈追加到 `cache/lyrics/feedback.jsonl`（每行 `{ at, trackId, title, artist, album, duration, action, reason, note, from:{source,cand,attempts}, to }`），只落本机、不上传。
+
+管线变更：LRCLIB 搜索命中但歌手对不上的「弱命中」不再短路——先让网易云 / QQ 说话，两家都没有才用弱命中兜底（attempts 里留 `lrclib:weak`）。
+
+旧缓存迁移：0.8.22 及更早写下的 `source:"lrclib"` 缓存没有 `cand` 字段（可能就是这种错词）。读取时 `cand === undefined && source === "lrclib"` 视为过期：跳过缓存按新管线重查一次（attempts 首项 `cache:stale`），新结果带 `cand` 重新落盘后恢复正常命中。none / instrumental / 其他来源的旧缓存不受影响。
+
 ## 2. 歌手端点（F4）
 
 `GET /dsh-music/api/artist?name=<artist>`  （kind: exact；仅 GET；name 为歌手名原文）
@@ -89,6 +108,7 @@ LRC 解析：`syncedLyrics` 行 `[mm:ss.xx] 文本` → `{time: mm*60+ss.xx, tex
 
 ```
 cache/lyrics/<trackId>.json        每首已解析歌词（任意来源），二次打开秒开
+cache/lyrics/feedback.jsonl        歌词修正 / 反馈留档（0.8.23，只追加）
 cache/lyrics/web/<slug>.json       联网调研歌词兜底（scripts/content 预填）
 cache/artists/<slug>.json          歌手内容（scripts/content 预填）
 ```

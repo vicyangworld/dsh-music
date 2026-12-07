@@ -45,6 +45,11 @@ let miniMenuDefault = false;
 /* 0.8.9 test hook: when set, the mini-bar root box reports this `top` (top < 180 ⇒ ··· menu opens downward) */
 let miniBoxTop = null;
 let playBarLyricFrame = null;
+/* 0.8.23 test hooks：单独调用 LyricsPanel 时把它的第一个 useState(false)（fixOpen）置为 true，
+ * 以及预置「歌词修正弹窗」的候选列表状态（setter 是 noop，异步加载后树不会自己变）。 */
+let lyricsFixOpen = false;
+let lyricsFixCands = null;
+let lyricsFixInputs = null; /* { pending: [...] } — 按顺序替换弹窗里 useState('') 的值（note, text） */
 const React = {
   Fragment: 'Fragment',
   createElement: (type, props, ...children) => {
@@ -64,6 +69,10 @@ const React = {
     if (v === 'library') v = libTabDefault;
     /* test hook: open the mini-bar ··· menu */
     if (v === false && miniMenuDefault) v = true;
+    /* 0.8.23 test hooks (consume-once; only meaningful when the panel / dialog is rendered in isolation) */
+    if (v === false && lyricsFixOpen) { lyricsFixOpen = false; v = true; }
+    if (v && typeof v === 'object' && v.status === 'loading' && Array.isArray(v.list) && v.meta === null && lyricsFixCands) { v = lyricsFixCands; lyricsFixCands = null; }
+    if (v === '' && lyricsFixInputs && lyricsFixInputs.pending.length) v = lyricsFixInputs.pending.shift();
     /* 十七期 test hook: 预置「音源候选弹窗」状态（setter 是 noop，异步 setState 后树不会自己变） */
     if (v === null && pickerDefault) v = pickerDefault;
     /* 九期 test hook：按顺序把前几个 useState(null) 换成 listModalPlan 里的值（跳过 listModalSkip 个），
@@ -92,14 +101,22 @@ const localStorage = {
   setItem(k, v) { this._v[k] = String(v); }, removeItem(k) { delete this._v[k]; },
 };
 let captured = null;
+/* window listeners are recorded (useEffect cleanups never run in this harness) so a dialog's Escape hook can be asserted */
+const windowListeners = [];
 const windowMock = {
   __ModuleLoader__: { load: (def) => { captured = def; } },
   localStorage, innerWidth: 1440, innerHeight: 900,
-  addEventListener: noop, removeEventListener: noop,
+  addEventListener: (type, fn, capture) => { windowListeners.push({ type, fn, capture }); },
+  removeEventListener: (type, fn) => { const i = windowListeners.findIndex((l) => l.type === type && l.fn === fn); if (i >= 0) windowListeners.splice(i, 1); },
   confirm: () => true,
 };
 const fetchCalls = [];
 const fetchBodies = [];
+/* 0.8.23 歌词反馈与修正：主机路由的可变 mock（见 5z3 块） */
+let lyricsGetMock = { trackId: 't1', source: 'lrclib', synced: true, instrumental: false, picked: false, cand: null, fetchedAt: 0,
+  lines: [{ time: 0, text: '第一句' }, { time: 5, text: '第二句' }, { time: 10, text: '第三句' }, { time: 15, text: '第四句' }], plain: '第一句\n第二句\n第三句\n第四句' };
+let lyricsCandsMock = { trackId: 't1', title: '测试歌曲', artist: '测试歌手', duration: 200, current: null, list: [] };
+let lyricsFixMock = { pick: { trackId: 't1', source: 'qq', picked: true }, edit: { trackId: 't1', source: 'manual', picked: true }, reset: { trackId: 't1', source: 'lrclib', picked: false }, feedback: { ok: true } };
 /* 5z3：可变历史 mock —— POST 追加事件并同步更新统计，验证「播放事件落库 → 统计/排行实时刷新」 */
 let histEventsMock = [];
 let histStatsMock = { totalPlays: 0, totalSeconds: 0, uniqueSongs: 0, uniqueArtists: 0, topSongs: [], topArtists: [], daily: [], skippedCount: 0, avgCompletion: 0 };
@@ -263,6 +280,13 @@ const fetchMock = async (url, init) => {
     return { ok: false, status: 500, json: async () => ({ error: '喜欢服务内部错误' }) };
   }
   if (previewMock && url.includes('/library/preview')) return { ok: false, status: previewMock.status || 409, json: async () => ({ error: previewMock.error }) };
+  /* 0.8.23 歌词反馈与修正：五个主机路由 */
+  if (url.includes('/dsh-music/api/lyrics/candidates')) return { ok: true, json: async () => lyricsCandsMock };
+  if (url.includes('/dsh-music/api/lyrics/pick')) return { ok: true, json: async () => lyricsFixMock.pick };
+  if (url.includes('/dsh-music/api/lyrics/edit')) return { ok: true, json: async () => lyricsFixMock.edit };
+  if (url.includes('/dsh-music/api/lyrics/reset')) return { ok: true, json: async () => lyricsFixMock.reset };
+  if (url.includes('/dsh-music/api/lyrics/feedback')) return { ok: true, json: async () => lyricsFixMock.feedback };
+  if (url.includes('/dsh-music/api/lyrics?')) return { ok: true, json: async () => lyricsGetMock };
   return { ok: true, json: async () => body };
 };
 /* ---- minimal HTMLAudioElement mock: lets the real player engine load/seek ----
@@ -3326,6 +3350,263 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     && /\.dshm-minitoggle-on:hover:not\(:disabled\)\{background:color-mix\(in srgb,var\(--dsw-alias-brand-primary\) 26%,transparent\);\}/.test(src));
   localStorage.removeItem('dsh-music.prefs');
   store.set({ ...saved, toast: null });
+}
+
+/* 5z3) 0.8.23 歌词反馈与修正：真实 lyrics 服务 + fetchMock 的五个主机路由。
+ * 链路：面板「歌词不对？」→ 弹窗（原因 / 换一版 / 粘贴 / 恢复自动匹配 / 只反馈）→ service.fix → POST → store 立即刷新。 */
+{
+  const lyricsSvc = services['music'].lyrics;
+  check('lyrics service exposes fix() / candidates() alongside load()', !!lyricsSvc && typeof lyricsSvc.fix === 'function' && typeof lyricsSvc.load === 'function' && typeof lyricsSvc.candidates === 'function');
+  const post = (route) => { const hit = fetchBodies.filter((x) => x.url.includes('/dsh-music/api/lyrics/' + route)).pop(); return hit ? JSON.parse(hit.body) : null; };
+  const lastGet = (q) => fetchCalls.filter((u) => String(u).includes(q)).pop();
+  const cand = { source: 'qq', id: '0047vbLK0VJXsg', title: "Don't Break My Heart", artists: ['窦唯'], duration: 318 };
+
+  /* A. 真实曲库 id：修正后 store 立即换成主机返回的歌词（面板 + 播放栏同步刷新，不用等下一次 load） */
+  await lyricsSvc.load('0123456789abcdef');
+  check('lyrics.load GETs the lyrics route for the real track id', !!lastGet('/dsh-music/api/lyrics?track=0123456789abcdef'), String(lastGet('/dsh-music/api/lyrics?track=')));
+  lyricsFixMock.pick = { trackId: '0123456789abcdef', source: 'qq', picked: true, cand: { source: 'qq', id: 'q1' }, synced: true, lines: [{ time: 0, text: '换到的词' }], plain: '换到的词' };
+  await lyricsSvc.fix('0123456789abcdef', 'pick', { candidate: { ...cand, id: 'q1' }, reason: 'Wrong', note: '唱的不是这首' });
+  let body = post('pick');
+  check('fix(pick) POSTs track + candidate + reason + note to /lyrics/pick',
+    !!body && body.track === '0123456789abcdef' && body.candidate && body.candidate.source === 'qq' && body.candidate.id === 'q1' && body.candidate.artists[0] === '窦唯' && body.candidate.duration === 318 && body.reason === 'Wrong' && body.note === '唱的不是这首',
+    JSON.stringify(body));
+  let snap = lyricsSvc.source.getSnapshot();
+  check('after pick the lyrics store holds the picked version (picked:true) for the same track',
+    snap.trackId === '0123456789abcdef' && snap.status === 'ready' && snap.data && snap.data.picked === true && snap.data.source === 'qq',
+    JSON.stringify({ trackId: snap.trackId, status: snap.status, source: snap.data && snap.data.source, picked: snap.data && snap.data.picked }));
+  await lyricsSvc.fix('ffffffffffffffff', 'pick', { candidate: cand });
+  check('a fix for another track does not overwrite the current lyrics store', lyricsSvc.source.getSnapshot().trackId === '0123456789abcdef');
+
+  lyricsFixMock.edit = { trackId: '0123456789abcdef', source: 'manual', picked: true };
+  await lyricsSvc.fix('0123456789abcdef', 'edit', { text: '[00:01.00]贴的词', reason: 'Text' });
+  body = post('edit');
+  check('fix(edit) POSTs track + text (+ reason) to /lyrics/edit', !!body && body.track === '0123456789abcdef' && body.text === '[00:01.00]贴的词' && body.reason === 'Text', JSON.stringify(body));
+  await lyricsSvc.fix('0123456789abcdef', 'edit', { instrumental: true });
+  body = post('edit');
+  check('fix(edit instrumental) sends instrumental:true and no text', !!body && body.instrumental === true && body.text === undefined, JSON.stringify(body));
+  check('after edit the store shows the manual version', lyricsSvc.source.getSnapshot().data.source === 'manual');
+
+  await lyricsSvc.fix('0123456789abcdef', 'reset', {});
+  body = post('reset');
+  check('fix(reset) POSTs to /lyrics/reset and the store returns to auto matching',
+    !!body && body.track === '0123456789abcdef' && lyricsSvc.source.getSnapshot().data.picked === false, JSON.stringify(body));
+
+  await lyricsSvc.fix('0123456789abcdef', 'feedback', { reason: 'Timing', note: '慢半拍' });
+  body = post('feedback');
+  check('fix(feedback) POSTs reason + note without touching the store version', !!body && body.reason === 'Timing' && body.note === '慢半拍' && lyricsSvc.source.getSnapshot().data.picked === false, JSON.stringify(body));
+
+  /* 主机报错（如 400「这一版没取到歌词」）→ fix 原样抛出 message，弹窗显示 */
+  const keepPick = lyricsFixMock.pick;
+  lyricsFixMock.pick = { error: 'empty', message: '这一版没取到歌词，换一个试试' };
+  let thrown = null;
+  try { await lyricsSvc.fix('0123456789abcdef', 'pick', { candidate: cand }); } catch (e) { thrown = e; }
+  check('a host error body surfaces as the server message (dialog shows it)', !!thrown && thrown.message === '这一版没取到歌词，换一个试试', String(thrown && thrown.message));
+  lyricsFixMock.pick = keepPick;
+
+  /* B. 面板：有词 → 「歌词不对？」；已修正 → 「已修正」+「撤销」；无词 → 「手动贴歌词」；纯音乐 → 「这不是纯音乐？」 */
+  const store = playerSvc.source;
+  const track = { id: 't1', title: '测试歌曲', artist: '测试歌手', album: '测试专辑', duration: 200, audioUrl: '/dsh-music/audio/t1', source: 'dsh-music' };
+  realPlayTracks([track], 0, { autoplay: false });
+  state.view = 'now';
+  /* expand(…, stopAt) 只在「函数组件的直接返回值」上生效，嵌在宿主元素里就找不到；这里自己沿着原始树（逐个调用函数组件）找未展开的元素 */
+  const findEl = (node, name) => {
+    if (!node || typeof node !== 'object') return null;
+    if (Array.isArray(node)) { for (const c of node) { const r = findEl(c, name); if (r) return r; } return null; }
+    if (typeof node.type === 'function') return node.type.name === name ? node : findEl(node.type(node.props), name);
+    return findEl(node.children, name);
+  };
+  const nowPropsFor = (lyr) => ({ ...baseProps, usePlayer: (sel) => sel(store.getSnapshot()), useLyrics: (sel) => sel(lyr) });
+  /* 唱片主题：LyricsPanel 常驻（无词 / 纯音乐状态的入口在这里验；正在播放页无词时自动切到队列，面板不渲染） */
+  const recordPropsFor = (lyr) => ({ ...nowPropsFor(lyr), useUi: (sel) => sel({ ...state, view: 'record', theme: 'record' }) });
+  const panelElFor = (lyr, propsFor = nowPropsFor) => findEl(music(propsFor(lyr)), 'LyricsPanel');
+  const panelOf = (lyr, propsFor) => expand(panelElFor(lyr, propsFor));
+  const fixEntry = (tree) => walk(tree).find((n) => cls(n).split(' ').includes('dshm-lyricsfix-open') && (n.children || []).some((c) => typeof c === 'string' && c === 'lyricsFixOpen'));
+  const chipBtns = (tree) => walk(tree).filter((n) => cls(n).split(' ').includes('dshm-chipbtn') && n.type === 'button');
+  const ready = { trackId: 't1', status: 'ready', data: { source: 'lrclib', synced: true, lines: lyricsGetMock.lines, plain: 'p', picked: false, cand: null } };
+  let panel = panelOf(ready);
+  let open = fixEntry(panel);
+  check('panel with lyrics shows the「歌词不对？」entry (aria-label, not hover-only)', !!open && open.props['aria-label'] === 'lyricsFixOpenAria' && !cls(open).includes('dshm-chipbtn-ghost'), open ? cls(open) : 'no entry');
+  check('panel hides「已修正」/「撤销」before any fix', !has(panel, (n) => cls(n).split(' ').includes('dshm-source-chip-picked')) && !has(panel, (n) => textOf(n) === 'lyricsFixUndo'));
+  const pickedState = { trackId: 't1', status: 'ready', data: { source: 'manual', synced: true, lines: lyricsGetMock.lines, plain: 'p', picked: true } };
+  panel = panelOf(pickedState);
+  const pickedChip = panel ? walk(panel).find((n) => cls(n).split(' ').includes('dshm-source-chip-picked')) : null;
+  const undo = panel ? walk(panel).find((n) => textOf(n) === 'lyricsFixUndo') : null;
+  check('panel marks a user-fixed version:「已修正」chip (with hint) +「撤销」button', !!pickedChip && textOf(pickedChip) === 'lyricsFixPicked' && pickedChip.props.title === 'lyricsFixPickedHint' && !!undo && undo.type === 'button' && typeof undo.props.onClick === 'function');
+  check('manual source reads as 手动修正 in the source chip', !!panel && textOf(panel).includes('lyricsSourceManual'));
+  if (undo) {
+    const b = fetchBodies.length;
+    undo.props.onClick();
+    await new Promise((r) => setTimeout(r, 0));
+    check('「撤销」calls the reset route for the current track', fetchBodies.slice(b).some((x) => x.url.includes('/dsh-music/api/lyrics/reset') && JSON.parse(x.body).track === 't1'),
+      JSON.stringify(fetchBodies.slice(b).map((x) => x.url)));
+  }
+  const noneState = { trackId: 't1', status: 'ready', data: { source: 'none', message: '暂时没有找到歌词', lines: [], plain: '', instrumental: false } };
+  let btns = chipBtns(panelOf(noneState, recordPropsFor)).map(textOf);
+  check('no-lyrics state offers 重新查找 + 手动贴歌词', btns.length === 2 && btns.includes('lyricsSearchAgain') && btns.includes('lyricsFixManualEntry'), btns.join('|'));
+  const instState = { trackId: 't1', status: 'ready', data: { source: 'instrumental', instrumental: true, lines: [], plain: '' } };
+  btns = chipBtns(panelOf(instState, recordPropsFor)).map(textOf);
+  check('instrumental state offers「这不是纯音乐？」(and no 重新查找)', btns.length === 1 && btns[0] === 'lyricsFixNotInstrumental', btns.join('|'));
+  /* 无词时右栏自动切到队列（既有设计）：修正入口跟着到队列顶上，不能被藏起来 */
+  const nowEl = (lyr) => findEl(music(nowPropsFor(lyr)), 'NowPlayingView');
+  let nowTree = expand(nowEl(noneState));
+  const selectedTab = walk(nowTree).find((n) => n.props && n.props.role === 'tab' && n.props['aria-selected'] === true);
+  let bar = walk(nowTree).find((n) => cls(n) === 'dshm-lyrics-emptybar');
+  check('no lyrics → right column still auto-switches to the queue tab, with a fix bar on top of it',
+    !!selectedTab && textOf(selectedTab).includes('tabNowQueue') && !!bar && bar.props.role === 'note' && textOf(bar).includes('暂时没有找到歌词')
+    && has(bar, (n) => textOf(n) === 'lyricsSearchAgain') && has(bar, (n) => textOf(n) === 'lyricsFixManualEntry'), bar ? textOf(bar) : 'no bar');
+  nowTree = expand(nowEl(instState));
+  bar = walk(nowTree).find((n) => cls(n) === 'dshm-lyrics-emptybar');
+  check('instrumental → queue tab + fix bar says 纯音乐 with「这不是纯音乐？」only', !!bar && textOf(bar).includes('lyricsInstrumental') && has(bar, (n) => textOf(n) === 'lyricsFixNotInstrumental') && !has(bar, (n) => textOf(n) === 'lyricsSearchAgain'), bar ? textOf(bar) : 'no bar');
+  check('with lyrics the queue tab has no fix bar', !has(expand(nowEl(ready)), (n) => cls(n) === 'dshm-lyrics-emptybar'));
+  const nowNoneEl = nowEl(noneState); /* 先取元素：findEl 会把整棵树的组件都调一遍，别让它吃掉 hook */
+  lyricsFixOpen = true;
+  const rawNow = nowNoneEl.type(nowNoneEl.props);
+  lyricsFixOpen = false;
+  const dlgFromBar = walk(rawNow).find((n) => typeof n.type === 'function' && n.type.name === 'LyricsFixDialog');
+  check('the queue-top 手动贴歌词 opens the same fix dialog (with the none payload as current)', !!dlgFromBar && dlgFromBar.props.track === track && dlgFromBar.props.current === noneState.data);
+
+  /* C. 面板打开弹窗（hook 把 fixOpen 置 true）：弹窗挂载即 GET candidates（真实服务） */
+  const panelEl = panelElFor(ready);
+  check('LyricsPanel is reachable in the now-playing tree', !!panelEl && typeof panelEl.type === 'function' && panelEl.type.name === 'LyricsPanel');
+  lyricsCandsMock = { trackId: 't1', title: '测试歌曲', artist: '测试歌手', duration: 200, current: { source: 'lrclib', picked: false, cand: null },
+    list: [
+      { key: 'qq|窦唯|318', source: 'qq', id: '0047vbLK0VJXsg', title: "Don't Break My Heart", artists: ['窦唯'], duration: 318, synced: null, artistMatch: true, weak: false, scriptMiss: false, score: 129.1 },
+      { key: 'lrclib|yusei|318', source: 'lrclib', id: '40924844', title: "Don't Break My Heart", artists: ['Yusei'], duration: 318, synced: true, artistMatch: false, weak: false, scriptMiss: true, score: 103.1, current: true },
+      { key: 'netease|357245|316', source: 'netease', id: '357245', title: "Don't Break My Heart", artists: ['黑豹乐队'], duration: 316, synced: null, artistMatch: false, weak: true, scriptMiss: false, score: 97.9 },
+    ] };
+  lyricsFixOpen = true;
+  const raw = panelEl.type(panelEl.props);
+  lyricsFixOpen = false;
+  const dlgEl = walk(raw).find((n) => typeof n.type === 'function' && n.type.name === 'LyricsFixDialog');
+  check('clicking「歌词不对？」mounts the fix dialog (rendered via portalToBody)', !!dlgEl && dlgEl.props.track === track && typeof dlgEl.props.lyrics.fix === 'function');
+  const openTree = expand(raw); /* 展开才会调用 LyricsFixDialog → 挂载 effect → GET candidates */
+  await new Promise((r) => setTimeout(r, 0));
+  check('opening the fix dialog GETs /lyrics/candidates for the track', !!lastGet('/dsh-music/api/lyrics/candidates?track=t1'), String(lastGet('/dsh-music/api/lyrics/candidates')));
+  const maskEl = walk(openTree).find((n) => cls(n) === 'dshm-modal-mask');
+  check('the fix dialog renders as a modal (mask + role=dialog + aria-modal)', !!maskEl && typeof maskEl.props.onClick === 'function' && has(maskEl, (n) => cls(n) === 'dshm-modal dshm-lyricsfix' && n.props.role === 'dialog' && n.props['aria-modal'] === true));
+  check('the dialog traps Escape at capture phase (closing without touching the player hotkeys)', windowListeners.some((l) => l.type === 'keydown' && l.capture === true));
+
+  /* D. 弹窗内容（直接调用组件；候选列表 / 文本框 / 原因用 hook 预置，setter 是 noop） */
+  const Dialog = dlgEl ? dlgEl.type : null;
+  if (typeof Dialog === 'function') {
+    let closes = 0;
+    const props = { t: (k) => k, track, lyrics: lyricsSvc, current: ready.data, onClose: () => { closes += 1; } };
+    const footer = (tree) => walk(tree).filter((n) => n.type === 'button' && /dshm-wbtn/.test(cls(n)) && (n.children || []).some((c) => typeof c === 'string' && /^lyricsFix/.test(c)));
+    const render = (extra = {}, plan = [], inputs = null, cands = null) => {
+      listModalPlan.push(...plan);
+      lyricsFixInputs = inputs ? { pending: [...inputs] } : null;
+      lyricsFixCands = cands ? { status: 'ready', list: cands, meta: lyricsCandsMock } : null;
+      const tree = expand(Dialog({ ...props, ...extra }));
+      listModalPlan.length = 0; lyricsFixInputs = null; lyricsFixCands = null;
+      return tree;
+    };
+    await lyricsSvc.load('t1');
+    let tree = render({}, [], null, lyricsCandsMock.list);
+    const reasons = walk(tree).filter((n) => cls(n).split(' ').includes('dshm-chipbtn') && /^lyricsFixReason/.test(textOf(n)));
+    check('dialog lists the 7 reasons as toggle chips (none pressed initially)', reasons.length === 7 && reasons.every((b) => b.props['aria-pressed'] === false && typeof b.props.onClick === 'function'), reasons.map(textOf).join('|'));
+    const picks = walk(tree).filter((n) => cls(n).split(' ').includes('dshm-pick') && n.type === 'button');
+    check('dialog renders every candidate with title / artist / source / duration',
+      picks.length === 3 && textOf(picks[0]).includes('窦唯') && textOf(picks[0]).includes('lyricsSourceQq') && textOf(picks[0]).includes('5:18') && textOf(picks[2]).includes('lyricsSourceNetease'),
+      picks.map(textOf).join(' | '));
+    check('candidate badges: 歌手匹配 (ok) / 带时间轴 / 时长不符 (flag) / 疑似同名不同歌 (flag)',
+      has(picks[0], (n) => cls(n) === 'dshm-lyricsfix-ok') && has(picks[1], (n) => cls(n) === 'dshm-pick-flag' && textOf(n) === 'lyricsFixScriptMiss') && has(picks[2], (n) => cls(n) === 'dshm-pick-flag' && textOf(n) === 'lyricsFixWeak'));
+    check('the current version is marked 当前 and cannot be re-picked', cls(picks[1]).split(' ').includes('dshm-pick-on') && picks[1].props.disabled === true && picks[1].props['aria-current'] === 'true' && picks[1].props.title === 'lyricsFixCurrent');
+    picks[0].props.onClick();
+    await new Promise((r) => setTimeout(r, 0));
+    body = post('pick');
+    snap = lyricsSvc.source.getSnapshot();
+    check('clicking a candidate picks it: POST /lyrics/pick with that candidate, then closes the dialog',
+      !!body && body.track === 't1' && body.candidate.id === '0047vbLK0VJXsg' && body.candidate.artists[0] === '窦唯' && body.candidate.duration === 318 && closes === 1, JSON.stringify(body));
+    check('…and the lyrics store now shows the picked version (panel + bar refresh at once)', snap.trackId === 't1' && snap.data && snap.data.picked === true && snap.data.source === 'qq');
+
+    const ta = walk(tree).find((n) => n.type === 'textarea');
+    const save = walk(tree).find((n) => n.type === 'button' && textOf(n) === 'lyricsFixSave');
+    check('paste box: textarea + 保存 (disabled until there is text)', !!ta && ta.props.className === 'dshm-textarea' && !!save && save.props.disabled === true && !cls(save).includes('dshm-wbtn-primary'));
+    tree = render({}, ['Text'], ['', '[00:01.00]贴的词']);
+    const save2 = walk(tree).find((n) => n.type === 'button' && textOf(n) === 'lyricsFixSave');
+    const pressed = walk(tree).find((n) => cls(n).split(' ').includes('dshm-chipbtn-on'));
+    check('with text + a reason: 保存 becomes primary and the reason chip is pressed', !!save2 && !save2.props.disabled && cls(save2).includes('dshm-wbtn-primary') && !!pressed && textOf(pressed) === 'lyricsFixReasonText' && pressed.props['aria-pressed'] === true);
+    save2.props.onClick();
+    await new Promise((r) => setTimeout(r, 0));
+    body = post('edit');
+    check('保存 POSTs the pasted text with the chosen reason', !!body && body.track === 't1' && body.text === '[00:01.00]贴的词' && body.reason === 'Text' && closes === 2, JSON.stringify(body));
+
+    let acts = footer(tree);
+    const sendBtn = acts.find((x) => textOf(x) === 'lyricsFixSend');
+    check('footer (auto-matched version): 这是纯音乐 + 只反馈，不改；no 恢复自动匹配', acts.some((x) => textOf(x) === 'lyricsFixInstrumental') && !!sendBtn && !acts.some((x) => textOf(x) === 'lyricsFixReset'), acts.map(textOf).join('|'));
+    check('只反馈，不改 is enabled once a reason is chosen (primary)', !!sendBtn && !sendBtn.props.disabled && cls(sendBtn).includes('dshm-wbtn-primary'));
+    tree = render({}, [], null, lyricsCandsMock.list);
+    acts = footer(tree);
+    const sendIdle = acts.find((x) => textOf(x) === 'lyricsFixSend');
+    check('只反馈，不改 is disabled (with hint title) without reason / note', !!sendIdle && sendIdle.props.disabled === true && sendIdle.props.title === 'lyricsFixSendHint');
+    if (sendBtn) {
+      sendBtn.props.onClick();
+      await new Promise((r) => setTimeout(r, 0));
+      body = post('feedback');
+      check('只反馈，不改 POSTs the reason and leaves the version alone', !!body && body.track === 't1' && body.reason === 'Text' && closes === 3, JSON.stringify(body));
+    }
+    const markInst = acts.find((x) => textOf(x) === 'lyricsFixInstrumental');
+    if (markInst) {
+      markInst.props.onClick();
+      await new Promise((r) => setTimeout(r, 0));
+      body = post('edit');
+      check('这是纯音乐 POSTs instrumental:true', !!body && body.instrumental === true && closes === 4, JSON.stringify(body));
+    }
+    tree = render({ current: { source: 'manual', picked: true, instrumental: false } });
+    acts = footer(tree);
+    const resetBtn = acts.find((x) => textOf(x) === 'lyricsFixReset');
+    check('footer (user-fixed version) offers 恢复自动匹配', !!resetBtn && typeof resetBtn.props.onClick === 'function', acts.map(textOf).join('|'));
+    if (resetBtn) {
+      resetBtn.props.onClick();
+      await new Promise((r) => setTimeout(r, 0));
+      body = post('reset');
+      check('恢复自动匹配 calls the reset route for the track', !!body && body.track === 't1' && closes === 5, JSON.stringify(body));
+    }
+    tree = render({ current: { source: 'instrumental', instrumental: true, picked: false } });
+    acts = footer(tree);
+    check('footer (already instrumental) hides 这是纯音乐', !acts.some((x) => textOf(x) === 'lyricsFixInstrumental'), acts.map(textOf).join('|'));
+
+    /* 候选列表的三种状态 */
+    tree = render({}, [], null, null);
+    check('candidates: shows 正在找其他版本 while loading', has(tree, (n) => cls(n) === 'dshm-lyricsfix-empty' && textOf(n) === 'lyricsFixCandidatesLoading'));
+    tree = render({}, [], null, []);
+    check('candidates: empty list → 没找到其他版本 hint', has(tree, (n) => cls(n) === 'dshm-lyricsfix-empty' && textOf(n) === 'lyricsFixCandidatesEmpty'));
+    listModalPlan.push(null, null, null);
+    lyricsFixCands = { status: 'error', list: [], error: 'HTTP 500' };
+    tree = expand(Dialog(props));
+    listModalPlan.length = 0; lyricsFixCands = null;
+    check('candidates: load error is shown with role=alert', has(tree, (n) => cls(n).split(' ').includes('dshm-errorline') && n.props.role === 'alert' && textOf(n).includes('HTTP 500')));
+
+    /* 主机拒收（400 这一版没取到歌词）：弹窗不关、显示原因 */
+    lyricsFixMock.pick = { error: 'empty', message: '这一版没取到歌词，换一个试试' };
+    listModalPlan.push('Wrong', null, '这一版没取到歌词，换一个试试');
+    tree = expand(Dialog(props));
+    listModalPlan.length = 0;
+    check('a rejected pick shows the host message inside the dialog', has(tree, (n) => cls(n).split(' ').includes('dshm-errorline') && n.props.role === 'alert' && textOf(n).includes('这一版没取到歌词')));
+    lyricsFixMock.pick = keepPick;
+    /* Escape → onClose；点遮罩 → onClose */
+    const esc = windowListeners.filter((l) => l.type === 'keydown').pop();
+    const before = closes;
+    if (esc) esc.fn({ key: 'Escape', stopPropagation: noop });
+    check('Escape closes the dialog', closes === before + 1);
+    const mask2 = walk(tree).find((n) => cls(n) === 'dshm-modal-mask');
+    if (mask2) mask2.props.onClick({ target: mask2, currentTarget: mask2 });
+    check('clicking the mask closes the dialog', closes === before + 2);
+  }
+
+  /* 文案 / 样式 / 隐私：中英成对；入口常显；反馈只落本地 */
+  const keyCountFix = (name) => (src.match(new RegExp('\\b' + name + ':', 'g')) || []).length;
+  const fixKeys = ['lyricsFixOpen', 'lyricsFixTitle', 'lyricsFixSub', 'lyricsFixReasonWrong', 'lyricsFixReasonTiming', 'lyricsFixReasonText', 'lyricsFixReasonMissing', 'lyricsFixReasonInstrumental', 'lyricsFixReasonTranslation', 'lyricsFixReasonOther', 'lyricsFixCandidates', 'lyricsFixPastePlaceholder', 'lyricsFixSave', 'lyricsFixInstrumental', 'lyricsFixReset', 'lyricsFixSend', 'lyricsFixSendHint', 'lyricsFixPicked', 'lyricsFixPickedHint', 'lyricsFixUndo', 'lyricsFixNotInstrumental', 'lyricsFixManualEntry', 'lyricsSourceManual', 'barNoLyricsHint', 'barInstrumentalHint'];
+  check('lyrics-fix locale keys exist in both zh and en', fixKeys.every((k) => keyCountFix(k) === 2), fixKeys.filter((k) => keyCountFix(k) !== 2).join(','));
+  check('playbar hints point at the fix path (手动贴歌词 / 修正)', src.includes("barNoLyricsHint: '点任意处进「正在播放」重新查找，或手动贴歌词'") && src.includes("barInstrumentalHint: '纯音乐，没有歌词；识别错了可进「正在播放」修正'"));
+  check('the fix entry is never hover-only and sits at the end of the lyrics head', !src.includes('dshm-chipbtn-ghost dshm-lyricsfix-open') && /\.dshm-lyricsfix-open\{[^}]*margin-left:auto;?\}/.test(src));
+  const dlgSrc = src.slice(src.indexOf('function LyricsFixDialog('), src.indexOf('function LyricsPanel('));
+  check('dialog re-renders never steal focus (focus effect keyed on trackId, not on onClose)', !/\}, \[onClose\]\);/.test(dlgSrc) && /closeRef\.current\.focus\(\);[\s\S]{0,400}\}, \[trackId\]\);/.test(dlgSrc));
+  const hostMeta = ['index.js', 'lyrics.js', 'cache.js'].map((f) => fs.readFileSync(new URL('../bundle/host/metadata/' + f, import.meta.url), 'utf8')).join('\n');
+  check('feedback stays local: host appends to cache/lyrics/feedback.jsonl and exposes no outbound upload for it',
+    hostMeta.includes("join(lyricsDir, 'feedback.jsonl')") && hostMeta.includes('appendLine(') && hostMeta.includes("action: 'feedback'") && !/feedback[\s\S]{0,200}fetch\(/.test(hostMeta));
+  check('user fixes win over auto matching (ignorePick only on explicit reset)', hostMeta.includes('ignorePick') && hostMeta.includes("resolve(record, { refresh: true, ignorePick: true })"));
+  store.set({ track: null, queue: [], queueIndex: -1, position: 0, duration: 0 });
 }
 
 /* 6) report */

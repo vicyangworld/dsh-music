@@ -31,6 +31,13 @@ export async function lrclibGet({ artist, title, album, duration }, timeoutMs = 
   return data && typeof data === 'object' && !Array.isArray(data) ? data : null
 }
 
+/** 按 id 取一条记录（用户在修正弹窗里选定候选后用；LRCLIB 的 get/{id} 不需要歌手 / 时长）。 */
+export async function lrclibGetById(id, timeoutMs = 12000) {
+  if (id == null || !/^\d+$/.test(String(id))) return null
+  const data = await getJson(`${BASE}/get/${String(id)}`, timeoutMs)
+  return data && typeof data === 'object' && !Array.isArray(data) ? data : null
+}
+
 /** 模糊查询，返回数组（可能为空）。 */
 export async function lrclibSearch(query, timeoutMs = 12000) {
   if (!query || !query.trim()) return []

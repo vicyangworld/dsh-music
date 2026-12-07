@@ -1,7 +1,12 @@
 /** metadata 路由注册（拾词写范围）。由磐石在 host/main.js 接线：
  *   import { registerMetadataRoutes } from './metadata/index.js'
  *   const metaDisposers = registerMetadataRoutes(ctx.webServer, { library, storage, logger, config })
- * 路由：GET exact /dsh-music/api/lyrics?track=<id>；GET exact /dsh-music/api/artist?name=<歌手>。
+ * 路由：GET exact /dsh-music/api/lyrics?track=<id>；GET exact /dsh-music/api/artist?name=<歌手>；
+ *   GET  /dsh-music/api/lyrics/candidates?track=<id>  修正弹窗的候选清单（LRCLIB + 网易云 + QQ）
+ *   POST /dsh-music/api/lyrics/pick     { track, candidate, reason, note }   选一版歌词
+ *   POST /dsh-music/api/lyrics/edit     { track, text | instrumental, reason, note }   手动粘贴 / 标纯音乐
+ *   POST /dsh-music/api/lyrics/reset    { track, reason, note }   恢复自动匹配
+ *   POST /dsh-music/api/lyrics/feedback { track, reason, note }   只反馈不改
  * 错误自捕写中文 JSON；降级走 200 + source:none，绝不 5xx。零外部依赖（node22 全局 fetch）。 */
 import { createMetadataCache } from './cache.js'
 import { createEmbeddedLyrics } from './embedded.js'
@@ -23,6 +28,47 @@ function sendJson(res, status, value) {
 
 function fail(res, status, error) {
   sendJson(res, status, { error })
+}
+
+const BODY_LIMIT = 256 * 1024
+
+function readBody(req, limit = BODY_LIMIT) {
+  return new Promise((resolve, reject) => {
+    const chunks = []
+    let size = 0
+    req.on('data', (chunk) => {
+      size += chunk.length
+      if (size > limit) {
+        reject(Object.assign(new Error('请求体过大'), { status: 413 }))
+        req.destroy()
+        return
+      }
+      chunks.push(chunk)
+    })
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')))
+    req.on('error', reject)
+  })
+}
+
+async function readJsonBody(req) {
+  const text = await readBody(req)
+  let value
+  try {
+    value = JSON.parse(text || '{}')
+  } catch {
+    throw Object.assign(new Error('请求体不是合法 JSON'), { status: 400 })
+  }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw Object.assign(new Error('请求体必须是 JSON 对象'), { status: 400 })
+  }
+  return value
+}
+
+/** 把管线返回的 {error} 映射成 HTTP 响应：id 不在曲库 → 404；候选 / 文本不完整 → 400 带中文说明。 */
+function sendFixResult(res, result) {
+  if (!result || !result.error) return sendJson(res, 200, result)
+  if (result.error === 'notfound') return fail(res, 404, '曲目不存在或尚未扫描，请先重新扫描')
+  return sendJson(res, 400, { error: result.error, message: result.message ?? '请求不完整' })
 }
 
 export function registerMetadataRoutes(webServer, { library, storage, logger, config = {} }) {
@@ -73,6 +119,109 @@ export function registerMetadataRoutes(webServer, { library, storage, logger, co
         } catch (err) {
           warn(`dsh-music: 歌手内容服务错误: ${err.message}`)
           return fail(res, 500, '歌手内容服务内部错误')
+        }
+      },
+    }),
+  )
+
+  /* ---- 歌词反馈与修正（0.8.23）：候选清单 / 选一版 / 手动粘贴 / 恢复自动 / 只反馈 ---- */
+  const trackOf = (raw) => (typeof raw === 'string' ? raw.trim() : '')
+
+  disposers.push(
+    webServer.register({
+      kind: 'exact',
+      path: '/dsh-music/api/lyrics/candidates',
+      handler: async (req, res) => {
+        if (req.method !== 'GET') return fail(res, 405, '方法不允许')
+        try {
+          const url = new URL(req.url ?? '/', 'http://dsh-music.local')
+          const id = url.searchParams.get('track') ?? ''
+          if (!ID_RE.test(id)) return fail(res, 404, '无效的曲目 id')
+          await library.ensureScanned()
+          return sendFixResult(res, await lyrics.candidates(id))
+        } catch (err) {
+          warn(`dsh-music: 歌词候选服务错误: ${err.message}`)
+          return fail(res, 500, '歌词候选服务内部错误')
+        }
+      },
+    }),
+  )
+
+  disposers.push(
+    webServer.register({
+      kind: 'exact',
+      path: '/dsh-music/api/lyrics/pick',
+      handler: async (req, res) => {
+        if (req.method !== 'POST') return fail(res, 405, '方法不允许')
+        try {
+          const body = await readJsonBody(req)
+          const id = trackOf(body.track)
+          if (!ID_RE.test(id)) return fail(res, 404, '无效的曲目 id')
+          await library.ensureScanned()
+          return sendFixResult(res, await lyrics.pick(id, body.candidate, { reason: body.reason, note: body.note }))
+        } catch (err) {
+          warn(`dsh-music: 选歌词版本错误: ${err.message}`)
+          return fail(res, err.status ?? 500, err.status ? err.message : '歌词服务内部错误')
+        }
+      },
+    }),
+  )
+
+  disposers.push(
+    webServer.register({
+      kind: 'exact',
+      path: '/dsh-music/api/lyrics/edit',
+      handler: async (req, res) => {
+        if (req.method !== 'POST') return fail(res, 405, '方法不允许')
+        try {
+          const body = await readJsonBody(req)
+          const id = trackOf(body.track)
+          if (!ID_RE.test(id)) return fail(res, 404, '无效的曲目 id')
+          await library.ensureScanned()
+          return sendFixResult(res, await lyrics.edit(id, { text: body.text, instrumental: !!body.instrumental, reason: body.reason, note: body.note }))
+        } catch (err) {
+          warn(`dsh-music: 手动修正歌词错误: ${err.message}`)
+          return fail(res, err.status ?? 500, err.status ? err.message : '歌词服务内部错误')
+        }
+      },
+    }),
+  )
+
+  disposers.push(
+    webServer.register({
+      kind: 'exact',
+      path: '/dsh-music/api/lyrics/reset',
+      handler: async (req, res) => {
+        if (req.method !== 'POST') return fail(res, 405, '方法不允许')
+        try {
+          const body = await readJsonBody(req)
+          const id = trackOf(body.track)
+          if (!ID_RE.test(id)) return fail(res, 404, '无效的曲目 id')
+          await library.ensureScanned()
+          return sendFixResult(res, await lyrics.reset(id, { reason: body.reason, note: body.note }))
+        } catch (err) {
+          warn(`dsh-music: 恢复歌词自动匹配错误: ${err.message}`)
+          return fail(res, err.status ?? 500, err.status ? err.message : '歌词服务内部错误')
+        }
+      },
+    }),
+  )
+
+  disposers.push(
+    webServer.register({
+      kind: 'exact',
+      path: '/dsh-music/api/lyrics/feedback',
+      handler: async (req, res) => {
+        if (req.method !== 'POST') return fail(res, 405, '方法不允许')
+        try {
+          const body = await readJsonBody(req)
+          const id = trackOf(body.track)
+          if (!ID_RE.test(id)) return fail(res, 404, '无效的曲目 id')
+          await library.ensureScanned()
+          return sendFixResult(res, await lyrics.feedback(id, { reason: body.reason, note: body.note }))
+        } catch (err) {
+          warn(`dsh-music: 歌词反馈错误: ${err.message}`)
+          return fail(res, err.status ?? 500, err.status ? err.message : '歌词服务内部错误')
         }
       },
     }),

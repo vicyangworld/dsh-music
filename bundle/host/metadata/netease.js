@@ -27,8 +27,8 @@ async function searchOne(query, limit) {
   return ((json && json.result && json.result.songs) || []).map(songCandidate).filter(Boolean)
 }
 
-/** 返回候选（已按时长/歌名排序，最多 3 条）。 */
-export async function searchNetease(target, { limit = 10 } = {}) {
+/** 返回候选（已按时长/歌名排序，默认最多 3 条；修正弹窗要列更多就传 rank）。 */
+export async function searchNetease(target, { limit = 10, rank = 3 } = {}) {
   const queries = []
   if (target.artist && target.title) queries.push(`${target.artist} ${target.title}`)
   if (target.title) queries.push(target.title)
@@ -46,7 +46,7 @@ export async function searchNetease(target, { limit = 10 } = {}) {
       all.push(row)
     }
   }
-  return rankCandidates(target, all, 3)
+  return rankCandidates(target, all, rank)
 }
 
 /** 取一首的歌词；pureMusic / nolyric 明确返回纯音乐。 */
