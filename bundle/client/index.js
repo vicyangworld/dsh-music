@@ -387,6 +387,15 @@ window.__ModuleLoader__.load({
       colEndArtistBody: '按曲库口味推断，点开可查看歌手页',
       colEndNewBody: '来自曲库歌手的新发行、口味流派近况与华语新歌榜（近半年为主，不够时放宽到一年），每张专辑最多 2 首，核实通过后才展示',
       colEndNewCta: '换一批新歌',
+      heroPlay: '先听这首',
+      heroPlayAll: '播放全部 {n} 首',
+      heroTocTitle: '今天这 {n} 首',
+      heroTocFoot: '往下还有新歌 {n} 首、歌手 {m} 位',
+      groupBecause: '因为你常听 {seed}',
+      groupExplore: '换换口味',
+      groupSurprise: '意外之喜',
+      groupMore: '更多推荐',
+      groupPlay: '播放这组',
       recoRefreshBusy: '这一栏正在生成中，请稍后再试',
       recoEmptyTitle: '还没有推荐',
       recoEmptyBody: '基于你的收听历史生成一批 10 首：7 首口味相近 + 3 首强制探索（流派/语言/年代轮换），每首都先联网核实真实存在，杜绝幻觉歌曲。多听几首歌，推荐会更懂你。',
@@ -1031,6 +1040,15 @@ window.__ModuleLoader__.load({
       colEndArtistBody: 'Inferred from your library — open one to see the artist page',
       colEndNewBody: 'New releases by artists in your library, fresh picks from your genres and Chinese new-release charts (last 180 days, widened to a year when scarce), max 2 per album, verified before showing',
       colEndNewCta: 'Try another batch',
+      heroPlay: 'Play this first',
+      heroPlayAll: 'Play all {n} tracks',
+      heroTocTitle: 'Today’s {n} picks',
+      heroTocFoot: 'Below: {n} new releases, {m} artists',
+      groupBecause: 'Because you listen to {seed}',
+      groupExplore: 'Try something different',
+      groupSurprise: 'Surprise pick',
+      groupMore: 'More picks',
+      groupPlay: 'Play this group',
       recoRefreshBusy: 'This column is being generated — try again in a moment',
       recoEmptyTitle: 'No recommendations yet',
       recoEmptyBody: 'We build a batch of 10 from your listening history: 7 close to your taste + 3 forced explorations (genre / language / era rotation), each verified online before it shows up. Play a few more songs and it gets smarter.',
@@ -1363,7 +1381,7 @@ window.__ModuleLoader__.load({
      * 兜底定时器保证高亮不会留在行上；系统「减少动态效果」时不闪。返回是否闪了。 */
     const flashRow = (e, className = 'dshm-srow-flash') => {
       let el = null;
-      try { el = e && e.currentTarget && typeof e.currentTarget.closest === 'function' ? e.currentTarget.closest('.dshm-srow, .dshm-row') : null; } catch { el = null; }
+      try { el = e && e.currentTarget && typeof e.currentTarget.closest === 'function' ? e.currentTarget.closest('.dshm-srow, .dshm-row, .dshm-song') : null; } catch { el = null; }
       if (!el || !el.classList || reducedMotion()) return false;
       el.classList.remove(className);
       void el.offsetWidth;
@@ -2566,9 +2584,94 @@ window.__ModuleLoader__.load({
 .dshm-hlist .dshm-queue-head .dshm-col-play{margin-left:auto;}
 .dshm-explore-chip{flex:none;font-size:12px;font-weight:600;padding:1px 6px;border-radius:99px;background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-primary);border:1px solid var(--dsw-alias-border-l1);}
 .dshm-explore-note{display:flex;align-items:flex-start;gap:7px;margin:10px 0 0;padding:8px 11px;border-radius:9px;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-secondary);font-size:12px;line-height:1.5;}
-.dshm-columns{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;}
-.dshm-column{min-height:0;display:flex;flex-direction:column;border-right:1px solid var(--dsw-alias-border-l1);}
-.dshm-column:last-child{border-right:0;}
+/* 三十二期：推荐页从「三栏列表」改为「主打横幅 + 封面墙」——页面整体滚动（.dshm-reco-page），各区纵向排布（.dshm-flow），
+ * 每区 = 区头（沿用 .dshm-col-title / -count / -actions 的字号与间距）+ 刷新横幅 + 墙（.dshm-wall）+ 收口说明（.dshm-col-end）。
+ * 墙的 tile 见 SongTile：封面即按钮，♥ / 👎 悬停浮在封面右上，正在播放 = 品牌色环 + 均衡器。 */
+.dshm-flow{flex:none;display:flex;flex-direction:column;gap:22px;padding-bottom:24px;}
+.dshm-sec{display:flex;flex-direction:column;}
+.dshm-sec-head{display:flex;align-items:center;gap:8px;padding:0 2px 10px;}
+.dshm-sec-head .dshm-col-actions{margin-left:auto;}
+.dshm-sec>.dshm-col-loading{padding:0 2px 8px;}
+.dshm-sec>.dshm-col-end{flex:none;margin:14px 0 0;}
+.dshm-sec-end-full{min-height:160px;}
+.dshm-gsec{display:flex;flex-direction:column;}
+.dshm-gsec+.dshm-gsec{margin-top:18px;}
+.dshm-ghead{display:flex;align-items:center;gap:8px;padding:0 2px 10px;}
+.dshm-ghead-name{font-size:12.5px;font-weight:620;color:var(--dsw-alias-label-secondary);}
+.dshm-gcount{font-size:12px;color:var(--dsw-alias-label-tertiary);}
+.dshm-grule{flex:1;height:1px;background:var(--dsw-alias-border-l1);}
+.dshm-ghead .dshm-ghead-play{flex:none;}
+/* 生成中：形状与真内容一致的骨架（横幅 + 一面墙），出来时不跳 */
+.dshm-gen-head{display:flex;align-items:center;gap:8px;padding:2px 2px 0;font-size:13px;color:var(--dsw-alias-label-secondary);}
+.dshm-gen-head .dshm-spin{display:inline-block;width:14px;height:14px;border-radius:50%;border:2px solid currentColor;border-top-color:transparent;box-sizing:border-box;}
+.dshm-skel-hero{height:232px;border-radius:16px;}
+.dshm-skel-tile{display:flex;flex-direction:column;gap:8px;}
+.dshm-skel-tile .dshm-skel-box{border-radius:10px;}
+/* 主打横幅：模糊封面做底 + 深色蒙版（固定深色，深浅色主题一致，像一张唱片封套）；右侧一张小目录 */
+.dshm-hero{position:relative;isolation:isolate;flex:none;display:flex;align-items:stretch;gap:20px;min-height:232px;padding:26px 28px;border-radius:16px;overflow:hidden;background:var(--dsw-alias-bg-layer-2);color:#fff;}
+.dshm-hero-bg{position:absolute;inset:-40px;z-index:-2;background-size:cover;background-position:center;filter:blur(34px) saturate(1.5) brightness(1.15);transform:scale(1.12);}
+.dshm-hero::after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(100deg,rgba(15,17,21,.74) 0%,rgba(15,17,21,.52) 52%,rgba(15,17,21,.34) 100%);}
+.dshm-hero-in{display:flex;align-items:center;gap:22px;flex:1;min-width:0;}
+.dshm-hero-cover{flex:none;width:148px;height:148px;border-radius:14px;overflow:hidden;box-shadow:0 14px 34px rgba(0,0,0,.32);}
+.dshm-hero-text{display:flex;flex-direction:column;gap:6px;min-width:0;}
+.dshm-hero-kicker{font-size:12px;font-weight:600;color:rgba(255,255,255,.72);}
+.dshm-hero-title{margin:0;font-size:28px;line-height:1.2;font-weight:720;color:#fff;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.dshm-hero-sub{font-size:14px;color:rgba(255,255,255,.86);}
+.dshm-hero-why{font-size:12.5px;color:rgba(255,255,255,.7);margin-top:2px;}
+.dshm-hero-acts{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:14px;}
+.dshm-hero-play,.dshm-hero-ghost{height:34px;padding:0 14px;border-color:transparent;font-size:13px;font-weight:640;}
+.dshm-hero-play{background:rgba(255,255,255,.96);color:#0f1115;}
+.dshm-hero-play:hover{background:#fff;}
+.dshm-hero-ghost{background:rgba(255,255,255,.12);color:#fff;backdrop-filter:blur(6px);}
+.dshm-hero-ghost:hover{background:rgba(255,255,255,.2);}
+.dshm-hero-refresh{display:inline-flex;margin-left:2px;}
+.dshm-hero-refresh .dshm-col-refresh{background:transparent;border-color:transparent;color:rgba(255,255,255,.75);}
+.dshm-hero-refresh .dshm-col-refresh:hover{color:#fff;}
+.dshm-hero-toc{flex:none;width:208px;align-self:center;padding:12px 12px 10px;border-radius:12px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(8px);}
+.dshm-hero-toc-title{font-size:12px;font-weight:700;color:rgba(255,255,255,.72);margin-bottom:6px;}
+.dshm-hero-toc-list{display:flex;flex-direction:column;gap:2px;}
+.dshm-hero-toc-row{display:flex;align-items:center;gap:8px;width:100%;padding:5px 8px;border:0;border-radius:7px;background:transparent;color:#fff;font:inherit;font-size:12.5px;text-align:left;cursor:pointer;}
+.dshm-hero-toc-row:hover{background:rgba(255,255,255,.12);}
+.dshm-hero-toc-name{flex:1;min-width:0;}
+.dshm-hero-toc-n{font-size:11.5px;font-variant-numeric:tabular-nums;color:rgba(255,255,255,.6);}
+.dshm-hero-toc-foot{margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,.12);font-size:11.5px;line-height:1.5;color:rgba(255,255,255,.6);}
+/* 封面墙 */
+.dshm-wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:22px 16px;}
+.dshm-song{position:relative;display:flex;flex-direction:column;gap:8px;min-width:0;}
+.dshm-song-cover{position:relative;display:block;width:100%;aspect-ratio:1;padding:0;border:0;border-radius:10px;overflow:hidden;background:var(--dsw-alias-bg-layer-2);cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.06),0 6px 18px var(--dsw-alias-bg-mask-2);transition:transform .18s,box-shadow .18s;}
+.dshm-song-cover:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;}
+.dshm-song-cover .dshm-tile{width:100%;height:100%;}
+.dshm-song-cover::after{content:'';position:absolute;inset:0;background:rgba(15,17,21,0);transition:background .18s;pointer-events:none;}
+.dshm-song:hover .dshm-song-cover::after,.dshm-song:focus-within .dshm-song-cover::after,.dshm-song-current .dshm-song-cover::after{background:var(--dsw-alias-bg-mask-1);}
+.dshm-song-ico{position:absolute;left:50%;top:50%;display:flex;align-items:center;justify-content:center;width:38px;height:38px;margin:-19px 0 0 -19px;border-radius:50%;background:rgba(255,255,255,.94);color:#0f1115;opacity:0;transform:scale(.86);transition:opacity .18s,transform .18s;pointer-events:none;}
+.dshm-song:hover .dshm-song-ico,.dshm-song:focus-within .dshm-song-ico,.dshm-song-current .dshm-song-ico,.dshm-song-fail .dshm-song-ico{opacity:1;transform:scale(1);}
+.dshm-song-fail .dshm-song-ico{background:var(--dsw-alias-state-error-primary);color:#fff;}
+.dshm-song-current .dshm-song-cover{box-shadow:0 0 0 2px var(--dsw-alias-bg-base),0 0 0 4px var(--dsw-alias-brand-primary);}
+.dshm-song-cover .dshm-spin{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;color:#fff;border:2.5px solid currentColor;border-top-color:transparent;border-radius:50%;box-sizing:border-box;z-index:1;}
+.dshm-song-busy .dshm-song-cover::after{background:var(--dsw-alias-bg-mask-1);}
+.dshm-song-eq{position:absolute;left:8px;bottom:8px;display:flex;align-items:flex-end;height:12px;padding:3px 5px;border-radius:6px;background:rgba(15,17,21,.66);}
+.dshm-song-eq .dshm-eq{height:10px;}
+.dshm-song-eq .dshm-eq i{background:#fff;}
+.dshm-song-tag{position:absolute;left:6px;top:6px;max-width:calc(100% - 12px);padding:2px 7px;border-radius:99px;background:rgba(15,17,21,.66);color:#fff;font-size:11px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.dshm-song-acts{position:absolute;right:6px;top:6px;z-index:2;display:flex;gap:4px;padding:3px;border-radius:99px;background:rgba(15,17,21,.66);opacity:0;transform:translateY(-4px);transition:opacity .15s,transform .15s;}
+.dshm-song:hover .dshm-song-acts,.dshm-song:focus-within .dshm-song-acts,.dshm-song-acts:has(.dshm-like-btn-on),.dshm-song-acts:has(.dshm-dislike-btn-on){opacity:1;transform:translateY(0);}
+.dshm-song-acts .dshm-like-btn,.dshm-song-acts .dshm-dislike-btn{width:26px;height:26px;color:#fff;}
+.dshm-song-acts .dshm-like-btn:hover,.dshm-song-acts .dshm-dislike-btn:hover{background:rgba(255,255,255,.18);}
+.dshm-song-acts .dshm-like-btn-on{color:#ff6b81;}
+.dshm-song-text{display:flex;flex-direction:column;gap:2px;min-width:0;cursor:pointer;}
+.dshm-song-status{font-size:12px;line-height:1.35;color:var(--dsw-alias-label-secondary);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.dshm-song-busy .dshm-song-status{color:var(--dsw-alias-brand-text);}
+.dshm-song-fail .dshm-song-status{color:var(--dsw-alias-state-error-primary);}
+.dshm-song-flash{animation:dshm-srow-flash .5s ease-out;}
+:where(.dshm-song-busy).dshm-song-flash{animation-name:dshm-srow-flash-busy;}
+/* 歌手头像墙 */
+.dshm-ava-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:18px 14px;}
+.dshm-ava{min-width:0;}
+.dshm-ava-btn{display:flex;flex-direction:column;align-items:center;gap:8px;width:100%;padding:6px 4px;border:0;border-radius:12px;background:transparent;color:inherit;font:inherit;cursor:pointer;text-align:center;transition:background .15s;}
+.dshm-ava-btn:hover{background:var(--dsw-alias-interactive-bg-hover);}
+.dshm-ava-btn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-1px;}
+.dshm-ava-name{font-size:13px;font-weight:560;color:var(--dsw-alias-label-primary);width:100%;}
+.dshm-ava-hint{font-size:12px;color:var(--dsw-alias-label-tertiary);width:100%;}
 .dshm-col-head{flex:none;display:flex;align-items:center;gap:8px;padding:12px 10px 8px;}
 .dshm-col-title{font-size:13.5px;font-weight:680;color:var(--dsw-alias-label-primary);display:flex;align-items:center;gap:6px;}
 .dshm-col-count{font-size:12px;color:var(--dsw-alias-label-tertiary);}
@@ -2701,12 +2804,22 @@ window.__ModuleLoader__.load({
 .dshm-mode-hint{font-size:12px;color:var(--dsw-alias-label-tertiary);margin-top:6px;}
 .dshm-apage-ava{width:76px;height:76px;border-radius:50%;background:var(--dsw-alias-bg-module-platform);border:1px solid var(--dsw-alias-border-l2);display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:700;color:var(--dsw-alias-label-secondary);flex:none;}
 @media (max-width:980px){
-  .dshm-columns{grid-template-columns:1fr;}
   .dshm-header{padding:12px 12px 0;}
   .dshm-reco-page{padding:10px 12px;}
   .dshm-apage{padding:14px 12px 24px;}
   .dshm-now{padding:0 12px;}
-  .dshm-column{border-right:0;border-bottom:1px solid var(--dsw-alias-border-l1);max-height:46vh;}
+}
+/* 三十二期：窄容器下横幅收起目录、缩小封面，墙的格子变密（.dshm-body 是 inline-size 容器） */
+@container (max-width:760px){
+  .dshm-hero-toc{display:none;}
+  .dshm-hero{padding:20px;}
+}
+@container (max-width:560px){
+  .dshm-hero{min-height:0;padding:16px;}
+  .dshm-hero-in{gap:14px;}
+  .dshm-hero-cover{width:104px;height:104px;}
+  .dshm-hero-title{font-size:22px;}
+  .dshm-wall{grid-template-columns:repeat(auto-fill,minmax(88px,1fr));}
 }
 /* 历史页自己就是滚动容器（同 reco/apage）：.dshm-body 不滚动，缺了这条长历史会被裁掉且滚不动；
    日期分组标签的 position:sticky 也依赖这个容器才能吸顶 */
@@ -2883,6 +2996,8 @@ window.__ModuleLoader__.load({
 @media (prefers-reduced-motion:reduce){
   .dshm-eq-on i,.dshm-tab-dot,.dshm-skel-box,.dshm-spin,.dshm-state-spin,.dshm-mini,.dshm-mini-fab,.dshm-playbar,.dshm-drawer,.dshm-welcome-fish,.dshm-settings,.dshm-logo,.dshm-toast,.dshm-dl-float,.dshm-dl-pill,.dshm-modal,.dshm-modal-mask,.dshm-row-flash,.dshm-srow-flash{animation:none;}
   .dshm-row,.dshm-iconbtn,.dshm-chipbtn,.dshm-playbtn,.dshm-playbar-play,.dshm-slider-thumb,.dshm-mini-progress>div,.dshm-reco-card,.dshm-dl-bar>div,.dshm-dl-pill-bar>span,.dshm-like-btn,.dshm-playround,.dshm-artcard,.dshm-mode-btn,.dshm-prv,.dshm-prv-icon,.dshm-lyric-line,.dshm-row-actions,.dshm-srow-tail,.dshm-playcover::after,.dshm-playcover-ico,.dshm-locate-pill{transition:none;}
+  .dshm-song-cover,.dshm-song-ico,.dshm-song-acts,.dshm-ava-btn{transition:none;}
+  .dshm-song-flash{animation:none;}
   .dshm-lyric-line{transform:none;}
 }
 /* 面板级错误卡（PanelErrorBoundary 兜底页）。只用主题 token。 */
@@ -7303,12 +7418,12 @@ window.__ModuleLoader__.load({
       return h(Thumb, { src: url || null, size: size || 20, round: true, glyph: IconNote });
     }
 
-    function SongRow({ t, item, likes, useLikes, onPlay, onToggle, onOpenArtist, isCurrent, playing, showReason, warm, useWarm }) {
-      const liked = useLikes((st) => !!st.keys[likeKey(item)]);
-      /* 十期②：该行的缓存转圈态由 warm store 驱动（整栏播放时整栏一起转）。
-       * 三十期：行自己也要把 warm 的状态说出来（不能只靠右下角浮层）——和浮层同一份数据：
-       *   pending 里的行 → queued（整栏播放还没轮到）或 loading；rows 里留 12 秒的 error 行 → 这一行保持失败态。
-       * 两个选择器都只返回字符串（原始值相等就不重渲染）；hooks 不做条件调用。 */
+    /* 十期②：一行的缓存转圈态由 warm store 驱动（整栏播放时整栏一起转）。
+     * 三十期：行自己也要把 warm 的状态说出来（不能只靠右下角浮层）——和浮层同一份数据：
+     *   pending 里的行 → queued（整栏播放还没轮到）或 loading；rows 里留 12 秒的 error 行 → 这一行保持失败态。
+     * 两个选择器都只返回字符串（原始值相等就不重渲染）；hooks 不做条件调用。
+     * 三十二期：抽成 hook，推荐的行（SongRow）和封面墙的 tile（SongTile）共用。 */
+    function useWarmState(item, warm, useWarm, t) {
       const key = likeKey(item);
       const warmState = warm && useWarm ? useWarm((st) => {
         const row = (st.rows || []).find((r) => r && r.key === key);
@@ -7325,6 +7440,13 @@ window.__ModuleLoader__.load({
       const failLabel = previewNotice(t, failNote);
       /* 行里只有 ~100px 宽：准备中用短句（previewRowLoading），完整的「请稍候」留给按钮 title / 无障碍名。 */
       const statusText = pending ? (warmState === 'queued' ? t('previewQueued') : t('previewRowLoading')) : (failed ? failLabel : '');
+      return { key, pending, failed, pendingLabel, failLabel, statusText };
+    }
+
+    function SongRow({ t, item, likes, useLikes, onPlay, onToggle, onOpenArtist, isCurrent, playing, showReason, warm, useWarm }) {
+      const liked = useLikes((st) => !!st.keys[likeKey(item)]);
+      /* 十期② / 三十期：这一行的缓存状态（转圈、排队、失败提示）来自 warm store，见 useWarmState。 */
+      const { pending, failed, pendingLabel, failLabel, statusText } = useWarmState(item, warm, useWarm, t);
       const playLabel = pending ? pendingLabel : failed ? failLabel : (isCurrent && playing ? t('pause') : t('previewLabel'));
       /* 二十八期：点歌除了原来的提示，被点的这一行也要闪一下（见 flashRow）；连点同一行会重播。 */
       const handleRowPlay = (e) => {
@@ -7380,6 +7502,152 @@ window.__ModuleLoader__.load({
             onClick: (e) => { e.stopPropagation(); likes.toggle(item, !liked); },
           }, h(IconHeart, { size: 15, style: liked ? { fill: 'currentColor' } : undefined })),
           likes ? h(DislikeButton, { t, item, likes, useLikes }) : null));
+    }
+
+    /* 三十二期：封面墙的 tile——推荐页 / 搜风格结果 / 歌手页歌曲共用。
+     * 封面即按钮（点 = 从这首起播整列；缓存中转圈、失败 ⚠ 可重试），下面一行歌名 + 歌手；
+     * ♥ / 👎 悬停浮在封面右上，正在播放 = 品牌色环 + 左下角均衡器；探索类推荐在左上角挂场景标签。 */
+    function SongTile({ t, item, likes, useLikes, onPlay, onToggle, onOpenArtist, isCurrent, playing, warm, useWarm, tag }) {
+      const liked = useLikes((st) => !!st.keys[likeKey(item)]);
+      const { pending, failed, pendingLabel, failLabel, statusText } = useWarmState(item, warm, useWarm, t);
+      const playLabel = pending ? pendingLabel : failed ? failLabel : (isCurrent && playing ? t('pause') : t('previewLabel'));
+      const fullName = (item.title || t('untitled')) + (item.artist ? ' · ' + item.artist : '') + (item.album ? ' · ' + item.album : '');
+      const handlePlay = (e) => {
+        flashRow(e);
+        if (isCurrent && onToggle) onToggle();
+        else onPlay(item);
+      };
+      return h('div', {
+        className: cx('dshm-song', isCurrent && 'dshm-song-current', pending && 'dshm-song-busy', failed && 'dshm-song-fail'),
+        role: 'listitem', 'aria-current': isCurrent ? 'true' : undefined,
+      },
+        h('button', {
+          type: 'button', className: cx('dshm-song-cover', pending && 'dshm-playround-busy'),
+          'data-on': isCurrent && playing ? 'true' : undefined,
+          'data-state': pending ? 'busy' : failed ? 'error' : undefined,
+          'aria-label': playLabel, 'aria-busy': pending ? 'true' : undefined,
+          disabled: !!pending, title: playLabel + ' · ' + fullName,
+          onClick: handlePlay,
+        },
+          h(Thumb, { src: item.coverUrl, size: 120, glyph: IconNote, style: { width: '100%', height: '100%', borderRadius: 0, border: 0, background: 'transparent' } }),
+          tag && !pending && !failed ? h('span', { className: 'dshm-song-tag' }, tag) : null,
+          pending
+            ? h('span', { className: 'dshm-spin', 'aria-hidden': true })
+            : h('span', { className: 'dshm-song-ico', 'aria-hidden': true }, h(failed ? IconAlert : isCurrent && playing ? IconPause : IconPlay, { size: 18 })),
+          isCurrent && playing ? h('span', { className: 'dshm-song-eq', 'aria-hidden': true }, h('span', { className: 'dshm-eq dshm-eq-on' }, h('i'), h('i'), h('i'))) : null),
+        h('div', { className: 'dshm-song-text', role: 'group', 'aria-label': fullName, onClick: handlePlay },
+          h('span', { className: 'dshm-srow-title dshm-ellipsis' }, item.title || t('untitled')),
+          h('span', { className: 'dshm-srow-sub dshm-ellipsis' },
+            onOpenArtist && item.artist
+              ? h('button', {
+                  type: 'button', className: 'dshm-srow-artist',
+                  title: t('artistOpen'), 'aria-label': t('artistOpen'),
+                  onClick: (e) => { e.stopPropagation(); onOpenArtist(item.artist); },
+                }, item.artist)
+              : (item.artist || t('unknownArtist'))),
+          statusText ? h('span', { className: 'dshm-song-status', title: statusText }, statusText) : null),
+        h('span', { className: 'dshm-song-acts' },
+          h('button', {
+            type: 'button',
+            className: cx('dshm-like-btn', liked && 'dshm-like-btn-on'),
+            'aria-label': liked ? t('unlikeBtn') : t('likeBtn'),
+            'aria-pressed': !!liked,
+            title: liked ? t('likedBtn') : t('likeBtn'),
+            onClick: (e) => { e.stopPropagation(); likes.toggle(item, !liked); },
+          }, h(IconHeart, { size: 14, style: liked ? { fill: 'currentColor' } : undefined })),
+          likes ? h(DislikeButton, { t, item, likes, useLikes, size: 14 }) : null));
+    }
+
+    /* 一面墙：role=list 的网格，tagOf 给探索类推荐挂场景标签；isCurrent 可传函数（按 item 判断当前播放）。 */
+    function SongWall({ items, tagOf, isCurrent, ...rest }) {
+      return h('div', { className: 'dshm-wall', role: 'list' },
+        (items || []).map((it, i) => h(SongTile, {
+          key: (it.platform && it.platform.id) || likeKey(it) + ':' + i,
+          item: it, tag: tagOf ? tagOf(it) : null, isCurrent: typeof isCurrent === 'function' ? isCurrent(it) : isCurrent, ...rest,
+        })));
+    }
+
+    /* 歌手头像卡：圆头像 + 名字（+ 流派提示），点开进歌手页。 */
+    function ArtistCard({ a, onOpen, t }) {
+      const name = (a && a.name) || '';
+      return h('div', { className: 'dshm-ava', role: 'listitem' },
+        h('button', { type: 'button', className: 'dshm-ava-btn', title: t('artistOpen'), 'aria-label': t('artistOpen') + ' ' + name, onClick: () => onOpen(name) },
+          h(Thumb, { src: a.imageUrl, size: 76, round: true, glyph: IconNote }),
+          h('span', { className: 'dshm-ava-name dshm-ellipsis' }, name || t('unknownArtist')),
+          a.genreHint ? h('span', { className: 'dshm-ava-hint dshm-ellipsis' }, a.genreHint) : null));
+    }
+
+    /* 区头 / 组头：沿用栏目头（dshm-col-title / -count / -actions）的字号与间距，墙的分组头带一条细线和「播放这组」。 */
+    function SecHead({ icon, title, count, actions }) {
+      return h('div', { className: 'dshm-sec-head' },
+        h('div', { className: 'dshm-col-title' }, icon ? h(icon, { size: 14 }) : null, title),
+        count != null ? h('span', { className: 'dshm-col-count' }, count) : null,
+        actions && actions.length ? h('div', { className: 'dshm-col-actions' }, ...actions) : null);
+    }
+
+    function GroupHead({ name, count, onPlay, playLabel }) {
+      return h('div', { className: 'dshm-ghead' },
+        h('span', { className: 'dshm-ghead-name' }, name),
+        h('span', { className: 'dshm-gcount' }, count),
+        h('span', { className: 'dshm-grule', 'aria-hidden': true }),
+        onPlay ? h('button', { type: 'button', className: 'dshm-chipbtn dshm-col-play dshm-ghead-play', title: playLabel, 'aria-label': playLabel + ' · ' + name, onClick: onPlay }, h(IconPlay, { size: 13 })) : null);
+    }
+
+    /* 推荐理由 → 分组：相近推荐按「你常听的种子歌手」归组，探索推荐单独一组并带场景标签，意外之喜一组，其余兜底。 */
+    function whyOf(it) {
+      const reason = String((it && it.reason) || '');
+      let m = reason.match(/常听\s*(.+?)，/) || reason.match(/与您常听的\s*(.+?)\s*曲风相近/);
+      if (m && m[1]) return { kind: 'seed', seed: m[1].trim() };
+      m = reason.match(/探索·[^：:]*[：:]\s*试试\s*(.+?)\s*——/);
+      if (m && m[1]) return { kind: 'explore', tag: m[1].trim() };
+      if (/意外之喜/.test(reason)) return { kind: 'surprise' };
+      return { kind: 'more' };
+    }
+
+    function groupToday(list, t) {
+      const groups = [];
+      const byId = new Map();
+      (list || []).forEach((it) => {
+        const w = whyOf(it);
+        let id = w.kind, name = '', tag = null;
+        if (w.kind === 'seed') { id = 'seed:' + w.seed; name = fmt(t('groupBecause'), { seed: w.seed }); }
+        else if (w.kind === 'explore') { id = 'explore'; name = t('groupExplore'); tag = w.tag; }
+        else if (w.kind === 'surprise') { id = 'surprise'; name = t('groupSurprise'); }
+        else name = t('groupMore');
+        let g = byId.get(id);
+        if (!g) { g = { id, kind: w.kind, name, items: [], explore: w.kind === 'explore' }; byId.set(id, g); groups.push(g); }
+        g.items.push(it);
+      });
+      return groups;
+    }
+
+    /* 三十二期：主打横幅——今天最值得先听的一首（优先「意外之喜」，其次第一首有封面的），
+     * 模糊封面做底、深色蒙版上放白字；右侧一张「今天这 N 首」的小目录，点哪组就滚到哪组。
+     * 歌单太少（< 3 首）时不做横幅，让 tile 直接出场。 */
+    function RecoHero({ t, item, groupName, groups, total, freshCount, artistCount, onPlay, onPlayAll, refresh, onJump, dateLabel }) {
+      const kicker = t('colToday') + (dateLabel ? ' · ' + dateLabel : '');
+      return h('section', { className: 'dshm-hero', 'aria-label': kicker },
+        h('div', { className: 'dshm-hero-bg', style: item.coverUrl ? { backgroundImage: 'url("' + imgUrl(item.coverUrl) + '")' } : undefined, 'aria-hidden': true }),
+        h('div', { className: 'dshm-hero-in' },
+          h('div', { className: 'dshm-hero-cover' }, h(Thumb, { src: item.coverUrl, glyph: IconNote, style: { width: '100%', height: '100%', borderRadius: 14 } })),
+          h('div', { className: 'dshm-hero-text' },
+            h('span', { className: 'dshm-hero-kicker' }, kicker),
+            h('h2', { className: 'dshm-hero-title' }, item.title || t('untitled')),
+            h('span', { className: 'dshm-hero-sub' }, [item.artist, item.album].filter(Boolean).join(' · ')),
+            groupName ? h('span', { className: 'dshm-hero-why' }, groupName) : null),
+          h('div', { className: 'dshm-hero-acts' },
+            h('button', { type: 'button', className: 'dshm-chipbtn dshm-hero-play', onClick: () => onPlay(item) }, h(IconPlay, { size: 13 }), t('heroPlay')),
+            h('button', { type: 'button', className: 'dshm-chipbtn dshm-hero-ghost', onClick: onPlayAll }, fmt(t('heroPlayAll'), { n: total })),
+            refresh ? h('span', { className: 'dshm-hero-refresh' }, refresh) : null)),
+        groups && groups.length
+          ? h('div', { className: 'dshm-hero-toc' },
+              h('div', { className: 'dshm-hero-toc-title' }, fmt(t('heroTocTitle'), { n: total })),
+              h('div', { className: 'dshm-hero-toc-list' },
+                groups.map((g) => h('button', { key: g.id, type: 'button', className: 'dshm-hero-toc-row', title: g.name, onClick: () => onJump(g.id) },
+                  h('span', { className: 'dshm-hero-toc-name dshm-ellipsis' }, g.name),
+                  h('span', { className: 'dshm-hero-toc-n' }, g.items.length)))),
+              freshCount != null ? h('div', { className: 'dshm-hero-toc-foot' }, fmt(t('heroTocFoot'), { n: freshCount, m: artistCount || 0 })) : null)
+          : null);
     }
 
     /* Artist column row: real artist/band image + name + genre hint + chevron. */
@@ -7469,6 +7737,7 @@ window.__ModuleLoader__.load({
       const sections = s.sections || { today: s.items, artist: [], new: [] };
       const styleActive = styleState.status !== 'idle';
 
+      const groupRefs = useRef({});
       function isCur(item) {
         const lc = findLocal(item);
         return lc ? currentId === lc.id : currentId === ('preview:' + likeKey(item));
@@ -7502,16 +7771,29 @@ window.__ModuleLoader__.load({
         return h('div', { className: 'dshm-col-loading', role: 'status' },
           h('span', { className: 'dshm-spin', 'aria-hidden': true }), t('recoRefreshing'));
       }
-      function column(headKey, icon, list, extraHead, axis, endKey, bodyKey, cta) {
-        return h('section', { className: 'dshm-column', key: headKey },
-          h('div', { className: 'dshm-col-head' },
-            h('div', { className: 'dshm-col-title' }, h(icon, { size: 14 }), t(headKey)),
-            h('span', { className: 'dshm-col-count' }, list.length + ' ' + t('tracksUnit')),
-            h('div', { className: 'dshm-col-actions' }, axis ? colRefresh(axis) : null, extraHead)),
+      /* 三十二期：三栏改「主打横幅 + 封面墙」——每个区 = 区头（标题 / 数量 / 播放全部 + 刷新）+ 刷新横幅 + 内容 + 收口说明。
+       * 墙上的 tile 点一下从这首起播整列（queue = 这一区的全部歌，分组播放只播本组）。 */
+      function wallOf(list, queue = list, tagOf) {
+        return h(SongWall, {
+          items: list, tagOf, t, likes, useLikes,
+          onPlay: (it) => playListFrom(queue, it),
+          onToggle: () => player.toggle(),
+          onOpenArtist: openArtistPage,
+          isCurrent: (it) => isCur(it), playing, warm, useWarm,
+        });
+      }
+      function playAllBtn(list, extra) {
+        return h('button', {
+          type: 'button', className: cx('dshm-chipbtn dshm-col-play', extra && extra.className),
+          disabled: !list.length, title: t('playColumn'), 'aria-label': t('playColumn'),
+          onClick: () => playColumn(list),
+        }, h(IconPlay, { size: 13 }));
+      }
+      function sectionShell(key, icon, titleKey, list, axis, body, extraActions) {
+        return h('section', { className: 'dshm-sec', key, 'data-axis': axis },
+          SecHead({ icon, title: t(titleKey), count: list.length + ' ' + (axis === 'artist' ? t('artistsUnit') : t('tracksUnit')), actions: [playAllBtn(axis === 'artist' ? [] : list), axis ? colRefresh(axis) : null, ...(extraActions || [])].filter(Boolean) }),
           colRefreshBanner(axis),
-          h('div', { className: 'dshm-col-list' },
-            list.length ? songRows(list, true) : null,
-            colEnd(list.length ? endKey : 'recoSectionEmpty', list.length, list.length ? bodyKey : null, cta, icon, !list.length)));
+          body);
       }
       /* 列表收口区（见 CSS .dshm-col-end）：三栏容器等高（grid 拉伸），内容短的栏靠它填满剩余空间并居中说明，
        * 不再「框满、里面空一大截」；列表长时收口区只剩一行「—— 已到底 ——」落在滚动内容末尾。
@@ -7573,12 +7855,16 @@ window.__ModuleLoader__.load({
       }
 
       if (s.status === 'generating') {
+        /* 生成中：一行状态 + 横幅和墙面占位（骨架），形状和真内容一致，出来时不跳。 */
         return h('div', { className: 'dshm-reco-page' }, toolbar,
-          h('div', { className: 'dshm-columns' },
-            [0, 1, 2].map((i) => h('section', { className: 'dshm-column', key: i },
-              h('div', { className: 'dshm-col-head' },
-                h('div', { className: 'dshm-col-title' }, h(IconSparkles, { size: 14, className: 'dshm-state-spin' }), t('recoGenerating'))),
-              h('div', { className: 'dshm-col-list' }, h(SkeletonRows))))));
+          h('div', { className: 'dshm-flow', role: 'status', 'aria-live': 'polite' },
+            h('div', { className: 'dshm-gen-head' }, h('span', { className: 'dshm-spin', 'aria-hidden': true }), h('span', null, t('recoGenerating'))),
+            h('div', { className: 'dshm-skel-hero', 'aria-hidden': true }),
+            h('div', { className: 'dshm-wall dshm-skel', 'aria-hidden': true },
+              Array.from({ length: 10 }, (_, i) => h('div', { key: i, className: 'dshm-skel-tile' },
+                h('div', { className: 'dshm-skel-box', style: { width: '100%', aspectRatio: '1' } }),
+                h('div', { className: 'dshm-skel-box', style: { height: 12, width: (50 + ((i * 17) % 40)) + '%' } }),
+                h('div', { className: 'dshm-skel-box', style: { height: 9, width: (30 + ((i * 11) % 30)) + '%' } }))))));
       }
       if (s.status === 'error') {
         return h('div', { className: 'dshm-reco-page' }, toolbar,
@@ -7624,8 +7910,34 @@ window.__ModuleLoader__.load({
                     styleState.message
                       ? h('span', { className: 'dshm-sim-chip-reason' }, styleState.message)
                       : null),
-                  h('div', { className: 'dshm-col-list', style: { maxHeight: 'none' } }, songRows(styleState.items, true))));
+                  h('div', { className: 'dshm-flow' },
+                    h('section', { className: 'dshm-sec', key: 'style' },
+                      SecHead({ icon: IconSparkles, title: styleState.q || t('styleBtn'), count: styleState.items.length + ' ' + t('tracksUnit'), actions: [playAllBtn(styleState.items)] }),
+                      styleState.items.length
+                        ? wallOf(styleState.items)
+                        : h('div', { className: 'dshm-lyrics-hint' }, t('styleEmpty'))))));
       }
+      /* 三十二期：主打横幅 + 封面墙（见 RecoHero / SongTile）。今日推荐按「因为你常听 X」分组，主打那首从墙里拿掉；
+       * 新歌是第二面墙，歌手是圆头像墙；每个区末尾保留收口说明（.dshm-col-end）。
+       * 歌单太少（< 3 首）时不做横幅——那一首直接以 tile 出场。 */
+      const today = sections.today || [];
+      const fresh = sections.new || [];
+      const artists = sections.artist || [];
+      const groups = groupToday(today, t);
+      const useHero = today.length >= 3;
+      const heroPick = useHero
+        ? ((groups.find((g) => g.kind === 'surprise') || { items: [] }).items.find((it) => it.coverUrl)
+          || today.find((it) => it.coverUrl) || today[0])
+        : null;
+      const heroGroup = heroPick ? groups.find((g) => g.items.includes(heroPick)) : null;
+      const wallGroups = groups
+        .map((g) => ({ ...g, items: g.items.filter((it) => it !== heroPick) }))
+        .filter((g) => g.items.length);
+      const dateLabel = s.generatedAt ? new Date(s.generatedAt).toLocaleDateString(undefined, { month: 'long', day: 'numeric' }) : '';
+      const jumpTo = (id) => {
+        const el = groupRefs.current[id];
+        if (el && el.scrollIntoView) el.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
+      };
       return h('div', { className: 'dshm-reco-page', style: { padding: '12px 16px 0', display: 'flex', flexDirection: 'column' } },
         toolbar,
         s.bootstrapNote
@@ -7639,29 +7951,39 @@ window.__ModuleLoader__.load({
               h(IconAlert, { size: 13 }),
               h('span', null, s.refreshBusy ? t('recoRefreshBusy') : s.refreshError))
           : null,
-        h('div', { className: 'dshm-columns' },
-          column('colToday', IconSparkles, sections.today || [],
-            h('button', {
-              type: 'button', className: 'dshm-chipbtn dshm-col-play',
-              disabled: !(sections.today || []).length, title: t('playColumn'), 'aria-label': t('playColumn'),
-              onClick: () => playColumn(sections.today || []),
-            }, h(IconPlay, { size: 13 })), 'today', 'colEndToday', 'colEndTodayBody'),
-          h('section', { className: 'dshm-column', key: 'colArtist' },
-            h('div', { className: 'dshm-col-head' },
-              h('div', { className: 'dshm-col-title' }, h(IconNote, { size: 14 }), t('colArtist')),
-              h('span', { className: 'dshm-col-count' }, (sections.artist || []).length + ' ' + t('artistsUnit')),
-              h('div', { className: 'dshm-col-actions' }, colRefresh('artist'))),
-            colRefreshBanner('artist'),
-            h('div', { className: 'dshm-col-list' },
-              (sections.artist || []).map((a, i) => h(ArtistTile, { key: i, t, a, onOpen: openArtistPage })),
-              colEnd('colEndArtist', (sections.artist || []).length,
-                (sections.artist || []).length ? 'colEndArtistBody' : null, null, IconNote, !(sections.artist || []).length))),
-          column('colNew', IconDisc, sections.new || [],
-            h('button', {
-              type: 'button', className: 'dshm-chipbtn dshm-col-play',
-              disabled: !(sections.new || []).length, title: t('playColumn'), 'aria-label': t('playColumn'),
-              onClick: () => playColumn(sections.new || []),
-            }, h(IconPlay, { size: 13 })), 'new', 'colEndNew', 'colEndNewBody', colEndCta('new', 'colEndNewCta'))));
+        h('div', { className: 'dshm-flow' },
+          useHero
+            ? h(RecoHero, {
+                key: 'hero', t, item: heroPick, groupName: heroGroup && heroGroup.name, groups: wallGroups, total: today.length,
+                freshCount: fresh.length, artistCount: artists.length, dateLabel,
+                onPlay: (it) => playListFrom(today, it), onPlayAll: () => playColumn(today),
+                refresh: colRefresh('today'), onJump: jumpTo,
+              })
+            : null,
+          h('section', { className: 'dshm-sec', key: 'today' },
+            SecHead({
+              icon: IconSparkles, title: t('colToday'), count: today.length + ' ' + t('tracksUnit'),
+              actions: [playAllBtn(today), useHero ? null : colRefresh('today')],
+            }),
+            colRefreshBanner('today'),
+            today.length
+              ? wallGroups.map((g) => h('div', {
+                  className: 'dshm-gsec', key: g.id,
+                  ref: (el) => { groupRefs.current[g.id] = el; },
+                },
+                  GroupHead({ name: g.name, count: g.items.length, onPlay: () => playColumn(g.items), playLabel: t('groupPlay') }),
+                  wallOf(g.items, today, g.explore ? (it) => whyOf(it).tag : null)))
+              : colEnd('recoSectionEmpty', 0, null, colEndCta('today', 'recoRefresh'), IconSparkles, true)),
+          sectionShell('new', IconDisc, 'colNew', fresh, 'new',
+            h(React.Fragment, null,
+              fresh.length ? wallOf(fresh) : null,
+              colEnd(fresh.length ? 'colEndNew' : 'recoSectionEmpty', fresh.length, fresh.length ? 'colEndNewBody' : null, colEndCta('new', 'colEndNewCta'), IconDisc, !fresh.length))),
+          sectionShell('artist', IconNote, 'colArtist', artists, 'artist',
+            h(React.Fragment, null,
+              artists.length
+                ? h('div', { className: 'dshm-ava-grid', role: 'list' }, artists.map((a, i) => h(ArtistCard, { key: a.name || i, a, onOpen: openArtistPage, t })))
+                : null,
+              colEnd(artists.length ? 'colEndArtist' : 'recoSectionEmpty', artists.length, artists.length ? 'colEndArtistBody' : null, null, IconNote, !artists.length)))));
     }
 
     /* Shared artist profile block (intro / news / trivia / similar), reused by
