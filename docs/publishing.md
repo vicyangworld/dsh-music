@@ -600,3 +600,19 @@ Release 说明至少写：七期变更（悬浮标/应用内顶层与跨应用�
 | 市场截图刷新（发布后追加） | ✅ | 用户反馈插件市场「简介」里的插图过时：`library-toolbar` / `library-shelf` / `history` 三张拍于 `5842175`（16:57），晚于它的 `e05153c`（历史周几横轴 + 奖牌名次）/ `6bef67e`（曲库「歌曲 / 专辑」分段）/ `a411ba3` 没进截图。用 `visual-check/list-impl/gen.mjs` 按同一参数（`DSHM_W=1200 DSHM_H=787 DSHM_PAD_H=87`）重拍六视图，新脚本 `visual-check/list-impl/doc-shots.py`（本地）裁顶部 1200×787 + 工具栏条 1200×56 并 `cwebp -q 80 -m 6 -sharp_yuv`；`bundle/screenshots.json` 改成 6 张整图（reco-hero / library-shelf / artist-page / history / liked-full / queue），**去掉 1200×56 的工具栏条**——dsh-market 详情页把每张截图放进 220×150 `object-fit:cover` 的缩略框（`thumbUrl(src, 300)` 经 weserv），细长条会被放大裁成一块模糊碎片；`safeScreenshots` 最多取 6 张（`MAX_SCREENSHOTS = 6`），目录允许 8 张但多的不显示。截图直接读作者仓库 `bundle/screenshots.json`（raw.githubusercontent + ETag 版本参数防 weserv 年缓存），推 main 即生效、不用发版、不用目录 PR；npm 包内 `DETAIL.md` 的三张内联图要等下一次发版才换 |
 
 - 本次经验：① 发版前除版本号外还要 grep **安装提示**（`dsh-music@0.8.`、`download/v0.8.`）——开发记录只改了功能节，两份 README 的安装段漏改仍指上一版；② 本机 `curl` 直连 `registry.npmjs.org` 下大文件会 SSL 超时 / 连接重置（HEAD 与 packument 却能通，`npm view` 也正常），字节校验改走 `npm pack @pkg@ver --prefer-online --fetch-retries=5`（npm 自己的客户端带重试）更稳；③ 目录克隆的工作树脏时，用 `git worktree add <dir> -b <branch> upstream/main` 拿干净基线，别在脏树上 `reset --hard`；④ 发布一个从未单独发过的版本区间时（0.8.23–0.8.25 只在本地），Release 说明、目录 en/zh 描述要一次补全全部中间版本，否则合并后市场上会缺段。
+
+## 39. v0.8.27 实际发布记录（2026-12-07）
+
+只为一件事：npm 包内 `bundle/docs/DETAIL.md` 的三张内联截图在 `f356621` 换成了最终界面（见 §38「市场截图刷新」），但 npm 用户要拿到新图必须重新发包。无代码改动。
+
+| 步骤 | 结果 | 记录 |
+|---|---|---|
+| 版本决定 | ✅ | **0.8.27**（补丁号，仅文档 / 截图）：用户确认「直接原地更新插件市场 PR」；0.8.26 之后 main 只多了 `8cad44e`（发布记录）和 `f356621`（截图）两笔文档提交 |
+| 预检 | ✅ | `git grep 0.8.26` 区分「版本号」与「功能版本引用」：只改 `bundle/package.json`、根 `README.md:412-413`、`bundle/README.md:59,61` 的安装提示，以及根 README「分发」行（自 0.8.17 起没再更新，补一句「当前 latest 为 0.8.27」）；DETAIL.md / README 里的「0.8.26 起」是功能引用，不动 |
+| 门禁 | ✅ | `packaging-check` 16/16、`import-smoke` 39 模块、`npm pack` → `dist/vicyangorg-dsh-music-0.8.27.tgz` 86 项 795769 B（sha256 `9135399f…`，sha1 `f431c152…`）、冷装 `cold-install-smoke` 20/20；包内 `library-shelf.webp` 与仓库副本 `cmp` 一致 |
+| GitHub | ✅ | 提交 `c0dec4a`「chore(release): 0.8.27」推 main（`f356621..c0dec4a`）；`git tag -a v0.8.27` 已推；Release https://github.com/vicyangworld/dsh-music/releases/tag/v0.8.27 资产 795769 B、digest 与本地一致 |
+| npm | ✅ | `npm publish ./dist/…0.8.27.tgz --access public` → `+ @vicyangorg/dsh-music@0.8.27`；后台轮询第 8 次（22:27:41）元数据可见，`npm pack @pkg@0.8.27 --prefer-online` 一次下到 tarball，sha256 / `cmp` 与 dist/ 一致；`dist-tags.latest` = 0.8.27 |
+| 目录 PR（原地更新） | ✅ | #21615 仍 OPEN / MERGEABLE（CI 已绿、未合并），upstream/main 仍在 `cec492a05` → 不新开 PR：worktree `/tmp/adp-0826` 里只把 `tarball` 行改成 `v0.8.27/…0.8.27.tgz`（en/zh 描述不动），`git commit --amend` 保持「单 commit」，`check-submission.mjs --base upstream/main` 通过，`git push --force-with-lease=refs/heads/bump-dsh-music-0.8.26:cb9e7748a -u origin bump-dsh-music-0.8.26`（`cb9e7748a` → `2fd3c10d3`），`gh pr edit 21615 --title "Update dsh-music to 0.8.27" --body-file …`（正文补 0.8.27 条目、链接改 0.8.27）；分支名保留 `bump-dsh-music-0.8.26` |
+| 本机 profile | ✅ | `link:` 安装，`bundle/package.json` 已是 0.8.27，无需操作；无主机模块改动，不需重启 |
+
+- 本次经验：① `git worktree add -b` 建的分支首次 push 没带 `-u` 时，本地没有 `origin/<branch>` 跟踪 ref，无参的 `--force-with-lease` 会报 `stale info` 拒推——用显式期望值 `--force-with-lease=refs/heads/<branch>:<远端当前 sha>`（sha 取自 `git ls-remote` 或 `gh pr view --json headRefOid`）并补 `-u`；② 「原地更新」未合并 PR = amend 同一个 commit + 显式 lease 强推 + 改标题 / 正文，分支名不用换；③ 只有文档 / 截图变化时也走完整门禁（`packaging-check` 会校验 DETAIL.md 引用图在包内、冷装会校验 `meta.detail` 可解析），成本几分钟。
