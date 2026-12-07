@@ -1835,6 +1835,11 @@ window.__ModuleLoader__.load({
       ['path', { d: 'M10.5 14.5V4.2c0-.7.6-1.2 1.3-1.2h4.4c.6 0 1.1.4 1.3 1l2.4 6.6c.2.5.1 1.1-.2 1.5-.3.4-.8.7-1.3.7h-4.1l.8 3.9c.2.9-.3 1.8-1.1 2.2-.5.3-1.1.3-1.6 0-.3-.2-.6-.5-.8-.9l-1.1-2.9z' }],
       ['path', { d: 'M6.8 14.5H4.9c-.7 0-1.2-.5-1.2-1.2V4.2c0-.7.5-1.2 1.2-1.2h1.9c.7 0 1.2.5 1.2 1.2v9.1c0 .7-.5 1.2-1.2 1.2z' }],
     ], { 'data-thumbdown': 1 });
+    /* 歌词修正：几行词 + 一支笔（与 👎「不喜欢这首歌」区分开） */
+    const IconLyricFix = makeIcon([
+      ['path', { d: 'M4 5.5h16M4 10.5h9M4 15.5h6' }],
+      ['path', { d: 'M12.6 20l.6-2.9 6.6-6.6a1.5 1.5 0 0 1 2.1 2.1l-6.6 6.6-2.7.8z' }],
+    ], { 'data-lyricfix': 1 });
 
     /* ================================================================
      * 4. Styles — every color is a host theme token (--dsw-alias-*)
@@ -2737,8 +2742,11 @@ window.__ModuleLoader__.load({
   .dshm-reco-page{padding:16px 12px;}
 }
 .dshm-lyrics{flex:1;min-height:0;display:flex;flex-direction:column;gap:6px;}
-.dshm-lyrics-head{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:var(--dsw-alias-label-secondary);padding:0 8px;}
-.dshm-lyrics-hint{color:var(--dsw-alias-label-tertiary);font-size:12px;margin-left:auto;font-weight:400;}
+.dshm-lyrics-head{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:12px;font-weight:600;color:var(--dsw-alias-label-secondary);padding:0 8px;min-height:22px;}
+/* 正在播放的紧凑头：上面已有「歌词」页签，不重复标题；来源只显示名字，一行排完 */
+.dshm-lyrics-head-bare{padding:0;font-weight:400;}
+.dshm-lyrics-head .dshm-source-chip{align-self:center;padding:1px 8px;font-size:11px;line-height:16px;}
+.dshm-lyrics-hint{color:var(--dsw-alias-label-tertiary);font-size:11px;margin-left:auto;font-weight:400;white-space:nowrap;}
 .dshm-lyrics-scroll{position:relative;flex:1;min-height:120px;overflow-y:auto;padding:8px;display:flex;flex-direction:column;gap:2px;scrollbar-width:thin;scrollbar-color:var(--dsw-alias-scrollbar-bg-l2) transparent;mask-image:linear-gradient(180deg,transparent,#000 28px,#000 calc(100% - 28px),transparent);}
 .dshm-lyric-line{appearance:none;border:0;background:transparent;font:inherit;text-align:left;width:100%;padding:6px 10px;border-radius:8px;color:var(--dsw-alias-label-tertiary);font-size:14px;line-height:1.6;transition:color .2s,background .2s,transform .2s;cursor:pointer;opacity:.55;}
 .dshm-lyric-line:hover{background:var(--dsw-alias-interactive-bg-hover);opacity:.85;color:var(--dsw-alias-label-secondary);}
@@ -2807,7 +2815,10 @@ window.__ModuleLoader__.load({
 .dshm-lyricsfix-ok{color:var(--dsw-alias-state-success-primary);}
 .dshm-lyricsfix-cur{color:var(--dsw-alias-brand-text);font-weight:600;}
 .dshm-lyricsfix-actions{justify-content:flex-end;flex-wrap:wrap;}
-.dshm-lyricsfix-open{font-size:11px;padding:3px 9px;border-radius:99px;gap:4px;margin-left:auto;}
+/* 「歌词不对？」/「撤销」：透明小字按钮，紧跟来源 chip（不再靠 margin:auto 甩到行尾），hover 才浮出底色 */
+.dshm-lyricsfix-open{display:inline-flex;align-items:center;gap:4px;font:inherit;font-size:11px;line-height:16px;padding:1px 8px;border-radius:99px;border:1px solid transparent;background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer;white-space:nowrap;transition:background .15s,color .15s,border-color .15s;}
+.dshm-lyricsfix-open:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2);border-color:var(--dsw-alias-border-l1);color:var(--dsw-alias-label-primary);}
+.dshm-lyricsfix-open:disabled{opacity:.5;cursor:default;}
 .dshm-source-chip-picked{color:var(--dsw-alias-brand-text);border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 40%,transparent);}
 .dshm-lyricsfix-row{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:8px;}
 .dshm-lyrics-emptybar{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;flex:none;margin:0 0 8px;padding:7px 10px;font-size:12px;color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l1);border-radius:10px;}
@@ -7006,7 +7017,7 @@ window.__ModuleLoader__.load({
     /* ================================================================
      * 10. Now-playing view — hero + transport + queue
      * ================================================================ */
-    function NowPlayingView({ t, player, lyrics, usePlayer, useLyrics, openView, openArtistPage, artistImages, useArtistImages, likes, useLikes, rightTabWish }) {
+    function NowPlayingView({ t, player, lyrics, usePlayer, useLyrics, openView, openArtistPage, artistImages, useArtistImages, likes, useLikes, rightTabWish, fixWish, onFixWishDone }) {
       const track = usePlayer((s) => s.track);
       const playing = usePlayer((s) => s.playing);
       const position = usePlayer((s) => s.position);
@@ -7024,6 +7035,12 @@ window.__ModuleLoader__.load({
       const [rightTab, setRightTab] = useState(null);
       const [fixOpen, setFixOpen] = useState(false);
       useEffect(() => { setRightTab(null); setFixOpen(false); }, [trackId]);
+      /* 0.8.23：播放栏 / 迷你条 ··· 的「歌词不对」入口把人带到这里——愿望只消费一次，弹窗直接打开 */
+      useEffect(() => {
+        if (!fixWish || !trackId) return;
+        setFixOpen(true);
+        if (onFixWishDone) onFixWishDone();
+      }, [fixWish, trackId]);
       useEffect(() => { if (trackId) lyrics.load(trackId); }, [trackId, lyrics]);
 
       if (!track) {
@@ -7111,7 +7128,7 @@ window.__ModuleLoader__.load({
                 onClick: () => setRightTab('queue'),
               }, h(IconQueue, { size: 13 }), t('tabNowQueue'), h('span', { className: 'dshm-count' }, String(queue.length)))),
             activeRightTab === 'lyrics'
-              ? h(LyricsPanel, { t, lyrics, player, useLyrics, usePlayer })
+              ? h(LyricsPanel, { t, lyrics, player, useLyrics, usePlayer, bare: true })
               : h('div', { className: 'dshm-queue' },
                   /* 0.8.23：无歌词自动切到队列时，修正入口不能跟着藏起来——队列顶上留一条「没找到歌词 · 重新查找 / 手动贴歌词」 */
                   lyricsEmpty && lyrSnap.data
@@ -8517,7 +8534,7 @@ window.__ModuleLoader__.load({
           }, busy === 'feedback' ? t('lyricsFixBusy') : t('lyricsFixSend')))));
     }
 
-    function LyricsPanel({ t, lyrics, player, useLyrics, usePlayer }) {
+    function LyricsPanel({ t, lyrics, player, useLyrics, usePlayer, bare }) {
       const track = usePlayer((s) => s.track);
       const position = usePlayer((s) => s.position);
       const duration = usePlayer((s) => s.duration);
@@ -8609,22 +8626,28 @@ window.__ModuleLoader__.load({
       const hasLyrics = !!(snap.data && snap.data.source && snap.data.source !== 'none' && snap.data.source !== 'instrumental' && !snap.data.instrumental);
       const picked = !!(snap.data && snap.data.picked);
       const openFix = () => setFixOpen(true);
+      const sourceLabel = hasLyrics ? lyricsSourceLabel(snap.data.source, t) : '';
       return h('section', { className: 'dshm-lyrics', 'aria-label': t('lyricsTitle') },
-        h('div', { className: 'dshm-lyrics-head' },
-          h(IconNote, { size: 14 }),
-          t('lyricsTitle'),
-          hasLyrics ? h('span', { className: 'dshm-source-chip' }, t('lyricsSource') + ' · ' + lyricsSourceLabel(snap.data.source, t)) : null,
+        /* 头部一行：来源 → 「歌词不对？」→ 已修正 / 撤销 → （右）点击跳转提示。
+         * bare（正在播放）：上面已有「歌词」页签，这里不再重复标题，来源只显示名字，入口是透明的小字按钮——一行排完不散开 */
+        h('div', { className: cx('dshm-lyrics-head', bare && 'dshm-lyrics-head-bare') },
+          bare ? null : h(IconNote, { size: 14 }),
+          bare ? null : t('lyricsTitle'),
+          hasLyrics
+            ? h('span', { className: 'dshm-source-chip', title: t('lyricsSource') + ' · ' + sourceLabel },
+                bare ? sourceLabel : t('lyricsSource') + ' · ' + sourceLabel)
+            : null,
+          hasLyrics && snap.status === 'ready'
+            ? h('button', {
+              type: 'button', className: cx('dshm-lyricsfix-open', !bare && 'dshm-chipbtn'), onClick: openFix,
+              'aria-label': t('lyricsFixOpenAria'), title: t('lyricsFixOpen'),
+            }, bare ? null : h(IconThumbDown, { size: 12 }), t('lyricsFixOpen'))
+            : null,
           picked ? h('span', { className: 'dshm-source-chip dshm-source-chip-picked', title: t('lyricsFixPickedHint') }, t('lyricsFixPicked')) : null,
           picked ? h('button', {
             type: 'button', className: 'dshm-chipbtn dshm-lyricsfix-open', disabled: snap.status === 'loading',
             onClick: () => lyrics.fix(trackId, 'reset', {}).catch(() => {}),
           }, t('lyricsFixUndo')) : null,
-          hasLyrics && snap.status === 'ready'
-            ? h('button', {
-              type: 'button', className: 'dshm-chipbtn dshm-lyricsfix-open', onClick: openFix,
-              'aria-label': t('lyricsFixOpenAria'), title: t('lyricsFixOpen'),
-            }, h(IconThumbDown, { size: 12 }), t('lyricsFixOpen'))
-            : null,
           synced ? h('span', { className: 'dshm-lyrics-hint' }, t('lyricsClickHint')) : null),
         body,
         fixOpen && track ? portalToBody(h(LyricsFixDialog, { t, track, lyrics, current: snap.data, onClose: () => setFixOpen(false) })) : null);
@@ -8650,6 +8673,7 @@ window.__ModuleLoader__.load({
       const record = (view === 'settings' ? settingsFromTheme : theme) === 'record';
       const recordSearch = useUi((s) => s.recordSearch);
       const recordQueue = useUi((s) => s.recordQueue);
+      const lyricsFixWish = useUi((s) => s.lyricsFix);
       const settingsSection = useUi((s) => s.settingsSection);
       const libTabWish = useUi((s) => s.libTabWish);
       const miniHidden = useUi((s) => s.miniHidden);
@@ -8776,7 +8800,7 @@ window.__ModuleLoader__.load({
       /* 底部播放栏：有已加载曲目就显示（暂停也显示，不随播放状态跳动）。设置页同样铺——
        * 悬浮条在面板内一律让位，这里若没有走带，设置页就成了唯一一处控制不了播放的地方。 */
       const bar = hasTrack
-        ? h(PlayBar, { t, player, lyrics, useLyrics, likes, useLikes, usePlayer, openNow: () => openView('now'), openArtistPage, miniHidden, setMiniHidden })
+        ? h(PlayBar, { t, player, lyrics, useLyrics, likes, useLikes, usePlayer, openNow: () => openView('now'), openLyricsFix: () => openView('now', { lyricsFix: true }), openArtistPage, miniHidden, setMiniHidden })
         : null;
 
       const settings = view === 'settings' ? h(SettingsView, {
@@ -8828,7 +8852,7 @@ window.__ModuleLoader__.load({
             ? h(ArtistPageView, { t, reco, player, likes, preview, library, openView, openArtistPage, goBack, backLabel, artistImages, artistPage, warm, useUi, useLikes, useLibrary, usePlayer, useWarm, useArtistImages, useArtistPage })
             : view === 'history'
               ? h(HistoryView, { t, history, player, openArtistPage, artistImages, likes, useHistory, useLibrary, useArtistImages, useLikes })
-              : view === 'now' ? h(NowPlayingView, { ...nowProps, rightTabWish: record && recordQueue ? 'queue' : null }) : null;
+              : view === 'now' ? h(NowPlayingView, { ...nowProps, rightTabWish: record && recordQueue ? 'queue' : null, fixWish: !!lyricsFixWish, onFixWishDone: () => ui.set({ lyricsFix: false }) }) : null;
 
       const toastNode = toast
         ? h('div', { className: cx('dshm-toast', toast.kind === 'error' && 'dshm-toast-error'), role: 'status' },
@@ -8934,7 +8958,7 @@ window.__ModuleLoader__.load({
         }));
     }
 
-    function PlayBar({ t, player, lyrics, useLyrics, likes, useLikes, usePlayer, openNow, openArtistPage, miniHidden, setMiniHidden }) {
+    function PlayBar({ t, player, lyrics, useLyrics, likes, useLikes, usePlayer, openNow, openLyricsFix, openArtistPage, miniHidden, setMiniHidden }) {
       const track = usePlayer((s) => s.track);
       const playing = usePlayer((s) => s.playing);
       const position = usePlayer((s) => s.position);
@@ -9074,6 +9098,13 @@ window.__ModuleLoader__.load({
                 onClick: () => likes.setDislike(track, !dislikedNow),
               }, h(IconThumbDown, { size: 16, style: dislikedNow ? { fill: 'currentColor' } : undefined }))
               : null,
+            /* 0.8.23：「歌词不对」轻量入口——有曲目就显示（没词也能进去贴一版），点一下到「正在播放」直接开修正弹窗 */
+            track && lyrReady && openLyricsFix
+              ? h(IconButton, {
+                label: t('lyricsFixOpenAria'), title: t('lyricsFixOpen'),
+                className: 'dshm-playbar-lyricsfix', onClick: openLyricsFix,
+              }, h(IconLyricFix, { size: 16 }))
+              : null,
             /* 播放模式：顺序 / 列表循环 / 单曲循环 / 随机，点一下换一种（与迷你条 ··· 里同一套 cycleMode） */
             h(IconButton, {
               label: mode.label, title: mode.hint + ' · ' + t('modeCycleHint'),
@@ -9087,7 +9118,7 @@ window.__ModuleLoader__.load({
     /* ================================================================
      * 14. Mini player (shell.overlay — mounted across navigation)
      * ================================================================ */
-    function MiniPlayer({ t, player, lyrics, artistImages, likes, useLikes, usePlayer, useUi, useLyrics, useArtistImages, openNow, openArtistPage, setMiniHidden, setMiniCollapsed, publishRect }) {
+    function MiniPlayer({ t, player, lyrics, artistImages, likes, useLikes, usePlayer, useUi, useLyrics, useArtistImages, openNow, openLyricsFix, openArtistPage, setMiniHidden, setMiniCollapsed, publishRect }) {
       const track = usePlayer((s) => s.track);
       const playing = usePlayer((s) => s.playing);
       const position = usePlayer((s) => s.position);
@@ -9426,6 +9457,13 @@ const DRAG_THRESHOLD = 4;
                     title: t('miniDislikeHint'), 'aria-pressed': dislikedNow,
                     onClick: () => { setMenuOpen(false); likes.setDislike(track, !dislikedNow); },
                   }, h(IconThumbDown, { size: 14 }), h('span', null, dislikedNow ? t('undislikeBtn') : t('dislikeBtn')))
+                  : null,
+                /* 0.8.23：「歌词不对」轻量入口——没词也能进去贴一版；到「正在播放」直接开修正弹窗 */
+                track && openLyricsFix
+                  ? h('button', {
+                    type: 'button', role: 'menuitem', className: 'dshm-mini-menuitem dshm-mini-menuitem-fix', title: t('lyricsFixOpen'),
+                    onClick: () => { setMenuOpen(false); openLyricsFix(); },
+                  }, h(IconLyricFix, { size: 14 }), h('span', null, t('lyricsFixOpen')))
                   : null,
                 h('button', {
                   type: 'button', role: 'menuitem', className: 'dshm-mini-menuitem',
@@ -9816,6 +9854,8 @@ const DRAG_THRESHOLD = 4;
         bg: BG_IDS.includes(savedPrefs.bg) ? savedPrefs.bg : 'logo',
         downloadFloat: null,
         miniRect: null,
+        /* 0.8.23：播放栏 / 迷你条 ··· 里的「歌词不对」是面板外的入口——记一个愿望，切到「正在播放」后把修正弹窗直接打开（一次性） */
+        lyricsFix: false,
         /* 二十六期：音乐面板是否正挂载（用户正开着它）。true 时悬浮迷你条让位、走带由面板底部播放栏接管；
          * 面板卸载（切到别的面板）自动还回来。由 MusicPanel 的挂载 effect 维护，不持久化。 */
         panelActive: false,
@@ -9828,7 +9868,7 @@ const DRAG_THRESHOLD = 4;
         const prev = cur.view === 'settings' || cur.view === 'artist' || cur.view === 'now' || cur.view === 'reco' || cur.view === 'library' || cur.view === 'history' || cur.view === 'record'
           ? cur.view : null;
         const stack = prev && prev !== view ? [...(cur.navStack || []), { view: prev, artistName: cur.artistName || null }].slice(-20) : (cur.navStack || []);
-        ui.set({ view, navStack: stack, recordSearch: false, recordQueue: false, ...(extra || {}) });
+        ui.set({ view, navStack: stack, recordSearch: false, recordQueue: false, lyricsFix: false, ...(extra || {}) });
       };
       const openArtistPage = (name) => {
         const cur = ui.getSnapshot();
@@ -9995,6 +10035,8 @@ const DRAG_THRESHOLD = 4;
         inject: () => ({
           player, lyrics: lyricsService, artistImages: artistImageService, likes: likesService, setMiniHidden, setMiniCollapsed, goBack, openView,
           openNow: () => { openView('now'); ctx.layout.selectPanel(PANEL_ID); },
+          /* 迷你条 ··· 里的「歌词不对」：迷你条在面板外，要先把音乐面板选中，再让「正在播放」把修正弹窗打开 */
+          openLyricsFix: () => { openView('now', { lyricsFix: true }); ctx.layout.selectPanel(PANEL_ID); },
           openArtistPage: (name) => { if (!name) return; openArtistPage(name); ctx.layout.selectPanel(PANEL_ID); },
           publishRect: (rect) => ui.set({ miniRect: rect }),
           hooks: { player: player.source, ui, lyrics: lyricsService.source, artistImages: artistImageService.source, likes: likesService.source },

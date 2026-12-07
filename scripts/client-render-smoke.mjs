@@ -933,10 +933,10 @@ check('mini has a ··· more button (low-frequency actions moved off the bar)',
   miniMenuDefault = true;
   const menuOpenTree = expand(mini(miniProps));
   miniMenuDefault = false;
-  const menuItems = walk(menuOpenTree).filter((n) => cls(n) === 'dshm-mini-menuitem');
+  const menuItems = walk(menuOpenTree).filter((n) => cls(n).split(' ').includes('dshm-mini-menuitem')); /* 0.8.23：多一个带 -fix 后缀类的「歌词不对」项，按 token 匹配 */
   const menuText = (m) => walk(m).flatMap((x) => (x.children || []).filter((c) => typeof c === 'string'));
-check('··· menu exposes play mode / dislike / collapse / hide as menu items', menuItems.length === 4
-  && menuText(menuItems[1]).includes('dislikeBtn') && menuText(menuItems[2]).includes('miniCollapse') && menuText(menuItems[3]).includes('hideMini'),
+check('··· menu exposes play mode / dislike / 歌词不对 / collapse / hide as menu items', menuItems.length === 5
+  && menuText(menuItems[1]).includes('dislikeBtn') && menuText(menuItems[2]).includes('lyricsFixOpen') && menuText(menuItems[3]).includes('miniCollapse') && menuText(menuItems[4]).includes('hideMini'),
   'items=' + menuItems.length + ' ' + JSON.stringify(menuItems.map(menuText)));
 check('mini 👎 lives in ··· (not inline): no dislike button among the resident controls', !inlineIconBtns.some((x) => /dshm-dislike/.test(String(cls(x) || ''))) && !has(expanded, (n) => /dshm-mini-controls/.test(cls(n)) && has(n, (y) => /dshm-dislike-btn/.test(cls(y)))));
 {
@@ -3599,13 +3599,117 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   const fixKeys = ['lyricsFixOpen', 'lyricsFixTitle', 'lyricsFixSub', 'lyricsFixReasonWrong', 'lyricsFixReasonTiming', 'lyricsFixReasonText', 'lyricsFixReasonMissing', 'lyricsFixReasonInstrumental', 'lyricsFixReasonTranslation', 'lyricsFixReasonOther', 'lyricsFixCandidates', 'lyricsFixPastePlaceholder', 'lyricsFixSave', 'lyricsFixInstrumental', 'lyricsFixReset', 'lyricsFixSend', 'lyricsFixSendHint', 'lyricsFixPicked', 'lyricsFixPickedHint', 'lyricsFixUndo', 'lyricsFixNotInstrumental', 'lyricsFixManualEntry', 'lyricsSourceManual', 'barNoLyricsHint', 'barInstrumentalHint'];
   check('lyrics-fix locale keys exist in both zh and en', fixKeys.every((k) => keyCountFix(k) === 2), fixKeys.filter((k) => keyCountFix(k) !== 2).join(','));
   check('playbar hints point at the fix path (手动贴歌词 / 修正)', src.includes("barNoLyricsHint: '点任意处进「正在播放」重新查找，或手动贴歌词'") && src.includes("barInstrumentalHint: '纯音乐，没有歌词；识别错了可进「正在播放」修正'"));
-  check('the fix entry is never hover-only and sits at the end of the lyrics head', !src.includes('dshm-chipbtn-ghost dshm-lyricsfix-open') && /\.dshm-lyricsfix-open\{[^}]*margin-left:auto;?\}/.test(src));
+  check('the fix entry is never hover-only, a transparent text button right after the source chip (no margin:auto), hint keeps the right edge',
+    !src.includes('dshm-chipbtn-ghost dshm-lyricsfix-open') && !/\.dshm-lyricsfix-open\{[^}]*margin-left:auto/.test(src)
+    && /\.dshm-lyricsfix-open\{[^}]*background:transparent;[^}]*color:var\(--dsw-alias-label-tertiary\)/.test(src) && /\.dshm-lyrics-hint\{[^}]*margin-left:auto/.test(src));
   const dlgSrc = src.slice(src.indexOf('function LyricsFixDialog('), src.indexOf('function LyricsPanel('));
   check('dialog re-renders never steal focus (focus effect keyed on trackId, not on onClose)', !/\}, \[onClose\]\);/.test(dlgSrc) && /closeRef\.current\.focus\(\);[\s\S]{0,400}\}, \[trackId\]\);/.test(dlgSrc));
   const hostMeta = ['index.js', 'lyrics.js', 'cache.js'].map((f) => fs.readFileSync(new URL('../bundle/host/metadata/' + f, import.meta.url), 'utf8')).join('\n');
   check('feedback stays local: host appends to cache/lyrics/feedback.jsonl and exposes no outbound upload for it',
     hostMeta.includes("join(lyricsDir, 'feedback.jsonl')") && hostMeta.includes('appendLine(') && hostMeta.includes("action: 'feedback'") && !/feedback[\s\S]{0,200}fetch\(/.test(hostMeta));
   check('user fixes win over auto matching (ignorePick only on explicit reset)', hostMeta.includes('ignorePick') && hostMeta.includes("resolve(record, { refresh: true, ignorePick: true })"));
+  store.set({ track: null, queue: [], queueIndex: -1, position: 0, duration: 0 });
+}
+
+/* 5z4) 0.8.23 跟进：迷你条 ··· / 播放栏的「歌词不对」轻量入口（愿望 → 正在播放开弹窗）+ 正在播放歌词头紧凑化 */
+{
+  const store = playerSvc.source;
+  const track = { id: 't1', title: '测试歌曲', artist: '测试歌手', album: '测试专辑', duration: 200, audioUrl: '/dsh-music/audio/t1', source: 'dsh-music' };
+  realPlayTracks([track], 0, { autoplay: false });
+  state.view = 'library';
+  const findEl = (node, name) => {
+    if (!node || typeof node !== 'object') return null;
+    if (Array.isArray(node)) { for (const c of node) { const r = findEl(c, name); if (r) return r; } return null; }
+    if (typeof node.type === 'function') return node.type.name === name ? node : findEl(node.type(node.props), name);
+    return findEl(node.children, name);
+  };
+  const readyLyr = { trackId: 't1', status: 'ready', data: { source: 'lrclib', synced: true, lines: lyricsGetMock.lines, plain: 'p', picked: false, cand: null } };
+  /* 播放栏：歌词就绪时右侧多一个「歌词不对」图标按钮（aria-label），点一下 = openView('now', { lyricsFix: true })；加载中不显示 */
+  {
+    const opens = [];
+    const el = findEl(music({ ...baseProps, useLyrics: (sel) => sel(readyLyr), openView: (v, extra) => opens.push([v, extra]) }), 'PlayBar');
+    const raw = el ? expand(el.type(el.props)) : null; /* 展开到宿主元素：IconButton 本身是函数组件 */
+    const side = raw ? walk(raw).find((n) => cls(n) === 'dshm-playbar-side') : null;
+    const btn = side ? walk(side).find((n) => cls(n).split(' ').includes('dshm-playbar-lyricsfix')) : null;
+    let clicked = null;
+    if (btn) { btn.props.onClick(); clicked = opens; }
+    check('playbar (lyrics ready) shows the「歌词不对」icon button; click → openView(now, { lyricsFix: true })',
+      !!btn && btn.type === 'button' && btn.props['aria-label'] === 'lyricsFixOpenAria' && btn.props.title === 'lyricsFixOpen'
+      && !!clicked && clicked.length === 1 && clicked[0][0] === 'now' && !!clicked[0][1] && clicked[0][1].lyricsFix === true,
+      btn ? cls(btn) + ' ' + JSON.stringify(clicked) : 'no button');
+    const order = side ? walk(side).map((n) => (cls(n).match(/dshm-playbar-(?:dislike|lyricsfix|mode)/) || [])[0]).filter(Boolean) : [];
+    check('playbar side order: ♥ · 👎 · 歌词不对 · 模式 · 迷你条开关', order.join('>') === 'dshm-playbar-dislike>dshm-playbar-lyricsfix>dshm-playbar-mode', order.join('>'));
+    const el2 = findEl(music({ ...baseProps, useLyrics: (sel) => sel({ ...readyLyr, status: 'loading', data: null }) }), 'PlayBar');
+    check('playbar hides the entry while lyrics are still loading', !el2 || !has(expand(el2.type(el2.props)), (n) => cls(n).split(' ').includes('dshm-playbar-lyricsfix')));
+  }
+  /* 迷你条 ···：「歌词不对」排在 👎 之后；点一下关菜单并调 openLyricsFix（面板外入口：选中面板 + 正在播放 + 愿望） */
+  {
+    const calls = [];
+    const savedMini = { miniHidden: state.miniHidden, miniCollapsed: state.miniCollapsed, panelActive: state.panelActive };
+    state.miniHidden = false; state.miniCollapsed = false; state.panelActive = false; /* 前面的段落把迷你条藏起来了 */
+    miniMenuDefault = true;
+    const menuTree = expand(mini({ ...miniProps, openLyricsFix: () => calls.push('fix') }));
+    miniMenuDefault = false;
+    const items = walk(menuTree).filter((n) => cls(n).split(' ').includes('dshm-mini-menuitem'));
+    const fixItem = items.find((n) => cls(n).includes('dshm-mini-menuitem-fix'));
+    const setB = setCalls.length;
+    if (fixItem) fixItem.props.onClick();
+    check('mini ··· has a「歌词不对」menu item (role=menuitem, after 👎, before 收起); click closes the menu and calls openLyricsFix',
+      items.length === 5 && items.indexOf(fixItem) === 2 && fixItem.props.role === 'menuitem' && fixItem.props.title === 'lyricsFixOpen'
+      && textOf(fixItem) === 'lyricsFixOpen' && calls.length === 1 && setCalls.slice(setB).includes(false),
+      'items=' + items.length + ' idx=' + items.indexOf(fixItem) + ' calls=' + JSON.stringify(calls));
+    miniMenuDefault = true;
+    const bareMini = expand(mini({ ...miniProps, openLyricsFix: undefined }));
+    miniMenuDefault = false;
+    check('mini ··· hides the item when the host passes no openLyricsFix', !has(bareMini, (n) => cls(n).includes('dshm-mini-menuitem-fix')));
+    Object.assign(state, savedMini);
+  }
+  check('overlay inject wires openLyricsFix = 正在播放 + lyricsFix wish + selectPanel (mini bar lives outside the panel)',
+    src.includes("openLyricsFix: () => { openView('now', { lyricsFix: true }); ctx.layout.selectPanel(PANEL_ID); }"));
+  check('lyricsFix is a one-shot ui wish: initialised false and cleared by every openView unless passed as extra',
+    /miniRect: null,[\s\S]{0,200}lyricsFix: false,/.test(src) && src.includes("recordQueue: false, lyricsFix: false, ...(extra || {})"));
+  check('the new icon exists and is used by both entries (distinct from 👎)', (src.match(/IconLyricFix/g) || []).length >= 3 && src.includes("'data-lyricfix': 1") && /const IconLyricFix = makeIcon\(\[\s*\['path', \{ d: 'M4 5\.5h16M4 10\.5h9M4 15\.5h6' \}\]/.test(src));
+  /* 愿望消费：MusicPanel 把 lyricsFix 传给 NowPlayingView；效果里开弹窗 + 调 onFixWishDone 清愿望 */
+  {
+    state.view = 'now';
+    const uiWish = svc.hooks && svc.hooks.ui;
+    let doneCalls = 0;
+    const nowEl = findEl(music({ ...baseProps, useLyrics: (sel) => sel(readyLyr), useUi: (sel) => sel({ ...state, view: 'now', lyricsFix: true }),
+      openView: () => {} }), 'NowPlayingView');
+    check('MusicPanel passes fixWish + onFixWishDone to NowPlayingView', !!nowEl && nowEl.props.fixWish === true && typeof nowEl.props.onFixWishDone === 'function');
+    if (nowEl) {
+      const origDone = nowEl.props.onFixWishDone;
+      const setB = setCalls.length;
+      nowEl.type({ ...nowEl.props, onFixWishDone: () => { doneCalls++; origDone(); } });
+      const sets = setCalls.slice(setB);
+      check('wish effect: setFixOpen(true) is recorded and the wish is cleared exactly once (even though the track-change effect just closed it)',
+        sets.includes(true) && doneCalls === 1 && sets.lastIndexOf(true) > sets.lastIndexOf(false),
+        JSON.stringify({ sets: sets.map((s) => (s && typeof s === 'object' ? 'obj' : s)), doneCalls }));
+    }
+  }
+  /* 紧凑头：正在播放（bare）不重复「歌词」标题、来源只显示名字、入口紧跟来源；唱片主题保留标题 + 👎 */
+  {
+    const propsFor = (lyr, ui) => ({ ...baseProps, usePlayer: (sel) => sel(store.getSnapshot()), useLyrics: (sel) => sel(lyr), useUi: (sel) => sel(ui) });
+    const headOf = (ui) => { const el = findEl(music(propsFor(readyLyr, ui)), 'LyricsPanel'); if (!el) return null; const tree = el.type(el.props); return { el, head: walk(tree).find((n) => cls(n).split(' ').includes('dshm-lyrics-head')) }; };
+    const kidsOf = (head) => (head ? head.children : []).filter((c) => c != null && c !== false).map((c) => (typeof c === 'string' ? c : cls(c) + '{' + textOf(c) + '}'));
+    const nowHead = headOf({ ...state, view: 'now' });
+    const nowKids = kidsOf(nowHead && nowHead.head);
+    check('now-playing lyrics head is bare: no repeated「歌词」title, source shows only its name, entry follows the chip, hint last',
+      !!nowHead && nowHead.el.props.bare === true && cls(nowHead.head).includes('dshm-lyrics-head-bare')
+      && !nowKids.some((k) => k === 'lyricsTitle') && nowKids[0] === 'dshm-source-chip{lyricsSourceLrclib}' && nowKids[1] === 'dshm-lyricsfix-open{lyricsFixOpen}' && nowKids[2] === 'dshm-lyrics-hint{lyricsClickHint}'
+      && nowHead.head.children[0].props.title === 'lyricsSource · lyricsSourceLrclib',
+      nowKids.join(' | '));
+    check('bare entry is a text button (no 👎 icon, no chip chrome)', !!nowHead && !(nowHead.head.children[1].children || []).some((c) => c && typeof c === 'object') && !cls(nowHead.head.children[1]).includes('dshm-chipbtn'));
+    const recHead = headOf({ ...state, view: 'record', theme: 'record' });
+    const recKids = kidsOf(recHead && recHead.head);
+    check('record theme keeps the「歌词」title, full source label and the 👎 chip button',
+      !!recHead && !recHead.el.props.bare && recKids.some((k) => k === 'lyricsTitle') && recKids.some((k) => k === 'dshm-source-chip{lyricsSource · lyricsSourceLrclib}')
+      && recKids.some((k) => k === 'dshm-lyricsfix-open dshm-chipbtn{lyricsFixOpen}') && !cls(recHead.head).includes('dshm-lyrics-head-bare'),
+      recKids.join(' | '));
+    check('compact head CSS: bare head drops padding/weight, chips shrink to 11px, hint stays on the right',
+      /\.dshm-lyrics-head-bare\{padding:0;font-weight:400;\}/.test(src) && /\.dshm-lyrics-head \.dshm-source-chip\{align-self:center;padding:1px 8px;font-size:11px;line-height:16px;\}/.test(src)
+      && /\.dshm-lyrics-hint\{[^}]*font-size:11px;margin-left:auto/.test(src));
+  }
   store.set({ track: null, queue: [], queueIndex: -1, position: 0, duration: 0 });
 }
 
