@@ -527,7 +527,7 @@ Release 说明至少写：七期变更（悬浮标/应用内顶层与跨应用�
 | 根因 | ✅ | 窦唯《Don't Break My Heart》被配上 Yusei 的同名英文歌（时长只差 0.6s）：`scoreCandidate` 放行了歌手不匹配但时长接近的候选，LRCLIB 命中后直接返回，QQ 上歌手匹配的正确版本根本没机会；用户此前没有修正入口 |
 | 实现 | ✅ | `lyrics.js` 重写（弱命中不短路、歌手匹配优先、`picked`/`cand` 缓存、`candidates`/`pick`/`edit`/`reset`/`feedback`、`feedback.jsonl` 本机留档、旧 LRCLIB 缓存首次播放重查 `cache:stale`）；`index.js` 五个路由；客户端「👎 歌词不对？」弹窗（原因 / 换一版 / 粘贴 / 纯音乐 / 恢复 / 只反馈）、「已修正 · 撤销」、队列顶空态入口、播放栏提示；zh + en 40 键 |
 | 发布前门禁 | ✅ | `lyrics-pipeline-test` 36/36（+24）、`client-render-smoke` 607/607（+56）、其余套件通过；真实宿主接口全流程实测见 `docs/verification-lyrics-fix.md`（截图曲目已回到正确的 QQ 窦唯版） |
-| main 提交 | ✅ | `fe79c0f` `v0.8.23: 歌词反馈与修正——找到的词不对也能改，同名弱命中不再短路网易云 / QQ`（本地，未 push） |
+| main 提交 | ✅ | `b10eff1` `v0.8.23: 歌词反馈与修正——找到的词不对也能改，同名弱命中不再短路网易云 / QQ`（本地，未 push） |
 | `npm pack` / GitHub tag / Release / npm publish / 目录 PR | ⏳ | 未发布；本地已 link 安装并生效（刷新 GUI 即可） |
 
 - 本次经验：① 「同名 + 时长接近」不是命中，歌手不匹配的候选只能当兜底，不能短路其他渠道；② 缓存要记住「为什么选它」（`cand`），升级匹配规则时才能识别并重查旧结果；③ 用户修正必须与自动结果分层（`picked`），`refresh` 只刷自动层；④ smoke 里 `expand()` 对嵌套宿主元素不可靠，要用自己的 `findEl` 走原始树，且要在 `await` 之前触发组件函数。
