@@ -396,6 +396,13 @@ window.__ModuleLoader__.load({
       listModeWall: '封面墙视图',
       listModeList: '曲目单视图',
       listModeToggle: '切换封面墙 / 曲目单',
+      libSongs: '歌曲',
+      libAlbums: '专辑',
+      albumBack: '返回专辑列表',
+      playAlbum: '播放专辑',
+      albumNone: '未归专辑',
+      albumVarious: '{n} 位歌手',
+      albumTracks: '{n} 首',
       recoRefreshBusy: '这一栏正在生成中，请稍后再试',
       recoEmptyTitle: '还没有推荐',
       recoEmptyBody: '基于你的收听历史生成一批 10 首：7 首口味相近 + 3 首强制探索（流派/语言/年代轮换），每首都先联网核实真实存在，杜绝幻觉歌曲。多听几首歌，推荐会更懂你。',
@@ -1049,6 +1056,13 @@ window.__ModuleLoader__.load({
       listModeWall: 'Cover wall view',
       listModeList: 'Track list view',
       listModeToggle: 'Switch cover wall / track list',
+      libSongs: 'Songs',
+      libAlbums: 'Albums',
+      albumBack: 'Back to albums',
+      playAlbum: 'Play album',
+      albumNone: 'No album',
+      albumVarious: '{n} artists',
+      albumTracks: '{n} tracks',
       recoRefreshBusy: 'This column is being generated — try again in a moment',
       recoEmptyTitle: 'No recommendations yet',
       recoEmptyBody: 'We build a batch of 10 from your listening history: 7 close to your taste + 3 forced explorations (genre / language / era rotation), each verified online before it shows up. Play a few more songs and it gets smarter.',
@@ -2693,6 +2707,33 @@ window.__ModuleLoader__.load({
 .dshm-list-wall{padding:6px 16px 24px;}
 .dshm-list-wall>.dshm-wall{padding:2px 6px 8px;}
 .dshm-chipbtn.dshm-listmode{width:32px;height:32px;padding:0;justify-content:center;}
+/* 三十二期⑥：曲库「歌曲 / 专辑」子标签（胶囊分段控件）、专辑网格（封面即入口）、专辑页 */
+.dshm-seg{display:inline-flex;align-items:center;gap:2px;padding:2px;border-radius:99px;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l1);}
+.dshm-seg-btn{appearance:none;border:0;background:transparent;color:var(--dsw-alias-label-tertiary);height:26px;padding:0 12px;border-radius:99px;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;transition:background .12s,color .12s;}
+.dshm-seg-btn:hover{color:var(--dsw-alias-label-primary);}
+.dshm-seg-btn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px;}
+.dshm-seg-btn-on,.dshm-seg-btn-on:hover{background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-inverted);}
+.dshm-list-albums{padding:6px 16px 24px;}
+.dshm-albums{display:grid;grid-template-columns:repeat(auto-fill,minmax(124px,1fr));gap:22px 16px;padding:6px 4px 4px;}
+.dshm-album{min-width:0;}
+.dshm-album-btn{appearance:none;border:0;background:transparent;font:inherit;color:inherit;display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:0;width:100%;min-width:0;text-align:left;cursor:pointer;}
+.dshm-album-btn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:4px;border-radius:12px;}
+.dshm-alb-cover{position:relative;width:100%;aspect-ratio:1;border-radius:10px;overflow:hidden;background:var(--dsw-alias-bg-layer-2);box-shadow:0 1px 2px rgba(0,0,0,.06),0 6px 18px var(--dsw-alias-bg-mask-2);transition:box-shadow .18s,transform .18s;}
+.dshm-alb-cover .dshm-tile{width:100%!important;height:100%!important;min-width:0;min-height:0;border-radius:0!important;}
+.dshm-alb-cover .dshm-tile img{max-width:100%;max-height:100%;}
+.dshm-album-btn:hover .dshm-alb-cover{transform:translateY(-2px);box-shadow:0 0 0 2px var(--dsw-alias-bg-base),0 0 0 4px var(--dsw-alias-border-l3),0 10px 24px var(--dsw-alias-bg-mask-2);}
+.dshm-alb-name{font-size:13px;font-weight:560;color:var(--dsw-alias-label-primary);line-height:1.3;}
+.dshm-alb-sub{font-size:12px;color:var(--dsw-alias-label-tertiary);line-height:1.3;}
+.dshm-albpage{display:flex;flex-direction:column;gap:14px;padding:4px 2px 8px;}
+.dshm-alb-back{align-self:flex-start;height:30px;}
+.dshm-alb-hero{display:flex;align-items:center;gap:18px;padding:4px 2px;}
+.dshm-alb-cover.dshm-alb-cover-lg{flex:none;width:120px;height:120px;}
+.dshm-alb-kicker{font-size:12.5px;font-weight:500;color:var(--dsw-alias-label-secondary);}
+.dshm-alb-name.dshm-alb-name{margin:2px 0 0;font-size:24px;font-weight:700;line-height:1.2;color:var(--dsw-alias-label-primary);letter-spacing:-.2px;}
+.dshm-alb-hero .dshm-alb-sub{margin-top:2px;}
+.dshm-alb-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;}
+.dshm-albpage .dshm-wall{padding:2px 0 4px;}
+@container (max-width:560px){.dshm-albums{grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:18px 12px;}.dshm-alb-hero{gap:14px;}.dshm-alb-cover.dshm-alb-cover-lg{width:96px;height:96px;}.dshm-alb-name.dshm-alb-name{font-size:20px;}}
 .dshm-col-head{flex:none;display:flex;align-items:center;gap:8px;padding:12px 10px 8px;}
 .dshm-col-title{font-size:13.5px;font-weight:680;color:var(--dsw-alias-label-primary);display:flex;align-items:center;gap:6px;}
 .dshm-col-count{font-size:12px;color:var(--dsw-alias-label-tertiary);}
@@ -6540,6 +6581,13 @@ window.__ModuleLoader__.load({
       /* 三十二期：列表形态——曲目单（默认）/ 封面墙，记在 prefs 里下次打开还是这个形态 */
       const [listMode, setListModeState] = useState(() => (readPrefs().listMode === 'wall' ? 'wall' : 'list'));
       const setListMode = (m) => { setListModeState(m); writePrefs({ listMode: m }); };
+      /* 三十二期⑥：曲库「歌曲 / 专辑」子标签（替代删掉的分组下拉）：看专辑时记在 prefs 里，下次打开还在专辑；
+       * 专辑页（某张专辑里的歌）是曲库页内的一层，不进历史、不改 libTab */
+      const [libView, setLibViewState] = useState(() => (readPrefs().libView === 'albums' ? 'albums' : 'songs'));
+      const setLibView = (v) => { setLibViewState(v); writePrefs({ libView: v }); if (v !== 'albums') setAlbumSel({ album: null }); };
+      const [albumSel, setAlbumSel] = useState({ album: null });
+      const albumOpen = albumSel.album;
+      const setAlbumOpen = (key) => setAlbumSel({ album: key });
       const [libTab, setLibTab] = useState(tabWish || 'library');
       /* 入口指定子页（设置页「查看我喜欢」）：挂载后或 wish 变化时切过去，用完即清 */
       useEffect(() => {
@@ -6660,6 +6708,34 @@ window.__ModuleLoader__.load({
           normalizeZh(tr.artist).includes(q) ||
           normalizeZh(tr.album).includes(q));
       }, [tracks, query]);
+      /* 专辑视图：按专辑名归组（同名不同歌手算同一张——合辑 / 群星专辑不会被打散成 N 张「单曲专辑」）；
+       * 没专辑名的进「未归专辑」一组；封面取组里第一张有的。排序按专辑名（中文拼音序），没名字的垫底 */
+      const albums = useMemo(() => {
+        const map = new Map();
+        for (const tr of tracks) {
+          const name = (tr.album || '').trim();
+          const key = name ? name.toLowerCase() : '\u0000none';
+          let a = map.get(key);
+          if (!a) { a = { key, name, artists: new Map(), tracks: [], coverUrl: null }; map.set(key, a); }
+          a.tracks.push(tr);
+          const ar = (tr.artist || '').trim();
+          if (ar && !a.artists.has(ar.toLowerCase())) a.artists.set(ar.toLowerCase(), ar);
+          if (!a.coverUrl && tr.coverUrl) a.coverUrl = tr.coverUrl;
+        }
+        return [...map.values()]
+          .map((a) => ({ key: a.key, name: a.name, none: !a.name, artists: [...a.artists.values()], tracks: a.tracks, coverUrl: a.coverUrl }))
+          .sort((a, b) => (a.none !== b.none ? (a.none ? 1 : -1) : a.name.localeCompare(b.name, 'zh')));
+      }, [tracks]);
+      const albumLabel = (a) => a.none ? t('albumNone') : a.name;
+      const albumSub = (a) => (a.artists.length === 1 ? a.artists[0] : a.artists.length > 1 ? fmt(t('albumVarious'), { n: a.artists.length }) : albumLabel(a))
+        + ' · ' + fmt(t('albumTracks'), { n: a.tracks.length });
+      const albumsShown = useMemo(() => {
+        const q = normalizeZh(query.trim());
+        if (!q) return albums;
+        return albums.filter((a) => normalizeZh(a.name).includes(q)
+          || a.tracks.some((tr) => normalizeZh(tr.title).includes(q) || normalizeZh(tr.artist).includes(q)));
+      }, [albums, query]);
+      const openAlbum = libView === 'albums' && albumOpen ? albums.find((a) => a.key === albumOpen) || null : null;
       /* While the backend search is ready, its local list wins (it shares the
        * same normalization); otherwise fall back to instant client filtering. */
       const likedFiltered = useMemo(() => {
@@ -6992,6 +7068,7 @@ window.__ModuleLoader__.load({
 
       let content;
       const remoteList = searching && searchState.status === 'ready' ? searchState.remote : [];
+      const coverStyle = { width: '100%', height: '100%', borderRadius: 0, border: 0, background: 'transparent' };
       if (libTab === 'likes') {
         content = likeItems.length === 0
           ? h(EmptyState, {
@@ -7089,6 +7166,51 @@ window.__ModuleLoader__.load({
           title: query.trim() ? '“' + query.trim() + '”' : t('searchEmpty'),
           body: query.trim() ? t('searchNoLocal') : t('searchEmpty'),
         });
+      } else if (libView === 'albums' && openAlbum) {
+        /* 专辑页：返回 · 封面 · 歌手 / 专辑名 / N 首 · 播放专辑（+ 单一歌手时点歌手名进歌手页）· 这张专辑的封面墙 */
+        const at = openAlbum.tracks;
+        content = h('div', { className: 'dshm-list dshm-list-albums', ref: listRef },
+          h('div', { className: 'dshm-albpage' },
+            h('button', {
+              type: 'button', className: 'dshm-chipbtn dshm-alb-back', title: t('albumBack'),
+              onClick: () => setAlbumOpen(null),
+            }, h(IconChevronLeft, { size: 14 }), t('albumBack')),
+            h('div', { className: 'dshm-alb-hero' },
+              h('div', { className: 'dshm-alb-cover dshm-alb-cover-lg' },
+                h(Thumb, { src: openAlbum.coverUrl, size: 120, glyph: h(IconDisc, { size: 36 }), style: coverStyle })),
+              h('div', { className: 'dshm-alb-text' },
+                openAlbum.artists.length
+                  ? h('span', { className: 'dshm-alb-kicker' }, openAlbum.artists.length === 1 ? openAlbum.artists[0] : fmt(t('albumVarious'), { n: openAlbum.artists.length }))
+                  : null,
+                h('h2', { className: 'dshm-alb-name' }, albumLabel(openAlbum)),
+                h('span', { className: 'dshm-alb-sub' }, fmt(t('albumTracks'), { n: at.length })),
+                h('div', { className: 'dshm-alb-acts' },
+                  h('button', {
+                    type: 'button', className: 'dshm-chipbtn dshm-chipbtn-primary', title: t('playAlbum'), disabled: at.length === 0,
+                    onClick: () => player.playTracks(at, 0),
+                  }, h(IconPlay, { size: 13 }), t('playAlbum')),
+                  openAlbum.artists.length === 1
+                    ? h('button', { type: 'button', className: 'dshm-chipbtn', title: t('artistOpen'), onClick: () => openArtistPage(openAlbum.artists[0]) },
+                        h(IconNote, { size: 13 }), openAlbum.artists[0])
+                    : null))),
+            wallTracks(at, (tr) => player.playTracks(at, Math.max(0, at.indexOf(tr)))),
+          ),
+          locatePill);
+      } else if (libView === 'albums') {
+        content = h('div', { className: 'dshm-list dshm-list-albums', ref: listRef },
+          albumsShown.length
+            ? h('div', { className: 'dshm-albums', role: 'list' },
+                albumsShown.map((a) => h('div', { key: a.key, className: 'dshm-album', role: 'listitem' },
+                  h('button', {
+                    type: 'button', className: 'dshm-album-btn', title: albumLabel(a) + ' · ' + albumSub(a),
+                    onClick: () => setAlbumOpen(a.key),
+                  },
+                    h('div', { className: 'dshm-alb-cover' },
+                      h(Thumb, { src: a.coverUrl, size: 120, glyph: h(IconDisc, { size: 28 }), style: coverStyle })),
+                    h('span', { className: 'dshm-alb-name dshm-ellipsis' }, albumLabel(a)),
+                    h('span', { className: 'dshm-alb-sub dshm-ellipsis' }, albumSub(a))))))
+            : h(EmptyState, { icon: h(IconDisc, { size: 28 }), title: '“' + query.trim() + '”', body: t('searchNoLocal') }),
+          locatePill);
       } else if (listMode === 'wall') {
         content = h('div', { className: 'dshm-list dshm-list-wall', ref: listRef },
           wallTracks(shownList, playFromFiltered),
@@ -7205,7 +7327,7 @@ window.__ModuleLoader__.load({
         /* 两页共用一条 ListBar：曲库页 = 搜索 · 分组 · 播放全部 · 模式；喜欢页 = 返回 · 标题与首数 · 搜索 · 入库 N 首 · 播放 · 模式。
          * 主动作簇贴右缘，两页的播放键在同一位置。喜欢页头不再放「喜欢列表同步」齿轮（与顶栏设置重复，从设置页「喜欢列表同步」一节进）。 */
         h(ListBar, {
-          t, query, setQuery, searchRef, mode, player, listMode, onToggleListMode: setListMode,
+          t, query, setQuery, searchRef, mode, player, listMode: libView === 'albums' ? undefined : listMode, onToggleListMode: setListMode,
           syncRunning: !!(sync && syncState === 'running'),
           onSyncClick: () => openSettings('liked'),
           count: (query || (busy && tracks.length === 0))
@@ -7233,7 +7355,15 @@ window.__ModuleLoader__.load({
                         title: fmt(t('scanProgress'), { done: likesScan.done || 0, total: (likesScan.done || 0) + (likesScan.pending || 0), found: likesScan.found || 0 }) + ' · ' + t('scanHint'),
                       }, h(IconRefresh, { size: 11, className: 'dshm-spin' }))
                       : null)))
-            : null,
+            : h('div', { className: 'dshm-seg', role: 'tablist', 'aria-label': t('tabLibrary') },
+                h('button', {
+                  type: 'button', role: 'tab', className: cx('dshm-seg-btn', libView !== 'albums' && 'dshm-seg-btn-on'),
+                  'aria-selected': libView !== 'albums', onClick: () => setLibView('songs'),
+                }, t('libSongs')),
+                h('button', {
+                  type: 'button', role: 'tab', className: cx('dshm-seg-btn', libView === 'albums' && 'dshm-seg-btn-on'),
+                  'aria-selected': libView === 'albums', onClick: () => setLibView('albums'),
+                }, t('libAlbums'))),
           before: libTab === 'likes' && (likedMissing > 0 || pipelineRunning) && download && ingest ? ingestCta({ size: 12, quiet: true }) : null,
         }),
         playNotice

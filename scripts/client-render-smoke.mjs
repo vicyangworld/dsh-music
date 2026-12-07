@@ -39,6 +39,8 @@ let recoState = { status: 'ready', items: [], sections: { today: [{ title: '推�
 
 const noop = () => {};
 let libTabDefault = 'library';
+let albumOpenDefault = null; /* 三十二期⑥ test hook：曲库「专辑」视图里直接打开某张专辑（key = 专辑名小写） */
+let queryDefault = null; /* 三十二期⑥ test hook：LibraryView 的第一个 useState('') 是搜索词（consume-once） */
 /* test hook: force the mini-bar ··· menu open so its items render (useState setter is a noop here) */
 let miniMenuDefault = false;
 /* 0.8.9 test hook: when set, the mini-bar root box reports this `top` (top < 180 ⇒ ··· menu opens downward) */
@@ -64,6 +66,9 @@ const React = {
     }
     /* test hook: force the library sub-tab so the「我喜欢」list renders */
     if (v === 'library') v = libTabDefault;
+    /* 三十二期⑥ test hook：曲库专辑页（useState({ album: null }) 初值换成指定专辑） */
+    if (v && typeof v === 'object' && v.album === null && albumOpenDefault) v = { album: albumOpenDefault };
+    if (v === '' && queryDefault !== null && /LibraryView/.test(new Error().stack || '')) { v = queryDefault; queryDefault = null; }
     /* test hook: open the mini-bar ··· menu */
     if (v === false && miniMenuDefault) v = true;
     /* 0.8.23 test hooks (consume-once; only meaningful when the panel / dialog is rendered in isolation) */
@@ -2985,7 +2990,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   store.set({ track: null, queue: [], queueIndex: -1, position: 0, duration: 0, playing: false });
   const render = (tab) => { libTabDefault = tab; return expand(music({ ...baseProps, useUi: (sel) => sel({ ...uiStore.getSnapshot(), view: 'library' }), usePlayer: (sel) => sel(store.getSnapshot()), useLikes: likedHook })); };
   const bar = (tree) => walk(tree).find((n) => cls(n) === 'dshm-listbar');
-  const barBtns = (tree) => { const b = bar(tree); return b ? walk(b).filter((n) => n.type === 'button') : []; };
+  const barBtns = (tree) => { const b = bar(tree); return b ? walk(b).filter((n) => n.type === 'button' && !/\bdshm-seg-btn\b/.test(cls(n))) : []; };
   const isMode = (b) => /dshm-chipbtn-icon dshm-mode-cycle/.test(cls(b));
   const isPlay = (b, title, text) => /dshm-chipbtn-primary dshm-listbar-play/.test(cls(b)) && b.props.title === title && (b.children || []).includes(text);
   const isListMode = (b) => cls(b) === 'dshm-chipbtn dshm-chipbtn-icon dshm-listmode' && typeof b.props.onClick === 'function';
@@ -3032,6 +3037,94 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     && /rail\.querySelector\('\.dshm-song-current, \.dshm-favcard-current'\)/.test(src)
     && /:where\(\.dshm-song\)\.dshm-row-flash\{animation:dshm-row-flash 1\.4s ease-out;/.test(src)
     && has(wallCur, (n) => cls(n) === 'dshm-list dshm-list-wall'));
+  /* 三十二期⑥：曲库「歌曲 / 专辑」子标签（分段控件，记在 prefs）→ 专辑网格（按专辑名归组，封面即入口）→ 专辑页（返回 · 封面 · 播放专辑 · 墙） */
+  {
+    const keep = libState;
+    const T4 = { id: 't4', title: '第四首', artist: '测试歌手', album: '测试专辑', duration: 150, audioUrl: '/dsh-music/audio/t4', source: 'dsh-music' };
+    libState = { status: 'ready', tracks: [T1, T2, T3, T4], error: null };
+    const seg = (tree) => walk(tree).find((n) => cls(n) === 'dshm-seg');
+    const segBtns = (tree) => walk(seg(tree)).filter((n) => /\bdshm-seg-btn\b/.test(cls(n)));
+    const albBtns = (tree) => walk(tree).filter((n) => cls(n) === 'dshm-album-btn');
+    const tilesIn = (node) => walk(node).filter((n) => cls(n).split(' ').includes('dshm-song'));
+    const home = render('library');
+    check('library toolbar leads with the 歌曲 / 专辑 segmented control (two tabs, 歌曲 selected by default, no album grid yet, track list unchanged)',
+      !!seg(home) && seg(home).props.role === 'tablist' && segBtns(home).length === 2 && segBtns(home)[0].children[0] === 'libSongs' && segBtns(home)[1].children[0] === 'libAlbums'
+      && /\bdshm-seg-btn-on\b/.test(cls(segBtns(home)[0])) && segBtns(home)[0].props['aria-selected'] === true && segBtns(home)[1].props['aria-selected'] === false
+      && !has(home, (n) => cls(n) === 'dshm-albums') && walk(home).filter((n) => /^dshm-row( |$)/.test(cls(n)) && has(n, (x) => cls(x) === 'dshm-row-info')).length === 4,
+      JSON.stringify(segBtns(home).map((x) => cls(x))));
+    segBtns(home)[1].props.onClick();
+    const gridTree = render('library');
+    const grid = walk(gridTree).find((n) => cls(n) === 'dshm-albums');
+    const cards = albBtns(gridTree);
+    const names = cards.map((c) => c.children[1].children[0]);
+    const subs = cards.map((c) => c.children[2].children[0]);
+    check('clicking 专辑 renders the album grid: one card per album name (测试专辑 groups two tracks), sorted by name (pinyin), card = cover + name + artist · N 首, choice remembered in prefs',
+      !!grid && grid.props.role === 'list' && cards.length === 3 && JSON.stringify(names) === JSON.stringify(['测试专辑', '专辑B', '专辑C'])
+      && cards.every((c) => c.children[0].props.className === 'dshm-alb-cover' && / · albumTracks$/.test(c.children[2].children[0]))
+      && subs[0] === '测试歌手 · albumTracks' && JSON.parse(localStorage.getItem('dsh-music.prefs') || '{}').libView === 'albums',
+      JSON.stringify({ names, subs }));
+    check('…in album view the 封面墙 / 曲目单 toggle is hidden (the grid is the wall) and no track rows remain',
+      !walk(gridTree).find((n) => cls(n) === 'dshm-list dshm-list-wall') && !barBtns(gridTree).some(isListMode)
+      && !has(gridTree, (n) => /^dshm-row( |$)/.test(cls(n)) && has(n, (x) => cls(x) === 'dshm-row-info')));
+    cards[0].props.onClick(); /* mock 里 setter 是 noop：用 test hook 把这张专辑打开 */
+    albumOpenDefault = '测试专辑';
+    const pageTree = render('library');
+    albumOpenDefault = null;
+    const page = walk(pageTree).find((n) => cls(n) === 'dshm-albpage');
+    const pageWall = page && walk(page).find((n) => cls(n) === 'dshm-wall');
+    const playAlbumBtn = page && walk(page).find((n) => /\bdshm-chipbtn-primary\b/.test(cls(n)) && (n.children || []).includes('playAlbum'));
+    let artistChipOk = false;
+    if (page) {
+      const chip = walk(page).find((n) => n.type === 'button' && (n.children || []).includes('测试歌手'));
+      chip.props.onClick();
+      artistChipOk = uiStore.getSnapshot().view === 'artist' && uiStore.getSnapshot().artistName === '测试歌手';
+      uiStore.set({ ...uiStore.getSnapshot(), view: 'library', artistName: null });
+    }
+    check('clicking a card opens the album page: back chip · cover · artist / album name / N 首 · 播放专辑 · a wall with exactly that album\'s tracks (artist chip opens the artist page)',
+      !!page && !!playAlbumBtn && has(page, (n) => n.type === 'button' && (n.children || []).includes('albumBack'))
+      && has(page, (n) => cls(n) === 'dshm-alb-name' && n.children[0] === '测试专辑') && !!pageWall && tilesIn(pageWall).length === 2 && artistChipOk,
+      JSON.stringify({ wall: pageWall ? tilesIn(pageWall).length : -1, artistChipOk }));
+    playAlbumBtn.props.onClick();
+    let snap = store.getSnapshot();
+    check('播放专辑 queues the album\'s tracks from the first one',
+      JSON.stringify((snap.queue || []).map((x) => x.id)) === '["t1","t4"]' && snap.queueIndex === 0 && snap.track && snap.track.id === 't1',
+      JSON.stringify({ q: (snap.queue || []).map((x) => x.id), idx: snap.queueIndex }));
+    store.set({ track: null, queue: [], queueIndex: -1, position: 0, duration: 0, playing: false });
+    const tile4 = tilesIn(pageWall).find((tl) => has(tl, (x) => (x.children || []).includes('第四首')));
+    walk(tile4).find((n) => cls(n) === 'dshm-song-cover').props.onClick({ stopPropagation: noop, currentTarget: { closest: () => null } });
+    snap = store.getSnapshot();
+    check('…clicking a tile in the album wall plays the album from that track',
+      JSON.stringify((snap.queue || []).map((x) => x.id)) === '["t1","t4"]' && snap.queueIndex === 1 && snap.track && snap.track.id === 't4',
+      JSON.stringify({ q: (snap.queue || []).map((x) => x.id), idx: snap.queueIndex }));
+    store.set({ track: null, queue: [], queueIndex: -1, position: 0, duration: 0, playing: false });
+    walk(page).find((n) => n.type === 'button' && (n.children || []).includes('albumBack')).props.onClick();
+    const backTree = render('library'); /* hook 已清空 → 回到网格 */
+    const backOk = !has(backTree, (n) => cls(n) === 'dshm-albpage') && !!walk(backTree).find((n) => cls(n) === 'dshm-albums');
+    segBtns(backTree)[0].props.onClick();
+    const songsTree = render('library');
+    check('返回专辑列表 goes back to the grid (still in 专辑); clicking 歌曲 returns to the track list and forgets the open album',
+      backOk && !has(songsTree, (n) => cls(n) === 'dshm-albums') && !has(songsTree, (n) => cls(n) === 'dshm-albpage')
+      && walk(songsTree).filter((n) => /^dshm-row( |$)/.test(cls(n)) && has(n, (x) => cls(x) === 'dshm-row-info')).length === 4
+      && JSON.parse(localStorage.getItem('dsh-music.prefs') || '{}').libView === 'songs');
+    /* 搜索：按专辑名 / 歌手 / 曲名过滤专辑（专辑里有一首命中就留下） */
+    localStorage.setItem('dsh-music.prefs', JSON.stringify({ libView: 'albums' }));
+    queryDefault = '第四首';
+    const filteredTree = render('library');
+    const filteredNames = albBtns(filteredTree).map((c) => c.children[1].children[0]);
+    queryDefault = '别的歌手';
+    const byArtistTree = render('library');
+    const byArtistNames = albBtns(byArtistTree).map((c) => c.children[1].children[0]);
+    queryDefault = '不存在的歌';
+    const noneTree = render('library');
+    check('album view: the search box filters albums by album / artist / track title (an album stays if any of its tracks matches); nothing matches → empty state',
+      JSON.stringify(filteredNames) === JSON.stringify(['测试专辑']) && JSON.stringify(byArtistNames) === JSON.stringify(['专辑B'])
+      && !has(filteredTree, (n) => cls(n) === 'dshm-albpage')
+      && !has(noneTree, (n) => cls(n) === 'dshm-albums') && has(noneTree, (n) => (n.children || []).includes('searchNoLocal')),
+      JSON.stringify({ filteredNames, byArtistNames }));
+    libState = keep;
+    localStorage.setItem('dsh-music.prefs', '{}');
+    state.view = 'library';
+  }
   /* 2) 喜欢页：返回 · 标题+首数 · 搜索 · ▶ 播放 · 模式；没有分组下拉、没有走带键；播放键同样紧挨着收尾的模式键 */
   tree = render('likes');
   b = bar(tree);
