@@ -356,6 +356,7 @@ window.__ModuleLoader__.load({
       previewFloatTitle: '试听缓存',
       previewFloatReady: '已就绪',
       previewQueued: '排队中',
+      previewRowLoading: '试听准备中…',
       previewFloatHint: '试听缓存不入库，点 ♥ 才会下载',
       modeHintOne: '单曲循环：反复播放当前这首',
       modeHintOrder: '顺序播放：按队列依次播放',
@@ -993,6 +994,7 @@ window.__ModuleLoader__.load({
       previewFloatTitle: 'Preview cache',
       previewFloatReady: 'Ready',
       previewQueued: 'Queued',
+      previewRowLoading: 'Preparing…',
       previewFloatHint: 'Preview cache never enters your library; tap ♥ to download',
       modeHintOne: 'Repeat one: loop the current song',
       modeHintOrder: 'Play in order through the queue',
@@ -2021,6 +2023,10 @@ window.__ModuleLoader__.load({
    transform-origin 默认居中；系统「减少动态效果」时整段动画关掉（见下方 reduced-motion 列表）。 */
 .dshm-srow-flash{animation:dshm-srow-flash 1.1s ease-out;}
 @keyframes dshm-srow-flash{0%{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 26%,transparent);transform:scale(.985);}35%{transform:scale(1);}100%{background:transparent;transform:scale(1);}}
+/* 三十期：行还在忙（试听准备中 / 排队中）时，轻闪结束落到「忙」底色而不是透明，免得闪完再突然染一层。
+   :where() 把特异度压到 0,1,0，下方 reduced-motion 列表里的 animation:none 仍然压得住。 */
+:where(.dshm-srow-busy).dshm-srow-flash{animation-name:dshm-srow-flash-busy;}
+@keyframes dshm-srow-flash-busy{0%{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 26%,transparent);transform:scale(.985);}35%{transform:scale(1);}100%{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,transparent);transform:scale(1);}}
 .dshm-row-info{min-width:0;flex:1;}
 .dshm-row-title{display:flex;align-items:center;gap:7px;font-size:13.5px;font-weight:520;color:var(--dsw-alias-label-primary);}
 .dshm-row-sub{font-size:12px;color:var(--dsw-alias-label-tertiary);margin-top:2px;}
@@ -2554,7 +2560,9 @@ window.__ModuleLoader__.load({
 .dshm-col-loading{display:flex;align-items:center;gap:6px;padding:0 10px 6px;font-size:12px;color:var(--dsw-alias-label-secondary);}
 .dshm-refresh-note{color:var(--dsw-alias-label-secondary);}
 .dshm-playround-busy{background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-inverted);opacity:.7;}
-.dshm-playround .dshm-spin,.dshm-col-refresh .dshm-spin,.dshm-col-loading .dshm-spin,.dshm-row-play .dshm-spin{display:inline-block;width:12px;height:12px;border-radius:50%;border:2px solid currentColor;border-top-color:transparent;box-sizing:border-box;}
+/* 三十期：右下角试听浮层的行（.dshm-dl-row > span.dshm-spin）和推荐行封面上的转圈也补进这份「圆环」清单——
+   .dshm-spin 本身只带 animation，没有尺寸和边框；不在清单里的 span 转圈是 0×0，看不见（0.8.23 的两个漏网）。 */
+.dshm-playround .dshm-spin,.dshm-col-refresh .dshm-spin,.dshm-col-loading .dshm-spin,.dshm-row-play .dshm-spin,.dshm-dl-row>.dshm-spin,.dshm-srow .dshm-playcover .dshm-spin{display:inline-block;width:12px;height:12px;border-radius:50%;border:2px solid currentColor;border-top-color:transparent;box-sizing:border-box;}
 /* 三栏等高 · 列表收口区：三栏 section 由 grid 拉伸到同一高度、列表各自滚动，这是对的（独立信息流）。
  * 但内容短的栏（新歌栏常只核实到几首）在等高容器里会空出一大截，框满内容空，看着像被截断。
  * 方案：列表改为纵向 flex，末尾放「收口区」.dshm-col-end —— flex:1 0 auto + container-type:size + min-height:36px：
@@ -2578,6 +2586,12 @@ window.__ModuleLoader__.load({
 .dshm-col-empty{min-height:120px;}
 .dshm-srow{display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:10px;padding:6px;border-radius:10px;transition:background .12s;}
 .dshm-srow:hover{background:var(--dsw-alias-interactive-bg-hover);}
+/* 三十期：点歌后的行级状态——不能只靠右下角浮层说「试听准备中」。
+   · loading / queued（整栏播放里还没轮到的行）：品牌色浅底 + 封面上白色转圈 + 理由行的位置换成状态文字；
+   · error：错误色浅底 + 封面警示标 + 「试听失败：原因」；浮层那一行 12 秒后收走，行也跟着回常态；期间点一下 = 重试。
+   hover 时也保持各自的底色（不然一悬停就变回普通行的悬停灰，像状态丢了）。 */
+.dshm-srow-busy,.dshm-srow-busy:hover{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,transparent);}
+.dshm-srow-fail,.dshm-srow-fail:hover{background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 9%,transparent);}
 .dshm-srow-main{min-width:0;display:flex;flex-direction:column;gap:1px;border:0;background:transparent;font:inherit;color:inherit;text-align:left;padding:0;cursor:pointer;outline:none;}
 .dshm-srow-main:focus-within .dshm-srow-artist{color:var(--dsw-alias-brand-text);}
 .dshm-srow-title{font-size:13px;font-weight:560;color:var(--dsw-alias-label-primary);}
@@ -2586,6 +2600,12 @@ window.__ModuleLoader__.load({
 .dshm-srow-artist:hover{color:var(--dsw-alias-brand-text);text-decoration:underline;text-underline-offset:3px;}
 .dshm-srow-artist:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px;}
 .dshm-srow-reason{font-size:12px;color:var(--dsw-alias-label-secondary);line-height:1.45;margin-top:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+/* 理由与状态文字叠在同一个 grid 格里：换成状态文字时理由只是 visibility:hidden（仍占着两行的高度），
+   行高不变 → 列表不跳；没有理由的行（歌手页）状态文字就是单独一行。 */
+.dshm-srow-slot{display:grid;min-width:0;}
+.dshm-srow-slot>*{grid-area:1/1;min-width:0;}
+.dshm-srow-status{font-size:12px;line-height:1.45;margin-top:3px;color:var(--dsw-alias-brand-text);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.dshm-srow-fail .dshm-srow-status{color:var(--dsw-alias-state-error-primary);}
 .dshm-srow-tail{display:flex;align-items:center;gap:0;opacity:0;transition:opacity .15s;}
 .dshm-srow:hover .dshm-srow-tail,.dshm-srow:focus-within .dshm-srow-tail{opacity:1;}
 .dshm-srow-tail .dshm-like-btn-on{opacity:1;}
@@ -2598,6 +2618,10 @@ window.__ModuleLoader__.load({
 .dshm-srow .dshm-playcover:hover::after,.dshm-srow .dshm-playcover:focus-visible::after{opacity:.35;}
 .dshm-srow .dshm-playcover:hover .dshm-playcover-ico,.dshm-srow .dshm-playcover:focus-visible .dshm-playcover-ico,.dshm-srow .dshm-playcover[data-on="true"] .dshm-playcover-ico{opacity:1;}
 .dshm-srow .dshm-playcover[data-on="true"]::after{opacity:.45;}
+/* 三十期：转圈 / 失败标不用等 hover——行在被缓存或刚失败时封面就压暗，转圈（白，16px）或 ⚠ 浮在上面；颜色与 .dshm-playcover-ico 同一套 #fff */
+.dshm-srow .dshm-playcover[data-state="busy"]::after,.dshm-srow .dshm-playcover[data-state="error"]::after{opacity:.45;}
+.dshm-srow .dshm-playcover[data-state="error"] .dshm-playcover-ico{opacity:1;}
+.dshm-srow .dshm-playcover .dshm-spin{position:absolute;left:50%;top:50%;width:16px;height:16px;margin:-8px 0 0 -8px;color:#fff;z-index:1;}
 .dshm-srow .dshm-playcover:focus-visible{outline:2px solid #fff;outline-offset:-2px;border-radius:8px;}
 .dshm-like-btn{appearance:none;border:0;background:transparent;color:var(--dsw-alias-label-tertiary);width:30px;height:30px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0;flex:none;transition:transform .12s,color .12s;}
 .dshm-like-btn:hover{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover);}
@@ -7228,9 +7252,27 @@ window.__ModuleLoader__.load({
 
     function SongRow({ t, item, likes, useLikes, onPlay, onToggle, onOpenArtist, isCurrent, playing, showReason, warm, useWarm }) {
       const liked = useLikes((st) => !!st.keys[likeKey(item)]);
-      /* 十期②：该行的缓存转圈态由 warm store 驱动（整栏播放时整栏一起转）。 */
-      const pending = warm && useWarm ? !!useWarm((st) => !!(st.pending && st.pending[likeKey(item)])) : false;
-      const playLabel = pending ? t('previewLoading') : (isCurrent && playing ? t('pause') : t('previewLabel'));
+      /* 十期②：该行的缓存转圈态由 warm store 驱动（整栏播放时整栏一起转）。
+       * 三十期：行自己也要把 warm 的状态说出来（不能只靠右下角浮层）——和浮层同一份数据：
+       *   pending 里的行 → queued（整栏播放还没轮到）或 loading；rows 里留 12 秒的 error 行 → 这一行保持失败态。
+       * 两个选择器都只返回字符串（原始值相等就不重渲染）；hooks 不做条件调用。 */
+      const key = likeKey(item);
+      const warmState = warm && useWarm ? useWarm((st) => {
+        const row = (st.rows || []).find((r) => r && r.key === key);
+        if (st.pending && st.pending[key]) return row && row.status === 'queued' ? 'queued' : 'loading';
+        return row ? row.status : null;
+      }) : null;
+      const failNote = warm && useWarm ? useWarm((st) => {
+        const row = (st.rows || []).find((r) => r && r.key === key);
+        return row && row.status === 'error' && row.note ? String(row.note) : '';
+      }) : '';
+      const pending = warmState === 'loading' || warmState === 'queued';
+      const failed = warmState === 'error';
+      const pendingLabel = warmState === 'queued' ? t('previewQueued') : t('previewLoading');
+      const failLabel = previewNotice(t, failNote);
+      /* 行里只有 ~100px 宽：准备中用短句（previewRowLoading），完整的「请稍候」留给按钮 title / 无障碍名。 */
+      const statusText = pending ? (warmState === 'queued' ? t('previewQueued') : t('previewRowLoading')) : (failed ? failLabel : '');
+      const playLabel = pending ? pendingLabel : failed ? failLabel : (isCurrent && playing ? t('pause') : t('previewLabel'));
       /* 二十八期：点歌除了原来的提示，被点的这一行也要闪一下（见 flashRow）；连点同一行会重播。 */
       const handleRowPlay = (e) => {
         flashRow(e);
@@ -7238,11 +7280,12 @@ window.__ModuleLoader__.load({
         else onPlay(item);
       };
       /* 播放键隐入封面：整行不再以实心黑圆结尾，封面 hover / 当前播放时才浮出播放标。 */
-      return h('div', { className: cx('dshm-srow', isCurrent && 'dshm-row-current') },
+      return h('div', { className: cx('dshm-srow', isCurrent && 'dshm-row-current', pending && 'dshm-srow-busy', failed && 'dshm-srow-fail') },
         h('button', {
           type: 'button', className: cx('dshm-playcover', pending && 'dshm-playround-busy'),
           'data-on': isCurrent && playing ? 'true' : undefined,
-          'aria-label': pending ? t('previewLoading') : (isCurrent && playing ? t('pause') : t('play')),
+          'data-state': pending ? 'busy' : failed ? 'error' : undefined,
+          'aria-label': playLabel,
           'aria-busy': pending ? 'true' : undefined,
           disabled: !!pending,
           title: playLabel,
@@ -7251,7 +7294,7 @@ window.__ModuleLoader__.load({
           h(Thumb, { src: item.coverUrl, size: 40 }),
           pending
             ? h('span', { className: 'dshm-spin', 'aria-hidden': true })
-            : h('span', { className: 'dshm-playcover-ico', 'aria-hidden': true }, h(isCurrent && playing ? IconPause : IconPlay, { size: 16 }))),
+            : h('span', { className: 'dshm-playcover-ico', 'aria-hidden': true }, h(failed ? IconAlert : isCurrent && playing ? IconPause : IconPlay, { size: 16 }))),
         h('div', {
           className: 'dshm-srow-main', role: 'group',
           'aria-label': (item.title || t('untitled')) + (item.artist ? ' · ' + item.artist : ''),
@@ -7267,7 +7310,13 @@ window.__ModuleLoader__.load({
                 }, item.artist)
               : (item.artist || t('unknownArtist')),
             item.album ? ' · ' + item.album : ''),
-          showReason && item.reason ? h('span', { className: 'dshm-srow-reason' }, item.reason) : null),
+          showReason && item.reason || statusText
+            ? h('span', { className: 'dshm-srow-slot' },
+                showReason && item.reason
+                  ? h('span', { className: 'dshm-srow-reason', style: statusText ? { visibility: 'hidden' } : undefined }, item.reason)
+                  : null,
+                statusText ? h('span', { className: 'dshm-srow-status', title: statusText }, statusText) : null)
+            : null),
         h('span', { className: 'dshm-srow-tail' },
           h('button', {
             type: 'button',

@@ -3713,6 +3713,104 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   store.set({ track: null, queue: [], queueIndex: -1, position: 0, duration: 0 });
 }
 
+/* 5zz) 三十期：点推荐行之后，行自己要说状态（不能只靠右下角浮层）——
+ * 缓存中：品牌色浅底 + 封面压暗转圈 + 理由行的位置换成「试听准备中」（理由只隐藏，高度不变）；
+ * 失败：错误色浅底 + ⚠ + 「试听失败：原因」，按钮可点（= 重试）；整栏播放里没轮到的行说「排队中」；就绪 / 收走后行回到常态。 */
+{
+  const warmSvc = (services['music'] || {}).warm;
+  const savedReco = recoState;
+  warmSvc.source.set({ rows: [], pending: {}, running: false });
+  uiStore.set({ view: 'reco', theme: 'classic', toast: null, downloadFloat: null });
+  const items = ['A', 'B', 'C'].map((k) => ({ title: '行级曲' + k, artist: '行级歌手', coverUrl: null, reason: '推荐理由' + k + '：新歌榜 · 2026-12-04 发行《行级曲' + k + '》 · 两行长的理由文字用来验证换成状态文字时高度不塌'.repeat(2), verification: { ok: true } }));
+  recoState = { ...recoState, status: 'ready', sections: { today: items, artist: [], new: [] } };
+  const render = () => expand(music({ ...baseProps, useUi: (sel) => sel(uiStore.getSnapshot()) }));
+  const rowsOfReco = (tree) => walk(tree).filter((n) => cls(n).split(' ').includes('dshm-srow'));
+  const coverOf = (row) => walk(row).find((n) => n.type === 'button' && cls(n).split(' ').includes('dshm-playcover'));
+  const statusOf = (row) => walk(row).find((n) => cls(n) === 'dshm-srow-status') || null;
+  const reasonOf = (row) => walk(row).find((n) => cls(n) === 'dshm-srow-reason') || null;
+  const settle = async () => { for (let i = 0; i < 30 && warmSvc.source.getSnapshot().running; i++) await tick(); };
+  const click = (el) => el.props.onClick({ stopPropagation: noop });
+  const idleRows = rowsOfReco(render());
+  check('row state · idle: no busy/fail class, no status text, reason shown (no inline style), cover without data-state and enabled',
+    idleRows.length === 3 && idleRows.every((r) => !/dshm-srow-(busy|fail)/.test(cls(r)) && !statusOf(r) && !!reasonOf(r) && !reasonOf(r).props.style
+      && coverOf(r).props['data-state'] === undefined && coverOf(r).props.disabled === false && !has(coverOf(r), (n) => cls(n) === 'dshm-spin')),
+    JSON.stringify(idleRows.map((r) => [cls(r), coverOf(r).props['data-state'], !!statusOf(r)])));
+  /* 整栏播放：第一首 loading，后面的 queued；所有未命中本地的行同时转圈 */
+  const colRun = warmSvc.playList(items, () => null);
+  const qRows = rowsOfReco(render());
+  const qCovers = qRows.map(coverOf);
+  check('row state · column play: every warming row gets dshm-srow-busy + a spinning, disabled, data-state=busy cover; the reason line gives way to the status text',
+    qRows.length === 3 && qRows.every((r, i) => cls(r).split(' ').includes('dshm-srow-busy') && statusOf(r) && statusOf(r).children[0] === (i === 0 ? 'previewRowLoading' : 'previewQueued')
+      && statusOf(r).props.title === statusOf(r).children[0] && reasonOf(r) && reasonOf(r).props.style && reasonOf(r).props.style.visibility === 'hidden'
+      && qCovers[i].props['data-state'] === 'busy' && qCovers[i].props['aria-busy'] === 'true' && qCovers[i].props.disabled === true
+      /* 行里放短句（~100px 宽），按钮 title / 无障碍名仍是完整的「试听准备中，请稍候…」 */
+      && qCovers[i].props.title === (i === 0 ? 'previewLoading' : 'previewQueued') && qCovers[i].props['aria-label'] === qCovers[i].props.title
+      && has(qCovers[i], (n) => cls(n) === 'dshm-spin') && !has(qCovers[i], (n) => cls(n) === 'dshm-playcover-ico')),
+    JSON.stringify(qRows.map((r, i) => [cls(r), statusOf(r) && statusOf(r).children, qCovers[i].props['data-state']])));
+  await colRun; await settle();
+  const readyRows = rowsOfReco(render());
+  check('row state · once cached: rows drop the busy state (reason back, cover back to ▶) and the kept ready rows carry the preview url',
+    readyRows.length === 3 && readyRows.every((r) => !/dshm-srow-(busy|fail)/.test(cls(r)) && !statusOf(r) && !!reasonOf(r) && !reasonOf(r).props.style
+      && coverOf(r).props['data-state'] === undefined && coverOf(r).props.disabled === false && has(coverOf(r), (n) => cls(n) === 'dshm-playcover-ico'))
+    && Object.keys(warmSvc.source.getSnapshot().pending).length === 0
+    && (warmSvc.source.getSnapshot().rows || []).length === 3 && warmSvc.source.getSnapshot().rows.every((r) => r.status === 'ready' && r.audioUrl === '/dsh-music/preview/abc.m4a'),
+    JSON.stringify(readyRows.map((r) => [cls(r), coverOf(r).props['data-state']])) + ' ' + JSON.stringify(warmSvc.source.getSnapshot().rows.map((r) => r.status)));
+  warmSvc.source.set({ rows: [] });
+  /* 单行失败（409 管线锁）：错误底 + ⚠ + 「试听失败：原因」；按钮不再 disabled（点一下 = 重试）；12 秒后浮层行收走，行也回常态 */
+  previewMock = { status: 409, error: '下载管线正在运行' };
+  click(coverOf(rowsOfReco(render())[2]));
+  const fRow = rowsOfReco(render())[2];
+  check('row state · clicked row goes busy at once (before the host answers)', cls(fRow).split(' ').includes('dshm-srow-busy') && statusOf(fRow).children[0] === 'previewRowLoading'
+    && coverOf(fRow).props.title === 'previewLoading' && coverOf(fRow).props['aria-busy'] === 'true');
+  await settle(); await tick();
+  previewMock = null;
+  const eRows = rowsOfReco(render());
+  const eRow = eRows[2];
+  const eCover = coverOf(eRow);
+  check('row state · failed preview: dshm-srow-fail, status text = previewFail + host reason, ⚠ on the dimmed cover (data-state=error), button enabled so a click retries',
+    eRows.filter((r) => cls(r).split(' ').includes('dshm-srow-fail')).length === 1 && statusOf(eRow) && statusOf(eRow).children[0] === 'previewFail：下载管线正在运行' && statusOf(eRow).props.title === statusOf(eRow).children[0]
+    && reasonOf(eRow).props.style.visibility === 'hidden' && eCover.props['data-state'] === 'error' && eCover.props.disabled === false
+    && eCover.props.title === 'previewFail：下载管线正在运行' && eCover.props['aria-label'] === 'previewFail：下载管线正在运行' && eCover.props['aria-busy'] === undefined
+    && has(eCover, (n) => cls(n) === 'dshm-playcover-ico' && has(n, (x) => x.type === 'svg')) && !has(eCover, (n) => cls(n) === 'dshm-spin')
+    && eRows.slice(0, 2).every((r) => !/dshm-srow-(busy|fail)/.test(cls(r)) && !statusOf(r)),
+    JSON.stringify({ row: cls(eRow), cover: eCover.props, status: statusOf(eRow) && statusOf(eRow).children }));
+  warmSvc.source.set({ rows: [] });
+  const backRows = rowsOfReco(render());
+  check('row state · once the 12s row is gone the row is back to normal (reason shown, no status, cover ▶)',
+    backRows.every((r) => !/dshm-srow-(busy|fail)/.test(cls(r)) && !statusOf(r) && !reasonOf(r).props.style && coverOf(r).props['data-state'] === undefined));
+  /* CSS：状态底色走主题 token（无 hex）；理由/状态叠同一 grid 格；封面转圈与浮层行转圈都在「圆环」清单里；失败标不等 hover */
+  const cssBusy = (src.match(/\.dshm-srow-busy[^}]*\}/g) || []).join(' ');
+  const cssFail = (src.match(/\.dshm-srow-fail[^}]*\}/g) || []).join(' ');
+  check('row state CSS: busy = brand color-mix tint (kept on hover), fail = error color-mix tint, status text brand / error token, no hex',
+    /\.dshm-srow-busy,\.dshm-srow-busy:hover\{background:color-mix\(in srgb,var\(--dsw-alias-brand-primary\) 10%,transparent\);\}/.test(cssBusy)
+    && /\.dshm-srow-fail,\.dshm-srow-fail:hover\{background:color-mix\(in srgb,var\(--dsw-alias-state-error-primary\) 9%,transparent\);\}/.test(cssFail)
+    && /\.dshm-srow-status\{[^}]*color:var\(--dsw-alias-brand-text\);/.test(src) && /\.dshm-srow-fail \.dshm-srow-status\{color:var\(--dsw-alias-state-error-primary\);\}/.test(src)
+    && !/#[0-9a-f]{3,8}\b/i.test(cssBusy + cssFail));
+  check('row state CSS: reason and status share one grid cell (no height jump); cover spinner is a 16px white ring over the dimmed cover; the toast row spinner is in the ring list too',
+    /\.dshm-srow-slot\{display:grid;min-width:0;\}/.test(src) && /\.dshm-srow-slot>\*\{grid-area:1\/1;min-width:0;\}/.test(src)
+    && /\.dshm-srow \.dshm-playcover\[data-state="busy"\]::after,\.dshm-srow \.dshm-playcover\[data-state="error"\]::after\{opacity:\.45;\}/.test(src)
+    && /\.dshm-srow \.dshm-playcover\[data-state="error"\] \.dshm-playcover-ico\{opacity:1;\}/.test(src)
+    && /\.dshm-srow \.dshm-playcover \.dshm-spin\{position:absolute;left:50%;top:50%;width:16px;height:16px;margin:-8px 0 0 -8px;color:#fff;z-index:1;\}/.test(src)
+    && /\.dshm-dl-row>\.dshm-spin,\.dshm-srow \.dshm-playcover \.dshm-spin\{display:inline-block;width:12px;height:12px;border-radius:50%;border:2px solid currentColor;border-top-color:transparent;box-sizing:border-box;\}/.test(src)
+    && /\.dshm-spin,\.dshm-state-spin[\s\S]{0,400}\.dshm-srow-flash\{animation:none;\}/.test(src));
+  check('row state is wired in SongRow: warm status read by likeKey (queued before loading, else the kept row), error text via previewNotice, ⚠ icon when failed',
+    /const key = likeKey\(item\);[\s\S]{0,420}if \(st\.pending && st\.pending\[key\]\) return row && row\.status === 'queued' \? 'queued' : 'loading';\s*return row \? row\.status : null;/.test(src)
+    && /const failLabel = previewNotice\(t, failNote\);/.test(src)
+    && /className: cx\('dshm-srow', isCurrent && 'dshm-row-current', pending && 'dshm-srow-busy', failed && 'dshm-srow-fail'\)/.test(src)
+    && /h\(failed \? IconAlert : isCurrent && playing \? IconPause : IconPlay, \{ size: 16 \}\)/.test(src));
+  /* 实机（1073px 宽的 GUI）量到：行里文字列只有 99px，「试听准备中，请稍候…」要 118px 会被截成「试听准备中，请…」。
+     所以行里换短句、按钮 title 仍留全句；状态文字像理由一样最多两行（错误原因能读完）；忙行的轻闪落在忙底色而不是透明。 */
+  const keyCount = (name) => (src.match(new RegExp('\\b' + name + ':', 'g')) || []).length;
+  check('row state CSS: status text wraps like the reason (2-line clamp, no nowrap/ellipsis); busy row flash lands on the busy tint through a :where() rule (reduced-motion list still wins); previewRowLoading exists in zh + en',
+    /\.dshm-srow-status\{[^}]*-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;\}/.test(src) && !/\.dshm-srow-status\{[^}]*white-space:nowrap/.test(src)
+    && /:where\(\.dshm-srow-busy\)\.dshm-srow-flash\{animation-name:dshm-srow-flash-busy;\}/.test(src)
+    && /@keyframes dshm-srow-flash-busy\{[^@]*100%\{background:color-mix\(in srgb,var\(--dsw-alias-brand-primary\) 10%,transparent\);transform:scale\(1\);\}\}/.test(src)
+    && /\.dshm-spin,\.dshm-state-spin[\s\S]{0,400}\.dshm-srow-flash\{animation:none;\}/.test(src) && src.indexOf(':where(.dshm-srow-busy).dshm-srow-flash') < src.indexOf('.dshm-srow-flash{animation:none;}')
+    && keyCount('previewRowLoading') === 2 && /previewRowLoading: '试听准备中…',/.test(src) && /previewRowLoading: 'Preparing…',/.test(src));
+  recoState = savedReco;
+  uiStore.set({ view: 'library', downloadFloat: null });
+}
+
 /* 6) report */
 const fail = results.filter((r) => !r.ok);
 for (const r of results) console.log((r.ok ? 'PASS' : 'FAIL') + '  ' + r.name + (r.detail ? '  (' + r.detail + ')' : ''));

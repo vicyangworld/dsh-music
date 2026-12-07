@@ -182,6 +182,18 @@ DeepSeek Harness Desktop 的音乐插件：播放本地曲库、同步歌词与�
 | 卡片架头部「我喜欢」「N 首」可点 | 非空曲库顶部的「我喜欢」标题和「N 首」计数本身就是按钮（`dshm-favs-jump`，保留原字体样式，hover 变品牌色），onClick 与「查看全部 ›」完全相同 → `setLibTab('likes')`；空态那枚头也同样可点 |
 | 回归测试 | 新增 `tests/verify-rank-test.mjs`（stub 全局 fetch：1973 原版胜过排在最前的现场版与翻唱 / 短语转义 + limit 25 / 缓存复用 / 翻唱不算核实通过 / 负缓存 / 时长佐证 / 网络失败不落负缓存）；`download-queue-test` 补 key + stage + progress 回传 + 停止（按 key / all、kill 一次、cancelled 收尾、路由 400 / 405 / 200）；`ingest-test` 补交给下载队列的 hit 带 key + 停止时按 key 取消下载 / 作废 buffer / 计数一致；`client-render-smoke` 317/317，新增 16 项——下载中 42% 进度环 + 禁点 + 连点不发请求、搜索中、排价位次角标、核实中（任务 / 当场两种来源）、已入库 ✓、失败红描边 + 点击重试带 key、时长不符黄描边、浮层阶段文案、页头运行中变「停止入库」且点击调取消路由、浮层 pending=0 仍有停止、停止下载 → `cancel {all:true}`、cancelled 行「已停止」+ 汇总、停止后行回到普通态、过期任务排队态不算数 |
 
+## 0.8.24 修复（点歌后的行级状态 · 推荐行自己说「试听准备中」）
+
+| 模块 | 说明 |
+|---|---|
+| 为什么做 | 在推荐页点一首还没缓存的歌，被点的那一行除了闪一下什么都没有：既不转圈也不变色，唯一的反馈在右下角「试听缓存」浮层里。网速慢时看起来像没点上。 |
+| 根因 | `SongRow` 其实已经给封面加了 `dshm-playround-busy` 和一个 `span.dshm-spin`，但 `.dshm-spin` 只带 `animation`，没有尺寸 / 边框——「圆环」样式是一份按父元素白名单写的清单（`.dshm-playround` / `.dshm-col-refresh` / `.dshm-row-play` …），封面和浮层行都不在清单里，转圈是 0×0 的透明元素；busy 类的底色又被 40px 封面盖住。 |
+| 行级状态 | 被点的行读 warm store 同一份数据（按 likeKey 对上浮层里的那一行）：**缓存中** → 品牌色 10% 浅底 + 封面压暗、16px 白色圆环居中转 + 理由行的位置换成「试听准备中…」（行里只有约 100px 宽，全句会被截；按钮 title / 无障碍名仍是「试听准备中，请稍候…」）；**整栏播放**里还没轮到的行同样转圈，文字是「排队中」；**失败** → 错误色 9% 浅底 + 封面 ⚠ + 「试听失败：主机原因」，浮层那行 12 秒后收走，行也跟着回常态，期间点一下 = 重试；就绪后行回到常态（首首就绪即开播，当前行照常高亮）。悬停时也保持状态底色。 |
+| 不跳版 | 理由与状态文字叠在同一个 grid 格（`grid-area:1/1`），换成状态文字时理由只是 `visibility:hidden` 仍占着两行高度，行高不变、列表不跳；状态文字和理由一样最多两行（错误原因能读完）。没有理由的行（歌手页）状态文字就是单独一行。 |
+| 无障碍 / 动效 | 封面按钮的 `aria-label` / `title` 跟着状态走（排队中 / 试听准备中 / 试听失败：原因），缓存中 `disabled` + `aria-busy`；转圈复用 `.dshm-spin`，已在 reduced-motion 清单里。点歌的轻闪在忙行上落到忙底色（` :where(.dshm-srow-busy).dshm-srow-flash` 换 keyframes），不会闪完透明再突然染色；`:where()` 让 reduced-motion 的 `animation:none` 继续生效。 |
+| 顺带 | 右下角浮层里「试听缓存」行自己的转圈也补进圆环清单（此前只有一个灰点 + 文字）。 |
+| 验证 | `client-render-smoke` 631/631（新增 10 项：空闲行无状态、整栏播放每行 busy + 排队中 / 准备中 + 理由隐藏、就绪后复原、单行点击即 busy、409 失败态文案 / ⚠ / 可重试、12 秒后复原、CSS token 与 grid 叠格、SongRow 接线、短句 / 两行上限 / 轻闪 keyframes）；真实 GUI 实测（截图 + DOM 量测）见 `docs/verification-row-state.md`。 |
+
 ## 0.8.23 新增（歌词反馈与修正 · 找到的歌词不对也能改）
 
 | 模块 | 说明 |
@@ -372,8 +384,8 @@ DeepSeek Harness Desktop 的音乐插件：播放本地曲库、同步歌词与�
 ## 安装
 插件以 bundle 形式安装在 desktop profile，**只用 `plugin_manager install_bundle`**（不手写 profile 配置）：
 ```
-plugin_manager install_bundle  target=@vicyangorg/dsh-music@0.8.23
-# 或 GitHub Release 附件：target=https://github.com/vicyangworld/dsh-music/releases/download/v0.8.23/vicyangorg-dsh-music-0.8.23.tgz
+plugin_manager install_bundle  target=@vicyangorg/dsh-music@0.8.24
+# 或 GitHub Release 附件：target=https://github.com/vicyangworld/dsh-music/releases/download/v0.8.24/vicyangorg-dsh-music-0.8.24.tgz
 # 或本地源码：target=<项目>/bundle
 ```
 以返回 `application: applied` 为准。安装后刷新现有 GUI 页面，左侧栏出现「音乐」面板。

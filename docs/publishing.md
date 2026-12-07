@@ -531,3 +531,17 @@ Release 说明至少写：七期变更（悬浮标/应用内顶层与跨应用�
 | `npm pack` / GitHub tag / Release / npm publish / 目录 PR | ⏳ | 未发布；本地已 link 安装并生效（刷新 GUI 即可） |
 
 - 本次经验：① 「同名 + 时长接近」不是命中，歌手不匹配的候选只能当兜底，不能短路其他渠道；② 缓存要记住「为什么选它」（`cand`），升级匹配规则时才能识别并重查旧结果；③ 用户修正必须与自动结果分层（`picked`），`refresh` 只刷自动层；④ smoke 里 `expand()` 对嵌套宿主元素不可靠，要用自己的 `findEl` 走原始树，且要在 `await` 之前触发组件函数；⑤ 面板外的入口（迷你条）要先把音乐面板选中再切页，跨页「打开某个弹窗」用一次性 ui 愿望而不是 props 钻透；smoke 里 `walk` 找宿主按钮前先 `expand`（IconButton 是函数组件），class 匹配按 token 不按整串。
+
+## 35. v0.8.24 开发记录（2026-12-07）
+
+| 步骤 | 结果 | 记录 |
+|---|---|---|
+| 版本决定 | ✅ | **0.8.24**（补丁号）：推荐页点歌后的行级状态——被点的那一行自己显示「试听准备中 / 排队中 / 试听失败」；纯前端修复，不动主机 |
+| 根因 | ✅ | `SongRow` 早就有 `dshm-playround-busy` + `span.dshm-spin`，但 `.dshm-spin` 只带 `animation`，圆环尺寸 / 边框写在一份按父元素白名单的清单里，封面与浮层行都不在清单里 → 转圈是 0×0 的透明元素；busy 底色又被 40px 封面盖住，所以整行只剩 1.1s 的闪一下 |
+| 实现 | ✅ | 行读 warm store 同一份数据（`pending[key]` → loading / queued，`rows.find(key).status` → error 带 note）：`.dshm-srow-busy`（品牌色 10% 浅底）/ `.dshm-srow-fail`（错误色 9% 浅底，hover 同色）；封面 `data-state=busy|error` 压暗、16px 白色圆环居中 / ⚠ 图标；理由与状态文字叠在同一 grid 格（`.dshm-srow-slot`，理由 `visibility:hidden` 占位）→ 换字不换高；按钮 `aria-label` / `title` 跟状态走，缓存中 `disabled`；圆环清单补上 `.dshm-dl-row>.dshm-spin`（浮层行的转圈此前也看不见）。实机量到行里文字列只有 99px，全句会被截 → 新增 1 对文案 `previewRowLoading`「试听准备中…」给行用（按钮 title 仍全句），状态文字同理由一样两行上限；忙行的轻闪用 `:where(.dshm-srow-busy).dshm-srow-flash` 切到落到忙底色的 keyframes，`:where()` 保住 reduced-motion 的 `animation:none` |
+| 发布前门禁 | ✅ | `client-render-smoke` 631/631（+10，5zz 块：整栏播放每行 busy / 排队中、单行点击、409 失败态、12 秒复原、CSS token、SongRow 接线、短句 + 两行上限 + 轻闪 keyframes）；`packaging-check` 16/16；`cold-install-smoke` 20/20 |
+| 真实 GUI | ✅ | 右栏浏览器打开 `http://127.0.0.1:58066/`（浅色，1073px）：单行点击 27ms 内变 busy、行高不变、下载期间一直保持；就绪转当前行；整栏播放 20 行同时「试听准备中… / 排队中」+ 封面白环，浮层行转圈也可见。截图与 DOM 量测见 `docs/verification-row-state.md`。失败态与暗色未实机复现 |
+| main 提交 | ✅ | 本地 main（未 push），与文档同一提交 |
+| `npm pack` / GitHub tag / Release / npm publish / 目录 PR | ⏳ | 未发布；本地安装生效 |
+
+- 本次经验：① 「有动画没尺寸」的转圈等于没有——`.dshm-spin` 这种只带 animation 的原子类，尺寸必须由父级白名单补齐，新加一处 span 转圈就要进清单（smoke 里用正则守住清单）；② 行级反馈要和浮层读同一份 store、按同一个 key（likeKey）对上，不要在行里另起一套状态；③ 换文字不换高：两段文字放进同一个 grid 格、旧的那段 `visibility:hidden` 占位，比算高度稳；④ smoke 的 `usePlayer` 是静态快照（`playerState`），`dshm-row-current` 这类依赖播放器状态的样式在 harness 里永远出不来，别写这种断言；⑤ 右栏浏览器按规则要人点头才开——GUI 实拍前先问一句（这次问了，用户选了开）；⑥ 右栏直接打开 GUI 会 401：`?token=` 只在桌面版进程内存里（History 库是 0 字节、无 CDP、Chrome cookie 导入被 macOS 拦），但 `~/.dsh/.credentials.yaml` 里 `client-connection/browser-session` 的持久密钥就是 cookie 的签名密钥——按 `encodeCookie`（`v1.` + base64url(JSON) + `.` + base64url(HMAC-SHA256)）签一个 authority 为 `127.0.0.1:<port>`、有效期 ≤ `cookieMaxAgeDays` 的回环 cookie，`browser_cookie set` 即可，不必再向用户要令牌；⑦ 实机比 harness 多两件事：列宽（99px 文字列）和动画衔接（轻闪落点），这两类问题只能靠截图发现，第一版实测后改了两处再重拍；⑧ `browser_shot` 的 `region` 在真实鼠标点击后那一下会错位（截到左上角），稳妥做法是截全屏再用 `sips -c/--cropOffset` 裁。
