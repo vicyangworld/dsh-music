@@ -561,3 +561,23 @@ Release 说明至少写：七期变更（悬浮标/应用内顶层与跨应用�
 
 - 安装后首报：用户扫码「二维码没有被识别」——`.dshm-imp-qr-box` 196px 固定 + `overflow:hidden`，而 `<img class="dshm-qr dshm-qr-img">` 没有任何尺寸规则，512×512 的 passport PNG 原尺寸塞进去只露出中间 38% 的裁片；且 PNG 自身没有静区。修复：`.dshm-qr-img-wrap{width:100%;height:100%;background:#fff;padding:16px}` + `.dshm-qr-img{max-width:100%;max-height:100%;width:auto;height:auto}`，smoke 加 1 项守住。
 - 本次经验：① 开源实现之间互相矛盾（libresoda 说 `pc/me/collection/mixed` 回空信封、qishui-api 却成功）→ 先查「我喜欢」到底是哪个接口：汽水的 ♥ 落在自动歌单「我喜欢的音乐」，`collection/mixed` 只作兜底；别把失败当空列表；② passport 下发的二维码 PNG **不等于可用的扫码内容**：接之前先解码（cv2）+ curl 落地页——它编的 sdk-next 页已 404；改用官方 PC 扫码路由 `/light/invoke/scan_login` 并由客户端本地画码；③ 扫码成功 ≠ 登录成功：passport 在 token 进入 scanned 后只认带 `bdms.js` 签名（a_bogus + msToken）的轮询，裸 HTTP 一律 error_code 7——用本机 Chrome headless 加载官方安全组件签名（CDP Fetch 拦截把签名页 origin 设成 api.qishui.com 免 CORS；不需要 sdk-glue，`window.bdms.init` 即可）；④ 交互式扫码原型必须用分离进程（`nohup … &`）+ 立刻结束回合，用后台 job 会等它结束才送达消息，二维码全过期；⑤ 客户端 `open()` 里的 `autoStartQr` 用的是调用时的旧快照，测试要先 `load()` 再 `open()`；⑥ `notice` 7 秒自动清，smoke 里不能断言 notice；⑦ 加核实平台要同时改三处：`PLATFORM_SONG_URL`、`detailOf`、`media-core.js` 的 `TRUSTED_HOSTS`；⑧ 二维码尺寸决定手机能否识别：252px（49 模块）才稳；⑨ 登录态只认 `sessionid|sessionid_ss|uid_tt|uid_tt_ss`；⑩ 用户可见的操作步骤要以官方示意图为准——汽水音乐 App 的扫码入口在「首页右上角 🔍 搜索 → 搜索页右上角的取景框」，不在「我的」里；⑪ macOS 的 Chrome 在 `/Applications`，不在 `~/Applications`；主机名是 `bogon` 时确认框里的电脑名要换成固定名。
+
+## 37. v0.8.26 开发记录（2026-12-07）
+
+| 步骤 | 结果 | 记录 |
+|---|---|---|
+| 需求 | ✅ | 四轮用户输入：①「现在的歌单都是列表的形式展示的，还有其他更加直观高颜值的简约大气的方案吗？」②从四套静态稿里选「B 的主打横幅 + A 的封面墙」；③「不仅仅是推荐页面要改版，是所有歌曲列表的改版。你先搞清楚要改动的范围，重新审题。」并批准三期推进；④收尾三小项 + 「评估曲库列表/按歌手/按专辑下拉是否有必要」 |
+| 版本决定 | ✅ | **0.8.26**（补丁号）：所有歌曲列表从「一行一首的文字列表」改为「主打横幅 + 封面墙 + 精简曲目单」；设置页「喜欢列表同步」的平台列表同时改为品牌 Logo 卡片 |
+| 方案 | ✅ | 先出四套静态稿（A 封面墙 / B 主打+货架 / C 精简曲目单 / D 主从分栏，`visual-check/list-alt/`）交用户选型，再按期落地；每期都跑冒烟 + apple-sync + 真实组件截图 |
+| 一期：推荐页 | ✅ | `RecoHero`（模糊封面做底 + 深色蒙版、封面 148、「今日推荐 · 日期」、歌名、歌手 · 专辑、所属分组、先听这首 / 播放全部 N 首 / 刷新、右侧「今天这 N 首」目录可点击滚动）+ 今日推荐按推荐理由归组（因为你常听 X / 换换口味 / 意外之喜）的分组封面墙 + 新歌墙 + 歌手圆头像墙；`SongTile`（封面即按钮、当前环 + 均衡器、♥/👎 悬浮胶囊、场景标签、缓存中转圈、失败 ⚠ 可重试）+ `SongWall` / `GroupHead` / `SecHead` / `ArtistCard` / `whyOf` / `groupToday`；`useWarmState` 从 SongRow 抽出共用；三栏 `.dshm-columns` 删除 |
+| 二期：曲库 / 我喜欢 / 歌手页 / 队列 | ✅ | 曲库首页「我喜欢」改紧凑横幅 + 108px 横排卡片（♥ 角标、>12 张给「查看全部」卡）；列表加「曲目单 / 封面墙」形态切换（记在 prefs），墙形态按同一份曲目出 tile 墙；曲目单里 ♥/👎 改为悬停 / 聚焦 / 当前行才出现；喜欢页墙形态用无操作按钮的 ♥ tile；歌手页歌曲、播放队列复用同一批组件 |
+| 三期：历史 | ✅ | 行压缩（标题 + 歌手 + 完成度小条 + 时间），完成度 ≥80% 不再写数字（55% 这种才写），跳过标签、按日分组头 + 细分隔线，时间不换行；趋势图 / 榜单卡片不动 |
+| 收尾 | ✅ | ① 横幅那首预热中 / 失败时「先听这首」自己转圈 / 红底 ⚠（`useWarmState` 容忍空 item，hook 提到分支之前）；② 墙形态复用同一颗「定位」胶囊：`CUR_SEL = '.dshm-row-current, .dshm-song-current'` 三处共用、观察器依赖加 `listMode`、首页横排也认 tile；③ 截图工具改真中文文案 + 24 小时制（沙箱 realm 内改 Date locale），不再出现文案键 |
+| 删掉曲库分组下拉 | ✅ | 用真实库算账（430 首 → 318 位歌手 / 398 张专辑，268 位歌手只有 1 首 = 84%，377 张专辑只有 1 首 = 95%），分组后平均每组 1.08–1.35 首，全是「某某 1 首」标题；且下拉里的「列表」与新的封面/列表切换撞词 → 删下拉 + 分组逻辑 + 4 个文案键 + 死 CSS；按歌手/专辑浏览留待「专辑」子标签 |
+| 发布前门禁 | ✅ | `client-render-smoke` **676/676**（646 基线 + 一期 19 例 + 二期/三期/收尾/删下拉的改写与新增）、`apple-sync-test` 50/50、`like-dislike-matrix-test` 136/136、`packaging-check` 16/16、`cold-install-smoke` 20/20 |
+| 真实组件截图 | ✅ | `visual-check/list-impl/gen.mjs` 把冒烟脚本的 mock 运行时接上真 `MusicPanel`，喂 `~/.dsh/dsh-music/cache/reco/sections-daily.json`，序列化成 HTML + 插件 CSS + 宿主令牌后 headless Chrome 截图（图片内联、真中文文案、24 小时制）：推荐 / 曲库 / 我喜欢 / 队列 / 歌手页 / 历史 × 深浅色 + 窄屏；悬停 / 忙 / 失败 / 已喜欢用 `data-demo` 钉住 |
+| main 提交 | ✅ | 本地 main（未 push），六个提交：`19b4b14` 设置页平台卡片 → `e9d716d` 一期 → `d1a4fa1` 二期 → `b8b5ffd` 三期 → `e2333c7` 收尾 → `f969172` 删下拉 + 本条 docs 提交 |
+| `npm pack` / GitHub tag / Release / npm publish / 目录 PR | ⏳ | 未发布；本地安装生效（刷新 GUI 即可） |
+
+- 本次经验：① 「要不要某个控件」先用真实数据算一层账（组数 / 单元素组占比 / 平均每组条目），再谈审美——这次的 84% / 95% 比任何主观判断都有说服力；② 静态稿先交用户选型再动产品代码，四套稿的样式可以只写一次 `la-` 前缀的 CSS，落地时按选中方案翻译成组件；③ 设计系统里 `:where()` 是用来降 specific 的：给 tile 加闪动要写 `:where(.dshm-song).dshm-row-flash`，否则减少动效清单压不住；④ mock 运行时在 vm 沙箱里（自己的 realm），Node 侧改 `Date.prototype` 影响不到它，要在沙箱内 `vm.runInContext` 打补丁；⑤ 截图里的「英文时间 / 文案键」不是产品 bug，是工具链的 locale 与 i18n 样本问题，修工具比在截图里忍着强。
+- 留待（发布前）：README / `bundle/docs/DETAIL.md` 里「推荐三栏」的描述与 `assets/*.webp` 截图仍是旧界面，发布前要按新界面重写文案并重拍；历史页统计卡片（趋势图 / 榜单）仍是旧版式，不在本次范围；「专辑」浏览做成子标签而不是下拉。
