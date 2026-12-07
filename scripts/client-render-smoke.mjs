@@ -487,6 +487,21 @@ check('history row artist clickable', has(hisTree, (n) => /dshm-row-sub-btn/.tes
 /* 历史页必须自己是滚动容器：.dshm-body 不滚动，缺 flex:1;min-height:0;overflow-y:auto 长历史会被裁掉滚不动 */
 check('history page is its own scroll container (flex:1;min-height:0;overflow-y:auto)', /\.dshm-history-page\{flex:1;min-height:0;overflow-y:auto;/.test(src));
 check('history page root rendered with scroll class', has(hisTree, (n) => cls(n) === 'dshm-history-page'));
+/* 三十二期：历史行精简——完成度是一小段进度条（role=img + aria-label「听完 n%」），只有没听完整的（<80%）才把数字写出来；日期分组头带细线 */
+{
+  const rows = walk(hisTree).filter((n) => cls(n).split(' ').includes('dshm-hrow'));
+  const bars = rows.map((r) => walk(r).find((n) => cls(n).split(' ').includes('dshm-hbar')));
+  const badges = rows.map((r) => walk(r).find((n) => cls(n).split(' ').includes('dshm-hbadge')) || null);
+  const pctOf = (bar) => bar && bar.children[0] && bar.children[0].props && parseInt(bar.children[0].props.style.width, 10);
+  check('history rows show completion as a meter (role=img, aria-label = historyComplete n%, fill width = pct)', rows.length > 0 && bars.length === rows.length
+    && bars.every((b, i) => b && b.props.role === 'img' && /^historyComplete \d+%$/.test(b.props['aria-label']) && pctOf(b) === parseInt(b.props['aria-label'].replace(/\D/g, ''), 10)
+      && /\bdshm-hbar-(good|mid|low)\b/.test(cls(b))), JSON.stringify(bars.map((b) => b && [cls(b), b.props['aria-label']])));
+  check('…the percentage number is written out only below 80% (meter alone when the song was mostly played)',
+    rows.every((r, i) => { const p = pctOf(bars[i]); return p < 80 ? !!badges[i] && badges[i].children[0] === p + '%' : !badges[i]; }), JSON.stringify(badges.map((b) => b && b.children[0])));
+  check('history day heads carry a hairline rule and the time stays on one line (CSS)',
+    /\.dshm-hgroup-label::after\{content:'';flex:1;height:1px;background:var\(--dsw-alias-border-l1\);\}/.test(src)
+    && /\.dshm-htime\{[^}]*white-space:nowrap;/.test(src) && /\.dshm-hbar\{display:inline-block;width:30px;height:4px;/.test(src));
+}
 
 /* 4) reco view: song artist clickable */
 state.view = 'reco';

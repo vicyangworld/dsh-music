@@ -2578,7 +2578,7 @@ window.__ModuleLoader__.load({
 .dshm-set-foot-hint{font-size:12px;color:var(--dsw-alias-label-tertiary);margin-left:auto;}
 .dshm-set-saved{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:color-mix(in srgb,var(--dsw-alias-state-success-primary) 55%,var(--dsw-alias-label-primary));}
 @media (max-width:520px){.dshm-imp-qr{flex-direction:column;align-items:center;}.dshm-prvs{grid-template-columns:repeat(3,minmax(0,1fr));}.dshm-settings-inner{padding:20px 16px 88px;}.dshm-set-foot{margin:4px -16px -88px;padding:10px 16px 18px;}}
-.dshm-hrow{display:flex;align-items:center;gap:12px;padding:7px 10px;border-radius:10px;}
+.dshm-hrow{display:flex;align-items:center;gap:10px;padding:6px 10px;border-radius:10px;}
 .dshm-hrow-play{appearance:none;border:0;background:transparent;padding:0;margin:0;cursor:pointer;flex:none;border-radius:8px;display:inline-flex;}
 .dshm-hrow-play:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px;}
 .dshm-hrow-click{cursor:pointer;outline:none;}
@@ -2588,11 +2588,13 @@ window.__ModuleLoader__.load({
 .dshm-row-sub-btn:hover{color:var(--dsw-alias-brand-text);text-decoration:underline;text-underline-offset:3px;}
 .dshm-row-sub-btn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px;}
 .dshm-hrow:hover{background:var(--dsw-alias-interactive-bg-hover);}
-.dshm-hrow-meta{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex:none;}
-.dshm-hbar{height:3px;border-radius:2px;background:var(--dsw-alias-bg-layer-3);overflow:hidden;}
-.dshm-hbar>div{height:100%;background:var(--dsw-alias-label-tertiary);}
+.dshm-hrow-meta{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex:none;}
+.dshm-hbar{display:inline-block;width:30px;height:4px;border-radius:2px;background:var(--dsw-alias-bg-layer-3);overflow:hidden;flex:none;}
+.dshm-hbar>div{height:100%;border-radius:2px;background:var(--dsw-alias-label-secondary);}
+.dshm-hbar-mid>div{background:var(--dsw-alias-state-warn-primary);}
+.dshm-hbar-low>div{background:var(--dsw-alias-label-tertiary);}
 .dshm-hskip{font-size:11px;color:var(--dsw-alias-label-tertiary);border:1px solid var(--dsw-alias-border-l2);border-radius:99px;padding:1px 7px;line-height:1.4;flex:none;}
-.dshm-htime{font-size:12px;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums;width:44px;text-align:right;flex:none;}
+.dshm-htime{font-size:12px;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums;min-width:56px;white-space:nowrap;text-align:right;flex:none;}
 .dshm-hlist{margin-top:22px;padding:0 0 24px;}
 .dshm-hlist .dshm-queue-head{padding:0 10px 10px;margin-bottom:4px;}
 .dshm-hlist .dshm-queue-head .dshm-col-play{margin-left:auto;}
@@ -2902,9 +2904,11 @@ window.__ModuleLoader__.load({
 .dshm-top-meter>span{display:block;height:100%;border-radius:99px;background:var(--dsw-alias-label-tertiary);opacity:.55;}
 .dshm-top-row .dshm-count{margin-left:auto;min-width:44px;text-align:right;flex:none;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-secondary);}
 .dshm-top-meter+.dshm-count{margin-left:0;}
-.dshm-hgroup{margin-top:12px;}
-.dshm-hgroup-label{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:8px;padding:7px 10px;background:var(--dsw-alias-bg-base);border-bottom:1px solid var(--dsw-alias-border-l1);margin-bottom:4px;font-size:12px;font-weight:600;color:var(--dsw-alias-label-secondary);}
-.dshm-hbadge{font-size:12px;min-width:40px;text-align:right;flex:none;font-variant-numeric:tabular-nums;}
+.dshm-hgroup{margin-top:14px;}
+/* 三十二期：按日分组头 = 日期 + 数量 + 一条细线（与封面墙的组头同一语言），仍吸顶 */
+.dshm-hgroup-label{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--dsw-alias-bg-base);margin-bottom:2px;font-size:12.5px;font-weight:620;color:var(--dsw-alias-label-secondary);}
+.dshm-hgroup-label::after{content:'';flex:1;height:1px;background:var(--dsw-alias-border-l1);}
+.dshm-hbadge{font-size:12px;min-width:32px;text-align:right;flex:none;font-variant-numeric:tabular-nums;}
 .dshm-hbadge-good{color:var(--dsw-alias-label-secondary);}
 .dshm-hbadge-mid{color:var(--dsw-alias-state-warn-primary);font-weight:500;}
 .dshm-hbadge-low{color:var(--dsw-alias-label-tertiary);}
@@ -8935,7 +8939,10 @@ window.__ModuleLoader__.load({
                     : h('div', { className: 'dshm-row-sub dshm-ellipsis' }, '')),
                 h('div', { className: 'dshm-hrow-meta' },
                   ev.skipped ? h('span', { className: 'dshm-hskip' }, t('historySkipped')) : null,
-                  h('span', { className: 'dshm-hbadge dshm-hbadge-' + tone, title: t('historyComplete') }, pct + '%'),
+                  /* 三十二期：完成度改成一小段进度条（整段听完的占多数，不再满屏 100%）；没听完整的才把数字写出来（55% 值得注意，100% 不用） */
+                  h('span', { className: 'dshm-hbar dshm-hbar-' + tone, title: t('historyComplete') + ' ' + pct + '%', role: 'img', 'aria-label': t('historyComplete') + ' ' + pct + '%' },
+                    h('div', { style: { width: pct + '%' } })),
+                  pct < 80 ? h('span', { className: 'dshm-hbadge dshm-hbadge-' + tone }, pct + '%') : null,
                   h('span', { className: 'dshm-htime' },
                     ev.timestamp ? new Date(ev.timestamp).toLocaleString(undefined, { hour: '2-digit', minute: '2-digit' }) : '')));
             }))));
