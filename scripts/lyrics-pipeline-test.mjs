@@ -164,6 +164,33 @@ function json(body, status = 200) {
   } finally { await h.cleanup(); }
 }
 
+/* ---------------- everything misses → AMLL lyrics library fills the gap (0.8.29) ---------------- */
+{
+  /* LRCLIB 精确 / 搜索、网易云歌词、QQ 歌词全空；平台搜索命中过 id → AMLL 按 id 查 TTML */
+  const h = await harness({
+    record: baseRecord,
+    fetchImpl: async (url) => {
+      const u = String(url);
+      if (u.includes('lrclib.net/api/get')) return json({ code: 404 }, 404);
+      if (u.includes('lrclib.net/api/search')) return json([]);
+      if (u.includes('music.163.com/api/search/get')) return json({ result: { songs: [{ id: 347230, name: '海阔天空', duration: 324000, artists: [{ name: 'Beyond' }] }] } });
+      if (u.includes('music.163.com/api/song/lyric')) return json({ lrc: { lyric: '' } });
+      if (u.includes('c.y.qq.com/soso')) return json({ data: { song: { list: [] } } });
+      if (u.includes('c.y.qq.com/lyric')) return json({ lyric: '' });
+      if (u.includes('api.amll.dev')) return json({ data: { lyrics: '<p begin="00:01.00">今天我</p><p begin="00:02.00">寒夜里看雪飘过</p>' } });
+      return json({});
+    },
+  });
+  try {
+    const out = await h.pipeline.get(baseRecord.id);
+    check('AMLL: platform lyrics empty but ids known → AMLL TTML fills in (0.8.29)', () => {
+      assert.equal(out.source, 'amll');
+      assert.deepEqual(out.lines.map((l) => l.text), ['今天我', '寒夜里看雪飘过']);
+      assert.ok(out.attempts.includes('amll:hit'));
+    });
+  } finally { await h.cleanup(); }
+}
+
 /* ---------------- everything misses → visible none + cache + refresh ---------------- */
 {
   let phase = 'miss';

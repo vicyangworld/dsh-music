@@ -1,4 +1,4 @@
-/** 歌词管线：缓存 → 本地 .lrc → 内嵌标签 → LRCLIB → 网易云 / QQ 音乐 → 联网调研缓存 → none。
+/** 歌词管线：缓存 → 本地 .lrc → 内嵌标签 → LRCLIB → 网易云 / QQ 音乐 → AMLL 歌词库 → 联网调研缓存 → none。
  * 命中即原子写缓存（二次打开秒开）；同一 track 并发去重；任何渠道失败都只记一笔，绝不抛错给路由。
  * 纯音乐单独标成 source:'instrumental'，和「确实没找到歌词」区分开——后者才需要在播放栏提示。
  *
@@ -6,12 +6,20 @@
  * - 「弱命中」不再短路：LRCLIB 搜索命中但歌手对不上（只靠时长佐证）的结果，先让网易云 / QQ 说话，
  *   两家都没有才用弱命中兜底（窦唯《Don't Break My Heart》曾被 LRCLIB 上一首同名的英文歌顶掉）。
  * - 用户修正（选候选 / 手动粘贴 / 标纯音乐）写缓存时带 picked:true，之后 refresh 也不会覆盖，直到「恢复自动匹配」。
- * - 每次修正 / 反馈追加一行到 cache/lyrics/feedback.jsonl，只落本机。 */
+ * - 每次修正 / 反馈追加一行到 cache/lyrics/feedback.jsonl，只落本机。
+ *
+ * 0.8.29 歌词渠道重构 + AMLL：
+ * - 渠道声明式注册（LYRIC_SOURCES：search / fetch / 排序权重），新增渠道只写一个对象；
+ *   「候选清单」= 各渠道 search 的合并，「管线」= 按顺序逐个渠道试。
+ * - 0.8.23 的行为全部保留：歌手匹配的平台命中立即返回；平台都空手时按分数取各渠道最优候选
+ *   （弱 LRCLIB / 平台弱命中 / AMLL）；web 调研缓存兜底；attempts 留痕。
+ * - AMLL：平台搜索命中时记下平台歌曲 id，两家都没有时用 id 查 api.amll.dev 的 TTML 逐字歌词。 */
 import { parseLyricsText, fromLrclibRecord } from './lrc.js'
 import { lrclibGet, lrclibGetById, lrclibSearch } from './lrclib.js'
-import { rankCandidates, scoreCandidate, titleKey, artistList } from './match.js'
+import { rankCandidates, titleKey, artistList } from './match.js'
 import { searchNetease, fetchNeteaseLyric } from './netease.js'
 import { searchQq, fetchQqLyric } from './qq.js'
+import { fetchAmllLyric } from './amll.js'
 import { createSidecarLyrics } from './sidecar.js'
 import { slugify } from './cache.js'
 
@@ -56,12 +64,12 @@ export function candidateKey(c) {
   return `${titleKey(c.title)}|${artists}|${Math.round((c.duration || 0) / 5)}`
 }
 
-/** 把三个来源的候选合成一张给用户看的清单：歌手匹配的排最前，其次是通过了时长校验的，最后是同名但没过校验的；
+/** 把各渠道的候选合成一张给用户看的清单：歌手匹配的排最前，其次是通过了时长校验的，最后是同名但没过校验的；
  * 同键去重保留排位靠前的那条；current = 当前缓存用的那条。纯函数，便于单测。 */
 export function mergeLyricsCandidates(target, groups, current = null) {
   const all = []
-  for (const source of ['lrclib', 'netease', 'qq']) {
-    for (const c of (groups && groups[source]) || []) {
+  for (const [source, cands] of Object.entries(groups || {})) {
+    for (const c of cands || []) {
       if (!c || c.id == null || c.instrumental) continue
       const match = c.match || null
       const artists = Array.isArray(c.artists) ? c.artists.filter(Boolean) : []
@@ -94,6 +102,38 @@ export function mergeLyricsCandidates(target, groups, current = null) {
   }
   return list
 }
+
+/** AMLL 渠道：按平台歌曲 id 查 TTML 歌词；cand.source 指明平台（'netease' / 'qq'）。 */
+function amllFetch(target, cand) {
+  return fetchAmllLyric(cand.source, cand.id).then((got) => {
+    const data = got ? parseLyricsText(got.text, target) : null
+    return data && data.lines.length ? { data } : null
+  })
+}
+
+function sourceOf(name) {
+  return LYRIC_SOURCES.find((s) => s.name === name) || null
+}
+
+/** 歌词渠道清单（管线兜底顺序；候选清单的渠道 search 也声明在这里）。
+ *  fetch(target, cand) → { data } / { instrumental } / null；候选 = search(target) 的输出。 */
+const LYRIC_SOURCES = [
+  {
+    name: 'lrclib',
+    search: (target, { rank = 3 } = {}) => lrclibSearch(`${target.artist ?? ''} ${target.title ?? ''}`.trim())
+      .then((rows) => rankCandidates(target, rows.filter((r) => r && !r.instrumental).map(lrclibCandidate), rank)),
+    /* 按候选 id 取原文：歌手 + 歌名再查一次可能因写法不同而 404，id 最稳 */
+    fetch: (target, cand) => lrclibGetById(cand.id).then((rec) => {
+      if (!rec) return null
+      if (rec.instrumental) return { instrumental: true, data: null }
+      const data = fromLrclibRecord(rec)
+      return data && data.lines.length ? { instrumental: false, data } : null
+    }),
+  },
+  { name: 'netease', search: searchNetease, fetch: (target, cand) => fetchNeteaseLyric(cand.id, target) },
+  { name: 'qq', search: searchQq, fetch: (target, cand) => fetchQqLyric(cand.id, target) },
+  { name: 'amll', fetch: amllFetch },
+]
 
 export function createLyricsPipeline({ library, cache, embedded, sidecar, logger }) {
   const warn = (msg) => logger?.warn?.(msg)
@@ -203,10 +243,94 @@ export function createLyricsPipeline({ library, cache, embedded, sidecar, logger
     return null
   }
 
+  /* ---- 0.8.29 渠道化歌词兜底：候选 = 各渠道 search 的合并；弱命中按分数跨渠道择优 ---- */
+
+  /** 有 search 的渠道并行搜一遍（最慢的一步只等一次超时）。返回 groups = 各渠道候选，
+   * ids = 各渠道最佳候选 id（平台渠道都没拿到歌词时留给 AMLL 按 id 查）。 */
+  async function collectCandidates(target) {
+    const names = LYRIC_SOURCES.filter((s) => s.search).map((s) => s.name)
+    const found = await Promise.all(names.map((n) => Promise.allSettled([sourceOf(n).search(target, { rank: 3 })]).then(([r]) => r)))
+    const groups = {}
+    names.forEach((n, i) => { groups[n] = found[i].status === 'fulfilled' ? found[i].value : [] })
+    const ids = []
+    for (const n of names) {
+      const best = (groups[n] || [])[0]
+      if (best && best.id != null) ids.push({ source: n, id: String(best.id), title: best.title, artists: best.artists, duration: best.duration })
+    }
+    return { groups, ids }
+  }
+
+  /** 平台渠道（网易云 / QQ）：搜索已并行完成，这里只拉歌词，每家最多试 2 个候选。
+   * 返回 hits = 平台命中，歌手匹配优先、其次带时间轴、再比匹配分。 */
+  async function viaPlatforms(target, groups, attempts) {
+    const hits = []
+    for (const src of LYRIC_SOURCES.filter((s) => ['netease', 'qq'].includes(s.name))) {
+      for (const cand of (groups[src.name] || []).slice(0, 2)) {
+        let got
+        try {
+          got = cand.instrumental ? { instrumental: true, data: null } : await src.fetch(target, cand)
+        } catch {
+          got = null
+        }
+        if (got && got.instrumental) hits.push({ source: src.name, instrumental: true, data: null, score: cand.match?.score ?? 0, artistMatch: !!cand.match?.artistMatch, cand: candInfo(src.name, cand) })
+        else if (got && got.data && got.data.lines.length) hits.push({ source: src.name, data: got.data, instrumental: false, score: cand.match?.score ?? 0, artistMatch: !!cand.match?.artistMatch, cand: candInfo(src.name, cand) })
+      }
+      if (!hits.some((h) => h.source === src.name)) attempts.push(`${src.name}:miss`)
+    }
+    hits.sort((a, b) => (Number(b.artistMatch) - Number(a.artistMatch)) || (Number(b.data && b.data.synced) - Number(a.data && a.data.synced)) || (b.score - a.score))
+    return { hits }
+  }
+
+  /** 弱命中兜底：各渠道候选按匹配分取最高的一条去 fetch（窦唯《Don't Break My Heart》——LRCLIB 有同名英文歌，
+   *  平台歌手对不上，弱命中先让平台说话、最后才轮到它）。 */
+  async function viaBestWeak(target, groups, attempts) {
+    const weak = []
+    for (const src of LYRIC_SOURCES) {
+      for (const cand of groups[src.name] || []) weak.push({ ...cand, source: src.name })
+    }
+    weak.sort((a, b) => (b.match?.score ?? 0) - (a.match?.score ?? 0))
+    const [best] = weak
+    if (!best) return null
+    let got
+    try {
+      got = best.instrumental ? { instrumental: true, data: null } : await sourceOf(best.source).fetch(target, best)
+    } catch {
+      got = null
+    }
+    if (!got) { attempts.push(`${best.source}:weak-miss`); return null }
+    if (got.instrumental) {
+      attempts.push('weak:instrumental')
+      return { source: best.source, instrumental: true, data: null, cand: candInfo(best.source, best) }
+    }
+    if (!got.data || !got.data.lines.length) return null
+    attempts.push(`${best.source}:weak`)
+    return { source: best.source, data: got.data, cand: candInfo(best.source, best) }
+  }
+
+  /** AMLL：平台搜索留下了 id 但两家都取不到歌词时，按 id 查歌词库。 */
+  async function viaAmll(target, ids, attempts) {
+    const seen = new Set()
+    for (const id of ids.slice(0, 3)) {
+      if (seen.has(`${id.source}:${id.id}`)) continue
+      seen.add(`${id.source}:${id.id}`)
+      let got
+      try {
+        got = await amllFetch(target, { source: id.source, id: id.id })
+      } catch {
+        got = null
+      }
+      if (got && got.data && got.data.lines.length) {
+        attempts.push('amll:hit')
+        return { source: 'amll', data: got.data, cand: candInfo('amll', id) }
+      }
+    }
+    attempts.push('amll:miss')
+    return null
+  }
+
   /** 精确命中（歌手 + 歌名都对上）直接返回 { payload }；搜索命中返回 { data, cand, weak } 由调用方决定要不要让平台先说话；
-   * weak = 歌手对不上、只靠时长佐证。 */
-  async function useLrclib(record, meta, attempts) {
-    const target = { title: meta.title, artist: meta.artist, duration: meta.duration }
+   * weak = 歌手对不上、只靠时长佐证。groups.lrclib 是 collectCandidates 搜好的候选，不再重搜。 */
+  async function useLrclib(record, meta, attempts, groups) {
     const exact = await lrclibGet({
       artist: meta.artist,
       title: meta.title,
@@ -220,25 +344,14 @@ export function createLyricsPipeline({ library, cache, embedded, sidecar, logger
       }
       const data = fromLrclibRecord(exact)
       if (data && data.lines.length) {
-        await save(record.id, 'lrclib', data, null, { attempts, cand: candInfo('lrclib', lrclibCandidate(exact)) })
-        return { payload: payload(record.id, 'lrclib', data, false, Date.now(), null, { attempts, cand: candInfo('lrclib', lrclibCandidate(exact)) }) }
+        const cand = candInfo('lrclib', lrclibCandidate(exact))
+        await save(record.id, 'lrclib', data, null, { attempts, cand })
+        return { payload: payload(record.id, 'lrclib', data, false, Date.now(), null, { attempts, cand }) }
       }
     }
     attempts.push('lrclib:exact-miss')
 
-    const queries = []
-    if (meta.artist && meta.title) queries.push(`${meta.artist} ${meta.title}`)
-    if (meta.title) queries.push(meta.title)
-    let ranked = []
-    for (const q of queries) {
-      const rows = await lrclibSearch(q, 6000)
-      const mapped = rows.filter((r) => r && !r.instrumental).map(lrclibCandidate)
-      ranked = rankCandidates(target, mapped, 3)
-      if (ranked.length > 0) break
-    }
-    if (!ranked.length) { attempts.push('lrclib:search-miss'); return null }
-    for (const cand of ranked) {
-      /* 搜索结果自带 id，按 id 取原文最稳（歌手 + 歌名再查一次可能因写法不同而 404） */
+    for (const cand of ((groups && groups.lrclib) || []).slice(0, 3)) {
       const rec = await lrclibGetById(cand.id, 6000)
       const data = rec && !rec.instrumental ? fromLrclibRecord(rec) : null
       if (data && data.lines.length) {
@@ -253,74 +366,6 @@ export function createLyricsPipeline({ library, cache, embedded, sidecar, logger
   function commitLrclib(record, hit, attempts) {
     return save(record.id, 'lrclib', hit.data, null, { attempts, cand: hit.cand })
       .then(() => payload(record.id, 'lrclib', hit.data, false, Date.now(), null, { attempts, cand: hit.cand }))
-  }
-
-  async function viaNetease(target, ranked) {
-    if (!ranked || !ranked.length) return null
-    for (const cand of ranked.slice(0, 2)) {
-      if (cand.instrumental) return { source: 'netease', instrumental: true, data: null, score: cand.match.score, artistMatch: !!cand.match.artistMatch, cand: candInfo('netease', cand) }
-      const got = await fetchNeteaseLyric(cand.id, target)
-      if (!got) continue
-      if (got.instrumental) return { source: 'netease', instrumental: true, data: null, score: cand.match.score, artistMatch: !!cand.match.artistMatch, cand: candInfo('netease', cand) }
-      if (got.data && got.data.lines.length) {
-        return { source: 'netease', data: got.data, instrumental: false, score: cand.match.score, artistMatch: !!cand.match.artistMatch, cand: candInfo('netease', cand) }
-      }
-    }
-    return null
-  }
-
-  async function viaQq(target, ranked) {
-    if (!ranked || !ranked.length) return null
-    for (const cand of ranked.slice(0, 2)) {
-      if (cand.instrumental) return { source: 'qq', instrumental: true, data: null, score: cand.match.score, artistMatch: !!cand.match.artistMatch, cand: candInfo('qq', cand) }
-      const got = await fetchQqLyric(cand.id, target)
-      if (!got) continue
-      if (got.instrumental) return { source: 'qq', instrumental: true, data: null, score: cand.match.score, artistMatch: !!cand.match.artistMatch, cand: candInfo('qq', cand) }
-      if (got.data && got.data.lines.length) {
-        return { source: 'qq', data: got.data, instrumental: false, score: cand.match.score, artistMatch: !!cand.match.artistMatch, cand: candInfo('qq', cand) }
-      }
-    }
-    return null
-  }
-
-  /** 先并行搜两个平台（最慢的一步），LRCLIB 同时跑；LRCLIB 命中就直接用，
-   * 未命中时搜索通常已经回来，只需再拉一次歌词，整体少等一个搜索往返。 */
-  function searchProviders(target) {
-    return Promise.allSettled([searchNetease(target), searchQq(target)]).then(([ne, qq]) => ({
-      ne: ne.status === 'fulfilled' ? ne.value : [],
-      qq: qq.status === 'fulfilled' ? qq.value : [],
-    }))
-  }
-
-  async function useProviders(record, meta, attempts, prepared) {
-    const target = { title: meta.title, artist: meta.artist, duration: meta.duration }
-    const { ne, qq } = await prepared
-    const [neOne, qqOne] = await Promise.allSettled([
-      ne.length ? viaNetease(target, ne) : Promise.resolve(null),
-      qq.length ? viaQq(target, qq) : Promise.resolve(null),
-    ])
-    const got = [neOne, qqOne]
-      .filter((r) => r.status === 'fulfilled' && r.value)
-      .map((r) => r.value)
-    if (!got.some((r) => r.source === 'netease')) attempts.push('netease:miss')
-    if (!got.some((r) => r.source === 'qq')) attempts.push('qq:miss')
-
-    const withWords = got.filter((r) => r && r.data && r.data.lines && r.data.lines.length > 0)
-    if (withWords.length) {
-      /* 歌手对得上的优先，其次带时间轴的，再比匹配分 */
-      withWords.sort((a, b) => (Number(b.artistMatch) - Number(a.artistMatch)) || (Number(b.data.synced) - Number(a.data.synced)) || (b.score - a.score))
-      const best = withWords[0]
-      attempts.push(`${best.source}:hit`)
-      await save(record.id, best.source, best.data, null, { attempts, cand: best.cand })
-      return payload(record.id, best.source, best.data, false, Date.now(), null, { attempts, cand: best.cand })
-    }
-    if (got.some((r) => r && r.instrumental)) {
-      const inst = got.find((r) => r && r.instrumental)
-      attempts.push('providers:instrumental')
-      await save(record.id, 'instrumental', null, '纯音乐', { instrumental: true, attempts, cand: inst.cand })
-      return payload(record.id, 'instrumental', null, false, Date.now(), '纯音乐', { instrumental: true, attempts, cand: inst.cand })
-    }
-    return null
   }
 
   async function useWebCache(record, meta, attempts) {
@@ -382,20 +427,42 @@ export function createLyricsPipeline({ library, cache, embedded, sidecar, logger
     const fromEmbedded = await useEmbedded(record, meta, attempts)
     if (fromEmbedded) return fromEmbedded
 
-    // 4) LRCLIB（精确 → 搜索）；两个平台的搜索同时开始，精确 / 歌手对得上的命中就不用等它们
-    const providerSearch = searchProviders({ title: meta.title, artist: meta.artist, duration: meta.duration })
-    const lrclib = await useLrclib(record, meta, attempts)
+    // 4) 联网渠道：各渠道的搜索并行跑（最慢的一步只等一次）；LRCLIB 精确命中就不等它们
+    const target = { title: meta.title, artist: meta.artist, duration: meta.duration }
+    const { groups, ids } = await collectCandidates(target)
+    const lrclib = await useLrclib(record, meta, attempts, groups)
     if (lrclib && lrclib.payload) return lrclib.payload
     if (lrclib && !lrclib.weak) return commitLrclib(record, lrclib, attempts)
 
-    // 5) 网易云 / QQ 音乐（搜索通常已在上面并行完成，这里只拉歌词）
-    const fromProviders = await useProviders(record, meta, attempts, providerSearch)
-    if (fromProviders) return fromProviders
+    // 5) 网易云 / QQ 音乐（搜索已完成，这里只拉歌词；歌手对得上的立即采用）
+    const { hits } = await viaPlatforms(target, groups, attempts)
+    if (hits.length) {
+      const best = hits[0]
+      attempts.push(`${best.source}:hit`)
+      if (best.instrumental) {
+        await save(record.id, 'instrumental', null, '纯音乐', { instrumental: true, attempts, cand: best.cand })
+        return payload(record.id, 'instrumental', null, false, Date.now(), '纯音乐', { instrumental: true, attempts, cand: best.cand })
+      }
+      await save(record.id, best.source, best.data, null, { attempts, cand: best.cand })
+      return payload(record.id, best.source, best.data, false, Date.now(), null, { attempts, cand: best.cand })
+    }
 
-    // 5b) 歌手对不上的 LRCLIB 弱命中：两家都没有时才兜底，并在 attempts 里留痕
-    if (lrclib) {
-      attempts.push('lrclib:weak')
-      return commitLrclib(record, lrclib, attempts)
+    // 5b) 弱命中兜底：平台都没说话时，按匹配分取各渠道最优候选（含 LRCLIB 弱命中）
+    const weak = await viaBestWeak(target, groups, attempts)
+    if (weak && weak.instrumental) {
+      await save(record.id, 'instrumental', null, '纯音乐', { instrumental: true, attempts, cand: weak.cand })
+      return payload(record.id, 'instrumental', null, false, Date.now(), '纯音乐', { instrumental: true, attempts, cand: weak.cand })
+    }
+    if (weak) {
+      await save(record.id, weak.source, weak.data, null, { attempts, cand: weak.cand })
+      return payload(record.id, weak.source, weak.data, false, Date.now(), null, { attempts, cand: weak.cand })
+    }
+
+    // 5c) AMLL 歌词库：平台搜索留下了 id 但三家都没取到歌词时，按 id 查
+    const amll = await viaAmll(target, ids, attempts)
+    if (amll) {
+      await save(record.id, 'amll', amll.data, null, { attempts, cand: amll.cand })
+      return payload(record.id, 'amll', amll.data, false, Date.now(), null, { attempts, cand: amll.cand })
     }
 
     // 6) 联网调研缓存
@@ -464,19 +531,11 @@ export function createLyricsPipeline({ library, cache, embedded, sidecar, logger
     if (!record) return { error: 'notfound' }
     const meta = record.meta ?? {}
     const target = { title: meta.title, artist: meta.artist, duration: meta.duration }
-    if (!cand || !['lrclib', 'netease', 'qq'].includes(cand.source) || cand.id == null || String(cand.id) === '') {
+    const src = cand && sourceOf(cand.source)
+    if (!src || cand.id == null || String(cand.id) === '') {
       return { error: 'badcandidate', message: '候选不完整，请重新选择' }
     }
-    let got
-    if (cand.source === 'lrclib') {
-      const rec = await lrclibGetById(cand.id)
-      const data = rec && !rec.instrumental ? fromLrclibRecord(rec) : null
-      got = data && data.lines.length ? { instrumental: false, data } : (rec && rec.instrumental ? { instrumental: true, data: null } : null)
-    } else if (cand.source === 'netease') {
-      got = await fetchNeteaseLyric(cand.id, target)
-    } else {
-      got = await fetchQqLyric(cand.id, target)
-    }
+    const got = cand.instrumental ? { instrumental: true, data: null } : await src.fetch(target, cand)
     if (!got) return { error: 'empty', message: PICK_EMPTY_MESSAGE }
     const info = candInfo(cand.source, cand)
     await recordFeedback(record, { ...feedback, action: 'pick', to: { source: cand.source, cand: info } })
