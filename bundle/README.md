@@ -81,6 +81,7 @@
 ## 数据位置（仅本机，不上传）
 
 - 收听历史、缓存、喜欢（含后台音源扫描结果）、推荐记录、歌单（`playlists.json`，智能生成 / 手动，0.8.28）、onboarding 状态：`~/.dsh/dsh-music/`；网易云 / QQ 音乐 / 汽水音乐登录态：`~/.dsh/dsh-music/accounts.json`（权限 0600，「断开连接」即删除）
+- 回收站：「删除本地文件」不直接抹掉，先把音频挪进 `~/.dsh/dsh-music/trash/`（每个文件配一份原位置记录），「设置 → 回收站」可随时还原或彻底删除；不会自动清理
 - 喜欢入库与 starter 曲目：`~/Music/dsh-music/`
 - 默认扫描曲库：`~/Music/dsh-music`、`~/Music/spotify-liked`、`~/Music/Music/Media.localized`（欢迎页可追加自定义目录，配置 `directories` 也可自定义）
 

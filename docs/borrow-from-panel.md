@@ -79,6 +79,14 @@
 
 **注意**：panel 是 AGPL，这一条只对齐思路，没有抄代码。冒烟覆盖见 `scripts/client-render-smoke.mjs` 的「5z5) 多窗口主从」。
 
+### 10. 回收站 — ✅ 已落地（只借思路，代码自写）
+
+**panel 怎么做**：`src/host/services/media/trash.js` 的 `createTrash({ dir, getRoots })`——删本地文件不 `unlink`，先 `rename` 进数据目录下的回收站，每个文件配一个 `.info.json` sidecar 记原绝对路径；`restore(id)` 先确认原路径还在曲库根目录内（根外 403），原位置被占就落成 `文件名 (restored)`、`(restored 2)`。只有 `moveIn / list / restore` 三个方法，没有「彻底删除」。
+
+**本项目做法**：`bundle/host/trash.js` 照这个形状写（sidecar、根目录校验、`(restored)` 另存都对齐），补了三处：① `purge(id)`（彻底删除，路由必须带 `confirm:true`，客户端二次确认后才带）；② 跨盘兜底——`rename` 遇到 EXDEV / EPERM / EACCES / ENOTSUP 改成「先复制、成功后再删原文件」，sidecar 写失败就把文件搬回原处再报错，**任何一步失败都不丢文件**；③ 文件名取回——回收站里的文件叫 `<时间36进制>-<随机6位>-<原文件名>`，列表不用读 sidecar 就能显示原名。接线：`manage.remove()` 有 trash 就挪、没有就退回 `unlink`（老行为）；三条路由 `GET /dsh-music/api/library/trash`、`POST …/trash/restore {id}`、`POST …/trash/purge {id, confirm}`；设置页「音乐库」区块多一个「回收站」入口（首启不显示），弹窗里每行「还原 / 彻底删除」，没记原位置的行只能彻底删除。**不自动清理**，什么时候腾空间由用户决定。
+
+**注意**：panel 是 AGPL，这一条只对齐思路，没有抄代码。单测 `tests/trash.test.mjs`（10 组，含 id 防线 / 根外 403 / 挪不动不重扫），冒烟见 `scripts/client-render-smoke.mjs` 的「5ac) 回收站」段。
+
 ## 三、UI 层面（可选，按需）
 
 ### 7. Folia 歌词舞台与封面取色
@@ -118,3 +126,4 @@
 | 歌词舞台 | `dsh-music-panel/folia/src/components/visualizer/`、`src/client/render/folia/` |
 | 登录状态机 | `dsh-music-panel/src/host/providers/login/folia-session.js`（扫码轮询/TTL/取消，可对照本项目 qqlogin.js / qishui 扫码） |
 | 多窗口主从（只借思路） | `dsh-music-panel/src/client/services/player/engine/leader.js`、`src/client/app/plugin.js`、`A_other/docs/踩坑记录.md` §90 |
+| 回收站（只借思路） | `dsh-music-panel/src/host/services/media/trash.js`（sidecar 记原位置 / `(restored)` 另存） |

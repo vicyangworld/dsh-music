@@ -451,6 +451,7 @@ plugin_manager install_bundle  target=@vicyangorg/dsh-music@0.8.28
 | `~/.dsh/dsh-music/qishui-device.json` | 汽水 passport 的设备身份（device_id / install_id / msToken，不是账号凭据），**权限 0600**，首次扫码时生成 |
 | `~/.dsh/dsh-music/liked-sync.json` | 三平台喜欢列表的导入状态（已知 id、上次结果） |
 | `~/.dsh/dsh-music/playlists.json` | 歌单（智能生成 / 手动；每条含曲目引用、编排顺序与理由） |
+| `~/.dsh/dsh-music/trash/` | 回收站：「删除本地文件」先把音频挪到这里（旁边的 `.info.json` 记着原位置），设置页「回收站」可**还原**（原位置被占就另存为「文件名 (restored)」）或**彻底删除**（二次确认）；不会自动清理 |
 
 ## 卸载
 ```

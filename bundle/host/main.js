@@ -11,6 +11,7 @@ import { createHistory, registerHistoryRoutes } from './history.js'
 import { createDownload, readResumeKeys, clearResume, registerDownloadRoutes } from './download.js'
 import { createSync, registerSyncRoutes } from './sync.js'
 import { createManage, registerManageRoutes } from './manage.js'
+import { createTrash } from './trash.js'
 import { createSearch, registerSearchRoutes } from './search.js'
 import { createLikes, registerLikesRoutes } from './likes.js'
 import { createSourceScan } from './source-scan.js'
@@ -44,7 +45,9 @@ export function apply(ctx, config = {}) {
   const history = createHistory({ storage, library, logger })
   const download = createDownload({ storage, library, config, logger })
   const sync = createSync({ library, config, logger })
-  const manage = createManage({ library, logger })
+  /* 回收站：「删除本地文件」先进 ~/.dsh/dsh-music/trash/，设置页可还原 / 彻底删除；不自动清理 */
+  const trash = createTrash({ dir: join(storage.dataDir, 'trash'), roots: () => library.roots() })
+  const manage = createManage({ library, logger, trash })
   const search = createSearch({ library, storage, logger })
   // 汽水 passport 签名器：本机 Chrome + 官方 bdms.js；设备身份落盘到 ~/.dsh/dsh-music/qishui-device.json（不是账号凭据）
   const qishuiSigner = createQishuiSigner({ logger, stateFile: join(storage.dataDir, QISHUI_DEVICE_FILE) })

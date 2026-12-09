@@ -390,12 +390,25 @@ window.__ModuleLoader__.load({
       recoSectionEmpty: '这一栏还没有内容，点「换一批」生成。',
       deleteTrack: '删除',
       revealTrack: '在 Finder 显示',
-      deleteConfirm: '从曲库移除「{title}」？本地文件会被删除，无法撤销。',
-      deleteLikedConfirm: '这是 Spotify 收藏里的歌。删除只会移除本地文件（无法从插件恢复），不会取消云端收藏。',
+      deleteConfirm: '从曲库移除「{title}」？本地文件会移入回收站，可在「设置 → 回收站」还原。',
+      deleteLikedConfirm: '这是 Spotify 收藏里的歌。删除只会移除本地文件（移入回收站，可在设置里还原），不会取消云端收藏。',
       deleteFailed: '删除失败',
       /* 二十五期：曲库行不再有 🗑，删文件挪到设置页的「已取消喜欢的歌 / 不喜欢的歌」名单里（主动点、二次确认） */
       deleteLocalBtn: '删除本地文件',
-      deleteLocalTitle: '从磁盘删除这首歌的音频文件；喜欢 / 不喜欢标记不受影响',
+      deleteLocalTitle: '把这首歌的音频文件移入回收站（可在「设置 → 回收站」还原）；喜欢 / 不喜欢标记不受影响',
+      /* 回收站：删掉的本地文件先挪到这里，设置页可还原 / 彻底删除（不自动清理） */
+      trashEntry: '回收站',
+      trashHint: '删除本地文件时先挪到这里，可随时还原或彻底删除；不会自动清理',
+      trashTitle: '回收站',
+      trashEmpty: '回收站是空的：删除本地文件后会先挪到这里',
+      trashRestore: '还原',
+      trashRestoreTitle: '放回原来的位置并重新扫描曲库；原位置被占就另存为「文件名 (restored)」',
+      trashPurge: '彻底删除',
+      trashPurgeTitle: '从磁盘永久删除这个文件，无法撤销',
+      trashPurgeConfirm: '永久删除「{title}」？这一步无法撤销。',
+      trashOriginal: '原位置',
+      trashUnknownPath: '原位置未记录',
+      trashRestored: '已还原「{title}」，曲库已重新扫描',
       dislikeFailed: '操作失败',
       searchTypeSong: '歌曲',
       searchTypeArtist: '歌手',
@@ -716,7 +729,7 @@ window.__ModuleLoader__.load({
       backTo: '返回{target}',
       artistPageTitle: '歌手',
       confirmDeleteTitle: '删除本地音频',
-      confirmDeleteBtn: '永久删除',
+      confirmDeleteBtn: '移入回收站',
       cancelBtn: '取消',
       durationHours: '{h} 小时 {m} 分',
       durationMins: '{m} 分',
@@ -1125,11 +1138,23 @@ window.__ModuleLoader__.load({
       recoSectionEmpty: 'Nothing in this section yet. Generate a new batch.',
       deleteTrack: 'Delete',
       revealTrack: 'Show in Finder',
-      deleteConfirm: 'Remove "{title}" from the library? The local file will be deleted. This cannot be undone.',
-      deleteLikedConfirm: 'This is a Spotify liked track. Deleting removes only the local file (it cannot be restored from the plugin), not your cloud like.',
+      deleteConfirm: 'Remove "{title}" from the library? The local file will be moved to the trash; restore it from Settings → Trash.',
+      deleteLikedConfirm: 'This is a Spotify liked track. Deleting removes only the local file (moved to the trash, restorable from Settings), not your cloud like.',
       deleteFailed: 'Delete failed',
       deleteLocalBtn: 'Delete file',
-      deleteLocalTitle: 'Delete this song\'s audio file from disk; like / dislike marks are unaffected',
+      deleteLocalTitle: 'Move this song\'s audio file to the trash (restore it from Settings → Trash); like / dislike marks are unaffected',
+      trashEntry: 'Trash',
+      trashHint: 'Deleted local files land here first; restore them or delete them for good. Nothing is cleaned up automatically',
+      trashTitle: 'Trash',
+      trashEmpty: 'Trash is empty: deleted local files will show up here first',
+      trashRestore: 'Restore',
+      trashRestoreTitle: 'Put it back where it was and rescan the library; if that spot is taken it is saved as "name (restored)"',
+      trashPurge: 'Delete for good',
+      trashPurgeTitle: 'Permanently delete this file from disk; cannot be undone',
+      trashPurgeConfirm: 'Permanently delete "{title}"? This cannot be undone.',
+      trashOriginal: 'Original location',
+      trashUnknownPath: 'Original location not recorded',
+      trashRestored: 'Restored "{title}"; the library was rescanned',
       dislikeFailed: 'Action failed',
       searchTypeSong: 'Songs',
       searchTypeArtist: 'Artists',
@@ -1441,7 +1466,7 @@ window.__ModuleLoader__.load({
       backTo: 'Back to {target}',
       artistPageTitle: 'Artist',
       confirmDeleteTitle: 'Delete local file',
-      confirmDeleteBtn: 'Delete',
+      confirmDeleteBtn: 'Move to Trash',
       cancelBtn: 'Cancel',
       durationHours: '{h}h {m}m',
       durationMins: '{m}m',
@@ -3616,6 +3641,16 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ trackId }),
         }),
+        /* 回收站：列表 / 还原（主机还原后重扫）/ 彻底删除（confirm 由弹窗二次确认后才带） */
+        trashList: () => request('/dsh-music/api/library/trash'),
+        trashRestore: (id) => request('/dsh-music/api/library/trash/restore', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id }),
+        }),
+        trashPurge: (id) => request('/dsh-music/api/library/trash/purge', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id, confirm: true }),
+        }),
         reco: (taste) => request('/dsh-music/api/reco' + tasteQuery(taste)),
         recoStatus: () => request('/dsh-music/api/reco/status'),
         /* opts.front：运行中也接收，并置顶到待下载列表顶部（用户点了想先听的歌） */
@@ -3754,12 +3789,24 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         await api.deleteTrack(trackId, confirm);
         await load(false);
       }
+      /* 回收站：删掉的本地文件先挪到这里；还原后曲库重读一遍 */
+      async function trashList() {
+        const d = await api.trashList();
+        return Array.isArray(d && d.items) ? d.items : [];
+      }
+      async function trashRestore(id) {
+        await api.trashRestore(id);
+        await load(false);
+      }
       return {
         source: store,
         load: () => load(false),
         rescan: () => load(true),
         remove,
         reveal: (trackId) => api.revealTrack(trackId),
+        trashList,
+        trashRestore,
+        trashPurge: (id) => api.trashPurge(id),
         /* 十七期：音源匹配（规则在主机 match.js）——返回 { hit, candidates, level, query } */
         matchTrack: (body) => (api.matchTrack ? api.matchTrack(body) : Promise.reject(new Error('match unavailable'))),
         /* 统一搜索：song+artist 两个口径并行，合并去重并打类型标签。 */
@@ -6503,7 +6550,9 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                 modeChip('local', t('setLibLocalShort')), modeChip('starter', t('setLibStarterShort'))),
           mode === 'starter'
             ? h('p', { className: 'dshm-whint' }, t(firstRun ? 'welcomeStarterHint' : 'welcomeStarterBody'))
-            : pathInput));
+            : pathInput,
+          /* 回收站入口：删掉的本地文件先挪到这里，可还原 / 彻底删除（不自动清理） */
+          library && !firstRun ? listEntry('trash', 'trashEntry', 'trashHint', 0) : null));
 
       /* 「界面主题」：THEME_SETTINGS_OPEN 关着就不渲染这一节（三十期：暂不开放） */
       const themeSection = onTheme && themeSettingsOpen ? h('section', { className: 'dshm-set-section', 'aria-label': t('themeTitle') },
@@ -6605,7 +6654,9 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             themeSection,
             bgSection),
           foot),
-        listModal && likes ? h(SongListModal, { key: listModal, t, kind: listModal, likes, useLikes, library, onClose: () => setListModal(null) }) : null);
+        listModal === 'trash'
+          ? (library ? h(TrashModal, { key: 'trash', t, library, onClose: () => setListModal(null) }) : null)
+          : listModal && likes ? h(SongListModal, { key: listModal, t, kind: listModal, likes, useLikes, library, onClose: () => setListModal(null) }) : null);
     }
 
     /* 九期：名单弹窗（取消喜欢名单 / 不喜欢名单）。复用 picker 行样式；每行给撤销动作，改完就地更新。
@@ -6727,6 +6778,96 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           h('div', { className: 'dshm-modal-actions' },
             h('button', { type: 'button', className: 'dshm-wbtn', onClick: onClose }, t('closeBtn'))))),
         /* 二次确认弹窗后渲染 → 同 z-index 下盖在名单弹窗之上 */
+        confirmDialog);
+    }
+
+    /* 回收站弹窗：删掉的本地文件先挪进主机的 trash/，这里可还原 / 彻底删除（彻底删除走二次确认）。
+     * 红线不变：只有用户亲手点才动文件；列表按需拉取；不自动清理。 */
+    function TrashModal({ t, library, onClose }) {
+      const [items, setItems] = useState(null);
+      const [error, setError] = useState(null);
+      const [notice, setNotice] = useState('');
+      const [busyId, setBusyId] = useState(null);
+      const [askConfirm, confirmDialog] = useConfirm(t);
+      useEffect(() => {
+        let alive = true;
+        if (!library) { setItems([]); return undefined; }
+        library.trashList()
+          .then((list) => { if (alive) setItems(Array.isArray(list) ? list : []); })
+          .catch((err) => { if (alive) setError((err && err.message) || String(err)); });
+        return () => { alive = false; };
+      }, [library]);
+      useEffect(() => {
+        if (!onClose) return undefined;
+        const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } };
+        window.addEventListener('keydown', onKey, true);
+        return () => window.removeEventListener('keydown', onKey, true);
+      }, [onClose]);
+      async function restore(it) {
+        setBusyId(it.id); setError('');
+        try {
+          await library.trashRestore(it.id);
+          setNotice(fmt(t('trashRestored'), { title: it.name || it.id }));
+          setItems((list) => (list || []).filter((x) => x.id !== it.id));
+        } catch (err) {
+          setError((err && err.message) || t('deleteFailed'));
+        } finally { setBusyId(null); }
+      }
+      async function purge(it) {
+        const name = it.name || it.id;
+        const ok = await askConfirm({
+          title: t('trashPurgeTitle'),
+          body: fmt(t('trashPurgeConfirm'), { title: name }),
+          confirmLabel: t('trashPurge'),
+          danger: true,
+        });
+        if (!ok) return;
+        setBusyId(it.id); setError('');
+        try {
+          await library.trashPurge(it.id);
+          setItems((list) => (list || []).filter((x) => x.id !== it.id));
+        } catch (err) {
+          setError((err && err.message) || t('deleteFailed'));
+        } finally { setBusyId(null); }
+      }
+      const title = t('trashTitle');
+      const day = (ts) => (ts ? new Date(ts).toLocaleString() : '');
+      const size = (n) => (typeof n === 'number' && n >= 0 ? (n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB') : '');
+      /* 行：文件名（悬停看原位置）· 删除时间 · 大小 · 还原 / 彻底删除；没记原位置的只能彻底删除 */
+      const row = (it) => h('div', { key: it.id, className: 'dshm-dislike-row', role: 'listitem' },
+        h('span', {
+          className: 'dshm-ellipsis dshm-dislike-name',
+          title: it.originalPath ? t('trashOriginal') + ': ' + it.originalPath : t('trashUnknownPath'),
+        }, it.name),
+        h('span', { className: 'dshm-count dshm-dislike-date' }, [day(it.deletedAt), size(it.size)].filter(Boolean).join(' · ')),
+        h('div', { className: 'dshm-removed-actions' },
+          h('button', {
+            type: 'button', className: 'dshm-chipbtn dshm-chipbtn-on', title: it.originalPath ? t('trashRestoreTitle') : t('trashUnknownPath'),
+            'aria-label': t('trashRestore') + ': ' + it.name, disabled: busyId === it.id || !it.originalPath,
+            onClick: () => restore(it),
+          }, t('trashRestore')),
+          h('button', {
+            type: 'button', className: 'dshm-chipbtn dshm-removed-del', title: t('trashPurgeTitle'),
+            'aria-label': t('trashPurge') + ': ' + it.name, disabled: busyId === it.id,
+            onClick: () => purge(it),
+          }, h(IconTrash, { size: 12 }), t('trashPurge'))));
+      return h(React.Fragment, null,
+        h('div', {
+          className: 'dshm-modal-mask', role: 'presentation',
+          onClick: (e) => { if (e.target === e.currentTarget && onClose) onClose(); },
+        }, h('div', { className: 'dshm-modal dshm-listmodal', role: 'dialog', 'aria-modal': true, 'aria-label': title },
+          h('div', { className: 'dshm-modal-title' }, title),
+          h('div', { className: 'dshm-modal-body' }, h('p', { className: 'dshm-whint' }, t('trashHint'))),
+          error ? h('div', { className: 'dshm-errorline', role: 'alert' }, error) : null,
+          notice && !error ? h('div', { className: 'dshm-set-saved', role: 'status' }, h(IconCheck, { size: 13 }), notice) : null,
+          h('div', { className: 'dshm-picker-list', role: 'list' },
+            items == null
+              ? h('div', { className: 'dshm-lyrics-hint' }, t('listLoading'))
+              : items.length === 0
+                ? h('div', { className: 'dshm-lyrics-hint' }, t('trashEmpty'))
+                : items.map(row)),
+          h('div', { className: 'dshm-modal-actions' },
+            h('button', { type: 'button', className: 'dshm-wbtn', onClick: onClose }, t('closeBtn'))))),
         confirmDialog);
     }
 

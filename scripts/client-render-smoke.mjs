@@ -180,6 +180,7 @@ let previewMock = null; /* 二十七期 test hook：/library/preview 回包覆�
 let tasteMock = null; /* { items:{}, dislikes:{}, removed:{} } */
 let likesGate = null; /* 下一次 GET /library/likes 先算好回包再等这个闸门（模拟「慢的旧请求后到」）；{ promise } */
 let tasteFailNext = false; /* 下一次 POST /library/like 回 500 */
+let trashMock = []; /* 回收站 test hook：GET /library/trash 回包的 items */
 const tasteIds = { t1: { artist: '测试歌手', title: '测试歌曲' }, t2: { artist: '别的歌手', title: '另一首' } }; /* 曲库 id → 歌手/歌名（主机按 id 查曲库） */
 const tasteKey = (artist, title) => String(artist).trim() + '::' + String(title).trim();
 const tasteResolve = (q) => {
@@ -342,6 +343,14 @@ const fetchMock = async (url, init) => {
                 ? { forgotten: true }
                 : url.includes('/library/removed')
                   ? { items: [{ key: '云歌手::云歌A', artist: '云歌手', title: '云歌A', album: '云专辑', removedAt: 1700000000000, sources: { netease: 'p1' }, trackId: null }], total: 1 }
+                  : url.includes('/dsh-music/api/library/trash/restore')
+                    /* 回收站：还原回包（客户端随后重拉曲库） */
+                    ? { id: 'ma3xyz-abc123-丁.mp3', path: '/Users/smoke/Music/丁.mp3', renamed: false }
+                  : url.includes('/dsh-music/api/library/trash/purge')
+                    /* 回收站：彻底删除必须带 confirm:true（客户端二次确认后才会带） */
+                    ? (() => { const q = init && init.body ? JSON.parse(String(init.body)) : {}; return q.confirm ? { id: q.id } : { error: '需要确认' }; })()
+                  : url.includes('/dsh-music/api/library/trash')
+                    ? { items: trashMock }
                   : url.includes('/dsh-music/api/library/delete')
                     /* 二十五期：名单里的「删除本地文件」——主机删文件 + 重扫，返回 { deleted: true } */
                     ? (() => { const q = init && init.body ? JSON.parse(String(init.body)) : {}; return q.confirm ? { deleted: true } : { deleted: false, error: '需要确认' }; })()
@@ -3431,22 +3440,25 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   const setView = (sel) => sel({ ...uiStore.getSnapshot(), view: 'settings', settingsSection: null, navStack: [] });
   const setTree = expand(music({ ...setProps, useUi: setView, useLikes: counts }));
   const links = walk(setTree).filter((n) => /dshm-set-listlink/.test(cls(n)));
-  check('settings (returning user): two list entries with counts — 「已取消喜欢的歌 (2)」 under liked sync, 「不喜欢的歌 (3)」 under taste',
-    links.length === 2 && links[0].children.includes('removedListEntry') && links[1].children.includes('dislikesEntry')
+  check('settings (returning user): three list entries with counts — 「已取消喜欢的歌 (2)」 under liked sync, 「不喜欢的歌 (3)」 under taste, 「回收站」 under library',
+    links.length === 3 && links[0].children.includes('removedListEntry') && links[1].children.includes('dislikesEntry') && links[2].children.includes('trashEntry')
     && links.every((l) => l.type === 'button' && typeof l.props.onClick === 'function'),
     JSON.stringify(links.map((l) => l.children.filter((c) => typeof c === 'string'))));
   const likedIdx = walk(setTree).findIndex((n) => n.type === 'section' && n.props['aria-label'] === 'setLikedTitle');
   const tasteIdx = walk(setTree).findIndex((n) => n.type === 'section' && n.props['aria-label'] === 'setTasteTitle');
-  const l0 = walk(setTree).indexOf(links[0]); const l1 = walk(setTree).indexOf(links[1]);
-  check('…each entry sits in its own section (unlinked list after liked-sync block, dislikes after taste block)', likedIdx < l0 && l0 < tasteIdx && tasteIdx < l1,
-    JSON.stringify({ likedIdx, l0, tasteIdx, l1 }));
+  const libIdx = walk(setTree).findIndex((n) => n.type === 'section' && n.props['aria-label'] === 'setLibTitle');
+  const all = walk(setTree);
+  const l0 = all.indexOf(links[0]); const l1 = all.indexOf(links[1]); const l2 = all.indexOf(links[2]);
+  check('…each entry sits in its own section (unlinked list after liked-sync block, dislikes after taste block, trash after library block)', likedIdx < l0 && l0 < tasteIdx && tasteIdx < l1 && l1 < libIdx && libIdx < l2,
+    JSON.stringify({ likedIdx, l0, tasteIdx, l1, libIdx, l2 }));
+  check('…the trash entry carries its hint (nothing is cleaned up automatically) and no count', links[2] && links[2].props.title === 'trashHint' && links[2].props['aria-label'] === 'trashEntry');
   const setB = setCalls.length;
-  links[0].props.onClick(); links[1].props.onClick();
-  check('clicking an entry opens its list modal (setListModal removed / dislikes)', setCalls.slice(setB).includes('removed') && setCalls.slice(setB).includes('dislikes'));
+  links[0].props.onClick(); links[1].props.onClick(); if (links[2]) links[2].props.onClick();
+  check('clicking an entry opens its list modal (setListModal removed / dislikes / trash)', setCalls.slice(setB).includes('removed') && setCalls.slice(setB).includes('dislikes') && setCalls.slice(setB).includes('trash'));
   const firstRunTree = expand(music({ ...setProps, useUi: setView, useOnboarding: (sel) => sel({ status: 'ready', completed: false, mode: 'none', starter: null, taste: {}, error: null }), useLikes: counts }));
   check('first-run settings has no list entries yet (nothing to show before the first import)', !has(firstRunTree, (n) => /dshm-set-listlink/.test(cls(n))));
   const zeroTree = expand(music({ ...setProps, useUi: setView, useLikes: (sel) => sel({ keys: {}, dislikes: {}, loaded: true, error: null, items: [] }) }));
-  check('counts default to 0 when the host has no list yet (older host / empty file)', walk(zeroTree).filter((n) => /dshm-set-listlink/.test(cls(n))).length === 2);
+  check('counts default to 0 when the host has no list yet (older host / empty file)', walk(zeroTree).filter((n) => /dshm-set-listlink/.test(cls(n))).length === 3);
   check('the mini-bar and settings share one dislike list: no artist-level filter left in the host reco (song only)',
     /artists = new Set\(\)\n    return \{ keys, artists \}/.test(src) === false && !/dislikedArtists\.has\(/.test(hostRecoSrc) && /const candidates = deduped/.test(hostRecoSrc),
     'hostReco has artist filter: ' + /dislikedArtists\.has\(/.test(hostRecoSrc));
@@ -3492,7 +3504,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     forgetReq ? forgetReq.body : 'no POST');
   /* 二十五期：删文件入口从曲库行挪到这里——只有还在曲库里的行（inLibrary + 16 位 id）显示「删除本地文件」；
    * 点了先弹二次确认，确认后才 POST /library/delete {trackId, confirm:true}（Spotify 收藏曲主机也要求 confirm）。
-   * harness 的 setState 是 noop → 用 listModalPlan 把 useConfirm 的 req 一并预置成对话框，再从同一棵树上点「永久删除」，
+   * harness 的 setState 是 noop → 用 listModalPlan 把 useConfirm 的 req 一并预置成对话框，再从同一棵树上点「移入回收站」，
    * 让「删除本地文件」挂起的 promise 拿到 true。 */
   const delBtns = modal ? walk(modal).filter((n) => n.type === 'button' && (n.children || []).includes('deleteLocalBtn')) : [];
   check('removed-list modal: only the in-library row carries 「删除本地文件」 (danger chip, aria-label with song name)', delBtns.length === 1
@@ -3511,7 +3523,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   if (confirmBtn) confirmBtn.props.onClick();
   await new Promise((r) => setTimeout(r, 30));
   const delReq = fetchBodies.slice(bDel).find((x) => x.url.includes('/dsh-music/api/library/delete'));
-  check('…click → nothing until 「永久删除」; then POST /library/delete {trackId, confirm:true} and the library reloads',
+  check('…click → nothing until 「移入回收站」; then POST /library/delete {trackId, confirm:true} and the library reloads',
     !delBeforeConfirm && !!delReq && (() => { const q = JSON.parse(delReq.body); return q.trackId === 'a1b2c3d4e5f60718' && q.confirm === true; })()
       && fetchCalls.slice(bDel).some((u) => u.replace(/[?#].*$/, '').endsWith('/dsh-music/api/library')),
     delReq ? delReq.body : 'no POST');
@@ -3524,6 +3536,100 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   if (undoBtn) undoBtn.props.onClick();
   const undoReq = fetchBodies.slice(bUndo).find((x) => x.url.includes('/dsh-music/api/library/dislike'));
   check('…「取消不喜欢」 POSTs disliked:false by artist/title', !!undoReq && JSON.parse(undoReq.body).disliked === false && JSON.parse(undoReq.body).artist === '冒烟歌手');
+
+  /* 回收站：删掉的本地文件先挪进主机的 trash/，这里可还原 / 彻底删除（彻底删除走二次确认）。
+   * TrashModal 的 useState(null) 顺序：items → error → busyId → useConfirm 的 req，所以 plan 是 ['trash', 行, error, busyId, 对话框]。 */
+  const trashRows = [
+    { id: 'ma3xyz-abc123-丁.mp3', name: '丁.mp3', size: 204800, deletedAt: 1700000002000, originalPath: '/Users/smoke/Music/丁.mp3' },
+    { id: 'ma3xyz-def456-戊.flac', name: '戊.flac', size: 5242880, deletedAt: 1700000001000, originalPath: null },
+  ];
+  const bTrash = fetchBodies.length; const cTrash = fetchCalls.length; const bL = windowListeners.length;
+  const trashTree = renderModal(['trash', trashRows]);
+  const trash = trashTree && walk(trashTree).find((n) => /\bdshm-listmodal\b/.test(cls(n)));
+  const tRows = trash ? walk(trash).filter((n) => n.props.role === 'listitem') : [];
+  const btnOf = (node, key) => node && walk(node).find((n) => n.type === 'button' && (n.children || []).includes(key));
+  check('trash modal renders as a dialog: title 回收站 + hint (不自动清理) + rows + 关闭', !!trash && trash.props.role === 'dialog' && trash.props['aria-label'] === 'trashTitle'
+    && has(trash, (n) => (n.children || []).includes('trashHint')) && has(trash, (n) => /dshm-modal-actions/.test(cls(n)) && has(n, (x) => (x.children || []).includes('closeBtn'))),
+    trashTree ? 'no modal node' : 'modal never rendered');
+  const name0 = tRows[0] && walk(tRows[0]).find((n) => /\bdshm-dislike-name\b/.test(cls(n)));
+  const meta0 = tRows[0] && walk(tRows[0]).find((n) => /\bdshm-dislike-date\b/.test(cls(n)));
+  check('…each row shows 文件名 (tooltip = 原位置) · 删除时间 · 大小, newest first', tRows.length === 2 && name0 && name0.children[0] === '丁.mp3'
+    && name0.props.title === 'trashOriginal: /Users/smoke/Music/丁.mp3' && meta0 && /\d{4}.* · 200 KB$/.test(String(meta0.children[0])),
+    JSON.stringify(tRows.map((r) => (r.children || []).map((c) => [c.children, c.props && c.props.title]))));
+  const restoreBtns = tRows.map((r) => btnOf(r, 'trashRestore'));
+  const purgeBtns = tRows.map((r) => btnOf(r, 'trashPurge'));
+  check('…every row has 「还原」 and 「彻底删除」 (danger chip); a row without a recorded original path cannot be restored (disabled + tooltip)',
+    restoreBtns.every(Boolean) && purgeBtns.every(Boolean) && /\bdshm-removed-del\b/.test(cls(purgeBtns[0])) && /\bdshm-chipbtn-on\b/.test(cls(restoreBtns[0]))
+    && restoreBtns[0].props.disabled === false && restoreBtns[0].props.title === 'trashRestoreTitle'
+    && restoreBtns[1].props.disabled === true && restoreBtns[1].props.title === 'trashUnknownPath'
+    && restoreBtns[0].props['aria-label'] === 'trashRestore: 丁.mp3' && purgeBtns[0].props['aria-label'] === 'trashPurge: 丁.mp3',
+    JSON.stringify(restoreBtns.map((b) => b && [b.props.disabled, b.props.title])));
+  const isLib = (u) => u.replace(/[?#].*$/, '').endsWith('/dsh-music/api/library');
+  /* 路由要整段对上（…/restorex 这种拼错不算）：fetch 记的是完整地址，所以用 endsWith */
+  const exact = (x, path) => typeof x.url === 'string' && x.url.replace(/[?#].*$/, '').endsWith(path);
+  const isTrashPost = (x) => exact(x, '/dsh-music/api/library/trash/restore') || exact(x, '/dsh-music/api/library/trash/purge');
+  check('…nothing is sent on render (no restore / purge POST, only the GET)', !fetchBodies.slice(bTrash).some(isTrashPost)
+    && fetchCalls.slice(cTrash).some((u) => u.replace(/[?#].*$/, '').endsWith('/dsh-music/api/library/trash')));
+  const cRestore = fetchCalls.length;
+  if (restoreBtns[0]) restoreBtns[0].props.onClick();
+  await new Promise((r) => setTimeout(r, 30));
+  const trReq = fetchBodies.slice(bTrash).find((x) => exact(x, '/dsh-music/api/library/trash/restore'));
+  check('「还原」 POSTs /library/trash/restore {id} (nothing else in the body) and the library reloads afterwards',
+    !!trReq && (() => { const q = JSON.parse(trReq.body); return q.id === 'ma3xyz-abc123-丁.mp3' && Object.keys(q).length === 1; })()
+      && fetchCalls.slice(cRestore).some(isLib) && !fetchBodies.slice(bTrash).some((x) => exact(x, '/dsh-music/api/library/trash/purge')),
+    trReq ? trReq.body : 'no POST');
+  check('…after a successful restore the dialog says so (notice names the file) instead of the row just vanishing', setCalls.includes('trashRestored'));
+  const escLs = windowListeners.slice(bL).filter((l) => l.type === 'keydown' && l.capture === true);
+  const setEsc = setCalls.length;
+  escLs.forEach((l) => l.fn({ key: 'Escape', stopPropagation() {} }));
+  check('…Escape closes the trash modal (capture-phase keydown → setListModal(null))', !!escLs.length && setCalls.slice(setEsc).includes(null), 'listeners=' + escLs.length);
+  const bPurge = fetchBodies.length; const sAsk = setCalls.length;
+  if (purgeBtns[0]) purgeBtns[0].props.onClick();
+  await new Promise((r) => setTimeout(r, 30));
+  check('「彻底删除」 asks first: no POST while the confirm dialog is unanswered', !fetchBodies.slice(bPurge).some((x) => exact(x, '/dsh-music/api/library/trash/purge')));
+  /* 真正发出去的确认请求长什么样：危险样式、按钮文案、点名文件（setCalls 原样记下 ask 的参数） */
+  const ask = setCalls.slice(sAsk).find((v) => v && typeof v === 'object' && v.title === 'trashPurgeTitle');
+  check('…the confirm dialog it asks for is a danger dialog that names the file and says it cannot be undone',
+    /* 文案 mock 只回 key → 「点名文件」只能从源码看：body 用 fmt 把文件名填进 trashPurgeConfirm */
+    !!ask && ask.danger === true && ask.confirmLabel === 'trashPurge' && ask.body === 'trashPurgeConfirm'
+    && /body: fmt\(t\('trashPurgeConfirm'\), \{ title: name \}\),/.test(src)
+    && /trashPurgeConfirm: '[^']*无法撤销/.test(src) && /trashPurgeTitle: '[^']*无法撤销/.test(src),
+    ask ? JSON.stringify(ask) : 'askConfirm never called');
+  const purgeReq = { title: 'trashPurgeTitle', body: 'trashPurgeConfirm', confirmLabel: 'trashPurge', danger: true };
+  const trashWithConfirm = renderModal(['trash', trashRows, false, false, purgeReq]);
+  const purgeBtn2 = trashWithConfirm && walk(trashWithConfirm).filter((n) => n.type === 'button' && (n.children || []).includes('trashPurge') && /\bdshm-removed-del\b/.test(cls(n)))[0];
+  const purgeConfirmBtn = trashWithConfirm && walk(trashWithConfirm).find((n) => n.type === 'button' && (n.children || []).includes('trashPurge') && /\bdshm-wbtn-danger\b/.test(cls(n)));
+  check('…a danger confirm dialog (alertdialog) renders above the trash modal once asked', !!trashWithConfirm && !!purgeConfirmBtn && !!purgeBtn2
+    && (() => { const all = walk(trashWithConfirm); return all.findIndex((n) => n.props.role === 'alertdialog') > all.findIndex((n) => /\bdshm-listmodal\b/.test(cls(n))); })());
+  const bPurge2 = fetchBodies.length; const cPurge2 = fetchCalls.length;
+  if (purgeBtn2) purgeBtn2.props.onClick();
+  const purgeBefore = fetchBodies.slice(bPurge2).some((x) => x.url.includes('/dsh-music/api/library/trash/purge'));
+  if (purgeConfirmBtn) purgeConfirmBtn.props.onClick();
+  await new Promise((r) => setTimeout(r, 30));
+  const pgReq = fetchBodies.slice(bPurge2).find((x) => exact(x, '/dsh-music/api/library/trash/purge'));
+  check('…click → nothing until confirmed; then POST /library/trash/purge {id, confirm:true} (no library reload — nothing came back)',
+    !purgeBefore && !!pgReq && (() => { const q = JSON.parse(pgReq.body); return q.id === 'ma3xyz-abc123-丁.mp3' && q.confirm === true; })()
+      && !fetchCalls.slice(cPurge2).some(isLib),
+    pgReq ? pgReq.body : 'no POST');
+  const trashLoading = renderModal(['trash']);
+  check('…loading line while the list is being fetched; empty line when the host has nothing', !!trashLoading && has(trashLoading, (n) => /\bdshm-listmodal\b/.test(cls(n)) && has(n, (x) => (x.children || []).includes('listLoading'))));
+  const trashEmpty = renderModal(['trash', []]);
+  const trashEmptyModal = trashEmpty && walk(trashEmpty).find((n) => /\bdshm-listmodal\b/.test(cls(n)));
+  check('…empty trash says so instead of a blank dialog', !!trashEmptyModal && trashEmptyModal.props['aria-label'] === 'trashTitle'
+    && has(trashEmptyModal, (x) => (x.children || []).includes('trashEmpty')) && !has(trashEmptyModal, (n) => n.props.role === 'listitem'));
+  const trashErr = renderModal(['trash', trashRows, '磁盘读不出来']);
+  check('…a host error shows as role=alert above the list', !!trashErr && has(trashErr, (n) => /\bdshm-listmodal\b/.test(cls(n)) && has(n, (x) => x.props.role === 'alert' && (x.children || []).includes('磁盘读不出来'))));
+  const kTrash = ['trashEntry', 'trashHint', 'trashTitle', 'trashEmpty', 'trashRestore', 'trashRestoreTitle', 'trashRestored', 'trashPurge', 'trashPurgeTitle', 'trashPurgeConfirm', 'trashOriginal', 'trashUnknownPath'];
+  /* trashRestore / trashPurge 还是 api 对象上的方法名 → 只数带引号的文案行 */
+  const localeCount = (name) => (src.match(new RegExp("\\b" + name + ": '", 'g')) || []).length;
+  check('locale: all 回收站 keys exist in both zh and en; delete copy now points at the trash', kTrash.every((k) => localeCount(k) === 2)
+    && /confirmDeleteBtn: '移入回收站'/.test(src) && /confirmDeleteBtn: 'Move to Trash'/.test(src)
+    && /deleteConfirm: '[^']*回收站[^']*还原/.test(src) && /deleteConfirm: '[^']*trash[^']*Trash/.test(src)
+    && /deleteLikedConfirm: '[^']*回收站[^']*不会取消云端收藏/.test(src),
+    JSON.stringify(kTrash.filter((k) => localeCount(k) !== 2)));
+  check('host: the trash routes are registered next to delete and the manage service wires them (contract)',
+    /\/dsh-music\/api\/library\/trash\/restore/.test(readHost('manage.js')) && /\/dsh-music\/api\/library\/trash\/purge/.test(readHost('manage.js'))
+    && /createTrash\(\{ dir: join\(storage\.dataDir, 'trash'\), roots: \(\) => library\.roots\(\) \}\)/.test(readHost('main.js')));
   const loadingTree = renderModal(['removed']);
   check('modal shows a loading line while the list is being fetched (no rows yet)', !!loadingTree && has(loadingTree, (n) => /\bdshm-listmodal\b/.test(cls(n)) && has(n, (x) => (x.children || []).includes('listLoading'))));
   const escHit = (modalTree || disTree) && walk(modalTree || disTree).some((n) => /dshm-modal-mask/.test(cls(n)) && n.props.onClick && typeof n.props.onClick === 'function');
@@ -3538,9 +3644,10 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   /* 二十五期：删文件按钮 / 👎 开态 / 轻提示 的文案与样式 */
   const k25 = ['deleteLocalBtn', 'deleteLocalTitle', 'dislikeFailed', 'dislikeToast', 'dislikeToastCleared', 'undislikeToast'];
   check('locale: all 二十五期 keys exist in both zh and en', k25.every((k) => keyCount(k) === 2), JSON.stringify(k25.filter((k) => keyCount(k) !== 2)));
-  check('…delete copy says what it does (本地文件 / audio file) and the toast copy names the song ({title})',
+  check('…delete copy says what it does (本地文件 / audio file → trash, restorable) and the toast copy names the song ({title})',
     /deleteLocalBtn: '删除本地文件'/.test(src) && /deleteLocalBtn: 'Delete file'/.test(src)
-    && /deleteLocalTitle: '[^']*磁盘[^']*不受影响/.test(src) && /dislikeToast: '[^']*「\{title\}」/.test(src) && /dislikeToastCleared: '[^']*取消[^']*♥/.test(src));
+    && /deleteLocalTitle: '[^\n]*回收站[^\n]*不受影响/.test(src) && /deleteLocalTitle: '[^\n]*trash[^\n]*unaffected/.test(src)
+    && /dislikeToast: '[^']*「\{title\}」/.test(src) && /dislikeToastCleared: '[^']*取消[^']*♥/.test(src));
   check('CSS: 👎 on-state is a solid, visible chip (not the old faint hover tint); delete chip is danger-coloured; toast text/error variants',
     /\.dshm-dislike-btn-on,\.dshm-dislike-btn-on:hover\{color:var\(--dsw-alias-label-primary\);background:var\(--dsw-alias-interactive-bg-active\);\}/.test(src)
     && /\.dshm-removed-del\{color:var\(--dsw-alias-state-error-primary\);\}/.test(src) && /\.dshm-toast-error \.dshm-toast-icon\{color:var\(--dsw-alias-state-error-primary\);\}/.test(src));

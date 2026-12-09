@@ -1,7 +1,9 @@
-/** 曲库管理（二期批2）：用户主动删除本地文件 + Finder 显示。
+/** 曲库管理（二期批2）：用户主动删除本地文件 + Finder 显示 + 回收站（还原 / 彻底删除）。
  * 红线：删除仅由用户主动触发（POST，客户端 UI 调用）；spotify-liked 必须 confirm=true
  * 才删（默认返回需确认标记，绝不默认删收藏）；apple-music 库文件拒删（由 Apple Music 管理）；
- * 路径只经曲库索引解析 + realpath 根内校验，绝不拼接用户输入；不读 refresh_token、不碰管线锁。 */
+ * 路径只经曲库索引解析 + realpath 根内校验，绝不拼接用户输入；不读 refresh_token、不碰管线锁。
+ * 回收站：传了 trash 就把文件挪进 trash/（可还原），没传（旧调用方 / 测试）才退回直接 unlink；
+ * 彻底删除必须 confirm=true，且没有过期自动清理（那等于插件替用户删文件）。 */
 import { spawn } from 'node:child_process'
 import { unlink, stat, realpath } from 'node:fs/promises'
 import { sep, dirname } from 'node:path'
@@ -24,7 +26,7 @@ function defaultReveal(filePath) {
   return spawnOk('xdg-open', [dirname(filePath)])
 }
 
-export function createManage({ library, logger, reveal = defaultReveal } = {}) {
+export function createManage({ library, logger, reveal = defaultReveal, trash = null } = {}) {
   const warn = (msg) => logger?.warn?.(msg)
 
   /** 索引解析 + 越界防线；返回 {record, real} 或抛带 status 的错误。 */
@@ -49,7 +51,8 @@ export function createManage({ library, logger, reveal = defaultReveal } = {}) {
     return { record, real }
   }
 
-  /** 删除：dsh-music 直接删；spotify-liked 需 confirm=true；apple-music 拒删。 */
+  /** 删除：dsh-music 直接删；spotify-liked 需 confirm=true；apple-music 拒删。
+   * 文件还在就挪进回收站（trashed:true），挪不动就整体报错、原文件不动。 */
   async function remove(trackId, confirm = false) {
     const { record, real } = await resolve(trackId)
     if (record.source === 'apple-music') {
@@ -68,8 +71,10 @@ export function createManage({ library, logger, reveal = defaultReveal } = {}) {
     if (st && !st.isFile()) {
       const e = new Error('目标不是文件，拒绝删除'); e.status = 403; throw e
     }
+    let trashed = null
     if (st) {
-      await unlink(real)
+      if (trash) trashed = await trash.moveIn(real)
+      else await unlink(real)
     }
     await library.rescan()
     return {
@@ -77,6 +82,8 @@ export function createManage({ library, logger, reveal = defaultReveal } = {}) {
       trackId: record.id,
       source: record.source,
       file: real,
+      trashed: Boolean(trashed),
+      trashId: trashed ? trashed.id : undefined,
       note: st ? undefined : '文件已不存在，仅从曲库移除',
     }
   }
@@ -91,7 +98,23 @@ export function createManage({ library, logger, reveal = defaultReveal } = {}) {
     return { trackId: record.id, filePath: real, revealed }
   }
 
-  return { remove, revealTrack }
+  /* 回收站三件套：没传 trash 时列表为空、还原 / 彻底删除一律 404（功能不存在就别装作存在） */
+  async function trashList() {
+    return trash ? trash.list() : []
+  }
+  async function restoreFromTrash(id) {
+    if (!trash) { const e = new Error('回收站不可用'); e.status = 404; throw e }
+    const result = await trash.restore(id)
+    await library.rescan()
+    return result
+  }
+  async function purgeFromTrash(id, confirm = false) {
+    if (!trash) { const e = new Error('回收站不可用'); e.status = 404; throw e }
+    if (confirm !== true) { const e = new Error('彻底删除必须带 confirm=true（客户端二次确认后才会带）'); e.status = 400; throw e }
+    return trash.purge(id)
+  }
+
+  return { remove, revealTrack, trashList, restoreFromTrash, purgeFromTrash }
 }
 
 export function registerManageRoutes(webServer, { manage, logger }) {
@@ -162,6 +185,53 @@ export function registerManageRoutes(webServer, { manage, logger }) {
         if (err.status) return sendJson(res, err.status, { error: err.message })
         warn(`dsh-music: Finder 显示错误: ${err.message}`)
         return sendJson(res, 500, { error: 'Finder 显示内部错误' })
+      }
+    },
+  }))
+  /* 回收站：列表 / 还原（还原后重扫曲库）/ 彻底删除（必须 confirm=true） */
+  disposers.push(webServer.register({
+    kind: 'exact',
+    path: '/dsh-music/api/library/trash',
+    handler: async (req, res) => {
+      if (req.method !== 'GET') return sendJson(res, 405, { error: '方法不允许' })
+      try {
+        return sendJson(res, 200, { items: await manage.trashList() })
+      } catch (err) {
+        if (err.status) return sendJson(res, err.status, { error: err.message })
+        warn(`dsh-music: 回收站列表错误: ${err.message}`)
+        return sendJson(res, 500, { error: '回收站内部错误' })
+      }
+    },
+  }))
+  disposers.push(webServer.register({
+    kind: 'exact',
+    path: '/dsh-music/api/library/trash/restore',
+    handler: async (req, res) => {
+      if (req.method !== 'POST') return sendJson(res, 405, { error: '方法不允许' })
+      try {
+        const body = await parse(req, res)
+        if (!body) return
+        return sendJson(res, 200, await manage.restoreFromTrash(body.id))
+      } catch (err) {
+        if (err.status) return sendJson(res, err.status, { error: err.message })
+        warn(`dsh-music: 回收站还原错误: ${err.message}`)
+        return sendJson(res, 500, { error: '回收站内部错误' })
+      }
+    },
+  }))
+  disposers.push(webServer.register({
+    kind: 'exact',
+    path: '/dsh-music/api/library/trash/purge',
+    handler: async (req, res) => {
+      if (req.method !== 'POST') return sendJson(res, 405, { error: '方法不允许' })
+      try {
+        const body = await parse(req, res)
+        if (!body) return
+        return sendJson(res, 200, await manage.purgeFromTrash(body.id, body.confirm === true))
+      } catch (err) {
+        if (err.status) return sendJson(res, err.status, { error: err.message })
+        warn(`dsh-music: 回收站彻底删除错误: ${err.message}`)
+        return sendJson(res, 500, { error: '回收站内部错误' })
       }
     },
   }))
