@@ -9,14 +9,11 @@ import { join } from 'node:path'
 import { createHash } from 'node:crypto'
 import { mbJson, mbUrl } from './mb.js'
 import { normKey } from './quota.js'
+import { normText } from '../match-text.js'
 import { GENRE_POOLS, LANGUAGE_POOLS, ERA_POOLS, SCENE_POOLS, WILDCARD_POOL } from './pools.js'
 
 const ARTIST_TTL_MS = 30 * 24 * 3600 * 1000
 const RECORDINGS_TTL_MS = 7 * 24 * 3600 * 1000
-
-function norm(s) {
-  return String(s ?? '').toLowerCase().replace(/[\s'"’·・\-—–,，.。!！?？:：;；()（）\[\]【】]/g, '')
-}
 
 /** taste 归一化（v7 批2：客户端首启偏好透传）：genres 小写去空白；语言常见英文名映射到池键。 */
 const TASTE_LANGUAGE_ALIASES = {
@@ -103,15 +100,15 @@ export function createDiscover({ storage, logger } = {}) {
 
   /** 歌手检索：取归一化名字互相包含且 score 最高者。返回 {mbid, name, tags[]} 或 null。 */
   async function findArtist(name) {
-    const key = `artist-${createHash('sha1').update(norm(name)).digest('hex').slice(0, 16)}.json`
+    const key = `artist-${createHash('sha1').update(normText(name)).digest('hex').slice(0, 16)}.json`
     const cached = await cacheRead(key, ARTIST_TTL_MS)
     if (cached) return cached.artist ?? null
     let artist = null
     try {
       const data = await mbJson(mbUrl('artist', { query: `artist:"${name}"`, limit: 5 }), { logger })
-      const q = norm(name)
+      const q = normText(name)
       const hits = (data?.artists ?? []).filter((a) => {
-        const n = norm(a.name)
+        const n = normText(a.name)
         return n && (n.includes(q) || q.includes(n))
       })
       if (hits.length > 0) {
@@ -181,7 +178,7 @@ export function createDiscover({ storage, logger } = {}) {
 
   /** MB tag 检索录音（探索位补充候选）。返回 [{artist, title, durationMs}]。 */
   async function searchByTag(tag) {
-    const key = `tag-${createHash('sha1').update(norm(tag)).digest('hex').slice(0, 16)}.json`
+    const key = `tag-${createHash('sha1').update(normText(tag)).digest('hex').slice(0, 16)}.json`
     const cached = await cacheRead(key, RECORDINGS_TTL_MS)
     if (cached) return cached.recordings ?? []
     let recordings = []
@@ -250,7 +247,7 @@ export function createDiscover({ storage, logger } = {}) {
       const start = fresh.length > 0 ? cursor % fresh.length : 0
       const ordered = [...fresh.slice(start), ...fresh.slice(0, start)]
       for (const r of ordered.slice(0, 8)) {
-        const reason = norm(r.artist) === norm(s.seedName)
+        const reason = normText(r.artist) === normText(s.seedName)
           ? `相近：您常听 ${s.seedName}，这首同风格作品延续您的口味`
           : `相近：${r.artist} 与您常听的 ${s.seedName} 曲风相近`
         push(r, reason)
@@ -427,7 +424,7 @@ export function createDiscover({ storage, logger } = {}) {
    * limit<=0 取全部）。旧键 rgsearch-* 存的是截到 6 张的列表，换 v2 键让其自然失效。 */
   async function searchRecentReleaseGroups(tag, { sinceDays = NEW_RELEASE_DAYS, limit = 6 } = {}) {
     const cutoff = new Date(Date.now() - sinceDays * 24 * 3600 * 1000).toISOString().slice(0, 10)
-    const key = `rgsearch-v2-${createHash('sha1').update(`${norm(tag)}|${cutoff}`).digest('hex').slice(0, 16)}.json`
+    const key = `rgsearch-v2-${createHash('sha1').update(`${normText(tag)}|${cutoff}`).digest('hex').slice(0, 16)}.json`
     const cached = await cacheRead(key, RECORDINGS_TTL_MS)
     let groups = cached?.groups ?? null
     if (!groups) {
@@ -513,7 +510,7 @@ export function createDiscover({ storage, logger } = {}) {
 
   /** 按标签检索歌手（探索补充），缓存 7 天。返回 [{mbid,name,tags}]。 */
   async function searchArtistsByTag(tag) {
-    const key = `artisttag-${createHash('sha1').update(norm(tag)).digest('hex').slice(0, 16)}.json`
+    const key = `artisttag-${createHash('sha1').update(normText(tag)).digest('hex').slice(0, 16)}.json`
     const cached = await cacheRead(key, RECORDINGS_TTL_MS)
     if (cached) return cached.artists ?? []
     let artists = []
