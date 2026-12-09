@@ -112,7 +112,7 @@ export function apply(ctx, config = {}) {
       ...registerOnboardingRoutes(ctx.webServer, { onboarding, logger }),
       ...registerLikedSyncRoutes(ctx.webServer, { likedSync, logger }),
       ...registerStreamRoutes(ctx.webServer, { stream, logger }),
-      ...(appleSync ? registerAppleSyncRoutes(ctx.webServer, { appleSync, logger }) : []),
+      ...registerAppleSyncRoutes(ctx.webServer, { appleSync, logger }),
     ]
     return () => {
       for (const dispose of disposers) dispose()

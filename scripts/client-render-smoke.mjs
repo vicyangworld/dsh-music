@@ -173,6 +173,7 @@ let listModalPlan = []; /* 九期 test hook：依次替换 useState(null) 的初
 let listModalSkip = 0;
 let dislikeMockCleared = false; /* 二十五期 test hook：/library/dislike mock 是否回报 clearedLike（👎 掉一首已 ♥ 的歌） */
 let applePlaylistsMock = { syncedAt: 1, playlists: [] }; /* Apple Music test hook：/apple-music/playlists 回包 */
+let featureOff = { liked: false, apple: false }; /* 主机关着的功能（config likedSync / appleMusic = false）：客户端一个多余请求都不发 */
 let previewMock = null; /* 二十七期 test hook：/library/preview 回包覆盖（{status:409,error} 模拟管线锁被占 → 试听失败行） */
 /* 二十八期 test hook：有状态的 ♥/👎 主机模型（和 bundle/host/likes.js 同口径：♥ 与 👎 互斥、👎 掉已 ♥ 的歌回 clearedLike 并进名单）。
    非空时接管 /library/likes、/library/dislikes、POST /library/like、POST /library/dislike 四条路由；为 null 时走原来各自的静态 mock。 */
@@ -247,7 +248,7 @@ const fetchMock = async (url, init) => {
       ? { running: false, result: null, error: null }
       : url.includes('/apple-music/status')
         /* Apple Music 行的宿主状态 mock（macOS、Music 在跑、从未同步） */
-        ? { enabled: true, provider: 'apple', platform: 'darwin', busy: false, autoSyncHours: 6, native: { supported: true, platform: 'darwin', running: true, automation: true }, session: null,
+        ? { enabled: !featureOff.apple, provider: 'apple', platform: 'darwin', busy: false, autoSyncHours: 6, native: { supported: true, platform: 'darwin', running: true, automation: true }, session: null,
           favorites: { knownCount: 0, lastSyncAt: null, lastResult: null, lastError: null, source: null, complete: false }, playlists: { count: 0, trackCount: 0, lastSyncAt: null, lastResult: null, syncedAt: null } }
         : url.includes('/apple-music/session')
           ? (init && init.body && JSON.parse(String(init.body)).bookmarkOnly
@@ -256,7 +257,7 @@ const fetchMock = async (url, init) => {
           : url.includes('/apple-music/playlists')
             ? applePlaylistsMock
             : url.includes('/liked-sync/status')
-        ? { enabled: true, providers: {
+        ? { enabled: !featureOff.liked, providers: {
           netease: { label: '网易云音乐', connected: false, account: null, busy: false, lastSyncAt: null, lastResult: null, knownCount: 0 },
           qq: { label: 'QQ 音乐', connected: qqConnected, account: qqConnected ? { uid: '1001', nickname: '小Q', loginAt: 1 } : null, busy: false, lastSyncAt: 0, lastResult: null, knownCount: qqConnected ? 5 : 0 },
           qishui: { label: '汽水音乐', connected: false, account: null, busy: false, lastSyncAt: null, lastResult: null, knownCount: 0 },
@@ -1890,12 +1891,61 @@ const says = (node, text) => !!node && has(node, (x) => (x.children || []).inclu
 const stepsOf = (tree, id) => { const r = rowOf(tree, id); return r ? walk(r).filter((n) => /^dshm-step /.test(cls(n))).map(cls) : []; };
 check('settings lists five provider rows (netease / qq / qishui / spotify / apple)', rowsOf(setTree).map((n) => n.props['data-provider']).join(',') === 'netease,qq,qishui,spotify,apple',
   rowsOf(setTree).map((n) => n.props['data-provider']).join(','));
+/* 主机关着的「喜欢列表导入」一个取码请求都不发；开着时 open() 的取码链和面板 effect 都想取码，也只发一张 */
+{
+  const qrPosts = () => fetchCalls.filter((u) => u.includes('/liked-sync/netease/qr') && !u.includes('/poll')).length
+  const phaseNow = () => svcLiked.source.getSnapshot().qrPhase
+  const offTree = () => expand(music(setProps))
+  svcLiked.close()
+  const n1 = qrPosts()
+  svcLiked.open('netease')
+  expand(music(setProps)) /* 状态还没回来就重渲染：面板 effect 也想取码 */
+  await tick()
+  expand(music(setProps))
+  check('liked-sync on: open() and the panel effect both ask → exactly one QR request (autoStartQr skips a live QR session)', qrPosts() === n1 + 1 && phaseNow() === 'waiting',
+    'posts=' + (qrPosts() - n1) + ' phase=' + phaseNow())
+  featureOff.liked = true
+  await svcLiked.load()
+  svcLiked.close()
+  const n2 = qrPosts()
+  svcLiked.open('netease')
+  expand(music(setProps))
+  await tick()
+  const offBody = bodyOf(offTree(), 'netease')
+  check('liked-sync off on host: open() + panel re-renders send no QR request; netease body is just the off hint', qrPosts() === n2 && phaseNow() === 'idle' && svcLiked.source.getSnapshot().enabled === false
+    && !!offBody && has(offBody, (x) => (x.children || []).includes('importEnabledOff')) && !has(offBody, (x) => /\bdshm-imp-qr-box\b/.test(cls(x))),
+    'posts=' + (qrPosts() - n2) + ' phase=' + phaseNow() + ' body=' + (offBody ? walk(offBody).map((n) => cls(n)).filter(Boolean).join(',') : 'none'))
+  featureOff.liked = false
+  await svcLiked.load()
+  svcLiked.close()
+  svcLiked.open('netease') /* 恢复成进入本段之前的样子：网易云二维码等着扫码 */
+  await tick()
+}
 /* Apple Music 行（第四行）：图标 / 从未同步状态 / 展开后默认「网页」方法（拖书签 + 打开站点 + 进度条）、
  *     方法 tab 切换（macOS 显示 Music.app 自动同步、含每 N 小时文案；文件 = 隐藏 input[type=file]）、管理按钮、CSS 只用主题 token */
 {
   const svcApple = svc.appleSync;
   check('apple-sync service is injected into the panel (hooks.appleSync + appleSync)', !!svcApple && !!svcApple.source && typeof svcApple.prepareWeb === 'function'
     && !!comps && typeof comps.music === 'function');
+  /* 主机关了 Apple Music 同步（config.appleMusic = false）：load() 不预热书签；展开体只有一句提示、没有任何按钮 */
+  featureOff.apple = true
+  const sessionCalls = () => fetchCalls.filter((u) => u.includes('/apple-music/session')).length
+  const sessionsBefore = sessionCalls()
+  await svcApple.load()
+  await tick()
+  const offApple = { ...realProps, useLikedSync: useLikedSyncReal, useAppleSync: (sel) => sel(svcApple.source.getSnapshot()), useSync: (sel) => sel(svcSync.source.getSnapshot()) }
+  headOf(expand(music(offApple)), 'apple').props.onClick()
+  await tick()
+  const offBody = bodyOf(expand(music(offApple)), 'apple')
+  check('apple-sync off on host: load() sends no bookmark/session request; expanded body is just the off hint, no buttons',
+    sessionCalls() === sessionsBefore && svcApple.source.getSnapshot().enabled === false && !!offBody
+    && has(offBody, (x) => (x.children || []).includes('appleEnabledOff')) && !has(offBody, (x) => x.type === 'button'),
+    'sessions=' + (sessionCalls() - sessionsBefore) + ' body=' + (offBody ? walk(offBody).map((n) => (n.children || []).filter((c) => typeof c === 'string').join('|') || cls(n)).filter(Boolean).join(' / ') : 'none'))
+  headOf(expand(music(offApple)), 'apple').props.onClick() /* 收回去：下面从「折叠的 Apple 行」接着测 */
+  await tick()
+  featureOff.apple = false
+  await svcApple.load()
+  await tick()
   uiStore.set({ view: 'settings', settingsSection: 'liked' });
   const appleProps = { ...realProps, useLikedSync: useLikedSyncReal, useAppleSync: (sel) => sel(svcApple.source.getSnapshot()), useSync: (sel) => sel(svcSync.source.getSnapshot()) };
   svcLiked.selectTab(null);

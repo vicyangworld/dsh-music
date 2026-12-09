@@ -624,7 +624,9 @@ export function registerAppleSyncRoutes(webServer, { appleSync, logger }) {
       }
     },
   })
-  disposers.push(route('GET', '/dsh-music/api/apple-music/status', handle(async () => appleSync.status())))
+  /* config.appleMusic=false 时 appleSync 为 null：只留状态口（回 enabled:false，客户端据此收起入口、不再请求），其余路由不注册 */
+  disposers.push(route('GET', '/dsh-music/api/apple-music/status', handle(async () => (appleSync ? appleSync.status() : { enabled: false }))))
+  if (!appleSync) return disposers
   disposers.push(route('GET', '/dsh-music/api/apple-music/playlists', handle(async () => appleSync.getPlaylists())))
   disposers.push(corsRoute('POST', '/dsh-music/api/apple-music/session', async (req) => {
     const body = await parseJson(req)

@@ -738,6 +738,7 @@ window.__ModuleLoader__.load({
       appleStatePartial: '快照不完整 · {n} 首',
       appleStateBusy: '同步中…',
       appleIntro: '只读取你自己的「喜爱的歌曲」与个人歌单，不碰 Apple ID 密码和登录凭据；三台电脑（macOS / Windows / Linux）走同一条网页脚本路径，macOS 另可由 Music.app 自动同步。',
+      appleEnabledOff: '主机已关闭 Apple Music 同步（配置项 appleMusic = false）',
       appleMethodWeb: '网页脚本',
       appleMethodNative: 'Music.app',
       appleMethodFile: '导入文件',
@@ -1461,6 +1462,7 @@ window.__ModuleLoader__.load({
       appleStatePartial: 'Partial snapshot · {n}',
       appleStateBusy: 'Syncing…',
       appleIntro: 'Reads only your own Favorite Songs and playlists — never your Apple ID password or sign-in tokens. The web-script path works the same on macOS, Windows and Linux; macOS can also sync automatically through Music.app.',
+      appleEnabledOff: 'Apple Music sync is disabled on this host (config appleMusic = false)',
       appleMethodWeb: 'Web script',
       appleMethodNative: 'Music.app',
       appleMethodFile: 'Import file',
@@ -4638,7 +4640,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           idleTimer = null
           if (disposed || Date.now() > idleUntil || (typeof document !== 'undefined' && document.hidden)) return
           try { applyStatus(await api.appleStatus()) } catch { /* 下次再试 */ }
-          if (disposed || Date.now() > idleUntil || (typeof document !== 'undefined' && document.hidden)) return
+          /* 主机关了这项功能就不再轮询 */
+          if (disposed || Date.now() > idleUntil || store.getSnapshot().enabled === false || (typeof document !== 'undefined' && document.hidden)) return
           idleTimer = setTimeout(tick, IDLE_POLL_MS)
         }
         idleTimer = setTimeout(tick, IDLE_POLL_MS)
@@ -4684,6 +4687,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       }
       const load = async () => {
         try { applyStatus(await api.appleStatus()) } catch (err) { set({ loaded: true, error: err.message }) }
+        /* 主机关着这项功能：不预热书签、不轮询（一个多余请求都不发） */
+        if (store.getSnapshot().enabled === false) return
         ensureBookmark()
         ensureIdlePoll()
       }
@@ -4784,6 +4789,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
     /* Apple Music 行的展开体：方法切换（网页脚本 / Music.app / 导入文件）→ 分步 → 结果 → 歌单与管理按钮 */
     function AppleProviderBody({ t, appleSync, useAppleSync, onViewLikes }) {
       const s = (useAppleSync ? useAppleSync((st) => st) : (appleSync && appleSync.source ? appleSync.source.getSnapshot() : {})) || {}
+      /* 主机关了这项功能（config.appleMusic = false）：一句提示，不出任何按钮 */
+      if (s.loaded && s.enabled === false) return h('p', { className: 'dshm-imp-hint' }, t('appleEnabledOff'))
       const st = s.status || {}
       const fav = st.favorites || {}
       const pl = st.playlists || {}
@@ -4917,8 +4924,9 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
     }
 
     function createLikedSyncService(api, onChange) {
+      /* enabled 以主机为准：load() 回来之前不算开着——关着的功能连取码请求都不发 */
       const store = createStore({
-        open: false, tab: null, enabled: true, providers: {}, loaded: false, error: null, errorProvider: null,
+        open: false, tab: null, enabled: false, providers: {}, loaded: false, error: null, errorProvider: null,
         qr: null, qrPhase: 'idle', qrMessage: '', qqMode: 'qr', qqCookie: '', connecting: false, syncing: null, result: null, notice: null, copied: false,
       });
       let pollTimer = null;
@@ -4941,7 +4949,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           /* 不碰 error：同步/连接失败后紧跟的 load() 不能把主机文案冲掉 */
           store.set({ enabled: !s || s.enabled !== false, providers: (s && s.providers) || {}, loaded: true });
         } catch (err) {
-          store.set({ loaded: true, error: (err && err.message) || String(err), errorProvider: null });
+          /* 拿不到状态不替主机关功能：按开着处理，让后面的请求自己报错 */
+          store.set({ loaded: true, enabled: true, error: (err && err.message) || String(err), errorProvider: null });
         }
       }
       function open(tab) {
@@ -4951,8 +4960,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         qrAutoRetries.qq = 0;
         qrAutoRetries.qishui = 0;
         store.set({ open: true, tab: next, qr: null, qrPhase: 'idle', qrMessage: '', result: null, notice: null, error: null, errorProvider: null, copied: false });
-        load();
-        autoStartQr(next);
+        /* 先问主机功能开没开，再按最新登录态决定取不取码 */
+        load().then(() => autoStartQr(next));
       }
       function close() {
         stopPolling();
@@ -4972,9 +4981,11 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         if (tab === 'qishui') return 'qishui';
         return null;
       }
+      /* 自动取码的前提都在这里判：主机开着功能、这家没登录、当前没有进行中的二维码（open / 切页签 / 面板重渲染都走这里） */
       function autoStartQr(tab) {
+        const s = store.getSnapshot();
         const provider = qrProviderFor(tab);
-        if (provider && !isConnected(provider)) startQr(provider);
+        if (provider && s.enabled && !isConnected(provider) && s.qrPhase === 'idle') startQr(provider);
       }
       async function startQr(provider = 'netease') {
         const seq = stopPolling();
@@ -5123,7 +5134,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         } catch { /* 宿主禁止弹窗时静默：用户可手动打开 */ }
       }
       function dispose() { stopPolling(); if (copiedTimer) { clearTimeout(copiedTimer); copiedTimer = null; } }
-      return { source: store, load, open, close, selectTab, startQr, setQqMode, setQqCookie, connectQq, sync, disconnect, copyCookieCommand, openUrl, dispose };
+      return { source: store, load, open, close, selectTab, autoStartQr, startQr, setQqMode, setQqCookie, connectQq, sync, disconnect, copyCookieCommand, openUrl, dispose };
     }
 
     function createPreviewService(api) {
@@ -9745,7 +9756,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       useEffect(() => {
         /* 只有面板真的展开（open）且未登录才自动取码；折叠状态下 tab 仍可能是 netease，不能因此在后台拉码轮询 */
         if (!s.open || !enabled || !qrProvider || qrOn || s.qrPhase !== 'idle') return undefined;
-        likedSync.startQr(qrProvider);
+        likedSync.autoStartQr(tab);
         return undefined;
       }, [enabled, qrProvider, qrOn, s.qrPhase]);
 

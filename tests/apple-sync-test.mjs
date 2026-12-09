@@ -524,6 +524,21 @@ console.log('5. HTTP 路由');
     registerAppleSyncRoutes(webServer, { appleSync: sync, logger: null });
     assert.throws(() => registerAppleSyncRoutes(webServer, { appleSync: sync, logger: null }), /duplicate/);
   });
+  await test('config.appleMusic=false（appleSync 为 null）→ 只注册状态口，回 enabled:false；dispose 后清空', async () => {
+    const off = new Map();
+    const offServer = { register: ({ kind, path, handler }) => { if (off.has(path)) throw new Error('duplicate ' + path); off.set(path, handler); return () => off.delete(path); }, getOrigin: () => 'http://127.0.0.1:65459' };
+    const offDisposers = registerAppleSyncRoutes(offServer, { appleSync: null, logger: null });
+    assert.equal(off.size, 1, '关着的功能不留可触发的路由');
+    assert.ok(off.has('/dsh-music/api/apple-music/status'));
+    const req = Readable.from([]);
+    req.method = 'GET'; req.url = '/dsh-music/api/apple-music/status'; req.headers = { host: '127.0.0.1:65459' };
+    const res = { statusCode: 0, headers: {}, body: '', writeHead(status, hdrs) { this.statusCode = status; this.headers = hdrs || {}; }, end(chunk) { if (chunk) this.body += chunk; } };
+    await off.get('/dsh-music/api/apple-music/status')(req, res);
+    assert.equal(res.statusCode, 200);
+    assert.equal(JSON.parse(res.body).enabled, false);
+    for (const d of offDisposers) d();
+    assert.equal(off.size, 0);
+  });
   await test('GET status 200（JSON、no-store）；GET 用 POST → 405', async () => {
     const r = await call('GET', '/dsh-music/api/apple-music/status');
     assert.equal(r.status, 200);

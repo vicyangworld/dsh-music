@@ -372,11 +372,41 @@ await test('disconnect(qq) → POST disconnect → 状态刷新；网易云断�
   assert.ok(snap().qr, '断开后重新生成二维码');
 });
 
-await test('主机关闭导入（enabled:false）→ 服务报告 enabled=false', async () => {
+await test('主机关闭导入（enabled:false）→ 服务报告 enabled=false，open() 不发一个取码请求', async () => {
   replies['/liked-sync/status'] = { enabled: false, providers: {} };
   await svc.load();
   assert.equal(snap().enabled, false);
   assert.equal(Object.keys(snap().providers).length, 0);
+  const before = calls.length;
+  svc.open('netease');
+  await tick(20);
+  assert.equal(snap().open, true);
+  assert.equal(snap().enabled, false, 'open() 先重新问主机，再决定取不取码');
+  assert.equal(snap().qrPhase, 'idle');
+  assert.equal(snap().qr, null);
+  assert.deepEqual(calls.slice(before).filter((c) => c.url.includes('/qr')), [], '关着的功能连取码请求都不发');
+  svc.close();
+  /* 恢复后（enabled:true）同一个面板重新打开 → 正常取码 */
+  replies['/liked-sync/status'] = statusBody(off, off);
+  replies['/liked-sync/netease/qr'] = { key: 'k1', url: 'https://music.163.com/login?codekey=8126df9b-1e4c-4a7b-9f3a-2b6c8d5e7f90' };
+  svc.open('netease');
+  await tick(20);
+  assert.equal(snap().enabled, true);
+  assert.equal(snap().qrPhase, 'waiting');
+  svc.close();
+});
+
+await test('状态拿不到（网络失败）→ 不替主机关功能：按开着处理，open() 照常取码', async () => {
+  replies['/liked-sync/status'] = new Error('ECONNRESET');
+  const before = calls.length;
+  svc.open('netease');
+  await tick(20);
+  assert.equal(snap().enabled, true);
+  assert.equal(snap().loaded, true);
+  assert.equal(snap().qrPhase, 'waiting', '状态拿不到不等于功能关着：仍取码');
+  assert.equal(calls.slice(before).filter((c) => c.url.includes('/qr') && c.method === 'POST').length, 1, '取码恰好一次（面板重渲染不重复取）');
+  svc.close();
+  replies['/liked-sync/status'] = statusBody(off, off);
 });
 
 await test('QQ 新手工具：无剪贴板环境 copyCookieCommand 返回 false 不抛错；openUrl 无 window 也不抛错', async () => {
@@ -481,6 +511,6 @@ await test('汽水：主机 503（旧版主机没有该 provider）→ qrPhase e
 
 /* 轮询定时器会让进程挂着：显式 dispose 再退出 */
 svc.dispose();
-const total = 24;
+const total = 25;
 console.log(passed === total ? '\n全部通过（' + passed + ' 项）' : '\n通过 ' + passed + '/' + total + ' 项');
 setTimeout(() => process.exit(process.exitCode || 0), 50).unref();
