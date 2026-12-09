@@ -616,3 +616,34 @@ Release 说明至少写：七期变更（悬浮标/应用内顶层与跨应用�
 | 本机 profile | ✅ | `link:` 安装，`bundle/package.json` 已是 0.8.27，无需操作；无主机模块改动，不需重启 |
 
 - 本次经验：① `git worktree add -b` 建的分支首次 push 没带 `-u` 时，本地没有 `origin/<branch>` 跟踪 ref，无参的 `--force-with-lease` 会报 `stale info` 拒推——用显式期望值 `--force-with-lease=refs/heads/<branch>:<远端当前 sha>`（sha 取自 `git ls-remote` 或 `gh pr view --json headRefOid`）并补 `-u`；② 「原地更新」未合并 PR = amend 同一个 commit + 显式 lease 强推 + 改标题 / 正文，分支名不用换；③ 只有文档 / 截图变化时也走完整门禁（`packaging-check` 会校验 DETAIL.md 引用图在包内、冷装会校验 `meta.detail` 可解析），成本几分钟。
+
+## 40. v0.8.28 实际发布记录（2026-12-09）
+
+本期是「曲库内智能歌单 · 编排层 · 手动歌单 + 三十六期导航往返」。和前几期不同：功能代码与文档改完后一直没有提交（工作区里 `bundle/host/playlists.js`、`bundle/host/reco/sequence.js`、两份测试是未跟踪文件，`bundle/client/index.js` / `host/main.js` / 两份 README / DETAIL 是已修改未暂存），所以这次发版先把功能提交进仓库，再按惯例 tag、Release、npm、目录 PR。
+
+| 步骤 | 结果 | 记录 |
+|---|---|---|
+| 版本决定 | ✅ | **0.8.28**（补丁号 +1）：0.8.27 之后 main 只多了 `c3dd65f`（发布记录）；`bundle/package.json` 与各文档在本期开发时已写成 0.8.28，不再改。与本期无关的未跟踪目录（`.playground-dev/`、`.playground-upstream-review/`、`docs/Playground_PRD_v1.0.md`、`docs/Playground_TDD_v1.0.md`、`scripts/companion/`、`src/`、`stage-ui/`）**不提交**，留在工作区 |
+| 文档 | ✅ | 根 `README.md`：新增 `## 0.8.28 新增（歌单…）` 小节、验证状态行加 0.8.28 一组、安装提示 `@vicyangorg/dsh-music@0.8.28` / Release 附件 `v0.8.28`、「分发」行加 0.8.28 + 目录 PR；`bundle/README.md` 加歌单条目 + 快速开始第 5 条 + 数据位置 `playlists.json`；`bundle/docs/DETAIL.md` 八处（导语、曲库分段键、正在播放封面键、歌单两段、功能一览、隐私表、MusicBrainz 流派标签用途、已知限制两条）；`scripts/import-smoke.mjs` 模块清单补 `playlists.js` / `reco/sequence.js`；`.gitignore` 加 `docs/shots/`（真实 GUI 验收截图含用户曲库，只留本地） |
+| 门禁 | ✅ | 见下表；`npm pack ./bundle --pack-destination dist/pack-0828` → `dist/pack-0828/vicyangorg-dsh-music-0.8.28.tgz` 88 项 833818 B（sha1 `43522c56…`、sha256 `d27a7405…`）；冷装 `cold-install-smoke` 20/20 |
+| GitHub | ✅ | 两笔提交推 main（`c3dd65f..8e4740c`）：`393cd74`「feat(0.8.28): 曲库内智能歌单 · 编排层 · 手动歌单（三十六期导航往返）」（9 文件 +3760 / −397）+ `8e4740c`「chore(release): 0.8.28 —— 版本号 + 文档」（5 文件 +42 / −17）；`git tag -a v0.8.28 -m "dsh-music 0.8.28"`（tag 对象 `f822496…` → `8e4740c`）已推；Release https://github.com/vicyangworld/dsh-music/releases/tag/v0.8.28 资产 `vicyangorg-dsh-music-0.8.28.tgz` 833818 B，下载后 `cmp` 与本地包一致 |
+| npm | ✅ | `npm publish ./bundle --access public` → `+ @vicyangorg/dsh-music@0.8.28`（13:50:42）；后台轮询第 11 次（13:55:06）元数据可见，`time["0.8.28"]` = 2026-12-09T05:54:50.789Z，`dist-tags.latest` = 0.8.28，`dist.shasum` = `43522c56…`、`dist.fileCount` 88；`npm pack @vicyangorg/dsh-music@0.8.28` 下载件 833818 B、sha256 `d27a7405…`，`cmp` 与本地包一致（npm / Release / 本地三份逐字节相同） |
+| 目录 PR | ✅ | #21615（0.8.27）已于 2026-12-07T16:19:15Z **MERGED** → 不能原地更新，新开：worktree `/tmp/adp-0826` 里 `git checkout -b bump-dsh-music-0.8.28 upstream/main`（`1a714da5b`；目录仓库已改版——条目在 `data/plugins/vicyangworld__dsh-music--bundle.yml`，README 由脚本生成、不手改），只改 `tarball` 行 + en / zh 描述各追加 0.8.28 一段，单 commit `e52fdc871`「Update dsh-music to 0.8.28」；`GITHUB_TOKEN=$(gh auth token) node scripts/check-submission.mjs --base upstream/main` → `checking 1 entry … all checked entries pass`，`generate-readme.mjs` 本地 15188 条通过（生成的 README 不提交）；`git push -u origin bump-dsh-music-0.8.28` → PR https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/21976 「Update dsh-music to 0.8.28」，OPEN / MERGEABLE；CI `check` 见下方「CI 结果」 |
+| 本机 profile | ✅ | `link:` 安装（`plugin_manager list_bundles`：`@vicyangorg/dsh-music` 0.8.28，`source` = `link:/Users/yangwenkui/DeepseekSessions/dsh-music/bundle`）；本 profile 里该插件当前为**停用**状态（未改动）。本次改了主机模块（`host/playlists.js`、`reco/sequence.js`、`main.js` 路由），启用后需重启 DSH（或禁用再启用）才生效；客户端改动刷新页面即生效 |
+
+门禁明细（`/tmp/dshm-0828-gates.log`、`/tmp/dshm-0828-pack.log`）：
+
+| 项 | 结果 |
+|---|---|
+| `node --check` client / `playlists.js` / `reco/sequence.js` / `main.js` | OK |
+| `client-render-smoke` / `node --test tests/*.test.mjs` | 844/844、70/70 |
+| `playlists.test` / `playlist-sequence.test` | 11/11、8/8 |
+| `apple-sync-test` / `apple-sync-realfs-test` / `liked-sync-test` / `liked-sync-client-test` | 50、59、33、24 |
+| `like-dislike-matrix-test` / `lyrics-pipeline-test` / `platform-verify` | 136、36、13 |
+| `qishui-provider-test` / `ingest-test` / `download-queue-test` / `match-test` / `source-scan-test` | 16、7 组、全过、15、8 |
+| `verify-rank-test` / `icon-route-test` / `v6b4-test` | 全过、4、全过 |
+| `packaging-check` / `import-smoke` / `cold-install-smoke`（从本 tgz 冷装） | 16/16、41 模块、20/20 |
+
+- 本次经验：① 功能代码一直没提交时，发版 = 先按「feat（代码 + 测试 + 工具）/ chore(release)（版本号 + 文档）」拆两笔再 tag，tag 必须落在文档提交上，Release 页面的源码链接才指向与包一致的文档；② `docs/shots/` 这类带用户数据的验收截图要先确认在 `.gitignore` 里再 `git add`，`git status` 不再列出才算数；③ 目录仓库改版后条目在 `data/plugins/`，`check-submission.mjs` 只看已提交的改动（没 commit 时输出「no entry files added or changed」）且需要 `GITHUB_TOKEN`；④ 已合并的 PR 不能原地更新——先 `gh pr view` 看 `state`，MERGED 就从 `upstream/main` 新开分支；⑤ 目录 CI 的 `check` 是单个 job、近几次 31–57 分钟（15188 条要跑 Build 步），耐心等，别重跑；⑥ `gh pr view --json statusCheckRollup` 里进行中的 check 其 `conclusion` 是空字符串，jq 的 `//` 不把 `""` 当缺失，`(.conclusion // .status)` 永远取到空串——判完成用 `gh pr checks` 的文字状态（pending / pass / fail）。
+
+CI 结果（14:56）：`check` **pass**，耗时 59 分 03 秒（13:56:43 → 14:55:48，前 17 步几分钟内跑完，时间都在 Build 步）；PR 状态 OPEN / MERGEABLE / **CLEAN**，等维护者合并。
