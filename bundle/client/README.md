@@ -26,6 +26,9 @@ id = `@vicyangorg/dsh-music`（须与 bundle 包名 `name` 完全一致）。Rea
   时长还不知道时按住不发（卡片留着上一首），等 `loadedmetadata` / `durationchange` / `playing` 再补发；
   封面先抓成缩到最长边 512 的 JPEG data URL（按地址缓存，最多 60 张），抓不到就把原地址交给系统；
   同一首、同一张封面不重写；只有 `stop()` 清空队列时才清卡片。
+  多窗口主从：有 Web Locks + BroadcastChannel 时，`audio.play()` 先拿 `dsh-music.player` 锁——主窗口听见别的窗口
+  喊「让一让」就停手放锁（在哪扇点了播放，最后就是哪扇出声），关窗浏览器自动放锁；等锁期间被暂停 / 停止的
+  播放请求拿到锁也不再播；缺任一 API（老内核、非安全上下文）就不仲裁，各播各的。
   音量/静音/随机/循环偏好存 localStorage。
 - **曲库 store**（`createLibrary`）：fetch Host 路由，status: idle/loading/ready/error，防并发。
 - **视图状态 store**（`ui`）：`{view:'library'|'reco'|'now'}`，面板与迷你条共享；

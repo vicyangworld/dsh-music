@@ -5390,6 +5390,43 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         audio.muted = store.getSnapshot().muted;
       }
 
+      /* 多窗口主从（思路来自 dsh-music-panel 的 leader 仲裁，写法更省事）：
+       * 同一个 profile 开了几扇窗口时只有「主」出声——主 = 持有 navigator.locks 那把锁的窗口。
+       * 别的窗口要点播放：先广播一句「让一让」，主听见就停手放锁，锁按先来后到交给排队的那扇；
+       * 窗口关了锁自动放，下一扇排队的不用等。哪扇窗口点了播放，最后就是哪扇出声。
+       * 两样 API 缺一个（老内核、非安全上下文、测试环境）就不仲裁，跟以前一样各播各的。
+       * 出声的唯一闸口是 audio.play()：这里把它包一层，所有播放路径（点播 / 续播 / 上下首 / 系统媒体键）都先过主从这一关。 */
+      const LOCK = 'dsh-music.player';
+      const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel(LOCK) : null;
+      const canElect = !!channel && !!audio && typeof navigator !== 'undefined' && !!navigator.locks;
+      let leader = false;     // 出声权在不在自己手里（只有能仲裁时才用得上）
+      let release = null;     // 主窗口放锁用（dispose、听见「让一让」时调）
+      let waiting = null;     // 正在排队等锁的那一次（连点几下播放也只排一次）
+      let intent = 0;         // 播放意图流水号：等锁期间被 pause / stop 打断的，拿到锁也不再播
+      const abort = () => Object.assign(new Error('interrupted'), { name: 'AbortError' }); // 与浏览器同款的「被打断」
+      function takeLeadership() {
+        if (leader) return Promise.resolve();
+        if (!waiting) {
+          waiting = new Promise((resolve) => {
+            const ask = setInterval(() => channel.postMessage(0), 1000); // 主窗口没听见（正忙着换主）就每秒再喊一声
+            channel.postMessage(0);                                       // 让一让：主窗口听见就停手放锁
+            const stepDown = () => { leader = false; release = null; waiting = null; audio.pause(); }; // 锁交出去了：停手
+            navigator.locks.request(LOCK, () => new Promise((done) => { clearInterval(ask); leader = true; release = done; resolve(); }))
+              .then(stepDown, () => { clearInterval(ask); resolve(); }); // 锁交出去了 / 锁本身出错（当没仲裁，照常播）
+          });
+        }
+        return waiting;
+      }
+      if (channel) {
+        channel.onmessage = () => { if (release) release(); };
+        cleanups.push(() => { channel.close(); if (release) release(); });
+      }
+      if (canElect) {
+        const native = { play: audio.play.bind(audio), pause: audio.pause.bind(audio) };
+        audio.play = () => { const n = ++intent; return takeLeadership().then(() => (n === intent ? native.play() : Promise.reject(abort()))); };
+        audio.pause = () => { intent += 1; native.pause(); };
+      }
+
       const set = (patch) => store.set(patch);
       const snap = () => store.getSnapshot();
 

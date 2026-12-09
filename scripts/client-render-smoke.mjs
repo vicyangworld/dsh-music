@@ -405,7 +405,8 @@ class AudioMock {
   }
 }
 const sandbox = { window: windowMock, localStorage, console, setTimeout, clearTimeout, fetch: fetchMock,
-  setInterval: (fn, ms) => { intervalCalls.push({ fn, ms }); return intervalCalls.length; }, clearInterval: noop,
+  setInterval: (fn, ms) => { intervalCalls.push({ fn, ms }); return intervalCalls.length; },
+  clearInterval: (id) => { if (intervalCalls[id - 1]) intervalCalls[id - 1].cleared = true; }, /* 只记一下「被清掉了」，不真计时 */
   requestAnimationFrame: (fn) => { rafCalls.push(fn); return rafCalls.length; },
   /* 三十六期：MusicPanel 的 Esc 处理会查搜索框 / 焦点（冒烟里一律「没有输入框」），并派发 CustomEvent */
   CustomEvent: class CustomEvent { constructor(type, init) { this.type = type; this.detail = init ? init.detail : undefined; } },
@@ -5631,6 +5632,97 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   delete sandbox.navigator; delete sandbox.MediaMetadata; delete sandbox.createImageBitmap;
   sandbox.fetch = realFetch; sandbox.document.createElement = realCreate;
   store.set({ track: null, queue: [], queueIndex: -1, position: 0, duration: 0 });
+}
+/* 5z5) 多窗口主从：同一个沙箱里 apply 两次 = 两扇窗口。
+ * 假的 navigator.locks（一把排他锁、先来后到）与 BroadcastChannel（同名互转、不转给发件人自己）。 */
+{
+  const chans = [];
+  class FakeChannel {
+    constructor(name) { this.name = name; this.onmessage = null; this.closed = false; chans.push(this); }
+    postMessage(data) { for (const c of chans) if (c !== this && !c.closed && c.onmessage) c.onmessage({ data }); }
+    close() { this.closed = true; }
+  }
+  class FakeLocks {
+    constructor() { this.held = false; this.queue = []; }
+    request(name, cb) {
+      return new Promise((resolve) => {
+        const grant = () => { this.held = true; resolve(Promise.resolve(cb({ name })).then(() => { this.held = false; const next = this.queue.shift(); if (next) next(); })); };
+        if (this.held) this.queue.push(grant); else grant();
+      });
+    }
+  }
+  const locks = new FakeLocks();
+  sandbox.navigator = { locks }; sandbox.BroadcastChannel = FakeChannel;
+  const open = () => { /* 开一扇窗口：返回它的 player 与关窗函数（关窗 = 跑完宿主登记的清理） */
+    const svc = {}; const disposers = [];
+    mod.apply({ ...ctx,
+      effect: (fn) => { const r = fn(); if (typeof r === 'function') disposers.push(r); return r; },
+      slots: { inject: ctx.slots.inject, register: (def) => { if (def.inject) svc[def.id || def.key || def.name] = def.inject(); return { dispose: noop }; } } });
+    return { player: svc.music.player, close: () => { for (const d of disposers.splice(0)) d(); } };
+  };
+  const settle = async () => { for (let i = 0; i < 8; i += 1) await Promise.resolve(); };
+  const track = (id) => ({ id, title: id, artist: 'a', album: 'b', duration: 200, audioUrl: '/dsh-music/audio/' + id });
+  const voices = (va, vb) => Number(!va.paused) + Number(!vb.paused);
+  const iv = (i) => intervalCalls[i] || {}; /* 「再喊一声」的定时器记录（可能不存在） */
+  const before = audioInstances.length;
+  const a = open(); const b = open();
+  const [va, vb] = audioInstances.slice(before); /* 两扇窗口各自的 <audio> */
+  check('多窗口：谁都没点过播放时，没人占着主锁', !locks.held && va.paused && vb.paused);
+  const ask0 = intervalCalls.length;
+  a.player.playTracks([track('w1')], 0);
+  check('多窗口：第一扇点了播放，先去拿锁，拿到才出声', va.paused && locks.held, 'held=' + locks.held);
+  await settle();
+  check('多窗口：拿到锁就成了主，开始播', !va.paused, 'held=' + locks.held);
+  check('多窗口：拿到锁就停掉「再喊一声」的定时器（不然新主听见自己喊，会把自己的锁让出去）', iv(ask0).ms === 1000 && iv(ask0).cleared === true);
+  b.player.playTracks([track('w2')], 0);
+  await settle();
+  check('多窗口：另一扇点播放 → 主窗口停手让位、它出声；同一时刻只有一扇出声', va.paused && !vb.paused && voices(va, vb) === 1, 'voices=' + voices(va, vb));
+  a.player.toggle();
+  await settle();
+  check('多窗口：原先那扇再点播放 → 夺回来，对方停；哪扇点了就哪扇出声', !va.paused && vb.paused && voices(va, vb) === 1, 'voices=' + voices(va, vb));
+
+  /* 主窗口卡住听不见（消息处理被冻住）：请求方排队等、不出声，并且每秒再喊一声 */
+  const hearA = chans[0].onmessage;
+  chans[0].onmessage = null;
+  const askAt = intervalCalls.length;
+  b.player.playTracks([track('w3')], 0);
+  b.player.toggle(); b.player.toggle(); /* 等着的时候连点几下 */
+  check('多窗口：主窗口没让位时先排队不出声，连点几下也只排一次', vb.paused && locks.queue.length === 1 && intervalCalls.length === askAt + 1 && iv(askAt).ms === 1000, 'queue=' + locks.queue.length + ' ask=' + JSON.stringify(iv(askAt).ms));
+  b.player.stop(); /* 等锁期间用户改主意了 */
+  chans[0].onmessage = hearA;
+  if (iv(askAt).fn) iv(askAt).fn(); /* 「每秒再喊一声」的那一声：主窗口这次听见了 */
+  await settle();
+  check('多窗口：等锁期间被 stop 打断的播放请求，拿到锁也不再播', va.paused && vb.paused && b.player.source.getSnapshot().track === null, 'voices=' + voices(va, vb));
+  check('多窗口：排到了锁，「再喊一声」的定时器同样停掉', iv(askAt).cleared === true && locks.held);
+
+  a.player.toggle();
+  await settle();
+  check('多窗口：排到队的那扇手里没活儿时，下一扇点了就接得上', !va.paused && locks.held, 'held=' + locks.held);
+  a.close();
+  await settle(); /* 放锁是异步完成的（浏览器里也是下一拍才交给排队者） */
+  check('多窗口：主窗口关了，锁自动放、频道也关掉', !locks.held && chans[0].closed === true);
+  b.player.playTracks([track('w4')], 0);
+  await settle();
+  check('多窗口：锁空着时点了就播，不用等谁让位', !vb.paused && locks.held);
+
+  delete sandbox.BroadcastChannel; /* 老内核 / 非安全上下文：没有 BroadcastChannel 就不仲裁 */
+  const c = open(); const vc = audioInstances[audioInstances.length - 1];
+  c.player.playTracks([track('w9')], 0);
+  check('多窗口：没有 BroadcastChannel 就不仲裁，点了立刻播', !vc.paused);
+  c.close();
+  sandbox.BroadcastChannel = FakeChannel; sandbox.navigator = {}; /* 比 Web Locks 还老的内核：有频道没锁，同样不仲裁 */
+  const d = open(); const vd = audioInstances[audioInstances.length - 1];
+  d.player.playTracks([track('w9')], 0);
+  check('多窗口：有 BroadcastChannel 但没有 Web Locks 也不仲裁，点了立刻播', !vd.paused);
+  d.close();
+  sandbox.navigator = { locks: { request: () => Promise.reject(new Error('SecurityError')) } }; /* 锁本身用不了（被策略禁了）：当没仲裁 */
+  const e = open(); const ve = audioInstances[audioInstances.length - 1];
+  const askE = intervalCalls.length;
+  e.player.playTracks([track('w9')], 0);
+  await settle();
+  check('多窗口：锁本身出错就当没仲裁，照常播，并且不再一遍遍喊', !ve.paused && iv(askE).cleared === true);
+  e.close(); b.close();
+  delete sandbox.navigator; delete sandbox.BroadcastChannel;
 }
 /* 6) report */
 const fail = results.filter((r) => !r.ok);

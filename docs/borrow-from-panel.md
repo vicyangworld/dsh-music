@@ -71,6 +71,14 @@
 
 > **✅ 已落地（0.8.29 取流对齐，2026-12-09）**：`bundle/host/stream.js`（createStreamService + registerStreamRoutes + createStreamUrlCache）照搬 panel 的 `stream.js` / `stream-cache.js` 骨架——GET `/dsh-music/stream-info`（查地址）+ GET|HEAD `/dsh-music/stream`（宿主代理透传音频：UA/Referer/Range、MIME 嗅探 `sniffAudioMime`、`bytes=0-` 改写 206、上游不支持 Range 时宿主切片、416 透传、CDN 失败丢缓存 502）。三平台 provider 各加 `stream(cookie,id,quality)`：netease `/api/song/url/v1`（mapQuality + preview 判定）、qq `music.pf_song_detail` 降档 + preview 兜底、qishui `seo_track` 的 `track_player` 解析（bitrate 降序 + audition 试听课）。播放地址缓存 4 分钟（照 panel stream-cache）。客户端（`bundle/client/index.js`）：`createWarmService.streamFirst(item)`——有平台导入 id 的条目先问平台要临时地址直接开播（不下载、不占试听管线），平台无流 → 回退既有下载/试听流程（**用户要的回退语义**）；playSong / playList / playOne / playLiked 四个入口都接。测试 `scripts/stream-test.mjs`（28 项全过）+ client-render-smoke 844/844。
 
+### 9. 多窗口主从 — ✅ 已落地（只借思路，代码自写）
+
+**panel 怎么做**：`navigator.locks`（`ifAvailable` 抢锁）+ localStorage 租约（7 秒过期、2 秒心跳）选主；非主窗口 `play()` 直接 return（从窗口点了播放没反应）；`A_other/docs/踩坑记录.md` §90 记过「消费者必须与领导者一致」。
+
+**本项目做法**：只借「同一时刻只有一扇窗口出声」这个目标，写法更省事——只包一层 `audio.play()` / `audio.pause()`：第一次播放才去拿 Web Locks 的 `dsh-music.player` 锁（窗口一关浏览器自动放锁，不用租约和心跳）；别的窗口要播时用 BroadcastChannel 喊一声「让一让」，主窗口停手放锁，所以**在哪扇点了播放，最后就是哪扇出声**；等锁期间被暂停 / 停止的播放请求，拿到锁也不再播；缺 Web Locks 或 BroadcastChannel（老内核、非安全上下文）就不仲裁，跟以前一样各播各的。
+
+**注意**：panel 是 AGPL，这一条只对齐思路，没有抄代码。冒烟覆盖见 `scripts/client-render-smoke.mjs` 的「5z5) 多窗口主从」。
+
 ## 三、UI 层面（可选，按需）
 
 ### 7. Folia 歌词舞台与封面取色
@@ -109,3 +117,4 @@
 | 缓存/流 | `dsh-music-panel/src/host/http/routes/online/stream.js`、`src/host/services/media/cache-writer.js` |
 | 歌词舞台 | `dsh-music-panel/folia/src/components/visualizer/`、`src/client/render/folia/` |
 | 登录状态机 | `dsh-music-panel/src/host/providers/login/folia-session.js`（扫码轮询/TTL/取消，可对照本项目 qqlogin.js / qishui 扫码） |
+| 多窗口主从（只借思路） | `dsh-music-panel/src/client/services/player/engine/leader.js`、`src/client/app/plugin.js`、`A_other/docs/踩坑记录.md` §90 |
