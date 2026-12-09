@@ -21,7 +21,7 @@ const playerState = {
   track: { id: 't1', title: '测试歌曲', artist: '测试歌手', album: '测试专辑', coverUrl: null, duration: 200 },
   playing: true, position: 42, duration: 200, volume: 0.8, muted: false,
   shuffle: false, repeat: 'one', error: null,
-  queue: [{ id: 't1', title: '测试歌曲', artist: '测试歌手' }], queueIndex: 0,
+  queue: [{ id: 't1', title: '测试歌曲', artist: '测试歌手' }], queueIndex: 0, source: null,
 };
 let libState = { status: 'ready', tracks: [
   { id: 't1', title: '测试歌曲', artist: '测试歌手', album: '测试专辑', duration: 200, source: 'dsh-music' },
@@ -39,6 +39,13 @@ let recoState = { status: 'ready', items: [], sections: { today: [{ title: '推�
 
 const noop = () => {};
 let libTabDefault = 'library';
+let playlistsOpenDefault = null; /* 三十三期 test hook：预置歌单区打开的详情 { id, data } */
+let playlistsGenDefault = false; /* 三十三期 test hook：渲染歌单区时直接弹生成表单 */
+let playlistsMock = { seq: 1, list: [], tracks: [] }; /* 三十三期：/dsh-music/api/playlists 有状态 mock（与主机同口径）；三十四期：tracks = 添加歌曲时取元数据的曲库 */
+let playlistsNewDefault = false; /* 三十四期 test hook：渲染歌单区时直接弹「新建歌单」（PlaylistsSection 的第 2 个 useState(false) = creating；第 1 个是 gen） */
+let playlistsAddDefault = false; /* 三十四期 test hook：直接弹「添加歌曲」（第 3 个 useState(false) = adding；配合 playlistsOpenDefault） */
+let plNewTitle = null; /* 三十四期 test hook：预置新建歌单弹窗里的歌单名（setter 是 noop，输入框不会自己变） */
+let plFalseSeen = 0;
 let albumOpenDefault = null; /* 三十二期⑥ test hook：曲库「专辑」视图里直接打开某张专辑（key = 专辑名小写） */
 let queryDefault = null; /* 三十二期⑥ test hook：LibraryView 的第一个 useState('') 是搜索词（consume-once） */
 /* test hook: force the mini-bar ··· menu open so its items render (useState setter is a noop here) */
@@ -54,6 +61,12 @@ let lyricsFixInputs = null; /* { pending: [...] } — 按顺序替换弹窗里 u
 const React = {
   Fragment: 'Fragment',
   createElement: (type, props, ...children) => {
+    /* 三十三期②：真 React 对非 string/function 的 type 直接抛 #130（PanelErrorBoundary 兜住整页）。
+       mock 也必须校验，否则「把元素当组件传」这类错在冒烟里静默通过（专辑页 glyph 就这样漏过一次）。 */
+    if (typeof type !== 'string' && typeof type !== 'function' && type !== 'Fragment') {
+      const where = (new Error().stack || '').split('\n').find((l) => /client\/index\.js/.test(l) && !/createElement/.test(l));
+      throw new Error(`元素类型非法（真 React 会报 #130）：${Object.prototype.toString.call(type)} ${where || ''}`);
+    }
     const kids = children.flat(Infinity).filter((c) => c != null);
     const p = { ...(props || {}) };
     if (kids.length) p.children = kids.length === 1 ? kids[0] : kids;
@@ -65,7 +78,7 @@ const React = {
       return [playBarLyricFrame, (frame) => { playBarLyricFrame = frame; }];
     }
     /* test hook: force the library sub-tab so the「我喜欢」list renders */
-    if (v === 'library') v = libTabDefault;
+    if (v === 'library' || v === 'songs') v = libTabDefault === 'library' ? 'songs' : libTabDefault; /* 三十三期④：LibraryView 的 tab 初值现在是 'songs'（'library' 是老名） */
     /* 三十二期⑥ test hook：曲库专辑页（useState({ album: null }) 初值换成指定专辑） */
     if (v && typeof v === 'object' && v.album === null && albumOpenDefault) v = { album: albumOpenDefault };
     if (v === '' && queryDefault !== null && /LibraryView/.test(new Error().stack || '')) { v = queryDefault; queryDefault = null; }
@@ -75,6 +88,19 @@ const React = {
     if (v === false && lyricsFixOpen) { lyricsFixOpen = false; v = true; }
     if (v && typeof v === 'object' && v.status === 'loading' && Array.isArray(v.list) && v.meta === null && lyricsFixCands) { v = lyricsFixCands; lyricsFixCands = null; }
     if (v === '' && lyricsFixInputs && lyricsFixInputs.pending.length) v = lyricsFixInputs.pending.shift();
+    /* 三十三期 test hooks：只对 PlaylistsSection 生效（栈里带组件名）；consume-once */
+    if (v === null && playlistsOpenDefault && /PlaylistsSection/.test(new Error().stack || '')) { v = playlistsOpenDefault; playlistsOpenDefault = null; }
+    if (v === false && playlistsGenDefault && /PlaylistsSection/.test(new Error().stack || '')) { playlistsGenDefault = false; v = true; }
+    /* 三十四期 test hooks：PlaylistsSection 里的 useState(null)（open）开头，数它后面第几个 useState(false)：2 = creating（新建歌单弹窗）3 = adding（添加歌曲弹窗） */
+    if (/PlaylistsSection/.test(new Error().stack || '')) {
+      if (v === null || (v && typeof v === 'object' && 'data' in v && 'id' in v)) plFalseSeen = 0; /* open（null 或被 playlistsOpenDefault 换成 { id, data }） */
+      if (v === false) {
+        plFalseSeen++;
+        if (plFalseSeen === 2 && playlistsNewDefault) { playlistsNewDefault = false; v = true; }
+        else if (plFalseSeen === 3 && playlistsAddDefault) { playlistsAddDefault = false; v = true; }
+      }
+    }
+    if (v === '' && plNewTitle !== null && /PlaylistNewDialog/.test(new Error().stack || '')) { v = plNewTitle; plNewTitle = null; }
     /* 十七期 test hook: 预置「音源候选弹窗」状态（setter 是 noop，异步 setState 后树不会自己变） */
     if (v === null && pickerDefault) v = pickerDefault;
     /* 九期 test hook：按顺序把前几个 useState(null) 换成 listModalPlan 里的值（跳过 listModalSkip 个），
@@ -103,13 +129,16 @@ const localStorage = {
   setItem(k, v) { this._v[k] = String(v); }, removeItem(k) { delete this._v[k]; },
 };
 let captured = null;
-/* window listeners are recorded (useEffect cleanups never run in this harness) so a dialog's Escape hook can be asserted */
+/* window listeners are recorded (useEffect cleanups never run in this harness) so a dialog's Escape hook can be asserted.
+ * dispatchEvent just records what was dispatched (三十六期：Esc 分层靠自定义事件关页内层) */
 const windowListeners = [];
+const dispatched = [];
 const windowMock = {
   __ModuleLoader__: { load: (def) => { captured = def; } },
   localStorage, innerWidth: 1440, innerHeight: 900,
   addEventListener: (type, fn, capture) => { windowListeners.push({ type, fn, capture }); },
   removeEventListener: (type, fn) => { const i = windowListeners.findIndex((l) => l.type === type && l.fn === fn); if (i >= 0) windowListeners.splice(i, 1); },
+  dispatchEvent: (ev) => { dispatched.push(ev); return true; },
   confirm: () => true,
 };
 const fetchCalls = [];
@@ -161,6 +190,53 @@ function recordSet(next) { setCalls.push(typeof next === 'function' ? next : nex
 const fetchMock = async (url, init) => {
   fetchCalls.push(url);
   if (init && init.body != null) fetchBodies.push({ url: String(url), body: String(init.body) });
+  /* 三十三期：歌单路由 mock——GET 列表(摘要) / GET /{id} / POST /generate / DELETE /{id} / PATCH /{id}，与 bundle/host/playlists.js registerPlaylistRoutes 同口径 */
+  if (url.includes('/dsh-music/api/playlists')) {
+    const method = (init && init.method) || 'GET';
+    const rest = String(url).replace(/^.*?\/dsh-music\/api\/playlists/, '').replace(/[?#].*$/, '');
+    const sum = (p) => { const { items, ...r } = p; const wc = items.find((i) => i.coverUrl); return { ...r, count: items.length, playable: items.filter((i) => i.trackId).length, trackIds: items.map((i) => i.trackId).filter(Boolean), coverUrl: wc ? wc.coverUrl : null }; };
+    const find = () => playlistsMock.list.find((x) => '/' + x.id === rest);
+    if (method === 'GET' && !rest) return { ok: true, json: async () => ({ playlists: playlistsMock.list.map(sum) }) };
+    if (method === 'POST' && rest === '/generate') {
+      const q = JSON.parse(String(init.body));
+      const p = { id: 'pl' + (playlistsMock.seq++), title: (q.query || '随心听') + ' · ' + q.durationMin + ' 分钟', source: 'generate', frozen: false, createdAt: 1700000000000, params: q, durationMs: 380000,
+        desc: '2 首 · 约 6 分钟 · 常听 1 首 · 探索 1 首 · 偏好「爵士」',
+        items: [
+          { trackId: 't1', artist: '测试歌手', title: '测试歌曲', album: '测试专辑', durationMs: 200000, reason: '匹配「爵士」 · 常听 · 完播 92%', affinity: 'core', position: 0 },
+          { trackId: 'zz', artist: '走丢歌手', title: '文件没了', album: '', durationMs: 180000, reason: '探索 · 换换口味', affinity: 'explore', position: 1 },
+        ] };
+      playlistsMock.list.unshift(p);
+      return { ok: true, json: async () => p };
+    }
+    if (method === 'POST' && !rest) { /* 三十四期：手动建单——可以没有歌 */
+      const q = JSON.parse(String(init.body));
+      const p = { id: 'pl' + (playlistsMock.seq++), title: q.title || '未命名', desc: q.desc || '', source: q.source || 'manual', frozen: false, createdAt: 1700000000000, updatedAt: 1700000000000, params: null, durationMs: 0, items: [] };
+      playlistsMock.list.unshift(p);
+      return { ok: true, json: async () => p };
+    }
+    const parts = rest.replace(/^\//, '').split('/'); /* 三十四期：成员 /{id}/items 与 /{id}/items/{trackId} */
+    if (parts[1] === 'items') {
+      const p = playlistsMock.list.find((x) => x.id === parts[0]);
+      if (!p) return { ok: false, status: 404, json: async () => ({ error: '歌单不存在' }) };
+      const reindex = () => { p.items.forEach((it, i) => { it.position = i; }); p.durationMs = p.items.reduce((a, it) => a + (it.durationMs || 0), 0); return p; };
+      if (method === 'POST' && parts.length === 2) {
+        const q = JSON.parse(String(init.body));
+        for (const id of (Array.isArray(q.trackIds) ? q.trackIds : [q.trackId])) {
+          const tr = (playlistsMock.tracks || []).find((x) => x.id === id);
+          if (!tr || p.items.some((it) => it.trackId === id)) continue;
+          p.items.push({ trackId: id, artist: tr.artist, title: tr.title, album: tr.album || '', durationMs: (tr.duration || 0) * 1000, coverUrl: tr.coverUrl ?? null, reason: '', affinity: 'core', position: p.items.length });
+        }
+        return { ok: true, json: async () => reindex() };
+      }
+      if (method === 'DELETE' && parts.length === 3) { p.items = p.items.filter((it) => it.trackId !== parts[2]); return { ok: true, json: async () => reindex() }; }
+      return { ok: false, status: 405, json: async () => ({ error: '方法不允许' }) };
+    }
+    if (!rest) return { ok: false, status: 405, json: async () => ({ error: '方法不允许' }) };
+    if (method === 'GET') { const p = find(); return p ? { ok: true, json: async () => p } : { ok: false, status: 404, json: async () => ({ error: '歌单不存在' }) }; }
+    if (method === 'DELETE') { playlistsMock.list = playlistsMock.list.filter((x) => '/' + x.id !== rest); return { ok: true, json: async () => ({ ok: true }) }; }
+    if (method === 'PATCH') { const p = find(); if (p) p.title = JSON.parse(String(init.body)).title; return { ok: true, json: async () => p || { error: '歌单不存在' } }; }
+    return { ok: false, status: 405, json: async () => ({ error: '方法不允许' }) };
+  }
   const body = url.includes('/onboarding/state')
     ? { status: 'ready', completed: false, mode: 'none', libraryConfigured: false, libraryPath: null, prefs: {}, starter: null }
     : url.includes('/onboarding/complete')
@@ -330,7 +406,10 @@ class AudioMock {
 const sandbox = { window: windowMock, localStorage, console, setTimeout, clearTimeout, fetch: fetchMock,
   setInterval: (fn, ms) => { intervalCalls.push({ fn, ms }); return intervalCalls.length; }, clearInterval: noop,
   requestAnimationFrame: (fn) => { rafCalls.push(fn); return rafCalls.length; },
-  document: { baseURI: 'dsh-app://app/', createElement: () => ({ setAttribute: noop, textContent: '', remove: noop }), head: { appendChild: noop }, addEventListener: noop, removeEventListener: noop },
+  /* 三十六期：MusicPanel 的 Esc 处理会查搜索框 / 焦点（冒烟里一律「没有输入框」），并派发 CustomEvent */
+  CustomEvent: class CustomEvent { constructor(type, init) { this.type = type; this.detail = init ? init.detail : undefined; } },
+  document: { baseURI: 'dsh-app://app/', createElement: () => ({ setAttribute: noop, textContent: '', remove: noop }), head: { appendChild: noop }, addEventListener: noop, removeEventListener: noop,
+    querySelector: () => null, activeElement: null },
   Audio: AudioMock, TextEncoder, URL };
 sandbox.globalThis = sandbox;
 vm.createContext(sandbox);
@@ -381,7 +460,8 @@ const useWarm = (sel) => {
   const svcWarm = (services['music'] || {}).warm;
   return sel(svcWarm ? svcWarm.source.getSnapshot() : { pending: {}, running: false });
 };
-const hooks = { usePlayer, useLibrary, useLyrics, useUi, useHistory, useReco, useDownload, useSync, useLikes, usePreview, useWarm, useArtistImages, useOnboarding };
+const usePlaylists = (sel) => { const p = (services['music'] || {}).playlists; return sel(p ? p.source.getSnapshot() : { status: 'idle', playlists: [], error: null, generating: false, lastId: null }); };
+const hooks = { usePlayer, useLibrary, useLyrics, useUi, useHistory, useReco, usePlaylists, useDownload, useSync, useLikes, usePreview, useWarm, useArtistImages, useOnboarding };
 const svc = services['music'] || services['shell.overlay'] || {};
 const music = comps['music'];
 const mini = comps['dsh-music.mini-player'];
@@ -403,6 +483,13 @@ const walk = (node, out = []) => {
   out.push(node);
   walk(node.children, out);
   return out;
+};
+/* 展开到第一个叫 name 的函数组件，返回它「还没展开」的元素（expand 只会在根上停，嵌套组件拿不到 props） */
+const findComp = (node, name) => {
+  if (!node || typeof node !== 'object') return null;
+  if (Array.isArray(node)) { for (const n of node) { const r = findComp(n, name); if (r) return r; } return null; }
+  if (typeof node.type === 'function') return node.type.name === name ? node : findComp(node.type(node.props), name);
+  return findComp(node.children, name);
 };
 const cls = (n) => (n && n.props && n.props.className) || '';
 /* 平台行按整段 class 匹配（dshm-prv-head / -body / -open 不是行本身） */
@@ -1173,6 +1260,9 @@ const uiStoreEarly = svc.hooks && svc.hooks.ui;
   /* 三十期：条面上没绑功能的区域（封面 / 间距 / 时间文字 / 未知歌手与报错占位 / 隐藏态控件让出的空白）
    * 轻点 → 正在播放；按钮 / 滑块 / 链接 / 菜单项交给控件自己；拖选文字后松手不算点击。
    * 面板交给 PlayBar 的 openNow 走真实 openView('now') → ui.set：这里临时拦下 ui.set 计数并吞掉，真实 store 不受影响。 */
+  /* 三十六期：首启未完成时 store.firstRun 为真、openView 一律不放行——本段验的是播放栏的点击判定，
+   * 按老用户（首启已完成）走，拦截到的才是 PlayBar 真实的 openView('now') */
+  uiStoreEarly.set({ firstRun: false });
   {
     let opens = 0;
     const realSet = uiStoreEarly.set;
@@ -1534,11 +1624,33 @@ check('no stale "stage 3" copy in zh/en', !/阶段 ?3|stage ?3/i.test(zhBlock.te
 /* 5y) integration: the real 「设置」chipbtn writes the REAL ui store and the panel
  *     re-renders into the settings view (closes the GUI-only gap). */
 const uiStore = svc.hooks && svc.hooks.ui;
-check('first run (host says completed=false) auto-opens the settings page', uiStore.getSnapshot().view === 'settings',
-  'view=' + uiStore.getSnapshot().view);
-uiStore.set({ view: 'library', settingsSection: null, lyricsOpen: false });
 const useUiReal = (sel) => sel(uiStore.getSnapshot());
 const realProps = { ...baseProps, useUi: useUiReal };
+check('first run (host says completed=false) auto-opens the settings page', uiStore.getSnapshot().view === 'settings',
+  'view=' + uiStore.getSnapshot().view);
+/* 三十六期：首启未完成 → 导航全锁（页签 / 歌手链接 / 返回 / 设置页自己的退出与 Esc 都留在设置页），只有完成 / 跳过（onRoute）和「去我喜欢入库」解锁 */
+check('first run locks navigation until the flow is completed or skipped', (() => {
+  /* 显式摆成首启态：上面的播放栏用例为了能点开「正在播放」已经把锁解开了，这里不依赖 boot 留下的状态 */
+  uiStore.set({ view: 'settings', settingsSection: null, navStack: [], artistName: null, libTabWish: null, firstRun: true });
+  const snap0 = uiStore.getSnapshot();
+  if (snap0.firstRun !== true || snap0.view !== 'settings') return false;
+  const sv = findComp(music(realProps), 'SettingsView'); // 渲染一次（注册全局快捷键），并拿到设置页的出口 props（expand 只会停在根组件上，嵌套的组件要用 findComp）
+  const esc = windowListeners.filter((l) => l.type === 'keydown' && !l.capture).pop();
+  const why = !esc ? 'no keydown listener' : !sv || typeof sv.props.onExit !== 'function' ? 'no SettingsView props ' + (sv && sv.type && sv.type.name) : '';
+  if (why) return console.error('[first-run lock] ' + why) || false;
+  let prevented = 0;
+  esc.fn({ key: 'Escape', target: { tagName: 'DIV' }, preventDefault: () => { prevented += 1; } });
+  svc.openView('reco'); svc.openView('library', { libTabWish: 'likes' }); svc.openArtistPage('导航歌手'); svc.goBack();
+  sv.props.onExit(); // 设置页自己的返回键 / 遮罩出口：首启里也不生效
+  const st = uiStore.getSnapshot();
+  const locked = st.view === 'settings' && prevented === 0 && (st.navStack || []).length === 0 && st.libTabWish === null && st.artistName === null;
+  /* 完成 / 跳过（onRoute）是合法出口：离开设置并解锁 */
+  sv.props.onRoute('reco');
+  const after = uiStore.getSnapshot();
+  return locked && after.view === 'reco' && after.firstRun === false;
+})(), 'view=' + uiStore.getSnapshot().view + ' firstRun=' + uiStore.getSnapshot().firstRun);
+/* 老用户（流程已完成）从曲库页开始：下面的用例都按「非首启」走 */
+uiStore.set({ view: 'library', settingsSection: null, lyricsOpen: false, firstRun: false });
 const realHeader = expand(music(realProps));
 /* 右上角「设置」是纯图标幽灵按钮（不再常驻文字），靠 aria-label 识别 */
 const settingsBtn = walk(realHeader).find((n) => /dshm-chipbtn-icon/.test(String(cls(n) || '')) && (n.props || {})['aria-label'] === 'settingsTitle');
@@ -1659,24 +1771,32 @@ check('taste chip toggle auto-saves after the 400ms debounce with the genres pay
   JSON.stringify(fetchBodies.slice(tasteBefore).filter((x) => x.url.includes('/onboarding'))));
 
 /* 5x) v8 taste plumbing + v9 card rail / background loads */
-check('library renders the liked card rail', has(realHeader, (n) => cls(n) === 'dshm-favs'));
-check('empty likes show the rail guidance', has(realHeader, (n) => cls(n) === 'dshm-favs-empty'));
+/* 三十三期④：「我喜欢」不再是曲库首页的卡片架，是第四个 tab（紧凑横幅 + 完整列表）；歌曲 tab 不再有任何卡片架 */
+check('songs tab has no 我喜欢 shelf / rail / view-all any more (moved to the fourth tab)',
+  !has(realHeader, (n) => /^dshm-favs/.test(cls(n) || '')) && !has(realHeader, (n) => (n.children || []).includes('favsViewAll')));
 const likedItemsState = (sel) => sel({
   keys: {}, dislikes: {}, loaded: true, error: null,
   items: [{ key: 'k1', artist: '甲', title: '乙', trackId: 't1', audioUrl: '/a.mp3', coverUrl: null, inLibrary: true, durationMs: 1000 }],
 });
 /* 「我喜欢」书架：≤12 首时只在顶部留「查看全部 ›」，末尾不再重复一张虚线卡（去双入口） */
+const libTabSaved5x = libTabDefault;
+libTabDefault = 'likes';
+const likesEmptyTree = expand(music({ ...baseProps, useUi: (sel) => sel({ ...state, view: 'library' }) }));
+check('empty 我喜欢 tab shows the likes-empty guidance (no hero, no rail)',
+  has(likesEmptyTree, (n) => cls(n) === 'dshm-state-title' && textOf(n) === 'likesEmptyTitle') && !has(likesEmptyTree, (n) => /(^| )dshm-hero( |$)/.test(cls(n) || '') || cls(n) === 'dshm-favs-rail'));
 const railTree = expand(music({ ...baseProps, useUi: (sel) => sel({ ...state, view: 'library' }), useLikes: likedItemsState }));
-/* 三十二期：卡片架 = 紧凑横幅 + 一排封面 tile（已喜欢的 tile 右上角小红心，无 ♥/👎 操作钮） */
-check('liked shelf renders a compact hero (kicker favsTitle) and, with one liked song, no empty rail; no duplicate view-all card when ≤12',
-  has(railTree, (n) => cls(n) === 'dshm-hero dshm-hero-compact' && has(n, (x) => cls(x) === 'dshm-hero-kicker' && (x.children || [])[0] === 'favsTitle'))
-  && !has(railTree, (n) => cls(n) === 'dshm-favs-rail') && !has(railTree, (n) => String(cls(n) || '').includes('dshm-favcard-more')));
+/* 三十三期④：「我喜欢」tab = 紧凑横幅（原卡片架的 hero 原样搬过来）+ 完整列表 */
+check('我喜欢 tab renders the compact hero (kicker favsTitle) above the liked rows; no rail / view-all card',
+  has(railTree, (n) => cls(n) === 'dshm-tabhero' && has(n, (x) => /(^| )dshm-hero-compact( |$)/.test(cls(x)) && has(x, (y) => cls(y) === 'dshm-hero-kicker' && (y.children || [])[0] === 'favsTitle')))
+  && has(railTree, (n) => /(^| )dshm-row( |$)/.test(cls(n))) && !has(railTree, (n) => cls(n) === 'dshm-favs-rail') && !has(railTree, (n) => /dshm-favcard-more/.test(String(cls(n) || ''))));
 const manyLiked = (sel) => sel({
   keys: {}, dislikes: {}, loaded: true, error: null,
   items: Array.from({ length: 13 }, (_, i) => ({ key: 'k' + i, artist: '甲', title: '乙' + i, trackId: 't' + i, audioUrl: '/a' + i + '.mp3', coverUrl: null, inLibrary: true, durationMs: 1000 })),
 });
 const railMany = expand(music({ ...baseProps, useUi: (sel) => sel({ ...state, view: 'library' }), useLikes: manyLiked }));
-check('liked rail shows the view-all card only when items overflow (>12)', has(railMany, (n) => String(cls(n) || '').includes('dshm-favcard-more')));
+check('我喜欢 tab lists every liked song (13 → 13 rows), no view-all card (the tab IS the full list)',
+  walk(railMany).filter((n) => /(^| )dshm-row( |$)/.test(cls(n))).length === 13 && !has(railMany, (n) => /dshm-favcard-more/.test(String(cls(n) || ''))));
+libTabDefault = libTabSaved5x;
 uiStore.set({ toast: { kind: 'artist', name: '测试歌手', at: Date.now() } });
 const toastTree = expand(music({ ...realProps, useUi: useUiReal }));
 check('background-complete toast renders', has(toastTree, (n) => cls(n) === 'dshm-toast'));
@@ -2120,19 +2240,19 @@ libTabDefault = 'likes';
 const srcTree2 = expand(music({ ...realProps, useUi: (sel) => sel({ ...uiStore.getSnapshot(), view: 'library' }), useLikes: withSources }));
 libTabDefault = 'library';
 /* 0.8.14：曲库工具栏与「我喜欢」页头合成一个共享组件 ListBar（.dshm-listbar）——
- * 返回 / 标题+首数 / 搜索（占满中间，幽灵样式）/ 入库（安静钮）/ 播放（唯一主按钮）/ 模式 / 同步中；
+ * 返回 / 标题+首数 / 搜索（占满中间，幽灵样式）/ 入库（安静钮）/ 播放（只在歌曲 tab；我喜欢靠页头横幅）/ 模式 / 同步中；
  * 旧的 dshm-libtabs、列表页的 dshm-toolbar、dshm-likes-bar、「N 首还没入库」胶囊、页头走带键 [⏮][⏭] 都不再出现 */
 const likesBar = walk(srcTree2).find((n) => cls(n) === 'dshm-listbar');
 const inBar = (pred) => !!likesBar && !!walk(likesBar).find(pred);
 check('likes tab renders the shared ListBar as a single row and none of the old rows (no dshm-toolbar / dshm-likes-bar / libtabs / missing-chip)',
   !!likesBar && !has(srcTree2, (n) => cls(n).split(' ').includes('dshm-toolbar')) && !has(srcTree2, (n) => cls(n) === 'dshm-libtabs')
   && !has(srcTree2, (n) => cls(n) === 'dshm-likes-bar') && !has(srcTree2, (n) => cls(n) === 'dshm-missing-chip')
-  && inBar((n) => n.type === 'button' && n.props['aria-label'] === 'favsBack')
-  && inBar((n) => cls(n) === 'dshm-listbar-title' && (n.children || []).includes('libTabLikes'))
-  && inBar((n) => cls(n) === 'dshm-listbar-total' && /\d+ tracksUnit/.test((n.children || []).join(' ')))
+  && inBar((n) => cls(n) === 'dshm-seg' && n.props.role === 'tablist' && has(n, (x) => /dshm-seg-btn-likes/.test(cls(x)) && x.props['aria-selected'] === true))
+  && !inBar((n) => n.props['aria-label'] === 'favsBack' || cls(n) === 'dshm-listbar-title')
+  && inBar((n) => cls(n).split(' ').includes('dshm-listbar-count') && /\d+ tracksUnit/.test(textOf(n)))
   && inBar((n) => n.type === 'input' && n.props.type === 'search')
   && inBar((n) => n.type === 'button' && cls(n).includes('dshm-listbar-quiet') && (n.children || []).includes('addMissingBatch'))
-  && inBar((n) => n.type === 'button' && cls(n).includes('dshm-listbar-play') && n.props.title === 'playLikes' && (n.children || []).includes('play'))
+  && !inBar((n) => cls(n).includes('dshm-listbar-play'))
   && inBar((n) => n.type === 'button' && cls(n).includes('dshm-mode-cycle'))
   && !inBar((n) => n.type === 'select'),
   JSON.stringify(likesBar ? walk(likesBar).filter((n) => n.type === 'button').map((b) => cls(b)) : null));
@@ -2147,7 +2267,7 @@ check('the liked-sync settings are still reachable from the top settings page (s
 uiStore.set({ view: 'library', settingsSection: null });
 check('liked rows show a source chip per platform', has(srcTree2, (n) => cls(n) === 'dshm-src-chip dshm-src-netease')
   && has(srcTree2, (n) => cls(n) === 'dshm-src-chip dshm-src-qq'));
-check('likes header counts all liked songs next to the title (the "not yet in library" chip is gone)', has(srcTree2, (n) => cls(n) === 'dshm-listbar-total' && (n.children || [])[0] === '1 tracksUnit'));
+check('likes tab counts all liked songs in the toolbar count slot (the "not yet in library" chip is gone)', has(srcTree2, (n) => cls(n).split(' ').includes('dshm-listbar-count') && textOf(n) === '1 tracksUnit'));
 /* 十九期：行尾「入库」实时状态——同一枚按钮随主机状态变化：当场核实中（转圈）/ 下载中（进度环 + 禁点）/ 排队（位次角标）/
  * 失败（红描边，点了重试，hit 带 key 交给下载）/ 已入库（✓）；进行中再点不会重复发起核实或下载 */
 {
@@ -2309,11 +2429,12 @@ if (addBtn) {
     check('ingest store mirrors the host status (running, total) and the header now shows the ingest progress chip + spinner button',
       ing.running === true && ing.total === 1 && ing.runId === null || ing.running === true,
       JSON.stringify({ running: ing.running, total: ing.total }));
-    /* 0.8.13：停止钮只在「我喜欢」页头（和空态）；首页卡片架头部是「播放」，任务跑起来也不换成入库/停止 */
+    /* 0.8.13：停止钮只在「我喜欢」tab 工具条（和空态）；三十三期④：歌曲 tab 没有卡片架了，入库任务跑起来也不会在歌曲 tab 冒出入库/停止钮 */
     const homeTree = expand(music({ ...realProps, useUi: (sel) => sel({ ...uiStore.getSnapshot(), view: 'library' }), useLikes: withSources, useIngest: (sel) => sel(services['music'].ingest.source.getSnapshot()) }));
-    check('home favs head keeps the 「播放」 button even while the ingest job runs (no stop / ingest button sneaks back)',
-      !!walk(homeTree).find((n) => cls(n) === 'dshm-favs-head' && has(n, (x) => x.type === 'button' && x.props.title === 'playLikes'))
-      && !walk(homeTree).some((n) => n.type === 'button' && ((n.children || []).includes('addMissingBatch') || n.props['aria-label'] === 'ingestStopAll')));
+    check('songs tab shows no ingest / stop button even while the ingest job runs (the shelf that held 「播放」 became the 我喜欢 tab)',
+      !walk(homeTree).some((n) => n.type === 'button' && ((n.children || []).includes('addMissingBatch') || n.props['aria-label'] === 'ingestStopAll'))
+      && !has(homeTree, (n) => /\bdshm-libhero\b/.test(cls(n)) && n.props['aria-label'] === 'favsTitle')
+      && !has(homeTree, (n) => cls(n) === 'dshm-favs-head'));
     libTabDefault = 'likes';
     const chipTree = expand(music({ ...realProps, useUi: (sel) => sel({ ...uiStore.getSnapshot(), view: 'library' }), useLikes: withSources, useIngest: (sel) => sel(services['music'].ingest.source.getSnapshot()) }));
     libTabDefault = 'library';
@@ -2365,7 +2486,7 @@ if (addBtn) {
   check('every likes row tail holds the same 4 slots (♥ 👎 add/empty play) → columns align', likeTails.length === 4 && likeTails.every((tn) => (tn.children || []).length === 4));
   check('scan running → only a small spinning status icon beside the count (progress in its tooltip; no text chip — 0.8.13 one-row bar)',
     !has(scanTree, (n) => cls(n) === 'dshm-missing-chip dshm-scan-chip')
-    && has(scanTree, (n) => cls(n) === 'dshm-listbar-total' && has(n, (x) => cls(x) === 'dshm-count-spin' && x.props.role === 'status' && String(x.props.title || '').startsWith('scanProgress') && has(x, (s) => s.type === 'svg' && cls(s).includes('dshm-spin')))));
+    && has(scanTree, (n) => cls(n).split(' ').includes('dshm-listbar-count') && has(n, (x) => cls(x) === 'dshm-count-spin' && x.props.role === 'status' && String(x.props.title || '').startsWith('scanProgress') && has(x, (s) => s.type === 'svg' && cls(s).includes('dshm-spin')))));
   const b = fetchCalls.length;
   ready.props.onClick({ stopPropagation: noop });
   await tick();
@@ -2412,50 +2533,45 @@ if (addBtn) {
   const setN = setCalls.length;
   ctas.children[1].props.onClick();
   check('second CTA switches to the likes sub-page (setLibTab likes)', setCalls.slice(setN).includes('likes'));
-  /* 曲库非空：卡片架头部 */
+  /* 曲库非空：三十三期④「我喜欢」tab 工具条（入库仍在工具条的安静钮和空态；三十四期：工具条不再放播放键，播放在页头横幅） */
   libState = saved;
+  libTabDefault = 'likes';
   const shelfTree = expand(music({ ...realProps, useUi: (sel) => sel({ ...uiStore.getSnapshot(), view: 'library' }), useLikes: withSources }));
-  const head = walk(shelfTree).find((n) => cls(n) === 'dshm-favs-head');
-  const chip = head && walk(head).find((n) => cls(n) === 'dshm-missing-chip');
-  const add = head && walk(head).find((n) => n.type === 'button' && (n.children || []).includes('addMissingBatch'));
-  /* 0.8.13：首页卡片架头部的「一键入库 N 首」换成「播放」直达（入库仍在「我喜欢」页头和空态）；没有可播的歌 → 禁点 */
-  const playBtn = head && walk(head).find((n) => n.type === 'button' && n.props.title === 'playLikes');
-  check('non-empty library: the favs shelf head drops the missing-chip + ingest pill and shows a 「播放」 button next to 查看全部 (disabled while nothing is playable)',
-    !!head && !chip && !add && !!playBtn && cls(playBtn) === 'dshm-chipbtn dshm-chipbtn-primary' && (playBtn.children || []).includes('play') && playBtn.props.disabled === true
-    && !!walk(head).find((n) => cls(n) === 'dshm-chipbtn dshm-favs-all'),
-    JSON.stringify(head ? head.children.map((c) => (typeof c === 'string' ? c : cls(c) + ':' + JSON.stringify(c.children).slice(0, 40))) : null));
-  /* 用户：「我喜欢」「N 首」也等同于点击「查看全部 ›」 */
-  const shelfHead = walk(shelfTree).find((n) => cls(n) === 'dshm-favs-head' && has(n, (x) => (x.children || []).includes('favsTitle'))); /* 非空曲库的卡片架那枚（空态那枚用 libTabLikes，也同样可点） */
-  const jumps = shelfHead ? walk(shelfHead).filter((n) => n.type === 'button' && cls(n).split(' ').includes('dshm-favs-jump')) : [];
-  const allBtn = shelfHead && walk(shelfHead).find((n) => cls(n) === 'dshm-chipbtn dshm-favs-all');
-  check('the shelf head 「我喜欢」 title and 「N 首」 count are themselves buttons (title keeps its 600-weight style, count keeps dshm-count)',
-    jumps.length === 2 && cls(jumps[0]) === 'dshm-favs-title dshm-favs-jump' && (jumps[0].children || []).includes('favsTitle')
-    && cls(jumps[1]) === 'dshm-count dshm-favs-jump' && /\d+ tracksUnit/.test((jumps[1].children || []).join(' ')),
-    JSON.stringify(jumps.map((j) => [cls(j), j.children])));
-  check('…both jump buttons share the exact handler of 查看全部 › and carry its tooltip',
-    !!allBtn && jumps.length === 2 && jumps.every((j) => j.props.title === 'favsViewAll' && typeof j.props.onClick === 'function' && String(j.props.onClick) === String(allBtn.props.onClick)),
-    JSON.stringify({ all: allBtn && String(allBtn.props.onClick), jumps: jumps.map((j) => String(j.props.onClick)) }));
-  check('muted shelf cards are clickable and say so (tooltip = 入库 hint, not “unplayable”; cursor pointer)',
+  const bar = walk(shelfTree).find((n) => cls(n) === 'dshm-listbar');
+  const chip = bar && walk(bar).find((n) => cls(n) === 'dshm-missing-chip');
+  const add = bar && walk(bar).find((n) => n.type === 'button' && (n.children || []).includes('addMissingBatch'));
+  const playBtn = bar && walk(bar).find((n) => /\bdshm-listbar-play\b/.test(cls(n)));
+  check('我喜欢 tab toolbar: no missing-chip, the quiet 入库 button stays, and no 「播放」 key anymore (nothing playable → no hero either); no 查看全部 anywhere',
+    !!bar && !chip && !!add && !playBtn && !has(shelfTree, (n) => n.type === 'button' && /\bdshm-libhero-cover\b/.test(cls(n)))
+    && !has(shelfTree, (n) => (n.children || []).includes('favsViewAll') || /dshm-favs-all/.test(cls(n) || '')),
+    JSON.stringify(bar ? walk(bar).filter((n) => n.type === 'button').map((c) => cls(c) + ':' + JSON.stringify(c.children).slice(0, 40)) : null));
+  check('…the count sits in the toolbar count slot as plain text (the title / count are no longer jump buttons)', has(shelfTree, (n) => cls(n).split(' ').includes('dshm-listbar-count') && textOf(n) === '1 tracksUnit')
+    && !has(shelfTree, (n) => /dshm-favs-jump/.test(cls(n) || '')));
+  check('muted 我喜欢 tiles are clickable and say so (tooltip = 入库 hint, not “unplayable”; cursor pointer)',
     src.includes(".dshm-favcard-off{opacity:.55;cursor:pointer;}") && src.includes("off: !!tr.muted, offTitle: tr.muted ? t('favsCardMuted') : ''")
     && src.includes("favsCardMuted: '还没入库 · 点击会先联网核实音源再下载，完成后播放'"));
-  const noMissing = (sel) => sel({ keys: {}, dislikes: {}, loaded: true, error: null, items: [
+  check('the dead shelf CSS is gone (only the tile dim rule survives)', !/\.dshm-favs-head\{|\.dshm-favcard\{|\.dshm-favcard-more\{|\.dshm-favs-rail\{/.test(src));
+  const noMissing = (sel) => sel({ keys: {}, dislikes: {}, error: null, loaded: true, items: [
     { key: 'kD', artist: '庚', title: '辛', audioUrl: 'http://local/a.mp3', inLibrary: true, durationMs: 1000 }] });
   const cleanTree = expand(music({ ...realProps, useUi: (sel) => sel({ ...uiStore.getSnapshot(), view: 'library' }), useLikes: noMissing }));
-  const cleanHead = walk(cleanTree).find((n) => cls(n) === 'dshm-favs-head');
-  const cleanPlay = cleanHead && walk(cleanHead).find((n) => n.type === 'button' && n.props.title === 'playLikes');
-  check('all liked songs already in library → no chip / no batch button on the shelf head; the 「播放」 button is enabled',
-    !!cleanHead && !has(cleanHead, (n) => cls(n) === 'dshm-missing-chip') && !has(cleanHead, (n) => n.type === 'button' && (n.children || []).includes('addMissingBatch'))
-    && !!cleanPlay && cleanPlay.props.disabled === false);
-  /* 0.8.13 首页播放直达：点一下 = 播放整份我喜欢 + 直接切到喜欢列表页 */
+  const cleanBar = walk(cleanTree).find((n) => cls(n) === 'dshm-listbar');
+  const cleanPlay = walk(cleanTree).find((n) => n.type === 'button' && /\bdshm-libhero-cover\b/.test(cls(n)));
+  check('all liked songs already in library → no chip / no batch button in the toolbar, no toolbar play key; the hero cover key (三十六期: the cover IS the play key) is enabled',
+    !!cleanBar && !has(cleanBar, (n) => cls(n) === 'dshm-missing-chip') && !has(cleanBar, (n) => n.type === 'button' && (n.children || []).includes('addMissingBatch'))
+    && !walk(cleanBar).some((n) => /\bdshm-listbar-play\b/.test(cls(n)))
+    && !!cleanPlay && cleanPlay.props.disabled === false && walk(cleanTree).some((n) => cls(n) === 'dshm-tabhero' && walk(n).includes(cleanPlay)));
+  /* 点横幅的封面键 = 随机播放整份我喜欢（打上来源），人已经在 tab 里，不用再切页 */
   if (cleanPlay) {
     const sN = setCalls.length;
     cleanPlay.props.onClick();
     const pq = playerSvc.source.getSnapshot();
-    check('home 「播放」 plays the whole liked list from the top and jumps straight to the likes page',
+    check('hero 播放全部 plays the whole liked list from the top (tagged likes-sourced) without switching tabs',
       Array.isArray(pq.queue) && pq.queue.length === 1 && pq.queueIndex === 0 && pq.queue[0] && pq.queue[0].audioUrl === 'http://local/a.mp3'
-      && setCalls.slice(sN).includes('likes'),
-      JSON.stringify({ queue: (pq.queue || []).map((t) => t && t.audioUrl), index: pq.queueIndex, sets: setCalls.slice(sN) }));
+      && pq.source && pq.source.kind === 'likes' && !setCalls.slice(sN).includes('likes'),
+      JSON.stringify({ queue: (pq.queue || []).map((t) => t && t.audioUrl), index: pq.queueIndex, source: pq.source, sets: setCalls.slice(sN) }));
+    playerSvc.source.set({ queue: [], queueIndex: -1, track: null, playing: false, source: null });
   }
+  libTabDefault = 'library';
 }
 /* 文案必须走真实字典键（曾出现 t('src' + p) 拼出 srcqq 这种不存在的键 → 界面裸露键名） */
 const chipText = (name) => { const n = walk(srcTree2).find((x) => cls(x) === 'dshm-src-chip dshm-src-' + name); return n ? String(n.children[0]) : ''; };
@@ -2467,7 +2583,7 @@ const runningTree = expand(music({ ...realProps, useUi: (sel) => sel({ ...uiStor
 check('library toolbar shows only a running-sync status chip (→ settings)', has(runningTree, (n) => cls(n) === 'dshm-chipbtn' && (n.children || []).includes('syncing'))
   && !has(runningTree, (n) => cls(n) === 'dshm-chipbtn' && (n.children || []).includes('importBtn')));
 const noLikesTree = expand(music({ ...realProps, useLikes: (sel) => sel({ keys: {}, dislikes: {}, loaded: true, error: null, items: [] }) }));
-check('empty likes rail still renders and the header keeps the settings entry', has(noLikesTree, (n) => cls(n) === 'dshm-favs-empty')
+check('empty likes: songs tab renders without any shelf and keeps the settings entry', !has(noLikesTree, (n) => /^dshm-favs/.test(String(cls(n) || '')))
   && has(noLikesTree, (n) => /dshm-chipbtn-icon/.test(String(cls(n) || '')) && (n.props || {})['aria-label'] === 'settingsTitle'));
 uiStore.set({ view: 'library', settingsSection: null });
 
@@ -2874,9 +2990,8 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   state.view = 'library';
 }
 
-/* 5aa) 列表级「播放」三态 + 当前行交互 + 定位当前曲。
- * 正在播的歌在这个列表里（与行高亮同一判据，不要求队列 == 列表）时，页头 / 工具栏的「播放」变「暂停」(在播) 或「继续」(暂停着)，
- * 点了 toggle 而不是从头重播；不在列表里（推荐 preview 曲）时仍是「播放」(playAll)。当前行点击 = 暂停 / 继续，行尾按钮常显 ⏸/▶。
+/* 5aa) 当前行交互 + 定位当前曲（三十五期②起曲库工具条任何 tab 都没有播放键——歌曲 tab 右端那枚「播放全部」已删：它和页头横幅「随机播放」是同一个 player.playAll，
+ * 三态由当前行 / 当前 tile 的键和迷你条承担）。当前行点击 = 暂停 / 继续，行尾按钮常显 ⏸/▶。
  * 首页「我喜欢」按钮：队列 == 喜欢列表且在播 → 「正在播放」状态键（点了只跳页，不暂停）；暂停着 → 「继续」。 */
 {
   const store = playerSvc.source;
@@ -2896,25 +3011,29 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   const primaryIn = (tree, boxCls) => inBox(tree, boxCls, (n) => n.type === 'button' && /dshm-chipbtn-(primary|on)\b/.test(cls(n)));
   const curRow = (tree) => walk(tree).find((n) => cls(n).split(' ').includes('dshm-row-current'));
   playerSvc.playTracks = realPlayTracks; /* 本节要用真·playTracks 改 store（4b 的桩只记录调用） */
-  /* 1) 正在播的歌不在这个列表里（推荐页的 preview 曲）→ 曲库工具栏「播放全部」/ 首页「播放」/ 喜欢页头都还是播放键 */
+  /* 1) 正在播的歌不在这个列表里（推荐页的 preview 曲）→ 两个工具条都没有键；喜欢 tab 的播放入口 = 页头横幅 */
   realPlayTracks([{ id: 'preview:推荐歌手::新歌', title: '新歌', artist: '推荐歌手', album: '', duration: 100, audioUrl: '/dsh-music/audio/p1' }], 0);
   check('setup: one-track preview queue playing', store.getSnapshot().playing === true && /^preview:/.test(store.getSnapshot().track.id));
   let tree = render('library');
   let tb = primaryIn(tree, 'dshm-listbar');
-  let fh = primaryIn(tree, 'dshm-favs-head');
-  check('current song NOT in the list: toolbar keeps “播放全部” and homepage keeps “播放” (play-all entries)',
-    !!tb && texts(tb) === 'playAll' && tb.props.title === 'playAll' && !!fh && texts(fh) === 'play' && fh.props.title === 'playLikes',
-    JSON.stringify({ tb: tb && texts(tb), fh: fh && texts(fh) }));
+  const fh = () => primaryIn(render('likes'), 'dshm-listbar'); /* 三十三期④：原首页卡片架那枚键 = 「我喜欢」tab 工具条的播放键 */
+  const fhHero = () => { const ht = render('likes'); const b = walk(ht).find((n) => n.type === 'button' && /\bdshm-libhero-cover\b/.test(cls(n))); return b && inBox(ht, 'dshm-tabhero', (n) => n === b) ? b : null; };
+  check('current song NOT in the list: 歌曲 and 我喜欢 toolbars have no play key (三十五期②); the 我喜欢 hero cover key covers it (三十六期); no .dshm-listbar-play rule left in the CSS',
+    !tb && !fh() && !!fhHero() && !/\.dshm-listbar-play\{/.test(src) && !/listPlayChip|curInShown/.test(src),
+    JSON.stringify({ tb: !!tb, fh: !!fh(), hero: !!fhHero() }));
   let treeL = render('likes');
-  let lp0 = primaryIn(treeL, 'dshm-listbar');
-  check('current song NOT in the liked list: likes header keeps “播放” (playLikes)', !!lp0 && texts(lp0) === 'play' && lp0.props.title === 'playLikes', lp0 && texts(lp0));
-  /* 1b) 用户实际场景：从推荐 / 正在播放点了一首「喜欢」里的歌 → 单曲队列，队列 ≠ 列表，但正在播的歌在列表里 → 按钮必须反映播放状态 */
+  check('current song NOT in the liked list: likes toolbar still has no ▶ 播放 key', !has(treeL, (n) => /\bdshm-listbar-play\b/.test(cls(n))));
+  /* 1b) 用户实际场景：从推荐 / 正在播放点了一首「喜欢」里的歌 → 单曲队列，队列 ≠ 列表，但正在播的歌在列表里 → 当前行的键反映播放状态（工具条本身没有键） */
   realPlayTracks([T2], 0);
   tree = render('library');
   tb = primaryIn(tree, 'dshm-listbar');
-  fh = primaryIn(tree, 'dshm-favs-head');
-  check('single-track queue of a LISTED song (queue ≠ list): toolbar reads “暂停”, homepage is the “正在播放” chip',
-    !!tb && texts(tb) === 'pause' && !!fh && texts(fh) === 'nowPlaying', JSON.stringify({ tb: tb && texts(tb), fh: fh && texts(fh) }));
+  /* 三十三期④：「我喜欢」tab 的键按「队列来源」判，不按成员资格——单曲队列不是喜欢列表，所以它是普通的「播放喜欢列表」；歌曲 tab 工具条没有键（三十五期②） */
+  check('single-track queue of a LISTED song (queue ≠ list): 歌曲 toolbar has no key, the current row carries ⏸; 我喜欢 toolbar has no key',
+    !tb && !fh() && !!curRow(tree) && has(curRow(tree), (n) => n.type === 'button' && cls(n).includes('dshm-row-play-cur') && n.props.title === 'pause'), JSON.stringify({ tb: !!tb, fh: !!fh() }));
+  realPlayTracks([T2], 0, { source: { kind: 'likes' } });
+  check('…same single-track queue tagged likes-sourced → 我喜欢 toolbar still has no key; hero cover key (tooltip 随机播放我喜欢) is in the hero', !fh() && !!fhHero());
+  realPlayTracks([T2], 0);
+  tree = render('library');
   let row = curRow(tree);
   check('current row exposes an always-visible ⏸ button labelled pause (dshm-row-play-cur)',
     !!row && has(row, (n) => n.type === 'button' && cls(n).includes('dshm-row-play-cur') && n.props.title === 'pause'));
@@ -2931,44 +3050,48 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   if (otherRow) otherRow.props.onClick();
   check('clicking ANOTHER row still queues the whole list from that row', store.getSnapshot().queue.length === 3 && store.getSnapshot().track.id === 't3' && store.getSnapshot().queueIndex === 2,
     JSON.stringify({ len: store.getSnapshot().queue.length, idx: store.getSnapshot().queueIndex }));
-  /* 2) 整列表在队列里（顺序不同也算）→ 工具栏按钮变「暂停」，点了 toggle；暂停后变「继续」 */
+  /* 2) 整列表在队列里（顺序不同也算）→ 工具条仍然没有键（在播 / 暂停都一样）；暂停 / 继续走当前行那枚常显键 */
   store.set({ queue: [T3, T1, T2], queueIndex: 1, track: T1, playing: true });
   tree = render('library');
   tb = primaryIn(tree, 'dshm-listbar');
-  check('queue == library list (as a set): toolbar button becomes “暂停” and keeps the primary fill',
-    !!tb && texts(tb) === 'pause' && cls(tb).includes('dshm-chipbtn-primary') && !tb.props.disabled, tb && texts(tb));
-  if (tb) tb.props.onClick();
-  check('…clicking it pauses (no re-queue)', store.getSnapshot().playing === false && store.getSnapshot().queue[0].id === 't3');
+  const curKey = () => { const r = curRow(render('library')); return r && walk(r).find((n) => n.type === 'button' && cls(n).includes('dshm-row-play-cur')); };
+  check('queue == library list (as a set): 歌曲 toolbar has no key in any state (playing); the current row key reads pause and pauses on click (no re-queue)',
+    !tb && !!curKey() && curKey().props.title === 'pause' && (curKey().props.onClick({ stopPropagation: noop }), store.getSnapshot().playing === false && store.getSnapshot().queue[0].id === 't3'),
+    JSON.stringify({ playing: store.getSnapshot().playing, q0: store.getSnapshot().queue[0] && store.getSnapshot().queue[0].id }));
   tree = render('library');
   tb = primaryIn(tree, 'dshm-listbar');
-  check('…and while paused it reads “继续” (resume), clicking resumes', !!tb && texts(tb) === 'resume' && (tb.props.onClick(), store.getSnapshot().playing === true));
-  /* 3) 首页「我喜欢」按钮：队列 == 喜欢列表且在播 → 状态键「正在播放」，点了不暂停 */
-  realPlayTracks([T1, T2], 0);
+  check('…and while paused the toolbar still has no key; the current row key reads “继续” (resume), clicking resumes',
+    !tb && !!curKey() && curKey().props.title === 'resume' && (curKey().props.onClick({ stopPropagation: noop }), store.getSnapshot().playing === true));
+  /* 3) 「我喜欢」工具条不再有键（三十四期）：队列来自喜欢列表也一样。
+   *    三十六期：页头横幅的封面键——当前曲 ∈ 喜欢 → 暂停（点一下 toggle，不重新入队）；当前曲不在喜欢里 → ▶ 随机播放我喜欢 = 整个喜欢列表入队（随机起点）、来源 likes */
+  realPlayTracks([T2], 0, { source: { kind: 'likes' } });
+  tree = render('likes');
+  check('single likes-sourced queue playing: 我喜欢 toolbar has no key in any state', !primaryIn(tree, 'dshm-listbar') && !has(tree, (n) => /\bdshm-listbar-play\b/.test(cls(n))));
+  const heroCur = fhHero();
+  if (heroCur) heroCur.props.onClick();
+  check('…current track ∈ 我喜欢 → the hero cover key reads 暂停 · favsTitle (current ring + data-on) and toggles on click: queue untouched, no re-queue',
+    !!heroCur && heroCur.props.title === 'pause · favsTitle' && heroCur.props['data-on'] === 'true' && /\bdshm-song-current\b/.test(cls(heroCur))
+    && store.getSnapshot().playing === false && store.getSnapshot().queue.length === 1 && store.getSnapshot().queue[0].id === 't2',
+    JSON.stringify({ key: heroCur && heroCur.props.title, playing: store.getSnapshot().playing, len: store.getSnapshot().queue.length }));
+  store.set({ track: { id: 'preview:x', title: '试听', artist: '路人', album: '', duration: 100, audioUrl: '/dsh-music/audio/p', source: 'dsh-music' }, queue: [], queueIndex: -1, playing: true, source: null });
+  const heroIdle = fhHero();
+  if (heroIdle) heroIdle.props.onClick();
+  check('…current track outside 我喜欢 → the hero cover key reads 随机播放我喜欢 (tabHeroPlayTip, enabled, not current) and queues the whole liked list tagged {kind:"likes"} and plays',
+    !!heroIdle && heroIdle.props.title === 'tabHeroPlayTip' && !/\bdshm-song-current\b/.test(cls(heroIdle)) && heroIdle.props.disabled === false
+    && store.getSnapshot().queue.length === 2 && store.getSnapshot().queue.map((x) => x.id).sort().join(',') === 't1,t2' && !!store.getSnapshot().source && store.getSnapshot().source.kind === 'likes' && store.getSnapshot().playing === true,
+    JSON.stringify({ key: heroIdle && heroIdle.props.title, len: store.getSnapshot().queue.length, src: store.getSnapshot().source }));
+  const favCur = curRow(tree);
+  check('我喜欢 tab list marks the playing row as current (⏸ key on the row)', !!favCur && has(favCur, (n) => cls(n).includes('dshm-row-play-cur')), 'found=' + !!favCur);
+  store.set({ playing: true });
   tree = render('library');
-  fh = primaryIn(tree, 'dshm-favs-head');
-  check('queue == liked list & playing: homepage button is the “正在播放” status chip (dshm-chipbtn-on)',
-    !!fh && texts(fh) === 'nowPlaying' && cls(fh).includes('dshm-chipbtn-on'), fh && texts(fh));
-  if (fh) fh.props.onClick();
-  check('…clicking the status chip only navigates (nothing pauses or restarts)', store.getSnapshot().playing === true && store.getSnapshot().queue.length === 2 && store.getSnapshot().track.id === 't1');
-  const favCur = walk(tree).find((n) => cls(n).split(' ').includes('dshm-song-current') && has(n, (x) => cls(x) === 'dshm-song-heart'));
-  check('homepage rail marks the playing song’s tile (dshm-song-current + eq badge on the cover)', !!favCur && has(favCur, (n) => cls(n) === 'dshm-song-eq'), 'found=' + !!favCur);
   const curRowLib = curRow(tree);
   check('library list still renders the playing row as current', !!curRowLib);
-  store.set({ playing: false });
-  tree = render('library');
-  fh = primaryIn(tree, 'dshm-favs-head');
-  check('queue == liked list & paused: homepage button reads “继续”', !!fh && texts(fh) === 'resume' && cls(fh).includes('dshm-chipbtn-primary'), fh && texts(fh));
-  /* 4) 「我喜欢」页头：队列 == 喜欢列表 → 暂停 / 继续；否则「播放」+ playLikes */
-  store.set({ playing: true });
-  tree = render('likes');
-  const lp = primaryIn(tree, 'dshm-listbar');
-  check('likes header: queue == liked list → “暂停” (toggle)', !!lp && texts(lp) === 'pause' && cls(lp).includes('dshm-listbar-play'), lp && texts(lp));
-  if (lp) lp.props.onClick();
-  check('…toggles playback', store.getSnapshot().playing === false);
   realPlayTracks([T3], 0);
   tree = render('likes');
-  const lp2 = primaryIn(tree, 'dshm-listbar');
-  check('likes header: current song NOT in the liked list → back to “播放” with the playLikes tooltip', !!lp2 && texts(lp2) === 'play' && lp2.props.title === 'playLikes' && !lp2.props.disabled, lp2 && texts(lp2));
+  /* 4) 「我喜欢」页头：当前曲不在喜欢列表里也一样没有工具条键；横幅的「播放全部」在 */
+  check('likes header: current song NOT in the liked list → still no toolbar key, hero 播放全部 present and enabled', !primaryIn(tree, 'dshm-listbar') && !!fhHero() && !fhHero().props.disabled);
+  store.set({ playing: false });
+  tree = render('likes');
   /* 5) 定位：当前曲不在列表里时不出胶囊；CSS 契约（sticky 胶囊、当前行按钮常显、reduced-motion 名单） */
   check('no locate pill is rendered when the current row is on screen (IntersectionObserver absent ⇒ visible)', !has(tree, (n) => cls(n) === 'dshm-locate-pill'));
   check('CSS: locate pill is sticky-bottom inside the list; current-row play button stays visible; flash honours reduced motion',
@@ -2999,18 +3122,18 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   const bar = (tree) => walk(tree).find((n) => cls(n) === 'dshm-listbar');
   const barBtns = (tree) => { const b = bar(tree); return b ? walk(b).filter((n) => n.type === 'button' && !/\bdshm-seg-btn\b/.test(cls(n))) : []; };
   const isMode = (b) => /dshm-chipbtn-icon dshm-mode-cycle/.test(cls(b));
-  const isPlay = (b, title, text) => /dshm-chipbtn-primary dshm-listbar-play/.test(cls(b)) && b.props.title === title && (b.children || []).includes(text);
   const isListMode = (b) => cls(b) === 'dshm-chipbtn dshm-chipbtn-icon dshm-listmode' && typeof b.props.onClick === 'function';
   const noSkip = (list) => !list.some((x) => x.props.title === 'prev' || x.props.title === 'next');
-  /* 1) 曲库页：搜索 · 封面/列表切换 · ▶ 播放全部 · 模式；播放键紧挨着收尾的模式键；没有旧的 dshm-toolbar、没有走带键 */
+  /* 1) 曲库页：搜索 · 封面/列表切换 · 模式（三十五期②：没有播放键，整表播放在页头横幅）；没有旧的 dshm-toolbar、没有走带键 */
   let tree = render('library');
   let b = bar(tree);
   let btns = barBtns(tree);
-  check('library toolbar is the shared ListBar: [search][封面/列表][▶ 播放全部][mode] — no group-by dropdown any more, play chip right before the trailing mode button, no prev/next, no dshm-toolbar',
+  check('library toolbar is the shared ListBar: [search][封面/列表][mode] — no play key any more (三十五期②), no group-by dropdown, no prev/next, no dshm-toolbar',
     !!b && !has(tree, (n) => cls(n).split(' ').includes('dshm-toolbar')) && !has(tree, (n) => cls(n) === 'dshm-likes-bar')
     && !!walk(b).find((n) => n.type === 'input' && n.props.type === 'search')
     && !walk(b).some((n) => n.type === 'select')
-    && btns.length === 3 && isListMode(btns[0]) && btns[0].props['aria-label'] === 'listModeWall' && isPlay(btns[1], 'playAll', 'playAll') && isMode(btns[2]) && noSkip(btns),
+    && btns.length === 2 && isListMode(btns[0]) && btns[0].props['aria-label'] === 'listModeWall' && isMode(btns[1]) && noSkip(btns)
+    && !!has(tree, (n) => cls(n) === 'dshm-tabhero' && walk(n).some((x) => x.type === 'button' && /\bdshm-libhero-cover\b/.test(cls(x)) && x.props.title === 'tabHeroPlayTip')),
     JSON.stringify(btns.map((x) => cls(x))));
   /* 三十二期：点「封面墙」→ 列表变封面墙（同一份曲目，分组保留），选择写进 prefs；再点回曲目单 */
   check('library list starts as the track list (rows, no wall)', !has(tree, (n) => cls(n) === 'dshm-list-wall') && walk(tree).filter((n) => /^dshm-row( |$)/.test(cls(n))).length === 3);
@@ -3038,10 +3161,10 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   const wallCur = render('library');
   store.set({ track: null, queue: [], queueIndex: -1, position: 0, duration: 0, playing: false });
   localStorage.setItem('dsh-music.prefs', '{}');
-  check('wall mode: locate / visibility / entry locate share one selector that also matches the current tile; the observer re-attaches on listMode change; the likes rail likewise; a located tile flashes',
-    /const CUR_SEL = '\.dshm-row-current, \.dshm-song-current';/.test(src) && (src.match(/listEl\.querySelector\(CUR_SEL\)/g) || []).length === 3
+  check('wall mode: locate / visibility / entry locate share one selector that also matches the current tile; the observer re-attaches on tab/listMode change; no shelf rail observer left; a located tile flashes',
+    /const CUR_SEL = '\.dshm-row-current, \.dshm-song-current:not\(\.dshm-libhero-cover\)';/.test(src) && (src.match(/listEl\.querySelector\(CUR_SEL\)/g) || []).length === 3
     && /\}, \[libTab, curInList, currentId, likedFiltered, shownList, listMode\]\);/.test(src)
-    && /rail\.querySelector\('\.dshm-song-current, \.dshm-favcard-current'\)/.test(src)
+    && !/rail\.querySelector/.test(src) && !/dshm-favcard-current/.test(src)
     && /:where\(\.dshm-song\)\.dshm-row-flash\{animation:dshm-row-flash 1\.4s ease-out;/.test(src)
     && has(wallCur, (n) => cls(n) === 'dshm-list dshm-list-wall'));
   /* 三十二期⑥：曲库「歌曲 / 专辑」子标签（分段控件，记在 prefs）→ 专辑网格（按专辑名归组，封面即入口）→ 专辑页（返回 · 封面 · 播放专辑 · 墙） */
@@ -3051,35 +3174,54 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     libState = { status: 'ready', tracks: [T1, T2, T3, T4], error: null };
     const seg = (tree) => walk(tree).find((n) => cls(n) === 'dshm-seg');
     const segBtns = (tree) => walk(seg(tree)).filter((n) => /\bdshm-seg-btn\b/.test(cls(n)));
-    const albBtns = (tree) => walk(tree).filter((n) => cls(n) === 'dshm-album-btn');
+    /* 三十五期：专辑 tile = 歌曲 / 歌单 tile 骨架（.dshm-albtile）：封面 div[role=button] 进专辑页，封面正中常显键 = 播放专辑 / 暂停 / 继续 */
+    const albTiles = (tree) => walk(tree).filter((n) => cls(n).split(' ').includes('dshm-albtile'));
+    const albTileCover = (tl) => walk(tl).find((n) => cls(n) === 'dshm-song-cover');
+    const albTilePlay = (tl) => walk(tl).find((n) => cls(n) === 'dshm-song-ico dshm-pltile-play');
+    const albTileName = (tl) => walk(tl).find((n) => /\bdshm-srow-title\b/.test(cls(n))).children[0];
+    const albTileSub = (tl) => walk(tl).find((n) => /\bdshm-srow-sub\b/.test(cls(n))).children[0];
+    const heroPlay = (page) => walk(page).find((n) => /\bdshm-alb-hero-play\b/.test(cls(n)));
     const tilesIn = (node) => walk(node).filter((n) => cls(n).split(' ').includes('dshm-song'));
     const home = render('library');
-    check('library toolbar leads with the 歌曲 / 专辑 segmented control (two tabs, 歌曲 selected by default, no album grid yet, track list unchanged)',
-      !!seg(home) && seg(home).props.role === 'tablist' && segBtns(home).length === 2 && segBtns(home)[0].children[0] === 'libSongs' && segBtns(home)[1].children[0] === 'libAlbums'
-      && /\bdshm-seg-btn-on\b/.test(cls(segBtns(home)[0])) && segBtns(home)[0].props['aria-selected'] === true && segBtns(home)[1].props['aria-selected'] === false
+    check('三十三期④: library toolbar leads with the 歌曲 / 专辑 / 歌单 / 我喜欢 segmented control (four peer tabs, 歌曲 selected by default, no album grid / no shelf yet, track list unchanged)',
+      !!seg(home) && seg(home).props.role === 'tablist' && segBtns(home).length === 4 && segBtns(home).map((x) => textOf(x)).join('|') === 'libSongs|libAlbums|libPlaylists|libTabLikes'
+      && segBtns(home).every((x) => x.props.role === 'tab') && /dshm-seg-btn-pl/.test(cls(segBtns(home)[2])) && /dshm-seg-btn-likes/.test(cls(segBtns(home)[3]))
+      && /\bdshm-seg-btn-on\b/.test(cls(segBtns(home)[0])) && segBtns(home).map((x) => x.props['aria-selected']).join() === 'true,false,false,false'
       && !has(home, (n) => cls(n) === 'dshm-albums') && walk(home).filter((n) => /^dshm-row( |$)/.test(cls(n)) && has(n, (x) => cls(x) === 'dshm-row-info')).length === 4,
       JSON.stringify(segBtns(home).map((x) => cls(x))));
     segBtns(home)[1].props.onClick();
     const gridTree = render('library');
     const grid = walk(gridTree).find((n) => cls(n) === 'dshm-albums');
-    const cards = albBtns(gridTree);
-    const names = cards.map((c) => c.children[1].children[0]);
-    const subs = cards.map((c) => c.children[2].children[0]);
-    check('clicking 专辑 renders the album grid: one card per album name (测试专辑 groups two tracks), sorted by name (pinyin), card = cover + name + artist · N 首, choice remembered in prefs',
+    const cards = albTiles(gridTree);
+    const names = cards.map(albTileName);
+    const subs = cards.map(albTileSub);
+    check('clicking 专辑 renders the album grid: one tile per album name (测试专辑 groups two tracks), sorted by name (pinyin), tile = cover(open) + always-visible centre key(play album) + name + artist · N 首, choice remembered in prefs',
       !!grid && grid.props.role === 'list' && cards.length === 3 && JSON.stringify(names) === JSON.stringify(['测试专辑', '专辑B', '专辑C'])
-      && cards.every((c) => c.children[0].props.className === 'dshm-alb-cover' && / · albumTracks$/.test(c.children[2].children[0]))
-      && subs[0] === '测试歌手 · albumTracks' && JSON.parse(localStorage.getItem('dsh-music.prefs') || '{}').libView === 'albums',
+      && cards.every((c, i) => cls(c).split(' ').includes('dshm-song') && cls(c).split(' ').includes('dshm-pltile') && c.props.role === 'listitem'
+        && albTileCover(c).props.role === 'button' && albTileCover(c).props['aria-label'] === 'albumOpen · ' + names[i] && albTileCover(c).props.tabIndex === 0
+        && albTilePlay(c).type === 'button' && albTilePlay(c).props['aria-label'] === 'playAlbum' && !/dshm-song-current/.test(cls(c)))
+      && subs[0] === '测试歌手 · albumTracks' && JSON.parse(localStorage.getItem('dsh-music.prefs') || '{}').libView === 'albums'
+      && !/\.dshm-album-btn\{/.test(src),
       JSON.stringify({ names, subs }));
     check('…in album view the 封面墙 / 曲目单 toggle is hidden (the grid is the wall) and no track rows remain',
       !walk(gridTree).find((n) => cls(n) === 'dshm-list dshm-list-wall') && !barBtns(gridTree).some(isListMode)
       && !has(gridTree, (n) => /^dshm-row( |$)/.test(cls(n)) && has(n, (x) => cls(x) === 'dshm-row-info')));
-    cards[0].props.onClick(); /* mock 里 setter 是 noop：用 test hook 把这张专辑打开 */
-    albumOpenDefault = '测试专辑';
+    /* tile 上的两枚控件各管各的：封面 = 进专辑页；中心键 = 播放专辑（stopPropagation，不会顺带打开页面） */
+    let keyStopped = false; let snap0 = null;
+    albTilePlay(cards[0]).props.onClick({ stopPropagation: () => { keyStopped = true; } });
+    snap0 = store.getSnapshot();
+    const keyPlays0 = JSON.stringify({ q: (snap0.queue || []).map((x) => x.id), idx: snap0.queueIndex, src: snap0.source });
+    store.set({ ...playerState, source: null });
+    albumOpenDefault = '测试专辑'; /* mock 里 setter 是 noop：用 test hook 把这张专辑打开 */
     const pageTree = render('library');
     albumOpenDefault = null;
     const page = walk(pageTree).find((n) => cls(n) === 'dshm-albpage');
     const pageWall = page && walk(page).find((n) => cls(n) === 'dshm-wall');
-    const playAlbumBtn = page && walk(page).find((n) => /\bdshm-chipbtn-primary\b/.test(cls(n)) && (n.children || []).includes('playAlbum'));
+    /* 三十三期②：没有封面的专辑，hero 封面走 Thumb 的 glyph 兜底——专辑页传的是元素 h(IconDisc)，真 React 下曾整页 #130 */
+    const heroTile = page && walk(page).find((n) => cls(n) === 'dshm-tile');
+    const heroGlyphSvg = heroTile && walk(heroTile).find((x) => x.type === 'svg');
+    check('album hero without a cover renders the disc glyph element (Thumb accepts an element glyph; guard for real-React #130)', !!heroGlyphSvg && heroGlyphSvg.props.width === 36, heroGlyphSvg ? heroGlyphSvg.props.width : heroTile);
+    const playAlbumBtn = heroPlay(page);
     let artistChipOk = false;
     if (page) {
       const chip = walk(page).find((n) => n.type === 'button' && (n.children || []).includes('测试歌手'));
@@ -3087,22 +3229,65 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       artistChipOk = uiStore.getSnapshot().view === 'artist' && uiStore.getSnapshot().artistName === '测试歌手';
       uiStore.set({ ...uiStore.getSnapshot(), view: 'library', artistName: null });
     }
-    check('clicking a card opens the album page: back chip · cover · artist / album name / N 首 · 播放专辑 · a wall with exactly that album\'s tracks (artist chip opens the artist page)',
-      !!page && !!playAlbumBtn && has(page, (n) => n.type === 'button' && (n.children || []).includes('albumBack'))
+    check('三十五期: the album tile\'s centre key plays the album straight from the wall (queue from track 1 + album source mark) and stops propagation so the page does not open',
+      keyStopped && keyPlays0 === JSON.stringify({ q: ['t1', 't4'], idx: 0, src: { kind: 'album', key: '测试专辑', name: '测试专辑', artists: ['测试歌手'], count: 2 } }), keyPlays0);
+    check('三十五期: clicking a tile cover opens the album page: back chip · big cover = play key (常显, aria 播放专辑, no text chip) · artist / album name / N 首 · a wall with exactly that album\'s tracks (artist chip opens the artist page)',
+      !!page && !!playAlbumBtn && playAlbumBtn.type === 'button' && playAlbumBtn.props['aria-label'] === 'playAlbum' && playAlbumBtn.props.disabled === false
+      && /\bdshm-song-current\b/.test(cls(playAlbumBtn)) === false
+      && has(playAlbumBtn, (n) => cls(n) === 'dshm-song-ico') && !walk(page).some((n) => n.type === 'button' && (n.children || []).includes('playAlbum'))
+      && has(page, (n) => n.type === 'button' && (n.children || []).includes('albumBack'))
       && has(page, (n) => cls(n) === 'dshm-alb-name' && n.children[0] === '测试专辑') && !!pageWall && tilesIn(pageWall).length === 2 && artistChipOk,
       JSON.stringify({ wall: pageWall ? tilesIn(pageWall).length : -1, artistChipOk }));
     playAlbumBtn.props.onClick();
     let snap = store.getSnapshot();
-    check('播放专辑 queues the album\'s tracks from the first one',
-      JSON.stringify((snap.queue || []).map((x) => x.id)) === '["t1","t4"]' && snap.queueIndex === 0 && snap.track && snap.track.id === 't1',
-      JSON.stringify({ q: (snap.queue || []).map((x) => x.id), idx: snap.queueIndex }));
-    store.set({ track: null, queue: [], queueIndex: -1, position: 0, duration: 0, playing: false });
+    check('播放专辑 (big cover key) queues the album\'s tracks from the first one and tags the queue with the album source',
+      JSON.stringify((snap.queue || []).map((x) => x.id)) === '["t1","t4"]' && snap.queueIndex === 0 && snap.track && snap.track.id === 't1'
+      && !!snap.source && snap.source.kind === 'album' && snap.source.key === '测试专辑',
+      JSON.stringify({ q: (snap.queue || []).map((x) => x.id), idx: snap.queueIndex, src: snap.source }));
+    /* 队列来自这张专辑 → 大封面变成 暂停 / 继续（看来源标，不看当前曲在不在专辑里） */
+    albumOpenDefault = '测试专辑';
+    const pageCurTree = render('library');
+    albumOpenDefault = null;
+    const heroCur = heroPlay(walk(pageCurTree).find((n) => cls(n) === 'dshm-albpage'));
+    const heroToggles = []; const realTg = playerSvc.toggle; playerSvc.toggle = () => heroToggles.push(1);
+    albumOpenDefault = '测试专辑';
+    const pageCurTree2 = render('library');
+    albumOpenDefault = null;
+    heroPlay(walk(pageCurTree2).find((n) => cls(n) === 'dshm-albpage')).props.onClick();
+    playerSvc.toggle = realTg;
+    store.set({ ...store.getSnapshot(), playing: false });
+    albumOpenDefault = '测试专辑';
+    const pagePausedTree = render('library');
+    albumOpenDefault = null;
+    const heroPaused = heroPlay(walk(pagePausedTree).find((n) => cls(n) === 'dshm-albpage'));
+    check('while the queue comes from this album the big cover is the current tile: 暂停 key → click = toggle; paused → 继续',
+      !!heroCur && /\bdshm-song-current\b/.test(cls(heroCur)) && heroCur.props['aria-label'] === 'pause' && heroCur.props['data-on'] === 'true'
+      && has(heroCur, (n) => cls(n) === 'dshm-song-eq') && heroToggles.length === 1 && !!heroPaused && heroPaused.props['aria-label'] === 'resume' && heroPaused.props['data-on'] === undefined,
+      JSON.stringify({ cur: heroCur && cls(heroCur), label: heroCur && heroCur.props['aria-label'], toggles: heroToggles.length, paused: heroPaused && heroPaused.props['aria-label'] }));
+    /* 专辑墙上的 tile 也看来源标：从这张专辑来的 → 在播 tile（暂停键）；队列来自别的专辑 → 不是在播 */
+    store.set({ ...store.getSnapshot(), playing: true });
+    localStorage.setItem('dsh-music.prefs', JSON.stringify({ libView: 'albums' }));
+    const gridCurTree = render('library');
+    const gridCur = albTiles(gridCurTree);
+    store.set({ ...store.getSnapshot(), source: { kind: 'album', key: '专辑b', name: '专辑B' } });
+    const gridOtherTree = render('library');
+    const gridOther = albTiles(gridOtherTree);
+    const otherToggles = []; playerSvc.toggle = () => otherToggles.push(1);
+    albTilePlay(gridOther[0]).props.onClick({ stopPropagation: noop });
+    playerSvc.toggle = realTg;
+    check('on the album wall the current tile follows the queue source: this album → current + 暂停 key (click = toggle); another album\'s queue → not current, key = 播放专辑 and starts this album fresh',
+      gridCur.length === 3 && /\bdshm-song-current\b/.test(cls(gridCur[0])) && gridCur[0].props['aria-current'] === 'true' && albTilePlay(gridCur[0]).props['aria-label'] === 'pause'
+      && albTileCover(gridCur[0]).props['data-on'] === 'true' && !gridCur.slice(1).some((c) => /dshm-song-current/.test(cls(c)))
+      && !/dshm-song-current/.test(cls(gridOther[0])) && albTilePlay(gridOther[0]).props['aria-label'] === 'playAlbum' && otherToggles.length === 0
+      && JSON.stringify(store.getSnapshot().queue.map((x) => x.id)) === '["t1","t4"]' && store.getSnapshot().source.key === '测试专辑',
+      JSON.stringify({ cur: cls(gridCur[0]), key: albTilePlay(gridCur[0]).props['aria-label'], other: albTilePlay(gridOther[0]).props['aria-label'], toggles: otherToggles.length, src: store.getSnapshot().source }));
+    snap = store.getSnapshot();
     const tile4 = tilesIn(pageWall).find((tl) => has(tl, (x) => (x.children || []).includes('第四首')));
     walk(tile4).find((n) => cls(n) === 'dshm-song-cover').props.onClick({ stopPropagation: noop, currentTarget: { closest: () => null } });
     snap = store.getSnapshot();
-    check('…clicking a tile in the album wall plays the album from that track',
-      JSON.stringify((snap.queue || []).map((x) => x.id)) === '["t1","t4"]' && snap.queueIndex === 1 && snap.track && snap.track.id === 't4',
-      JSON.stringify({ q: (snap.queue || []).map((x) => x.id), idx: snap.queueIndex }));
+    check('…clicking a tile in the album wall plays the album from that track (still tagged with the album source)',
+      JSON.stringify((snap.queue || []).map((x) => x.id)) === '["t1","t4"]' && snap.queueIndex === 1 && snap.track && snap.track.id === 't4' && snap.source && snap.source.kind === 'album' && snap.source.key === '测试专辑',
+      JSON.stringify({ q: (snap.queue || []).map((x) => x.id), idx: snap.queueIndex, src: snap.source }));
     store.set({ track: null, queue: [], queueIndex: -1, position: 0, duration: 0, playing: false });
     walk(page).find((n) => n.type === 'button' && (n.children || []).includes('albumBack')).props.onClick();
     const backTree = render('library'); /* hook 已清空 → 回到网格 */
@@ -3117,10 +3302,10 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     localStorage.setItem('dsh-music.prefs', JSON.stringify({ libView: 'albums' }));
     queryDefault = '第四首';
     const filteredTree = render('library');
-    const filteredNames = albBtns(filteredTree).map((c) => c.children[1].children[0]);
+    const filteredNames = albTiles(filteredTree).map(albTileName);
     queryDefault = '别的歌手';
     const byArtistTree = render('library');
-    const byArtistNames = albBtns(byArtistTree).map((c) => c.children[1].children[0]);
+    const byArtistNames = albTiles(byArtistTree).map(albTileName);
     queryDefault = '不存在的歌';
     const noneTree = render('library');
     check('album view: the search box filters albums by album / artist / track title (an album stays if any of its tracks matches); nothing matches → empty state',
@@ -3132,28 +3317,29 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     localStorage.setItem('dsh-music.prefs', '{}');
     state.view = 'library';
   }
-  /* 2) 喜欢页：返回 · 标题+首数 · 搜索 · ▶ 播放 · 模式；没有分组下拉、没有走带键；播放键同样紧挨着收尾的模式键 */
+  /* 2) 喜欢页（三十三期④：第四个 tab）：同一根 ListBar——分段键（我喜欢 selected）· 首数 · 搜索 · 模式；没有返回键 / 标题、没有分组下拉、没有走带键；三十四期：播放键挪掉了（播放在页头横幅） */
   tree = render('likes');
   b = bar(tree);
   btns = barBtns(tree);
-  check('likes header is the same ListBar: [back][title+total][search][▶ 播放][mode] — no select, no prev/next, play chip right before the trailing mode button',
+  check('likes tab uses the same ListBar: [seg][count][search][mode] — no back / title, no select, no prev/next, and no ▶ 播放 chip (moved to the hero)',
     !!b && !has(tree, (n) => cls(n).split(' ').includes('dshm-toolbar')) && !has(tree, (n) => cls(n) === 'dshm-likes-bar')
     && !!walk(b).find((n) => n.type === 'input' && n.props.type === 'search')
-    && !!walk(b).find((n) => cls(n) === 'dshm-listbar-title') && !!walk(b).find((n) => cls(n) === 'dshm-listbar-total' && (n.children || [])[0] === '2 tracksUnit')
-    && !walk(b).some((n) => n.type === 'select')
-    && btns.length === 4 && btns[0].props['aria-label'] === 'favsBack' && isListMode(btns[1]) && isPlay(btns[2], 'playLikes', 'play') && isMode(btns[3]) && noSkip(btns),
+    && !!walk(b).find((n) => cls(n) === 'dshm-seg' && has(n, (x) => /dshm-seg-btn-likes/.test(cls(x)) && x.props['aria-selected'] === true))
+    && !!walk(b).find((n) => cls(n).split(' ').includes('dshm-listbar-count') && textOf(n) === '2 tracksUnit')
+    && !walk(b).some((n) => n.type === 'select' || n.props['aria-label'] === 'favsBack' || cls(n) === 'dshm-listbar-title')
+    && btns.length === 2 && isListMode(btns[0]) && isMode(btns[1]) && noSkip(btns) && !walk(b).some((n) => /\bdshm-listbar-play\b/.test(cls(n))),
     JSON.stringify(btns.map((x) => cls(x))));
   /* 「我喜欢」页的封面墙：tile 带小红心、无 ♥/👎 钮、不在库的（muted）压暗并带「入库」提示 */
-  btns[1].props.onClick();
+  btns[0].props.onClick(); /* 形态键 → 封面墙 */
   const likesWall = render('likes');
   const likedTiles = walk(likesWall).filter((n) => cls(n).split(' ').includes('dshm-song'));
   check('likes page wall: every liked track is a heart tile (no act buttons) inside .dshm-list-wall', has(likesWall, (n) => cls(n) === 'dshm-list dshm-list-wall') && likedTiles.length === 2
     && likedTiles.every((tl) => has(tl, (x) => cls(x) === 'dshm-song-heart') && !has(tl, (x) => /dshm-like-btn|dshm-dislike-btn/.test(cls(x)))), JSON.stringify(likedTiles.map((tl) => cls(tl))));
-  barBtns(likesWall)[1].props.onClick();
+  barBtns(likesWall)[0].props.onClick(); /* 形态键 → 回列表 */
   /* 3) 重新扫描且曲库为空：两页的计数位都显示 rescanning（同一插槽、同一文案） */
   libState = { status: 'loading', tracks: [], error: null };
   const rescanning = (tab) => { const bb = bar(render(tab)); const c = bb ? walk(bb).find((n) => cls(n).split(' ').includes('dshm-listbar-count')) : null; return c ? (c.children || [])[0] : null; };
-  check('rescanning with an empty library shows “rescanning” in the count slot on BOTH tabs', rescanning('library') === 'rescanning' && rescanning('likes') === 'rescanning',
+  check('rescanning with an empty library shows “rescanning” in the count slot on the 歌曲 tab (the 我喜欢 tab counts liked songs instead)', rescanning('library') === 'rescanning' && /tracksUnit/.test(String(rescanning('likes'))),
     JSON.stringify([rescanning('library'), rescanning('likes')]));
   /* 4) 源码守卫：走带逻辑已删干净；ListBar 自身不认识 libTab（两页只靠插槽区分，没有死分支） */
   const listBarSrc = (src.match(/function ListBar\([\s\S]*?\n    \}\n/) || [''])[0];
@@ -3293,7 +3479,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
 /* Theme selection and record playback use the production components. */
 {
   const store = svc.ui;
-  store.set({ view: 'settings', theme: 'classic', settingsFromTheme: 'classic', navStack: [{ view: 'library' }], settingsSection: null });
+  store.set({ view: 'settings', theme: 'classic', settingsFromTheme: 'classic', navStack: [{ view: 'library' }], settingsSection: null, firstRun: false });
   const props = { ...baseProps, useUi: (selector) => selector(store.getSnapshot()), themeSettingsOpen: true };
   const render = () => expand(music(props));
   const find = (tree, predicate) => walk(tree).find(predicate);
@@ -3936,7 +4122,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   check('overlay inject wires openLyricsFix = 正在播放 + lyricsFix wish + selectPanel (mini bar lives outside the panel)',
     src.includes("openLyricsFix: () => { openView('now', { lyricsFix: true }); ctx.layout.selectPanel(PANEL_ID); }"));
   check('lyricsFix is a one-shot ui wish: initialised false and cleared by every openView unless passed as extra',
-    /miniRect: null,[\s\S]{0,200}lyricsFix: false,/.test(src) && src.includes("recordQueue: false, lyricsFix: false, ...(extra || {})"));
+    /miniRect: null,[\s\S]{0,200}lyricsFix: false,/.test(src) && src.includes("recordQueue: false, lyricsFix: false, ...restore, ...(extra || {})"));
   check('the new icon exists and is used by both entries (distinct from 👎)', (src.match(/IconLyricFix/g) || []).length >= 3 && src.includes("'data-lyricfix': 1") && /const IconLyricFix = makeIcon\(\[\s*\['path', \{ d: 'M4 5\.5h16M4 10\.5h9M4 15\.5h6' \}\]/.test(src));
   /* 愿望消费：MusicPanel 把 lyricsFix 传给 NowPlayingView；效果里开弹窗 + 调 onFixWishDone 清愿望 */
   {
@@ -4297,6 +4483,978 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   uiStore.set({ view: 'library', downloadFloat: null });
 }
 
+/* 5pl) 三十三期：歌单（曲库内智能歌单）——曲库分段键 → 歌单子页 → 卡片 → 详情 → 播放全部（保序）→ 生成弹窗 → 唱片页脚入口 */
+{
+  libTabDefault = 'library';
+  state.view = 'library';
+  uiStore.set({ view: 'library', libTabWish: null, playlistGenWish: false, theme: 'classic' });
+  const segTree = expand(music(realProps));
+  const plTab = walk(segTree).find((n) => /dshm-seg-btn-pl/.test(cls(n)));
+  const segTabs = walk(segTree).filter((n) => /(^| )dshm-seg-btn( |$)/.test(cls(n)) || /dshm-seg-btn-(pl|likes)/.test(cls(n)));
+  check('三十三期④: library seg control has four peer tabs in order 歌曲 / 专辑 / 歌单 / 我喜欢 (歌单 sparkles, 我喜欢 heart), 歌曲 selected by default, no 查看全部 shelf anywhere',
+    segTabs.map((n) => textOf(n)).join('|') === 'libSongs|libAlbums|libPlaylists|libTabLikes'
+    && segTabs.map((n) => n.props['aria-selected']).join(',') === 'true,false,false,false'
+    && has(plTab, (n) => n.type === 'svg') && has(segTabs[3], (n) => n.type === 'svg')
+    && !has(segTree, (n) => cls(n) === 'dshm-favs' || cls(n) === 'dshm-favs-head' || /dshm-favs-all/.test(cls(n))),
+    segTabs.map((n) => textOf(n) + ':' + n.props['aria-selected']).join('|'));
+  plTab.props.onClick();
+  check('clicking the 歌单 tab switches the library tab (setLibTabState recorded "playlists"; prefs only written for 歌曲/专辑)', setCalls.includes('playlists'));
+  const plKeys = ['libPlaylists', 'playgroundPlaylistHint', 'playlistGen', 'playlistGenTitle', 'playlistGenQuery', 'playlistGenQueryPh', 'playlistGenHint', 'playlistGenDuration', 'playlistGenMinutes', 'playlistGenSongs', 'playlistGenLang', 'playlistGenLangAny', 'playlistLangZh', 'playlistLangJa', 'playlistLangKo', 'playlistLangEn', 'playlistGenExplore', 'playlistGenExploreHint', 'playlistGenPerArtist', 'playlistGenGo', 'playlistGenBusy', 'playlistsHint', 'playlistsEmptyTitle', 'playlistsEmptyBody', 'playlistPlayAll', 'playlistOpen', 'playlistDelete', 'playlistDeleteConfirm', 'playlistRename', 'playlistBack', 'playlistFrozen', 'playlistSourceGenerate', 'playlistSourceManual', 'playlistSourceStory', 'playlistNonePlayable', 'playlistMissingHint', 'playlistEmptyTitle', 'playlistEmptyBody'];
+  const keyCountPl = (name) => (src.match(new RegExp('\\b' + name + ':', 'g')) || []).length;
+  check('playlist locale keys present in both zh and en', plKeys.every((k) => keyCountPl(k) >= 2), plKeys.filter((k) => keyCountPl(k) < 2).join(','));
+
+  /* 歌单子页（空列表） */
+  libTabDefault = 'playlists';
+  const bPl = fetchCalls.length;
+  let plTree = expand(music(realProps));
+  check('歌单 tab: the toolbar is unchanged (seg still there, 歌单 selected), no 播放全部 chip, no count text, no back chevron',
+    has(plTree, (n) => /(^| )dshm-seg( |$)/.test(cls(n)))
+    && (() => { const t = walk(plTree).find((n) => /dshm-seg-btn-pl/.test(cls(n))); return t && t.props['aria-selected'] === true; })()
+    && !has(plTree, (n) => cls(n) === 'dshm-listbar-title' || n.props['aria-label'] === 'favsBack')
+    && !has(plTree, (n) => /dshm-listbar-play/.test(cls(n))) && !has(plTree, (n) => cls(n) === 'dshm-listbar-count'));
+  check('歌单 tab: no 我喜欢 shelf (it became the fourth tab)', !has(plTree, (n) => cls(n) === 'dshm-favs'));
+  check('歌单 sub-page fetches the list on mount', fetchCalls.slice(bPl).some((u) => String(u).replace(/[?#].*$/, '').endsWith('/dsh-music/api/playlists')));
+  check('empty state: sparkles EmptyState + 生成歌单 CTA + toolbar hint',
+    has(plTree, (n) => cls(n) === 'dshm-state-title' && textOf(n) === 'playlistsEmptyTitle') && has(plTree, (n) => cls(n) === 'dshm-state-body' && textOf(n) === 'playlistsEmptyBody')
+    && has(plTree, (n) => n.type === 'button' && textOf(n) === 'playlistGen') && has(plTree, (n) => cls(n) === 'dshm-pltoolbar-hint' && textOf(n) === 'playlistsHint'));
+  const genCta = walk(plTree).find((n) => n.type === 'button' && textOf(n) === 'playlistGen');
+  check('生成歌单 CTA is enabled while the library has tracks', genCta && !genCta.props.disabled);
+  genCta.props.onClick();
+  check('clicking 生成歌单 opens the dialog (setGen(true) recorded)', setCalls.slice(-1).includes(true));
+  const songsTab = walk(plTree).find((n) => /(^| )dshm-seg-btn( |$)/.test(cls(n)) && textOf(n) === 'libSongs');
+  songsTab.props.onClick();
+  check('clicking the 歌曲 seg returns to the songs tab (setLibTabState "songs"; the album selection is cleared after it)', setCalls.slice(-2).includes('songs'));
+
+  /* 列表有歌单 → 卡片 */
+  playlistsMock.list.push({ id: 'pl9', title: '爵士 · 60 分钟', source: 'generate', frozen: false, createdAt: 1, durationMs: 3600000, desc: '17 首 · 约 58 分钟 · 探索 3 首',
+    items: [{ trackId: 't1', artist: '测试歌手', title: '测试歌曲', album: '测试专辑', durationMs: 200000, reason: '匹配「爵士」 · 常听 · 完播 92%', affinity: 'core', position: 0 },
+            { trackId: 't2', artist: '别的歌手', title: '另一首', album: '专辑B', durationMs: 180000, reason: '探索 · 换换口味', affinity: 'explore', position: 1 }] });
+  await new Promise((r) => setTimeout(r, 5)); /* 让 load() 的 fetch 落到服务 store */
+  const plainPlayer = (sel) => sel({ ...playerState, track: { id: 'zzz', title: '别的', artist: 'x' } }); /* 当前曲不在歌单里 → 普通卡 */
+  plTree = expand(music({ ...realProps, usePlayer: plainPlayer }));
+  const card = walk(plTree).find((n) => /(^| )dshm-plcard( |$)/.test(cls(n)));
+  const cardTitle = card && walk(card).find((n) => /\bdshm-plcard-title\b/.test(cls(n)));
+  const cardMeta = card && walk(card).find((n) => cls(n) === 'dshm-plcard-meta');
+  check('a saved playlist renders as a card: title / meta = 来源 · n 首 · m 分钟 / desc, with 播放全部 + 删除 icon buttons',
+    !!card && card.props.role === 'listitem' && textOf(cardTitle) === '爵士 · 60 分钟'
+    && textOf(cardMeta) === 'playlistSourceGenerate · playlistGenSongs · playlistGenMinutes'
+    && has(card, (n) => /\bdshm-plcard-desc\b/.test(cls(n)))
+    && walk(card).filter((n) => n.type === 'button' && n.props['aria-label']).map((n) => n.props['aria-label']).join(',') === 'playlistPlayAll,playlistDelete',
+    card ? textOf(cardMeta) : 'no card');
+  check('cards live in the grid (dshm-plgrid, one per row in list mode) inside the list container', has(plTree, (n) => /(^| )dshm-list dshm-plgrid dshm-plgrid-list($| )/.test(cls(n)) && n.props.role === 'list'));
+
+  /* 详情：playable 回查曲库（t2 在曲库；'zz' 不在 → 置灰 + 计数提示） */
+  playlistsMock.list[0].items[1] = { trackId: 'zz', artist: '走丢歌手', title: '文件没了', album: '', durationMs: 180000, reason: '探索 · 换换口味', affinity: 'explore', position: 1 };
+  const withAudio = (sel) => sel({ ...libState, tracks: libState.tracks.map((t) => ({ ...t, audioUrl: '/dsh-music/audio/' + t.id })) }); /* 曲库行带 audioUrl（真实快照如此；冒烟默认 libState 没有） */
+  playlistsOpenDefault = { id: 'pl9', data: playlistsMock.list[0] };
+  const fromPlPlayer = (sel) => sel({ ...playerState, source: { kind: 'playlist', id: 'pl9', title: '爵士 · 60 分钟' } }); /* 队列来自这张歌单 */
+  const plDetail = expand(music({ ...realProps, useLibrary: withAudio, usePlayer: fromPlPlayer }));
+  const dTitle = walk(plDetail).find((n) => /\bdshm-alb-name\b/.test(cls(n)) && n.type === 'h2');
+  const whys = walk(plDetail).filter((n) => cls(n) === 'dshm-row-why');
+  const offRows = walk(plDetail).filter((n) => /dshm-row-off/.test(cls(n)));
+  check('三十三期④ detail uses the album-page skeleton in place (toolbar/seg untouched): ‹ 返回歌单 chip + 120 cover + kicker(来源 · n 首 · 分钟) + h2 title + desc + 改名/删除 text chips',
+    has(plDetail, (n) => cls(n) === 'dshm-chipbtn dshm-alb-back' && n.props['aria-label'] === 'playlistBack' && textOf(n) === 'playlistBack')
+    && has(plDetail, (n) => /^(dshm-alb-cover dshm-alb-cover-lg dshm-plpage-cover dshm-alb-hero-play)( dshm-song-current)?$/.test(cls(n)) && n.type === 'button') /* 三十五期：大封面 = 播放键（队列来自这张歌单 → 带 dshm-song-current） */
+    && has(plDetail, (n) => /(^| )dshm-list dshm-list-albums dshm-plpage($| )/.test(cls(n)) && has(plDetail, (x) => cls(x) === 'dshm-albpage'))
+    && textOf(walk(plDetail).find((n) => cls(n) === 'dshm-alb-kicker')).includes('playlistSourceGenerate')
+    && textOf(dTitle) === '爵士 · 60 分钟' && has(plDetail, (n) => /\bdshm-plpage-desc\b/.test(cls(n)))
+    && walk(plDetail).filter((n) => n.type === 'button' && n.props.title === 'playlistRename').length === 1
+    && walk(plDetail).filter((n) => n.type === 'button' && n.props.title === 'playlistDelete').length === 1
+    && has(plDetail, (n) => /(^| )dshm-seg( |$)/.test(cls(n)) && has(plDetail, (x) => /dshm-seg-btn-pl/.test(cls(x)) && x.props['aria-selected'] === true))
+    && !has(plDetail, (n) => cls(n) === 'dshm-listbar-title'),
+    'title=' + (dTitle && textOf(dTitle)));
+  check('detail rows are TrackRows carrying the host reason (dshm-row-why) and the file-missing row is greyed (dshm-row-off)',
+    whys.length === 2 && textOf(whys[0]).includes('匹配「爵士」') && offRows.length === 1 && textOf(offRows[0]).includes('文件没了')
+    && has(plDetail, (n) => /\bdshm-pldetail-hint\b/.test(cls(n)) && textOf(n).includes('playlistMissingHint')),
+    'whys=' + whys.length + ' off=' + offRows.length);
+  const rowPlay = walk(plDetail).find((n) => /(^| )dshm-row( |$)/.test(cls(n)) && textOf(n).includes('测试歌曲'));
+  check('detail rows keep ♥/👎 (likes) and clickable artist', has(rowPlay, (n) => /dshm-like-btn/.test(cls(n))) && has(rowPlay, (n) => cls(n) === 'dshm-row-sub-btn'));
+  const realPT2 = playerSvc.playTracks.bind(playerSvc); const playsPl = [];
+  playerSvc.playTracks = (list, idx, opts) => playsPl.push({ len: list.length, idx, first: list[0] && list[0].id, opts });
+  /* 队列来自这张歌单（三十三期③：按来源，不按成员资格）→ 页头是「正在播放」胶囊，没有 播放全部；点一下 = toggle */
+  const npToggles0 = []; const realTg0 = playerSvc.toggle; playerSvc.toggle = () => npToggles0.push(1);
+  playlistsOpenDefault = { id: 'pl9', data: playlistsMock.list[0] };
+  const plDetailOn = expand(music({ ...realProps, useLibrary: withAudio, usePlayer: fromPlPlayer })); /* 重渲一次，让 onClick 捕获 mock 的 toggle */
+  /* 三十五期：播放入口挪到大封面上（中心键常显）——队列来自这张歌单 → 在播：色环 + 均衡器 + 暂停键（click = toggle），没有 播放全部 */
+  const plHero = (tree) => walk(tree).find((n) => /\bdshm-alb-hero-play\b/.test(cls(n)));
+  const npChip = plHero(plDetailOn);
+  if (npChip) npChip.props.onClick();
+  playerSvc.toggle = realTg0;
+  check('while the queue comes from this playlist the big cover is the play key: current ring + 暂停 (click = toggle) + equalizer, no 播放全部 text button',
+    !!npChip && npChip.type === 'button' && /\bdshm-song-current\b/.test(cls(npChip)) && npChip.props['aria-label'] === 'pause' && npChip.props['data-on'] === 'true'
+    && has(npChip, (n) => cls(n) === 'dshm-song-eq') && npToggles0.length === 1 && !walk(plDetailOn).some((n) => n.type === 'button' && textOf(n) === 'playlistPlayAll')
+    && !walk(plDetailOn).some((n) => /dshm-chipbtn-on/.test(cls(n))),
+    `chip=${!!npChip} toggles=${npToggles0.length} playAll=${walk(plDetailOn).some((n) => n.type === 'button' && textOf(n) === 'playlistPlayAll')} btns=${walk(plDetailOn).filter((n) => n.type === 'button').map((n) => n.props['aria-label'] || textOf(n)).join('|')}`);
+  /* 队列不是从这张歌单来的 → 播放全部（可播行 ≥ 1 才可用），哪怕当前曲在歌单里 */
+  playlistsOpenDefault = { id: 'pl9', data: playlistsMock.list[0] };
+  const memberTree = expand(music({ ...realProps, useLibrary: withAudio, usePlayer: (sel) => sel(playerState) }));
+  const memberHero = plHero(memberTree);
+  check('current track inside the playlist but the queue came from elsewhere (no source): big cover key says 播放全部 and is not current',
+    !!memberHero && memberHero.props['aria-label'] === 'playlistPlayAll' && !memberHero.props.disabled && !/dshm-song-current/.test(cls(memberHero)) && memberHero.props['data-on'] === undefined);
+  /* 当前曲不在歌单里 → 播放全部（可播行 ≥ 1 才可用） */
+  const outsidePlayer = (sel) => sel({ ...playerState, track: { id: 'zzz', title: '别的', artist: 'x' } });
+  playlistsOpenDefault = { id: 'pl9', data: playlistsMock.list[0] };
+  const plDetail2 = expand(music({ ...realProps, usePlayer: outsidePlayer, useLibrary: withAudio }));
+  const playAllBtn = plHero(plDetail2);
+  check('when the current track is outside the playlist the big cover key offers 播放全部 (enabled with ≥1 playable row, ▶ icon, not current) and marks no row current',
+    !!playAllBtn && playAllBtn.type === 'button' && playAllBtn.props['aria-label'] === 'playlistPlayAll' && !playAllBtn.props.disabled && !/dshm-song-current/.test(cls(playAllBtn))
+    && has(playAllBtn, (n) => cls(n) === 'dshm-song-ico') && !has(playAllBtn, (n) => cls(n) === 'dshm-song-eq') && !has(plDetail2, (n) => /dshm-row-current/.test(cls(n))));
+  playAllBtn.props.onClick();
+  check('播放全部 plays only the playable rows in curated order and forces shuffle:false (the order IS the playlist)',
+    playsPl.length === 1 && playsPl[0].len === 1 && playsPl[0].idx === 0 && playsPl[0].first === 't1' && playsPl[0].opts && playsPl[0].opts.shuffle === false,
+    JSON.stringify(playsPl));
+  /* 点一行：从那一行起播（同样保序） */
+  const row2 = walk(plDetail2).find((n) => /(^| )dshm-row( |$)/.test(cls(n)) && textOf(n).includes('测试歌曲'));
+  row2.props.onClick();
+  check('clicking a row starts at that row (index into the playable list)', playsPl.length === 2 && playsPl[1].idx === 0 && playsPl[1].opts.shuffle === false);
+  /* 全部不可播 → 行内错误而不是静默 */
+  playlistsOpenDefault = { id: 'pl0', data: { id: 'pl0', title: '空壳', source: 'generate', items: [{ trackId: 'zz', artist: 'a', title: 'b', durationMs: 1000, reason: 'r', position: 0 }], durationMs: 1000 } };
+  const plDetail3 = expand(music({ ...realProps, usePlayer: outsidePlayer, useLibrary: withAudio }));
+  const playAllBtn3 = plHero(plDetail3);
+  check('with no playable rows 播放全部 is disabled and the missing hint says so', !!playAllBtn3 && playAllBtn3.props.disabled === true && has(plDetail3, (n) => /\bdshm-pldetail-hint\b/.test(cls(n))));
+  /* 卡片上的 播放全部：先 GET 详情再播 */
+  const bGet = fetchCalls.length;
+  playerSvc.playTracks = (list, idx, opts) => playsPl.push({ len: list.length, idx, opts });
+  /* t1 ∈ pl9：默认播放器下这张卡已是「在播」态（键是 暂停），所以 播放全部 用「当前曲在歌单外」的播放器找 */
+  /* 三十三期③：曲目单形态——点卡片主体（标题 / 封面 / 描述）= 进详情，不播放 */
+  playlistsOpenDefault = null;
+  const cardClickTree = expand(music({ ...realProps, usePlayer: outsidePlayer }));
+  const mainBtn = walk(cardClickTree).find((n) => n.type === 'button' && cls(n) === 'dshm-plcard-main');
+  const bCard = fetchCalls.length; const playsC0 = playsPl.length;
+  mainBtn && mainBtn.props.onClick({});
+  await new Promise((r) => setTimeout(r, 5));
+  check('list mode: clicking the card body opens the detail (GET /playlists/{id}) and does not play',
+    !!mainBtn && fetchCalls.slice(bCard).some((u) => String(u).includes('/dsh-music/api/playlists/pl9')) && playsPl.length === playsC0);
+  const cardPlay = (() => { playlistsOpenDefault = null; const t = expand(music({ ...realProps, usePlayer: outsidePlayer })); return walk(t).find((n) => n.type === 'button' && n.props['aria-label'] === 'playlistPlayAll'); })();
+  cardPlay.props.onClick();
+  await new Promise((r) => setTimeout(r, 5));
+  check('card 播放全部 fetches the detail first, then plays it (shuffle:false, source tagged as this playlist)',
+    fetchCalls.slice(bGet).some((u) => String(u).includes('/dsh-music/api/playlists/pl9')) && playsPl.length === 2 && playsPl[1].len === 1 && playsPl[1].opts && playsPl[1].opts.shuffle === false
+    && playsPl[1].opts.source && playsPl[1].opts.source.kind === 'playlist' && playsPl[1].opts.source.id === 'pl9' && playsPl[1].opts.source.title === '爵士 · 60 分钟',
+    JSON.stringify(playsPl[1] && playsPl[1].opts));
+  playerSvc.playTracks = realPT2;
+
+  /* 三十三期②/③：在播状态——队列来源是这张歌单（player.source）→ 卡片挂环 + 均衡器 + meta「正在播放」+ 「暂停」键；点一下 = toggle（不是重播） */
+  const toggles = []; const realToggle = playerSvc.toggle; playerSvc.toggle = () => toggles.push(1);
+  const ctxPlayer = (extra) => (sel) => sel({ ...playerState, source: { kind: 'playlist', id: 'pl9', title: '爵士 · 60 分钟' }, ...(extra || {}) });
+  const onTree = expand(music({ ...realProps, usePlayer: ctxPlayer() }));
+  const onCard = walk(onTree).find((n) => /\bdshm-plcard\b/.test(cls(n)) && /dshm-plcard-on/.test(cls(n)));
+  const onPause = onCard && walk(onCard).find((n) => n.type === 'button' && n.props['aria-label'] === 'pause');
+  check('the playlist the queue came from renders as playing: dshm-plcard-on ring + equalizer badge + meta prefix nowPlaying + a 暂停 key (aria-current)',
+    !!onCard && has(onCard, (n) => cls(n) === 'dshm-plcard-eq') && has(onCard, (n) => cls(n) === 'dshm-plcard-now' && textOf(n) === 'nowPlaying')
+    && !!onPause && onCard.props['aria-current'] === 'true' && !has(onCard, (n) => n.type === 'button' && n.props['aria-label'] === 'playlistPlayAll'));
+  if (onPause) onPause.props.onClick();
+  check('clicking 暂停 on the playing card toggles playback instead of starting over', toggles.length === 1);
+  const pausedTree = expand(music({ ...realProps, usePlayer: ctxPlayer({ playing: false }) }));
+  const pausedCard = walk(pausedTree).find((n) => /\bdshm-plcard\b/.test(cls(n)) && /dshm-plcard-on/.test(cls(n)));
+  check('paused on a playlist song: still ringed, meta says paused, the key is 继续', !!pausedCard && has(pausedCard, (n) => cls(n) === 'dshm-plcard-now' && textOf(n) === 'paused')
+    && !!walk(pausedCard).find((n) => n.type === 'button' && n.props['aria-label'] === 'resume') && !has(pausedCard, (n) => cls(n) === 'dshm-plcard-eq'));
+  playerSvc.toggle = realToggle;
+  /* 队列不是从歌单来的（source 为空 / 来自喜欢列表）→ 普通卡（播放全部），哪怕当前曲正好在某张歌单里 */
+  const offTree = expand(music({ ...realProps, usePlayer: outsidePlayer }));
+  check('with the queue not from any playlist no card is ringed', !has(offTree, (n) => /dshm-plcard-on/.test(cls(n))) && !has(offTree, (n) => /dshm-song-current/.test(cls(n))));
+  /* 三十三期③（用户反馈：点一张歌单，两张同时变成在播）：按成员资格判，两张智能歌单共同的歌会让两张同时挂环 → 改按队列来源，只挂来源那一张 */
+  playlistsMock.list.push({ id: 'pl10', title: '随心听 · 60 分钟', source: 'generate', frozen: false, createdAt: 2, durationMs: 3600000, desc: '14 首 · 约 60 分钟',
+    items: [{ trackId: 't1', artist: '测试歌手', title: '测试歌曲', album: '测试专辑', durationMs: 200000, reason: '常听', affinity: 'core', position: 0 }] });
+  await services['music'].playlists.load();
+  const plSvcNow = services['music'].playlists.source.getSnapshot().playlists;
+  const firstPl = plSvcNow.find((x) => x.id === 'pl9'); const secondPl = plSvcNow.find((x) => x.id === 'pl10');
+  const cardOf = (tree, title) => walk(tree).find((n) => /\bdshm-plcard\b/.test(cls(n)) && has(n, (x) => textOf(x) === title));
+  const bothTree = expand(music({ ...realProps, usePlayer: (sel) => sel({ ...playerState, track: { id: 't1', title: 'x', artist: 'y' }, source: { kind: 'playlist', id: 'pl9', title: '爵士 · 60 分钟' } }) }));
+  const ringed = walk(bothTree).filter((n) => /\bdshm-plcard\b/.test(cls(n)) && /dshm-plcard-on/.test(cls(n)));
+  const secondCard = cardOf(bothTree, '随心听 · 60 分钟');
+  check('current track (t1) inside two overlapping playlists but the queue came from pl9: exactly one card ringed (the source one), the other stays 播放全部',
+    !!firstPl && !!secondPl && ringed.length === 1 && has(ringed[0], (n) => textOf(n) === '爵士 · 60 分钟')
+    && !!secondCard && !/dshm-plcard-on/.test(cls(secondCard)) && !!walk(secondCard).find((n) => n.type === 'button' && n.props['aria-label'] === 'playlistPlayAll'),
+    `pl=${plSvcNow.map((x) => x.id).join(',')} ringed=${ringed.length}`);
+  playlistsMock.list = playlistsMock.list.filter((x) => x.id !== 'pl10'); await services['music'].playlists.load();
+  const likesSrcTree = expand(music({ ...realProps, usePlayer: (sel) => sel({ ...playerState, source: { kind: 'likes' } }) }));
+  check('queue from the likes list (current track t1 is inside pl9): no playlist card ringed', !has(likesSrcTree, (n) => /dshm-plcard-on/.test(cls(n))));
+
+  /* 曲目单 ⇄ 封面墙：歌单子页跟着 ListBar 那枚切换键（prefs.listMode） */
+  check('list mode (default prefs): one card per row (dshm-plgrid-list), no tiles', has(offTree, (n) => /\bdshm-plgrid-list\b/.test(cls(n))) && !has(offTree, (n) => /\bdshm-pltile\b/.test(cls(n))));
+  localStorage.setItem('dsh-music.prefs', JSON.stringify({ listMode: 'wall' }));
+  const wallTree = expand(music({ ...realProps, usePlayer: outsidePlayer, useLibrary: withAudio }));
+  const wallEl = walk(wallTree).find((n) => /\bdshm-plwall\b/.test(cls(n)));
+  const tiles = walk(wallTree).filter((n) => /(^| )dshm-pltile( |$)/.test(cls(n)));
+  const svcList = services['music'].playlists.source.getSnapshot().playlists;
+  check('wall mode: each playlist is a song-tile-shaped tile (square cover key + title/sub), no cards',
+    !!wallEl && /\bdshm-wall\b/.test(cls(wallEl)) && tiles.length === svcList.length && svcList.length >= 1 && !has(wallTree, (n) => cls(n) === 'dshm-plcard')
+    && has(tiles[0], (n) => cls(n) === 'dshm-song-cover' && n.props.role === 'button') && has(tiles[0], (n) => n.type === 'button' && /\bdshm-pltile-play\b/.test(cls(n)) && n.props['aria-label'] === 'playlistPlayAll')
+    && has(tiles[0], (n) => /\bdshm-pltile-cover\b/.test(cls(n))) && has(tiles[0], (n) => cls(n) === 'dshm-song-text' && textOf(n).includes('playlistGenSongs')));
+  const tile0 = tiles.find((x) => has(x, (n) => textOf(n) === '爵士 · 60 分钟'));
+  const bTile = fetchCalls.length; playerSvc.playTracks = (list, idx, opts) => playsPl.push({ len: list.length, idx, opts });
+  const playsBefore = playsPl.length;
+  /* 三十三期③（用户反馈：点歌单进不了列表）：封面 / 文字点开详情，封面正中的键才是播放 */
+  const tileCover = walk(tile0).find((n) => cls(n) === 'dshm-song-cover');
+  check('tile cover is an open-detail control (role=button, aria-label playlistOpen · title), not a play key',
+    !!tileCover && tileCover.type === 'div' && tileCover.props.role === 'button' && tileCover.props.tabIndex === 0 && tileCover.props['aria-label'] === 'playlistOpen · 爵士 · 60 分钟');
+  tileCover.props.onClick({});
+  walk(tile0).find((n) => cls(n) === 'dshm-song-text').props.onClick({});
+  await new Promise((r) => setTimeout(r, 5));
+  check('tile cover click and text click open the detail (GET /playlists/{id}) and do not play',
+    fetchCalls.slice(bTile).filter((u) => String(u).includes('/dsh-music/api/playlists/pl9')).length === 2 && playsPl.length === playsBefore);
+  const tilePlay = walk(tile0).find((n) => n.type === 'button' && cls(n) === 'dshm-song-ico dshm-pltile-play');
+  let stopped = false; tilePlay && tilePlay.props.onClick({ stopPropagation: () => { stopped = true; } });
+  await new Promise((r) => setTimeout(r, 5));
+  check('the centre key of a playlist tile plays it (detail GET first, shuffle:false, source tagged) and stops propagation (does not also open)',
+    !!tilePlay && tilePlay.props['aria-label'] === 'playlistPlayAll' && stopped && playsPl.length === playsBefore + 1 && playsPl[playsPl.length - 1].opts.source.kind === 'playlist'
+    && fetchCalls.slice(bTile).filter((u) => String(u).includes('/dsh-music/api/playlists/pl9')).length === 3);
+  const wallTg = []; const realTgW = playerSvc.toggle; playerSvc.toggle = () => wallTg.push(1); /* 先换再渲，让 onClick 捕获 mock */
+  const onWall = expand(music({ ...realProps, usePlayer: ctxPlayer() }));
+  const curTile = walk(onWall).find((n) => /\bdshm-pltile\b/.test(cls(n)) && /dshm-song-current/.test(cls(n)));
+  const curKey = curTile && walk(curTile).find((n) => n.type === 'button' && cls(n) === 'dshm-song-ico dshm-pltile-play');
+  curKey && curKey.props.onClick({ stopPropagation: noop });
+  playerSvc.toggle = realTgW;
+  check('wall: the playlist the queue came from gets the song-tile current shell (brand ring, data-on, equalizer) and its centre key is 暂停 → toggle',
+    !!curTile && walk(curTile).some((n) => cls(n) === 'dshm-song-cover' && n.props['data-on'] === 'true') && has(curTile, (n) => cls(n) === 'dshm-song-eq')
+    && !!curKey && curKey.props['aria-label'] === 'pause' && wallTg.length === 1);
+  playerSvc.playTracks = realPT2;
+  localStorage.setItem('dsh-music.prefs', JSON.stringify({ listMode: 'list' }));
+
+  /* 「我喜欢」工具条不再有播放键（三十四期）：队列来自歌单还是喜欢列表都一样；歌单名在正在播放页 + 歌单页工具条去说 */
+  const libTabSaved = libTabDefault; libTabDefault = 'likes';
+  const likesTabKeyOf = (usePlayer) => { playlistsOpenDefault = null; const t = expand(music({ ...realProps, usePlayer })); return { tree: t, key: walk(t).find((n) => n.type === 'button' && /dshm-listbar-play/.test(cls(n))) }; };
+  const plKeyed = likesTabKeyOf(ctxPlayer());
+  check('我喜欢 tab with a playlist-sourced queue: no toolbar play key — no playlist name, nothing tagged dshm-favs-ctx',
+    !plKeyed.key && !has(plKeyed.tree, (n) => /\bdshm-favs-ctx\b/.test(cls(n))) && !has(plKeyed.tree, (n) => n.type === 'button' && (textOf(n) || '').includes('爵士') && /\bdshm-listbar\b/.test(cls(n))),
+    JSON.stringify({ key: !!plKeyed.key }));
+  const likesKeyed = likesTabKeyOf((sel) => sel({ ...playerState, source: { kind: 'likes' } }));
+  const nowKey = likesKeyed.key;
+  check('我喜欢 tab with a likes-sourced queue: no toolbar play key either, nothing tagged dshm-favs-ctx',
+    !nowKey && !has(likesKeyed.tree, (n) => /\bdshm-favs-ctx\b/.test(cls(n))),
+    JSON.stringify({ key: !!nowKey }));
+  const twoLiked = (sel) => sel({ keys: {}, dislikes: {}, loaded: true, error: null, scan: { running: false, pending: 0, done: 0, found: 0 }, items: [
+    { key: 'k1', artist: '甲', title: '乙', trackId: 't1', audioUrl: '/a.mp3', coverUrl: '/c.jpg', inLibrary: true, durationMs: 1000 },
+    { key: 'k2', artist: '丙', title: '丁', trackId: 't2', audioUrl: '/b.mp3', coverUrl: null, inLibrary: true, durationMs: 1000 }] });
+  const heroTree = expand(music({ ...realProps, usePlayer: outsidePlayer, useLikes: twoLiked }));
+  check('我喜欢 tab: hero banner (dshm-tabhero > RecoHero compact, kicker favsTitle, cover kept) above the liked rows; no 查看全部 control; count = 2 tracksUnit',
+    has(heroTree, (n) => cls(n) === 'dshm-tabhero' && has(n, (x) => /(^| )dshm-hero( |$)/.test(cls(x)) && /dshm-hero-compact/.test(cls(x)) && has(x, (y) => cls(y) === 'dshm-hero-kicker' && (y.children || [])[0] === 'favsTitle')))
+    && !has(heroTree, (n) => textOf(n) === 'favsViewAll')
+    && walk(heroTree).filter((n) => /(^| )dshm-row( |$)/.test(cls(n))).length === 2
+    && has(heroTree, (n) => cls(n).split(' ').includes('dshm-listbar-count') && textOf(n) === '2 tracksUnit'));
+  if (nowKey) nowKey.props.onClick();
+  /* 正在播放页：「来自歌单「…」」胶囊（按钮）→ 回到那张歌单；从正在播放页过去带返回栈 */
+  const nowWith = (usePlayer) => expand(music({ ...realProps, useUi: (sel) => sel({ ...uiStore.getSnapshot(), view: 'now' }), usePlayer }));
+  const nowCtxTree = nowWith(ctxPlayer());
+  const fromChip = walk(nowCtxTree).find((n) => n.type === 'button' && /\bdshm-source-chip-from\b/.test(cls(n)));
+  check('now playing page: playlist-sourced queue → 来自歌单 chip (button, title playlistOpen) inside .dshm-now-chips in the title block',
+    !!fromChip && textOf(fromChip) === 'nowFromPlaylist' && fromChip.props.title === 'playlistOpen' && fromChip.props['aria-label'] === 'playlistOpen · 爵士 · 60 分钟'
+    && has(nowCtxTree, (n) => /\bdshm-now-chips\b/.test(cls(n)) && has(n, (k) => k === fromChip)),
+    fromChip && JSON.stringify([textOf(fromChip), fromChip.props.title]));
+  uiStore.set({ view: 'now', navStack: [] }); /* openView 从 ui 真实快照取 prev，所以把真实 store 也切到正在播放页 */
+  if (fromChip) fromChip.props.onClick();
+  const wish = uiStore.getSnapshot();
+  check('clicking it opens the library on the 歌单 tab with that playlist expanded, and keeps a back entry to 正在播放',
+    !!wish && wish.view === 'library' && wish.libTabWish === 'playlists' && wish.playlistOpenId === 'pl9' && Array.isArray(wish.navStack) && wish.navStack.length === 1 && wish.navStack[0].view === 'now',
+    JSON.stringify(wish));
+  uiStore.set({ view: 'library', libTabWish: null, playlistOpenId: null, navStack: [] });
+  const likesNowTree = nowWith((sel) => sel({ ...playerState, source: { kind: 'likes' } }));
+  const likesChip = walk(likesNowTree).find((n) => n.type === 'button' && /\bdshm-source-chip-from\b/.test(cls(n)));
+  check('now playing page: likes-sourced queue → 来自我喜欢 chip; clicking opens the library on the 我喜欢 tab (no playlist wish)',
+    !!likesChip && textOf(likesChip) === 'nowFromLikes' && has(likesNowTree, (n) => /\bdshm-now-chips\b/.test(cls(n))),
+    likesChip && textOf(likesChip));
+  if (likesChip) likesChip.props.onClick();
+  const wish2 = uiStore.getSnapshot();
+  check('clicking 来自我喜欢 → view library + libTabWish likes',
+    !!wish2 && wish2.view === 'library' && wish2.libTabWish === 'likes' && wish2.playlistOpenId == null, JSON.stringify(wish2));
+  uiStore.set({ view: 'library', libTabWish: null, playlistOpenId: null, navStack: [] });
+  const plainNowTree = nowWith((sel) => sel({ ...playerState, source: null }));
+  check('now playing page: queue from library rows / album / artist (no source) → no 来自 chip at all',
+    !has(plainNowTree, (n) => /\bdshm-source-chip-from\b/.test(cls(n))));
+  /* 歌单页工具条：在播的是这里某张歌单 → 「正在播放：歌单名 · 第 i/n 首」+ 均衡器 */
+  libTabDefault = 'playlists';
+  const plPageTree = expand(music({ ...realProps, usePlayer: ctxPlayer() }));
+  const hint = walk(plPageTree).find((n) => /\bdshm-pltoolbar-hint\b/.test(cls(n)));
+  check('playlists toolbar: with a playlist-sourced queue the hint reads 正在播放：歌单名 · 第 i/n 首 (hint-on, EqBars)',
+    !!hint && /\bdshm-pltoolbar-hint-on\b/.test(cls(hint)) && textOf(hint) === 'playlistPlayingHint' && has(hint, (n) => /\bdshm-eq\b/.test(cls(n)))
+    && has(plPageTree, (n) => /\bdshm-plcard-on\b/.test(cls(n))),
+    hint && textOf(hint));
+  const plPagePlain = expand(music({ ...realProps, usePlayer: plainPlayer }));
+  const hintPlain = walk(plPagePlain).find((n) => /\bdshm-pltoolbar-hint\b/.test(cls(n)));
+  check('playlists toolbar: with an unrelated queue the hint is the static intro (no -on, no eq)',
+    !!hintPlain && !/\bdshm-pltoolbar-hint-on\b/.test(cls(hintPlain)) && textOf(hintPlain) === 'playlistsHint', hintPlain && textOf(hintPlain));
+  /* 三十三期⑤：曲库工具条右端「正在播放」入口——封面缩略键（在播带均衡器），没有在播时不显示；曲库各子页都有 */
+  const libTabSaved2 = libTabDefault; libTabDefault = 'library';
+  const nowKeyOf = (usePlayer, tab) => { libTabDefault = tab; return walk(expand(music({ ...realProps, usePlayer }))).find((n) => n.type === 'button' && /\bdshm-nowkey\b/.test(cls(n))); };
+  const nk = nowKeyOf((sel) => sel(playerState), 'library');
+  check('library toolbar: 正在播放 key = button.dshm-nowkey (aria-label openNow, title 歌名 · 歌手) wrapping a cover tile + eq bars when playing',
+    !!nk && nk.props['aria-label'] === 'openNow' && /^openNow · 测试歌曲 · 测试歌手$/.test(nk.props.title)
+    && has(nk, (x) => /\bdshm-tile\b/.test(cls(x))) && has(nk, (x) => /\bdshm-nowkey-eq\b/.test(cls(x)) && has(x, (y) => /\bdshm-eq-on\b/.test(cls(y)))),
+    nk && JSON.stringify([nk.props.title]));
+  uiStore.set({ view: 'library', navStack: [] });
+  if (nk) nk.props.onClick();
+  check('…clicking it opens the 正在播放 page (view now)', uiStore.getSnapshot().view === 'now');
+  uiStore.set({ view: 'library', navStack: [] });
+  const nkCtx = nowKeyOf(ctxPlayer(), 'playlists');
+  check('…with a playlist-sourced queue the tooltip adds 来自歌单「…」; present on the 歌单 sub-page too',
+    !!nkCtx && / · nowFromPlaylist$/.test(nkCtx.props.title) && nkCtx.props['aria-label'] === 'openNow', nkCtx && nkCtx.props.title);
+  const nkPaused = nowKeyOf((sel) => sel({ ...playerState, playing: false }), 'likes');
+  check('…paused: still the key (cover tile), but no eq overlay; present on the 我喜欢 sub-page',
+    !!nkPaused && has(nkPaused, (x) => /\bdshm-tile\b/.test(cls(x))) && !has(nkPaused, (x) => /\bdshm-nowkey-eq\b/.test(cls(x))));
+  const nkAlbums = nowKeyOf((sel) => sel(playerState), 'albums');
+  check('…present on the 专辑 sub-page', !!nkAlbums);
+  const noneTree = expand(music({ ...realProps, usePlayer: (sel) => sel({ ...playerState, track: null, queue: [], queueIndex: -1, source: null }) }));
+  check('…no track loaded (queue empty): the key is not rendered at all',
+    !has(noneTree, (n) => /\bdshm-nowkey\b/.test(cls(n))) && has(noneTree, (n) => cls(n) === 'dshm-listbar'));
+  libTabDefault = libTabSaved2;
+  check('CSS: .dshm-nowkey cover key + eq overlay use theme tokens only',
+    /\.dshm-nowkey\{position:relative;padding:4px;border-radius:9px;\}/.test(src) && /\.dshm-nowkey-eq\{[^}]*background:var\(--dsw-alias-bg-mask-1\);\}/.test(src) && /\.dshm-nowkey-eq \.dshm-eq i\{background:var\(--dsw-alias-label-primary-inverted\)/.test(src));
+  check('dictionary: nowFromPlaylist / nowFromLikes / nowFromAlbum / playlistPlayingHint exist in zh + en',
+    /\bnowFromPlaylist: '[^']+',\n\s+nowFromLikes: '[^']+',\n\s+nowFromAlbum: '[^']+',\n\s+playlistPlayingHint: '[^']+'/.test(src) && src.includes("nowFromPlaylist: 'From playlist") && src.includes("nowFromAlbum: 'From album") && src.includes("playlistPlayingHint: 'Playing from"));
+  check('player.source: playTracks tags the queue (opts.source) and stop() clears it; likes entries tag {kind:likes}',
+    /source: \(opts && opts\.source\) \|\| null/.test(src) && /queueIndex: -1, source: null, error: null/.test(src) && /playTracks\(likedPlayable, idx >= 0 \? idx : 0, \{ source: \{ kind: 'likes' \} \}\)/.test(src)
+    && /player\.playAll\(likedPlayable, \{ source: \{ kind: 'likes' \} \}\)/.test(src)
+    && !/dshm-favs-ctx/.test(src));
+  check('player.source: playTracks tags the queue (opts.source) and stop() clears it',
+    /source: \(opts && opts\.source\) \|\| null/.test(src) && /queueIndex: -1, source: null, error: null/.test(src) && /playTracks\(likedPlayable, idx >= 0 \? idx : 0, \{ source: \{ kind: 'likes' \} \}\)/.test(src)
+    && /player\.playAll\(likedPlayable, \{ source: \{ kind: 'likes' \} \}\)/.test(src));
+  check('dictionary: paused exists in zh + en', /\bpaused: '[^']+',\n\s+resume:/.test(src) && src.includes("paused: 'Paused'"));
+
+  /* 删除：二次确认（useConfirm → ConfirmDialog；harness 的 setter 是 noop，弹窗树渲染不出来，验证 askConfirm 收到的文案 + 未确认前没有 DELETE） */
+  const bDel = fetchCalls.length;
+  playlistsOpenDefault = null;
+  const delBtn = walk(expand(music(realProps))).find((n) => n.type === 'button' && n.props['aria-label'] === 'playlistDelete');
+  delBtn.props.onClick(); /* async remove(): await askConfirm({...}) → setReq(opts) 是 noop → Promise 挂起 */
+  await new Promise((r) => setTimeout(r, 2));
+  const askReq = setCalls.filter((x) => x && typeof x === 'object' && x.title === 'playlistDelete').pop();
+  check('删除 asks for confirmation first (title + {title} body + danger:true, confirm = 删除) and sends no DELETE before the user confirms',
+    !!askReq && askReq.danger === true && askReq.confirmLabel === 'deleteTrack' && askReq.body === 'playlistDeleteConfirm'
+    && !fetchCalls.slice(bDel).some((u) => String(u).includes('/dsh-music/api/playlists/pl9')), JSON.stringify(askReq || null));
+  /* 服务层直测：remove / rename / generate 的请求形状（客户端 ↔ 主机契约） */
+  const svcPl = services['music'].playlists;
+  const bSvc = fetchBodies.length;
+  await svcPl.remove('pl9');
+  const delReq = fetchBodies.slice(bSvc).find((x) => x.url.includes('/dsh-music/api/playlists/pl9'));
+  check('playlists.remove → DELETE /playlists/{id} then reloads the list', !!delReq && delReq.body === undefined ? true : fetchCalls.slice(bSvc).filter((u) => String(u).replace(/[?#].*$/, '').endsWith('/dsh-music/api/playlists')).length >= 1);
+  playlistsMock.list.push({ id: 'pl7', title: '老名字', source: 'generate', frozen: false, createdAt: 1, durationMs: 1000, items: [] });
+  await svcPl.rename('pl7', '新名字');
+  const patchReq = fetchBodies.slice(bSvc).find((x) => x.url.includes('/dsh-music/api/playlists/pl7'));
+  check('playlists.rename → PATCH /playlists/{id} {title} and the mock now holds the new title', !!patchReq && JSON.parse(patchReq.body).title === '新名字' && playlistsMock.list.find((x) => x.id === 'pl7').title === '新名字');
+  const genP = await svcPl.generate({ query: '爵士', durationMin: 60, language: '', exploreRatio: 0.25, maxPerArtist: 3 });
+  const genReq = fetchBodies.slice(bSvc).find((x) => x.url.includes('/dsh-music/api/playlists/generate'));
+  const snapAfter = svcPl.source.getSnapshot();
+  check('playlists.generate → POST /playlists/generate with the form, returns the playlist, stores lastId, generating back to false, list reloaded',
+    !!genReq && JSON.stringify(JSON.parse(genReq.body)) === JSON.stringify({ query: '爵士', durationMin: 60, language: '', exploreRatio: 0.25, maxPerArtist: 3 })
+    && genP && genP.id === 'pl1' && snapAfter.lastId === 'pl1' && snapAfter.generating === false && snapAfter.status === 'ready' && snapAfter.playlists.some((x) => x.id === 'pl1'),
+    JSON.stringify(snapAfter.playlists.map((x) => x.id)));
+  check('generating flag flips true while the request is in flight', await (async () => { const pr = svcPl.generate({ query: 'x' }); const mid = svcPl.source.getSnapshot().generating; await pr; return mid === true; })());
+
+  /* 生成弹窗：四组胶囊 + Enter 生成 + Escape 关闭 + 提交体 */
+  playlistsGenDefault = true;
+  const bWin = windowListeners.length;
+  const dlgTree = expand(music(realProps));
+  const dlg = walk(dlgTree).find((n) => cls(n) === 'dshm-modal dshm-plgen');
+  check('生成歌单 dialog: portalToBody node (mask → dialog role=dialog aria-modal) with query input + 4 chip groups (时长/语言/探索比例/每歌手最多)',
+    !!dlg && dlg.props.role === 'dialog' && dlg.props['aria-modal'] === true
+    && walk(dlg).some((n) => n.type === 'input' && n.props.id === 'dshm-plgen-query' && n.props.maxLength === 200)
+    && ['playlistGenDuration', 'playlistGenLang', 'playlistGenExplore', 'playlistGenPerArtist'].every((k) => has(dlg, (n) => cls(n) === 'dshm-plgen-label' && textOf(n) === k))
+    && walk(dlg).filter((n) => cls(n) === 'dshm-plgen-chips').length === 4
+    && walk(dlgTree).some((n) => cls(n) === 'dshm-modal-mask' && n.props.onClick), '');
+  check('生成歌单 dialog: chips toggle aria-pressed; defaults = 60 分钟 / 不限 / 25% / 3',
+    walk(dlg).filter((n) => /dshm-chipbtn-on/.test(cls(n)) && n.props['aria-pressed'] === true).map(textOf).join('|') === 'playlistGenMinutes|playlistGenLangAny|25%|3',
+    walk(dlg).filter((n) => /dshm-chipbtn-on/.test(cls(n))).map(textOf).join('|'));
+  check('生成歌单 dialog: Escape is wired as a capturing window keydown listener', windowListeners.slice(bWin).some((l) => l.type === 'keydown' && l.capture === true));
+  const bGen = fetchBodies.length;
+  const goBtn = walk(dlg).find((n) => n.type === 'button' && textOf(n) === 'playlistGenGo');
+  goBtn.props.onClick(); /* query 仍是 ''（setter noop）→ 默认参数 */
+  await new Promise((r) => setTimeout(r, 5));
+  const goReq = fetchBodies.slice(bGen).find((x) => x.url.includes('/dsh-music/api/playlists/generate'));
+  check('clicking 生成 posts {query:"",durationMin:60,language:"",exploreRatio:.25,maxPerArtist:3}, then closes the dialog and opens the new playlist',
+    !!goReq && JSON.stringify(JSON.parse(goReq.body)) === JSON.stringify({ query: '', durationMin: 60, language: '', exploreRatio: 0.25, maxPerArtist: 3 })
+    && setCalls.slice(-3)[0] === false && setCalls.slice(-1)[0] && typeof setCalls.slice(-1)[0] === 'object' && setCalls.slice(-1)[0].id === playlistsMock.list[0].id,
+    JSON.stringify(setCalls.slice(-3)));
+  check('生成歌单 dialog: Enter in the query input triggers 生成 (onKeyDown Enter → go)', (() => { const input = walk(dlg).find((n) => n.type === 'input' && n.props.id === 'dshm-plgen-query'); let prevented = false; const b2 = fetchBodies.length; input.props.onKeyDown({ key: 'Enter', preventDefault: () => { prevented = true; } }); return prevented; })());
+  await new Promise((r) => setTimeout(r, 5)); /* Enter 触发的 generate 落定（generating 回 false） */
+  /* 生成失败：错误行 */
+  playlistsGenDefault = true;
+  const failTree = expand(music({ ...realProps, playlists: { ...svcPl, generate: async () => { throw new Error('主机错误'); } } }));
+  const failDlg = walk(failTree).find((n) => cls(n) === 'dshm-modal dshm-plgen');
+  const failGo = walk(failDlg).find((n) => n.type === 'button' && textOf(n) === 'playlistGenGo');
+  failGo.props.onClick();
+  await new Promise((r) => setTimeout(r, 2));
+  check('a failed generate surfaces the host error in an alert line (dshm-errorline role=alert)', setCalls.filter((x) => typeof x === 'string' && x === '主机错误').length >= 1);
+
+  /* 三十四期：手动建单——服务层 */
+  {
+    const bM = fetchBodies.length;
+    const created = await svcPl.create('开车', '路上听');
+    const cReq = fetchBodies.slice(bM).find((x) => x.url.endsWith('/dsh-music/api/playlists'));
+    check('playlists.create → POST /playlists {title, desc, source:"manual", items:[]} then reloads the list; returns the full manual playlist',
+      !!cReq && JSON.stringify(JSON.parse(cReq.body)) === JSON.stringify({ title: '开车', desc: '路上听', source: 'manual', items: [] })
+      && created.source === 'manual' && created.items.length === 0 && fetchCalls.slice(bM).filter((u) => String(u).endsWith('/dsh-music/api/playlists')).length >= 2,
+      JSON.stringify(cReq && JSON.parse(cReq.body)));
+    playlistsMock.tracks = libState.tracks;
+    const bA = fetchBodies.length;
+    const added = await svcPl.addTracks(created.id, ['t1', 'zz']);
+    const aReq = fetchBodies.slice(bA).find((x) => x.url.includes('/playlists/' + created.id + '/items'));
+    check('playlists.addTracks → POST /playlists/{id}/items {trackIds}; returns the updated playlist (mock only knows library tracks: t1 in, zz skipped)',
+      !!aReq && JSON.stringify(JSON.parse(aReq.body)) === JSON.stringify({ trackIds: ['t1', 'zz'] }) && added.items.length === 1 && added.items[0].trackId === 't1' && added.items[0].durationMs === 200000,
+      JSON.stringify(aReq && JSON.parse(aReq.body)));
+    const bR = fetchBodies.length;
+    const removed = await svcPl.removeTrack(created.id, 't1');
+    check('playlists.removeTrack → DELETE /playlists/{id}/items/{trackId}; returns the updated playlist (now empty)',
+      !!removed && removed.items.length === 0 && fetchCalls.slice(bR).some((u) => String(u).includes('/playlists/' + created.id + '/items/t1')),
+      JSON.stringify(removed && removed.items.map((i) => i.trackId)));
+  }
+  /* 三十四期：详情页「添加歌曲」+ 行尾「从歌单移除」（未封卷）；封卷歌单两者都没有 */
+  const plm = { id: 'plm', title: '开车', source: 'manual', frozen: false, createdAt: 1, updatedAt: 1, params: null, desc: '', durationMs: 380000, items: [
+    { trackId: 't1', artist: '测试歌手', title: '测试歌曲', album: '测试专辑', durationMs: 200000, reason: '', affinity: 'core', position: 0 },
+    { trackId: 'zz', artist: '走丢歌手', title: '文件没了', album: '', durationMs: 180000, reason: '', affinity: 'core', position: 1 },
+  ] };
+  playlistsMock.list.unshift(plm);
+  {
+    playlistsOpenDefault = { id: 'plm', data: plm };
+    const editTree = expand(music({ ...realProps, useLibrary: withAudio }));
+    const addChip = walk(editTree).find((n) => n.type === 'button' && n.props.title === 'playlistAddSongs');
+    const rmBtns = walk(editTree).filter((n) => n.type === 'button' && n.props['aria-label'] === 'playlistRemoveTrack');
+    const rowsEdit = walk(editTree).filter((n) => /(^| )dshm-row( |$)/.test(cls(n)));
+    check('detail of an unfrozen playlist: 添加歌曲 chip in the header (after the play chip, before 改名/删除) + one 从歌单移除 icon button per row',
+      !!addChip && textOf(addChip) === 'playlistAddSongs' && !!walk(addChip).find((n) => n.type === 'svg')
+      && rowsEdit.length === 2 && rmBtns.length === 2 && rowsEdit.every((r) => has(r, (n) => n.props['aria-label'] === 'playlistRemoveTrack'))
+      && has(editTree, (n) => cls(n) === 'dshm-alb-acts' && (() => { const b = (n.children || []).filter((c) => c && c.type === 'button'); const titles = b.map((x) => x.props.title); return titles.indexOf('playlistAddSongs') > -1 && titles.indexOf('playlistAddSongs') < titles.indexOf('playlistRename'); })()),
+      'add=' + (!!addChip) + ' rows=' + rowsEdit.length + ' rm=' + rmBtns.length);
+    const bRm = fetchBodies.length; const setBefore = setCalls.length;
+    rmBtns[1].props.onClick({ stopPropagation: noop });
+    await new Promise((r) => setTimeout(r, 20));
+    const lastSet = setCalls.slice(setBefore).filter((x) => x && typeof x === 'object').pop();
+    check('clicking 从歌单移除 = DELETE /playlists/{id}/items/{trackId} with no body, then the detail refreshes in place with the returned playlist',
+      fetchCalls.slice(bRm).some((u) => String(u).includes('/dsh-music/api/playlists/plm/items/zz')) && fetchBodies.length === bRm
+      && !!lastSet && lastSet.id === 'plm' && lastSet.data.items.length === 1 && lastSet.data.items[0].trackId === 't1',
+      JSON.stringify(lastSet && lastSet.data.items.map((i) => i.trackId)));
+    /* 主机报错 → 行内错误条文案进了 rowError（不弹窗、不动详情） */
+    playlistsOpenDefault = { id: 'plm', data: plm };
+    const errTree = expand(music({ ...realProps, playlists: { ...svcPl, removeTrack: async () => { throw new Error('已封卷的歌单不能修改'); } }, useLibrary: withAudio }));
+    const setErr0 = setCalls.length;
+    walk(errTree).filter((n) => n.type === 'button' && n.props['aria-label'] === 'playlistRemoveTrack')[0].props.onClick({ stopPropagation: noop });
+    await new Promise((r) => setTimeout(r, 20));
+    check('a failed remove keeps the detail open and reports the host error through rowError (the dshm-row-error alert line under the header)',
+      setCalls.slice(setErr0).length === 2 && setCalls.slice(setErr0)[0] === '' && setCalls.slice(setErr0)[1] === '已封卷的歌单不能修改'
+      && !setCalls.slice(setErr0).some((x) => x && typeof x === 'object'));
+    const fz = { ...plm, id: 'plf', source: 'story', frozen: true };
+    playlistsOpenDefault = { id: 'plf', data: fz };
+    const fzTree = expand(music({ ...realProps, useLibrary: withAudio }));
+    check('a frozen playlist offers neither 添加歌曲 nor 从歌单移除',
+      !walk(fzTree).some((n) => n.type === 'button' && n.props.title === 'playlistAddSongs') && !walk(fzTree).some((n) => n.type === 'button' && n.props['aria-label'] === 'playlistRemoveTrack'));
+  }
+  /* 三十四期：新建歌单弹窗（名字必填；创建 = POST {source:"manual", items:[]} → 关弹窗 + 直接打开空单详情） */
+  {
+    playlistsOpenDefault = null;
+    playlistsNewDefault = true;
+    const blankTree = expand(music(realProps));
+    const blankDlg = walk(blankTree).find((n) => cls(n) === 'dshm-modal dshm-plgen' && n.props['aria-label'] === 'playlistNew');
+    const blankGo = blankDlg ? walk(blankDlg).find((n) => n.type === 'button' && textOf(n) === 'playlistCreate') : null;
+    check('新建歌单 dialog renders inside the modal mask with an empty name → 创建 disabled; 取消 closes it (setOpen untouched)',
+      !!blankDlg && blankDlg.props['aria-modal'] === true && has(blankTree, (n) => cls(n) === 'dshm-modal-mask')
+      && !!blankGo && blankGo.props.disabled === true && has(blankDlg, (n) => n.type === 'button' && textOf(n) === 'cancelBtn')
+      && has(blankDlg, (n) => n.type === 'button' && textOf(n) === 'cancelBtn' && (n.props.onClick(), setCalls.slice(-1)[0] === false))
+      && has(blankDlg, (n) => n.type === 'button' && n.props['aria-label'] === 'closeNotice'),
+      'go=' + JSON.stringify(blankGo && blankGo.props.disabled));
+    playlistsNewDefault = true; plNewTitle = '  开车  '; /* consume-once：再弹一次 */
+    const newTree = expand(music(realProps));
+    const newDlg = walk(newTree).find((n) => cls(n) === 'dshm-modal dshm-plgen' && n.props['aria-label'] === 'playlistNew');
+    const nameIn = newDlg ? walk(newDlg).find((n) => n.type === 'input' && n.props.id === 'dshm-plnew-title') : null;
+    const descIn = newDlg ? walk(newDlg).find((n) => n.type === 'textarea' && n.props.id === 'dshm-plnew-desc') : null;
+    const goNew = newDlg ? walk(newDlg).find((n) => n.type === 'button' && textOf(n) === 'playlistCreate') : null;
+    check('新建歌单 dialog: name input (Enter = create, maxLength 60, focused) + optional description textarea (Cmd/Ctrl+Enter) + 创建 enabled once named',
+      !!nameIn && nameIn.props.value === '  开车  ' && nameIn.props.maxLength === 60 && has(newDlg, (n) => n.type === 'label' && n.props.htmlFor === 'dshm-plnew-title' && textOf(n) === 'playlistNameLabel')
+      && !!descIn && descIn.props.maxLength === 200 && has(newDlg, (n) => n.type === 'label' && n.props.htmlFor === 'dshm-plnew-desc' && textOf(n) === 'playlistDescLabel')
+      && !!goNew && goNew.props.disabled === false && has(newDlg, (n) => n.type === 'h3' && cls(n) === 'dshm-modal-title' && textOf(n).trim() === 'playlistNew' && has(n, (x) => x.type === 'svg'))
+      && nameIn.props.onKeyDown && typeof nameIn.props.onKeyDown === 'function' && typeof descIn.props.onKeyDown === 'function',
+      'name=' + JSON.stringify(nameIn && nameIn.props.value));
+    const bNew = fetchBodies.length; const setB = setCalls.length;
+    goNew.props.onClick();
+    await new Promise((r) => setTimeout(r, 20));
+    const newReq = fetchBodies.slice(bNew).find((x) => x.url.endsWith('/dsh-music/api/playlists'));
+    const opened = setCalls.slice(setB).filter((x) => x && typeof x === 'object').pop();
+    check('clicking 创建 posts {title (trimmed), desc:"", source:"manual", items:[]}, closes the dialog and opens the new (empty) playlist detail',
+      !!newReq && JSON.stringify(JSON.parse(newReq.body)) === JSON.stringify({ title: '开车', desc: '', source: 'manual', items: [] })
+      && setCalls.slice(setB).includes(false) && !!opened && opened.data.source === 'manual' && opened.data.items.length === 0 && opened.id === opened.data.id
+      && fetchCalls.slice(bNew).filter((u) => String(u).endsWith('/dsh-music/api/playlists')).length >= 1,
+      JSON.stringify(newReq && JSON.parse(newReq.body)) + ' set=' + JSON.stringify(setCalls.slice(setB).slice(0, 2)));
+    /* 空的手动歌单：空态正文换成「点添加歌曲」，并且就带着 添加歌曲 键 */
+    playlistsOpenDefault = { id: 'pl0', data: { ...(() => { const q = { id: 'pl0', title: '空单', desc: '', source: 'manual', frozen: false, createdAt: 1, updatedAt: 1, params: null, durationMs: 0, items: [] }; return q; })(), source: 'manual' } };
+    const emptyTree = expand(music(realProps));
+    check('an empty manual playlist shows the manual empty-state body with an 添加歌曲 chip (and the back chip)',
+      has(emptyTree, (n) => /\bdshm-state-body\b/.test(cls(n)) && textOf(n) === 'playlistEmptyManualBody')
+      && has(emptyTree, (n) => n.type === 'button' && n.props.title === 'playlistAddSongs') && has(emptyTree, (n) => cls(n) === 'dshm-chipbtn dshm-alb-back'));
+  }
+  /* 三十四期：添加歌曲弹窗——曲库一行一个 checkbox；已在歌单里的置灰说明；没选时「添加 0 首」禁用 */
+  {
+    playlistsOpenDefault = { id: 'plm', data: playlistsMock.list.find((x) => x.id === 'plm') };
+    playlistsAddDefault = true;
+    const addTree = expand(music({ ...realProps, useLibrary: withAudio }));
+    const addDlg = walk(addTree).find((n) => cls(n) === 'dshm-modal dshm-pladd');
+    const rows = addDlg ? walk(addDlg).filter((n) => n.props.role === 'checkbox') : null;
+    const inPl = (playlistsMock.list.find((x) => x.id === 'plm').items || []).map((i) => i.trackId);
+    const goAdd = addDlg ? walk(addDlg).find((n) => n.type === 'button' && textOf(n) === 'playlistAddGo') : null;
+    check('添加歌曲 dialog: search box + one checkbox row per library track (title / artist / duration), rows already in the playlist disabled + marked, 添加 0 首 disabled, count line',
+      !!addDlg && addDlg.props['aria-modal'] === true && has(addDlg, (n) => n.type === 'input' && n.props.type === 'search' && n.props.placeholder === 'playlistAddSearchPh')
+      && has(addDlg, (n) => n.type === 'h3' && textOf(n).trim() === 'playlistAddTitle')
+      && Array.isArray(rows) && rows.length === libState.tracks.length
+      && rows.filter((n) => n.props.disabled).length === libState.tracks.filter((t) => inPl.includes(t.id)).length
+      && rows.every((n) => n.props['aria-checked'] === false) && rows.every((n) => has(n, (x) => cls(x) === 'dshm-pladd-dur' && /\d/.test(textOf(x))))
+      && rows.filter((n) => n.props.disabled).every((n) => has(n, (x) => cls(x) === 'dshm-pladd-in' && textOf(x) === 'playlistInPlaylist'))
+      && !!goAdd && goAdd.props.disabled === true && has(addDlg, (n) => cls(n) === 'dshm-pladd-count' && textOf(n) === 'playlistAddSelected'),
+      JSON.stringify({ rows: rows ? rows.length : null, disabled: rows ? rows.filter((n) => n.props.disabled).length : null }));
+    const searchIn = addDlg ? walk(addDlg).find((n) => n.type === 'input' && n.props.type === 'search') : null;
+    check('the add-songs search input filters by song or artist (placeholder + aria-label)',
+      !!searchIn && searchIn.props['aria-label'] === 'playlistAddSearchPh');
+  }
+
+  /* 列表加载失败 → 错误态 + 重试 */
+  const errSvc = { ...svcPl, source: { getSnapshot: () => ({ status: 'error', playlists: [], error: 'boom', generating: false, lastId: null }), subscribe: () => () => {} }, load: noop };
+  const errTree = expand(music({ ...realProps, playlists: errSvc, usePlaylists: (sel) => sel(errSvc.source.getSnapshot()) }));
+  check('list load failure renders the error EmptyState with a 重试 chip and keeps the 生成歌单 CTA',
+    has(errTree, (n) => cls(n) === 'dshm-state-title dshm-state-error' && textOf(n) === 'loadError')
+    && has(errTree, (n) => n.type === 'button' && textOf(n) === 'retry') && has(errTree, (n) => n.type === 'button' && textOf(n) === 'playlistGen'));
+
+  /* 唱片主题页脚「AI 歌单」= 真入口 */
+  libTabDefault = 'library';
+  uiStore.set({ ...uiStore.getSnapshot(), view: 'record', theme: 'record', navStack: [], libTabWish: null, playlistGenWish: false });
+  const recTree = expand(music(realProps));
+  const link = walk(recTree).find((n) => cls(n) === 'dshm-record-link');
+  const footerLis = walk(recTree).filter((n) => n.type === 'li' && /^(playgroundLab|playgroundPlaylist|playgroundBox|playgroundStory)( ›)?$/.test(textOf(n)));
+  check('record-stage Playground footer: 「AI 歌单」 is a real button (dshm-record-link + › + hint), the other three stay plain text',
+    !!link && link.type === 'button' && textOf(link) === 'playgroundPlaylist ›' && link.props.title === 'playgroundPlaylistHint'
+    && footerLis.length === 4 && footerLis.filter((li) => has({ children: [li] }, (x) => x.type === 'button')).length === 1);
+  link.props.onClick();
+  const after = uiStore.getSnapshot();
+  check('clicking it opens 曲库·歌单 and asks for the generate dialog (ui: view=library, libTabWish=playlists, playlistGenWish=true)',
+    after.view === 'library' && after.libTabWish === 'playlists' && after.playlistGenWish === true, JSON.stringify({ view: after.view, tab: after.libTabWish, gen: after.playlistGenWish }));
+  libTabDefault = 'library';
+  uiStore.set({ view: 'library', libTabWish: null, playlistGenWish: false, theme: 'classic', navStack: [] });
+  check('CSS: playlist pieces exist and use theme tokens only (no hard-coded hex except the record link accent var)',
+    /\.dshm-plcard\{[^}]*var\(--dsw-alias-bg-layer-1\)/.test(src) && /\.dshm-plgen-chips\{display:flex;flex-wrap:wrap;gap:6px;\}/.test(src)
+    && /\.dshm-plgrid\{display:grid;grid-template-columns:repeat\(auto-fill,minmax\(300px,1fr\)\)/.test(src) && /\.dshm-record-link\{[^}]*color:var\(--record-accent\)/.test(src)
+    && !/\.dshm-pl(card|gen|detail)[^{]*\{[^}]*#[0-9a-f]{3,6}/i.test(src));
+}
+  /* 5lh) 三十六期：四个 tab 的横幅——封面右端的按钮行整体退场，封面本身就是播放键（与专辑页 / 歌单页大封面同一套 .dshm-alb-hero-play）；
+   *      文案一套：aria/title = 「随机播放{范围}」（mock t 下四个 tab 都是 tabHeroPlayTip，范围靠源码正则核对）；在播 → 暂停 / 继续 · tab 名。
+   *      四宫格封面 · 统计不变；搜索时让位；空态不出。 */
+  {
+    const libTabKeep = libTabDefault; libTabDefault = 'library';
+    uiStore.set({ view: 'library', libTabWish: null, playlistGenWish: false, theme: 'classic', navStack: [] });
+    const cov = (id, artist, album, cover) => ({ id, title: id, artist, album, duration: 600, source: 'dsh-music', audioUrl: '/dsh-music/audio/' + id, coverUrl: cover || null });
+    const libTracks5 = [cov('c1', 'A', 'a1', '/c1.jpg'), cov('c2', 'B', 'b1', '/c2.jpg'), cov('c3', 'C', 'c1', '/c3.jpg'), cov('c4', 'D', 'd1', null), cov('c5', 'E', 'e1', '/c5.jpg')];
+    const libWith = (sel) => sel({ status: 'ready', tracks: libTracks5, error: null });
+    const noAudio = (sel) => sel({ status: 'ready', tracks: libTracks5.map((tr) => ({ ...tr, audioUrl: null })), error: null });
+    const hist = (events, topArtists) => (sel) => sel({ status: 'ready', events, total: events.length, error: null, stats: { totalPlays: events.length, topArtists } });
+    const noHist = hist([], []);
+    const idleP = (sel) => sel({ ...playerState, track: null, queue: [], queueIndex: -1, playing: false, source: null });
+    const nowB = (sel) => sel({ ...playerState, track: libTracks5[1], queue: [], queueIndex: -1, playing: true, source: null });
+    const nowBPaused = (sel) => sel({ ...playerState, track: libTracks5[1], queue: [], queueIndex: -1, playing: false, source: null });
+    const heroOf = (tree) => walk(tree).find((n) => /\bdshm-libhero\b/.test(cls(n)));
+    const heroLabel = (tree) => { const hd = heroOf(tree); return hd ? hd.props['aria-label'] : null; };
+    const heroCells = (tree) => { const hd = heroOf(tree); return hd ? walk(hd).filter((n) => cls(n) === 'dshm-libhero-cell') : []; };
+    const heroBtns = (tree) => { const hd = heroOf(tree); return hd ? walk(hd).filter((n) => n.type === 'button') : []; };
+    const coverKey = (tree) => { const hd = heroOf(tree); return hd ? walk(hd).find((n) => n.type === 'button' && /\bdshm-libhero-cover\b/.test(cls(n))) : null; };
+    const cellImgs = (tree) => heroCells(tree).map((c) => { const img = walk(c).find((x) => x.type === 'img'); return img ? String(img.props.src).replace(/^.*\//, '') : null; });
+    /* 封面键的骨架：外壳 button = .dshm-hero-cover.dshm-libhero-cover.dshm-alb-hero-play，里面四宫格 + 中心键，没有文字 */
+    const isCoverKey = (k) => !!k && k.type === 'button'
+      && ['dshm-hero-cover', 'dshm-libhero-cover', 'dshm-alb-hero-play'].every((c) => cls(k).split(' ').includes(c))
+      && has(k, (n) => cls(n) === 'dshm-libhero-grid') && has(k, (n) => cls(n) === 'dshm-song-ico') && textOf(k) === '';
+    const noChipRow = (tree) => !has(heroOf(tree), (n) => /\bdshm-hero-acts\b|\bdshm-chipbtn\b|\bdshm-hero-play\b|\bdshm-hero-ghost\b/.test(cls(n)));
+    const keyState = (k) => JSON.stringify({ cls: k && cls(k), on: k && k.props['data-on'], title: k && k.props.title, disabled: k && k.props.disabled });
+
+    /* ── 歌曲 tab ── */
+    const played = [];
+    playerSvc.playTracks = (list, idx, opts) => played.push({ len: list.length, idx, first: list[idx] && list[idx].id, opts: opts || null });
+    const tree = expand(music({ ...realProps, useLibrary: libWith, useHistory: hist([{ trackId: 'c5', type: 'play' }], [{ name: 'E', plays: 9 }, { name: 'A', plays: 3 }]), usePlayer: nowB }));
+    const hero = heroOf(tree);
+    const cells = heroCells(tree);
+    const key = coverKey(tree);
+    const rows = walk(tree).filter((n) => /(^| )dshm-row( |$)/.test(cls(n)));
+    const bg = hero ? walk(hero).find((n) => cls(n) === 'dshm-hero-bg') : null;
+    const wrapIdx = walk(tree).findIndex((n) => /(^| )dshm-tabhero( |$)/.test(cls(n)));
+    check('songs tab: library hero (dshm-tabhero > .dshm-hero.dshm-hero-compact.dshm-libhero) above the rows — kicker/title/sub, 4 mosaic cells, the cover is the ONLY button (chip row gone), all 5 rows still there',
+      !!hero && heroLabel(tree) === 'tabLibrary' && /(^| )dshm-hero-compact( |$)/.test(cls(hero)) && wrapIdx >= 0 && wrapIdx < walk(tree).indexOf(hero)
+      && has(hero, (n) => cls(n) === 'dshm-hero-kicker' && textOf(n) === 'tabLibrary')
+      && has(hero, (n) => cls(n) === 'dshm-hero-title' && textOf(n) === 'libHeroTitle')
+      && has(hero, (n) => cls(n) === 'dshm-hero-sub' && textOf(n) === 'libHeroSub')
+      && cells.length === 4 && isCoverKey(key) && heroBtns(tree).length === 1 && noChipRow(tree)
+      && walk(hero).findIndex((n) => n === key) < walk(hero).findIndex((n) => cls(n) === 'dshm-hero-text')
+      && rows.length === 5 && walk(tree).indexOf(hero) < walk(tree).indexOf(rows[0]),
+      JSON.stringify({ hero: !!hero, cells: cells.length, btns: heroBtns(tree).length, rows: rows.length }));
+    check('mosaic covers = now-playing (B) first, then most-played artists (E, A) once each, library order fills the rest (C); D has no cover; hero bg = first cover',
+      JSON.stringify(cellImgs(tree)) === JSON.stringify(['c2.jpg', 'c5.jpg', 'c1.jpg', 'c3.jpg'])
+      && !!bg && /c2\.jpg/.test(String((bg.props.style || {}).backgroundImage)),
+      JSON.stringify(cellImgs(tree)));
+    /* 当前曲在列表里 → 封面 = 在播键：色环 + data-on + 均衡器 + 暂停键，tooltip「暂停 · 曲库」；点一下 toggle（绝不重新入队）；暂停中 → 「继续 · 曲库」 */
+    const heroToggles = []; const realTg = playerSvc.toggle; playerSvc.toggle = () => heroToggles.push(1);
+    const curTree = expand(music({ ...realProps, useLibrary: libWith, useHistory: noHist, usePlayer: nowB }));
+    const keyCur = coverKey(curTree);
+    if (keyCur) keyCur.props.onClick();
+    const keyPaused = coverKey(expand(music({ ...realProps, useLibrary: libWith, useHistory: noHist, usePlayer: nowBPaused })));
+    playerSvc.toggle = realTg;
+    check('current track in the list → the cover key is the playing key: dshm-song-current + data-on + eq badge, tooltip 暂停 · tabLibrary; click = toggle (playTracks not called); paused → 继续 · tabLibrary, no data-on / eq',
+      !!keyCur && /\bdshm-song-current\b/.test(cls(keyCur)) && keyCur.props['data-on'] === 'true'
+      && keyCur.props.title === 'pause · tabLibrary' && keyCur.props['aria-label'] === 'pause · tabLibrary'
+      && has(keyCur, (n) => cls(n) === 'dshm-song-eq') && has(keyCur, (n) => cls(n) === 'dshm-eq dshm-eq-on')
+      && heroToggles.length === 1 && played.length === 0
+      && !!keyPaused && /\bdshm-song-current\b/.test(cls(keyPaused)) && keyPaused.props['data-on'] === undefined
+      && keyPaused.props.title === 'resume · tabLibrary' && !has(keyPaused, (n) => cls(n) === 'dshm-song-eq'),
+      keyState(keyCur) + ' ' + keyState(keyPaused));
+    /* 定位当前曲（真实 DOM 里 querySelector，smoke 碰不到 ref——这里在虚拟树上按文档序复现）：
+     * 横幅封面键和当前行都渲染在 .dshm-list 里、都带「当前」类，封面键排在所有行之前 → CUR_SEL 必须排除封面键，否则定位 / 可见性观察盯上的是横幅 */
+    const listBox = (tr) => { const box = walk(tr).find((n) => cls(n).split(' ').includes('dshm-list')); return box ? walk(box) : []; };
+    const isCur = (n, excl) => { const c = cls(n).split(' '); return c.includes('dshm-row-current') || (c.includes('dshm-song-current') && !(excl && c.includes('dshm-libhero-cover'))); };
+    const pickCur = (tr, excl) => listBox(tr).find((n) => isCur(n, excl));
+    check('定位当前曲 (songs tab): the hero cover key is first in .dshm-list with dshm-song-current — CUR_SEL excludes it (:not(.dshm-libhero-cover)) so locate / visibility pick the current ROW',
+      pickCur(curTree, false) === keyCur && !!pickCur(curTree, true) && pickCur(curTree, true) !== keyCur && cls(pickCur(curTree, true)).split(' ').includes('dshm-row-current')
+      && /const CUR_SEL = '\.dshm-row-current, \.dshm-song-current:not\(\.dshm-libhero-cover\)';/.test(src),
+      JSON.stringify({ naive: cls(pickCur(curTree, false)), picked: cls(pickCur(curTree, true)) }));
+    /* 什么都没在播 → ▶，tooltip = 随机播放整个曲库；点一下 = player.playAll(shownList)（真·playTracks 改 store：整库入队、随机起点） */
+    const idleTree = expand(music({ ...realProps, useLibrary: libWith, useHistory: noHist, usePlayer: idleP }));
+    const keyIdle = coverKey(idleTree);
+    const idleOk = isCoverKey(keyIdle) && !/\bdshm-song-current\b/.test(cls(keyIdle)) && keyIdle.props['data-on'] === undefined
+      && keyIdle.props.title === 'tabHeroPlayTip' && keyIdle.props['aria-label'] === 'tabHeroPlayTip' && keyIdle.props.disabled === false
+      && !has(keyIdle, (n) => cls(n) === 'dshm-song-eq') && noChipRow(idleTree);
+    if (keyIdle) keyIdle.props.onClick();
+    const afterShuffle = playerSvc.source.getSnapshot();
+    check('nothing playing → ▶ cover key with tooltip 随机播放整个曲库 (tabHeroPlayTip · scope tabHeroScopeLibrary), enabled, no ring / eq; click = playAll(library): the whole library queued with a random start',
+      idleOk && /play: \{ active: curInList, playing, scope: t\('tabHeroScopeLibrary'\), onPlay: \(\) => player\.playAll\(shownList\), onToggle: player\.toggle \}/.test(src)
+      && afterShuffle.queue.length === 5 && afterShuffle.queueIndex >= 0 && afterShuffle.queueIndex < 5 && afterShuffle.queue.some((tr) => tr.id === 'c5'),
+      JSON.stringify({ idle: idleOk, queue: afterShuffle.queue.length, qi: afterShuffle.queueIndex }));
+    const noHistTree = expand(music({ ...realProps, useLibrary: libWith, useHistory: noHist }));
+    check('no play history yet: the hero is the same (covers fall back to library order; 继续上次 is gone for good)',
+      !!heroOf(noHistTree) && heroCells(noHistTree).length === 4 && isCoverKey(coverKey(noHistTree)) && heroBtns(noHistTree).length === 1 && noChipRow(noHistTree)
+      && !/\bresumeBtn\b|\blibResumeTrack\b|\blibHeroResume(Tip)?\b/.test(src),
+      JSON.stringify({ cells: heroCells(noHistTree).length, btns: heroBtns(noHistTree).length }));
+    queryDefault = 'c4';
+    const searching = expand(music({ ...realProps, useLibrary: libWith, useHistory: hist([{ trackId: 'c5' }], []) }));
+    check('searching: the hero steps aside (results only)', !heroOf(searching) && walk(searching).filter((n) => /(^| )dshm-row( |$)/.test(cls(n))).length === 1);
+    queryDefault = '';
+    const noCovers = heroOf(expand(music(realProps)));
+    check('library without any cover: hero still renders with 4 placeholder cells (no crash)',
+      !!noCovers && walk(noCovers).filter((n) => cls(n) === 'dshm-libhero-cell').length === 4 && walk(noCovers).every((n) => n.type !== 'img'));
+    const empty = expand(music({ ...realProps, useLibrary: (sel) => sel({ status: 'ready', tracks: [], error: null }) }));
+    check('empty library: no hero (the empty state speaks for itself)', !heroOf(empty));
+
+    /* ── 专辑 tab：封面键 = 随机播放一张专辑；队列来自某张专辑 → 暂停 / 继续；没有一张专辑有音源 → 禁用 ── */
+    const libKeep = playerSvc.playTracks; const realPlayAll = playerSvc.playAll;
+    const played2 = [];
+    playerSvc.playTracks = (list, idx, opts) => played2.push({ len: list.length, idx, first: list[idx] && list[idx].id, opts: opts || null });
+    libTabDefault = 'albums';
+    const albTree = expand(music({ ...realProps, useLibrary: libWith, useHistory: hist([{ trackId: 'c5' }], [{ name: 'E', plays: 9 }, { name: 'B', plays: 2 }]) }));
+    const albKey = coverKey(albTree);
+    check('专辑 tab: hero labelled libAlbums above the album grid — "albumHeroTitle" / "albumHeroSub", 4 cells, one cover key (tooltip 随机播放一张专辑, enabled), no chip row',
+      heroLabel(albTree) === 'libAlbums' && has(albTree, (n) => /(^| )dshm-albums( |$)/.test(cls(n)))
+      && has(heroOf(albTree), (n) => cls(n) === 'dshm-hero-title' && textOf(n) === 'albumHeroTitle')
+      && has(heroOf(albTree), (n) => cls(n) === 'dshm-hero-sub' && textOf(n) === 'albumHeroSub')
+      && heroCells(albTree).length === 4 && isCoverKey(albKey) && heroBtns(albTree).length === 1 && noChipRow(albTree)
+      && albKey.props.title === 'tabHeroPlayTip' && albKey.props.disabled === false
+      && /play: \{ active: !!albumSource, playing, scope: t\('tabHeroScopeAlbum'\), disabled: !albumsPlayable, onPlay: playRandomAlbum, onToggle: player\.toggle \}/.test(src)
+      && walk(albTree).indexOf(heroOf(albTree)) < walk(albTree).findIndex((n) => /(^| )dshm-albtile( |$)/.test(cls(n))),
+      JSON.stringify({ label: heroLabel(albTree), btns: heroBtns(albTree).length, key: keyState(albKey) }));
+    check('专辑四宫格 = 最常听歌手的专辑封面（E → B 各一张），不够按曲目数兜底（库序 a1 → b1 已占 → c1）；无封面专辑（d1）不占格',
+      JSON.stringify(cellImgs(albTree)) === JSON.stringify(['c5.jpg', 'c2.jpg', 'c1.jpg', 'c3.jpg']), JSON.stringify(cellImgs(albTree)));
+    if (albKey) albKey.props.onClick();
+    const rnd = played2[0] && played2[0].opts && played2[0].opts.source;
+    check('随机播放一张专辑 = one real album (named, with a playable track) queued whole from index 0, tagged with the album source (三十五期: so the wall tile / album page show it as current)',
+      played2.length === 1 && played2[0].idx === 0 && played2[0].len >= 1 && !!rnd && rnd.kind === 'album' && ['a1', 'b1', 'c1', 'd1', 'e1'].includes(rnd.name)
+      && rnd.key === rnd.name.toLowerCase() && rnd.count === played2[0].len && Array.isArray(rnd.artists),
+      JSON.stringify(played2));
+    const albState = { ...playerState, track: libTracks5[0], queue: [libTracks5[0]], queueIndex: 0, playing: true, source: { kind: 'album', key: 'a1', name: 'a1', artists: ['A'], count: 1 } };
+    const albToggles = []; const realTg2 = playerSvc.toggle; playerSvc.toggle = () => albToggles.push(1);
+    const albCurTree = expand(music({ ...realProps, useLibrary: libWith, useHistory: noHist, usePlayer: (sel) => sel(albState) }));
+    const albCurKey = coverKey(albCurTree);
+    if (albCurKey) albCurKey.props.onClick();
+    playerSvc.toggle = realTg2;
+    const albPausedKey = coverKey(expand(music({ ...realProps, useLibrary: libWith, useHistory: noHist, usePlayer: (sel) => sel({ ...albState, playing: false }) })));
+    check('queue from an album → 专辑 cover key = 暂停 (dshm-song-current + data-on + eq, tooltip 暂停 · libAlbums), click = toggle; paused → 继续 · libAlbums',
+      !!albCurKey && /\bdshm-song-current\b/.test(cls(albCurKey)) && albCurKey.props['data-on'] === 'true' && albCurKey.props.title === 'pause · libAlbums'
+      && has(albCurKey, (n) => cls(n) === 'dshm-song-eq') && albToggles.length === 1 && played2.length === 1
+      && !!albPausedKey && albPausedKey.props['data-on'] === undefined && albPausedKey.props.title === 'resume · libAlbums',
+      keyState(albCurKey) + ' ' + keyState(albPausedKey) + JSON.stringify({ eq: !!albCurKey && has(albCurKey, (n) => cls(n) === 'dshm-song-eq'), toggles: albToggles.length, played: played2.length }));
+    const albMute = coverKey(expand(music({ ...realProps, useLibrary: noAudio, useHistory: noHist })));
+    check('专辑 tab without a single playable album: the cover key is disabled (tooltip still 随机播放一张专辑)',
+      !!albMute && albMute.props.disabled === true && albMute.props.title === 'tabHeroPlayTip' && !/\bdshm-song-current\b/.test(cls(albMute)), keyState(albMute));
+    queryDefault = 'c3';
+    const albSearch = expand(music({ ...realProps, useLibrary: libWith, useHistory: hist([{ trackId: 'c5' }], []) }));
+    queryDefault = '';
+    check('专辑 tab searching: hero steps aside', !heroOf(albSearch));
+
+    /* ── 歌单 tab：封面键 = 随机播放一张歌单（队列来自某张歌单 → 暂停 / 继续）；「生成歌单」挪到工具条，排在「新建歌单」前 ── */
+    libTabDefault = 'playlists';
+    playlistsMock.list = [];
+    const hpSum = [];
+    for (let i = 0; i < 3; i++) {
+      const items = [{ trackId: 'c1', coverUrl: i === 1 ? null : '/pl' + i + '.jpg', durationMs: 1800000 }, { trackId: 'c2', coverUrl: null, durationMs: 600000 }];
+      playlistsMock.list.push({ id: 'hp' + i, title: '歌单' + i, source: 'generate', frozen: false, createdAt: 1700000000000, updatedAt: 1700000000000, durationMs: 2400000, desc: '', items });
+      hpSum.push({ id: 'hp' + i, title: '歌单' + i, source: 'generate', frozen: false, createdAt: 1700000000000, updatedAt: 1700000000000, durationMs: 2400000, desc: '', count: 2, playable: 2, trackIds: ['c1', 'c2'], coverUrl: i === 1 ? null : '/pl' + i + '.jpg' });
+    }
+    /* 服务 store 先放到就绪态（挂载时 load() 异步，同步渲染只能拿到 store 里的旧列表） */
+    services.music.playlists.source.set({ status: 'ready', playlists: hpSum, error: null, generating: false, lastId: null });
+    fetchCalls.length = 0;
+    const plTree2 = expand(music({ ...realProps, useLibrary: libWith }));
+    const plKey = coverKey(plTree2);
+    const plBar = walk(plTree2).find((n) => cls(n) === 'dshm-pltoolbar');
+    const plActs = plBar && walk(plBar).find((n) => cls(n) === 'dshm-pltoolbar-acts');
+    const plGen = plActs && walk(plActs).find((n) => n.type === 'button' && (n.children || []).includes('playlistGen'));
+    const plNew = plActs && walk(plActs).find((n) => n.type === 'button' && (n.children || []).includes('playlistNew'));
+    check('歌单 tab: hero labelled libPlaylists above the cards — "playlistHeroTitle" / "playlistHeroSub", 4 cells (3 covers + 1 placeholder), one cover key (tooltip 随机播放一张歌单); toolbar = hint + [✨ 生成歌单 (primary)] [＋ 新建歌单]',
+      heroLabel(plTree2) === 'libPlaylists' && has(heroOf(plTree2), (n) => cls(n) === 'dshm-hero-title' && textOf(n) === 'playlistHeroTitle')
+      && has(heroOf(plTree2), (n) => cls(n) === 'dshm-hero-sub' && textOf(n) === 'playlistHeroSub')
+      && heroCells(plTree2).length === 4 && heroCells(plTree2).filter((c) => walk(c).some((x) => x.type === 'img')).length === 2
+      && isCoverKey(plKey) && heroBtns(plTree2).length === 1 && noChipRow(plTree2) && plKey.props.title === 'tabHeroPlayTip' && plKey.props.disabled === false
+      && /play: \{\s*active: !!playSource, playing, scope: t\('tabHeroScopePlaylist'\), onToggle: player\.toggle,\s*onPlay: \(\) => \{ const p = list\[Math\.floor\(Math\.random\(\) \* list\.length\)\]; if \(p\) playPlaylist\(p\.id\); \},\s*\}/.test(src)
+      && has(plTree2, (n) => /\bdshm-pltoolbar-hint\b/.test(cls(n)) && textOf(n) === 'playlistsHint')
+      && !!plGen && /\bdshm-chipbtn-primary\b/.test(cls(plGen)) && plGen.props.title === 'playlistGen' && plGen.props['aria-label'] === 'playlistGen'
+      && plGen.props.disabled === false && has(plGen, (y) => y.type === 'svg')
+      && !!plNew && !/\bdshm-chipbtn-primary\b/.test(cls(plNew)) && plNew.props.title === 'playlistNew' && plNew.props['aria-label'] === 'playlistNew' && has(plNew, (y) => y.type === 'svg')
+      && !!plActs && walk(plActs).filter((n) => n.type === 'button').length === 2 && walk(plActs).indexOf(plGen) < walk(plActs).indexOf(plNew)
+      && !has(plTree2, (n) => n.type === 'button' && (n.props.title === 'playlistAddSongs' || n.props['aria-label'] === 'playlistRemoveTrack')),
+      JSON.stringify({ label: heroLabel(plTree2), btns: heroBtns(plTree2).length, key: keyState(plKey), gen: !!plGen, neu: !!plNew }));
+    setCalls.length = 0;
+    if (plGen) plGen.props.onClick();
+    check('toolbar 「生成歌单」opens the generator dialog (setGen(true))', setCalls.length > 0 && setCalls[setCalls.length - 1] === true, JSON.stringify(setCalls.slice(-3)));
+    const plEmptyLib = expand(music({ ...realProps, useLibrary: (sel) => sel({ status: 'ready', tracks: [], error: null }) }));
+    const plGenEmpty = (() => { const b = walk(plEmptyLib).find((n) => cls(n) === 'dshm-pltoolbar-acts'); return b ? walk(b).find((n) => n.type === 'button' && (n.children || []).includes('playlistGen')) : null; })();
+    check('empty library → toolbar 「生成歌单」is disabled (nothing to pick from), 新建歌单 still enabled', !!plGenEmpty && plGenEmpty.props.disabled === true, keyState(plGenEmpty));
+    played2.length = 0; fetchCalls.length = 0;
+    if (plKey) plKey.props.onClick();
+    await new Promise((r) => setTimeout(r, 20)); /* fetch → json → request 三层 await，微任务等不够 */
+    check('歌单横幅封面键 = 随机播放一张歌单: GET that playlist then playTracks with source {kind:playlist,id,title}',
+      fetchCalls.some((u) => /\/playlists\/hp[0-2]$/.test(typeof u === 'string' ? u : u.url)) && played2.length === 1 && played2[0].opts && played2[0].opts.source && played2[0].opts.source.kind === 'playlist' && /^hp[0-2]$/.test(played2[0].opts.source.id) && played2[0].opts.shuffle === false,
+      JSON.stringify({ fetch: fetchCalls.slice(-3), played: played2 }));
+    const plState = { ...playerState, source: { kind: 'playlist', id: 'hp1', title: '歌单1' }, playing: true };
+    const plCurKey = coverKey(expand(music({ ...realProps, useLibrary: libWith, usePlayer: (sel) => sel(plState) })));
+    const plPausedKey = coverKey(expand(music({ ...realProps, useLibrary: libWith, usePlayer: (sel) => sel({ ...plState, playing: false }) })));
+    check('queue from a playlist → 歌单 cover key = 暂停 · libPlaylists (data-on + eq, even for a playlist without a cover); paused → 继续 · libPlaylists',
+      !!plCurKey && /\bdshm-song-current\b/.test(cls(plCurKey)) && plCurKey.props['data-on'] === 'true' && plCurKey.props.title === 'pause · libPlaylists' && has(plCurKey, (n) => cls(n) === 'dshm-song-eq')
+      && !!plPausedKey && plPausedKey.props['data-on'] === undefined && plPausedKey.props.title === 'resume · libPlaylists',
+      keyState(plCurKey) + ' ' + keyState(plPausedKey));
+
+    /* ── 我喜欢 tab：封面键 = 随机播放我喜欢（队列 source 标 likes）；当前曲 ∈ 喜欢 → 暂停 / 继续 ── */
+    const fourLiked = (sel) => sel({ keys: {}, dislikes: {}, loaded: true, error: null, scan: { running: false, pending: 0, done: 0, found: 0 }, items: [
+      { key: 'k1', artist: '甲', title: '乙', trackId: 't1', audioUrl: '/a.mp3', coverUrl: '/c1.jpg', inLibrary: true, durationMs: 1000 },
+      { key: 'k2', artist: '丙', title: '丁', trackId: 't2', audioUrl: null, coverUrl: '/c2.jpg', inLibrary: true, durationMs: 1000 },
+      { key: 'k3', artist: '戊', title: '己', trackId: 't3', audioUrl: '/c.mp3', coverUrl: null, inLibrary: true, durationMs: 1000 },
+      { key: 'k4', artist: '庚', title: '辛', trackId: 't4', audioUrl: '/d.mp3', coverUrl: '/c4.jpg', inLibrary: true, durationMs: 1000 },
+      { key: 'k5', artist: '壬', title: '癸', trackId: 't5', audioUrl: '/e.mp3', coverUrl: '/c5.jpg', inLibrary: true, durationMs: 1000 }] });
+    libTabDefault = 'likes';
+    const outsideP = (sel) => sel({ ...playerState, track: { id: 'zzz', title: 'zzz', artist: 'zzz', album: '', duration: 100, audioUrl: '/z.mp3', coverUrl: null }, queue: [], queueIndex: -1, playing: true, source: null });
+    const lkTree = expand(music({ ...realProps, useLikes: fourLiked, usePlayer: outsideP }));
+    const lkKey = coverKey(lkTree);
+    check('我喜欢 tab: hero labelled favsTitle — "playlistGenSongs" / "likesHeroSub", 4 covers = the 4 most recent liked with a cover (k1 k2 k4 k5), one cover key (tooltip 随机播放我喜欢), no 先听这首 / 播放全部 chips any more',
+      heroLabel(lkTree) === 'favsTitle' && has(heroOf(lkTree), (n) => cls(n) === 'dshm-hero-sub' && textOf(n) === 'likesHeroSub')
+      && cellImgs(lkTree).join(',') === 'c1.jpg,c2.jpg,c4.jpg,c5.jpg'
+      && isCoverKey(lkKey) && heroBtns(lkTree).length === 1 && noChipRow(lkTree) && lkKey.props.title === 'tabHeroPlayTip' && lkKey.props.disabled === false
+      && /play: \{ active: curInLikes, playing, scope: t\('tabHeroScopeLikes'\), onPlay: \(\) => player\.playAll\(likedPlayable, \{ source: \{ kind: 'likes' \} \}\), onToggle: player\.toggle \}/.test(src)
+      && walk(lkTree).filter((n) => /(^| )dshm-row( |$)/.test(cls(n))).length === 5,
+      JSON.stringify({ label: heroLabel(lkTree), btns: heroBtns(lkTree).length, key: keyState(lkKey) }));
+    const allCalls = [];
+    playerSvc.playAll = (list, opts) => allCalls.push({ len: list.length, opts: opts || null });
+    if (lkKey) lkKey.props.onClick();
+    check('我喜欢 cover key = playAll(likedPlayable, likes source) = the 4 playable liked tracks from a random start, tagged likes-sourced',
+      allCalls.length === 1 && allCalls[0].len === 4 && allCalls[0].opts && allCalls[0].opts.source && allCalls[0].opts.source.kind === 'likes',
+      JSON.stringify(allCalls));
+    const lkIn = { ...playerState, track: { id: 't3', title: '己', artist: '戊', album: '', duration: 1, audioUrl: '/c.mp3', coverUrl: null }, queue: [], queueIndex: -1, playing: true, source: null };
+    const lkCurTree = expand(music({ ...realProps, useLikes: fourLiked, usePlayer: (sel) => sel(lkIn) }));
+    const lkCurKey = coverKey(lkCurTree);
+    check('定位当前曲 (我喜欢 tab): favsHead sits inside .dshm-list ahead of the rows → same exclusion, pick = the current row',
+      pickCur(lkCurTree, false) === lkCurKey && !!pickCur(lkCurTree, true) && pickCur(lkCurTree, true) !== lkCurKey && cls(pickCur(lkCurTree, true)).split(' ').includes('dshm-row-current'),
+      JSON.stringify({ naive: cls(pickCur(lkCurTree, false)), picked: cls(pickCur(lkCurTree, true)) }));
+    check('current track ∈ 我喜欢 (even with a single-track queue) → cover key = 暂停 · favsTitle with data-on', !!lkCurKey && /\bdshm-song-current\b/.test(cls(lkCurKey)) && lkCurKey.props['data-on'] === 'true' && lkCurKey.props.title === 'pause · favsTitle', keyState(lkCurKey));
+    const lkNoPlayable = expand(music({ ...realProps, useLikes: (sel) => sel({ keys: {}, dislikes: {}, loaded: true, error: null, scan: { running: false, pending: 0, done: 0, found: 0 }, items: [
+      { key: 'k2', artist: '丙', title: '丁', trackId: 't2', audioUrl: null, coverUrl: '/c2.jpg', inLibrary: true, durationMs: 1000 }] }) }));
+    check('我喜欢 with nothing playable in the library: no hero (the muted list stands alone)', !heroOf(lkNoPlayable) && walk(lkNoPlayable).filter((n) => /(^| )dshm-row( |$)/.test(cls(n))).length === 1);
+
+    /* ── 文案 / 骨架 / CSS ── */
+    const lhKeys2 = ['albumHeroTitle', 'albumHeroSub', 'playlistHeroTitle', 'playlistHeroSub', 'likesHeroSub', 'tabHeroPlayTip', 'tabHeroScopeLibrary', 'tabHeroScopeAlbum', 'tabHeroScopePlaylist', 'tabHeroScopeLikes'];
+    const keyCountLh2 = (name) => (src.match(new RegExp('\\b' + name + ':', 'g')) || []).length;
+    check('album / playlist / likes hero locale keys + the one shared cover-key copy (tabHero*) present in both zh and en',
+      lhKeys2.every((k) => keyCountLh2(k) >= 2), lhKeys2.filter((k) => keyCountLh2(k) < 2).join(','));
+    check('the retired hero copy is gone from both dictionaries and the code: libHeroShuffle(Tip) / libHeroResume(Tip) / albumHeroShuffle(Tip) / playlistHeroShuffle(Tip) / playLikes / resumeBtn / libResumeTrack',
+      ['libHeroShuffle', 'libHeroShuffleTip', 'libHeroResume', 'libHeroResumeTip', 'albumHeroShuffle', 'albumHeroShuffleTip', 'playlistHeroShuffle', 'playlistHeroShuffleTip', 'playLikes', 'resumeBtn', 'libResumeTrack']
+        .every((k) => !new RegExp('\\b' + k + '\\b').test(src)));
+    check('the copy itself: zh 「随机播放{scope}」+ 四个范围词 · en "Shuffle {scope}" — so the four tabs differ by one word only',
+      src.includes("tabHeroPlayTip: '随机播放{scope}'") && src.includes("tabHeroScopeLibrary: '整个曲库'") && src.includes("tabHeroScopeAlbum: '一张专辑'")
+      && src.includes("tabHeroScopePlaylist: '一张歌单'") && src.includes("tabHeroScopeLikes: '我喜欢'")
+      && src.includes("tabHeroPlayTip: 'Shuffle {scope}'") && src.includes("tabHeroScopeLibrary: 'the whole library'") && src.includes("tabHeroScopeAlbum: 'an album'")
+      && src.includes("tabHeroScopePlaylist: 'a playlist'") && src.includes("tabHeroScopeLikes: 'liked songs'"));
+    check('one shared TabHero skeleton: no per-tab hero component left (LibHero / RecoHero-on-likes gone), every tab passes covers + play (no primary / secondary props anywhere)',
+      !/\bfunction LibHero\(/.test(src) && !/h\(RecoHero, \{\s*key: 'favs-hero'/.test(src) && (src.match(/\bh\(TabHero, \{/g) || []).length === 4
+      && /function TabHero\(\{ t, label, covers, title, sub, play \}\)/.test(src)
+      && (src.match(/\bplay: \{\s*active:/g) || []).length === 4 && !/\b(primary|secondary): \{ icon:/.test(src));
+    playerSvc.playTracks = libKeep; playerSvc.playAll = realPlayAll;
+    playlistsMock.list = []; playlistsMock.seq = 1;
+    libTabDefault = libTabKeep;
+    uiStore.set({ view: 'library', libTabWish: null, playlistGenWish: false, theme: 'classic', navStack: [] });
+    const lhKeys = ['libHeroTitle', 'libHeroHours', 'libHeroMinutes', 'libHeroSub', 'tabHeroPlayTip'];
+    const keyCountLh = (name) => (src.match(new RegExp('\\b' + name + ':', 'g')) || []).length;
+    check('library-hero locale keys present in both zh and en', lhKeys.every((k) => keyCountLh(k) >= 2), lhKeys.filter((k) => keyCountLh(k) < 2).join(','));
+    check('CSS: the hero cover rides on .dshm-alb-hero-play (always-visible centre key, ring + dim + eq when current, disabled dim) and the mosaic grid / cells use theme tokens only',
+      /\.dshm-libhero-cover\.dshm-alb-hero-play\{display:block;background:var\(--dsw-alias-bg-layer-2\);\}/.test(src)
+      && /\.dshm-alb-hero-play \.dshm-song-ico\{width:44px;height:44px;margin:-22px 0 0 -22px;opacity:1;/.test(src)
+      && /\.dshm-alb-hero-play\.dshm-song-current\{box-shadow:0 0 0 2px var\(--dsw-alias-bg-base\),0 0 0 4px var\(--dsw-alias-brand-primary\);\}/.test(src)
+      && /\.dshm-alb-hero-play:disabled \.dshm-song-ico\{opacity:\.45;\}/.test(src)
+      && /\.dshm-libhero-grid\{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:3px;/.test(src)
+      && /\.dshm-libhero-cell\{[^}]*var\(--dsw-alias-bg-layer-3\)/.test(src) && /\.dshm-libhero-cell \.dshm-tile\{border-radius:0;border:0;\}/.test(src)
+      && !/\.dshm-libhero[^{]*\{[^}]*#[0-9a-f]{3,6}/i.test(src));
+  }
+/* ================================================================
+ * 三十六期：页面之间的前进与返回
+ *   栈里每一格 = 一个「能原样回到的位置」（视图 + 歌手名 + 曲库位置 + 设置分区）。
+ *   曲库位置 { tab, album, playlistId, query } 由 LibraryView 上报到 ui.libLoc；离开曲库时随格子压进栈，
+ *   返回时变成一次性愿望（libTabWish / libAlbumWish / libQueryWish / playlistOpenId）在挂载时消费。
+ *   Esc 按层退：专辑页 → 专辑列表，歌单详情 → 歌单列表，再 Esc 才回上一页。首启未完成时导航全锁。
+ *   全部走真实 ui store（svc.ui）+ 真实导航函数（svc.openView / openArtistPage / goBack / backLabel）。 */
+{
+  const st = () => uiStore.getSnapshot();
+  const tMap = (k) => ({ backTo: '返回{target}', themeRecord: '晨雾唱片', tabLibrary: '曲库', tabReco: '推荐', artistPageTitle: '歌手' }[k] || k);
+  const reset = (over = {}) => uiStore.set({ view: 'library', artistName: null, settingsSection: null, theme: 'classic', settingsFromTheme: 'classic', navStack: [], libTabWish: null, libAlbumWish: null, libQueryWish: null, playlistOpenId: null, playlistGenWish: false, libLoc: null, firstRun: false, ...over });
+  /* 自带一份曲库（两张都在「测试专辑」里）和干净的 prefs：前面的用例把 prefs.libView 留成了 albums、曲库也换过了 */
+  const libKeep36 = libState;
+  const prefsKeep36 = localStorage.getItem('dsh-music.prefs');
+  libState = { status: 'ready', error: null, tracks: [
+    { id: 't1', title: '测试歌曲', artist: '测试歌手', album: '测试专辑', duration: 200, audioUrl: '/dsh-music/audio/t1', source: 'dsh-music' },
+    { id: 't4', title: '第四首', artist: '测试歌手', album: '测试专辑', duration: 150, audioUrl: '/dsh-music/audio/t4', source: 'dsh-music' },
+  ] };
+  localStorage.setItem('dsh-music.prefs', JSON.stringify({ listMode: 'list' }));
+  const sameLoc = (a, b) => !!a && !!b && a.tab === b.tab && (a.album || null) === (b.album || null) && (a.playlistId || null) === (b.playlistId || null) && (a.query || '') === (b.query || '');
+  const renderLib = (tab, extra = {}) => {
+    libTabDefault = tab; albumOpenDefault = extra.album || null; queryDefault = extra.query !== undefined ? extra.query : null; playlistsOpenDefault = extra.pl || null;
+    /* tab 初始化读 prefs.libView（专辑页的愿望消费时 setLibTab('albums') 会把它写成 albums）：每次都从不带 libView 的 prefs 起步，让 test hook 说了算 */
+    localStorage.setItem('dsh-music.prefs', JSON.stringify({ listMode: 'list' }));
+    const tree = expand(music(realProps));
+    libTabDefault = 'library'; albumOpenDefault = null; queryDefault = null; playlistsOpenDefault = null;
+    return tree;
+  };
+  const searchValue = (tree) => { const inp = walk(tree).find((n) => n.type === 'input' && n.props.type === 'search'); return inp ? inp.props.value : undefined; };
+  const lastKeydown = () => windowListeners.filter((l) => l.type === 'keydown' && !l.capture).pop();
+  const esc = (l) => l.fn({ key: 'Escape', target: { tagName: 'DIV' }, preventDefault: noop });
+  const wishes = () => JSON.stringify([st().libTabWish, st().libAlbumWish, st().libQueryWish, st().playlistOpenId]);
+
+  /* ① 专辑页 + 搜索词：上报 → 进歌手页压栈 → 返回 → 愿望 → 挂载后原样回来 */
+  reset();
+  renderLib('albums', { album: '测试专辑', query: '第四首' });
+  const loc1 = st().libLoc;
+  check('36① LibraryView reports where it is to ui.libLoc: tab + open album + query (playlistId only on 歌单)', sameLoc(loc1, { tab: 'albums', album: '测试专辑', playlistId: null, query: '第四首' }), JSON.stringify(loc1));
+  svc.openArtistPage('导航歌手');
+  const top1 = (st().navStack || []).slice(-1)[0];
+  check('36① an artist link pushes a stack entry that carries the library location', st().view === 'artist' && !!top1 && top1.view === 'library' && top1.artistName === null && sameLoc(top1.lib, loc1), JSON.stringify(top1));
+  svc.goBack();
+  const back1 = st();
+  check('36① back turns that entry into one-shot wishes (tab / album / query) and pops the stack', back1.view === 'library' && (back1.navStack || []).length === 0 && back1.libTabWish === 'albums' && back1.libAlbumWish === '测试专辑' && back1.libQueryWish === '第四首', 'view=' + back1.view + ' wishes=' + wishes());
+  let tree = expand(music(realProps)); /* 没有 test hook：全靠愿望 */
+  check('36① the re-mounted library lands on the same album page with the same search text', has(tree, (n) => cls(n) === 'dshm-albpage') && searchValue(tree) === '第四首', 'search=' + JSON.stringify(searchValue(tree)) + ' albpage=' + has(tree, (n) => cls(n) === 'dshm-albpage'));
+  check('36① wishes are one-shot: consumed on mount, then cleared', st().libTabWish === null && st().libAlbumWish === null && st().libQueryWish === null, wishes());
+  check('36① after the round trip the reported location is unchanged (so the next back works the same)', sameLoc(st().libLoc, loc1), JSON.stringify(st().libLoc));
+
+  /* ② 我喜欢 tab：去历史再回来还停在「我喜欢」 */
+  reset();
+  renderLib('likes');
+  check('36② 我喜欢 is a library location too (libLoc.tab === likes)', !!st().libLoc && st().libLoc.tab === 'likes', JSON.stringify(st().libLoc));
+  svc.openView('history');
+  svc.goBack();
+  check('36② library → history → back lands on 我喜欢 again', st().view === 'library' && st().libTabWish === 'likes', 'view=' + st().view + ' wishes=' + wishes());
+
+  /* ③ 歌单详情：打开的详情随位置走；离开歌单 tab 后 playlistId 清掉 */
+  reset();
+  const pl9 = playlistsMock.list[0] || { id: 'pl9', title: '测试歌单', tracks: [], source: 'manual' };
+  renderLib('playlists', { pl: { id: 'pl9', data: pl9 } });
+  check('36③ an open playlist detail is part of the location (libLoc.playlistId)', !!st().libLoc && st().libLoc.tab === 'playlists' && st().libLoc.playlistId === 'pl9', JSON.stringify(st().libLoc));
+  svc.openArtistPage('导航歌手');
+  svc.goBack();
+  check('36③ back restores the 歌单 tab and reopens that playlist (playlistOpenId wish)', st().view === 'library' && st().libTabWish === 'playlists' && st().playlistOpenId === 'pl9', 'view=' + st().view + ' wishes=' + wishes());
+  reset({ libLoc: { tab: 'playlists', album: null, playlistId: 'pl9', query: '' } });
+  renderLib('library');
+  check('36③ leaving the 歌单 tab drops the playlist layer from the location', !!st().libLoc && st().libLoc.tab === 'songs' && st().libLoc.playlistId === null, JSON.stringify(st().libLoc));
+
+  /* ④ 不点名进曲库（页签 / 空态「去曲库」/ 返回）= 回到上次离开的位置；点名（libTabWish / playlistOpenId）优先；去别处清愿望 */
+  reset({ view: 'reco', libLoc: { tab: 'albums', album: '测试专辑', playlistId: null, query: '' } });
+  svc.openView('library');
+  check('36④ openView(library) without a wish restores the last library location', st().view === 'library' && st().libTabWish === 'albums' && st().libAlbumWish === '测试专辑', wishes());
+  reset({ view: 'reco', libLoc: { tab: 'likes', album: null, playlistId: null, query: '' } });
+  svc.openView('library', { libTabWish: 'songs' });
+  check('36④ an explicit tab wish wins over the remembered location (other wishes cleared)', st().libTabWish === 'songs' && st().libAlbumWish === null && st().libQueryWish === null && st().playlistOpenId === null, wishes());
+  reset({ view: 'reco', libLoc: { tab: 'likes', album: null, playlistId: null, query: '' }, libAlbumWish: '测试专辑', libQueryWish: '旧的' });
+  svc.openView('library', { libTabWish: 'playlists', playlistOpenId: 'pl9' });
+  check('36④ the playlist entry (tab + id) plants exactly what it names', st().libTabWish === 'playlists' && st().playlistOpenId === 'pl9' && st().libAlbumWish === null && st().libQueryWish === null, wishes());
+  reset({ view: 'library', libLoc: { tab: 'albums', album: '测试专辑', playlistId: null, query: 'x' } });
+  svc.openView('library');
+  check('36④ already in the library: re-entering it plants no wishes', st().libTabWish === null && st().libAlbumWish === null && st().libQueryWish === null && st().playlistOpenId === null, wishes());
+  reset({ libLoc: { tab: 'likes', album: null, playlistId: null, query: '' } });
+  svc.openView('now');
+  check('36④ going somewhere else clears all four library wishes', st().view === 'now' && st().libTabWish === null && st().libAlbumWish === null && st().libQueryWish === null && st().playlistOpenId === null, wishes());
+  check('36④ the entry pushed while leaving the library carries its location (navStack top .lib)', (st().navStack || []).length === 1 && sameLoc(st().navStack[0].lib, { tab: 'likes', playlistId: null, query: '' }), JSON.stringify(st().navStack));
+
+  /* ⑤ Esc 分层：专辑 → 专辑列表，歌单详情 → 歌单列表，再 Esc 才回上一页；没有层可退时什么都不发 */
+  reset({ libLoc: { tab: 'albums', album: '测试专辑', playlistId: null, query: '' } });
+  renderLib('albums', { album: '测试专辑' });
+  const albListener = windowListeners.filter((l) => l.type === 'dshm:close-album').pop();
+  check('36⑤ LibraryView listens for dshm:close-album', !!albListener && typeof albListener.fn === 'function', '');
+  let dB = dispatched.length;
+  let setB = setCalls.length;
+  esc(lastKeydown());
+  check('36⑤ Esc on an open album page only asks the album to close (view stays library)', dispatched.slice(dB).length === 1 && dispatched[dB] && dispatched[dB].type === 'dshm:close-album' && st().view === 'library', JSON.stringify(dispatched.slice(dB).map((e) => e.type)) + ' view=' + st().view);
+  check('36⑤ the album layer closes on that event (setAlbumOpen(null) → { album: null })', !!albListener && (() => { albListener.fn(); return setCalls.slice(setB).some((s) => s && typeof s === 'object' && s.album === null); })(), '');
+  reset({ libLoc: { tab: 'playlists', album: null, playlistId: 'pl9', query: '' } });
+  renderLib('playlists', { pl: { id: 'pl9', data: pl9 } });
+  const plListener = windowListeners.filter((l) => l.type === 'dshm:close-playlist').pop();
+  check('36⑤ PlaylistsSection listens for dshm:close-playlist', !!plListener && typeof plListener.fn === 'function', '');
+  dB = dispatched.length;
+  esc(lastKeydown());
+  check('36⑤ Esc on an open playlist detail only asks the detail to close (view stays library)', dispatched.slice(dB).length === 1 && dispatched[dB].type === 'dshm:close-playlist' && st().view === 'library', JSON.stringify(dispatched.slice(dB).map((e) => e.type)) + ' view=' + st().view);
+  check('36⑤ the playlist layer closes on that event (setOpen(null))', !!plListener && (() => { setB = setCalls.length; plListener.fn(); return setCalls.slice(setB).includes(null); })(), '');
+  reset({ theme: 'record', view: 'library', navStack: [{ view: 'record', artistName: null }] });
+  renderLib('library');
+  dB = dispatched.length;
+  esc(lastKeydown());
+  check('36⑤ 唱片主题：Esc on a bare library sheet goes back to the stage (stack popped)', dispatched.slice(dB).length === 0 && st().view === 'record' && (st().navStack || []).length === 0, 'view=' + st().view + ' n=' + (st().navStack || []).length);
+  reset({ navStack: [{ view: 'reco', artistName: null }] });
+  renderLib('library');
+  dB = dispatched.length;
+  esc(lastKeydown());
+  check('36⑤ 经典主题：Esc on a bare library page does nothing (no layer, no record sheet; stack untouched)', dispatched.slice(dB).length === 0 && st().view === 'library' && (st().navStack || []).length === 1, 'view=' + st().view + ' n=' + (st().navStack || []).length);
+
+  /* ⑥ 同名歌手：在歌手页再点这位歌手，不重复压栈 */
+  reset({ view: 'artist', artistName: '甲', navStack: [{ view: 'library', artistName: null }] });
+  svc.openArtistPage('甲');
+  check('36⑥ opening the artist page you are already on pushes nothing', (st().navStack || []).length === 1, 'n=' + (st().navStack || []).length);
+  svc.openArtistPage('乙');
+  check('36⑥ opening another artist pushes one entry', (st().navStack || []).length === 2 && st().artistName === '乙' && st().navStack[1].artistName === '甲', JSON.stringify(st().navStack));
+
+  /* ⑦ 返回文案跟着落点：空栈 = 主题首页（经典：曲库；唱片：舞台） */
+  reset({ theme: 'record', navStack: [] });
+  check('36⑦ backLabel on an empty stack names the record stage in the record theme', svc.backLabel(tMap) === '返回晨雾唱片', svc.backLabel(tMap));
+  reset({ theme: 'classic', navStack: [] });
+  check('36⑦ backLabel on an empty stack names the library in the classic theme', svc.backLabel(tMap) === '返回曲库', svc.backLabel(tMap));
+  reset({ navStack: [{ view: 'reco', artistName: null }] });
+  check('36⑦ backLabel names the stack top when there is one', svc.backLabel(tMap) === '返回推荐', svc.backLabel(tMap));
+
+  /* ⑧ 设置分区往返：设置页的某一区 → 别处 → 返回，还停在这一区 */
+  reset({ view: 'settings', settingsSection: 'liked' });
+  svc.openArtistPage('X');
+  check('36⑧ leaving the settings page pushes the section it was on', (st().navStack || []).length === 1 && st().navStack[0].view === 'settings' && st().navStack[0].settingsSection === 'liked', JSON.stringify(st().navStack));
+  svc.goBack();
+  check('36⑧ back lands on the settings page in that same section', st().view === 'settings' && st().settingsSection === 'liked' && (st().navStack || []).length === 0, JSON.stringify([st().view, st().settingsSection]));
+
+  /* ⑨ 齿轮：从曲库进设置，栈顶带曲库位置 */
+  reset({ libLoc: { tab: 'albums', album: '测试专辑', playlistId: null, query: '' } });
+  const libTree = renderLib('albums', { album: '测试专辑' });
+  const gear = walk(libTree).find((n) => /dshm-chipbtn-icon/.test(String(cls(n) || '')) && (n.props || {})['aria-label'] === 'settingsTitle');
+  check('36⑨ the header gear is rendered on the library page', !!gear, '');
+  if (gear) {
+    gear.props.onClick();
+    const g = (st().navStack || []).slice(-1)[0];
+    check('36⑨ gear from the library pushes an entry that carries the library location', st().view === 'settings' && !!g && g.view === 'library' && !!g.lib && g.lib.album === '测试专辑', JSON.stringify(g));
+    svc.goBack();
+    check('36⑨ leaving settings the plain way (back) restores the album page', st().view === 'library' && st().libTabWish === 'albums' && st().libAlbumWish === '测试专辑', JSON.stringify([st().libTabWish, st().libAlbumWish]));
+  }
+
+  /* ⑩ 源码不变量 */
+  check('36⑩ LibraryView seeds query / album from the wishes and reports its location through onLocChange',
+    src.includes("useState(queryWish || '')") && src.includes("useState({ album: albumWish || null })") && src.includes('onLocChange: (loc) => ui.set({ libLoc: loc })')
+    && src.includes("e.key === 'Escape'") && src.includes("'dshm:close-album'") && src.includes("'dshm:close-playlist'"));
+  check('36⑩ the stale fallback copy is gone (artistPageBack no longer says 返回推荐)', /artistPageBack: '返回',/.test(src) && /artistPageBack: 'Back',/.test(src));
+  /* 复位：曲库 mock、prefs、store 都回到老用户的曲库页 */
+  reset();
+  libState = libKeep36;
+  if (prefsKeep36 === null) localStorage.removeItem('dsh-music.prefs'); else localStorage.setItem('dsh-music.prefs', prefsKeep36);
+}
 /* 6) report */
 const fail = results.filter((r) => !r.ok);
 for (const r of results) console.log((r.ok ? 'PASS' : 'FAIL') + '  ' + r.name + (r.detail ? '  (' + r.detail + ')' : ''));

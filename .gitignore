@@ -22,3 +22,5 @@ tests/baseline/
 scripts/.smoke/
 visual-check/
 docs/qa-reports/
+# 真实 GUI 验收截图（含用户曲库 / 收听数据，仅存本地）
+docs/shots/

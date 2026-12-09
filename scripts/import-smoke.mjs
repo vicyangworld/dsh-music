@@ -25,12 +25,12 @@ if (entry) {
 // host 根与子目录模块（排除测试/脚本类 .mjs：reco-test、diversity-report 等）
 const modules = [
   'main.js', 'storage.js', 'library.js', 'playback.js', 'routes.js', 'history.js',
-  'download.js', 'sync.js', 'manage.js', 'search.js', 'likes.js', 'preview.js',
+  'download.js', 'sync.js', 'manage.js', 'search.js', 'likes.js', 'preview.js', 'playlists.js',
   'media-core.js', 'binaries.js', 'lock.js', 'tags.js', 't2s.js', 'icon.js',
   'metadata/index.js', 'metadata/cache.js', 'metadata/lrc.js', 'metadata/lrclib.js',
   'metadata/lyrics.js', 'metadata/artist.js', 'metadata/embedded.js',
   'reco/index.js', 'reco/mb.js', 'reco/verify.js', 'reco/quota.js', 'reco/discover.js',
-  'reco/images.js', 'reco/style.js', 'reco/pools.js', 'reco/diversity.js',
+  'reco/images.js', 'reco/style.js', 'reco/pools.js', 'reco/diversity.js', 'reco/sequence.js',
   'apple-sync.js', 'providers/apple-import-watcher.js', 'providers/apple-bookmarklet.js', 'providers/apple-import.js', 'providers/apple-music-native.js',
 ]
 for (const rel of modules) {

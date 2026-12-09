@@ -19,6 +19,8 @@ import { createMatch, registerMatchRoutes } from './match.js'
 import { createPlatformVerifier } from './platform-verify.js'
 import { createPreview, registerPreviewRoutes } from './preview.js'
 import { createReco, registerRecoRoutes } from './reco/index.js'
+import { createDiscover } from './reco/discover.js'
+import { createPlaylists, registerPlaylistRoutes } from './playlists.js'
 import { createStarter } from './starter.js'
 import { createOnboarding, registerOnboardingRoutes } from './onboarding.js'
 import { createAccounts } from './accounts.js'
@@ -62,6 +64,9 @@ export function apply(ctx, config = {}) {
     .catch((err) => logger.warn(`dsh-music: 续跑入库队列失败: ${err?.message ?? err}`))
   // 十三期：推荐新歌栏的华语来源 = 网易云公开「新歌榜」（无需登录；config.recoCharts=false 可关）
   const reco = createReco({ history, library, storage, config, logger, platforms: config.recoCharts === false ? {} : { netease: createNetease({}) } })
+  // 二十七期：曲库内智能歌单（方案 A）。候选 100% 来自本地曲库（零幻觉、立即可播），排序走 reco/sequence.js；
+  // discover 只用来取歌手 MB 标签做流派匹配（与推荐共用 ~/.dsh/dsh-music/cache 缓存；整体限时，失败退回字串匹配）。
+  const playlists = createPlaylists({ storage, library, history, logger, discover: createDiscover({ storage, logger }) })
   const starter = createStarter({ storage, library, config, logger })
   const onboarding = createOnboarding({ storage, library, starter, config, logger })
   // QQ 音乐 / 网易云 / 汽水音乐喜欢列表只读导入：默认开启但完全被动（不登录、不同步就不发任何请求）；config.likedSync=false 关闭。
@@ -104,6 +109,7 @@ export function apply(ctx, config = {}) {
       ...registerIngestRoutes(ctx.webServer, { ingest, logger }),
       ...registerPreviewRoutes(ctx.webServer, { preview, logger }),
       ...registerRecoRoutes(ctx.webServer, { reco, logger }),
+      ...registerPlaylistRoutes(ctx.webServer, { playlists, logger }),
       ...registerOnboardingRoutes(ctx.webServer, { onboarding, logger }),
       ...registerLikedSyncRoutes(ctx.webServer, { likedSync, logger }),
       ...(appleSync ? registerAppleSyncRoutes(ctx.webServer, { appleSync, logger }) : []),
