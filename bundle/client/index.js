@@ -314,6 +314,7 @@ window.__ModuleLoader__.load({
       lyricsSourceSidecar: '本地歌词文件',
       lyricsSourceNetease: '网易云音乐',
       lyricsSourceQq: 'QQ 音乐',
+      lyricsSourceAmll: 'AMLL 歌词库',
       lyricsSourceWeb: '联网补齐',
       lyricsSourceManual: '手动修正',
       lyricsSource: '歌词来源',
@@ -1047,6 +1048,7 @@ window.__ModuleLoader__.load({
       lyricsSourceSidecar: 'Local .lrc',
       lyricsSourceNetease: 'NetEase Music',
       lyricsSourceQq: 'QQ Music',
+      lyricsSourceAmll: 'AMLL lyrics',
       lyricsSourceWeb: 'Web lookup',
       lyricsSourceManual: 'Manual edit',
       lyricsSource: 'Lyrics source',
@@ -3717,6 +3719,12 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ source }, extra || {})),
         }),
         appleAction: (action) => request('/dsh-music/api/apple-music/' + encodeURIComponent(action), { method: 'POST' }),
+        /* 0.8.29 取流对齐：向平台要临时播放地址（主机 stream.js；4 分钟地址缓存）。
+         * 只查地址不取流——有流 → streamUrl 让 <audio> 直接走宿主代理；无流（404）→ null。 */
+        streamInfo: (provider, id, quality) => request('/dsh-music/stream-info?provider=' + encodeURIComponent(provider || '') + '&id=' + encodeURIComponent(id || '') + (quality ? '&quality=' + encodeURIComponent(quality) : '')).catch((err) => {
+          if (err && err.message === 'HTTP 404') return null;
+          throw err;
+        }),
       };
     }
 
@@ -5165,8 +5173,34 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
      * 立即解除该行转圈并追加到队列（首首就绪即开播）。同一时间只跑一轮，
      * 转圈期间再点任何一首都被忽略，避免连点重复下载。
      * ================================================================ */
-    function createWarmService(preview, player) {
+    function createWarmService(preview, player, api) {
       const store = createStore({ pending: {}, running: false, rows: [] });
+      /* 0.8.29 取流对齐：有平台导入 id 的条目（喜欢列表）→ 先问平台要临时播放地址
+       * （主机 stream.js，4 分钟缓存）；平台给得出地址就直接走宿主代理开播，
+       * 不下载、不占试听管线；平台给不出（NO_STREAM）→ null，回到既有下载 / 试听流程。
+       * 平台顺序与主机 platformIds 同序：netease → qq → qishui（第一个可用者胜出）。 */
+      const STREAM_PROVIDERS = ['netease', 'qq', 'qishui'];
+      async function streamFirst(item) {
+        if (!item || !item.sources || typeof item.sources !== 'object') return null;
+        const ids = [];
+        for (const p of STREAM_PROVIDERS) {
+          const src = item.sources[p];
+          if (src && src.id != null && String(src.id).trim()) ids.push({ platform: p, id: String(src.id).trim() });
+        }
+        if (!ids.length || !api || typeof api.streamInfo !== 'function') return null;
+        for (const { platform, id } of ids) {
+          try {
+            const info = await api.streamInfo(platform, id);
+            if (info && info.ok && info.url) {
+              return {
+                provider: platform, id,
+                audioUrl: '/dsh-music/stream?provider=' + encodeURIComponent(platform) + '&id=' + encodeURIComponent(id),
+              };
+            }
+          } catch { /* 平台接口失败 → 试下一平台 */ }
+        }
+        return null;
+      }
       function isPending(item) {
         return !!store.getSnapshot().pending[likeKey(item)];
       }
@@ -5238,8 +5272,10 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           const lc = findLocal ? findLocal(it) : null;
           if (lc) {
             if (!localTracks.some((tr) => tr.id === lc.id)) localTracks.push(lc);
-          } else if (it.verification) {
-            remote.push(it);
+          } else {
+            const hasSources = it.sources && typeof it.sources === 'object' && Object.keys(it.sources).length > 0;
+            /* 0.8.29 取流对齐：有平台导入 id 的条目（未核实也能取流）或有核实的 → 可远程播 */
+            if (hasSources || it.verification) remote.push(it);
           }
         }
         let started = false;
@@ -5256,6 +5292,17 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         try {
           for (const it of remote) {
             rowStatus(it, 'loading');
+            /* 0.8.29 取流对齐：远程条目先问平台要临时地址（不下载、不占试听管线）；
+             * 平台无流 → 回到既有串行预热下载。 */
+            const stream = await streamFirst(it).catch(() => null);
+            if (stream) {
+              const tr = trackOf(it, stream.audioUrl);
+              if (!started) { player.playTracks([tr], 0); started = true; }
+              else player.appendTrack(tr);
+              mark([it], false);
+              rowDone(it, 'ready', { audioUrl: stream.audioUrl });
+              continue;
+            }
             const res = await warmOne(it);
             mark([it], false);
             if (!res.audioUrl && res.error && !firstError) firstError = res.error;
@@ -5279,6 +5326,15 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         store.set({ running: true });
         let err = null;
         try {
+          /* 0.8.29 取流对齐：单行点播也先问平台要临时地址；无流 → 既有预热。 */
+          const stream = await streamFirst(item).catch(() => null);
+          if (stream) {
+            const tr = trackOf(item, stream.audioUrl);
+            player.playTracks([tr], 0);
+            mark([item], false);
+            rowDone(item, 'ready', { audioUrl: stream.audioUrl });
+            return null;
+          }
           const res = await warmOne(item);
           if (res && res.error) err = res.error;
           const ok = handle(item, res, true);
@@ -5289,7 +5345,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         }
         return err ? { error: err } : null;
       }
-      return { source: store, isPending, playList, playOne };
+      return { source: store, isPending, playList, playOne, streamFirst };
     }
 
     /* ================================================================
@@ -7968,18 +8024,46 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const knownHit = (item) => (item && item.source && item.source.status === 'found' && item.source.hit ? item.source.hit : null);
       function playLiked(track) {
         if (!track.audioUrl) {
+          /* 0.8.29 取流对齐：有平台导入 id → 先问平台要临时播放地址直接开播；
+           * 平台无流 → 走下面既有的入库 / 试听流程（回退本地）。
+           * 有入库能力（download）时先入库（老语义，同 tick 浮层可见）；
+           * 没入库能力才先取流——取流也失败再报「无法播放」。 */
           if (track.inLibrary === false && download) {
-            /* 后台已找到可靠音源 → 直接置顶入库，不再当场搜（也就不会"没找到"） */
-            if (!knownHit(track)) setPlayNotice(fmt(t('addMissingSearching'), { title: track.title }));
-            addMissing(track, { front: true });
+            playLikedFallback(track);
             return;
           }
-          setPlayNotice(t('topUnplayable'));
+          if (warm && typeof warm.streamFirst === 'function') {
+            const p = warm.streamFirst(track);
+            p.then((stream) => {
+              if (stream) {
+                setPlayNotice('');
+                player.playTracks([{
+                  id: 'preview:' + likeKey(track),
+                  title: track.title, artist: track.artist, album: track.album,
+                  coverUrl: track.coverUrl || null, audioUrl: stream.audioUrl, duration: null,
+                }], 0);
+              } else {
+                setPlayNotice(t('topUnplayable'));
+              }
+            }).catch(() => setPlayNotice(t('topUnplayable')));
+            return;
+          }
+          playLikedFallback(track);
           return;
         }
         setPlayNotice('');
         const idx = likedPlayable.indexOf(track);
         player.playTracks(likedPlayable, idx >= 0 ? idx : 0, { source: { kind: 'likes' } });
+      }
+      /* 无平台流（或未启用取流）：走既有入库 / 提示流程 */
+      function playLikedFallback(track) {
+        if (track.inLibrary === false && download) {
+          /* 后台已找到可靠音源 → 直接置顶入库，不再当场搜（也就不会"没找到"） */
+          if (!knownHit(track)) setPlayNotice(fmt(t('addMissingSearching'), { title: track.title }));
+          addMissing(track, { front: true });
+          return;
+        }
+        setPlayNotice(t('topUnplayable'));
       }
       /* 「入库」：导入的喜欢条目还不在本地 → 主机 match 接口按「歌手 + 歌名（+ 时长/专辑/ISRC）」去 MusicBrainz 找原版录音
        * （结构化查询链 + 偏好原版评分 + 核实留档，规则只在主机端维护一份），命中交给既有下载管线
@@ -8614,8 +8698,10 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         player.playTracks([local], 0);
         return;
       }
-      if (!item.verification) { setNotice(t('previewNoVerify')); return; }
-      setNotice('');
+      /* 0.8.29 取流对齐：有平台导入 id 的条目 → warm.playOne 内部先问平台要临时地址
+       * 直接开播（mark 同步、浮层立即可见）；平台无流 → 继续既有的核实 / 预热 / 试听流程。 */
+      const hasSources = item && item.sources && typeof item.sources === 'object' && Object.keys(item.sources).length > 0;
+      if (!item.verification && !hasSources) { setNotice(t('previewNoVerify')); return; }
       if (warm) {
         /* 十期②：该行 ▶ 变转圈直到缓存就绪；其他预热运行中则提示稍候。 */
         warm.playOne(item).then((res) => {
@@ -10159,6 +10245,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       if (source === 'sidecar') return t('lyricsSourceSidecar');
       if (source === 'netease') return t('lyricsSourceNetease');
       if (source === 'qq') return t('lyricsSourceQq');
+      if (source === 'amll') return t('lyricsSourceAmll');
       if (source === 'web') return t('lyricsSourceWeb');
       if (source === 'manual') return t('lyricsSourceManual');
       return source || '';
@@ -11597,7 +11684,7 @@ const DRAG_THRESHOLD = 4;
       /* 播放事件落库 → 即时刷新历史统计/排行（无需切页） */
       const player = createPlayer(t, api, () => historyService.refreshSoon());
       const previewService = createPreviewService(api);
-      const warmService = createWarmService(previewService, player);
+      const warmService = createWarmService(previewService, player, api);
       const likesService = createLikesService(api, () => downloadService.warm(), () => historyService.refreshSoon());
       /* 曲目入库完成（单曲落盘或整批结束）→ 同步刷新曲库与「我喜欢」，无需切页即可直接播放 */
       syncAfterDownload = () => {

@@ -226,5 +226,76 @@ export function createQQMusic({ fetchImpl, timeoutMs = 15000 } = {}) {
     return out
   }
 
-  return { probe, likedTracks, songDetails, parseCookie: parseQQCookie }
+  /** 音质档 → QQ 接口档序列（照面板 Folia 的 QQ_QUALITY_FALLBACKS，逐档降档重试）。 */
+  const QQ_QUALITY_FALLBACKS = Object.freeze({
+    standard: [{ apiQuality: '128', resolvedQuality: 'standard' }],
+    high: [
+      { apiQuality: '320', resolvedQuality: 'high' },
+      { apiQuality: '128', resolvedQuality: 'standard' },
+    ],
+    lossless: [
+      { apiQuality: 'flac', resolvedQuality: 'lossless' },
+      { apiQuality: '320', resolvedQuality: 'high' },
+      { apiQuality: '128', resolvedQuality: 'standard' },
+    ],
+    hires: [
+      { apiQuality: 'flac', resolvedQuality: 'lossless' },
+      { apiQuality: '320', resolvedQuality: 'high' },
+      { apiQuality: '128', resolvedQuality: 'standard' },
+    ],
+  })
+
+  /** 播放地址（照面板 requestQq('music_play') 的响应形状）：musicu.fcg 的 playBase.musicPlay.getMusicPlay
+   *  → data.playUrl[songmid].url / .preview。cookie 可选（匿名拿 128k / 试听）。 */
+  async function playViaMusicu(mid, apiQuality, cookie) {
+    const payload = {
+      comm: { g_tk: 5381, uin: 0, format: 'json', inCharset: 'utf-8', outCharset: 'utf-8', notice: 0, platform: 'yqq.json', needNewCode: 0 },
+      req_0: {
+        module: 'playBase.musicPlay', method: 'getMusicPlay',
+        param: { songmid: mid, ...(apiQuality ? { quality: apiQuality } : {}) },
+      },
+    }
+    const j = await get(MUSICU + '?data=' + encodeURIComponent(JSON.stringify(payload)), cookie)
+    const r0 = (j && j.req_0) || {}
+    const data = r0.data && typeof r0.data === 'object' ? r0.data : null
+    if (!data) return null
+    const playUrl = data.playUrl && typeof data.playUrl === 'object' ? data.playUrl : {}
+    return playUrl[mid] && typeof playUrl[mid] === 'object' ? playUrl[mid] : null
+  }
+
+  /** playUrl 可能是逗号分隔的多地址串：取第一个（照面板 qqPlaybackUrl）。 */
+  function firstPlaybackUrl(value) {
+    const first = String(value || '').split(/,\s*(?=https?:\/\/)/i)[0].trim()
+    return /^https?:\/\//i.test(first) ? first : ''
+  }
+
+  /** 歌曲播放地址（0.8.29 取流对齐）：musicu 播放接口逐档降档重试 → { url, quality, preview } 或 null。
+   *  cookie 可选（匿名拿 128k / 试听）；全档都拿不到 → preview:1 兜底（面板的 preview 通道）→ 仍无则 null。 */
+  async function stream(cookie, id, quality = 'high') {
+    const mid = String(id == null ? '' : id).trim()
+    if (!mid) return null
+    let a = null
+    try { a = auth(cookie) } catch { a = null }
+    const authCookie = a && a.cookie ? a.cookie : (typeof cookie === 'string' ? cookie : '')
+    const tiers = QQ_QUALITY_FALLBACKS[quality] || QQ_QUALITY_FALLBACKS.high
+    for (const tier of tiers) {
+      let entry
+      try {
+        entry = await playViaMusicu(mid, tier.apiQuality, authCookie)
+      } catch {
+        entry = null // 网络/风控失败：继续降档
+      }
+      const url = entry ? firstPlaybackUrl(entry.url) : ''
+      if (url) return { url, quality: tier.resolvedQuality, preview: entry.preview === true }
+    }
+    /* 全档都空 → 预览兜底（面板 requestQqPreviewSource：preview:1 → 30s 试听地址） */
+    try {
+      const entry = await playViaMusicu(mid, '', authCookie)
+      const url = entry ? firstPlaybackUrl(entry.url) : ''
+      if (url) return { url, quality: 'standard', preview: true }
+    } catch { /* 兜底也失败 → null */ }
+    return null
+  }
+
+  return { probe, likedTracks, songDetails, stream, parseCookie: parseQQCookie }
 }

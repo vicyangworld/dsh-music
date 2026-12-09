@@ -68,6 +68,67 @@ function isObj(v) {
   return v && typeof v === 'object' && !Array.isArray(v)
 }
 
+/** 播放地址允许的媒体域（照面板 seo-playback.js：字节系 CDN）。 */
+const MEDIA_HOST_SUFFIXES = ['douyinvod.com', 'douyinpic.com', 'douyin.com', 'zjcdn.com', 'byteimg.com']
+
+function mediaUrlAllowed(raw) {
+  try {
+    const parsed = new URL(String(raw || ''))
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false
+    const host = parsed.hostname.toLowerCase()
+    return MEDIA_HOST_SUFFIXES.some((suffix) => host === suffix || host.endsWith('.' + suffix))
+  } catch {
+    return false
+  }
+}
+
+/**
+ * seo_track 响应 → 播放源（照面板 parseQishuiSeoPlayback）：track_player.video_model → video_list[] →
+ * main_url（媒体域白名单）→ 跳过加密项 → 按 wanted 档过滤 → bitrate 降序取首。
+ * 返回 { url, quality, preview?, clipStartMs? } 或 null。
+ */
+export function parseSeoPlayback(body, requestedQuality = 'high', nowTs = Date.now()) {
+  const player = body && typeof body === 'object' ? body.track_player || null : null
+  if (player === null) return null
+  let model = player.video_model
+  if (typeof model === 'string') {
+    try { model = JSON.parse(model) } catch { return null }
+  }
+  const list = model && Array.isArray(model.video_list) ? model.video_list : []
+  const candidates = []
+  for (const item of list) {
+    if (item === null || typeof item !== 'object') continue
+    const url = typeof item.main_url === 'string' ? item.main_url : ''
+    if (url === '' || !mediaUrlAllowed(url)) continue
+    const crypt = item.encrypt_info || {}
+    if (crypt.encrypt || crypt.spade_a || item.PlayAuth || Number(item.Encrypt || 0) > 0) continue
+    const sourceQuality = item.video_meta && item.video_meta.quality
+    const quality = sourceQuality === 'medium' ? 'standard' : 'high'
+    candidates.push({ url, quality, bitrate: Number(item.video_meta && item.video_meta.bitrate) || 0 })
+  }
+  if (candidates.length === 0) return null
+  const wanted = requestedQuality === 'standard' ? 'standard' : 'high'
+  const tier = candidates.filter((candidate) => candidate.quality === wanted)
+  const pool = tier.length > 0 ? tier : candidates
+  pool.sort((a, b) => b.bitrate - a.bitrate)
+  const best = pool[0]
+  const track = body.seo_track && body.seo_track.track ? body.seo_track.track : null
+  const audition = track && track.audition_info ? track.audition_info : null
+  const auditionMs = audition ? Number(audition.duration_ms) || 0 : 0
+  const preview = auditionMs > 0
+  const clipStartMs = audition ? Number(audition.start_ms) || 0 : 0
+  const expireAtSec = Number(player.expire_at) || 0
+  const expiresAt = expireAtSec > 0 ? expireAtSec * 1000 : 0
+  return {
+    url: best.url,
+    quality: best.quality,
+    fetchedAt: nowTs,
+    ...(expiresAt > nowTs ? { expiresAt } : {}),
+    ...(preview ? { preview: true } : {}),
+    ...(preview && clipStartMs > 0 ? { clipStartMs } : {}),
+  }
+}
+
 /** 对象 → query 串；数组值用重复 key（item_types=a&item_types=b）；null/undefined 跳过，空串保留（首页 cursor="") */
 export function toQuery(params) {
   const sp = new URLSearchParams()
@@ -657,6 +718,27 @@ export function createQishui(opts = {}) {
     return out
   }
 
+  /**
+   * 歌曲播放地址（0.8.29 取流对齐）：同一 seo_track 接口的 track_player → { url, quality, preview, clipStartMs } 或 null。
+   * 与面板 seo-playback.js 同口径：track_player.video_model（字符串则 JSON.parse）→ video_list[] →
+   * main_url（媒体域白名单）→ 跳过 encrypt_info.encrypt / spade_a / PlayAuth / Encrypt>0 的加密项 →
+   * quality = video_meta.quality==='medium' ? 'standard' : 'high' → 按 wanted 档过滤（无则全部）→ bitrate 降序取首；
+   * audition_info.duration_ms>0 → preview:true + clipStartMs=start_ms。VIP 歌只给 30 秒试听（preview:true）。
+   * 解析失败 / 无可用地址 → null（上层回退本地）。
+   */
+  async function stream(cookie, id, quality = 'high') {
+    const rawId = String(id == null ? '' : id).trim()
+    if (!/^\d{1,30}$/.test(rawId)) return null
+    const url = `${PC_HOST}/luna/h5/seo_track?${toQuery({ aid: QISHUI_AID, track_id: rawId, device_platform: 'web' })}`
+    let json
+    try {
+      json = (await fetchJson(url, { method: 'GET', headers: { 'User-Agent': WEB_UA } }, fetchImpl, timeoutMs)).json
+    } catch {
+      return null
+    }
+    return parseSeoPlayback(json, quality)
+  }
+
   /** 没人再轮询的会话（用户收起面板 / 关掉页面）也要回收：每 30 秒扫一遍，空闲超过 QR_IDLE_MS 或已过期的直接关掉签名会话 */
   const sweeper = opts.sweepMs === 0 ? null : setInterval(() => {
     for (const [token, session] of sessions) {
@@ -675,5 +757,5 @@ export function createQishui(opts = {}) {
     sessions.clear()
   }
 
-  return { qrCreate, qrPoll, account, likedTracks, songDetails, dispose }
+  return { qrCreate, qrPoll, account, likedTracks, songDetails, stream, dispose }
 }

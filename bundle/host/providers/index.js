@@ -8,7 +8,8 @@
  *   - verifyDetail(id)：公开歌曲页详情（不带登录态）→ `{ title, artist, album, durationMs }`（平台核实层用）。
  *   - search(keyword)：公开搜索（仅网易云有）。
  *   - newReleases()：新歌榜（仅网易云有）。
- * 加平台 = 在这里加一份 spec；liked-sync / 平台核实层按能力调用，不用改。
+ *   - stream(account, quality)：播放地址（0.8.29 取流）→ `{ url, quality, preview, replayGain?, clipStartMs? }` 或 null。
+ * 加平台 = 在这里加一份 spec；liked-sync / 平台核实层 / 取流按能力调用，不用改。
  */
 import { createNetease } from './netease.js'
 import { createQQMusic } from './qqmusic.js'
@@ -19,10 +20,12 @@ export const SPECS = [
   {
     id: 'netease',
     label: '网易云音乐',
-    caps: { qr: true, likedTracks: true, account: true, verifyDetail: true, search: true, newReleases: true },
+    caps: { qr: true, likedTracks: true, account: true, verifyDetail: true, search: true, newReleases: true, stream: true },
     create: () => createNetease({}),
     account: (p, cookie) => p.account(cookie),
     likedTracks: (p, account) => p.likedTracks(account.cookie, account.uid),
+    /* 播放地址（0.8.29 取流）：{ url, quality, preview, replayGain? } 或 null */
+    stream: (p, account, quality) => p.stream(account.cookie, account.platformId, quality),
     verifyDetail: (p, id) => p.songDetails(undefined, [id]).then((map) => {
       const s = map.get(String(id))
       return s && {
@@ -36,12 +39,14 @@ export const SPECS = [
   {
     id: 'qq',
     label: 'QQ 音乐',
-    caps: { cookie: true, likedTracks: true, account: true, verifyDetail: true },
+    caps: { cookie: true, likedTracks: true, account: true, verifyDetail: true, stream: true },
     create: () => createQQMusic({}),
     /* QQ 的登录态就是 Cookie 本体：probe 既校验也探测「我喜欢」歌单 */
     /* 第三参是落盘账号对象：有 account 方法的平台（fake/未来平台）直接用它刷新，没有才走 probe */
     account: (p, cookie, account) => (p.account ? p.account(cookie) : p.probe(cookie).then((r) => ({ uid: r.uin, nickname: r.nickname }))),
     likedTracks: (p, account) => p.likedTracks(account.cookie),
+    /* 播放地址（0.8.29 取流）：{ url, quality, preview } 或 null */
+    stream: (p, account, quality) => p.stream(account.cookie, account.platformId, quality),
     verifyDetail: (p, id) => p.songDetails([id]).then((map) => {
       const s = map.get(String(id))
       return s && {
@@ -55,11 +60,13 @@ export const SPECS = [
   {
     id: 'qishui',
     label: '汽水音乐',
-    caps: { qr: true, likedTracks: true, account: true, verifyDetail: true },
+    caps: { qr: true, likedTracks: true, account: true, verifyDetail: true, stream: true },
     /* 签名器由 main.js 注入（本机 Chrome + 官方 bdms.js）；没有就退回未签名直连 */
     create: ({ signer, logger }) => createQishui({ signer, logger }),
     account: (p, cookie) => p.account(cookie),
     likedTracks: (p, account) => p.likedTracks(account.cookie, account.uid),
+    /* 播放地址（0.8.29 取流）：seo_track 的 track_player → { url, quality, preview, clipStartMs? } 或 null */
+    stream: (p, account, quality) => p.stream(account.cookie, account.platformId, quality),
     verifyDetail: (p, id) => p.songDetails([id]).then((map) => {
       const s = map.get(String(id))
       return s && {

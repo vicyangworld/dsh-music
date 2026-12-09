@@ -29,6 +29,7 @@ import { createAppleSync, registerAppleSyncRoutes } from './apple-sync.js'
 import { createAppleImportWatcher } from './providers/apple-import-watcher.js'
 import { createProviders } from './providers/index.js'
 import { createQishuiSigner, DEVICE_FILE as QISHUI_DEVICE_FILE } from './providers/qishui-signer.js'
+import { createStreamService, registerStreamRoutes } from './stream.js'
 
 export const inject = ['webServer']
 
@@ -72,6 +73,8 @@ export function apply(ctx, config = {}) {
   const onboarding = createOnboarding({ storage, library, starter, config, logger })
   // QQ 音乐 / 网易云 / 汽水音乐喜欢列表只读导入：默认开启但完全被动（不登录、不同步就不发任何请求）；config.likedSync=false 关闭。
   const accounts = createAccounts({ storage, logger })
+  // 0.8.29 取流：客户端向平台要临时播放地址（面板同款；4 分钟地址缓存），拿不到回退本地音频
+  const stream = createStreamService({ providers: providerInstances, accounts, logger })
   const likedSync = config.likedSync === false ? null : createLikedSync({
     likes, accounts, storage, logger,
     providers: providerInstances,
@@ -108,6 +111,7 @@ export function apply(ctx, config = {}) {
       ...registerPlaylistRoutes(ctx.webServer, { playlists, logger }),
       ...registerOnboardingRoutes(ctx.webServer, { onboarding, logger }),
       ...registerLikedSyncRoutes(ctx.webServer, { likedSync, logger }),
+      ...registerStreamRoutes(ctx.webServer, { stream, logger }),
       ...(appleSync ? registerAppleSyncRoutes(ctx.webServer, { appleSync, logger }) : []),
     ]
     return () => {
