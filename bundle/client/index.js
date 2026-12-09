@@ -10550,6 +10550,12 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const count = useLibrary((s) => s.tracks.length);
       const playing = usePlayer((s) => s.playing);
       const busy = status === 'loading';
+      /* 「先随便看看」时曲库是空的，主机不会写 onboarding.json；之后曲库变非空，主机要到下一次读状态才自动标记完成。
+       * 曲库数从 0 变正的那一刻替它读一次，设置页才是老用户版式（不用等刷新页面）；store 没读回来（status 非 ready）时不抢跑，免得与启动那次重读撞车 */
+      useEffect(() => {
+        const ob = onboarding && onboarding.source.getSnapshot();
+        if (count > 0 && ob && ob.status === 'ready' && ob.completed !== true) onboarding.load();
+      }, [count, onboarding]);
 
       /* Background loads (v9): when an artist page finishes while the user is
        * looking at another view, surface a toast that jumps straight there. */

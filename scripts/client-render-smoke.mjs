@@ -1650,6 +1650,25 @@ check('first run locks navigation until the flow is completed or skipped', (() =
   const after = uiStore.getSnapshot();
   return locked && after.view === 'reco' && after.firstRun === false;
 })(), 'view=' + uiStore.getSnapshot().view + ' firstRun=' + uiStore.getSnapshot().firstRun);
+/* 「先随便看看」时曲库是空的，主机不会写 onboarding.json；之后曲库变非空，主机要到下一次读状态才自动标记完成——
+ * 面板在曲库数从 0 变正的那一刻替它读一次，否则设置页一直是欢迎版式直到刷新页面。曲库仍空时不读 */
+{
+  const ob = svc.onboarding;
+  await ob.load(); /* mock 回 completed:false → store 是「ready / 未完成」，即跳过之后的样子 */
+  const obCalls = () => fetchCalls.filter((u) => u.includes('/onboarding/state')).length;
+  const savedObLib = libState;
+  libState = { status: 'ready', tracks: [], error: null };
+  const ob0 = obCalls();
+  expand(music(realProps));
+  const ob1 = obCalls();
+  libState = { status: 'ready', tracks: [{ id: 't1', title: '测试歌曲', artist: '测试歌手', album: '测试专辑', duration: 200 }], error: null };
+  expand(music(realProps));
+  const ob2 = obCalls();
+  check('library turning non-empty re-reads onboarding state once (host auto-completes only when read); empty library does not',
+    ob0 === ob1 && ob2 === ob1 + 1, 'empty=' + (ob1 - ob0) + ' nonEmpty=' + (ob2 - ob1));
+  libState = savedObLib;
+  await ob.load();
+}
 /* 老用户（流程已完成）从曲库页开始：下面的用例都按「非首启」走 */
 uiStore.set({ view: 'library', settingsSection: null, lyricsOpen: false, firstRun: false });
 const realHeader = expand(music(realProps));
