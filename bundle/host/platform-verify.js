@@ -12,6 +12,7 @@
  *   由调用方 download.archiveVerification() 写进 ~/.dsh/dsh-music/verifications/，与 MusicBrainz 的留档同一目录、同一交叉比对口径。 */
 
 import { normText, isUnknownArtist } from './match-text.js'
+import { PROVIDERS as PROVIDER_SPECS } from './providers/index.js'
 
 export const PLATFORM_SONG_URL = Object.freeze({
   netease: (id) => `https://music.163.com/song?id=${encodeURIComponent(id)}`,
@@ -96,49 +97,19 @@ function buildHit({ artist, title, album, durationMs }, platform, id, detail, ex
  * netease: providers/netease.js 实例（需 songDetails(cookie, ids)、search(keyword)）；qq: providers/qqmusic.js 实例（需 songDetails(mids)）。
  * verify(item) → { hit } 或 { hit: null, reason }。hit 形如 match.js sanitizeHit 的产出 + verification。
  */
-export function createPlatformVerifier({ netease, qq, qishui, logger, now = () => Date.now() } = {}) {
+export function createPlatformVerifier(opts = {}) {
   const warn = (msg) => logger?.warn?.(msg)
+  const { logger, now = () => Date.now() } = opts
+  /* 兼容两种形状：新调用方传 providers 字典（{netease,qq,qishui}，createProviders 的 instances）；
+   * 既有调用方把平台实例平铺在 opts 顶层（{netease, qq, qishui, …}）。 */
+  const byProvider = opts.providers && typeof opts.providers === 'object' ? opts.providers : opts
+  const netease = byProvider.netease
   const canSearch = typeof netease?.search === 'function'
-
-  async function detailOf(platform, id) {
-    if (platform === 'netease') {
-      if (!netease || typeof netease.songDetails !== 'function') throw new Error('网易云接口不可用')
-      const map = await netease.songDetails(undefined, [id])
-      const s = map && map.get(String(id))
-      if (!s) return null
-      return {
-        title: String(s.name || ''),
-        artist: (Array.isArray(s.ar) ? s.ar : []).map((a) => a && a.name).filter(Boolean).join(' / '),
-        album: (s.al && s.al.name) || null,
-        durationMs: s.dt ? Number(s.dt) : null,
-      }
-    }
-    if (platform === 'qq') {
-      if (!qq || typeof qq.songDetails !== 'function') throw new Error('QQ 音乐接口不可用')
-      const map = await qq.songDetails([id])
-      const s = map && map.get(String(id))
-      if (!s) return null
-      return {
-        title: String(s.name || ''),
-        artist: (Array.isArray(s.singer) ? s.singer : []).map((a) => a && a.name).filter(Boolean).join(' / '),
-        album: (s.album && (s.album.name || s.album.title)) || s.albumname || null,
-        durationMs: s.interval ? Number(s.interval) * 1000 : null,
-      }
-    }
-    if (platform === 'qishui') {
-      // 0.8.25：汽水音乐公开歌曲页（/luna/h5/seo_track，不带登录态）——只用歌名 / 歌手 / 专辑 / 时长做核实，不碰任何音频地址
-      if (!qishui || typeof qishui.songDetails !== 'function') throw new Error('汽水音乐接口不可用')
-      const map = await qishui.songDetails([id])
-      const s = map && map.get(String(id))
-      if (!s) return null
-      return {
-        title: String(s.name || ''),
-        artist: (Array.isArray(s.artists) ? s.artists : []).filter(Boolean).join(' / '),
-        album: s.album || null,
-        durationMs: Number.isFinite(s.durationMs) ? Number(s.durationMs) : null,
-      }
-    }
-    throw new Error(`未知平台 ${platform}`)
+  /* 平台公开详情接口在注册表里（providers/index.js 的 verifyDetail）：各平台 songDetails 的原始形状由 spec 抹平 */
+  const detailOf = (platform, id) => {
+    const spec = PROVIDER_SPECS[platform]
+    if (!spec || !byProvider[platform]) throw new Error(`未知平台 ${platform}`)
+    return spec.verifyDetail(byProvider[platform], id)
   }
 
   /** 没有平台 id（或 id 对不上歌名）时的兜底：网易云公开搜索。歌手列表 + 歌名都对上才认。 */

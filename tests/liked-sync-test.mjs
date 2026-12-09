@@ -552,6 +552,11 @@ try {
       if (!/qm_keyst=/.test(cookie)) { const e = new Error('Cookie 中缺少 qm_keyst'); e.status = 400; throw e }
       return { uin: '123456', nickname: '阿强', likedDir: { tid: '777', name: '我喜欢', songCount: 1 }, cookie: 'uin=o123456; qm_keyst=SECRET_Q' }
     },
+    /* spec.account 的映射会优先调平台自己的 account（注册表 providers/index.js）；probe 只在没有 account 时用 */
+    account: async (cookie) => {
+      const probed = await fakeQQ.probe(cookie)
+      return { uid: probed.uin, nickname: probed.nickname }
+    },
     likedTracks: async (cookie) => {
       assert.match(cookie, /SECRET_Q/)
       return { dir: { tid: '777', name: '我喜欢', songCount: 1 }, tracks: [T('q1', '周杰伦', '晴天')] }
@@ -584,7 +589,7 @@ try {
       return { playlist: { id: 'qishui-collected', name: '我收藏的音乐', trackCount: 2 }, tracks: [T('s1', '陈粒', '小半'), T('s2', '周杰伦', '晴天')], unavailable: 0, path: '/luna/pc/me/collection/mixed' }
     },
   }
-  const likedSync = createLikedSync({ likes, accounts, storage, logger: null, netease: fakeNetease, qqmusic: fakeQQ, qqlogin: fakeQQLogin, qishui: fakeQishui })
+  const likedSync = createLikedSync({ likes, accounts, storage, logger: null, providers: { netease: fakeNetease, qq: fakeQQ, qishui: fakeQishui }, qqlogin: fakeQQLogin })
 
   await test('QQ 扫码：check_sig 落在其它 qq.com 主机、页面用 JS 跳转也能拿到授权码；非 qq.com 地址 → 502 且文案带 host', async () => {
   const mk = (checkSig, loginJump) => mockFetch(async (call) => {
@@ -861,7 +866,7 @@ await test('liked-sync：未登录同步 → 401；扫码 → 登录；状态脱
     assert.equal(saved.qq.cookie, 'uin=o123456; qm_keyst=SECRET_Q', '以 probe 归一化后的 cookie 落盘')
     assert.equal((await likedSync.status()).providers.qq.connected, true)
     await expectStatus(likedSync.qqQrPoll(qr.key), 404, '803 后会话即销毁')
-    const noLogin = createLikedSync({ likes, accounts, storage, logger: null, netease: fakeNetease, qqmusic: fakeQQ, qqlogin: null })
+    const noLogin = createLikedSync({ likes, accounts, storage, logger: null, providers: { netease: fakeNetease, qq: fakeQQ }, qqlogin: null })
     await expectStatus(noLogin.qqQrCreate(), 503)
     noLogin.dispose()
   })
@@ -909,7 +914,7 @@ await test('liked-sync：未登录同步 → 401；扫码 → 登录；状态脱
       qrPoll: async () => ({ code: 803, message: '登录成功', cookie: 'sessionid=OTHER' }),
       likedTracks: async () => ({ playlist: { id: 'qishui-collected', name: '我收藏的音乐', trackCount: 1 }, tracks: [T('s2', '周杰伦', '晴天')], unavailable: 0 }),
     }
-    const ls2 = createLikedSync({ likes, accounts, storage, logger: null, netease: fakeNetease, qqmusic: fakeQQ, qishui: other })
+    const ls2 = createLikedSync({ likes, accounts, storage, logger: null, providers: { netease: fakeNetease, qq: fakeQQ, qishui: other } })
     await ls2.qishuiQrCreate()
     await ls2.qishuiQrPoll('QT7')
     const r2 = await ls2.sync('qishui')
@@ -924,7 +929,7 @@ await test('liked-sync：未登录同步 → 401；扫码 → 登录；状态脱
   })
 
   await test('汽水：provider 未接入时扫码 / 刷新 / 同步 → 503（已登录也一样）；status 仍列出该平台且不依赖 provider；未知会话 404', async () => {
-    const noQishui = createLikedSync({ likes, accounts, storage, logger: null, netease: fakeNetease, qqmusic: fakeQQ })
+    const noQishui = createLikedSync({ likes, accounts, storage, logger: null, providers: { netease: fakeNetease, qq: fakeQQ } })
     await expectStatus(noQishui.qishuiQrCreate(), 503)
     let prov = (await noQishui.status()).providers.qishui
     assert.equal(prov.label, '汽水音乐')
@@ -1037,7 +1042,7 @@ await test('liked-sync：未登录同步 → 401；扫码 → 登录；状态脱
     await byPath['/dsh-music/api/liked-sync/qishui/sync'].handler(fakeReq('POST', '/x'), res)
     assert.equal(res.status, 401)
     // 内部错误 → 500（不泄漏细节）
-    const broken = createLikedSync({ likes, accounts, storage, logger: null, netease: { ...fakeNetease, account: async () => { throw new Error('boom') } }, qqmusic: fakeQQ })
+    const broken = createLikedSync({ likes, accounts, storage, logger: null, providers: { netease: { ...fakeNetease, account: async () => { throw new Error('boom') } }, qq: fakeQQ } })
     const routes2 = []
     registerLikedSyncRoutes({ register: (r) => { routes2.push(r); return () => {} } }, { likedSync: broken, logger: null })
     res = fakeRes()

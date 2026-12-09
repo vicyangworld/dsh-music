@@ -10,8 +10,11 @@ import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { cleanText } from './providers/common.js'
 import { likeKey } from './likes.js'
+import { SPECS } from './providers/index.js'
 
-export const PROVIDERS = { netease: { label: '网易云音乐' }, qq: { label: 'QQ 音乐' }, qishui: { label: '汽水音乐' } }
+/* 平台清单 = 注册表本身（providers/index.js 的 SPECS）：加平台只需在那里加一份 spec */
+const PROVIDER_SPECS = Object.fromEntries(SPECS.map((s) => [s.id, s]))
+export const PROVIDERS = Object.fromEntries(SPECS.map((s) => [s.id, { label: s.label }]))
 const QR_SESSION_TTL_MS = 10 * 60 * 1000
 const QR_SESSION_MAX = 8
 const REMOVED_PREVIEW = 10
@@ -32,11 +35,12 @@ function normalizeState(saved) {
   }
 }
 
-export function createLikedSync({ likes, accounts, storage, logger, netease, qqmusic, qqlogin, qishui, onImported }) {
+/** 平台实例从注册表注入（main.js 用 providers/index.js 的 createProviders 建）；onImported 用于同步后增量入库。 */
+export function createLikedSync({ likes, accounts, storage, logger, providers, qqlogin, onImported }) {
   const warn = (msg) => logger?.warn?.(msg)
   const stateFile = () => join(storage.dataDir, 'liked-sync.json')
-  const busy = { netease: false, qq: false, qishui: false }
-  const qrSessions = new Map() // 网易云 key -> createdAt
+  const busy = Object.fromEntries(SPECS.map((s) => [s.id, false]))
+  const qrSessions = new Map() // 网易云 / 汽水 key -> createdAt
   const qqSessions = new Map() // QQ 扫码 key -> { createdAt, qrsig, cookies }（只在内存）
   const qishuiSessions = new Map() // 汽水 token -> createdAt（passport cookie 由 provider 按内存持有）
   let state = null
@@ -87,7 +91,7 @@ export function createLikedSync({ likes, accounts, storage, logger, netease, qqm
 
   // ---------- 网易云扫码 ----------
   async function neteaseQrCreate() {
-    const created = await netease.qrKey()
+    const created = await providers.netease.qrKey()
     const now = Date.now()
     for (const [k, at] of qrSessions) if (now - at > QR_SESSION_TTL_MS) qrSessions.delete(k)
     while (qrSessions.size >= QR_SESSION_MAX) qrSessions.delete(qrSessions.keys().next().value)
@@ -103,9 +107,9 @@ export function createLikedSync({ likes, accounts, storage, logger, netease, qqm
       qrSessions.delete(k)
       fail('二维码会话已过期，请重新生成', 404)
     }
-    const polled = await netease.qrPoll(k)
+    const polled = await providers.netease.qrPoll(k)
     if (polled.code !== 803) return { code: polled.code, message: polled.message }
-    const account = await netease.account(polled.cookie)
+    const account = await providers.netease.account(polled.cookie)
     const previous = await accounts.get('netease')
     await accounts.set('netease', { uid: account.uid, nickname: account.nickname, cookie: polled.cookie })
     await loadState()
@@ -139,7 +143,7 @@ export function createLikedSync({ likes, accounts, storage, logger, netease, qqm
     const polled = await qqlogin.qrPoll(session)
     if (polled.code === 800 || polled.code === 804) qqSessions.delete(k)
     if (polled.code !== 803) return { code: polled.code, message: polled.message }
-    const probed = await qqmusic.probe(polled.cookie) // 401：换到的登录态读不到账号 → 让用户重扫
+    const probed = await providers.qq.probe(polled.cookie) // 401：换到的登录态读不到账号 → 让用户重扫
     const previous = await accounts.get('qq')
     await accounts.set('qq', { uid: probed.uin, nickname: probed.nickname, cookie: probed.cookie })
     await loadState()
@@ -152,7 +156,7 @@ export function createLikedSync({ likes, accounts, storage, logger, netease, qqm
   async function qqConnect(body = {}) {
     const cookie = typeof body.cookie === 'string' ? body.cookie : ''
     if (!cookie.trim()) fail('请粘贴 y.qq.com 的 Cookie', 400)
-    const probed = await qqmusic.probe(cookie) // 400 解析失败 / 401 登录态失效
+    const probed = await providers.qq.probe(cookie) // 400 解析失败 / 401 登录态失效；likedDir 是 QQ 特有的返回，留给面板
     const previous = await accounts.get('qq')
     await accounts.set('qq', { uid: probed.uin, nickname: probed.nickname, cookie: probed.cookie })
     await loadState()
@@ -163,8 +167,8 @@ export function createLikedSync({ likes, accounts, storage, logger, netease, qqm
   // ---------- 汽水音乐扫码（抖音 passport：二维码内容 = 官方 PC 扫码路由 /light/invoke/scan_login，由客户端本地画；服务端 PNG 里的 sdk-next 页面已 404） ----------
   // 有签名器时出码 / 轮询经本机 Chrome + 官方 bdms.js 签名（passport 对不签名的轮询在扫码后一律 error_code 7）；signed=false 表示走了未签名兜底
   async function qishuiQrCreate() {
-    if (!qishui) fail('汽水音乐扫码登录未启用', 503)
-    const created = await qishui.qrCreate()
+    if (!providers.qishui) fail('汽水音乐扫码登录未启用', 503)
+    const created = await providers.qishui.qrCreate()
     const now = Date.now()
     for (const [k, at] of qishuiSessions) if (now - at > QR_SESSION_TTL_MS) qishuiSessions.delete(k)
     while (qishuiSessions.size >= QR_SESSION_MAX) qishuiSessions.delete(qishuiSessions.keys().next().value)
@@ -175,10 +179,10 @@ export function createLikedSync({ likes, accounts, storage, logger, netease, qqm
 
   /** 汽水音乐登录态直连导入（给已拿到 sessionid 的场景：签名流程在插件外完成 / 恢复备份）：校验能读到账号才保存 */
   async function qishuiConnect(body = {}) {
-    if (!qishui) fail('汽水音乐登录未启用', 503)
+    if (!providers.qishui) fail('汽水音乐登录未启用', 503)
     const cookie = typeof body.cookie === 'string' ? body.cookie.trim() : ''
     if (!cookie) fail('请粘贴汽水音乐的 Cookie（含 sessionid）', 400)
-    const account = await qishui.account(cookie) // 401：登录态失效
+    const account = await providers.qishui.account(cookie) // 401：登录态失效
     const previous = await accounts.get('qishui')
     await accounts.set('qishui', { uid: account.uid, nickname: account.nickname, cookie })
     await loadState()
@@ -187,7 +191,7 @@ export function createLikedSync({ likes, accounts, storage, logger, netease, qqm
   }
 
   async function qishuiQrPoll(key) {
-    if (!qishui) fail('汽水音乐扫码登录未启用', 503)
+    if (!providers.qishui) fail('汽水音乐扫码登录未启用', 503)
     const k = typeof key === 'string' ? key.trim() : ''
     const createdAt = qishuiSessions.get(k)
     if (!k || k.length > 64 || createdAt === undefined) fail('二维码会话已过期，请重新生成', 404)
@@ -195,9 +199,9 @@ export function createLikedSync({ likes, accounts, storage, logger, netease, qqm
       qishuiSessions.delete(k)
       fail('二维码会话已过期，请重新生成', 404)
     }
-    const polled = await qishui.qrPoll(k)
+    const polled = await providers.qishui.qrPoll(k)
     if (polled.code !== 803) return { code: polled.code, message: polled.message }
-    const account = await qishui.account(polled.cookie) // 401：换到的登录态读不到账号 → 让用户重扫
+    const account = await providers.qishui.account(polled.cookie) // 401：换到的登录态读不到账号 → 让用户重扫
     const previous = await accounts.get('qishui')
     await accounts.set('qishui', { uid: account.uid, nickname: account.nickname, cookie: polled.cookie })
     await loadState()
@@ -210,20 +214,10 @@ export function createLikedSync({ likes, accounts, storage, logger, netease, qqm
     assertProvider(provider)
     const account = await accounts.get(provider)
     if (!account) fail(`请先登录${PROVIDERS[provider].label}`, 401)
-    if (provider === 'netease') {
-      const info = await netease.account(account.cookie)
-      await accounts.set('netease', { uid: info.uid, nickname: info.nickname, cookie: account.cookie, loginAt: account.loginAt })
-      return { account: { uid: info.uid, nickname: info.nickname } }
-    }
-    if (provider === 'qishui') {
-      if (!qishui) fail('汽水音乐扫码登录未启用', 503)
-      const info = await qishui.account(account.cookie)
-      await accounts.set('qishui', { uid: info.uid, nickname: info.nickname, cookie: account.cookie, loginAt: account.loginAt })
-      return { account: { uid: info.uid, nickname: info.nickname } }
-    }
-    const probed = await qqmusic.probe(account.cookie)
-    await accounts.set('qq', { uid: probed.uin, nickname: probed.nickname, cookie: account.cookie, loginAt: account.loginAt })
-    return { account: { uid: probed.uin, nickname: probed.nickname }, likedDir: probed.likedDir }
+    if (!providers[provider]) fail(`${PROVIDERS[provider].label}登录未启用`, 503) // 账号已落盘但平台实例不在（如汽水未接签名器）
+    const info = await PROVIDER_SPECS[provider].account(providers[provider], account.cookie, account) // QQ 的 probe 映射在注册表里（fake 平台自带 account 方法，走它）
+    await accounts.set(provider, { uid: info.uid, nickname: info.nickname, cookie: account.cookie, loginAt: account.loginAt })
+    return { account: { uid: info.uid, nickname: info.nickname } }
   }
 
   async function disconnect(provider) {
@@ -245,12 +239,9 @@ export function createLikedSync({ likes, accounts, storage, logger, netease, qqm
     try {
       const account = await accounts.get(provider)
       if (!account) fail(`请先登录${PROVIDERS[provider].label}`, 401)
-      let pulled
-      if (provider === 'netease') pulled = await netease.likedTracks(account.cookie, account.uid)
-      else if (provider === 'qishui') {
-        if (!qishui) fail('汽水音乐扫码登录未启用', 503)
-        pulled = await qishui.likedTracks(account.cookie, account.uid)
-      } else pulled = await qqmusic.likedTracks(account.cookie)
+      const spec = PROVIDER_SPECS[provider]
+      if (!providers[provider]) fail(`${PROVIDERS[provider].label}登录未启用`, 503)
+      const pulled = await spec.likedTracks(providers[provider], account)
       const tracks = Array.isArray(pulled.tracks) ? pulled.tracks : []
       const st = await loadState()
       const prev = st[provider]
@@ -296,7 +287,7 @@ export function createLikedSync({ likes, accounts, storage, logger, netease, qqm
     qrSessions.clear()
     qqSessions.clear()
     qishuiSessions.clear()
-    qishui?.dispose?.()
+    providers.qishui?.dispose?.()
   }
 
   return { status, neteaseQrCreate, neteaseQrPoll, qqQrCreate, qqQrPoll, qqConnect, qishuiQrCreate, qishuiQrPoll, qishuiConnect, refresh, disconnect, sync, dispose, stateFile }

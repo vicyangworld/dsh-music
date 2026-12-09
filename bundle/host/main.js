@@ -27,11 +27,8 @@ import { createAccounts } from './accounts.js'
 import { createLikedSync, registerLikedSyncRoutes } from './liked-sync.js'
 import { createAppleSync, registerAppleSyncRoutes } from './apple-sync.js'
 import { createAppleImportWatcher } from './providers/apple-import-watcher.js'
-import { createNetease } from './providers/netease.js'
-import { createQQMusic } from './providers/qqmusic.js'
-import { createQishui } from './providers/qishui.js'
+import { createProviders } from './providers/index.js'
 import { createQishuiSigner, DEVICE_FILE as QISHUI_DEVICE_FILE } from './providers/qishui-signer.js'
-import { createQQLogin } from './providers/qqlogin.js'
 
 export const inject = ['webServer']
 
@@ -48,12 +45,16 @@ export function apply(ctx, config = {}) {
   const sync = createSync({ library, config, logger })
   const manage = createManage({ library, logger })
   const search = createSearch({ library, storage, logger })
+  // 汽水 passport 签名器：本机 Chrome + 官方 bdms.js；设备身份落盘到 ~/.dsh/dsh-music/qishui-device.json（不是账号凭据）
+  const qishuiSigner = createQishuiSigner({ logger, stateFile: join(storage.dataDir, QISHUI_DEVICE_FILE) })
+  // 平台实例只在这里建一次（注册表 providers/index.js）：平台核实 / 喜欢导入 / 新歌榜共用
+  const { instances: providerInstances, qqlogin } = createProviders({ signer: qishuiSigner })
   const preview = createPreview({ storage, config, logger })
   const likes = createLikes({ storage, library, download, logger, history })
   // 十七期：导入曲目的「正宗音源」匹配器（结构化 MB 查询链 + 偏好原版评分 + 核实留档）；后台扫描与「入库」按钮/候选弹窗共用
   const matcher = createMatch({ storage, likes, logger })
   // 十三期：导入曲目后台找音源（只搜不下载；命中写回 likes.json 的 source，前端据此换成实心入库图标）
-  const platformVerify = createPlatformVerifier({ netease: createNetease({}), qq: createQQMusic({}), qishui: createQishui({}), logger })
+  const platformVerify = createPlatformVerifier({ providers: providerInstances, logger })
   const sourceScan = createSourceScan({ likes, matcher, logger, storage, platform: platformVerify })
   // 十八期：喜欢列表「一键入库」任务（逐首核实音源 → 成批交给下载管线；一键入库 N 首 / 空态主按钮 / 点歌置顶共用）
   // 0.8.12 平台核实层：MB 没收录、但来自网易云 / QQ 导入的喜欢曲目，到自己平台的歌曲页核实（公开接口，不用登录态）；后台扫描与一键入库共用
@@ -63,7 +64,7 @@ export function apply(ctx, config = {}) {
     .then((keys) => (keys.length ? ingest.accept({ keys }).then((n) => { if (n) logger.warn(`dsh-music: 续跑上次未完成的入库 ${n} 首`); return clearResume(storage) }) : null))
     .catch((err) => logger.warn(`dsh-music: 续跑入库队列失败: ${err?.message ?? err}`))
   // 十三期：推荐新歌栏的华语来源 = 网易云公开「新歌榜」（无需登录；config.recoCharts=false 可关）
-  const reco = createReco({ history, library, storage, config, logger, platforms: config.recoCharts === false ? {} : { netease: createNetease({}) } })
+  const reco = createReco({ history, library, storage, config, logger, platforms: config.recoCharts === false ? {} : { netease: providerInstances.netease } })
   // 二十七期：曲库内智能歌单（方案 A）。候选 100% 来自本地曲库（零幻觉、立即可播），排序走 reco/sequence.js；
   // discover 只用来取歌手 MB 标签做流派匹配（与推荐共用 ~/.dsh/dsh-music/cache 缓存；整体限时，失败退回字串匹配）。
   const playlists = createPlaylists({ storage, library, history, logger, discover: createDiscover({ storage, logger }) })
@@ -71,15 +72,10 @@ export function apply(ctx, config = {}) {
   const onboarding = createOnboarding({ storage, library, starter, config, logger })
   // QQ 音乐 / 网易云 / 汽水音乐喜欢列表只读导入：默认开启但完全被动（不登录、不同步就不发任何请求）；config.likedSync=false 关闭。
   const accounts = createAccounts({ storage, logger })
-  // 汽水 passport 签名器：本机 Chrome + 官方 bdms.js；设备身份落盘到 ~/.dsh/dsh-music/qishui-device.json（不是账号凭据）
-  const qishuiSigner = createQishuiSigner({ logger, stateFile: join(storage.dataDir, QISHUI_DEVICE_FILE) })
   const likedSync = config.likedSync === false ? null : createLikedSync({
     likes, accounts, storage, logger,
-    netease: createNetease({}),
-    qqmusic: createQQMusic({}),
-    qqlogin: createQQLogin({}),
-    // 汽水：有本机 Chrome 时经官方 bdms.js 给 passport 请求签名（扫码后才能到 confirmed）；找不到 Chrome 自动退回直连
-    qishui: createQishui({ signer: qishuiSigner, logger }),
+    providers: providerInstances,
+    qqlogin,
     // 导入完成后立刻把新 ♥ 排进后台扫描（found 的会跳过，只扫还没结果的）
     onImported: () => { sourceScan.scheduleMissing().catch((err) => logger.warn?.(`dsh-music: 音源扫描排队失败: ${err.message}`)) },
   })
