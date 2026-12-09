@@ -29,7 +29,20 @@ id = `@vicyangorg/dsh-music`（须与 bundle 包名 `name` 完全一致）。Rea
   多窗口主从：有 Web Locks + BroadcastChannel 时，`audio.play()` 先拿 `dsh-music.player` 锁——主窗口听见别的窗口
   喊「让一让」就停手放锁（在哪扇点了播放，最后就是哪扇出声），关窗浏览器自动放锁；等锁期间被暂停 / 停止的
   播放请求拿到锁也不再播；缺任一 API（老内核、非安全上下文）就不仲裁，各播各的。
-  音量/静音/随机/循环偏好存 localStorage。
+  音量/静音/随机/循环偏好存 localStorage（`dsh-music.prefs`）。
+  响度均衡（5z6）：默认开（`dsh-music.prefs` 的 `loudness`）。加载跨源地址前 `loudCrossOriginFor()` 探一次 CORS
+  （`probeMediaCors`，600 毫秒，按路由前缀记结论），探通就带 `crossorigin="anonymous"` + `cors=1` 装进来；
+  宿主侧 `bundle/host/media-cors.js` 在 `/dsh-music/audio`、`/dsh-music/preview`、`/dsh-music/stream` 三条路由
+  入口各接一次：预检直接 204（不碰磁盘、不碰上游）；跨源头**只给 DSH 自己的页面**——`dsh-app://…`（桌面版）
+  与 http(s) 回环地址（网页版），原样回它的来源；别的来源一个跨源头都不给（这三条路由不查登录，写成 `*`
+  就等于让用户电脑上任意网页借用户的账号把在线流的字节读走）；不带 Origin 的请求响应与从前逐字节相同。
+  `playing` 后 `loudOnPlay()` 建「元素 → 分析器 → 增益 → 出口」的图（**最后才** `createMediaElementSource`，
+  中途出错元素不会哑），100 毫秒一拍量 400 毫秒块的功率（绝对门 −70 dBFS + 相对门），量在补之前；
+  `loudnessGainDb()` 按 −14 dBFS 水位、压 ≤8 / 抬 ≤6 / 峰值 ≤ −1.5 dBFS 算补偿，`applyTrim()` 用
+  `setTargetAtTime` 渐变；头一遍听只压不抬，量够 10 秒才存 `dsh-music.loudness`（≤500 首），有记录的一装上就补。
+  四种退出都要换回干净元素接着放（元素一旦被接管，去掉 `crossorigin` 放跨源地址就是哑的）：
+  `revertCors`（带 `crossorigin` 装失败）、`escape('silent')`（被浏览器掐成静音）、`escape('context-lost')`
+  （上下文卡死 3 秒 → 本页面不再尝试）、接管异常；诊断 `loudness.probe / reverted / escape / capture-failed`。
 - **曲库 store**（`createLibrary`）：fetch Host 路由，status: idle/loading/ready/error，防并发。
 - **视图状态 store**（`ui`）：`{view:'library'|'reco'|'now'}`，面板与迷你条共享；
   迷你条点击 → `openView('now') + ctx.layout.selectPanel('music')`。

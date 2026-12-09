@@ -27,7 +27,7 @@ const modules = [
   'main.js', 'storage.js', 'library.js', 'playback.js', 'routes.js', 'history.js',
   'download.js', 'sync.js', 'manage.js', 'trash.js', 'search.js', 'likes.js', 'preview.js', 'playlists.js',
   'media-core.js', 'binaries.js', 'lock.js', 'tags.js', 't2s.js', 'icon.js',
-  'stream.js', 'diagnostics.js',
+  'stream.js', 'diagnostics.js', 'media-cors.js',
   'metadata/index.js', 'metadata/cache.js', 'metadata/lrc.js', 'metadata/lrclib.js',
   'metadata/lyrics.js', 'metadata/artist.js', 'metadata/embedded.js',
   'reco/index.js', 'reco/mb.js', 'reco/verify.js', 'reco/quota.js', 'reco/discover.js',

@@ -13,6 +13,7 @@ import { appendFile, readFile, writeFile, realpath, unlink } from 'node:fs/promi
 import { join, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { serveRangeFile } from './media-core.js'
+import { mediaCors } from './media-cors.js'
 
 const ID_RE = /^[a-f0-9]{16}$/
 const AUDIO_PREFIX = '/dsh-music/audio/'
@@ -233,7 +234,7 @@ export function registerRoutes(webServer, { library, playback, storage, logger }
     webServer.register({
       kind: 'prefix',
       path: '/dsh-music/audio',
-      handler: (req, res) => serveAudio(req, res, library, warn),
+      handler: (req, res) => mediaCors(req, res) || serveAudio(req, res, library, warn),
     }),
   )
 
@@ -281,7 +282,9 @@ export function registerRoutes(webServer, { library, playback, storage, logger }
             if ((await readFile(reportFile)).length > 512 * 1024) await writeFile(reportFile, '')
           } catch { /* 首次写入，文件不存在 */ }
           await appendFile(reportFile, JSON.stringify(record) + '\n')
-          if (record.kind !== 'event') (logger?.error || warn)(`dsh-music: 客户端 ${record.kind} @${record.view ?? '-'}: ${(record.message ?? record.event ?? '').slice(0, 300)}`, { kind: record.kind, view: record.view })
+          const head = `dsh-music: 客户端 ${record.kind} @${record.view ?? '-'}: ${(record.message ?? record.event ?? '').slice(0, 300)}`
+          if (record.kind === 'loudness') (logger?.warn || warn)(`${head} ${(record.detail ?? '').slice(0, 300)}`, { kind: record.kind, view: record.view, event: record.event })
+          else if (record.kind !== 'event') (logger?.error || warn)(head, { kind: record.kind, view: record.view })
           sendJson(res, 200, { ok: true })
         } catch {
           fail(res, 400, '上报格式无效')

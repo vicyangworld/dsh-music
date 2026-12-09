@@ -17,6 +17,8 @@
  * 默认 4 分钟——播放地址签名几分钟就过期，取流前先查缓存，避免每次点播都打平台接口。
  */
 
+import { mediaCors } from './media-cors.js'
+
 /** 取流上限的默认音质档（客户端不传时用这个）。 */
 const DEFAULT_QUALITY = 'high'
 
@@ -388,6 +390,7 @@ export function registerStreamRoutes(webServer, opts = {}) {
     kind: 'prefix',
     path: '/dsh-music/stream',
     handler: async (req, res) => {
+      if (mediaCors(req, res)) return
       const q = query(req)
       const provider = String(q.get('provider') || '').trim()
       const id = String(q.get('id') || '').trim()

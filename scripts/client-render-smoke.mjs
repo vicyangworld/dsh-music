@@ -22,6 +22,8 @@ const playerState = {
   playing: true, position: 42, duration: 200, volume: 0.8, muted: false,
   shuffle: false, repeat: 'one', error: null,
   queue: [{ id: 't1', title: '测试歌曲', artist: '测试歌手' }], queueIndex: 0, source: null,
+  /* 响度均衡两项与真实 store 同形（设置页「播放」区块读它们） */
+  loudnessEnabled: true, loudness: { state: 'idle', measuredDb: null, gainDb: 0, peakDb: null, saved: 0 },
 };
 let libState = { status: 'ready', tracks: [
   { id: 't1', title: '测试歌曲', artist: '测试歌手', album: '测试专辑', duration: 200, source: 'dsh-music' },
@@ -1724,16 +1726,16 @@ check('returning settings view renders a compact title row (back arrow + title; 
   && !has(realSettingsTree, (n) => /dshm-count|dshm-set-head-icon/.test(cls(n))));
 const retLabels = walk(realSettingsTree).filter((n) => cls(n) === 'dshm-set-label').map((n) => (n.children || []).join(','));
 const retSections = walk(realSettingsTree).filter((n) => cls(n) === 'dshm-set-section');
-check('returning settings is a two-column list: 4 labelled sections (liked / taste / library / background — 三十期：theme closed by default), each = label + body, no subs', JSON.stringify(retLabels) === JSON.stringify(['setLikedTitle', 'setTasteTitle', 'setLibTitle', 'bgTitle'])
-  && retSections.length === 4 && retSections.every((s) => { const k = s.children || []; return cls(k[0]) === 'dshm-set-label' && cls(k[1]) === 'dshm-set-body'; })
+check('returning settings is a two-column list: 5 labelled sections (liked / taste / library / playback / background — 三十期：theme closed by default), each = label + body, no subs', JSON.stringify(retLabels) === JSON.stringify(['setLikedTitle', 'setTasteTitle', 'setLibTitle', 'setPlayTitle', 'bgTitle'])
+  && retSections.length === 5 && retSections.every((s) => { const k = s.children || []; return cls(k[0]) === 'dshm-set-label' && cls(k[1]) === 'dshm-set-body'; })
   && !has(realSettingsTree, (n) => (n.props || {})['data-theme-choice'] || (n.props || {})['aria-label'] === 'themeTitle')
   && !has(realSettingsTree, (n) => cls(n) === 'dshm-wstep-sub') && has(realSettingsTree, (n) => cls(n) === 'dshm-settings dshm-settings-returning'),
   JSON.stringify(retLabels));
 const openSettingsTree = expand(music({ ...realProps, themeSettingsOpen: true }));
-check('…with themeSettingsOpen=true the returning page is back to 5 sections with the theme swatches (classic checked)', (() => {
+check('…with themeSettingsOpen=true the returning page is back to 6 sections with the theme swatches (classic checked)', (() => {
   const labels = walk(openSettingsTree).filter((n) => cls(n) === 'dshm-set-label').map((n) => (n.children || []).join(','));
   const sw = walk(openSettingsTree).filter((n) => (n.props || {})['data-theme-choice']);
-  return JSON.stringify(labels) === JSON.stringify(['setLikedTitle', 'setTasteTitle', 'setLibTitle', 'themeTitle', 'bgTitle']) && sw.length === 2 && sw[0].props['aria-checked'] === true;
+  return JSON.stringify(labels) === JSON.stringify(['setLikedTitle', 'setTasteTitle', 'setLibTitle', 'setPlayTitle', 'themeTitle', 'bgTitle']) && sw.length === 2 && sw[0].props['aria-checked'] === true;
 })(), JSON.stringify(walk(openSettingsTree).filter((n) => cls(n) === 'dshm-set-label').map((n) => (n.children || []).join(','))));
 check('first-run wizard keeps the card/foot layout and only loses the icon chips', !/dshm-set-head-icon/.test(src)
   && /\.dshm-settings-first \.dshm-set-body\{display:contents;\}/.test(src));
@@ -1781,7 +1783,9 @@ const afterBack = uiStore.getSnapshot();
 check('back returns to the library view', afterBack.view === 'library' && afterBack.settingsSection === null, 'view=' + afterBack.view);
 /* 0.8.5 自动保存：曲库单选点一下立即落盘；口味标签 400ms 防抖落盘；页面上没有任何保存按钮 */
 const obBefore = fetchBodies.length;
-const modeChips = walk(realSettingsTree).filter((n) => cls(n).split(' ').includes('dshm-wchip') && (n.props || {}).role === 'radio');
+/* 单选标签只数「音乐库」那一组（radiogroup 的 aria-label）：设置页现在还有别的标签行（响度均衡的开 / 关） */
+const libGroup = walk(realSettingsTree).find((n) => cls(n) === 'dshm-wchips' && (n.props || {}).role === 'radiogroup' && (n.props || {})['aria-label'] === 'setLibTitle');
+const modeChips = walk(libGroup).filter((n) => cls(n).split(' ').includes('dshm-wchip') && (n.props || {}).role === 'radio');
 check('library mode is a two-option radio chip row (local / starter) with exactly one checked', modeChips.length === 2
   && modeChips.map((n) => (n.children || []).join(',')).join('|') === 'setLibLocalShort|setLibStarterShort'
   && modeChips.filter((n) => n.props['aria-checked'] === true).length === 1
@@ -3666,7 +3670,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     const closedRecord = walk(expand(music({ ...baseProps, useUi: (sel) => sel({ ...store.getSnapshot(), theme: 'record', settingsFromTheme: 'record' }) })));
     return !closedClassic.some((n) => (n.props || {})['data-theme-choice'] || (n.props || {})['aria-label'] === 'themeTitle')
       && !closedRecord.some((n) => (n.props || {})['data-theme-choice'] || (n.props || {})['aria-label'] === 'themeTitle')
-      && closedClassic.filter((n) => cls(n) === 'dshm-set-section').length === 4
+      && closedClassic.filter((n) => cls(n) === 'dshm-set-section').length === 5
       && /const THEME_SETTINGS_OPEN = false;/.test(src);
   })(), 'src=' + /const THEME_SETTINGS_OPEN = (true|false);/.exec(src)?.[1]);
   const options = walk(render()).filter((node) => node.props['data-theme-choice']);
@@ -5830,6 +5834,496 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   check('多窗口：锁本身出错就当没仲裁，照常播，并且不再一遍遍喊', !ve.paused && iv(askE).cleared === true);
   e.close(); b.close();
   delete sandbox.navigator; delete sandbox.BroadcastChannel;
+}
+/* 5z6) 响度均衡：真·player 引擎 + 假的 AudioContext（分析器交出「当前信号」，增益节点记下每一次参数调用）。
+ * 每首歌边放边量（0.4 秒一块，量满 1 秒才报），往 −14 dBFS 靠：过响的压（最多 8 dB）、过轻的抬（最多 6 dB，
+ * 峰值不越过 −1.5 dBFS）；第一次听的歌只压不抬；记录落在 localStorage。
+ * 桌面版音频在 127.0.0.1、页面在 dsh-app://：跨源要先探一次 CORS、带 crossorigin 才能接管；元素一旦被接管，
+ * 去掉 crossorigin 再放跨源地址就是哑的 —— 所以「已接管 + 跨源 + 不带 crossorigin」的加载（关掉均衡、探不通、
+ * 带 crossorigin 装失败、被浏览器掐成静音、上下文卡死）一律先换一个干净的 <audio> 接着放。 */
+{
+  const prefsKeep = localStorage.getItem('dsh-music.prefs'); const loudKeep = localStorage.getItem('dsh-music.loudness');
+  const realFetch6 = sandbox.fetch;
+  localStorage.setItem('dsh-music.prefs', JSON.stringify({ ...(JSON.parse(prefsKeep || '{}')), loudness: true }));
+  localStorage.removeItem('dsh-music.loudness');
+  const ctxs = [];
+  class FakeParam {
+    constructor() { this.value = 1; this.calls = []; }
+    cancelScheduledValues(t) { this.calls.push(['cancel', t]); }
+    setValueAtTime(v, t) { this.value = v; this.calls.push(['set', v, t]); }
+    setTargetAtTime(v, t, tau) { this.calls.push(['target', v, t, tau]); }
+  }
+  class ParamWithHold extends FakeParam { cancelAndHoldAtTime(t) { this.calls.push(['hold', t]); } }
+  class FakeAudioContext {
+    constructor(init) {
+      this.opts = init; this.state = 'suspended'; this.currentTime = 0; this.sampleRate = 48000;
+      this.destination = {}; this.resumeCalls = 0; this.tapped = []; this.gains = []; this.signal = 0;
+      this.hold = FakeAudioContext.HOLD; ctxs.push(this);
+    }
+    resume() { this.resumeCalls += 1; return Promise.resolve(); }
+    close() { this.state = 'closed'; return Promise.resolve(); }
+    _run() { this.state = 'running'; if (this.onstatechange) this.onstatechange(); } /* 自动播放策略放行了 */
+    createAnalyser() {
+      const self = this;
+      const an = { fftSize: 2048, smoothingTimeConstant: 0.8, links: [], connect(t) { an.links.push(t); } };
+      /* 整段都是「当前信号」——而且是元素音量之后的（真·MediaElementSource 听到的就是元素放出来的那一股） */
+      an.getFloatTimeDomainData = (out) => {
+        const el = self.el; const k = !el || el.muted ? 0 : (typeof el.volume === 'number' ? el.volume : 1);
+        out.fill(self.signal * k);
+      };
+      this.analyser = an; return an;
+    }
+    createGain() { const g = { gain: this.hold ? new ParamWithHold() : new FakeParam(), links: [], connect(t) { g.links.push(t); } }; this.gains.push(g); return g; }
+    createMediaElementSource(el) {
+      if (FakeAudioContext.TAP_FAILS) throw new Error('InvalidStateError: already connected');
+      this.el = el;
+      const s = { el, links: [], connect(t) { s.links.push(t); } }; this.tapped.push(s); return s;
+    }
+  }
+  FakeAudioContext.HOLD = true; FakeAudioContext.TAP_FAILS = false;
+  sandbox.AudioContext = FakeAudioContext;
+  /* 一扇窗口「现在用的」元素 = 最近一个还挂着 play 监听的（关窗 / 换元素都会摘掉监听；别的窗口之后建的元素不算） */
+  const liveEl = () => { for (let i = audioInstances.length - 1; i >= 0; i -= 1) { const e = audioInstances[i]; if (e._ls && e._ls.play && e._ls.play.length) return e; } return null; };
+  const lastCtx = () => ctxs[ctxs.length - 1];
+  const co = (el) => el.crossOrigin || ''; /* 真 <audio> 的默认值是 ''，mock 上是 undefined */
+  const open = () => { /* 开一扇窗口（同 5z5）：返回它的 player 与关窗函数 */
+    const svc = {}; const disposers = [];
+    mod.apply({ ...ctx,
+      effect: (fn) => { const r = fn(); if (typeof r === 'function') disposers.push(r); return r; },
+      slots: { inject: ctx.slots.inject, register: (def) => { if (def.inject) svc[def.id || def.key || def.name] = def.inject(); return { dispose: noop }; } } });
+    const player = svc.music.player;
+    player.setVolume(1); /* 音量 1：样本不用除回去，期望值好算 */
+    return { player, close: () => { for (const d of disposers.splice(0)) d(); } };
+  };
+  const settle = async () => { for (let i = 0; i < 8; i += 1) await Promise.resolve(); await new Promise((r) => setTimeout(r, 0)); };
+  const track = (id, audioUrl) => ({ id, title: id, artist: '甲', album: '乙', duration: 200, audioUrl: audioUrl || '/dsh-music/audio/' + id });
+  const DB = (amp) => 20 * Math.log10(amp);
+  const near = (a, b, eps = 0.02) => Math.abs(a - b) <= eps;
+  const meterSince = (mark) => { /* mark 之后登记的、还没被清掉的 100 毫秒定时器 */
+    for (let i = intervalCalls.length - 1; i >= mark; i -= 1) { const c = intervalCalls[i]; if (c.ms === 100 && !c.cleared) return c; }
+    return null;
+  };
+  /* 喂 n 拍：上下文每拍走 0.1 秒 = 4800 个新样本（4 拍 = 1 块 0.4 秒）；给了元素就让播放头也往前走 */
+  const feed = (c, m, n, amp, el) => { c.signal = amp; for (let i = 0; i < n; i += 1) { c.currentTime += 0.1; if (el) el._time += 0.1; m.fn(); } };
+  const loud = (p) => p.source.getSnapshot().loudness;
+  const recs = () => JSON.parse(localStorage.getItem('dsh-music.loudness') || '{"recs":{}}').recs;
+  const diag = (mark) => fetchBodies.slice(mark).map((r) => { try { return JSON.parse(r.body); } catch { return null; } }).filter((b) => b && b.kind === 'loudness');
+  const callsOf = (c) => c.gains[c.gains.length - 1].gain.calls;
+  const prefsNow = () => JSON.parse(localStorage.getItem('dsh-music.prefs') || '{}');
+
+  /* ── A. 同源、默认开 ── */
+  const a = open(); const elA = liveEl();
+  const markA = intervalCalls.length;
+  a.player.playTracks([track('L1')], 0);
+  check('响度均衡：上下文还没跑起来（自动播放策略没放行）→ 状态「等页面被点一下」，还没接管、没起量，播放本身照常',
+    loud(a.player).state === 'waiting' && ctxs.length === 1 && ctxs[0].tapped.length === 0 && ctxs[0].resumeCalls >= 1 && !meterSince(markA) && !elA.paused,
+    JSON.stringify(loud(a.player)));
+  ctxs[0]._run();
+  const c0 = ctxs[0]; const m0 = meterSince(markA);
+  check('响度均衡：上下文跑起来 → 接管一次（元素 → 分析器 → 增益 → 出口），状态 active、补偿 0，每 100 毫秒量一次',
+    !!m0 && c0.tapped.length === 1 && c0.tapped[0].el === elA && c0.tapped[0].links[0] === c0.analyser && c0.analyser.links[0] === c0.gains[0]
+    && c0.gains[0].links[0] === c0.destination && c0.analyser.fftSize === 8192 && c0.analyser.smoothingTimeConstant === 0
+    && c0.opts.latencyHint === 'playback' && loud(a.player).state === 'active' && loud(a.player).gainDb === 0 && loud(a.player).measuredDb === null,
+    JSON.stringify(loud(a.player)));
+  elA._emit('playing'); elA._emit('play');
+  check('响度均衡：重复的 play / playing 事件不会重复接管、也不会多建上下文或多起一个量',
+    c0.tapped.length === 1 && ctxs.length === 1 && intervalCalls.slice(markA).filter((c) => c.ms === 100).length === 1);
+  feed(c0, m0, 11, 0.5);
+  const l11 = loud(a.player);
+  feed(c0, m0, 1, 0.5);
+  check('响度均衡：量满 1 秒才报测得的响度（11 拍只有 2 块 = 0.8 秒 → 不报；12 拍 3 块 → 报 ≈ −6 dBFS），补偿这时还不动',
+    l11.measuredDb === null && near(loud(a.player).measuredDb, DB(0.5)) && loud(a.player).gainDb === 0, JSON.stringify(loud(a.player)));
+  const g0 = callsOf(c0); const n5 = g0.length;
+  feed(c0, m0, 68, 0.5);
+  const wantA = -14 - DB(0.5); /* ≈ −8：第一次听只压不抬 */
+  const tailA = g0.slice(n5);
+  check('响度均衡：第一次听的歌量够 8 秒才动补偿：−6 dBFS 的歌压到 −8 dB 左右（目标 −14），用 1.5 秒滑过去',
+    near(loud(a.player).gainDb, wantA) && near(loud(a.player).measuredDb, DB(0.5)) && tailA.length === 2 && tailA[0][0] === 'hold' && tailA[1][0] === 'target'
+    && near(tailA[1][1], Math.pow(10, wantA / 20), 1e-6) && tailA[1][3] === 1.5 && tailA[1][2] === c0.currentTime, JSON.stringify(loud(a.player)));
+  feed(c0, m0, 20, 0.5);
+  const r1 = recs().L1;
+  check('响度均衡：量够 10 秒把这首歌的记录落到本机（响度 / 峰值 / 量过的秒数）',
+    !!r1 && near(r1.l, DB(0.5)) && near(r1.p, DB(0.5)) && r1.t === 10 && typeof r1.at === 'number' && loud(a.player).saved === 1, JSON.stringify(recs()));
+  feed(c0, m0, 60, 0.5);
+  check('响度均衡：之后每隔 5 秒再存一回（量到第 16 秒时，第 15 秒那一回已经存过 → 记录 15 秒）', recs().L1.t === 15, JSON.stringify(recs().L1));
+  a.player.playTracks([track('L2')], 0);
+  const n7 = callsOf(c0).length;
+  feed(c0, m0, 80, 0.03);
+  check('响度均衡：第一次听的歌只压不抬：−30 dBFS 的安静歌报了响度，补偿仍是 0',
+    loud(a.player).state === 'active' && near(loud(a.player).measuredDb, DB(0.03)) && loud(a.player).gainDb === 0 && callsOf(c0).length === n7, JSON.stringify(loud(a.player)));
+  feed(c0, m0, 20, 0.03);
+  a.player.toggleMute();
+  a.player.playTracks([track('L3')], 0);
+  feed(c0, m0, 80, 0.5);
+  const mutedL = loud(a.player);
+  a.player.toggleMute();
+  feed(c0, m0, 12, 0.5);
+  check('响度均衡：静音时不量（样本全是 0 也不可信）；取消静音后接着量',
+    mutedL.measuredDb === null && mutedL.gainDb === 0 && near(loud(a.player).measuredDb, DB(0.5)), JSON.stringify(loud(a.player)));
+  a.player.setVolume(0.5); await settle();
+  a.player.playTracks([track('L3a')], 0); /* 新的一首：读数只反映这一段（每首的响度在第一秒报一次，之后只在动补偿时更新） */
+  feed(c0, m0, 20, 0.5); /* 音量拧到一半：样本到量表时只剩一半（mock 按元素音量折过），要按音量除回去才是歌本身的响度 */
+  const halfVol = loud(a.player).measuredDb;
+  a.player.setVolume(1); await settle();
+  check('响度均衡：音量拧小的时候照样量得准（样本按音量折算回去，还是 −6 dBFS）', near(halfVol, DB(0.5)), JSON.stringify({ halfVol }));
+  a.player.setVolume(0.005); await settle();
+  a.player.playTracks([track('L3b')], 0);
+  feed(c0, m0, 40, 0.5); /* 音量 0.5%：样本只剩千分之五，量出来的只是碎屑 */
+  const tinyVol = loud(a.player);
+  a.player.setVolume(1); await settle();
+  feed(c0, m0, 12, 0.5);
+  check('响度均衡：音量小到几乎听不见（0.5%）的时候不量（这时量到的只是碎屑，拿来定补偿会错得离谱）；拧回来再接着量、还是 −6 dBFS',
+    tinyVol.measuredDb === null && tinyVol.gainDb === 0 && near(loud(a.player).measuredDb, DB(0.5)), JSON.stringify({ tinyVol, now: loud(a.player) }));
+  a.player.playTracks([track('L4')], 0);
+  feed(c0, m0, 20, 0.5);
+  elA.pause();
+  const recsPaused = JSON.stringify(recs());
+  feed(c0, m0, 120, 0.5); /* 停着再喂 120 拍：真要还在量就够 14 秒了——早该压下去、也早该存档 */
+  check('响度均衡：暂停期间不量：量得不够 10 秒就不存档，补偿也不动',
+    !recs().L4 && elA.paused && JSON.stringify(recs()) === recsPaused && loud(a.player).gainDb === 0 && near(loud(a.player).measuredDb, DB(0.5)), JSON.stringify(loud(a.player)));
+  a.player.playTracks([track('L1')], 0);
+  const t10 = callsOf(c0).slice(-2);
+  check('响度均衡：有记录的歌一装上就按记录先把补偿摆好（不用等量），再从头量这一遍',
+    !elA.paused && near(loud(a.player).gainDb, wantA) && near(loud(a.player).measuredDb, DB(0.5)) && loud(a.player).state === 'active'
+    && t10[0][0] === 'hold' && t10[1][0] === 'target' && near(t10[1][1], Math.pow(10, wantA / 20), 1e-6) && t10[1][3] === 0.05, JSON.stringify(loud(a.player)));
+  const g3 = callsOf(c0); const n11 = g3.length;
+  a.player.setLoudness(false);
+  feed(c0, m0, 10, 0.5);
+  elA._emit('playing');
+  check('响度均衡：关掉 → 偏好落盘、取样停、补偿 0.3 秒滑回 0、状态 idle；之后的取样与 play 事件都不再动补偿，播放不断',
+    prefsNow().loudness === false && m0.cleared === true && g3.length === n11 + 2 && g3[n11][0] === 'hold' && g3[n11 + 1][0] === 'target' && g3[n11 + 1][1] === 1 && g3[n11 + 1][3] === 0.3
+    && loud(a.player).state === 'idle' && loud(a.player).gainDb === 0 && a.player.source.getSnapshot().loudnessEnabled === false && !elA.paused && c0.tapped.length === 1,
+    JSON.stringify(loud(a.player)));
+  const inst12 = audioInstances.length; const iv12 = intervalCalls.length; const n12 = g3.length;
+  a.player.playTracks([track('L5')], 0);
+  feed(c0, m0, 10, 0.5);
+  check('响度均衡：关着的时候放下一首：不接管、不起量、不按记录补（增益一动不动），元素不换',
+    audioInstances.length === inst12 && intervalCalls.length === iv12 && callsOf(c0).length === n12 && loud(a.player).state === 'idle' && !elA.paused);
+  a.player.playTracks([track('L1')], 0); /* 关着放：同样不补 */
+  const n13 = callsOf(c0).length;
+  a.player.setLoudness(true);
+  check('响度均衡：播着的时候重新打开 → 按记录接管（不用等量）、重新起量，状态 active，偏好落盘',
+    a.player.source.getSnapshot().loudnessEnabled === true && near(loud(a.player).gainDb, wantA) && near(loud(a.player).measuredDb, DB(0.5)) && loud(a.player).state === 'active'
+    && !!meterSince(iv12) && prefsNow().loudness === true && callsOf(c0).length === n13 + 2);
+  const m13 = meterSince(iv12);
+  feed(c0, m13, 120, 0.5); /* 重新量了 12 秒：第 10 秒自动存过一回（记录回到 10 秒），之后这 2 秒还没到下次存的点 */
+  const tBefore = recs().L1.t;
+  elA.pause();
+  check('响度均衡：暂停时把还没到存档点的这段也存了（这次量了 12 秒，比刚才的 10 秒久 → 记录用这次的）',
+    tBefore === 10 && recs().L1.t === 12 && near(recs().L1.l, DB(0.5)), JSON.stringify(recs().L1));
+  a.player.playTracks([track('L1')], 0); /* 从头再量一遍，量到同一个地方，这回用「关掉」收尾 */
+  feed(c0, m13, 120, 0.5);
+  const tBefore2 = recs().L1.t;
+  a.player.setLoudness(false);
+  check('响度均衡：关掉时同样先存档再停',
+    tBefore2 === 10 && recs().L1.t === 12 && near(recs().L1.l, DB(0.5)) && typeof recs().L1.at === 'number', JSON.stringify(recs().L1));
+  a.close();
+  localStorage.setItem('dsh-music.prefs', JSON.stringify({ ...prefsNow(), loudness: true })); /* 刚才关过：偏好拨回「开」，后面的窗口从默认状态起步 */
+  FakeAudioContext.HOLD = false;
+  const h = open(); h.player.playTracks([track('L1')], 0);
+  const ch = lastCtx(); ch._run();
+  const gh = callsOf(ch);
+  check('响度均衡：参数没有 cancelAndHoldAtTime 的内核走退路：取消排定的滑动、按当前值定住、再滑到新值（不留跳变）',
+    gh.length === 3 && gh.map((c) => c[0]).join(',') === 'cancel,set,target' && near(gh[2][1], Math.pow(10, wantA / 20), 1e-6) && near(loud(h.player).gainDb, wantA), JSON.stringify(gh));
+  FakeAudioContext.HOLD = true; h.close();
+
+  /* ── B. 有记录的歌：按记录起步，现场再核对 ── */
+  const rb = recs(); Object.assign(rb, { L5: { l: -26, p: -2, t: 60, at: 1 }, L6: { l: -3, p: -0.1, t: 60, at: 2 }, L7: { l: -18, p: -9, t: 60, at: 3 }, 'stream:netease:777': { l: -3, p: -0.1, t: 60, at: 9 } });
+  localStorage.setItem('dsh-music.loudness', JSON.stringify({ v: 1, recs: rb }));
+  const markB = intervalCalls.length;
+  const b = open();
+  b.player.playTracks([track('L2')], 0);
+  lastCtx()._run();
+  check('响度均衡：有记录说这首歌很轻（−30 dBFS）→ 一上来就抬到 +6 dB（最多抬 6），响度 / 峰值先按记录显示，再现场量',
+    near(loud(b.player).gainDb, 6) && loud(b.player).state === 'active' && near(loud(b.player).measuredDb, recs().L2.l) && near(loud(b.player).peakDb, recs().L2.p), JSON.stringify(loud(b.player)));
+  const gainCase = (id, name, want) => {
+    b.player.playTracks([track(id)], 0);
+    check(name, near(loud(b.player).gainDb, want) && callsOf(lastCtx()).slice(-1)[0][3] === 0.05, 'gain=' + loud(b.player).gainDb);
+  };
+  gainCase('L5', '响度均衡：记录 −26 dBFS 但峰值 −2：最多只抬 0.5 dB（峰值不越过 −1.5 dBFS）', 0.5);
+  gainCase('L6', '响度均衡：记录 −3 dBFS：压到 −8 dB（最多压 8）', -8);
+  gainCase('L7', '响度均衡：记录 −18 dBFS、峰值 −9：抬 4 dB（没到顶）', 4);
+  /* 在线流按「平台:歌曲 id」记，不按队列条目的临时 id：同一个地址换了个队列条目，记录照样认得 */
+  const streamTrack = (id) => ({ id, title: id, artist: '甲', album: '乙', duration: 200, audioUrl: '/dsh-music/stream?provider=netease&id=777' });
+  b.player.playTracks([streamTrack('tmpA')], 0);
+  const gStreamA = loud(b.player).gainDb;
+  b.player.playTracks([streamTrack('tmpB')], 0);
+  check('响度均衡：在线流的记录按「平台:歌曲 id」认，不按队列条目的临时 id', gStreamA === -8 && loud(b.player).gainDb === -8, 'gain=' + loud(b.player).gainDb);
+  /* 现场核对：记录说 −26，现场其实是 −6 → 量满 20 秒后在原补偿 ±3 dB 内修正；记录以量得久的那次为准 */
+  b.player.playTracks([track('L5')], 0);
+  const cb = lastCtx(); const mb = meterSince(markB);
+  feed(cb, mb, 199, 0.5);
+  const stillB = loud(b.player).gainDb;
+  feed(cb, mb, 1, 0.5);
+  const rB = recs().L5;
+  check('响度均衡：有记录但现场量出来差太多（记录 −26，现场 −6）→ 量满 20 秒后在原补偿 ±3 dB 内修正（+0.5 → −2.5），用 3 秒滑过去；记录不被这 20 秒带偏',
+    stillB === 0.5 && near(loud(b.player).gainDb, -2.5) && callsOf(cb).slice(-1)[0][3] === 3 && near(rB.l, -26) && rB.t === 60 && near(rB.p, -2), JSON.stringify(rB));
+  b.player.playTracks([track('L7')], 0);
+  const nb = callsOf(cb).length;
+  feed(cb, mb, 240, 0.125);
+  check('响度均衡：现场量出来与记录差不多（差不到 3 dB）→ 不来回动补偿', loud(b.player).gainDb === 4 && callsOf(cb).length === nb);
+  b.close();
+
+  /* ── C. 跨源（桌面版：页面 dsh-app://，音频在 127.0.0.1）── */
+  const HOST = 'http://127.0.0.1:60244';
+  sandbox.__DSH_TRANSPORT__ = { streamBaseUrl: HOST };
+  const probes = []; let probeOk = true;
+  sandbox.fetch = async (url, init) => {
+    if (init && init.headers && init.headers.Range) { probes.push({ url: String(url), init }); if (!probeOk) throw new TypeError('Failed to fetch'); }
+    return realFetch6(url, init);
+  };
+  const markC = intervalCalls.length;
+  const c = open();
+  const rep1 = fetchBodies.length; const nCtx1 = ctxs.length;
+  c.player.playTracks([track('X1', HOST + '/dsh-music/audio/X1')], 0);
+  const elC0 = liveEl();
+  check('响度均衡 · 跨源：装之前先探一次这条路（带 Range 的 CORS 请求，不带凭据、不走缓存）；探完才装 → 调用刚返回时还没装源，均衡状态 idle',
+    probes.length === 1 && probes[0].url === HOST + '/dsh-music/audio/X1' && probes[0].init.mode === 'cors' && probes[0].init.credentials === 'omit' && probes[0].init.cache === 'no-store'
+    && elC0.src === '' && loud(c.player).state === 'idle', JSON.stringify(probes));
+  await settle();
+  check('响度均衡 · 跨源：探得通 → 带 crossorigin="anonymous" 装，地址加 cors=1（与不带跨源头的缓存条目分开）；播放照常，等上下文跑起来',
+    co(elC0) === 'anonymous' && elC0.src === HOST + '/dsh-music/audio/X1?cors=1' && !elC0.paused && ctxs.length === nCtx1 + 1 && loud(c.player).state === 'waiting',
+    elC0.src + ' ' + co(elC0));
+  const cc = lastCtx(); cc._run();
+  const mc = meterSince(markC);
+  check('响度均衡 · 跨源：上下文跑起来 → 接管，状态 active', !!mc && cc.tapped.length === 1 && cc.tapped[0].el === elC0 && loud(c.player).state === 'active');
+  feed(cc, mc, 12, 0.5); /* 这条路出过声了 */
+  check('响度均衡 · 跨源：探测结果报一条诊断（通 + 哪条路由）',
+    diag(rep1).filter((d) => d.event === 'loudness.probe' && d.detail.ok === true && d.detail.route === HOST + '/dsh-music/audio').length === 1, JSON.stringify(diag(rep1)));
+  c.player.playTracks([track('X2', HOST + '/dsh-music/audio/X2')], 0);
+  check('响度均衡 · 跨源：同一条路不用再探，直接带 crossorigin 装；元素已接管，不重复接管',
+    probes.length === 1 && co(elC0) === 'anonymous' && elC0.src === HOST + '/dsh-music/audio/X2?cors=1' && !elC0.paused && cc.tapped.length === 1 && loud(c.player).state === 'active');
+  /* 另一条路探不通：不带 crossorigin 照常装——但元素已被接管，带着它放跨源地址是哑的 → 换一个干净元素 */
+  probeOk = false;
+  const inst2 = audioInstances.length; const rep2 = fetchBodies.length;
+  c.player.playTracks([track('P1', HOST + '/dsh-music/preview/P1')], 0);
+  await settle();
+  const elP = liveEl();
+  check('响度均衡 · 跨源：另一条路探不通 → 不带 crossorigin 照常装；元素已被接管，带着它放跨源地址是哑的 → 换一个干净的元素来放，均衡对这条路停用（状态 unavailable）',
+    probes.length === 2 && elP !== elC0 && audioInstances.length === inst2 + 1 && co(elP) === '' && elP.src === HOST + '/dsh-music/preview/P1' && !elP.paused
+    && elC0.paused && elC0.src === '' && loud(c.player).state === 'unavailable' && c.player.source.getSnapshot().track.id === 'P1' && c.player.source.getSnapshot().playing === true,
+    elP.src + ' ' + JSON.stringify(loud(c.player)));
+  const d2 = diag(rep2);
+  check('响度均衡 · 跨源：探不通报一条诊断（不通 + 哪条路由）',
+    d2.length === 1 && d2[0].event === 'loudness.probe' && d2[0].detail.ok === false && d2[0].detail.route === HOST + '/dsh-music/preview', JSON.stringify(d2));
+  /* 页面还没接管过时探不通：就用原来那个元素 */
+  const rep3 = fetchBodies.length; const nCtx2 = ctxs.length;
+  const c2 = open(); const elC2 = liveEl();
+  c2.player.playTracks([track('P2', HOST + '/dsh-music/cover/P2')], 0);
+  await settle();
+  check('响度均衡 · 跨源：页面还没接管过时某条路探不通 → 就用原来那个元素不带 crossorigin 照常放，不建上下文、不均衡（状态 unavailable）',
+    elC2 === liveEl() && co(elC2) === '' && elC2.src === HOST + '/dsh-music/cover/P2' && !elC2.paused && ctxs.length === nCtx2 && loud(c2.player).state === 'unavailable', elC2.src);
+  c2.player.playTracks([track('P3', HOST + '/dsh-music/cover/P3')], 0);
+  check('响度均衡 · 跨源：同一条路再放不再探、也不重复报',
+    probes.length === 3 && co(elC2) === '' && !elC2.paused && c2.player.source.getSnapshot().track.id === 'P3' && diag(rep3).filter((d) => d.event === 'loudness.probe').length === 1);
+  c2.close();
+  c.player.setLoudness(false);
+  const pr3 = probes.length; const inst3 = audioInstances.length; const nCtx3 = ctxs.length; const nG3 = callsOf(cc).length;
+  c.player.playTracks([track('Q1', HOST + '/dsh-music/voice/Q1')], 0);
+  check('响度均衡 · 跨源：关着的时候不探测、不带 crossorigin、不建上下文、不换元素，照常放（状态 idle）',
+    probes.length === pr3 && co(liveEl()) === '' && liveEl().src === HOST + '/dsh-music/voice/Q1' && !liveEl().paused && ctxs.length === nCtx3
+    && audioInstances.length === inst3 && loud(c.player).state === 'idle' && callsOf(cc).length === nG3, liveEl().src);
+  /* 播着的时候打开均衡：这首当初没按跨源准备 → 原地重载（保留进度），这次带上 crossorigin，然后接管 */
+  probeOk = true;
+  const elQ = liveEl(); elQ._time = 30; const pr4 = probes.length;
+  c.player.setLoudness(true);
+  await settle();
+  check('响度均衡 · 跨源：播着的时候打开均衡 → 这首原地按跨源重载（保留进度），这次带上 crossorigin，然后接管',
+    probes.length === pr4 + 1 && probes[pr4].url === HOST + '/dsh-music/voice/Q1' && liveEl() === elQ && co(elQ) === 'anonymous' && elQ.src === HOST + '/dsh-music/voice/Q1?cors=1'
+    && !elQ.paused && elQ.currentTime === 30 && cc.tapped.length === 2 && cc.tapped[1].el === elQ && loud(c.player).state === 'active', elQ.src + '@' + elQ.currentTime);
+  /* 关掉均衡后放不带 crossorigin 的跨源歌：元素还接管着 → 先换干净元素再放 */
+  c.player.setLoudness(false);
+  const pr5 = probes.length; const inst5 = audioInstances.length;
+  c.player.playTracks([track('P4', HOST + '/dsh-music/preview/P4')], 0);
+  const elP4 = liveEl();
+  check('响度均衡 · 跨源：关掉均衡后放不带 crossorigin 的跨源歌（这条路探不通）：元素还接管着 → 先换一个干净元素再放，不然浏览器会掐成静音；不探测，状态 idle',
+    probes.length === pr5 && audioInstances.length === inst5 + 1 && elP4 !== elQ && co(elP4) === '' && elP4.src === HOST + '/dsh-music/preview/P4' && !elP4.paused
+    && elQ.paused && elQ.src === '' && loud(c.player).state === 'idle', elP4.src);
+  const pr6 = probes.length; const inst6 = audioInstances.length;
+  c.player.setLoudness(true);
+  check('响度均衡 · 跨源：接着打开均衡：这条路已知不能带 → 不探、原地重载不带 crossorigin，均衡对它停用（状态 unavailable），播放不断',
+    probes.length === pr6 && audioInstances.length === inst6 && liveEl() === elP4 && co(elP4) === '' && !elP4.paused && loud(c.player).state === 'unavailable', JSON.stringify(loud(c.player)));
+  /* 带 crossorigin 装失败（error 事件）：是均衡招的 → 同一个地址去掉 crossorigin 重载，不算播放出错 */
+  const c3 = open();
+  c3.player.playTracks([track('J1', HOST + '/dsh-music/jingle/J1')], 0);
+  await settle();
+  const elJ = liveEl(); const inst7 = audioInstances.length; const rep7 = fetchBodies.length;
+  const okJ = co(elJ) === 'anonymous' && !elJ.paused && lastCtx().state === 'suspended' && lastCtx().tapped.length === 0; /* 还没接管（上下文没跑起来） */
+  elJ._emit('error');
+  check('响度均衡 · 跨源：带 crossorigin 装失败（error 事件）→ 是均衡招的：同一个元素去掉 crossorigin 重载原地址，不算播放出错、原本要播就接着播；这条路记下「不能带」',
+    okJ && liveEl() === elJ && audioInstances.length === inst7 && co(elJ) === '' && elJ.src === HOST + '/dsh-music/jingle/J1' && !elJ.paused && c3.player.source.getSnapshot().error === null
+    && loud(c3.player).state === 'unavailable', elJ.src + ' ' + JSON.stringify(loud(c3.player)));
+  const pr7 = probes.length;
+  c3.player.playTracks([track('J2', HOST + '/dsh-music/jingle/J2')], 0);
+  check('响度均衡 · 跨源：这条路之后的歌不再探、不再带 crossorigin；退回报一条诊断',
+    probes.length === pr7 && liveEl() === elJ && co(elJ) === '' && !elJ.paused
+    && diag(rep7).filter((d) => d.event === 'loudness.reverted' && d.detail.route === HOST + '/dsh-music/jingle').length === 1, JSON.stringify(diag(rep7)));
+  c3.close();
+  /* 元素已被接管时装失败：原地重载会是哑的 → 换干净元素 */
+  c.player.playTracks([track('K1', HOST + '/dsh-music/k/K1')], 0);
+  await settle();
+  const elK = liveEl(); const nTapK = cc.tapped.length;
+  const okK = co(elK) === 'anonymous' && !elK.paused && nTapK === 3 && cc.tapped[nTapK - 1].el === elK;
+  c.player.playTracks([track('K2', HOST + '/dsh-music/k/K2')], 0);
+  const elK2 = liveEl(); const inst8 = audioInstances.length;
+  elK2._emit('error');
+  check('响度均衡 · 跨源：元素已被接管时带 crossorigin 装失败 → 换一个干净元素去掉 crossorigin 接着放（原地重载会是哑的），不算播放出错',
+    okK && elK2 === elK && audioInstances.length === inst8 + 1 && liveEl() !== elK && elK.paused && elK.src === '' && co(liveEl()) === '' && liveEl().src === HOST + '/dsh-music/k/K2'
+    && !liveEl().paused && c.player.source.getSnapshot().error === null && c.player.source.getSnapshot().track.id === 'K2' && loud(c.player).state === 'unavailable', liveEl().src);
+  const pr8 = probes.length; const inst9 = audioInstances.length;
+  c.player.playTracks([track('K3', HOST + '/dsh-music/k/K3')], 0);
+  check('响度均衡 · 跨源：这条路之后的歌不再探、不带 crossorigin，用现在这个干净元素放',
+    probes.length === pr8 && audioInstances.length === inst9 && co(liveEl()) === '' && !liveEl().paused);
+  const elK3 = liveEl(); const inst10 = audioInstances.length;
+  elK3._emit('error');
+  check('响度均衡 · 跨源：不带 cors=1 的加载出错，不是均衡招的 → 照常报播放错误（不会拿它当跨源失败去重载）',
+    !!c.player.source.getSnapshot().error && audioInstances.length === inst10 && liveEl() === elK3 && elK3.src === HOST + '/dsh-music/k/K3');
+  /* 元素带着 crossorigin、装却是不带 cors=1 的地址（不是响度均衡装的）：出错照常报，不替别人收拾 */
+  c.player.playTracks([track('R1', HOST + '/dsh-music/r/R1')], 0);
+  await settle();
+  const elR = liveEl(); const instR = audioInstances.length; const gR = callsOf(cc).length;
+  const okR = co(elR) === 'anonymous' && elR.src === HOST + '/dsh-music/r/R1?cors=1';
+  elR.src = HOST + '/dsh-music/r/R1'; elR._emit('error');
+  check('响度均衡 · 跨源：元素带着 crossorigin、装却是不带 cors=1 的地址（不是均衡加的参数）→ 出错照常报，不拿它当跨源失败去重载',
+    okR && !!c.player.source.getSnapshot().error && elR === liveEl() && co(elR) === 'anonymous' && elR.src === HOST + '/dsh-music/r/R1'
+    && audioInstances.length === instR && callsOf(cc).length === gR, elR.src + ' ' + JSON.stringify(loud(c.player)));
+  /* 带 crossorigin 装上了、却从头到尾是全零样本（浏览器把没按 CORS 读到的跨源媒体掐成静音）→ 满 3 秒判死逃生 */
+  c.player.playTracks([track('S1', HOST + '/dsh-music/s/S1')], 0);
+  await settle();
+  const elS = liveEl(); const inst11 = audioInstances.length; const repS = fetchBodies.length;
+  const okS = co(elS) === 'anonymous' && !elS.paused && loud(c.player).state === 'active' && cc.tapped[cc.tapped.length - 1].el === elS;
+  const mS = meterSince(markC); elS._time = 10;
+  feed(cc, mS, 25, 0, elS);
+  const sameS = audioInstances.length === inst11;
+  feed(cc, mS, 10, 0, elS);
+  check('响度均衡 · 跨源：带着 crossorigin 装上了、却从头到尾是全零样本、播放在往前走 → 满 3 秒判成被浏览器掐了：换干净元素去掉 crossorigin 从当前进度接着放，均衡对这条路停用',
+    okS && sameS && audioInstances.length === inst11 + 1 && liveEl() !== elS && elS.paused && elS.src === '' && co(liveEl()) === '' && liveEl().src === HOST + '/dsh-music/s/S1'
+    && near(liveEl().currentTime, 13.1, 0.2) && !liveEl().paused && c.player.source.getSnapshot().track.id === 'S1' && loud(c.player).state === 'unavailable', liveEl().src + '@' + liveEl().currentTime);
+  check('响度均衡 · 跨源：逃生报一条诊断（原因 + 路由）',
+    diag(repS).filter((d) => d.event === 'loudness.escape' && d.detail.reason === 'silent' && d.detail.route === HOST + '/dsh-music/s').length === 1, JSON.stringify(diag(repS)));
+  const pr9 = probes.length; const inst12c = audioInstances.length;
+  c.player.playTracks([track('S2', HOST + '/dsh-music/s/S2')], 0);
+  check('响度均衡 · 跨源：这条路之后的歌不再探、不带 crossorigin，不换元素',
+    probes.length === pr9 && audioInstances.length === inst12c && co(liveEl()) === '' && !liveEl().paused);
+  /* 这条路以前出过声：中间一段全零是歌本身（前奏 / 停顿），不逃生 */
+  c.player.playTracks([track('X3', HOST + '/dsh-music/audio/X3')], 0);
+  const elX3 = liveEl(); const inst13 = audioInstances.length;
+  const okX = co(elX3) === 'anonymous' && !elX3.paused && loud(c.player).state === 'active';
+  elX3._time = 5;
+  feed(cc, meterSince(markC), 45, 0, elX3);
+  check('响度均衡 · 跨源：这条路以前出过声，中间一段全零是歌本身（前奏 / 停顿）→ 不逃生',
+    okX && audioInstances.length === inst13 && liveEl() === elX3 && !elX3.paused && loud(c.player).state === 'active');
+  /* 上下文卡住不是 running（被系统挂起 / 丢了）：被接管的元素是哑的 → 满 3 秒逃生，本页面不再尝试接管 */
+  cc.state = 'suspended';
+  const elX = liveEl(); const inst15 = audioInstances.length;
+  feed(cc, meterSince(markC), 31, 0.5, elX);
+  check('响度均衡：上下文卡住 3 秒不是 running → 被接管的元素是哑的：换干净元素从当前进度接着放同一首，均衡对这首歌停用',
+    audioInstances.length === inst15 + 1 && liveEl() !== elX && co(liveEl()) === '' && liveEl().src === HOST + '/dsh-music/audio/X3' && !liveEl().paused
+    && c.player.source.getSnapshot().track.id === 'X3' && loud(c.player).state === 'unavailable', liveEl().src);
+  const pr10 = probes.length; const nCtx8 = ctxs.length; const inst16 = audioInstances.length;
+  c.player.playTracks([track('Z1', HOST + '/dsh-music/z/Z1')], 0);
+  check('响度均衡：这个页面的 Web Audio 救不回来 → 之后的歌不再探测、不再带 crossorigin、不再建上下文，照常放',
+    probes.length === pr10 && audioInstances.length === inst16 && co(liveEl()) === '' && !liveEl().paused && ctxs.length === nCtx8 && loud(c.player).state === 'unavailable',
+    JSON.stringify(loud(c.player)));
+  /* 之后放同源的歌（跨源头一道防线拦不住它）：也不再去接那个卡住的上下文 */
+  const keepT = sandbox.__DSH_TRANSPORT__; delete sandbox.__DSH_TRANSPORT__;
+  const rc8 = cc.resumeCalls; const iv8 = intervalCalls.length;
+  c.player.playTracks([track('W1')], 0);
+  check('响度均衡：这个页面的 Web Audio 救不回来 → 之后放同源的歌也不再去接那个卡住的上下文（不 resume、不建新的、不起量），均衡对它同样停用，播放照常',
+    ctxs.length === nCtx8 && cc.resumeCalls === rc8 && !meterSince(iv8) && co(liveEl()) === '' && !liveEl().paused
+    && c.player.source.getSnapshot().track.id === 'W1' && c.player.source.getSnapshot().error === null && loud(c.player).state === 'unavailable', JSON.stringify(loud(c.player)));
+  sandbox.__DSH_TRANSPORT__ = keepT;
+  c.close();
+  /* 接管失败（内核不让 createMediaElementSource）：图里不挨着元素的部分先接好、最后才接元素——中途出错元素不会被弄哑 */
+  FakeAudioContext.TAP_FAILS = true;
+  const d = open();
+  d.player.playTracks([track('Y1', HOST + '/dsh-music/audio/Y1')], 0);
+  await settle();
+  const elD = liveEl(); const cd = lastCtx(); const markD = intervalCalls.length; const rep9d = fetchBodies.length;
+  cd._run();
+  check('响度均衡：接管失败（内核不让 createMediaElementSource）→ 撤掉图、状态 unavailable、报一条诊断；播放照常、不算播放出错、不起量',
+    co(elD) === 'anonymous' && !elD.paused && cd.tapped.length === 0 && d.player.source.getSnapshot().error === null && !meterSince(markD) && loud(d.player).state === 'unavailable'
+    && diag(rep9d).filter((x) => x.event === 'loudness.capture-failed').length === 1, JSON.stringify(loud(d.player)));
+  const nG = cd.gains.length;
+  elD._emit('playing');
+  check('响度均衡：之后的 play 事件会再试一次接管，还是不行就算了（播放不受影响）',
+    cd.gains.length === nG + 1 && cd.tapped.length === 0 && !elD.paused && loud(d.player).state === 'unavailable');
+  d.close();
+  FakeAudioContext.TAP_FAILS = false;
+  /* 同源全零：内容问题，不是跨源被掐 */
+  delete sandbox.__DSH_TRANSPORT__;
+  const s = open();
+  s.player.playTracks([track('Z0')], 0);
+  const cs = lastCtx(); cs._run();
+  const elZ = liveEl(); const inst14 = audioInstances.length;
+  const okZ = cs.tapped.length === 1 && !elZ.paused;
+  elZ._time = 2;
+  feed(cs, meterSince(intervalCalls.length - 1), 45, 0, elZ);
+  check('响度均衡：同源的歌全是零样本 → 是歌本身（静音的前奏），不逃生',
+    okZ && audioInstances.length === inst14 && liveEl() === elZ && !elZ.paused && loud(s.player).state === 'active');
+  s.close();
+  /* 偏好里记着「关」：新窗口默认就是关的，放了也不接管 */
+  localStorage.setItem('dsh-music.prefs', JSON.stringify({ ...prefsNow(), loudness: false }));
+  const nCtxF = ctxs.length; const markF = intervalCalls.length;
+  const fw = open();
+  fw.player.playTracks([track('F1')], 0);
+  check('响度均衡：偏好里记着「关」→ 新窗口默认关，放了也不建上下文、不接管',
+    !liveEl().paused && fw.player.source.getSnapshot().loudnessEnabled === false && ctxs.length === nCtxF && !meterSince(markF));
+  fw.close();
+  localStorage.setItem('dsh-music.prefs', JSON.stringify({ ...prefsNow(), loudness: true }));
+  /* 没有 AudioContext 的内核：播放照常，均衡一直是 idle */
+  const nCtxN = ctxs.length; const markN = intervalCalls.length;
+  delete sandbox.AudioContext;
+  const n = open();
+  n.player.playTracks([track('N1')], 0);
+  check('响度均衡：内核没有 AudioContext → 播放照常，不建上下文、不起量，状态一直是 idle',
+    !liveEl().paused && ctxs.length === nCtxN && !meterSince(markN) && loud(n.player).state === 'idle');
+  n.close();
+
+  /* ── D. 设置页「播放」区 ── */
+  sandbox.fetch = realFetch6;
+  const zh = { setPlayTitle: '播放', setLoudnessLabel: '响度均衡', setLoudnessOn: '开', setLoudnessOff: '关',
+    setLoudnessHint: '边放边量，把每首歌往同一个响度水位上补：过响的压低、过轻的抬高（头一遍听的歌只压不抬）。记录只留在本机，关掉就恢复原样输出。',
+    setLoudnessActive: '已测得 {db} dBFS，补偿 {gain} dB', setLoudnessMeasuring: '正在测这首歌的响度…',
+    setLoudnessWaiting: '点一下页面任意处后开始（浏览器要求先有一次操作才允许处理声音）', setLoudnessUnavailable: '当前这首歌用不了响度均衡，播放不受影响' };
+  const idleL = { state: 'idle', measuredDb: null, gainDb: 0, peakDb: null, saved: 0 };
+  const setView = (loudState, enabled = true, useOnboarding = hooks.useOnboarding) => {
+    uiStore.set({ view: 'settings', settingsSection: null });
+    return expand(music({ ...realProps, t: (k) => zh[k] || k, useOnboarding, usePlayer: (sel) => sel({ ...playerState, loudnessEnabled: enabled, loudness: loudState }) }));
+  };
+  const playSec = (tree) => walk(tree).find((nd) => cls(nd) === 'dshm-set-section' && (nd.props || {})['aria-label'] === '播放');
+  const radios = (sec) => walk(sec).filter((nd) => (nd.props || {}).role === 'radio');
+  const statusOf = (sec) => walk(sec).find((nd) => (nd.props || {}).role === 'status');
+  const sec1 = playSec(setView(idleL));
+  const r1d = radios(sec1); const grp1 = walk(sec1).find((nd) => (nd.props || {}).role === 'radiogroup');
+  check('设置页「播放」区：有「响度均衡」一行（标签 + 开 / 关 两个单选，默认选中「开」）和一句说明；没在播时没有状态行',
+    !!sec1 && textOf(walk(sec1).find((nd) => nd.props && nd.props.id === 'dshm-set-loudness-label')) === '响度均衡'
+    && r1d.length === 2 && textOf(r1d[0]) === '开' && textOf(r1d[1]) === '关' && r1d[0].props['aria-checked'] === true && r1d[1].props['aria-checked'] === false
+    && r1d[0].props.className.includes('dshm-wchip-on') && !r1d[1].props.className.includes('dshm-wchip-on')
+    && !!grp1 && grp1.props['aria-labelledby'] === 'dshm-set-loudness-label' && !statusOf(sec1), textOf(sec1).slice(0, 200));
+  check('设置页「播放」区：说明写清开着会怎样、记录只留在本机', textOf(walk(sec1).find((nd) => cls(nd) === 'dshm-whint')) === zh.setLoudnessHint);
+  const st = (loudState, name, want) => {
+    const sec = playSec(setView(loudState)); const s2 = statusOf(sec);
+    check(name, !!s2 && textOf(s2) === want, s2 ? textOf(s2) : '(无状态行)');
+  };
+  st({ state: 'active', measuredDb: -6.02, gainDb: -7.98, peakDb: -6, saved: 1 }, '设置页状态行：量到了 → 报测得的响度（取整）和补偿（一位小数）', '已测得 -6 dBFS，补偿 -8 dB');
+  st({ state: 'active', measuredDb: -12.3, gainDb: 2.5, peakDb: -9, saved: 1 }, '设置页状态行：补偿是正数时带 + 号', '已测得 -12 dBFS，补偿 +2.5 dB');
+  st({ state: 'active', measuredDb: null, gainDb: 0, peakDb: null, saved: 0 }, '设置页状态行：还在量 → 「正在测」', zh.setLoudnessMeasuring);
+  st({ state: 'waiting', measuredDb: null, gainDb: 0, peakDb: null, saved: 0 }, '设置页状态行：等用户点页面 → 说清在等什么', zh.setLoudnessWaiting);
+  st({ state: 'unavailable', measuredDb: null, gainDb: 0, peakDb: null, saved: 0 }, '设置页状态行：这首歌用不了 → 说明不影响播放', zh.setLoudnessUnavailable);
+  const offSec = playSec(setView({ state: 'unavailable', measuredDb: null, gainDb: 0, peakDb: null, saved: 0 }, false));
+  check('设置页：关着的时候选中「关」，也没有状态行', radios(offSec)[1].props['aria-checked'] === true && radios(offSec)[0].props['aria-checked'] === false && !statusOf(offSec));
+  check('设置页：首次引导（选曲库 / 选 starter）时没有「播放」区',
+    !playSec(setView(idleL, true, (sel) => sel({ status: 'ready', completed: false }))));
+  const wasOn = svc.player.source.getSnapshot().loudnessEnabled;
+  radios(offSec)[0].props.onClick();
+  check('设置页：点「开」→ 调 player.setLoudness(true)，偏好落盘', svc.player.source.getSnapshot().loudnessEnabled === true && prefsNow().loudness === true);
+  radios(offSec)[1].props.onClick();
+  check('设置页：点「关」→ 调 player.setLoudness(false)，偏好落盘', svc.player.source.getSnapshot().loudnessEnabled === false && prefsNow().loudness === false);
+  svc.player.setLoudness(wasOn);
+  /* 复原 */
+  if (prefsKeep == null) localStorage.removeItem('dsh-music.prefs'); else localStorage.setItem('dsh-music.prefs', prefsKeep);
+  if (loudKeep == null) localStorage.removeItem('dsh-music.loudness'); else localStorage.setItem('dsh-music.loudness', loudKeep);
 }
 /* 6) report */
 const fail = results.filter((r) => !r.ok);

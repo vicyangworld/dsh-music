@@ -87,6 +87,14 @@
 
 **注意**：panel 是 AGPL，这一条只对齐思路，没有抄代码。单测 `tests/trash.test.mjs`（10 组，含 id 防线 / 根外 403 / 挪不动不重扫），冒烟见 `scripts/client-render-smoke.mjs` 的「5ac) 回收站」段。
 
+### 11. 响度均衡（音量平衡）— ✅ 已落地（只借思路，代码自写）
+
+**panel 怎么做**：`effects/volume-balance.js`（ReplayGain 的 `auto` 模式）——目标 −14、最多抬 6 dB、抬升不越过 −1.5 dB 峰值线。补偿从哪来按次序挑：`file`（`effects/loudness/analyze.js` 用 `OfflineAudioContext` 把整首歌解码一遍，22.05 kHz、K 加权 + 门限响度，`loudness/math.js`，ITU-R BS.1770 / EBU R128；按「曲目 + 体积」缓存在 localStorage `music.loudness.v1`，上限 1200 条）→ `played`（`effects/balance-meter.js` 在线上量：接在补偿增益**之前**，听到的是歌、不是补过的；同样 K 加权 + 400 毫秒分块门限，放够 10 秒才算一次读数，存 `music.balance.v1`）→ 曲目自带的 ReplayGain 标签；都拿不到才用「估计」（开头几秒 / 平台 / 实时 / 最近 20 次的中位数，默认 −5 dB），**估计只压不抬**。动不动、怎么 ramp 由 Folia 引擎裁决（`MPAudio.chooseBalance / planBalanceMove`，`src/audio/entry.ts`）：出声前先设好，播放中最多动一次（头 10 秒内 2 秒滑到位；30 秒前、压 3 dB 以上才再动、5 秒滑）。
+
+**本项目做法**：只做线上那一条（不用先把整首歌下完解码）。`bundle/client/index.js` 的响度均衡：`<audio>` → `AnalyserNode`（量）→ `GainNode`（补）→ 出口，量在补之前；400 毫秒分块、绝对门 −70 dBFS + 相对门（比过门的平均再低 10 dB），没做 K 加权（省一个滤波器组；代价是低频特别重的歌会被量得比人耳感觉的更响一点、多压一些）；水位 −14 dBFS，压最多 8 dB、抬最多 6 dB 且不越过 −1.5 dBFS 峰值线。「头一遍听的歌只压不抬」和 panel「估计只压不抬」是同一个判断。不一样的三处：① 不读 ReplayGain 标签、也不做「最近 20 次的中位数」兜底——没量过的歌就是 0；② 记录「量够 10 秒才存、每 5 秒音频再存一回」，现场量到的和记录差超过 3 dB 时在原补偿 ±3 dB 内修正；③ panel 在网页里同源播放、不用管跨源——本项目桌面版音频在 127.0.0.1、页面在 `dsh-app://`，多了「探一次 CORS → 带 `crossorigin` 装 → 出问题换干净元素接着放」这一整套逃生（`loudCrossOriginFor / probeMediaCors / revertCors / escape`），panel 没有对应代码。
+
+**注意**：panel 是 AGPL，这一条只对齐思路与几个常数，没有抄代码。冒烟见 `scripts/client-render-smoke.mjs` 的「5z6) 响度均衡」段。
+
 ## 三、UI 层面（可选，按需）
 
 ### 7. Folia 歌词舞台与封面取色
@@ -127,3 +135,4 @@
 | 登录状态机 | `dsh-music-panel/src/host/providers/login/folia-session.js`（扫码轮询/TTL/取消，可对照本项目 qqlogin.js / qishui 扫码） |
 | 多窗口主从（只借思路） | `dsh-music-panel/src/client/services/player/engine/leader.js`、`src/client/app/plugin.js`、`A_other/docs/踩坑记录.md` §90 |
 | 回收站（只借思路） | `dsh-music-panel/src/host/services/media/trash.js`（sidecar 记原位置 / `(restored)` 另存） |
+| 响度均衡（只借思路） | `dsh-music-panel/src/client/services/player/effects/volume-balance.js`、`effects/balance-meter.js`、`effects/loudness/{analyze,cache,math}.js`、`src/audio/entry.ts` |

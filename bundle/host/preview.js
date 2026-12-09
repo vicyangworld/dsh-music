@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { createHash } from 'node:crypto'
 import { createPipelineLock } from './lock.js'
 import { createMediaCore, serveRangeFile } from './media-core.js'
+import { mediaCors } from './media-cors.js'
 import { normalizeZh } from './t2s.js'
 
 const FILE_RE = /^([a-f0-9]{16})\.(m4a|opus)$/
@@ -232,6 +233,7 @@ export function registerPreviewRoutes(webServer, { preview, logger }) {
     kind: 'prefix',
     path: '/dsh-music/preview',
     handler: async (req, res) => {
+      if (mediaCors(req, res)) return
       if (req.method !== 'GET' && req.method !== 'HEAD') return sendJson(res, 405, { error: '方法不允许' })
       const url = new URL(req.url ?? '/', 'http://dsh-music.local')
       const fileKey = url.pathname.slice('/dsh-music/preview/'.length)

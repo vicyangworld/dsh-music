@@ -278,9 +278,9 @@ test('取流：logger 与其他模块同形 { warn(msg) }——失败路径不�
   ], '原因一行 + 后果（回退本地）一行')
 })
 
-test('面板上报：出错类走 logger.error（带 kind / view），事件类不记；没有 logger 也不抛', async (t) => {
+test('面板上报：出错类走 logger.error（带 kind / view），响度均衡走 logger.warn（带 event），事件类不记；没有 logger 也不抛', async (t) => {
   const calls = []
-  const logger = { warn: (m) => calls.push(['warn', m]), error: (m, d) => calls.push(['error', m, d]) }
+  const logger = { warn: (m, d) => calls.push(['warn', m, d]), error: (m, d) => calls.push(['error', m, d]) }
   for (const withLogger of [logger, undefined]) {
     const dataDir = await mkdtemp(join(tmpdir(), 'dshm-diag-report-'))
     t.after(() => rm(dataDir, { recursive: true, force: true }))
@@ -295,8 +295,10 @@ test('面板上报：出错类走 logger.error（带 kind / view），事件类�
     }
     await post(JSON.stringify({ kind: 'error', view: '正在播放', message: 'obj is not valid' }))
     await post(JSON.stringify({ kind: 'event', view: '推荐' }))
-    assert.equal((await readFile(join(dataDir, 'client-report.log'), 'utf8')).split('\n').filter(Boolean).length, 2, 'client-report.log 照旧全量落盘')
+    await post(JSON.stringify({ kind: 'loudness', event: 'loudness.escape', view: '正在播放', detail: { reason: 'silent', route: 'http://127.0.0.1:3080/dsh-music/audio' } }))
+    assert.equal((await readFile(join(dataDir, 'client-report.log'), 'utf8')).split('\n').filter(Boolean).length, 3, 'client-report.log 照旧全量落盘')
   }
-  assert.equal(calls.length, 1)
+  assert.equal(calls.length, 2)
   assert.deepEqual(calls[0], ['error', 'dsh-music: 客户端 error @正在播放: obj is not valid', { kind: 'error', view: '正在播放' }])
+  assert.deepEqual(calls[1], ['warn', 'dsh-music: 客户端 loudness @正在播放: loudness.escape {"reason":"silent","route":"http://127.0.0.1:3080/dsh-music/audio"}', { kind: 'loudness', view: '正在播放', event: 'loudness.escape' }])
 })
