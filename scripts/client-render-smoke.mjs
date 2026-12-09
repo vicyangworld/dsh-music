@@ -391,7 +391,7 @@ class AudioMock {
   _emit(n) { for (const f of [...(this._ls[n] || [])]) f({ type: n }); }
   load() {
     if (!this.src) return;
-    this.readyState = 4; this.duration = 200;
+    this.readyState = 4; this.duration = 200; this._time = 0; /* 换源后播放头归零（浏览器契约） */
     this._emit('loadedmetadata'); this._emit('durationchange'); this._emit('canplay');
   }
   play() { this.paused = false; this._emit('play'); this._emit('playing'); return Promise.resolve(); }
@@ -5523,6 +5523,114 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   reset();
   libState = libKeep36;
   if (prefsKeep36 === null) localStorage.removeItem('dsh-music.prefs'); else localStorage.setItem('dsh-music.prefs', prefsKeep36);
+}
+
+/* 5z4) 系统媒体卡片（Windows SMTC / macOS 播放中心），真·player 引擎 + 假的 navigator.mediaSession：
+ * ① 时长有效后才发，且先 setPositionState 再换 metadata；同一首的 loadedmetadata / durationchange / playing 不重写；
+ * ② 封面抓成缩到最长边 512 的 data URL 后补发一次，同一封面只抓一次，上一首的封面晚回来不写进当前这首，抓不到就原样给地址；
+ * ③ 只有 stop() 清卡片，清过之后同一首重新播会再发。 */
+{
+  const store = playerSvc.source;
+  const audio = audioInstances[0];
+  const log = [];
+  sandbox.navigator = { mediaSession: {
+    setPositionState: (s) => log.push(['position', s]),
+    set metadata(v) { log.push(['metadata', v]); },
+    get metadata() { return null; },
+    setActionHandler: noop,
+  } };
+  sandbox.MediaMetadata = class MediaMetadata { constructor(init) { Object.assign(this, init); } };
+  const writes = () => log.filter((e) => e[0] === 'metadata');
+  const last = () => { const w = writes(); return w[w.length - 1] && w[w.length - 1][1]; };
+  const tick = () => new Promise((r) => setTimeout(r, 0)); /* 等封面那条微任务链走完 */
+  const base = { id: 'ms1', title: '卡片之歌', artist: '甲', album: '专辑', duration: 200, audioUrl: '/dsh-music/audio/ms1', source: 'dsh-music' };
+  const shape = () => JSON.stringify(log.map((e) => e[0] + (e[1] && e[0] === 'metadata' ? ':' + e[1].title : '')));
+
+  realPlayTracks([base], 0);
+  check('系统卡片：时长已知时先 setPositionState 再换 metadata，且只写一次',
+    log.length === 2 && log[0][0] === 'position' && log[0][1].duration === 200 && log[0][1].position === 0 && log[0][1].playbackRate === 1
+    && log[1][0] === 'metadata' && log[1][1].title === '卡片之歌' && log[1][1].artist === '甲', shape());
+  audio._emit('playing'); audio._emit('durationchange'); audio._emit('loadedmetadata');
+  check('系统卡片：同一首的 playing / durationchange / loadedmetadata 不重写', log.length === 2, 'log=' + log.length);
+
+  /* 时长未知（在线条目 duration: null）且时间轴还没好：按住不发，卡片留着上一首；
+   * 元素有时长、store 还不知道时，playing 与 loadedmetadata / durationchange 各补发一次 */
+  const realLoad = audio.load;
+  audio.load = () => { audio.duration = NaN; }; /* 模拟元数据还没到 */
+  for (const [event, dur] of [['playing', 90], ['loadedmetadata', 180]]) {
+    log.length = 0;
+    realPlayTracks([{ ...base, id: 'ms2-' + event, title: '在线之歌', duration: null, audioUrl: '/dsh-music/audio/ms2' }], 0, { autoplay: false });
+    check('系统卡片：时长还不知道时按住不发（卡片留着上一首；' + event + ' 之前）', log.length === 0, shape());
+    audio.duration = dur;
+    audio._emit(event);
+    check('系统卡片：时间轴好了（' + event + '）才发，时长取音频元素的',
+      log.length === 2 && log[0][0] === 'position' && log[0][1].duration === dur && log[1][1].title === '在线之歌', shape());
+  }
+  audio.load = realLoad;
+  audio._emit('loadedmetadata'); audio._emit('durationchange'); audio._emit('playing');
+  check('系统卡片：时间轴好了之后的 loadedmetadata / durationchange / playing 也不重写', log.length === 2, 'log=' + log.length);
+
+  /* 封面：先发无封面的卡片，抓成 data URL 后补发一次；同一封面只抓一次 */
+  const fetched = [];
+  const realFetch = sandbox.fetch;
+  const coverFetch = (url, init) => {
+    if (!String(url).includes('/dsh-music/cover/')) return realFetch(url, init);
+    fetched.push(String(url));
+    return Promise.resolve({ blob: async () => ({ width: 1000, height: 500 }) });
+  };
+  sandbox.fetch = coverFetch;
+  sandbox.createImageBitmap = async (blob) => blob;
+  const realCreate = sandbox.document.createElement;
+  const drawn = [];
+  sandbox.document.createElement = () => ({
+    getContext: () => ({ drawImage: (img, x, y, w, h) => drawn.push([img.width, img.height, w, h]) }),
+    toDataURL: (type) => 'data:' + type + ';base64,QUJD',
+  });
+  log.length = 0;
+  realPlayTracks([{ ...base, id: 'ms3', title: '有封面', coverUrl: '/dsh-music/cover/ms3' }], 0, { autoplay: false });
+  await tick();
+  check('系统卡片：封面抓成缩到最长边 512 的 JPEG data URL（1000×500 → 512×256）后补发一次',
+    drawn.length === 1 && drawn[0].join() === '1000,500,512,256' && writes().length === 2 && writes()[0][1].artwork.length === 0
+    && writes()[1][1].artwork.length === 1 && writes()[1][1].artwork[0].src === 'data:image/jpeg;base64,QUJD' && writes()[1][1].artwork[0].type === 'image/jpeg',
+    JSON.stringify({ drawn, n: writes().length }));
+  realPlayTracks([{ ...base, id: 'ms4', title: '同封面另一首', coverUrl: '/dsh-music/cover/ms3' }], 0, { autoplay: false });
+  await tick();
+  check('系统卡片：同一封面只抓一次，第二首直接用', fetched.length === 1 && last().title === '同封面另一首' && last().artwork[0].src === 'data:image/jpeg;base64,QUJD',
+    'fetched=' + fetched.length + ' last=' + (last() && last().title));
+
+  /* 上一首的封面晚回来：不写进当前这首 */
+  let release = noop;
+  sandbox.fetch = (url, init) => String(url).includes('/dsh-music/cover/slow')
+    ? new Promise((r) => { release = () => r({ blob: async () => ({ width: 10, height: 10 }) }); })
+    : realFetch(url, init);
+  realPlayTracks([{ ...base, id: 'ms5', title: '慢封面', coverUrl: '/dsh-music/cover/slow' }], 0, { autoplay: false });
+  realPlayTracks([{ ...base, id: 'ms6', title: '无封面' }], 0, { autoplay: false });
+  log.length = 0;
+  release();
+  await tick();
+  check('系统卡片：上一首的封面晚回来，不写进当前这首', log.length === 0 && last() === undefined, shape());
+
+  /* 抓不到就原样给地址（公网 https 图系统加载器自己能取） */
+  sandbox.fetch = (url, init) => String(url).includes('/dsh-music/cover/broken') ? Promise.reject(new Error('boom')) : realFetch(url, init);
+  log.length = 0;
+  realPlayTracks([{ ...base, id: 'ms7', title: '坏封面', coverUrl: '/dsh-music/cover/broken' }], 0, { autoplay: false });
+  await tick();
+  check('系统卡片：封面抓不到就原样给地址',
+    writes().length === 2 && writes()[1][1].artwork.length === 1 && writes()[1][1].artwork[0].src === new URL('dsh-music/cover/broken', sandbox.document.baseURI).href,
+    JSON.stringify(writes()[1] && writes()[1][1].artwork));
+
+  /* 只有 stop() 清卡片；清过之后同一首（无封面：key 与清之前一模一样）重新播会再发 */
+  realPlayTracks([{ ...base, id: 'ms8', title: '停了再播' }], 0, { autoplay: false });
+  log.length = 0;
+  playerSvc.stop();
+  check('系统卡片：stop() 清卡片', log.length === 1 && log[0][0] === 'metadata' && log[0][1] === null, shape());
+  realPlayTracks([{ ...base, id: 'ms8', title: '停了再播' }], 0, { autoplay: false });
+  check('系统卡片：清过之后同一首重新播会再发', writes().length === 2 && last().title === '停了再播', 'writes=' + writes().length);
+
+  /* 收尾：假的 mediaSession、fetch、createElement 都拿掉 */
+  delete sandbox.navigator; delete sandbox.MediaMetadata; delete sandbox.createImageBitmap;
+  sandbox.fetch = realFetch; sandbox.document.createElement = realCreate;
+  store.set({ track: null, queue: [], queueIndex: -1, position: 0, duration: 0 });
 }
 /* 6) report */
 const fail = results.filter((r) => !r.ok);

@@ -5428,25 +5428,60 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         cleanups.push(() => target.removeEventListener(name, fn));
       }
 
-      function updateMediaSession(track) {
+      /* navigator.mediaSession（系统媒体卡片：Windows SMTC / macOS 播放中心）；老内核 / 测试环境里是 null */
+      const mediaSession = () => {
+        try { return typeof MediaMetadata === 'undefined' ? null : navigator.mediaSession || null; } catch { return null; }
+      };
+
+      /* 系统卡片的三条经验（Folia 与 dsh-music-panel 踩坑记录 §151）：
+       * ① 时长有效后才发，且先 setPositionState 再换 metadata——时长还是 0 就换，Chromium 会把整张卡片摘掉；
+       * ② 封面交给系统前抓成最长边 512 的 JPEG data URL——桌面壳的代理图系统加载器取不到，原图又动辄几 MB；
+       * ③ 卡片只在 stop()（队列真空了）时清，换源期间保留上一张。 */
+      const covers = new Map(); // 封面地址 → 系统卡片用的 artwork（Promise，最多留 60 张）
+      let card = null;          // 卡片上已经是哪首歌 + 哪张封面：任一变了才重写
+      let artwork = [];         // 当前这首歌已抓到的封面（没封面 / 还没回来就是空）
+
+      function publishCard() {
         try {
-          if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
-          const ms = navigator.mediaSession;
-          ms.metadata = new MediaMetadata({
-            title: track.title || '',
-            artist: track.artist || '',
-            album: track.album || '',
-            artwork: track.coverUrl ? [{ src: resolveUrl(track.coverUrl) }] : [],
-          });
+          const { track, duration: known } = snap();
+          const duration = known || (isFinite(audio?.duration) && audio.duration > 0 ? audio.duration : 0);
+          const key = track && duration > 0 ? [track.id, artwork[0] && artwork[0].src].join('\n') : null;
+          const ms = mediaSession();
+          if (!ms || !audio || !key || key === card) return; // key 为 null：时间轴还没好，loadedmetadata / playing 后会再发
+          card = key;
+          ms.setPositionState({ duration, position: Math.min(audio.currentTime, duration), playbackRate: audio.playbackRate || 1 });
+          ms.metadata = new MediaMetadata({ title: track.title || '', artist: track.artist || '', album: track.album || '', artwork });
         } catch { /* MediaSession unsupported — playback still works */ }
+      }
+
+      /* 抓成缩到最长边 512 的 JPEG data URL；取不到就原样给地址（公网 https 图系统加载器自己能取） */
+      function coverArt(url) {
+        if (!covers.has(url)) {
+          covers.set(url, fetch(resolveUrl(url)).then((r) => r.blob()).then((blob) => createImageBitmap(blob)).then((img) => {
+            const k = Math.min(1, 512 / Math.max(img.width, img.height));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(img.width * k));
+            canvas.height = Math.max(1, Math.round(img.height * k));
+            canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+            return [{ src: canvas.toDataURL('image/jpeg', 0.85), type: 'image/jpeg' }];
+          }).catch(() => [{ src: resolveUrl(url) }]));
+          if (covers.size > 60) covers.delete(covers.keys().next().value);
+        }
+        return covers.get(url);
       }
 
       function loadTrack(track, autoplay) {
         if (!audio) return;
         set({ track, error: null, loading: true, position: 0, duration: track.duration || 0 });
-        updateMediaSession(track);
+        artwork = [];
         audio.src = resolveMediaUrl(track.audioUrl);
         audio.load();
+        publishCard();
+        if (track.coverUrl && mediaSession()) {
+          coverArt(track.coverUrl).then((art) => {
+            if (snap().track && snap().track.id === track.id) { artwork = art; publishCard(); }
+          });
+        }
         if (autoplay) {
           const p = audio.play();
           if (p && p.catch) p.catch((err) => {
@@ -5661,7 +5696,9 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       function stop() {
         if (audio) { audio.pause(); audio.removeAttribute('src'); audio.load(); }
         set({ track: null, playing: false, loading: false, position: 0, duration: 0, queue: [], queueIndex: -1, source: null, error: null });
-        try { if (typeof navigator !== 'undefined' && 'mediaSession' in navigator) navigator.mediaSession.metadata = null; } catch { /* ignore */ }
+        card = null;
+        const ms = mediaSession();
+        if (ms) ms.metadata = null; // 只有队列真空了才清卡片
       }
 
       if (audio) {
@@ -5670,15 +5707,15 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           if (isFinite(audio.duration) && audio.duration > 0 && audio.duration !== snap().duration) patch.duration = audio.duration;
           set(patch);
         });
-        listen(audio, 'loadedmetadata', () => {
-          if (isFinite(audio.duration) && audio.duration > 0) set({ duration: audio.duration });
-        });
-        listen(audio, 'durationchange', () => {
-          if (isFinite(audio.duration) && audio.duration > 0) set({ duration: audio.duration });
-        });
+        for (const name of ['loadedmetadata', 'durationchange']) {
+          listen(audio, name, () => {
+            if (isFinite(audio.duration) && audio.duration > 0) set({ duration: audio.duration });
+            publishCard();
+          });
+        }
         listen(audio, 'play', () => set({ playing: true, error: null }));
         listen(audio, 'pause', () => set({ playing: false }));
-        listen(audio, 'playing', () => set({ playing: true, loading: false }));
+        listen(audio, 'playing', () => { set({ playing: true, loading: false }); publishCard(); });
         listen(audio, 'waiting', () => set({ loading: true }));
         listen(audio, 'canplay', () => set({ loading: false }));
         listen(audio, 'ended', () => advance(true));
@@ -5688,22 +5725,20 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         });
       }
 
-      try {
-        if (typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
-          const ms = navigator.mediaSession;
-          const handlers = {
-            play: () => toggle(),
-            pause: () => { if (audio) audio.pause(); },
-            previoustrack: () => prev(),
-            nexttrack: () => advance(false),
-            seekto: (d) => { if (d && typeof d.seekTime === 'number') seek(d.seekTime); },
-          };
-          for (const [name, fn] of Object.entries(handlers)) {
-            try { ms.setActionHandler(name, fn); } catch { /* action unsupported */ }
-            cleanups.push(() => { try { ms.setActionHandler(name, null); } catch { /* ignore */ } });
-          }
+      const ms = mediaSession();
+      if (ms) {
+        const handlers = {
+          play: () => toggle(),
+          pause: () => { if (audio) audio.pause(); },
+          previoustrack: () => prev(),
+          nexttrack: () => advance(false),
+          seekto: (d) => { if (d && typeof d.seekTime === 'number') seek(d.seekTime); },
+        };
+        for (const [name, fn] of Object.entries(handlers)) {
+          try { ms.setActionHandler(name, fn); } catch { /* action unsupported */ }
+          cleanups.push(() => { try { ms.setActionHandler(name, null); } catch { /* ignore */ } });
         }
-      } catch { /* MediaSession unavailable */ }
+      }
 
       function dispose() {
         for (const fn of cleanups.splice(0)) { try { fn(); } catch { /* ignore */ } }

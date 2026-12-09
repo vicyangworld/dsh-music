@@ -21,7 +21,12 @@ id = `@vicyangorg/dsh-music`（须与 bundle 包名 `name` 完全一致）。Rea
 - **播放器单例**（`createPlayer`）：在 `apply()` 中创建、`ctx.effect` 持有 dispose。
   HTMLAudioElement + 不可变快照 store（getSnapshot/subscribe）。面板切走时组件卸载但引擎不停，
   迷你条继续控制。支持播放/暂停、上下首、拖动进度、音量/静音、随机、三态循环、队列跳转、
-  MediaSession（系统媒体键，try/catch 降级）。音量/静音/随机/循环偏好存 localStorage。
+  MediaSession（系统媒体键，try/catch 降级；老内核没有 `navigator.mediaSession` 时整段跳过）。
+  系统媒体卡片的写法固定：先 `setPositionState`（时长必须 > 0）再换 `metadata`，否则 Chromium 会把卡片摘掉；
+  时长还不知道时按住不发（卡片留着上一首），等 `loadedmetadata` / `durationchange` / `playing` 再补发；
+  封面先抓成缩到最长边 512 的 JPEG data URL（按地址缓存，最多 60 张），抓不到就把原地址交给系统；
+  同一首、同一张封面不重写；只有 `stop()` 清空队列时才清卡片。
+  音量/静音/随机/循环偏好存 localStorage。
 - **曲库 store**（`createLibrary`）：fetch Host 路由，status: idle/loading/ready/error，防并发。
 - **视图状态 store**（`ui`）：`{view:'library'|'reco'|'now'}`，面板与迷你条共享；
   迷你条点击 → `openView('now') + ctx.layout.selectPanel('music')`。
