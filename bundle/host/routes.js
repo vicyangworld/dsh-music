@@ -254,7 +254,8 @@ export function registerRoutes(webServer, { library, playback, storage, logger }
   )
 
   /* 客户端自诊断上报：插件内的错误边界、window error/unhandledrejection、console.error 捕获的 slot crash
-   * 都 POST 到这里，追加到 <dataDir>/client-report.log（JSONL，超过 512 KB 先清空再写）。
+   * 都 POST 到这里，追加到 <dataDir>/client-report.log（JSONL，超过 512 KB 先清空再写），
+   * 出错类同时记进诊断日志（logger.error，level=error），模型经 music_diagnostics 能读到。
    * DSH 自己不会把 slot 渲染错误落盘，这是唯一能事后读到真实异常文本的渠道。 */
   const reportFile = join(storage.dataDir, 'client-report.log')
   disposers.push(
@@ -280,7 +281,7 @@ export function registerRoutes(webServer, { library, playback, storage, logger }
             if ((await readFile(reportFile)).length > 512 * 1024) await writeFile(reportFile, '')
           } catch { /* 首次写入，文件不存在 */ }
           await appendFile(reportFile, JSON.stringify(record) + '\n')
-          if (record.kind !== 'event') warn(`dsh-music: 客户端 ${record.kind} @${record.view ?? '-'}: ${(record.message ?? record.event ?? '').slice(0, 300)}`)
+          if (record.kind !== 'event') (logger?.error || warn)(`dsh-music: 客户端 ${record.kind} @${record.view ?? '-'}: ${(record.message ?? record.event ?? '').slice(0, 300)}`, { kind: record.kind, view: record.view })
           sendJson(res, 200, { ok: true })
         } catch {
           fail(res, 400, '上报格式无效')

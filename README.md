@@ -29,6 +29,7 @@ DeepSeek Harness Desktop 的音乐插件：播放本地曲库、同步歌词与�
 | Spotify 同步 | 一键同步收藏到本地，显示新增/缺失/失败；只经 spotify-sync CLI 间接用凭据 |
 | 喜欢列表导入 | 网易云音乐 / QQ 音乐 / 汽水音乐都支持**手机扫码**登录（汽水用汽水音乐 App 扫、需本机 Chrome；QQ 也保留粘贴 Cookie），把三个平台的「我喜欢」**只读**导入到本地 ♥ 列表：不下载、不改云端账号、不取消本地 ♥ |
 | 收听历史 | 记录播放完整度/跳过，仅存本地，作为推荐画像输入 |
+| 诊断 | 主机侧失败、面板异常、播放状态变化写本机 JSONL（凭据打码、保留 7 天）；模型经只读的 `music_diagnostics` 工具读——「放歌没反应 / 没歌词 / 在线歌失败」直接在对话里问模型 |
 
 ## 二期新增
 | 模块 | 说明 |
@@ -452,6 +453,7 @@ plugin_manager install_bundle  target=@vicyangorg/dsh-music@0.8.28
 | `~/.dsh/dsh-music/liked-sync.json` | 三平台喜欢列表的导入状态（已知 id、上次结果） |
 | `~/.dsh/dsh-music/playlists.json` | 歌单（智能生成 / 手动；每条含曲目引用、编排顺序与理由） |
 | `~/.dsh/dsh-music/trash/` | 回收站：「删除本地文件」先把音频挪到这里（旁边的 `.info.json` 记着原位置），设置页「回收站」可**还原**（原位置被占就另存为「文件名 (restored)」）或**彻底删除**（二次确认）；不会自动清理 |
+| `~/.dsh/dsh-music/logs/music-YYYY-MM-DD.jsonl` | 诊断日志（按天一个文件）：主机侧失败（warn）、面板上报的异常（error）、播放状态变化（info）；凭据打码；保留 7 天、过期自动清、单文件超 4 MB 当天停写；模型经只读的 `music_diagnostics` 工具读 |
 
 ## 卸载
 ```

@@ -469,7 +469,8 @@ export function createLyricsPipeline({ library, cache, embedded, sidecar, logger
     const fromWeb = await useWebCache(record, meta, attempts)
     if (fromWeb) return fromWeb
 
-    // 7) 降级：确实没有歌词
+    // 7) 降级：确实没有歌词（记一行诊断：带了各渠道的尝试结果，用户说「没歌词」时能直接看到卡在哪一步；none 有缓存，不会每播一次记一次）
+    if (logger) logger.warn?.(`dsh-music: 歌词未命中 ${id} «${meta.title ?? '?'}»: ${attempts.join(' ')}`)
     await save(id, 'none', null, NONE_MESSAGE, { attempts })
     return payload(id, 'none', null, false, Date.now(), NONE_MESSAGE, { attempts })
   }

@@ -126,7 +126,7 @@ export function createStreamUrlCache(opts = {}) {
 export function createStreamService(opts = {}) {
   const providers = opts.providers || {}
   const accounts = opts.accounts || null
-  const logger = opts.logger || null
+  const logger = opts.logger || null // 与其他 Host 模块同形：{ warn(msg) }
   const cache = opts.cache || createStreamUrlCache({ now: opts.now })
 
   /** 平台账号的 cookie（provider → accounts.get(provider).cookie）。 */
@@ -156,7 +156,7 @@ export function createStreamService(opts = {}) {
     try {
       value = await providers[key].stream(cookieOf(key), trackId, q)
     } catch (err) {
-      if (logger) logger('warn', '[stream]', key, trackId, err && err.message ? err.message : String(err))
+      if (logger) logger.warn(`dsh-music: 取流失败 ${key} ${trackId} ${q}: ${err && err.message ? err.message : String(err)}`)
       return { ok: false, code: 'NO_STREAM', case: 'no-audio', message: '取流失败' }
     }
     if (!value || !value.url) {
@@ -241,7 +241,7 @@ export function registerStreamRoutes(webServer, opts = {}) {
       stream.cache.drop(provider, id, quality)
       if (retriableStatus(upstream.status)) {
         const msg = upstreamFailureMessage(upstream.status)
-        if (logger) logger('warn', '[stream]', provider, id, msg)
+        if (logger) logger.warn(`dsh-music: 取流上游失败 ${provider} ${id} ${quality}: ${msg}`)
         sendJson(res, 502, { ok: false, code: 'UPSTREAM_FAILED', message: msg })
       } else {
         sendJson(res, 502, { ok: false, code: 'UPSTREAM_FAILED', message: upstreamFailureMessage(upstream.status) })
@@ -360,7 +360,7 @@ export function registerStreamRoutes(webServer, opts = {}) {
         }
       }
     } catch (err) {
-      if (logger) logger('warn', '[stream]', provider, id, err && err.message ? err.message : String(err))
+      if (logger) logger.warn(`dsh-music: 取流转发中断 ${provider} ${id} ${quality}: ${err && err.message ? err.message : String(err)}`)
     }
     res.end()
   }
@@ -395,7 +395,7 @@ export function registerStreamRoutes(webServer, opts = {}) {
       if (!provider || !id) return sendJson(res, 400, { ok: false, code: 'BAD_REQUEST', message: 'provider 与 id 必填' })
       const info = await stream.resolveStreamInfo(provider, id, quality)
       if (!info.ok) {
-        if (logger) logger('warn', '[stream]', provider, id, 'NO_STREAM → 客户端回退本地')
+        if (logger) logger.warn(`dsh-music: 无播放地址 ${provider} ${id} ${quality}（${info.case || 'no-audio'}）→ 客户端回退本地`)
         return sendJson(res, 404, { ok: false, code: 'NO_STREAM', case: info.case || 'no-audio', message: info.message || '平台未返回播放地址' })
       }
       await proxy(req, res, provider, id, quality, info)

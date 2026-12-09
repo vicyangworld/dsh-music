@@ -31,17 +31,31 @@ import { createAppleImportWatcher } from './providers/apple-import-watcher.js'
 import { createProviders } from './providers/index.js'
 import { createQishuiSigner, DEVICE_FILE as QISHUI_DEVICE_FILE } from './providers/qishui-signer.js'
 import { createStreamService, registerStreamRoutes } from './stream.js'
+import { createDiagnostics, createDiagnosticsTool, playbackChange } from './diagnostics.js'
 
 export const inject = ['webServer']
 
 export function apply(ctx, config = {}) {
-  const logger = { warn: (msg) => ctx.logger?.warn?.(new Error(msg)) }
   const storage = createStorage(config)
+  /* 诊断日志：Host 各模块的 warn、面板上报的 error、播放状态变化都落到 <dataDir>/logs/（JSONL，保留 7 天，凭据打码），
+   * 模型经 music_diagnostics 工具读；DSH 控制台照旧收到一份。 */
+  const diagnostics = createDiagnostics({ dir: join(storage.dataDir, 'logs') })
+  const logger = {
+    warn: (msg) => { diagnostics.warn(String(msg)); ctx.logger?.warn?.(new Error(msg)) },
+    error: (msg, data) => { diagnostics.error(String(msg), data); ctx.logger?.error?.(new Error(msg)) },
+  }
   const library = createLibrary({ storage, config, logger })
   // S1-003：trackId/queue 存在性校验；首扫未完成时暂放行（历史落盘仍严格校验）。
   const playback = createPlayback({
     validateTrack: (id) => library.snapshot().scannedAt === 0 || library.getRecord(id) !== undefined,
   })
+  // 播放时间线：开始 / 暂停 / 停止 / 切歌各记一行 info（带音量）——「放歌没反应」时能看出面板到底有没有播起来
+  let lastPlayback = playback.get()
+  ctx.effect(() => playback.onChange((state) => {
+    const change = playbackChange(lastPlayback, state)
+    lastPlayback = state
+    if (change) diagnostics.info('播放状态', change)
+  }))
   const history = createHistory({ storage, library, logger })
   const download = createDownload({ storage, library, config, logger })
   const sync = createSync({ library, config, logger })
@@ -133,6 +147,15 @@ export function apply(ctx, config = {}) {
       library.dispose()
     }
   })
+
+  // 模型可读的诊断口：tools 服务在才注册（输出必须声明 schema + render，缺了 tools.register 会拒绝）
+  const tools = typeof ctx.get === 'function' ? ctx.get('tools') : undefined
+  if (tools?.register) {
+    ctx.effect(() => {
+      const dispose = tools.register(createDiagnosticsTool(diagnostics, { dir: diagnostics.dir }), {})
+      return typeof dispose === 'function' ? dispose : () => {}
+    })
+  }
 
   // 初次扫描异步进行，不阻塞激活；首个 library 请求会等待扫描完成。
   library.scan()

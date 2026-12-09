@@ -157,6 +157,7 @@ plugin_manager install_bundle  target=@vicyangorg/dsh-music
 | 歌单 | `~/.dsh/dsh-music/playlists.json` | 智能生成与手动歌单（曲目引用、编排顺序与理由；最多 60 张，超了淘汰最旧的生成歌单）；只在本机，0.8.28 |
 | Apple Music 同步状态 / 歌单快照 | `~/.dsh/dsh-music/apple-music/sync.json`、`playlists.json` | 已知曲目 id、上次结果、歌单列表（含顺序）与书签导出令牌（不是秘密，只用来认出本机书签导出的文件），只在本机；**不存任何 Apple 登录信息**；自动导入过的导出文件挪到 `apple-music/imports/`；断开 / 清理缓存即清 |
 | 回收站 | `~/.dsh/dsh-music/trash/` | 「删除本地文件」挪进来的音频（原文件本身，不是副本）+ 每个文件一份原位置记录（`<id>.info.json`）；「设置 → 回收站」还原或彻底删除；**不会自动清理**，卸载时一并删除 `~/.dsh/dsh-music/` 才会清掉 |
+| 诊断日志 | `~/.dsh/dsh-music/logs/music-YYYY-MM-DD.jsonl` | 主机侧失败（取流、歌词未命中、下载、入库……）、面板上报的异常、播放状态变化（开始 / 暂停 / 停止 / 切歌，带音量）；按天一个文件，**凭据（Cookie / token / 手机号）自动打码**，保留 7 天、过期自动清、单文件超 4 MB 当天停写；只在本机，模型只在你问起时经只读的 `music_diagnostics` 工具读取；卸载时一并删除 `~/.dsh/dsh-music/` 才会清掉 |
 
 - **starter 曲库**：4 首公有领域（Public domain）古典录音（肖邦 ×2、德彪西、萨蒂），来自 Wikimedia Commons，下载前逐首再核对 Commons 元数据；来源页面 / 许可（CC PD Mark 1.0）/ 演奏者署名保存在 `~/.dsh/dsh-music/starter.json`。
 - **不读取任何 Spotify 凭据**：Spotify 同步是把工作交给 `spotify-sync`（系统里装的命令行 / 技能脚本，或 0.8.12 起插件自带的 `bundle/spotify-sync/sync.py`），凭据由脚本自己管理，本插件主机从不读取 `refresh_token`；设置页的「完成 Spotify 授权」只是启动自带的 `auth.py`，token 由脚本写盘，同样不经过插件。
@@ -253,6 +254,9 @@ plugin_manager install_bundle  target=@vicyangorg/dsh-music
 
 **Q：我的数据会传到哪？**
 哪里都不传。见「隐私与数据」，全部保存在本机两个目录里。
+
+**Q：放歌没反应、没歌词、在线歌曲失败，怎么排查？**
+直接在对话里问模型，比如「dsh-music 放歌没反应，帮我看下诊断日志」。插件主机会把三类记录写进 `~/.dsh/dsh-music/logs/`：主机侧的失败（取流上游 403、歌词全渠道未命中、下载中断……带平台与曲目 id）、面板上报的异常、播放状态变化（开始 / 暂停 / 停止 / 切歌，带音量）。模型用只读的 `music_diagnostics` 工具先看汇总（各级别条数、出现最多的消息），再按关键字查明细，就能说出是「平台取流被拒、已回退本地」「这首歌词四个渠道都没找到」还是「面板根本没收到播放请求」。日志保留 7 天，凭据写入前自动打码；也可以自己用文本编辑器打开这些 JSONL 文件看。
 
 **Q：换电脑怎么带走？**
 复制 `~/Music/dsh-music/`（下载的歌）和 `~/.dsh/dsh-music/`（历史与缓存）到新机器同位置即可。
