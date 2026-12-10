@@ -8,7 +8,8 @@ import { accessSync, constants as FS } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
-const HINTS = {
+/** 各工具没装时给用户的装法（插件配置里弹的引导、music_diagnostics 的 probe 自检都引这一份）。 */
+export const INSTALL_HINTS = {
   'yt-dlp': 'macOS: brew install yt-dlp ffmpeg；Debian/Ubuntu: sudo apt install yt-dlp ffmpeg 或 pipx install yt-dlp；yt-dlp 还需要 deno（brew install deno / apt install deno）用来过 YouTube 的 JS 校验',
   ffmpeg: 'macOS: brew install ffmpeg；Debian/Ubuntu: sudo apt install ffmpeg',
   ffprobe: 'macOS: brew install ffmpeg；Debian/Ubuntu: sudo apt install ffmpeg',
@@ -57,7 +58,7 @@ export function createToolRunner({ config = {}, logger, resolver = createBinaryR
 
   function guideError(name) {
     const dirs = [...new Set([...resolver.pathDirs(), ...resolver.extraDirs])].join(' · ')
-    const e = new Error(`未找到 ${name}，请先安装后重试（${HINTS[name] ?? name}）。已查找：${dirs}；装好后在插件配置里填 ${{ 'yt-dlp': 'ytdlpPath', ffmpeg: 'ffmpegPath', ffprobe: 'ffprobePath' }[name] || name} 或重试`)
+    const e = new Error(`未找到 ${name}，请先安装后重试（${INSTALL_HINTS[name] ?? name}）。已查找：${dirs}；装好后在插件配置里填 ${{ 'yt-dlp': 'ytdlpPath', ffmpeg: 'ffmpegPath', ffprobe: 'ffprobePath' }[name] || name} 或重试`)
     e.code = 'BINARY_MISSING'
     e.searched = { pathDirs: resolver.pathDirs(), extraDirs: resolver.extraDirs }
     return e

@@ -207,7 +207,7 @@ test('工具：定义形状合规，summary / query 文本有界，参数越界�
   assert.equal(tool.name, 'music_diagnostics')
   assert.deepEqual(tool.parameters.required, ['action'])
   assert.equal(tool.parameters.additionalProperties, false)
-  assert.equal(tool.parameters.properties.action.enum.join(), 'summary,query')
+  assert.equal(tool.parameters.properties.action.enum.join(), 'summary,query,probe')
   assert.equal(tool.parameters.properties.level.enum.join(), 'warn,error,info')
   assert.equal(tool.output.schema.additionalProperties, true)
   assert.deepEqual(tool.output.render({ text: 'abc' }), [{ type: 'text', text: 'abc' }])

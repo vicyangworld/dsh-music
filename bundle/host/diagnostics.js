@@ -5,6 +5,7 @@
  * 写盘失败一律吞掉：诊断日志不能反过来影响播放主流程。 */
 import { appendFile, mkdir, readdir, readFile, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
+import { errorText, probeReport, recordProbe } from './env-probe.js'
 
 const DAY = 86_400_000
 const FILE_RE = /^music-(\d{4}-\d{2}-\d{2})\.jsonl$/
@@ -204,8 +205,9 @@ function fit(lines, budget) {
   return n
 }
 
-/** music_diagnostics 工具定义（只读）。注册见 main.js：tools 服务在才注册。 */
-export function createDiagnosticsTool(diagnostics, { dir = '' } = {}) {
+/** music_diagnostics 工具定义（只读）。注册见 main.js：tools 服务在才注册。
+ *  probe＝清单 §4.4 环境自检：现场探一遍（不读日志），结果记进日志再逐行回给模型。 */
+export function createDiagnosticsTool(diagnostics, { dir = '', probe = null } = {}) {
   const footer = `日志目录：${dir}（music-YYYY-MM-DD.jsonl，保留 7 天）`
   return {
     name: 'music_diagnostics',
@@ -214,14 +216,15 @@ export function createDiagnosticsTool(diagnostics, { dir = '' } = {}) {
       '日志三种行：warn＝主机侧失败（取流、歌词、下载、入库等，带平台与曲目 id）；' +
       'error＝浏览器面板上报的异常（错误边界、全局错误、slot 崩溃）；' +
       'info＝播放状态变化（开始 / 暂停 / 停止 / 切歌，带音量）。' +
-      '先看 summary 判断有没有报错，再用 query 按关键字看明细。只读，不改任何状态。',
+      '先看 summary 判断有没有报错，再用 query 按关键字看明细。' +
+      '怀疑是环境问题（歌放不出来 / 扫不到歌 / 下载失败 / 文件夹被挪走 / 工具没装）时用 probe 现场自检一遍。只读，不改任何状态。',
     parameters: {
       type: 'object',
       properties: {
         action: {
           type: 'string',
-          enum: ['summary', 'query'],
-          description: 'summary＝按级别计数 + 出现最多的消息 + 最近几行（先看这个判断有没有报错）；query＝按关键字 / 级别逐行列出，不加条件就是最近的行',
+          enum: ['summary', 'query', 'probe'],
+          description: 'summary＝按级别计数 + 出现最多的消息 + 最近几行（先看这个判断有没有报错）；query＝按关键字 / 级别逐行列出，不加条件就是最近的行；probe＝现场做一遍环境自检（数据目录可不可写、剩余空间、各曲库根、上次扫描、yt-dlp / ffmpeg / ffprobe、平台登录态、媒体路由、跨源规则），一项一行，并记进诊断日志',
         },
         sinceMinutes: { type: 'integer', description: '看最近多少分钟，默认 60，最大 10080（7 天）' },
         level: { type: 'string', enum: TOOL_LEVELS, description: '只看某一级；不传则全部' },
@@ -263,7 +266,18 @@ export function createDiagnosticsTool(diagnostics, { dir = '' } = {}) {
           ].join('\n')
         return { text: `${head}\n${footer}` }
       }
-      return { text: `未知 action：${String(args.action)}。只用 summary（先看这个）或 query。` }
+      if (args.action === 'probe') {
+        if (!probe?.probe) return { text: `这个安装没接环境自检（插件版本太旧或没装全）。\n${footer}` }
+        let items
+        try {
+          items = await probe.probe()
+        } catch (err) {
+          return { text: `环境自检没跑成：${errorText(err)}\n${footer}` }
+        }
+        recordProbe(diagnostics, items, { reason: 'model' })
+        return { text: `${probeReport(items)}\n\n${footer}` }
+      }
+      return { text: `未知 action：${String(args.action)}。只用 summary（先看这个）、query 或 probe。` }
     },
   }
 }

@@ -105,7 +105,8 @@ export function readUpdateCheck(raw) {
   }
 }
 
-function ownVersion() {
+/** 本包自己的版本号（../package.json 的 version）；读不到按 0.0.0 算。环境自检也报这个数。 */
+export function ownVersion() {
   try {
     const pkg = JSON.parse(readFileSync(fileURLToPath(new URL('../package.json', import.meta.url)), 'utf8'))
     return typeof pkg.version === 'string' ? pkg.version : '0.0.0'

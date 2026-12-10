@@ -39,6 +39,7 @@ import { createEvents, registerEventRoutes } from './events.js'
 import { createSettings, registerSettingsRoutes } from './settings.js'
 import { createUpdateCheck, registerUpdateCheckRoutes } from './update-check.js'
 import { createLibraryWatcher } from './library-watch.js'
+import { createEnvProbe, recordProbe } from './env-probe.js'
 
 export const inject = ['webServer']
 
@@ -161,6 +162,10 @@ export function apply(ctx, config = {}) {
   // config.appleWatchDownloads=false 关掉，config.appleDownloadsDir 指定目录（默认 ~/Downloads）。
   const appleWatcher = appleSync ? createAppleImportWatcher({ appleSync, storage, logger, dir: config.appleDownloadsDir, enabled: config.appleWatchDownloads !== false }) : null
 
+  /* 清单 §4.4 环境自检：数据目录 / 剩余空间 / 曲库根 / 上次扫描 / 三个二进制 / 平台登录态 / 媒体路由 / 跨源规则，一项一行。
+   * 启动后首扫完记一次；模型经 music_diagnostics 的 probe 动作随时现查（现查才数磁盘上的文件）。 */
+  const envProbe = createEnvProbe({ storage, config, library, accounts, webServer: ctx.webServer })
+
   ctx.effect(() => {
     const disposers = [
       ...registerRoutes(ctx.webServer, { library, playback, storage, logger }),
@@ -214,7 +219,7 @@ export function apply(ctx, config = {}) {
   const tools = typeof ctx.get === 'function' ? ctx.get('tools') : undefined
   if (tools?.register) {
     ctx.effect(() => {
-      const dispose = tools.register(createDiagnosticsTool(diagnostics, { dir: diagnostics.dir }), {})
+      const dispose = tools.register(createDiagnosticsTool(diagnostics, { dir: diagnostics.dir, probe: envProbe }), {})
       const disposeControl = tools.register(createControlTool({ control, library, diagnostics }), {})
       return () => { if (typeof dispose === 'function') dispose(); if (typeof disposeControl === 'function') disposeControl() }
     })
@@ -226,4 +231,8 @@ export function apply(ctx, config = {}) {
     // 启动后给还没入库的导入曲目排一次后台音源扫描（found / 近 7 天 none 的会跳过，几乎零成本）
     .then(() => sourceScan.scheduleMissing())
     .catch((err) => logger.warn(`dsh-music: 音源后台扫描排队失败: ${err?.message ?? err}`))
+    // §4.4：首扫完做一次环境自检并记进诊断日志（不数磁盘上的文件——刚扫完，索引就是准的）
+    .then(() => envProbe.probe({ countFiles: false }))
+    .then((items) => recordProbe(diagnostics, items, { reason: 'startup' }))
+    .catch((err) => logger.warn(`dsh-music: 启动环境自检没跑成: ${err?.message ?? err}`))
 }

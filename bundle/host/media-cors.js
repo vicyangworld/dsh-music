@@ -23,7 +23,7 @@ const ALLOW_METHODS = 'GET, HEAD, OPTIONS'
 /** 预检放行的请求头：Chromium 的媒体与探测会带的就这些 */
 const ALLOW_HEADERS = 'Range, If-Range, Content-Type, Accept, Accept-Language, Cache-Control, Pragma'
 /** 桌面版自己的协议：页面跑在 dsh-app://app */
-const APP_SCHEME = 'dsh-app'
+export const APP_SCHEME = 'dsh-app'
 
 export function isMediaCorsRequest(req) {
   return !!(req && req.headers && req.headers.origin)
