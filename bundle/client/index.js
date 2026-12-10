@@ -71,6 +71,19 @@ window.__ModuleLoader__.load({
       setLibTitle: '音乐库',
       setAutoRescanLabel: '曲库文件夹有变化时自动重扫',
       setAutoRescanHint: '开着：往曲库文件夹里放进新歌、改名或删除，几秒后自动重扫、面板跟着刷新；关了：只在点「重新扫描」时更新。',
+      setAboutTitle: '关于',
+      setAboutVersion: '当前版本 {version}',
+      setUpdateCheckLabel: '自动检查新版本',
+      setUpdateCheckHint: '开着：主机每 24 小时去 npm 上看一眼本包有没有更新的版本，只在真有更新时在这页顶部提一句；关了：一个请求都不发，想知道有没有新版本就自己看插件列表。',
+      updateCheckNow: '现在检查',
+      updateChecking: '正在查…',
+      updateAvailable: '有新版本 {version}（当前 {current}）',
+      updateAsk: '在对话里对模型说：把 dsh-music 插件更新到 {version}',
+      updateCopy: '复制这句话',
+      updateCopied: '已复制',
+      updateCopyFailed: '复制没成：浏览器拦了剪贴板，请手动选中上面那句复制。',
+      updateIsLatest: '已是最新（刚查过）。',
+      updateCheckFailed: '这次没查成：npm 和镜像站都没回，稍后会自动再试。',
       bgTitle: '面板背景',
       bgLogo: '小蓝鱼',
       bgMist: '晨雾',
@@ -897,6 +910,19 @@ window.__ModuleLoader__.load({
       setLibTitle: 'Library',
       setAutoRescanLabel: 'Rescan automatically when the library folder changes',
       setAutoRescanHint: 'On: new, renamed or deleted files are rescanned within seconds and the panel follows. Off: the library only updates when you press Rescan.',
+      setAboutTitle: 'About',
+      setAboutVersion: 'Current version {version}',
+      setUpdateCheckLabel: 'Check for updates automatically',
+      setUpdateCheckHint: 'On: every 24 hours the host asks npm whether a newer version of this plugin exists, and the top of this page mentions it only when there is one. Off: no request is ever sent — look at the plugin list yourself if you want to know.',
+      updateCheckNow: 'Check now',
+      updateChecking: 'Checking…',
+      updateAvailable: 'Version {version} is available (you have {current})',
+      updateAsk: 'Tell the model in the conversation: update the dsh-music plugin to {version}',
+      updateCopy: 'Copy this line',
+      updateCopied: 'Copied',
+      updateCopyFailed: 'Copy failed — the browser blocked the clipboard. Select the line above and copy it manually.',
+      updateIsLatest: 'You are up to date (checked just now).',
+      updateCheckFailed: 'Could not check this time — npm and the mirror did not answer. It will try again later.',
       bgTitle: 'Panel background',
       bgLogo: 'Blue fish',
       bgMist: 'Mist',
@@ -2979,6 +3005,18 @@ window.__ModuleLoader__.load({
 .dshm-settings-returning .dshm-set-section:last-child{border-bottom:0;padding-bottom:8px;}
 .dshm-settings-returning .dshm-set-label{grid-column:1;padding-top:2px;}
 .dshm-settings-returning .dshm-set-body{grid-column:2;display:flex;flex-direction:column;gap:12px;}
+/* §3.14 有新版本了：顶栏之下一行（只在真有更新时出）；「关于」一节给当前版本、自动检查的开关和「现在检查」 */
+.dshm-set-update{display:flex;flex-direction:column;gap:6px;margin:12px 0 0;}
+.dshm-set-update-new{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 14px;border-radius:10px;border:1px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 38%,transparent);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 9%,var(--dsw-alias-bg-layer-1));}
+.dshm-set-update-new>svg{flex:none;color:var(--dsw-alias-brand-primary);}
+.dshm-set-update-text{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 260px;}
+.dshm-set-update-text strong{font-size:13.5px;font-weight:600;line-height:1.5;color:var(--dsw-alias-label-primary);}
+.dshm-set-update-text span{font-size:12.5px;line-height:1.6;color:var(--dsw-alias-label-secondary);}
+.dshm-set-update-note{font-size:12.5px;line-height:1.6;color:var(--dsw-alias-label-secondary);}
+.dshm-set-update-copy{flex:none;appearance:none;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);border-radius:8px;padding:5px 12px;font-size:12.5px;cursor:pointer;}
+.dshm-set-update-copy:hover{background:var(--dsw-alias-interactive-bg-hover);}
+.dshm-set-update-copy:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;}
+.dshm-set-about-version{margin:0;font-size:13px;line-height:1.6;color:var(--dsw-alias-label-secondary);}
 /* 九期：名单入口（取消喜欢名单 / 不喜欢名单）——跟随区块正文之后，弱化但可点 */
 .dshm-set-listlink{color:var(--dsw-alias-label-secondary);}
 .dshm-set-listlink:hover,.dshm-set-listlink:focus-visible{color:var(--dsw-alias-brand-primary);}
@@ -3896,6 +3934,9 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         /* §3.11 自动重扫：曲库版本（事件流不通时定时问）+ 主机那边的开关（<数据目录>/settings.json） */
         libraryVersion: () => request('/dsh-music/api/library/version'),
         settings: () => request('/dsh-music/api/settings'),
+        /* §3.14 有新版本了：上次的检查结果（不发请求）/ 现在查一次 */
+        updateCheck: () => request('/dsh-music/api/update-check'),
+        updateCheckRun: () => request('/dsh-music/api/update-check/check', { method: 'POST' }),
         setSettings: (patch) => request('/dsh-music/api/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch || {}) }),
         lyrics: (trackId, refresh) => request('/dsh-music/api/lyrics?track=' + encodeURIComponent(trackId) + (refresh ? '&refresh=1' : '')),
         /* 0.8.23 歌词反馈与修正：候选清单 / 选一版 / 手动粘贴 / 恢复自动 / 只反馈 */
@@ -4325,14 +4366,18 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       };
     }
 
-    /* §3.11：主机那边的开关（目前只有「曲库文件夹有变化时自动重扫」），落在 <数据目录>/settings.json。
+    /* §3.11 / §3.14：主机那边的开关（「曲库文件夹有变化时自动重扫」「自动检查新版本」），落在 <数据目录>/settings.json。
      * 面板启动读一次；点开关先改手里的一份再去存，存失败退回去（界面上看得见没存上）。 */
     function createSettingsService(api) {
-      const store = createStore({ loaded: false, autoRescan: true, error: null });
+      const store = createStore({ loaded: false, autoRescan: true, updateCheck: true, error: null });
       async function load() {
         try {
           const data = await api.settings();
-          store.set({ autoRescan: typeof (data && data.autoRescan) === 'boolean' ? data.autoRescan : true, loaded: true, error: null });
+          store.set({
+            autoRescan: typeof (data && data.autoRescan) === 'boolean' ? data.autoRescan : true,
+            updateCheck: typeof (data && data.updateCheck) === 'boolean' ? data.updateCheck : true,
+            loaded: true, error: null,
+          });
         } catch (err) {
           store.set({ loaded: true, error: (err && err.message) || String(err) });
         }
@@ -4351,6 +4396,48 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         }
       }
       return { source: store, load, set };
+    }
+
+    /* §3.14 有新版本了：主机查新版本的结果（<数据目录>/update-check.json）。设置页打开时读一次——重启先给上次的结果，
+     * 「现在检查」才真的发请求（POST）。查败了安静不显示：离线的机器不打扰。 */
+    function createUpdateService(api) {
+      const store = createStore({ loaded: false, current: null, latest: null, at: 0, ok: false, source: null, error: null, hasUpdate: false, enabled: true, checking: false });
+      let flying = null;
+      const take = (data) => store.set({
+        loaded: true,
+        current: (data && data.current) || null,
+        latest: (data && data.latest) || null,
+        at: (data && data.at) || 0,
+        ok: !!(data && data.ok),
+        source: (data && data.source) || null,
+        error: (data && data.error) || null,
+        hasUpdate: !!(data && data.hasUpdate),
+        enabled: !data || data.enabled !== false,
+      });
+      async function load() {
+        try {
+          take(await api.updateCheck());
+        } catch (err) {
+          store.set({ loaded: true, error: (err && err.message) || String(err) });
+        }
+      }
+      async function check() {
+        if (flying) return flying;
+        store.set({ checking: true });
+        /* 查完把手里的结论交给调用方：面板据「成了 / 没成、有没有更新」说一声（合并进来的调用方拿到同一份） */
+        flying = (async () => {
+          try {
+            take(await api.updateCheckRun());
+          } catch (err) {
+            store.set({ ok: false, error: (err && err.message) || String(err) });
+          }
+        })().finally(() => {
+          flying = null;
+          store.set({ checking: false });
+        }).then(() => store.getSnapshot());
+        return flying;
+      }
+      return { source: store, load, check };
     }
 
     /* ================================================================
@@ -8945,7 +9032,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           : null);
     }
 
-    function SettingsView({ t, onboarding, useOnboarding, sync, useSync, likedSync, useLikedSync, appleSync, useAppleSync, section, onExit, onRoute, onViewLikes, useUi, onBg, theme, onTheme, onComposerControls, onComposerLyrics, useLikes, likes, library, themeSettingsOpen = THEME_SETTINGS_OPEN, player, usePlayer, hostSettings, useSettings }) {
+    function SettingsView({ t, onboarding, useOnboarding, sync, useSync, likedSync, useLikedSync, appleSync, useAppleSync, section, onExit, onRoute, onViewLikes, useUi, onBg, theme, onTheme, onComposerControls, onComposerLyrics, useLikes, likes, library, themeSettingsOpen = THEME_SETTINGS_OPEN, player, usePlayer, hostSettings, useSettings, updateCheck, useUpdate }) {
       const snap = useOnboarding((st) => st) || {}
       const firstRun = snap.completed !== true;
       /* 导入过的「我喜欢」里还没入库的数量：决定首启出口落到哪里（有 → 「我喜欢」列表，把「入库」摆到眼前；导入只标 ♥，新用户在这里最容易断线） */
@@ -9158,6 +9245,88 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                 onClick: () => { hostSettings.set({ autoRescan: value }); },
               }, value ? t('setLoudnessOn') : t('setLoudnessOff')))),
             h('p', { className: 'dshm-whint' }, t('setAutoRescanHint')))
+        : null;
+
+      /* §3.14「有新版本了」：主机每 24 小时查一次，面板进设置页时读它上次的结论（重启先给上次的）；真有更新才在顶部出一行。
+       * 自动查失败是安静的（离线的机器不该被念叨）；只有人自己点了「现在检查」，成没成才说一声。 */
+      const updateSnap = useUpdate ? useUpdate((st) => st) : null;
+      const updateToggle = autoRescanSnap && autoRescanSnap.loaded && typeof autoRescanSnap.updateCheck === 'boolean' ? autoRescanSnap.updateCheck : undefined;
+      const [updateNote, setUpdateNote] = useState('');
+      const [updateCopied, setUpdateCopied] = useState(false);
+      const updateNoteTimer = useRef(null);
+      const updateCopyTimer = useRef(null);
+      useEffect(() => () => { clearTimeout(updateNoteTimer.current); clearTimeout(updateCopyTimer.current); }, []);
+      useEffect(() => {
+        if (firstRun || !updateCheck || updateToggle === undefined) return undefined;
+        updateCheck.load();
+        return undefined;
+      }, [updateCheck, firstRun, updateToggle]);
+      const updateVersion = updateSnap && updateSnap.current ? updateSnap.current : null;
+      const updateWanted = !!(updateSnap && updateSnap.hasUpdate && updateSnap.enabled !== false && updateSnap.latest);
+      const updateBusy = !!(updateSnap && updateSnap.checking);
+      const noteUpdate = (key) => {
+        setUpdateNote(key);
+        clearTimeout(updateNoteTimer.current);
+        updateNoteTimer.current = setTimeout(() => setUpdateNote(''), 4000);
+      };
+      const runUpdateCheck = () => {
+        if (!updateCheck || updateBusy) return;
+        updateCheck.check().then((snap) => {
+          if (snap && snap.enabled === false) return;
+          if (snap && snap.ok && !snap.hasUpdate) noteUpdate('updateIsLatest');
+          else if (!snap || !snap.ok) noteUpdate('updateCheckFailed');
+        }, () => noteUpdate('updateCheckFailed'));
+      };
+      const copyUpdateLine = async (text) => {
+        try {
+          if (typeof navigator === 'undefined' || !navigator.clipboard || !navigator.clipboard.writeText) throw new Error('no clipboard');
+          await navigator.clipboard.writeText(text);
+          setUpdateCopied(true);
+          clearTimeout(updateCopyTimer.current);
+          updateCopyTimer.current = setTimeout(() => setUpdateCopied(false), 2000);
+        } catch { noteUpdate('updateCopyFailed'); }
+      };
+      const updateBanner = !firstRun && (updateWanted || updateNote)
+        ? h('div', { className: 'dshm-set-update', 'data-dshm-update': updateWanted ? 'new' : 'note', role: 'status' },
+            updateWanted
+              ? h('div', { className: 'dshm-set-update-new' },
+                  h(IconSparkles, { size: 16 }),
+                  h('div', { className: 'dshm-set-update-text' },
+                    h('strong', null, fmt(t('updateAvailable'), { version: updateSnap.latest, current: updateVersion || '?' })),
+                    h('span', null, fmt(t('updateAsk'), { version: updateSnap.latest }))),
+                  h('button', {
+                    type: 'button', className: 'dshm-set-update-copy',
+                    onClick: () => { copyUpdateLine(fmt(t('updateAsk'), { version: updateSnap.latest })); },
+                  }, updateCopied ? t('updateCopied') : t('updateCopy')))
+              : null,
+            updateNote ? h('div', { className: 'dshm-set-update-note' }, t(updateNote)) : null)
+        : null;
+
+      /* 「关于」：当前版本 + 自动查新版本的开关 + 现在检查。开关存主机（<数据目录>/settings.json），关着 = 主机一个请求都不发。
+       * 主机没这条路由（老版本）/ 还没读到开关就不摆，免得摆一个按了没反应的开关。 */
+      const updateChip = !firstRun && hostSettings && typeof hostSettings.set === 'function' && updateToggle !== undefined
+        ? h('div', { className: 'dshm-wgroup' },
+            h('div', { className: 'dshm-wlabel', id: 'dshm-set-updatecheck-label' }, t('setUpdateCheckLabel')),
+            h('div', { className: 'dshm-wchips', role: 'radiogroup', 'aria-labelledby': 'dshm-set-updatecheck-label' },
+              [true, false].map((value) => h('button', {
+                key: String(value), type: 'button', role: 'radio', 'aria-checked': updateToggle === value,
+                className: cx('dshm-wchip', updateToggle === value && 'dshm-wchip-on'),
+                onClick: () => { hostSettings.set({ updateCheck: value }); },
+              }, value ? t('setLoudnessOn') : t('setLoudnessOff')))))
+        : null;
+      const aboutSection = !firstRun
+        ? h('section', { className: 'dshm-set-section', 'aria-label': t('setAboutTitle') },
+            sectionHead('dshm-set-about', t('setAboutTitle'), null),
+            h('div', { className: 'dshm-set-body' },
+              updateVersion ? h('p', { className: 'dshm-set-about-version' }, fmt(t('setAboutVersion'), { version: updateVersion })) : null,
+              updateChip,
+              h('p', { className: 'dshm-whint' }, t('setUpdateCheckHint')),
+              updateCheck
+                ? h('button', {
+                    type: 'button', className: 'dshm-wbtn', disabled: updateBusy || updateToggle === false || (updateSnap && updateSnap.enabled === false),
+                    onClick: runUpdateCheck,
+                  }, h(IconRefresh, { size: 14 }), t(updateBusy ? 'updateChecking' : 'updateCheckNow'))
+                : null))
         : null;
       const libSection = h('section', { className: 'dshm-set-section', ref: libRef, 'aria-label': t('setLibTitle') },
         sectionHead('dshm-set-lib', t('setLibTitle'), firstRun ? t('welcomeLibSub') : null),
@@ -9372,13 +9541,15 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         h('div', { className: 'dshm-settings-inner' },
           hero,
           top,
+          updateBanner,
           h('div', { className: 'dshm-set-sections' },
             likedSection,
             tasteSection,
             libSection,
             playSection,
             themeSection,
-            bgSection),
+            bgSection,
+            aboutSection),
           foot),
         listModal === 'trash'
           ? (library ? h(TrashModal, { key: 'trash', t, library, onClose: () => setListModal(null) }) : null)
@@ -13643,7 +13814,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
     /* ================================================================
      * 12. Music panel (main slot): header + tabs + per-view body
      * ================================================================ */
-    function MusicPanel({ t, player, library, lyrics, reco, playlists, download, sync, history, likes, preview, warm, openView, openArtistPage, goBack, backLabel, setMiniHidden, setComposerControls, setComposerLyrics, ui, artistImages, artistPage, onboarding, likedSync, appleSync, ingest, themeSettingsOpen, useUi, useLibrary, usePlayer, useLyrics, useReco, useDownload, useSync, useHistory, useLikes, usePreview, useWarm, useArtistImages, useArtistPage, useOnboarding, useLikedSync, useAppleSync, useIngest, usePlaylists, hostSettings, useSettings, online, useOnline }) {
+    function MusicPanel({ t, player, library, lyrics, reco, playlists, download, sync, history, likes, preview, warm, openView, openArtistPage, goBack, backLabel, setMiniHidden, setComposerControls, setComposerLyrics, ui, artistImages, artistPage, onboarding, likedSync, appleSync, ingest, themeSettingsOpen, useUi, useLibrary, usePlayer, useLyrics, useReco, useDownload, useSync, useHistory, useLikes, usePreview, useWarm, useArtistImages, useArtistPage, useOnboarding, useLikedSync, useAppleSync, useIngest, usePlaylists, hostSettings, useSettings, online, useOnline, hostUpdate, useUpdate }) {
       const view = useUi((s) => s.view);
       const theme = useUi((s) => s.theme) || 'classic';
       const settingsFromTheme = useUi((s) => s.settingsFromTheme);
@@ -13807,6 +13978,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const settings = view === 'settings' ? h(SettingsView, {
         t, onboarding, useOnboarding, sync, useSync, likedSync, useLikedSync, appleSync, useAppleSync,
         useUi, useLikes, likes, library, theme, themeSettingsOpen, player, usePlayer, hostSettings, useSettings,
+        updateCheck: hostUpdate, useUpdate,
         onComposerControls: setComposerControls,
         onComposerLyrics: setComposerLyrics,
         onTheme: (id) => { ui.set({ theme: id }); writePrefs({ theme: id }); },
@@ -15006,6 +15178,7 @@ const DRAG_THRESHOLD = 4;
       const library = createLibrary(api);
       /* §3.11：主机那边的开关（自动重扫）；设置页「音乐库」区用 */
       const settingsService = createSettingsService(api);
+      const updateService = createUpdateService(api);
       const lyricsService = createLyricsService(api);
       const artistService = createArtistService(api);
       const artistPageService = createArtistPageService(api);
@@ -15457,7 +15630,7 @@ const DRAG_THRESHOLD = 4;
           player, library, lyrics: lyricsService, artist: artistService, artistImages: artistImageService, onboarding: onboardingService,
           reco: recoService, playlists: playlistsService, download: downloadService, sync: syncService, history: historyService,
           likes: likesService, preview: previewService, warm: warmService, likedSync: likedSyncService, appleSync: appleSyncService, ingest: ingestService, online: onlineService,
-          hostSettings: settingsService,
+          hostSettings: settingsService, hostUpdate: updateService,
           openView, openArtistPage, goBack, backLabel, setMiniHidden, setComposerControls, setComposerLyrics, ui, artistPage: artistPageService,
           hooks: {
             player: player.source, library: library.source, ui,
@@ -15467,6 +15640,7 @@ const DRAG_THRESHOLD = 4;
             likes: likesService.source, preview: previewService.source,
             warm: warmService.source, likedSync: likedSyncService.source, appleSync: appleSyncService.source, ingest: ingestService.source, online: onlineService.source,
             settings: settingsService.source,
+            update: updateService.source,
           },
         }),
       }, PanelRoot)), 'dsh-music: main panel');

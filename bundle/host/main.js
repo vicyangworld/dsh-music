@@ -37,6 +37,7 @@ import { createStreamService, registerStreamRoutes } from './stream.js'
 import { createDiagnostics, createDiagnosticsTool, playbackChange } from './diagnostics.js'
 import { createEvents, registerEventRoutes } from './events.js'
 import { createSettings, registerSettingsRoutes } from './settings.js'
+import { createUpdateCheck, registerUpdateCheckRoutes } from './update-check.js'
 import { createLibraryWatcher } from './library-watch.js'
 
 export const inject = ['webServer']
@@ -61,7 +62,7 @@ export function apply(ctx, config = {}) {
       libraryWatcher?.sync().catch((err) => logger.warn(`dsh-music: 曲库文件夹监听对齐失败: ${err?.message ?? err}`))
     },
   })
-  // 主机侧设置（目前只有「曲库文件夹有变化时自动重扫」，默认开；config.autoRescan === false 写死关）存 <dataDir>/settings.json。
+  // 主机侧设置（「曲库文件夹有变化时自动重扫」「自动检查新版本」，都默认开；插件配置里写成的布尔 = 写死）存 <dataDir>/settings.json。
   // 等磁盘上的值读回来再决定开不开监听：免得用户明明关了，启动那一瞬还是先盯上。
   const settings = createSettings({ storage, config, logger })
   libraryWatcher = createLibraryWatcher({ library, logger, enabled: false })
@@ -72,6 +73,14 @@ export function apply(ctx, config = {}) {
   settings.get()
     .then((s) => { libraryWatcher.setEnabled(s.autoRescan); return libraryWatcher.sync() })
     .catch((err) => logger.warn(`dsh-music: 读设置失败，自动重扫暂时不盯文件夹: ${err?.message ?? err}`))
+  /* §3.14 有新版本了：主机隔 24 小时查一次 npm 上本包的最新版本，结果存 <dataDir>/update-check.json；
+   * 设置里关掉（updateCheck: false）= 一个请求都不发。 */
+  const updateCheck = createUpdateCheck({ storage, config, logger, diagnostics, settings })
+  // 等设置读回来再起步：用户明明关了，启动那一瞬也不能先排上检查
+  settings.get()
+    .catch(() => {})
+    .then(() => updateCheck.start())
+    .catch((err) => logger.warn(`dsh-music: 查新版本的服务没起来: ${err?.message ?? err}`))
   // S1-003：trackId/queue 存在性校验；首扫未完成时暂放行（历史落盘仍严格校验）。
   const playbackFile = join(storage.dataDir, 'playback.json')
   const playback = createPlayback({
@@ -175,6 +184,7 @@ export function apply(ctx, config = {}) {
       ...registerStreamRoutes(ctx.webServer, { stream, logger }),
       ...registerEventRoutes(ctx.webServer, { events, logger }),
       ...registerSettingsRoutes(ctx.webServer, { settings, logger }),
+      ...registerUpdateCheckRoutes(ctx.webServer, { updateCheck }),
       ...registerAppleSyncRoutes(ctx.webServer, { appleSync, logger }),
     ]
     return () => {
@@ -191,6 +201,7 @@ export function apply(ctx, config = {}) {
       reco.dispose()
       if (libraryWatcher) libraryWatcher.dispose()
       events.dispose()
+      updateCheck.dispose()
       starter.dispose()
       preview.dispose()
       download.dispose()

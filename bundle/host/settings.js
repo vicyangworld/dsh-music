@@ -1,6 +1,7 @@
 /** 主机侧插件设置（~/.dsh/dsh-music/settings.json）：面板「设置」里要由主机记住的开关。
  *
- * 目前只有 autoRescan（清单 §3.11 曲库文件夹有变化时自动重扫；默认开）。
+ * autoRescan（清单 §3.11 曲库文件夹有变化时自动重扫；默认开）
+ * updateCheck（清单 §3.14 隔一阵查一次 npm 上有没有新版本；默认开，关着 = 一个请求都不发）。
  *  - 只认登记过的键（SETTING_KEYS）和布尔值，别的丢掉；
  *  - 插件配置里写死的键（如 config.autoRescan === false）优先于用户设置，面板上改不动；
  *  - 落盘走 storage.writeJson（原子写 + .bak）。
@@ -9,8 +10,8 @@
  *   const settings = createSettings({ storage, config, logger })
  *   settings.onChange((s) => libraryWatcher.setEnabled(s.autoRescan))
  */
-export const SETTING_KEYS = ['autoRescan']
-export const SETTING_DEFAULTS = Object.freeze({ autoRescan: true })
+export const SETTING_KEYS = ['autoRescan', 'updateCheck']
+export const SETTING_DEFAULTS = Object.freeze({ autoRescan: true, updateCheck: true })
 
 export function createSettings({ storage, config = {}, logger } = {}) {
   const values = { ...SETTING_DEFAULTS }

@@ -1771,16 +1771,16 @@ check('returning settings view renders a compact title row (back arrow + title; 
   && !has(realSettingsTree, (n) => /dshm-count|dshm-set-head-icon/.test(cls(n))));
 const retLabels = walk(realSettingsTree).filter((n) => cls(n) === 'dshm-set-label').map((n) => (n.children || []).join(','));
 const retSections = walk(realSettingsTree).filter((n) => cls(n) === 'dshm-set-section');
-check('returning settings is a two-column list: 5 labelled sections (liked / taste / library / playback / background — 三十期：theme closed by default), each = label + body, no subs', JSON.stringify(retLabels) === JSON.stringify(['setLikedTitle', 'setTasteTitle', 'setLibTitle', 'setPlayTitle', 'bgTitle'])
-  && retSections.length === 5 && retSections.every((s) => { const k = s.children || []; return cls(k[0]) === 'dshm-set-label' && cls(k[1]) === 'dshm-set-body'; })
+check('returning settings is a two-column list: 6 labelled sections (liked / taste / library / playback / background / about — 三十期：theme closed by default), each = label + body, no subs', JSON.stringify(retLabels) === JSON.stringify(['setLikedTitle', 'setTasteTitle', 'setLibTitle', 'setPlayTitle', 'bgTitle', 'setAboutTitle'])
+  && retSections.length === 6 && retSections.every((s) => { const k = s.children || []; return cls(k[0]) === 'dshm-set-label' && cls(k[1]) === 'dshm-set-body'; })
   && !has(realSettingsTree, (n) => (n.props || {})['data-theme-choice'] || (n.props || {})['aria-label'] === 'themeTitle')
   && !has(realSettingsTree, (n) => cls(n) === 'dshm-wstep-sub') && has(realSettingsTree, (n) => cls(n) === 'dshm-settings dshm-settings-returning'),
   JSON.stringify(retLabels));
 const openSettingsTree = expand(music({ ...realProps, themeSettingsOpen: true }));
-check('…with themeSettingsOpen=true the returning page is back to 6 sections with the theme swatches (classic checked)', (() => {
+check('…with themeSettingsOpen=true the returning page is back to 7 sections with the theme swatches (classic checked)', (() => {
   const labels = walk(openSettingsTree).filter((n) => cls(n) === 'dshm-set-label').map((n) => (n.children || []).join(','));
   const sw = walk(openSettingsTree).filter((n) => (n.props || {})['data-theme-choice']);
-  return JSON.stringify(labels) === JSON.stringify(['setLikedTitle', 'setTasteTitle', 'setLibTitle', 'setPlayTitle', 'themeTitle', 'bgTitle']) && sw.length === 2 && sw[0].props['aria-checked'] === true;
+  return JSON.stringify(labels) === JSON.stringify(['setLikedTitle', 'setTasteTitle', 'setLibTitle', 'setPlayTitle', 'themeTitle', 'bgTitle', 'setAboutTitle']) && sw.length === 2 && sw[0].props['aria-checked'] === true;
 })(), JSON.stringify(walk(openSettingsTree).filter((n) => cls(n) === 'dshm-set-label').map((n) => (n.children || []).join(','))));
 check('first-run wizard keeps the card/foot layout and only loses the icon chips', !/dshm-set-head-icon/.test(src)
   && /\.dshm-settings-first \.dshm-set-body\{display:contents;\}/.test(src));
@@ -3920,7 +3920,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     const closedRecord = walk(expand(music({ ...baseProps, useUi: (sel) => sel({ ...store.getSnapshot(), theme: 'record', settingsFromTheme: 'record' }) })));
     return !closedClassic.some((n) => (n.props || {})['data-theme-choice'] || (n.props || {})['aria-label'] === 'themeTitle')
       && !closedRecord.some((n) => (n.props || {})['data-theme-choice'] || (n.props || {})['aria-label'] === 'themeTitle')
-      && closedClassic.filter((n) => cls(n) === 'dshm-set-section').length === 5
+      && closedClassic.filter((n) => cls(n) === 'dshm-set-section').length === 6
       && /const THEME_SETTINGS_OPEN = false;/.test(src);
   })(), 'src=' + /const THEME_SETTINGS_OPEN = (true|false);/.exec(src)?.[1]);
   const options = walk(render()).filter((node) => node.props['data-theme-choice']);
@@ -8305,7 +8305,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     check('§3.11 面板拿到主机开关服务（hostSettings）和它的 store', !!hs && typeof hs.load === 'function' && typeof hs.set === 'function' && r.svc.music.hooks.settings === hs.source);
     h.settings = { autoRescan: false };
     await hs.load();
-    check('§3.11 开关从主机读回来', JSON.stringify(hs.source.getSnapshot()) === JSON.stringify({ loaded: true, autoRescan: false, error: null }), JSON.stringify(hs.source.getSnapshot()));
+    check('§3.11 开关从主机读回来（§3.14 的「自动检查新版本」也在这一份里）', JSON.stringify(hs.source.getSnapshot()) === JSON.stringify({ loaded: true, autoRescan: false, updateCheck: true, error: null }), JSON.stringify(hs.source.getSnapshot()));
     h.settings = { autoRescan: 'x' };
     await hs.load();
     check('§3.11 主机给的值不像开关 → 按默认「开」', hs.source.getSnapshot().autoRescan === true);
@@ -8604,7 +8604,8 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       /const onlineService = createOnlinePlaylistsService\(api\);/,
       /ingest: ingestService, online: onlineService,/,
       /ingest: ingestService\.source, online: onlineService\.source,/,
-      /hostSettings, useSettings, online, useOnline \}\) \{/,
+      /hostSettings, useSettings, online, useOnline, hostUpdate, useUpdate \}\) \{/,
+      /const updateService = createUpdateService\(api\);/, /hostSettings: settingsService, hostUpdate: updateService,/, /update: updateService\.source,/,
       /liked-sync\/playlists\?provider=/, /liked-sync\/playlist-tracks\?provider=/,
       /!\/\^\(liked::\|preview:\|online:\)\//,
       /if \(libTab === 'likes' && online && typeof online\.sync === 'function'\) online\.sync\(\);/,
@@ -9211,6 +9212,119 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   check('§3.9 设置页：点「淡入 2 秒」→ player.setCrossfade(2)，偏好落盘', svc.player.source.getSnapshot().crossfade === 2 && prefsNow().crossfade === 2);
   svc.player.setCrossfade(wasFade);
   check('locale: §3.9 setFade* 四个 key 中英各一份、非空', ['setFadeLabel', 'setFadeHint', 'setFadeOff', 'setFadeSecs'].every((k) => (src.match(new RegExp('\\b' + k + ": '[^']+'", 'g')) || []).length === 2));
+  /* ── §3.14 有新版本了：顶栏之下一行横幅 +「关于」一节（当前版本 / 自动检查开关 / 现在检查） ── */
+  {
+    const D = zhDict;
+    const setSpy = []; const loads = []; const checks = []; const clip = [];
+    let upState = { loaded: true, current: '0.8.28', latest: null, at: 5, ok: true, source: 'npm', error: null, hasUpdate: false, enabled: true, checking: false };
+    let answer = null; /* 「现在检查」的回包；null = 手里那份原样回 */
+    let toggle = true;
+    const fakeUpd = { load: () => { loads.push(1); return Promise.resolve(); }, check: () => { checks.push(1); return Promise.resolve(answer || upState); } };
+    const aboutSec = (tree) => walk(tree).find((nd) => cls(nd) === 'dshm-set-section' && (nd.props || {})['aria-label'] === D.setAboutTitle);
+    const bannerOf = (tree) => walk(tree).find((nd) => cls(nd) === 'dshm-set-update');
+    const chkBtn = (sec) => (sec ? walk(sec).find((nd) => nd.type === 'button' && cls(nd) === 'dshm-wbtn') : null);
+    const upRadios = (sec) => { const grp = sec && walk(sec).find((nd) => (nd.props || {}).role === 'radiogroup' && (nd.props || {})['aria-labelledby'] === 'dshm-set-updatecheck-label'); return grp ? walk(grp).filter((nd) => (nd.props || {}).role === 'radio') : []; };
+    const renderU = (extra) => {
+      uiStore.set({ view: 'settings', settingsSection: null, composerControls: false, composerLyrics: false });
+      return expand(music({ ...realProps, t: (k) => D[k] || k, usePlayer: (sel) => sel(playerState),
+        useSettings: (sel) => sel({ loaded: true, autoRescan: true, updateCheck: toggle, error: null }), hostSettings: { set: (patch) => setSpy.push(patch) },
+        useUpdate: (sel) => sel(upState), hostUpdate: fakeUpd, ...extra }));
+    };
+    const tick = () => new Promise((r) => setTimeout(r, 0));
+    check('§3.14 接线：inject() 里给了更新服务（hostUpdate：load / check）和它的 store（hooks.update）；两条路由都在 api 里；设置页拿到 useUpdate',
+      !!services.music.hostUpdate && typeof services.music.hostUpdate.load === 'function' && typeof services.music.hostUpdate.check === 'function' && services.music.hooks.update === services.music.hostUpdate.source
+      && /updateCheck: \(\) => request\('\/dsh-music\/api\/update-check'\)/.test(src) && /updateCheckRun: \(\) => request\('\/dsh-music\/api\/update-check\/check', \{ method: 'POST' \}\)/.test(src)
+      && /updateCheck: hostUpdate, useUpdate,/.test(src) && /usePlaylists, hostSettings, useSettings, online, useOnline, hostUpdate, useUpdate \}\) \{/.test(src));
+    const none = renderU();
+    const a0 = aboutSec(none); const r0 = upRadios(a0); const b0 = chkBtn(a0);
+    check('§3.14 设置页：没有新版本 → 顶部不出横幅；末尾多一节「关于」：当前版本、「自动检查新版本」默认选中「开」+ 一句说明、「现在检查」能点',
+      !bannerOf(none) && !!a0 && textOf(a0).includes(D.setAboutVersion.replace('{version}', '0.8.28'))
+      && textOf(walk(a0).find((nd) => nd.props && nd.props.id === 'dshm-set-updatecheck-label')) === D.setUpdateCheckLabel
+      && r0.length === 2 && textOf(r0[0]) === D.setLoudnessOn && textOf(r0[1]) === D.setLoudnessOff && r0[0].props['aria-checked'] === true && r0[1].props['aria-checked'] === false
+      && walk(a0).some((nd) => cls(nd) === 'dshm-whint' && textOf(nd) === D.setUpdateCheckHint)
+      && !!b0 && b0.props.disabled === false && textOf(b0) === D.updateCheckNow, a0 ? textOf(a0).slice(0, 200) : '(没有「关于」节)');
+    check('§3.14 设置页：「关于」排在最后一节；进设置页只读一次主机上次的结论（GET，不查）',
+      (() => { const secs = walk(none).filter((nd) => cls(nd) === 'dshm-set-section'); return secs[secs.length - 1] === a0; })() && loads.length === 1 && checks.length === 0);
+    upState = { ...upState, hasUpdate: true, latest: '0.8.29' };
+    const newer = renderU();
+    const bn = bannerOf(newer); const copyBtn = bn && walk(bn).find((nd) => nd.type === 'button');
+    check('§3.14 有新版本：顶栏之下出一行横幅（role=status）：新旧版本号、在对话里怎么说、「复制这句话」',
+      !!bn && bn.props['data-dshm-update'] === 'new' && bn.props.role === 'status'
+      && textOf(bn).includes(D.updateAvailable.replace('{version}', '0.8.29').replace('{current}', '0.8.28')) && textOf(bn).includes(D.updateAsk.replace('{version}', '0.8.29'))
+      && !!copyBtn && textOf(copyBtn) === D.updateCopy, bn ? textOf(bn).slice(0, 200) : '(没有横幅)');
+    const n4 = walk(newer);
+    const iTop = n4.findIndex((nd) => cls(nd) === 'dshm-set-top'); const iBn = n4.findIndex((nd) => cls(nd) === 'dshm-set-update'); const iSecs = n4.findIndex((nd) => cls(nd) === 'dshm-set-sections');
+    check('§3.14 横幅在顶栏之下、各节之上', iTop >= 0 && iTop < iBn && iBn < iSecs, [iTop, iBn, iSecs].join('/'));
+    sandbox.navigator = { clipboard: { writeText: async (text) => { clip.push(text); } } };
+    const clipBefore = setCalls.length;
+    copyBtn.props.onClick();
+    await tick();
+    check('§3.14 点「复制这句话」→ 写进剪贴板的就是那句（带版本号），按钮短暂改口「已复制」', clip.length === 1 && clip[0] === D.updateAsk.replace('{version}', '0.8.29') && setCalls.slice(clipBefore).includes(true), JSON.stringify(clip));
+    delete sandbox.navigator;
+    const failBefore = setCalls.length;
+    copyBtn.props.onClick();
+    await tick();
+    check('§3.14 剪贴板被拦 → 横幅下补一句「手动复制」，不抛错', setCalls.slice(failBefore).includes('updateCopyFailed'));
+    upState = { ...upState, enabled: false };
+    const offU = renderU();
+    check('§3.14 主机说自动检查关着（enabled:false）→ 有旧结论也不出横幅，「现在检查」灰着（关着 = 一个请求都不发）', !bannerOf(offU) && chkBtn(aboutSec(offU)).props.disabled === true);
+    upState = { ...upState, enabled: true, hasUpdate: false, latest: null, checking: true };
+    const busyBtn = chkBtn(aboutSec(renderU()));
+    check('§3.14 正在查：「现在检查」灰着、写着「正在查…」', busyBtn.props.disabled === true && textOf(busyBtn) === D.updateChecking);
+    upState = { ...upState, checking: false };
+    const on2 = renderU(); const r2 = upRadios(aboutSec(on2));
+    r2[1].props.onClick();
+    check('§3.14 点「关」→ 告诉主机 updateCheck: false；主机读回来是关 → 「关」选中、「现在检查」灰着',
+      setSpy.length === 1 && JSON.stringify(setSpy[0]) === JSON.stringify({ updateCheck: false })
+      && (() => { toggle = false; const t2 = renderU(); const rr = upRadios(aboutSec(t2)); return rr[1].props['aria-checked'] === true && chkBtn(aboutSec(t2)).props.disabled === true; })(), JSON.stringify(setSpy));
+    toggle = true;
+    r2[0].props.onClick();
+    check('§3.14 点「开」→ updateCheck: true；开着「现在检查」能点', setSpy.length === 2 && JSON.stringify(setSpy[1]) === JSON.stringify({ updateCheck: true }) && chkBtn(aboutSec(renderU())).props.disabled === false);
+    answer = { ...upState };
+    const c0 = checks.length; const s0 = setCalls.length;
+    chkBtn(aboutSec(renderU())).props.onClick();
+    await tick();
+    check('§3.14 点「现在检查」→ 去查；查完没更新 → 说一声「已是最新」', checks.length === c0 + 1 && setCalls.slice(s0).includes('updateIsLatest'));
+    answer = { ...upState, ok: false, error: 'HTTP 500' }; const s1 = setCalls.length;
+    chkBtn(aboutSec(renderU())).props.onClick();
+    await tick();
+    check('§3.14 现在检查没查成 → 说一声「这次没查成、稍后会自动再试」', setCalls.slice(s1).includes('updateCheckFailed'));
+    answer = { ...upState, hasUpdate: true, latest: '0.8.30' }; const s2 = setCalls.length;
+    chkBtn(aboutSec(renderU())).props.onClick();
+    await tick();
+    check('§3.14 现在检查查到有更新 → 不说「已是 latest / 没查成」（横幅自己换成新版本）', !setCalls.slice(s2).includes('updateIsLatest') && !setCalls.slice(s2).includes('updateCheckFailed'));
+    answer = null;
+    const loadsBefore = loads.length;
+    const fr = renderU({ useOnboarding: (sel) => sel({ ...onboardingState, completed: false }), useUpdate: (sel) => sel({ ...upState, hasUpdate: true, latest: '0.8.29' }) });
+    check('§3.14 首次引导里没有「关于」节、也没有横幅，不去读', !aboutSec(fr) && !bannerOf(fr) && loads.length === loadsBefore);
+    const old = renderU({ hostUpdate: undefined, useUpdate: (sel) => sel({ loaded: false }), useSettings: (sel) => sel({ loaded: true, autoRescan: true, error: null }) });
+    const aOld = aboutSec(old);
+    check('§3.14 老主机（没有这条路由 / 还没读到开关）→ 「关于」节还在，但不摆开关、不摆按钮、不写版本号，也不去读',
+      !!aOld && upRadios(aOld).length === 0 && !chkBtn(aOld) && !textOf(aOld).includes(D.setAboutVersion.split(' ')[0]) && loads.length === loadsBefore, aOld ? textOf(aOld).slice(0, 160) : '(没有「关于」节)');
+    /* 真服务：GET 读结论、POST 现在检查（进行中合并）、查完把手里的结论交给调用方、失败带主机的说明 */
+    const realUpd = services.music.hostUpdate; const realFetchU = sandbox.fetch; const seenU = [];
+    const replyU = { loaded: true, enabled: true, current: '0.8.28', at: 5, latest: '0.8.29', ok: true, source: 'npm', error: null, streak: 0, hasUpdate: true, due: false, nextAt: 9 };
+    sandbox.fetch = async (url, init) => { seenU.push(((init && init.method) || 'GET') + ' ' + url); return { ok: true, status: 200, json: async () => replyU }; };
+    await realUpd.load();
+    const ru = realUpd.source.getSnapshot();
+    check('§3.14 更新服务：load() = GET 上次的结论，原样进 store（版本号、有没有更新、开关）；不查',
+      seenU.length === 1 && seenU[0].startsWith('GET ') && seenU[0].endsWith('/dsh-music/api/update-check')
+      && ru.loaded === true && ru.current === '0.8.28' && ru.latest === '0.8.29' && ru.hasUpdate === true && ru.enabled === true && ru.ok === true, JSON.stringify(ru) + ' ' + JSON.stringify(seenU));
+    const pTwo = realUpd.check(); const pTwo2 = realUpd.check();
+    const busyMid = realUpd.source.getSnapshot().checking === true; /* 第二次调用不另起炉灶：合并进进行中的那一个 */
+    const both = await Promise.all([pTwo, pTwo2]);
+    check('§3.14 更新服务：check() = POST，进行中合并成一个请求（两次调用只发一次、拿到同一份结论）；查完 checking 落下、手里是新结论',
+      busyMid && seenU.length === 2 && seenU[1].startsWith('POST ') && seenU[1].endsWith('/dsh-music/api/update-check/check')
+      && realUpd.source.getSnapshot().checking === false && both[0] === both[1] && both[0].hasUpdate === true && both[0].latest === '0.8.29', JSON.stringify(seenU) + ' busyMid=' + busyMid);
+    sandbox.fetch = async () => ({ ok: false, status: 503, json: async () => ({ message: '查新版本的功能停用了' }) });
+    const snapErr = await realUpd.check();
+    check('§3.14 更新服务：主机回 503 → 没成（ok:false、带主机的说明），调用方拿到的就是这一份', snapErr.ok === false && snapErr.error === '查新版本的功能停用了', JSON.stringify(snapErr));
+    sandbox.fetch = realFetchU;
+    check('locale: §3.14 十三个 key 中英各一份、非空', ['setAboutTitle', 'setAboutVersion', 'setUpdateCheckLabel', 'setUpdateCheckHint', 'updateCheckNow', 'updateChecking', 'updateAvailable', 'updateAsk', 'updateCopy', 'updateCopied', 'updateCopyFailed', 'updateIsLatest', 'updateCheckFailed']
+      .every((k) => (src.match(new RegExp('\\b' + k + ": '[^']+'", 'g')) || []).length === 2));
+    check('§3.14 样式：横幅（新版本一行 / 提示行 / 复制钮）与「关于」的版本行都在样式表里',
+      /\.dshm-set-update\{/.test(src) && /\.dshm-set-update-new\{/.test(src) && /\.dshm-set-update-note\{/.test(src) && /\.dshm-set-update-copy:focus-visible\{/.test(src) && /\.dshm-set-about-version\{/.test(src));
+  }
   /* 复原 */
   if (prefsKeep == null) localStorage.removeItem('dsh-music.prefs'); else localStorage.setItem('dsh-music.prefs', prefsKeep);
   if (loudKeep == null) localStorage.removeItem('dsh-music.loudness'); else localStorage.setItem('dsh-music.loudness', loudKeep);

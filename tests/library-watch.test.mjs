@@ -316,29 +316,38 @@ test('§3.11 路由：GET /dsh-music/api/events 接 SSE（别的方法 405，停
   /* settings */
   const get = async () => { const r = mkRes(); await routes.get('/dsh-music/api/settings')({ method: 'GET' }, r); return { status: r.head.status, body: JSON.parse(r.chunks[0]) } }
   const post = async (raw) => { const r = mkRes(); const req = { on(ev, fn) { if (ev === 'data') fn(Buffer.from(raw)); if (ev === 'end') fn() } }; await routes.get('/dsh-music/api/settings')({ method: 'POST', on: req.on }, r); return { status: r.head.status, body: JSON.parse(r.chunks[0]) } }
-  assert.deepEqual(SETTING_KEYS, ['autoRescan'])
-  assert.deepEqual(await get(), { status: 200, body: { autoRescan: true } })
+  assert.deepEqual(SETTING_KEYS, ['autoRescan', 'updateCheck'])
+  assert.deepEqual(await get(), { status: 200, body: { autoRescan: true, updateCheck: true } })
   assert.deepEqual(await post('not json'), { status: 400, body: { error: '请求体不是合法 JSON' } })
-  assert.deepEqual(await post('{"autoRescan":"x","other":1}'), { status: 200, body: { autoRescan: true } }, '类型不对的键和没登记的键都丢掉')
-  assert.deepEqual(await post('{"autoRescan":false}'), { status: 200, body: { autoRescan: false } })
+  assert.deepEqual(await post('{"autoRescan":"x","other":1}'), { status: 200, body: { autoRescan: true, updateCheck: true } }, '类型不对的键和没登记的键都丢掉')
+  assert.deepEqual(await post('{"autoRescan":false}'), { status: 200, body: { autoRescan: false, updateCheck: true } })
   const saved = JSON.parse(await readFile(join(dataDir, 'settings.json'), 'utf8'))
-  assert.deepEqual(saved, { autoRescan: false })
+  assert.deepEqual(saved, { autoRescan: false, updateCheck: true })
   /* 重开（新实例）读得回来 */
-  assert.deepEqual(await createSettings({ storage: createStorage({ dataDir }) }).get(), { autoRescan: false })
+  assert.deepEqual(await createSettings({ storage: createStorage({ dataDir }) }).get(), { autoRescan: false, updateCheck: true })
   /* onChange：变了才喊 */
   const seen = []
   const s2 = createSettings({ storage: createStorage({ dataDir }) })
   const off = s2.onChange((v) => seen.push(v))
-  assert.deepEqual(await s2.set({ autoRescan: false }), { autoRescan: false })
+  assert.deepEqual(await s2.set({ autoRescan: false }), { autoRescan: false, updateCheck: true })
   assert.equal(seen.length, 0)
-  assert.deepEqual(await s2.set({ autoRescan: true }), { autoRescan: true })
-  assert.deepEqual(seen, [{ autoRescan: true }])
+  assert.deepEqual(await s2.set({ autoRescan: true }), { autoRescan: true, updateCheck: true })
+  assert.deepEqual(seen, [{ autoRescan: true, updateCheck: true }])
   off()
   /* 插件配置里写死关着：面板上也是关，改不动 */
   const fixed = createSettings({ storage: createStorage({ dataDir }), config: { autoRescan: false } })
-  assert.deepEqual(await fixed.get(), { autoRescan: false })
-  assert.deepEqual(await fixed.set({ autoRescan: true }), { autoRescan: false })
+  assert.deepEqual(await fixed.get(), { autoRescan: false, updateCheck: true })
+  assert.deepEqual(await fixed.set({ autoRescan: true }), { autoRescan: false, updateCheck: true })
   assert.deepEqual(fixed.fixed(), ['autoRescan'])
+  const fixedUpd = createSettings({ storage: createStorage({ dataDir }), config: { updateCheck: false } })
+  assert.deepEqual(await fixedUpd.get(), { autoRescan: true, updateCheck: false })
+  assert.deepEqual(await fixedUpd.set({ updateCheck: true }), { autoRescan: true, updateCheck: false }, '写死关的查新版本开关：面板上改不动')
+  assert.deepEqual(fixedUpd.fixed(), ['updateCheck'])
+  /* §3.14 查新版本的开关也在这一份里：关了落盘、重开读得回来 */
+  const s3 = createSettings({ storage: createStorage({ dataDir }) })
+  assert.deepEqual(await s3.set({ updateCheck: false }), { autoRescan: true, updateCheck: false })
+  assert.deepEqual(JSON.parse(await readFile(join(dataDir, 'settings.json'), 'utf8')), { autoRescan: true, updateCheck: false })
+  assert.deepEqual(await createSettings({ storage: createStorage({ dataDir }) }).get(), { autoRescan: true, updateCheck: false })
 })
 
 test('§3.11 路由：GET /dsh-music/api/library/version 只报版本（scannedAt + 首数），不触发扫描、不动盘；别的方法 405', async (t) => {
