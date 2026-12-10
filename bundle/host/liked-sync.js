@@ -11,6 +11,7 @@ import { join } from 'node:path'
 import { cleanText } from './providers/common.js'
 import { likeKey } from './likes.js'
 import { SPECS } from './providers/index.js'
+import { playlistDeclarations } from './online-playlists.js'
 
 /* 平台清单 = 注册表本身（providers/index.js 的 SPECS）：加平台只需在那里加一份 spec */
 const PROVIDER_SPECS = Object.fromEntries(SPECS.map((s) => [s.id, s]))
@@ -18,6 +19,8 @@ export const PROVIDERS = Object.fromEntries(SPECS.map((s) => [s.id, { label: s.l
 const QR_SESSION_TTL_MS = 10 * 60 * 1000
 const QR_SESSION_MAX = 8
 const REMOVED_PREVIEW = 10
+/* 每家平台的歌单能力声明（注册表 caps 出的），随 status 下发给面板 */
+const PLAYLISTS = playlistDeclarations()
 
 function fail(message, status) {
   const e = new Error(message)
@@ -82,6 +85,8 @@ export function createLikedSync({ likes, accounts, storage, logger, providers, q
         lastSyncAt: s.lastSyncAt,
         lastResult: s.lastResult,
         knownCount: Object.keys(s.known).length,
+        /* 清单 §3.17：这家能不能看「我的歌单」、有哪几组（own 我建的 / collect 收藏的）；没有这个能力是 false */
+        playlists: PLAYLISTS[key],
       }
     }
     return { enabled: true, providers }

@@ -575,6 +575,19 @@ window.__ModuleLoader__.load({
       /* 喜欢列表导入（网易云 / QQ 音乐，只读） */
       importBtn: '导入喜欢列表',
       importBtnHint: '从网易云音乐 / QQ 音乐 / 汽水音乐的「我喜欢」只读导入到本地（不下载）',
+      /* §3.17 在线歌单（只读） */
+      onlinePlTitle: '在线歌单',
+      onlinePlOwn: '我建的',
+      onlinePlCollect: '我收藏的',
+      onlinePlLoading: '正在读取歌单…',
+      onlinePlFail: '{platform}的歌单没拿到',
+      onlinePlNone: '在{platform}还没有歌单',
+      onlinePlBack: '返回我喜欢',
+      onlinePlLoadMore: '加载更多',
+      onlinePlLoadingMore: '正在加载…',
+      onlinePlEmpty: '这张歌单里还没有歌',
+      onlinePlFailTracks: '歌单里的歌没拿到',
+      onlinePlCount: '{n} 首',
       importTabNetease: '网易云音乐',
       importTabQq: 'QQ 音乐',
       importTabQishui: '汽水音乐',
@@ -1362,6 +1375,19 @@ window.__ModuleLoader__.load({
       /* Liked-list import (NetEase / QQ Music, read-only) */
       importBtn: 'Import liked',
       importBtnHint: 'Read-only import of your NetEase Cloud Music / QQ Music / Qishui Music liked list (no downloads)',
+      /* §3.17 online playlists (read-only) */
+      onlinePlTitle: 'Online playlists',
+      onlinePlOwn: 'Created',
+      onlinePlCollect: 'Saved',
+      onlinePlLoading: 'Loading playlists…',
+      onlinePlFail: 'Could not load {platform} playlists',
+      onlinePlNone: 'No playlists on {platform} yet',
+      onlinePlBack: 'Back to Liked',
+      onlinePlLoadMore: 'Load more',
+      onlinePlLoadingMore: 'Loading…',
+      onlinePlEmpty: 'This playlist is empty',
+      onlinePlFailTracks: 'Could not load playlist tracks',
+      onlinePlCount: '{n} songs',
       importTabNetease: 'NetEase Cloud Music',
       importTabQq: 'QQ Music',
       importTabQishui: 'Qishui Music',
@@ -2471,6 +2497,24 @@ window.__ModuleLoader__.load({
 /* §3.1 播放出错的一行：文案 + 「文件不在了」时的「重新扫描」小钮（播放栏 / 迷你条 / 唱片抽屉 / 正在播放页共用） */
 .dshm-playerror-row{display:inline-flex;align-items:center;gap:8px;min-width:0;max-width:100%;}
 .dshm-playerror-row>.dshm-ellipsis{min-width:0;}
+/* §3.17 在线歌单：「我喜欢」页里按平台分组的一排歌单 + 点开的歌单详情 */
+.dshm-onpl{display:flex;flex-direction:column;gap:6px;min-width:0;margin:6px 0 2px;padding:0 2px;}
+.dshm-onpl-head{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--dsw-alias-label-secondary);}
+.dshm-onpl-row,.dshm-onpl-line{display:flex;align-items:center;gap:8px;min-width:0;font-size:12px;}
+.dshm-onpl-src{flex:none;color:var(--dsw-alias-label-secondary);}
+.dshm-onpl-line.dshm-onpl-bad{color:var(--dsw-alias-state-error-primary);}
+.dshm-onpl-chips{display:flex;align-items:center;gap:6px;min-width:0;overflow-x:auto;padding-bottom:2px;scrollbar-width:thin;}
+.dshm-onpl-chip{display:inline-flex;align-items:center;gap:6px;flex:none;max-width:240px;min-width:0;padding:3px 10px 3px 3px;border-radius:99px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);color:inherit;font:inherit;cursor:pointer;}
+.dshm-onpl-chip:hover{background:var(--dsw-alias-interactive-bg-hover);}
+.dshm-onpl-cover{flex:none;width:26px;height:26px;border-radius:50%;object-fit:cover;background:var(--dsw-alias-bg-layer-3);}
+.dshm-onpl-count{flex:none;font-size:11px;color:var(--dsw-alias-label-tertiary);}
+.dshm-onpl-view{display:flex;flex-direction:column;gap:8px;min-width:0;}
+.dshm-onpl-view-head{display:flex;align-items:center;gap:12px;min-width:0;padding:4px 0;}
+.dshm-onpl-view-cover{flex:none;width:72px;height:72px;border-radius:12px;object-fit:cover;background:var(--dsw-alias-bg-layer-3);}
+.dshm-onpl-view-meta{flex:1;min-width:0;}
+.dshm-onpl-view-title{margin:0;font-size:16px;line-height:22px;}
+.dshm-onpl-view-sub{margin:2px 0 0;font-size:12px;color:var(--dsw-alias-label-secondary);}
+.dshm-onpl-foot{display:flex;justify-content:center;padding:8px 0 4px;font-size:12px;color:var(--dsw-alias-label-secondary);}
 .dshm-errorbtn{flex:none;border:1px solid currentColor;background:transparent;color:inherit;font:inherit;font-size:11px;line-height:16px;border-radius:99px;padding:2px 10px;cursor:pointer;}
 .dshm-errorbtn:hover:not(:disabled){background:var(--dsw-alias-bg-layer-1);}
 .dshm-errorbtn:disabled{opacity:.55;cursor:default;}
@@ -3913,6 +3957,10 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         previewStatus: () => request('/dsh-music/api/library/preview/status'),
         /* 喜欢列表导入（网易云 / QQ 音乐，只读） */
         likedSyncStatus: () => request('/dsh-music/api/liked-sync/status'),
+      /* §3.17 在线歌单（只读）：某个平台的歌单列表 / 某张歌单的曲目（每页 100 首） */
+      onlinePlaylists: (provider) => request('/dsh-music/api/liked-sync/playlists?provider=' + encodeURIComponent(provider)),
+      onlinePlaylistTracks: (provider, id, offset, limit) => request('/dsh-music/api/liked-sync/playlist-tracks?provider=' + encodeURIComponent(provider)
+        + '&id=' + encodeURIComponent(id) + '&offset=' + (offset | 0) + '&limit=' + (limit | 0)),
         likedSyncNeteaseQr: () => request('/dsh-music/api/liked-sync/netease/qr', { method: 'POST' }),
         likedSyncNeteaseQrPoll: (key) => request('/dsh-music/api/liked-sync/netease/qr/poll?key=' + encodeURIComponent(key || '')),
         likedSyncQqQr: () => request('/dsh-music/api/liked-sync/qq/qr', { method: 'POST' }),
@@ -5008,9 +5056,9 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         store.set({ removedCount: Math.max(0, (store.getSnapshot().removedCount || 0) - 1) });
         return res || {};
       }
-      /* 只有曲库 id 才能走 trackId：喜欢条目的合成 id（liked::…，尚未入库时）和推荐试听（preview:…）主机一律回 404「无效的曲目 id」，
-       * 这类条目必须按「歌手 + 歌名」走——否则迷你条 / 喜欢页行上点 ♥ 取消喜欢会静默失败。 */
-      const libId = (item) => (typeof item.id === 'string' && !/^(liked::|preview:)/.test(item.id) ? item.id : null);
+      /* 只有曲库 id 才能走 trackId：喜欢条目的合成 id（liked::…，尚未入库时）、推荐试听（preview:…）和在线歌单里的歌（online:…，清单 §3.17）
+       * 主机一律回 404「无效的曲目 id」，这类条目必须按「歌手 + 歌名」走——否则迷你条 / 喜欢页 / 在线歌单行上点 ♥ 会静默失败。 */
+      const libId = (item) => (typeof item.id === 'string' && !/^(liked::|preview:|online:)/.test(item.id) ? item.id : null);
       async function toggle(item, liked) {
         const trackId = libId(item);
         const body = trackId
@@ -5633,6 +5681,119 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       }
       function dispose() { stopTimer(); }
       return { source: store, start, dispose };
+    }
+
+    /* ================================================================
+     * 6a-b. Online playlists service — 各平台「我的歌单」（清单 §3.17，只读）
+     *   哪些平台有这个能力、登没登录：以 liked-sync 的 status 为准（providers[平台].playlists.kinds + connected），
+     *   界面按声明出来，不写死哪几家。每个平台各自加载：QQ 挂了只坏 QQ 那一组，网易云照常；
+     *   退出登录 → 那一组消失、开着的歌单跟着关掉。歌单里的歌都带平台 id，取流直接能播（和 §3.16 配套）。
+     * ================================================================ */
+    const ONLINE_PAGE = 100;
+    function createOnlinePlaylistsService(api) {
+      /* providers[平台] = { state: 'idle'|'loading'|'ready'|'error', groups: [{ kind, items }], error }
+       * open = { provider, id, name, coverUrl, trackCount, kind, tracks, state: 'loading'|'ready'|'empty'|'error', error, offset, more, busy } */
+      const store = createStore({ loaded: false, providers: {}, open: null });
+      const loadSeq = {};
+      let openSeq = 0;
+      const hasCap = (p) => !!(p && p.connected && p.playlists && Array.isArray(p.playlists.kinds) && p.playlists.kinds.length);
+      function setProvider(provider, patch) {
+        const cur = store.getSnapshot().providers;
+        store.set({ providers: Object.assign({}, cur, { [provider]: Object.assign({}, cur[provider] || { state: 'idle', groups: [], error: '' }, patch) }) });
+      }
+      /* 哪些平台有歌单能力且登录着（status 回不来 = 主机一时够不着 → 原样不动，不清入口；主机没这条路由 → 一组都不出）；已经拿过的平台不重拉 */
+      async function sync() {
+        let status = null;
+        try { status = await api.likedSyncStatus(); } catch { return Object.keys(store.getSnapshot().providers); }
+        const all = (status && status.providers) || {};
+        const on = Object.keys(all).filter((p) => hasCap(all[p])).sort();
+        const cur = store.getSnapshot().providers;
+        const providers = {};
+        for (const p of on) providers[p] = cur[p] || { state: 'idle', groups: [], error: '' };
+        const open = store.getSnapshot().open;
+        store.set({ loaded: true, providers, open: open && on.indexOf(open.provider) >= 0 ? open : null });
+        for (const p of on) if (providers[p].state === 'idle') load(p);
+        return on;
+      }
+      /* 一个平台的歌单列表；失败只坏这一组（一句人话 + 重试）。同平台晚到的旧回包不认 */
+      async function load(provider) {
+        if (!api || typeof api.onlinePlaylists !== 'function') return;
+        const mine = (loadSeq[provider] || 0) + 1;
+        loadSeq[provider] = mine;
+        setProvider(provider, { state: 'loading', error: '' });
+        let list = null;
+        try {
+          list = await api.onlinePlaylists(provider);
+        } catch (err) {
+          if (loadSeq[provider] === mine) setProvider(provider, { state: 'error', error: (err && err.message) || String(err) });
+          return;
+        }
+        if (loadSeq[provider] !== mine || !store.getSnapshot().providers[provider]) return;
+        const items = (Array.isArray(list) ? list : []).filter((p) => p && p.id != null && p.name);
+        const kinds = items.map((p) => p.kind || 'own').filter((v, i, a) => a.indexOf(v) === i);
+        setProvider(provider, { state: 'ready', error: '', groups: kinds.map((kind) => ({ kind, items: items.filter((p) => (p.kind || 'own') === kind) })) });
+      }
+      function openPlaylist(pl) {
+        if (!pl || !pl.provider || pl.id == null) return;
+        openSeq++;
+        store.set({ open: { provider: pl.provider, id: String(pl.id), name: pl.name || '', coverUrl: pl.coverUrl || null, trackCount: pl.trackCount || 0,
+          kind: pl.kind || 'own', tracks: [], state: 'loading', error: '', offset: 0, more: false, busy: false } });
+        fetchPage();
+      }
+      function close() { openSeq++; store.set({ open: null }); }
+      /* 一页 100 首；同一首（平台 id 相同）只在第一次出现时留下；关掉 / 换歌单之后晚到的回包丢弃 */
+      async function fetchPage() {
+        const cur = store.getSnapshot().open;
+        if (!cur || cur.busy || (cur.state !== 'loading' && !cur.more) || !api || typeof api.onlinePlaylistTracks !== 'function') return;
+        const mine = openSeq;
+        store.set({ open: Object.assign({}, cur, { busy: true }) });
+        let page = null;
+        try {
+          page = await api.onlinePlaylistTracks(cur.provider, cur.id, cur.offset, ONLINE_PAGE);
+        } catch (err) {
+          const now = store.getSnapshot().open;
+          if (mine === openSeq && now) store.set({ open: Object.assign({}, now, { busy: false, state: now.tracks.length ? 'ready' : 'error', error: (err && err.message) || String(err) }) });
+          return;
+        }
+        const now = store.getSnapshot().open;
+        if (mine !== openSeq || !now) return;
+        const seen = new Set(now.tracks.map((tr) => String(tr.platformId)));
+        const add = [];
+        const raw = (page && Array.isArray(page.tracks) ? page.tracks : []);
+        for (const tr of raw) {
+          if (!tr || tr.platformId == null || seen.has(String(tr.platformId))) continue;
+          seen.add(String(tr.platformId));
+          add.push(tr);
+        }
+        const meta = (page && page.playlist) || {};
+        const total = now.tracks.length + add.length;
+        store.set({ open: Object.assign({}, now, {
+          tracks: now.tracks.concat(add), offset: now.offset + raw.length, more: !!(page && page.more),
+          state: total ? 'ready' : 'empty', error: '', busy: false,
+          name: meta.name || now.name, coverUrl: meta.coverUrl || now.coverUrl, trackCount: meta.trackCount || now.trackCount || total }) });
+      }
+      /* 下一页；第一页没拿到（或翻页失败）也能再试 */
+      function loadMore() {
+        const cur = store.getSnapshot().open;
+        if (!cur || cur.busy) return;
+        if (cur.state === 'error' && !cur.tracks.length) store.set({ open: Object.assign({}, cur, { state: 'loading', error: '' }) });
+        fetchPage();
+      }
+      /* 歌单里的歌 → 播放器认的曲目：id 带 online: 前缀（主机只认曲库 id，这类不上报）、带平台 id 取流直接播、sources 给行尾平台小标用 */
+      function trackOf(provider, tr) {
+        const pid = String(tr.platformId);
+        const sources = {};
+        sources[provider] = { id: pid };
+        return {
+          id: 'online:' + provider + ':' + pid, platformId: pid, provider,
+          title: tr.title || '', artist: tr.artist || '', album: tr.album || '',
+          coverUrl: tr.coverUrl || null, duration: tr.durationMs ? Math.round(tr.durationMs / 1000) : null,
+          audioUrl: '/dsh-music/stream?provider=' + encodeURIComponent(provider) + '&id=' + encodeURIComponent(pid),
+          sources,
+        };
+      }
+      function tracksOf(open) { return ((open && open.tracks) || []).map((tr) => trackOf(open.provider, tr)); }
+      return { source: store, sync, load, openPlaylist, close, loadMore, tracksOf, trackOf };
     }
 
     /* ================================================================
@@ -8553,6 +8714,83 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 
     /* 行的点击规则（与推荐页 SongRow 一致）：当前行 = 暂停 / 继续（onToggle 由父组件传入 player.toggle），
      * 其它行 = 从这首开始播。行尾 ▶ 对当前行常显并换成 ⏸ / ▶，这样不用 hover 整行也能一眼找到「正在播放的是哪首」。 */
+    /* §3.17「在线歌单」：「我喜欢」页里按平台分组的一排歌单（只读）。哪个平台有这个能力、登没登录都按主机的声明出来；
+     * 某个平台失败只坏它自己那一组（一句人话 + 重试），别的照常。点一张 → 整页换成这张歌单的曲目（OnlinePlaylistView）。 */
+    function OnlinePlaylistsSection({ t, online, useOnline, onOpen }) {
+      const providers = (useOnline((s) => s.providers)) || {};
+      const on = Object.keys(providers).sort();
+      if (!on.length) return null;
+      return h('div', { className: 'dshm-onpl', role: 'region', 'aria-label': t('onlinePlTitle') },
+        h('div', { className: 'dshm-onpl-head' }, h(IconQueue, { size: 13 }), h('span', null, t('onlinePlTitle'))),
+        on.map((p) => {
+          const st = providers[p] || {};
+          const name = platformName(t, p);
+          if (st.state === 'idle' || st.state === 'loading') {
+            return h('div', { key: p, className: 'dshm-onpl-line' }, h('span', { className: 'dshm-onpl-src' }, name), t('onlinePlLoading'));
+          }
+          if (st.state === 'error') {
+            return h('div', { key: p, className: 'dshm-onpl-line dshm-onpl-bad', role: 'alert' },
+              h('span', { className: 'dshm-onpl-src' }, name),
+              h('span', { className: 'dshm-ellipsis' }, fmt(t('onlinePlFail'), { platform: name }) + (st.error ? '：' + st.error : '')),
+              h('button', { type: 'button', className: 'dshm-chipbtn', onClick: () => online.load(p) }, t('retry')));
+          }
+          const groups = Array.isArray(st.groups) ? st.groups : [];
+          if (!groups.reduce((a, g) => a + (g.items ? g.items.length : 0), 0)) {
+            return h('div', { key: p, className: 'dshm-onpl-line' }, h('span', { className: 'dshm-onpl-src' }, name), fmt(t('onlinePlNone'), { platform: name }));
+          }
+          return groups.map((g) => h('div', { key: p + ':' + g.kind, className: 'dshm-onpl-row' },
+            h('span', { className: 'dshm-onpl-src' }, name, groups.length > 1 ? ' · ' + t(g.kind === 'collect' ? 'onlinePlCollect' : 'onlinePlOwn') : ''),
+            h('div', { className: 'dshm-onpl-chips' },
+              (g.items || []).map((pl) => h('button', {
+                key: pl.id, type: 'button', className: 'dshm-onpl-chip', title: pl.name, 'aria-label': pl.name,
+                onClick: () => onOpen(Object.assign({}, pl, { provider: p })),
+              },
+                pl.coverUrl ? h('img', { className: 'dshm-onpl-cover', src: imgUrl(pl.coverUrl), alt: '', loading: 'lazy' }) : h('span', { className: 'dshm-onpl-cover' }),
+                h('span', { className: 'dshm-onpl-name dshm-ellipsis' }, pl.name),
+                h('span', { className: 'dshm-onpl-count' }, fmt(t('onlinePlCount'), { n: pl.trackCount || 0 })))))));
+        }));
+    }
+    /* §3.17 在线歌单详情：封面 + 名字 + 播放全部（正在播这张歌单 → 暂停 / 继续）；下面是曲目行，点一行从这行起播、
+     * 取流直接播（不在曲库里、不入库、不进主机队列）。一页 100 首，滚到底再取下一页。 */
+    function OnlinePlaylistView({ t, online, useOnline, player, usePlayer, likes, useLikes }) {
+      const o = useOnline((s) => s.open);
+      const currentId = usePlayer((s) => (s.track ? s.track.id : null));
+      const playing = usePlayer((s) => s.playing);
+      if (!o) return null;
+      const list = online.tracksOf(o);
+      const curIn = list.some((tr) => tr.id === currentId);
+      const playFrom = (i) => player.playTracks(list, i, { source: { kind: 'online', provider: o.provider, id: o.id, title: o.name } });
+      const sub = platformName(t, o.provider)
+        + (o.kind === 'collect' ? ' · ' + t('onlinePlCollect') : '')
+        + ' · ' + fmt(t('onlinePlCount'), { n: o.trackCount || o.tracks.length });
+      return h('div', { className: 'dshm-onpl-view' },
+        h('div', { className: 'dshm-onpl-view-head' },
+          h(IconButton, { label: t('onlinePlBack'), title: t('onlinePlBack'), onClick: () => online.close() }, h(IconChevronLeft, { size: 16 })),
+          o.coverUrl ? h('img', { className: 'dshm-onpl-view-cover', src: imgUrl(o.coverUrl), alt: '' }) : h('span', { className: 'dshm-onpl-view-cover' }),
+          h('div', { className: 'dshm-onpl-view-meta' },
+            h('h3', { className: 'dshm-onpl-view-title dshm-ellipsis' }, o.name || t('untitled')),
+            h('p', { className: 'dshm-onpl-view-sub dshm-ellipsis' }, sub)),
+          o.tracks.length
+            ? h('button', { type: 'button', className: 'dshm-chipbtn dshm-chipbtn-primary',
+                onClick: () => (curIn ? player.toggle() : playFrom(0)) },
+                h(curIn && playing ? IconPause : IconPlay, { size: 14 }), curIn ? (playing ? t('pause') : t('play')) : t('playAll'))
+            : null),
+        o.state === 'loading' ? h(SkeletonRows)
+          : o.state === 'error'
+            ? h(EmptyState, { icon: h(IconAlert, { size: 28 }), tone: 'error', title: t('onlinePlFailTracks'), body: o.error },
+                h('button', { type: 'button', className: 'dshm-chipbtn', onClick: () => online.loadMore() }, t('retry')))
+            : o.state === 'empty'
+              ? h(EmptyState, { icon: h(IconQueue, { size: 28 }), title: t('onlinePlEmpty') })
+              : h('div', { role: 'list' },
+                  o.tracks.map((tr, i) => h(TrackRow, {
+                    key: String(tr.platformId), track: list[i], index: i,
+                    isCurrent: currentId === list[i].id, playing,
+                    onPlay: () => playFrom(i), onToggle: player.toggle, likes, useLikes, t }))),
+        o.busy ? h('div', { className: 'dshm-onpl-foot' }, t(o.tracks.length ? 'onlinePlLoadingMore' : 'onlinePlLoading'))
+          : o.more ? h('div', { className: 'dshm-onpl-foot' },
+              h('button', { type: 'button', className: 'dshm-chipbtn', onClick: () => online.loadMore() }, t('onlinePlLoadMore'))) : null);
+    }
+
     function TrackRow({ track, index, isCurrent, playing, onPlay, onToggle, onReveal, onOpenArtist, likes, useLikes, t, muted, pending, onAdd, addSlot, add, onRemove, onPlayNext, queueCtl }) {
       const curCtl = isCurrent && onToggle && !pending;
       const playCur = () => { if (curCtl) onToggle(); else onPlay(track, index); };
@@ -9396,7 +9634,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             sub ? h('span', { className: 'dshm-hero-sub' }, sub) : null)));
     }
 
-    function LibraryView({ t, player, library, sync, download, preview, likes, openArtistPage, artistImages, likedSync, openSettings, ingest, warm, useSync, useDownload, useLibrary, usePlayer, useLikes, useArtistImages, useIngest, tabWish, onTabWishDone, arcRadius, openDetails, focusSearch, playlists, usePlaylists, genWish, onGenWishDone, openWish, onOpenWishDone, openNow, history, useHistory, albumWish, queryWish, onLocChange }) {
+    function LibraryView({ t, player, library, sync, download, preview, likes, openArtistPage, artistImages, likedSync, openSettings, ingest, warm, useSync, useDownload, useLibrary, usePlayer, useLikes, useArtistImages, useIngest, tabWish, onTabWishDone, arcRadius, openDetails, focusSearch, playlists, usePlaylists, genWish, onGenWishDone, openWish, onOpenWishDone, openNow, history, useHistory, albumWish, queryWish, onLocChange, online, useOnline }) {
       const status = useLibrary((s) => s.status);
       const tracks = useLibrary((s) => s.tracks);
       const error = useLibrary((s) => s.error);
@@ -9410,7 +9648,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const nowSrc = usePlayer((s) => s.source || null);
       const nowTip = nowTrack
         ? t('openNow') + ' · ' + (nowTrack.title || t('untitled')) + ' · ' + (nowTrack.artist || t('unknownArtist'))
-          + (nowSrc && nowSrc.kind === 'playlist' ? ' · ' + fmt(t('nowFromPlaylist'), { title: nowSrc.title || '' })
+          + (nowSrc && (nowSrc.kind === 'playlist' || nowSrc.kind === 'online') ? ' · ' + fmt(t('nowFromPlaylist'), { title: nowSrc.title || '' })
             : nowSrc && nowSrc.kind === 'likes' ? ' · ' + t('nowFromLikes')
             : nowSrc && nowSrc.kind === 'album' ? ' · ' + fmt(t('nowFromAlbum'), { title: nowSrc.name || '' }) : '')
         : '';
@@ -9709,6 +9947,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const listRef = useRef(null);
       const entryPending = useRef(false);
       const mountedRef = useRef(false);
+      const onlineOpen = useOnline ? useOnline((s) => s.open) : null; /* §3.17：点开的在线歌单 */
       const [curRowVisible, setCurRowVisible] = useState(true);
       /* 三十二期④：定位 / 可见性观察同时认曲目单的当前行和封面墙的当前 tile（.dshm-song-current）
        * 三十六期：页头横幅的封面键也渲染在 .dshm-list 里、在播时同样带 .dshm-song-current，且排在所有行之前——
@@ -9742,6 +9981,10 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         entryPending.current = false;
         locateRow(false);
       }, [libTab, curInList, likedFiltered, shownList, locateRow]);
+      /* §3.17：进了「我喜欢」就对一次登录态——哪些平台要出「在线歌单」入口跟着变；已经拿过的平台不重拉 */
+      useEffect(() => {
+        if (libTab === 'likes' && online && typeof online.sync === 'function') online.sync();
+      }, [libTab, online]);
       /* 胶囊显隐：当前行是否完整在列表可视区内（IntersectionObserver 以列表为 root；顶部扣掉吸顶分组头的高度） */
       useEffect(() => {
         const listEl = listRef.current;
@@ -10061,7 +10304,15 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             sub: fmt(t('likesHeroSub'), { n: likedTracks.length }),
             play: { active: curInLikes, playing, scope: t('tabHeroScopeLikes'), onPlay: () => player.playAll(likedPlayable, { source: { kind: 'likes' } }), onToggle: player.toggle },
           }));
-        content = likeItems.length === 0
+        /* §3.17：在线歌单——点开一张，整页换成这张歌单的曲目（滚到底自动取下一页）；
+         * 没点开时在横幅下面给一排入口（搜索时不出现） */
+        const onpl = searching || !online ? null : h(OnlinePlaylistsSection, { t, online, useOnline, onOpen: (pl) => online.openPlaylist(pl) });
+        if (onlineOpen) {
+          content = h('div', { className: 'dshm-list', ref: listRef, onScroll: (e) => {
+            const el = (e && e.currentTarget) || null;
+            if (el && online && typeof online.loadMore === 'function' && el.scrollTop + el.clientHeight >= el.scrollHeight - 240) online.loadMore();
+          } }, h(OnlinePlaylistView, { t, online, useOnline, player, usePlayer, likes, useLikes }));
+        } else content = likeItems.length === 0
           ? h(EmptyState, {
               icon: h(IconHeart, { size: 28 }),
               title: t('likesEmptyTitle'), body: t('likesEmptyBody'),
@@ -10081,7 +10332,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
               })
             : listMode === 'wall'
               ? h('div', { className: 'dshm-list dshm-list-wall', ref: listRef },
-                  favsHead,
+                  favsHead, onpl,
                   h('div', { className: 'dshm-wall', role: 'list' },
                     likedFiltered.map((tr, i) => h(SongTile, {
                       key: tr.id || ('liked' + i), t, item: tr, likes, useLikes, noActs: true, heart: true,
@@ -10090,7 +10341,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                     }))),
                   locatePill)
             : h('div', { className: 'dshm-list', ref: listRef },
-                favsHead,
+                favsHead, onpl,
                 likedFiltered.map((tr, i) => h(TrackRow, {
                   key: tr.id || ('liked' + i), track: tr, index: i,
                   isCurrent: currentId === tr.id, playing, muted: tr.muted,
@@ -10345,14 +10596,14 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
               h(Cover, { track, className: 'dshm-now-cover' }),
               h('div', { className: 'dshm-now-meta' },
                 /* 三十三期④：「正在播的是哪张列表」说在这里（标准位置），点一下回到那张列表；曲库行 / 专辑 / 歌手页来的队列没有这张「列表」，不显示 */
-                sourceName || (src && (src.kind === 'playlist' || src.kind === 'likes' || src.kind === 'album'))
+                sourceName || (src && (src.kind === 'playlist' || src.kind === 'online' || src.kind === 'likes' || src.kind === 'album'))
                   ? h('div', { className: 'dshm-now-chips' },
                     sourceName ? h('span', { className: 'dshm-source-chip' }, h(IconDisc, { size: 12 }), sourceName) : null,
                     /* 三十五期：从专辑墙 / 专辑页起的队列——专辑没有「从这里打开」的通路（专辑页由曲库内部状态打开），所以只说不跳 */
                     src && src.kind === 'album'
                       ? h('span', { className: 'dshm-source-chip' }, h(IconDisc, { size: 12 }), fmt(t('nowFromAlbum'), { title: src.name || t('albumNone') }))
                       : null,
-                    src && src.kind === 'playlist'
+                    src && (src.kind === 'playlist' || src.kind === 'online')
                       ? h('button', { type: 'button', className: 'dshm-source-chip dshm-source-chip-from', title: t('playlistOpen'), 'aria-label': t('playlistOpen') + ' · ' + (src.title || ''), onClick: () => openSource(src) },
                         h(IconQueue, { size: 12 }), fmt(t('nowFromPlaylist'), { title: src.title || t('untitled') }))
                       : src && src.kind === 'likes'
@@ -12278,7 +12529,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
     /* ================================================================
      * 12. Music panel (main slot): header + tabs + per-view body
      * ================================================================ */
-    function MusicPanel({ t, player, library, lyrics, reco, playlists, download, sync, history, likes, preview, warm, openView, openArtistPage, goBack, backLabel, setMiniHidden, setComposerControls, ui, artistImages, artistPage, onboarding, likedSync, appleSync, ingest, themeSettingsOpen, useUi, useLibrary, usePlayer, useLyrics, useReco, useDownload, useSync, useHistory, useLikes, usePreview, useWarm, useArtistImages, useArtistPage, useOnboarding, useLikedSync, useAppleSync, useIngest, usePlaylists, hostSettings, useSettings }) {
+    function MusicPanel({ t, player, library, lyrics, reco, playlists, download, sync, history, likes, preview, warm, openView, openArtistPage, goBack, backLabel, setMiniHidden, setComposerControls, ui, artistImages, artistPage, onboarding, likedSync, appleSync, ingest, themeSettingsOpen, useUi, useLibrary, usePlayer, useLyrics, useReco, useDownload, useSync, useHistory, useLikes, usePreview, useWarm, useArtistImages, useArtistPage, useOnboarding, useLikedSync, useAppleSync, useIngest, usePlaylists, hostSettings, useSettings, online, useOnline }) {
       const view = useUi((s) => s.view);
       const theme = useUi((s) => s.theme) || 'classic';
       const settingsFromTheme = useUi((s) => s.settingsFromTheme);
@@ -12478,7 +12729,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 
       const openPlaylist = (id) => openView('library', { libTabWish: 'playlists', playlistOpenId: id }); // 在曲库页里调用时 navStack 不变（prev === view）
       const libraryProps = { t, player, library, sync, download, preview, likes, openArtistPage, artistImages, likedSync, openSettings, ingest, warm,
-        useLikes, useSync, useDownload, useLibrary, usePlayer, useArtistImages, useLikedSync, useIngest,
+        useLikes, useSync, useDownload, useLibrary, usePlayer, useArtistImages, useLikedSync, useIngest, useOnline,
+        online,
         playlists, usePlaylists, genWish: playlistGenWish, onGenWishDone: () => ui.set({ playlistGenWish: false }),
         openNow: () => openView('now'), history, useHistory,
         openWish: playlistOpenWish, onOpenWishDone: () => ui.set({ playlistOpenId: null }),
@@ -12488,6 +12740,11 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         if (!src) return;
         if (src.kind === 'playlist' && src.id) openPlaylist(src.id);
         else if (src.kind === 'likes') openView('library', { libTabWish: 'likes' });
+        /* §3.17：在线歌单——回「我喜欢」并直接打开那张歌单（已经退出登录的话，sync 会把开着的详情关掉） */
+        else if (src.kind === 'online' && src.provider && src.id != null && online && typeof online.openPlaylist === 'function') {
+          openView('library', { libTabWish: 'likes' });
+          online.openPlaylist({ provider: src.provider, id: src.id, name: src.title || '' });
+        }
       };
       const recoProps = { t, reco, download, player, library, likes, preview, history, openArtistPage, warm,
         useReco, useDownload, useLibrary, useLikes, usePlayer, useHistory, useWarm };
@@ -13580,6 +13837,8 @@ const DRAG_THRESHOLD = 4;
       };
       /* 喜欢列表导入（网易云 / QQ 音乐）：导入完成后刷新 ♥ 列表 */
       const likedSyncService = createLikedSyncService(api, () => likesService.load());
+      /* 清单 §3.17：在线歌单（只读）——哪些平台有这个能力、登没登录，跟着 liked-sync 的登录态走 */
+      const onlineService = createOnlinePlaylistsService(api);
       /* 十九期：Apple Music 收藏 / 歌单同步——回传或同步完成后刷新 ♥ 列表 */
       const appleSyncService = createAppleSyncService(api, () => likesService.load());
       /* 十八期：一键入库任务——每核实一首就刷新 ♥ 列表（找到的行亮起）与曲库（下好的能播）；面板重开时接上还在跑的任务 */
@@ -13854,7 +14113,7 @@ const DRAG_THRESHOLD = 4;
         inject: () => ({
           player, library, lyrics: lyricsService, artist: artistService, artistImages: artistImageService, onboarding: onboardingService,
           reco: recoService, playlists: playlistsService, download: downloadService, sync: syncService, history: historyService,
-          likes: likesService, preview: previewService, warm: warmService, likedSync: likedSyncService, appleSync: appleSyncService, ingest: ingestService,
+          likes: likesService, preview: previewService, warm: warmService, likedSync: likedSyncService, appleSync: appleSyncService, ingest: ingestService, online: onlineService,
           hostSettings: settingsService,
           openView, openArtistPage, goBack, backLabel, setMiniHidden, setComposerControls, ui, artistPage: artistPageService,
           hooks: {
@@ -13863,7 +14122,7 @@ const DRAG_THRESHOLD = 4;
             reco: recoService.source, playlists: playlistsService.source, download: downloadService.source,
             sync: syncService.source, history: historyService.source,
             likes: likesService.source, preview: previewService.source,
-            warm: warmService.source, likedSync: likedSyncService.source, appleSync: appleSyncService.source, ingest: ingestService.source,
+            warm: warmService.source, likedSync: likedSyncService.source, appleSync: appleSyncService.source, ingest: ingestService.source, online: onlineService.source,
             settings: settingsService.source,
           },
         }),

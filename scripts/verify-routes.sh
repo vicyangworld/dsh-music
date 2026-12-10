@@ -85,6 +85,12 @@ check "QQ 未知二维码会话 → 404" 404 "$(code "$B/dsh-music/api/liked-syn
 case "$(code -X POST "$B/dsh-music/api/liked-sync/qq/sync")" in 200|401) check "QQ 同步 POST → 200（已登录）或 401（未登录）" ok ok;; *) check "QQ 同步 POST → 200/401" "200|401" "$(code -X POST "$B/dsh-music/api/liked-sync/qq/sync")";; esac
 case "$(code -X POST "$B/dsh-music/api/liked-sync/kugou/sync")" in 404|405) check "liked-sync 未知平台 → 404/405（无此路由）" ok ok;; *) check "liked-sync 未知平台 → 404/405" "404|405" "$(code -X POST "$B/dsh-music/api/liked-sync/kugou/sync")";; esac
 
+# §3.17 各平台我的歌单（只读）：未知平台 404；没登录 401、登录了 200（本机登没登都可能，两种都算对）；方法不对 405。
+check "在线歌单 未知平台 → 404" 404 "$(code "$B/dsh-music/api/liked-sync/playlists?provider=kugou")"
+case "$(code "$B/dsh-music/api/liked-sync/playlists?provider=netease")" in 200|401) check "网易云我的歌单 GET → 200（已登录）或 401（未登录）" ok ok;; *) check "网易云我的歌单 GET → 200/401" "200|401" "$(code "$B/dsh-music/api/liked-sync/playlists?provider=netease")";; esac
+check "在线歌单 POST → 405" 405 "$(code -X POST "$B/dsh-music/api/liked-sync/playlists?provider=netease")"
+case "$(code "$B/dsh-music/api/liked-sync/playlist-tracks?provider=netease&id=bad%20id")" in 400|401) check "歌单曲目 id 不合法 → 400（已登录）或 401（未登录）" ok ok;; *) check "歌单曲目 id 不合法 → 400/401" "400|401" "$(code "$B/dsh-music/api/liked-sync/playlist-tracks?provider=netease&id=bad%20id")";; esac
+
 echo "----"
 echo "结果: PASS=$PASS FAIL=$FAIL"
 [ "$FAIL" -eq 0 ]

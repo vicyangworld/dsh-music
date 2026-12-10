@@ -297,6 +297,93 @@ export function createNetease({ fetchImpl, timeoutMs = 15000 } = {}) {
     return { playlist: list, tracks, unavailable: list.trackIds.length - tracks.length }
   }
 
+  /** 网易云歌曲对象 → 统一曲目（不带喜欢时间） */
+  function songToTrack(s) {
+    return {
+      platformId: String(s.id),
+      title: cleanText(s.name, 200),
+      artist: (Array.isArray(s.ar) ? s.ar : [])
+        .map((a) => cleanText(a && a.name, 80))
+        .filter(Boolean)
+        .join(' / '),
+      album: cleanText(s.al && s.al.name, 120) || null,
+      durationMs: s.dt ? Number(s.dt) : null,
+      coverUrl: typeof s.al?.picUrl === 'string' && /^https?:\/\//.test(s.al.picUrl) ? s.al.picUrl : null,
+    }
+  }
+
+  /** 我的歌单（自建 + 收藏；清单 §3.17）→ [{ id, name, coverUrl, trackCount, kind, creator, specialType }]
+   *  kind：'own' 我建的 / 'collect' 收藏别人的。「我喜欢的音乐」不进来（它有自己的「我喜欢」页）。
+   *  /api/user/playlist 一页 100 张、more 说还有没有下一页（2026-12 实测回包不带 total）。 */
+  async function userPlaylists(cookie, uid) {
+    const me = String(uid == null ? '' : uid)
+    const out = []
+    let offset = 0
+    for (let page = 0; page < 10; page++) {
+      const j = await either('获取网易云我的歌单', '/api/user/playlist', { uid: me, limit: '100', offset: String(offset), includeVideo: 'true' }, cookie)
+      const list = Array.isArray(j.playlist) ? j.playlist : []
+      for (const p of list) {
+        if (!p || p.id == null) continue
+        const own = !!(p.creator && String(p.creator.userId) === me)
+        const specialType = Number(p.specialType) || 0
+        if (specialType === 5 || (own && /喜欢的音乐$/.test(p.name || ''))) continue
+        out.push({
+          id: String(p.id),
+          name: cleanText(p.name, 100) || '未命名歌单',
+          coverUrl: typeof p.coverImgUrl === 'string' && /^https?:\/\//.test(p.coverImgUrl) ? p.coverImgUrl : null,
+          trackCount: Number(p.trackCount) || 0,
+          kind: own ? 'own' : 'collect',
+          creator: cleanText(p.creator && p.creator.nickname, 64) || null,
+          specialType,
+        })
+      }
+      offset += list.length
+      if (list.length === 0 || j.more !== true) break
+    }
+    return out
+  }
+
+  /** 歌单一页曲目 → { playlist:{ id, name, coverUrl, trackCount }, tracks:[…], offset, more }
+   *  v6/playlist/detail 的 trackIds 是全量、tracks 带前 n 首完整信息（n 最大 1000）：
+   *  这一页落在 tracks 里就直接用，落在后面的用 trackIds 切片 + songDetails 补名字。 */
+  async function playlistTracks(cookie, id, { offset = 0, limit = 100 } = {}) {
+    const pid = String(id == null ? '' : id).trim()
+    if (!/^\d{1,20}$/.test(pid)) throw httpError('网易云歌单 id 不合法', 400)
+    const from = Math.max(0, Number(offset) || 0)
+    const size = Math.max(1, Math.min(Number(limit) || 100, 100))
+    const d = await either('获取网易云歌单详情', '/api/v6/playlist/detail', { id: pid, n: String(Math.max(100, Math.min(from + size, 1000))), s: '0' }, cookie)
+    const p = d.playlist && typeof d.playlist === 'object' ? d.playlist : {}
+    const details = new Map()
+    for (const s of Array.isArray(p.tracks) ? p.tracks : []) {
+      if (s && s.id != null) details.set(String(s.id), s)
+    }
+    const ids = toTrackIds(p.trackIds).map((t) => t.id)
+    for (const sid of details.keys()) if (!ids.includes(sid)) ids.push(sid)
+    const total = Number(p.trackCount) || ids.length
+    const slice = ids.slice(from, from + size)
+    const missing = slice.filter((sid) => !details.has(sid))
+    if (missing.length > 0) {
+      const extra = await songDetails(cookie, missing)
+      for (const [sid, song] of extra) if (!details.has(sid)) details.set(sid, song)
+    }
+    const tracks = []
+    for (const sid of slice) {
+      const s = details.get(sid)
+      if (s) tracks.push(songToTrack(s))
+    }
+    return {
+      playlist: {
+        id: pid,
+        name: cleanText(p.name, 100) || '歌单',
+        coverUrl: typeof p.coverImgUrl === 'string' && /^https?:\/\//.test(p.coverImgUrl) ? p.coverImgUrl : null,
+        trackCount: total,
+      },
+      tracks,
+      offset: from,
+      more: from + slice.length < ids.length,
+    }
+  }
+
   /** 公开搜索（无需登录；0.8.12 平台核实层：没有平台 id 的导入曲用它找自己平台的歌曲页）。
    * keyword → [{ id, title, artist, album, durationMs }]，按相关度 */
   async function search(keyword, { limit = 5 } = {}) {
@@ -358,5 +445,5 @@ export function createNetease({ fetchImpl, timeoutMs = 15000 } = {}) {
     }
   }
 
-  return { qrKey, qrPoll, account, likedPlaylist, likedIds, songDetails, search, likedTracks, newReleases, stream }
+  return { qrKey, qrPoll, account, likedPlaylist, likedIds, songDetails, search, likedTracks, newReleases, stream, userPlaylists, playlistTracks }
 }

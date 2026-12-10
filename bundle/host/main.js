@@ -26,6 +26,7 @@ import { createStarter } from './starter.js'
 import { createOnboarding, registerOnboardingRoutes } from './onboarding.js'
 import { createAccounts } from './accounts.js'
 import { createLikedSync, registerLikedSyncRoutes } from './liked-sync.js'
+import { createOnlinePlaylists, registerOnlinePlaylistRoutes } from './online-playlists.js'
 import { createAppleSync, registerAppleSyncRoutes } from './apple-sync.js'
 import { createAppleImportWatcher } from './providers/apple-import-watcher.js'
 import { createProviders } from './providers/index.js'
@@ -131,6 +132,8 @@ export function apply(ctx, config = {}) {
     // 导入完成后立刻把新 ♥ 排进后台扫描（found 的会跳过，只扫还没结果的）
     onImported: () => { sourceScan.scheduleMissing().catch((err) => logger.warn?.(`dsh-music: 音源扫描排队失败: ${err.message}`)) },
   })
+  // 清单 §3.17：各平台「我的歌单」只读列表（和喜欢导入同一套登录态；不登录就只是 401，不发任何请求）
+  const onlinePlaylists = createOnlinePlaylists({ accounts, providers: providerInstances, logger })
   // 十九期：Apple Music 收藏 / 歌单同步（macOS Music.app 原生 + 网页书签脚本 + 文件导入三条路径汇到同一快照）；
   // 同样默认开启但完全被动：不连接、不触发就不发任何请求；config.appleMusic=false 关闭，config.appleAutoSyncHours=0 关掉自动同步。
   // 自动同步（macOS）：启动后 15 s 内若从未同步 / 已到期就先同步一次，Music.app 没开则每 10 分钟补试，成功后每 N 小时一次。
@@ -160,6 +163,7 @@ export function apply(ctx, config = {}) {
       ...registerPlaylistRoutes(ctx.webServer, { playlists, logger }),
       ...registerOnboardingRoutes(ctx.webServer, { onboarding, logger }),
       ...registerLikedSyncRoutes(ctx.webServer, { likedSync, logger }),
+      ...registerOnlinePlaylistRoutes(ctx.webServer, { onlinePlaylists, logger }),
       ...registerStreamRoutes(ctx.webServer, { stream, logger }),
       ...registerEventRoutes(ctx.webServer, { events, logger }),
       ...registerSettingsRoutes(ctx.webServer, { settings, logger }),
@@ -168,6 +172,7 @@ export function apply(ctx, config = {}) {
     return () => {
       for (const dispose of disposers) dispose()
       if (likedSync) likedSync.dispose()
+      onlinePlaylists.dispose()
       qishuiSigner.dispose()
       if (appleWatcher) appleWatcher.dispose()
       if (appleSync) appleSync.dispose()

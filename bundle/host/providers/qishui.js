@@ -54,6 +54,8 @@ const PAGE_SIZE = 100
 const MAX_PAGES = 60
 /** 歌单详情最多翻 20 页（libresoda 同值） */
 const PLAYLIST_MAX_PAGES = 20
+/** 翻完的歌单缓存多久（清单 §3.17：往下翻页不重复请求） */
+const PLAYLIST_CACHE_MS = 5 * 60 * 1000
 /** 「我喜欢的音乐」自动歌单（title 恰为此，或 type 1 且标题含「喜欢」） */
 const LIKED_PLAYLIST_TITLE = '我喜欢的音乐'
 
@@ -309,6 +311,17 @@ export function pickLikedPlaylist(playlists) {
     || null
 }
 
+/** 封面字段 → 第一个 http(s) 地址或 null：{ urls:[…] } 或字符串（协议相对 // 补 https:，其余相对路径不认） */
+export function coverOf(cover) {
+  let s = ''
+  if (isObj(cover)) s = Array.isArray(cover.urls) && typeof cover.urls[0] === 'string' ? cover.urls[0] : ''
+  else if (typeof cover === 'string') s = cover
+  s = s.trim()
+  if (!s) return null
+  if (/^https?:\/\//.test(s)) return s
+  return s.startsWith('//') ? 'https:' + s : null
+}
+
 /** passport 响应的 data：{ error_code, data:{…} } 或直接平铺 */
 function passportData(json) {
   return isObj(json && json.data) ? json.data : (json || {})
@@ -340,6 +353,8 @@ export function createQishui(opts = {}) {
   const identity = opts.identity || createPassportIdentity()
   /** 二维码会话：token → { createdAt, cookie(get_qrcode 下发的 passport_csrf_token 等), isFrontier, lastPollAt, channel } */
   const sessions = new Map()
+  /** 翻完的歌单：playlistId → { at, meta, tracks } */
+  const playlistCache = new Map()
   /** PC 端公共参数：设备身份在进程内固定（passport 按设备做风控，每次换随机设备容易被限流） */
   const deviceSeed = now()
   const pcParams = {
@@ -622,16 +637,27 @@ export function createQishui(opts = {}) {
   }
 
   /**
-   * 「我喜欢的音乐」歌单的全部曲目（/luna/pc/playlist/detail，cursor 分页）→ [{ platformId, title, artist, album, durationMs, likedAt }]
+   * 一张歌单翻完 → { meta:{ id, name, coverUrl, trackCount }, tracks: [统一曲目…] }
+   * /luna/pc/playlist/detail 按游标翻页（PLAYLIST_MAX_PAGES 页 × PAGE_SIZE 首封顶）。
    * 条目 type==='track'，歌曲在 entity.track_wrapper.track（也兼容 entity.track）；按 id 去重。
    */
-  async function collectPlaylist(playlistId, cookie) {
+  async function walkPlaylist(playlistId, cookie) {
     const tracks = []
     const seen = new Set()
     const seenCursors = new Set()
     let cursor = ''
+    let meta = null
     for (let page = 0; page < PLAYLIST_MAX_PAGES; page++) {
       const json = await pcGet('/luna/pc/playlist/detail', { playlist_id: String(playlistId), cursor, count: PAGE_SIZE }, cookie)
+      if (!meta) {
+        const p = isObj(json.playlist) ? json.playlist : {}
+        meta = {
+          id: String(playlistId),
+          name: cleanText(p.title || p.name, 100) || '歌单',
+          coverUrl: coverOf(p.url_cover || p.cover),
+          trackCount: Number(p.count_tracks ?? p.track_cnt) || null,
+        }
+      }
       const items = Array.isArray(json.media_resources) ? json.media_resources : []
       for (const item of items) {
         if (!isObj(item) || (item.type != null && item.type !== 'track')) continue
@@ -640,7 +666,7 @@ export function createQishui(opts = {}) {
         const id = String(payload.id)
         if (seen.has(id)) continue
         seen.add(id)
-        tracks.push(normalizeTrack(payload))
+        tracks.push({ ...normalizeTrack(payload), coverUrl: coverOf(isObj(payload.album) ? payload.album.url_cover : null) })
       }
       const next = json.next_cursor != null && String(json.next_cursor).trim() !== '' ? String(json.next_cursor).trim() : ''
       if (!next || next === cursor || seenCursors.has(next)) break
@@ -648,7 +674,58 @@ export function createQishui(opts = {}) {
       seenCursors.add(next)
       cursor = next
     }
-    return tracks
+    return { meta: meta || { id: String(playlistId), name: '歌单', coverUrl: null, trackCount: null }, tracks }
+  }
+
+  /**
+   * 「我喜欢的音乐」歌单的全部曲目（/luna/pc/playlist/detail，cursor 分页）→ [{ platformId, title, artist, album, durationMs, likedAt }]
+   * 条目 type==='track'，歌曲在 entity.track_wrapper.track（也兼容 entity.track）；按 id 去重。
+   */
+  async function collectPlaylist(playlistId, cookie) {
+    return (await walkPlaylist(playlistId, cookie)).tracks
+  }
+
+  /** 我的歌单（清单 §3.17）→ [{ id, name, coverUrl, trackCount, kind, creator, specialType }]
+   * /luna/pc/me/playlist 一页 100 张（2026-12 实测：playlists + total_num，没有下一页游标）。
+   * 汽水 PC 端只列自建的（含「抖音收藏的音乐」这类自动歌单），没有「收藏别人的歌单」这一组；
+   * 「我喜欢的音乐」不进来，它有自己的页面。 */
+  async function userPlaylists(cookie) {
+    const json = await pcGet('/luna/pc/me/playlist', { cursor: '', count: PAGE_SIZE }, cookie)
+    const list = (Array.isArray(json.playlists) ? json.playlists : []).filter(isObj)
+    const liked = pickLikedPlaylist(list)
+    return list
+      .filter((p) => p.id != null && !(liked && String(p.id) === String(liked.id)))
+      .map((p) => ({
+        id: String(p.id),
+        name: cleanText(p.title, 100) || '未命名歌单',
+        coverUrl: coverOf(p.url_cover),
+        trackCount: Number(p.count_tracks) || 0,
+        kind: 'own',
+        creator: cleanText(p.owner && p.owner.nickname, 64) || null,
+        specialType: Number(p.type) || 0,
+      }))
+  }
+
+  /**
+   * 歌单一页曲目（清单 §3.17）→ { playlist:{ id, name, coverUrl, trackCount }, tracks, offset, more }
+   * 详情接口是游标翻页、没有「从第几首开始」的参数：整张翻完再按 offset / limit 切一页；
+   * 翻完的结果按歌单缓存 PLAYLIST_CACHE_MS，往下翻不重复请求。
+   */
+  async function playlistTracks(cookie, playlistId, { offset = 0, limit = 100 } = {}) {
+    const pid = String(playlistId == null ? '' : playlistId).trim()
+    if (!/^\d{1,30}$/.test(pid)) throw httpError('汽水音乐歌单 id 不合法', 400)
+    const from = Math.max(0, Number(offset) || 0)
+    const size = Math.max(1, Math.min(Number(limit) || 100, 100))
+    const hit = playlistCache.get(pid)
+    const full = hit && now() - hit.at < PLAYLIST_CACHE_MS ? hit : { ...await walkPlaylist(pid, cookie), at: now() }
+    playlistCache.set(pid, full)
+    const slice = full.tracks.slice(from, from + size)
+    return {
+      playlist: { ...full.meta, trackCount: full.meta.trackCount || full.tracks.length },
+      tracks: slice,
+      offset: from,
+      more: from + slice.length < full.tracks.length,
+    }
   }
 
   /**
@@ -755,7 +832,8 @@ export function createQishui(opts = {}) {
     if (sweeper) clearInterval(sweeper)
     for (const session of sessions.values()) closeSession(session)
     sessions.clear()
+    playlistCache.clear()
   }
 
-  return { qrCreate, qrPoll, account, likedTracks, songDetails, stream, dispose }
+  return { qrCreate, qrPoll, account, likedTracks, songDetails, stream, userPlaylists, playlistTracks, dispose }
 }

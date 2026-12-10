@@ -96,9 +96,8 @@ export function createQQMusic({ fetchImpl, timeoutMs = 15000 } = {}) {
     return a
   }
 
-  /** 「我喜欢」歌单：优先歌单列表里 dirid===201 的项，回退个人主页 mymusic[0] */
-  async function likedDir(authInput) {
-    const a = auth(authInput)
+  /** 自建歌单列表（fcg_user_created_diss，一页 200 张）→ { list: [...disslist], nickname }；登录态失效 → 401 */
+  async function createdDiss(a) {
     const g = gtk(a.keyst)
     const uin = encodeURIComponent(a.musicid)
     const j = await get(
@@ -107,10 +106,19 @@ export function createQQMusic({ fetchImpl, timeoutMs = 15000 } = {}) {
     )
     if (isAuthFail(j)) throw httpError('QQ 音乐 Cookie 已失效或未登录，请重新登录 y.qq.com 后复制 Cookie', 401)
     if (!j || Number(j.code) !== 0 || !j.data) throw httpError(`获取 QQ 音乐歌单失败（${describe(j)}）`, 502)
-    const fav = (Array.isArray(j.data.disslist) ? j.data.disslist : []).find((d) => d && d.dirid === 201)
+    return { list: Array.isArray(j.data.disslist) ? j.data.disslist : [], nickname: cleanText(j.data.hostname, 64) || a.nickname }
+  }
+
+  /** 「我喜欢」歌单：优先歌单列表里 dirid===201 的项，回退个人主页 mymusic[0] */
+  async function likedDir(authInput) {
+    const a = auth(authInput)
+    const { list, nickname } = await createdDiss(a)
+    const fav = list.find((d) => d && d.dirid === 201)
     if (fav && fav.tid) {
-      return { tid: String(fav.tid), name: cleanText(fav.diss_name, 100) || '我喜欢', songCount: Number(fav.song_cnt) || 0, nickname: cleanText(j.data.hostname, 64) || a.nickname }
+      return { tid: String(fav.tid), name: cleanText(fav.diss_name, 100) || '我喜欢', songCount: Number(fav.song_cnt) || 0, nickname }
     }
+    const g = gtk(a.keyst)
+    const uin = encodeURIComponent(a.musicid)
     const home = await get(
       `https://c.y.qq.com/rsc/fcgi-bin/fcg_get_profile_homepage.fcg?g_tk=${g}&loginUin=0&hostUin=0&format=json&inCharset=utf8&outCharset=utf-8&notice=0&platform=yqq.json&needNewCode=0&cid=205360838&userid=${uin}&reqfrom=1`,
       a.cookie,
@@ -186,6 +194,99 @@ export function createQQMusic({ fetchImpl, timeoutMs = 15000 } = {}) {
       })
     }
     return tracks
+  }
+
+  /** 我的歌单（清单 §3.17）→ [{ id, name, coverUrl, trackCount, kind, creator, specialType }]
+   *  QQ 这边只有「自建」一组：fcg_user_created_diss 只回自建的；收藏的歌单
+   *  （musicu music.musicasset.PlaylistBaseRead.GetFavoritePlaylist）2026-12 实测一律 code 40000，拿不到。
+   *  「我喜欢」（dirid 201）不进来，它有自己的页面。 */
+  async function userPlaylists(authInput) {
+    const a = auth(authInput)
+    const { list, nickname } = await createdDiss(a)
+    return list
+      .filter((d) => d && Number(d.tid) > 0 && Number(d.dirid) !== 201) /* tid 0 =「QZone 背景音乐」这种虚拟歌单，取不到曲目 */
+      .map((d) => ({
+        id: String(d.tid),
+        name: cleanText(d.diss_name, 100) || '未命名歌单',
+        coverUrl: coverOf(d.diss_cover),
+        trackCount: Number(d.song_cnt) || 0,
+        kind: 'own',
+        creator: nickname || null,
+        specialType: Number(d.dirid) || 0,
+      }))
+  }
+
+  /** 歌单一页曲目 → { playlist:{ id, name, coverUrl, trackCount }, tracks:[…], offset, more }
+   *  musicu uniform_get_Dissinfo 按 song_begin / song_num 取一页（dirinfo 带歌单名与封面）；
+   *  第一页新接口失败且不是登录问题时退回旧接口（整张歌单一次回，只切出第一页）。 */
+  async function playlistTracks(authInput, tid, { offset = 0, limit = 100 } = {}) {
+    const a = auth(authInput)
+    const id = String(tid == null ? '' : tid).trim()
+    if (!/^\d{1,20}$/.test(id)) throw httpError('QQ 音乐歌单 id 不合法', 400)
+    const from = Math.max(0, Number(offset) || 0)
+    const size = Math.max(1, Math.min(Number(limit) || 100, 100))
+    const payload = {
+      comm: { g_tk: gtk(a.keyst), uin: a.uin ? Number(a.uin) : 0, format: 'json', inCharset: 'utf-8', outCharset: 'utf-8', notice: 0, platform: 'yqq.json', needNewCode: 0 },
+      req_0: {
+        module: 'music.srfDissInfo.aiDissInfo',
+        method: 'uniform_get_Dissinfo',
+        param: { disstid: Number(id), song_begin: from, song_num: size, userinfo: 1, tag: 1, orderlist: 1 },
+      },
+    }
+    let dirinfo = {}
+    let raw
+    let total = null
+    try {
+      const j = await get(MUSICU + '?data=' + encodeURIComponent(JSON.stringify(payload)), a.cookie)
+      const r0 = (j && j.req_0) || {}
+      const d = r0.data || {}
+      if (isAuthFail(j) || isAuthFail(r0) || isAuthFail(d)) throw httpError('QQ 音乐 Cookie 已失效或未登录，请重新登录 y.qq.com 后复制 Cookie', 401)
+      if (Number(r0.code) !== 0 || (d.code != null && Number(d.code) !== 0)) throw httpError(`获取 QQ 音乐歌单曲目失败（${describe(j)} / ${describe(r0)} / ${describe(d)}）`, 502)
+      raw = Array.isArray(d.songlist) ? d.songlist : []
+      dirinfo = d.dirinfo && typeof d.dirinfo === 'object' ? d.dirinfo : {}
+      total = Number(d.total_song_num ?? dirinfo.song_num)
+    } catch (err) {
+      if (err && err.status === 401) throw err
+      if (from > 0) throw err
+      const j = await get(
+        `https://c.y.qq.com/qzone/fcg-bin/fcg_ucc_getcdinfo_byids_cp.fcg?type=1&json=1&utf8=1&onlysong=0&nosigned=1&disstid=${encodeURIComponent(id)}&g_tk=${gtk(a.keyst)}&loginUin=0&hostUin=0&format=json&inCharset=utf8&outCharset=utf-8&notice=0&platform=yqq.json&needNewCode=0`,
+        a.cookie,
+      )
+      if (isAuthFail(j)) throw httpError('QQ 音乐 Cookie 已失效或未登录，请重新登录 y.qq.com 后复制 Cookie', 401)
+      const cd = j && Array.isArray(j.cdlist) ? j.cdlist[0] : null
+      if (!cd || !Array.isArray(cd.songlist)) throw httpError(`获取 QQ 音乐歌单曲目失败（${describe(j)}）`, 502)
+      raw = cd.songlist.slice(from, from + size)
+      dirinfo = cd
+      total = cd.songnum ?? cd.total_song_num ?? cd.songlist.length
+    }
+    const count = Number.isFinite(Number(total)) ? Number(total) : null
+    const tracks = []
+    for (const s of raw) {
+      const track = normalize([s])[0]
+      if (!track) continue
+      const albumMid = (s.album && s.album.mid) || s.albummid || ''
+      if (albumMid) track.coverUrl = `https://y.qq.com/music/photo_new/T002R300x300M000${albumMid}.jpg`
+      tracks.push(track)
+    }
+    return {
+      playlist: {
+        id,
+        name: cleanText(dirinfo.title || dirinfo.dissname, 100) || '歌单',
+        coverUrl: coverOf(dirinfo.picurl || dirinfo.logo),
+        trackCount: count || raw.length,
+      },
+      tracks,
+      offset: from,
+      more: count == null ? raw.length >= size : from + raw.length < count,
+    }
+  }
+
+  /** 歌单封面：接口给的是相对路径（/music/…）或空 → 绝对地址或 null */
+  function coverOf(path) {
+    const s = String(path || '').trim()
+    if (!s) return null
+    if (/^https?:\/\//.test(s)) return s
+    return /^\/\//.test(s) ? 'https:' + s : 'https://y.qq.com' + (s.startsWith('/') ? s : '/' + s)
   }
 
   /** 校验 Cookie 并返回账号摘要（顺带探测「我喜欢」歌单） */
@@ -312,5 +413,5 @@ export function createQQMusic({ fetchImpl, timeoutMs = 15000 } = {}) {
     return null
   }
 
-  return { probe, likedTracks, songDetails, stream, parseCookie: parseQQCookie }
+  return { probe, likedTracks, songDetails, stream, userPlaylists, playlistTracks, parseCookie: parseQQCookie }
 }

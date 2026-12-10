@@ -9,6 +9,9 @@
  *   - search(keyword)：公开搜索（仅网易云有）。
  *   - newReleases()：新歌榜（仅网易云有）。
  *   - stream(account, quality)：播放地址（0.8.29 取流）→ `{ url, quality, preview, replayGain?, clipStartMs? }` 或 null。
+ *   - userPlaylists(account)：我的歌单（清单 §3.17）→ `[{ id, name, coverUrl, trackCount, kind, creator, specialType }]`，
+ *     kind ∈ own 我建的 / collect 收藏别人的；caps.playlistKinds 说明这家有哪几组。
+ *   - playlistTracks(account, id, { offset, limit })：歌单一页 → `{ playlist, tracks, offset, more }`。
  * 加平台 = 在这里加一份 spec；liked-sync / 平台核实层 / 取流按能力调用，不用改。
  */
 import { createNetease } from './netease.js'
@@ -20,12 +23,16 @@ export const SPECS = [
   {
     id: 'netease',
     label: '网易云音乐',
-    caps: { qr: true, likedTracks: true, account: true, verifyDetail: true, search: true, newReleases: true, stream: true },
+    caps: { qr: true, likedTracks: true, account: true, verifyDetail: true, search: true, newReleases: true, stream: true, userPlaylists: true, playlistKinds: ['own', 'collect'] },
     create: () => createNetease({}),
     account: (p, cookie) => p.account(cookie),
     likedTracks: (p, account) => p.likedTracks(account.cookie, account.uid),
     /* 播放地址（0.8.29 取流）：{ url, quality, preview, replayGain? } 或 null */
     stream: (p, account, quality) => p.stream(account.cookie, account.platformId, quality),
+    /* 我的歌单（清单 §3.17）→ [{ id, name, coverUrl, trackCount, kind, creator, specialType }] */
+    userPlaylists: (p, account) => p.userPlaylists(account.cookie, account.uid),
+    /* 歌单一页 → { playlist:{ id, name, coverUrl, trackCount }, tracks, offset, more } */
+    playlistTracks: (p, account, id, page) => p.playlistTracks(account.cookie, id, page),
     verifyDetail: (p, id) => p.songDetails(undefined, [id]).then((map) => {
       const s = map.get(String(id))
       return s && {
@@ -39,7 +46,7 @@ export const SPECS = [
   {
     id: 'qq',
     label: 'QQ 音乐',
-    caps: { cookie: true, likedTracks: true, account: true, verifyDetail: true, stream: true },
+    caps: { cookie: true, likedTracks: true, account: true, verifyDetail: true, stream: true, userPlaylists: true, playlistKinds: ['own'] },
     create: () => createQQMusic({}),
     /* QQ 的登录态就是 Cookie 本体：probe 既校验也探测「我喜欢」歌单 */
     /* 第三参是落盘账号对象：有 account 方法的平台（fake/未来平台）直接用它刷新，没有才走 probe */
@@ -47,6 +54,8 @@ export const SPECS = [
     likedTracks: (p, account) => p.likedTracks(account.cookie),
     /* 播放地址（0.8.29 取流）：{ url, quality, preview } 或 null */
     stream: (p, account, quality) => p.stream(account.cookie, account.platformId, quality),
+    userPlaylists: (p, account) => p.userPlaylists(account.cookie),
+    playlistTracks: (p, account, id, page) => p.playlistTracks(account.cookie, id, page),
     verifyDetail: (p, id) => p.songDetails([id]).then((map) => {
       const s = map.get(String(id))
       return s && {
@@ -60,13 +69,15 @@ export const SPECS = [
   {
     id: 'qishui',
     label: '汽水音乐',
-    caps: { qr: true, likedTracks: true, account: true, verifyDetail: true, stream: true },
+    caps: { qr: true, likedTracks: true, account: true, verifyDetail: true, stream: true, userPlaylists: true, playlistKinds: ['own'] },
     /* 签名器由 main.js 注入（本机 Chrome + 官方 bdms.js）；没有就退回未签名直连 */
     create: ({ signer, logger }) => createQishui({ signer, logger }),
     account: (p, cookie) => p.account(cookie),
     likedTracks: (p, account) => p.likedTracks(account.cookie, account.uid),
     /* 播放地址（0.8.29 取流）：seo_track 的 track_player → { url, quality, preview, clipStartMs? } 或 null */
     stream: (p, account, quality) => p.stream(account.cookie, account.platformId, quality),
+    userPlaylists: (p, account) => p.userPlaylists(account.cookie),
+    playlistTracks: (p, account, id, page) => p.playlistTracks(account.cookie, id, page),
     verifyDetail: (p, id) => p.songDetails([id]).then((map) => {
       const s = map.get(String(id))
       return s && {
