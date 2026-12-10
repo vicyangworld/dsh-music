@@ -10,7 +10,7 @@
   - `bundle/host/**` → 新增或扩 `tests/*.test.mjs`（node:test 风格）；
   - `bundle/client/index.js` → `scripts/client-render-smoke.mjs` 加场景（该脚本 6000+ 行、961 项，是客户端行为的唯一真凭据）；
   - `bundle/package.json` 的 `files` / `locale` / `docs/DETAIL.md` → `tests/packaging-check.mjs`；
-  - 持久化存储加新文件 → 「清空插件数据」的地图（`bundle/host/routes.js` 的 clear 分支）+ 对应测试同步扩。
+  - 持久化存储加新文件 → 「清空插件数据」的地图（`bundle/host/data-map.js` 的 `HOST_PATHS` / `CLIENT_STORAGE` / `CLIENT_SESSION_KEYS`）+ 给对应 store 加只清内存的 `forget()`；漏了 `tests/data-map.test.mjs` 就红。
 - **许可证红线**：`dsh-music-panel/`（本地克隆）与其上游 Folia 是 AGPL-3.0-only，本插件 MIT——**只借思路、行为规格、常数、接口形状，代码自己写**；能照搬的唯一例外是登记过的镜像 / 适配层（见 `docs/borrow-from-panel.md`）。
 - **数据只写 `~/.dsh/dsh-music/`**：插件数据目录是唯一写入口；`~/Music/spotify-liked/` 只读（spotify-sync 的地盘），入库只写 `~/Music/dsh-music/`。
 - **文档命名用中文**（`docs/` 下）；平台约定名（README.md / AGENTS.md / CHANGELOG.md / LICENSE / THIRD_PARTY_NOTICES.md）除外。

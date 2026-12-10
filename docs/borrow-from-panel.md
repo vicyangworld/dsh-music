@@ -198,6 +198,12 @@
 
 `bundle/host/env-probe.js`：`createEnvProbe({ storage, config, library, accounts, webServer, binResolver })` → `probe({ countFiles })` 回一张 `{ k, s, t }` 列表（一项一行，固定顺序，任何一项查崩只坏那一行）；`recordProbe()` 把它记进诊断日志（一行汇总 + 每个问题各一行，过打码）。`bundle/host/diagnostics.js` 的 `music_diagnostics` 多一个 `probe` 动作（`summary` / `query` / `probe`），现查现记、逐行回给模型；`bundle/host/main.js` 在启动首扫完自动跑一次。媒体路由自测是「自己当一回浏览器」：对本机一首本地歌发 `GET /dsh-music/audio/<id>`，带 `Range: bytes=0-1` 和 `Origin`，只看状态码和跨源头，不下载正文。测试 `tests/env-probe.test.mjs`。
 
+### 30. 清空插件数据一张地图（§4.2）— ✅ 已落地（2026-12-11，`b95d34b`）
+
+> 借鉴清单 §4.2。只借思路：「类别 → 要删的文件 + 要丢的内存副本」一张表，没登记的类别测试就红；先删文件再丢内存副本。代码自写，没有搬对方的行。
+
+`bundle/host/data-map.js`：`HOST_PATHS`（31 条落盘点）、`CLIENT_STORAGE` / `CLIENT_SESSION_KEYS`（浏览器里的键）、`NEVER_TOUCH`（刻意不动的）三张表；`createDataMap(stores)` 给出 `map()`（每类的大小和文件数）和 `clear(category)`（回执：清了什么、跳过了什么、要清的浏览器键）；`registerDataMapRoutes` 挂 `GET /dsh-music/api/data/map`、`POST /dsh-music/api/data/clear`。各 store 各加一个只清内存的 `forget()`。和对方 `data-clear.js` 的三处不同：① 对方只管主机里的文件，这里多一层——浏览器里的两个键由客户端照主机回执自己删；② 在用的不清是硬规矩（下载 / 试听 / 首启曲 / 同步在跑直接 409，并说明谁在忙），对方那张表没有这层；③ 「清缓存」后自动重扫重建曲库索引，「清首启设置」时把欢迎页挂上去的自选目录从曲库摘掉，对方是纯删。界面在设置页「清空插件数据」一节。`tests/data-map.test.mjs` 29 项 + 冒烟 §4.2 段 36 项。
+
 ## 三、UI 层面（可选，按需）
 
 ### 7. Folia 歌词舞台与封面取色
