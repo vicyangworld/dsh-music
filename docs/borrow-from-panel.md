@@ -132,6 +132,12 @@
 
 `bundle/host/playback.js`：`playback.json` 从「只有 id 列表」扩成「队列整份 `queueFull` + 当前下标 `queueIndex`」，库里的记 id、没入库的条目存行内字段，超过 500 条只带当前这首往后的 500 条；校验、原子写、`.bak`。客户端 `createPlayer`：`restoreSession()` 窗口一开读回（不出声、不写主机），播放栏 / 迷你条小标「上次听到 ××:××」+ 播放键「继续播放」；位置心跳只报位置，选歌 / 跳歌才报整份。`GET /dsh-music/api/playback` 顺带把存档给回来。测试：`tests/playback-session.test.mjs`、client-render-smoke §3.2 段。
 
+### 19. 曲库文件夹有变化时自动重扫 — ✅ 已落地（2026-12-10，`1be876e`）
+
+> 借鉴清单 §3.11。只借思路：`media/watch.js`「盯着曲库根、防抖 + 限速、扫完推一次变更」；常量照它的来（防抖 2 秒、最小间隔 10 秒）。代码自写。
+
+主机三件：`bundle/host/library-watch.js`（递归 `fs.watch` + 防抖门）、`events.js`（SSE 集线器，`GET /dsh-music/api/events`，25 秒心跳、最多 8 个连接）、`settings.js`（主机侧设置 `~/.dsh/dsh-music/settings.json`，目前只有 `autoRescan`，默认开）。另加 `GET /dsh-music/api/library/version`（只回 `{ scannedAt, count }`）。客户端 `createLibrary` 多一个 `watch()`：fetch 流式读事件流，连不上 / 不放流自动退回每 20 秒问版本，断了退避重连；设置 → 音乐库里一组开关。测试：`tests/library-watch.test.mjs`、client-render-smoke §3.11 段。
+
 ## 三、UI 层面（可选，按需）
 
 ### 7. Folia 歌词舞台与封面取色
