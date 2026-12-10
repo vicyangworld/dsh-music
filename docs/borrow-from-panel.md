@@ -120,6 +120,12 @@
 
 `bundle/client/index.js` `createPlayer` 内：`setSleep(分钟)` / `setSleepAfter` / `clearSleep` / `cycleSleep`，状态 `sleepAt`（截止时间戳）、`sleepMinutes`、`sleepAfter`、`sleepLeftMs`，都写 `dsh-music.prefs`；到点 `audio.pause()`，「播完这首停」在 `advance(true)` 里生效。界面：播放栏 `SleepButton`（轮换键）+ 歌名旁小标，迷你条 ··· 里 `SleepMenuItems` 一组五项。测试：client-render-smoke §3.3 段（1033 → 1061）。同一次提交修了冒烟 `check()` 把字符串当 PASS 的问题。
 
+### 17. 队列三件套（下一首播放 / 移到末尾 / 从队列移除）— ✅ 已落地（2026-12-10，`eab702f`）
+
+> 借鉴清单 §3.4。只借思路：`removeQueueAt(at)` 的「移除正在放的 = 接着放它后面那首、`min(at, len-1)` 夹住下标」，代码自写。
+
+`bundle/client/index.js` `createPlayer` 内：纯运算 `queueInsertAfter / queueMove / queueRemove`，动作 `playNext` / `playQueueNext` / `moveInQueue` / `removeFromQueue`。「下一首播放」挂 `upNext`（只认排在当前歌后面的），`advance(true)` 与 `skipFailed()` 都先放它。界面：`TrackRow` 加 `queueCtl` / `onPlayNext` 两个 props，队列页签行三颗钮、曲库 / 搜索 / 歌单详情行一颗钮。测试：client-render-smoke §3.4 段（1061 → 1099）。
+
 ## 三、UI 层面（可选，按需）
 
 ### 7. Folia 歌词舞台与封面取色
@@ -182,3 +188,4 @@ panel 在 `conversation.input.right`（发送键左边）只放了一颗队列�
 | 输入框槽位（#14） | `dsh-music-panel/src/client/app/plugin.js:218-262`、`src/client/components/ui/composer/cluster.js` |
 | 播放失败策略（#13） | `dsh-music-panel/src/client/services/player/engine/online-failure.js`（`afterFailure`；常数 `SKIP_DELAY_MS=3000`、`MAX_UNAVAILABLE_AUTO_SKIP_COUNT=2` 来自 Folia） |
 | 落盘（#15） | `dsh-music-panel/src/host/stores/json-store.js`（`writeJsonAtomic` / `withJsonLock` / `readJsonWithBackup`，只借思路） |
+| 队列三件套（#17） | `dsh-music-panel/src/client/services/player/core.js`（`playNext(at)` / `removeQueueAt(at)`，只借思路） |
