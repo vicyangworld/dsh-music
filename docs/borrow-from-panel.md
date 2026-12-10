@@ -150,6 +150,12 @@
 
 `bundle/host/audio-focus.js`：登记簿（同时几份取压得最狠的；每份带有效期）+ 三条路由（`duck` 开始 / 结束、`status`、`config`）。客户端在 `createPlayer` 里：本窗口那一层和主机那一层各管各的，生效倍率取两层里更低的，乘在元素音量上（和响度均衡在音频图里加的增益相乘，互不覆盖）；按那一份的 `fadeMs` 渐变、到期自动淡回来。测试：`tests/audio-focus.test.mjs`、client-render-smoke §3.6 段。
 
+### 22. 输入框上方的歌词条（§3.7 第 5 步）— ✅ 已落地（2026-12-10，`0ff8e3b`）
+
+> 借鉴清单 §3.7 第 5 步。只借思路：槽位（`conversation.input.dock`）、一行里的三样东西（音符 + EQ + 当前句）、「前奏先亮首句」「没词兜底歌名」「强调色跟着封面走、取不到用品牌色」「单独开关、默认不开」。代码自写。panel 那边默认开、还带翻译开关——本项目的歌词模型没有翻译，没借；默认关是因为它占输入框的高度（清单里写明「最容易招人烦」）。
+
+`bundle/client/index.js`：`conversation.input.dock` 挂 `dsh-music.composer-lyrics`（order 30，排在待发队列之下）。整行一颗按钮，当前行算法和播放栏同一套，点进「正在播放」；歌词谁用谁取。封面取色 `createCoverAccent()`：缩到 16×16、按色相 18 桶取主色、灰图回 `null`、按封面地址缓存——后面 §3.13「正在播放」页配色直接复用它。外面一层带槽位名的 `ComposerBoundary`，点击包 `safeCall`。测试：client-render-smoke §3.7 歌词条段（30 条，1249 → 1279）。
+
 ## 三、UI 层面（可选，按需）
 
 ### 7. Folia 歌词舞台与封面取色
@@ -215,3 +221,4 @@ panel 在 `conversation.input.right`（发送键左边）只放了一颗队列�
 | 队列三件套（#17） | `dsh-music-panel/src/client/services/player/core.js`（`playNext(at)` / `removeQueueAt(at)`，只借思路） |
 | 重启续播（#18） | `dsh-music-panel/src/client/services/player/session/persist.js`（队列快照、启动恢复、位置回写；主机侧 `playback.json`，只借思路） |
 | 模型点歌工具（#20，只借思路） | `dsh-music-panel/src/host/services/playback/control.js`、`src/client/services/player/engine/control-drainer.js`（工具名、动作、「消费者比面板活得久」） |
+| 输入框上方的歌词条（#22，只借思路） | `dsh-music-panel/src/client/components/ui/composer/lyrics.js`（一行的组成、前奏亮首句、强调色跟封面） |
