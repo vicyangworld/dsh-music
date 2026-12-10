@@ -28,6 +28,7 @@ import { createAccounts } from './accounts.js'
 import { createLikedSync, registerLikedSyncRoutes } from './liked-sync.js'
 import { createOnlinePlaylists, registerOnlinePlaylistRoutes } from './online-playlists.js'
 import { createControlQueue, createControlTool, registerControlRoutes } from './control.js'
+import { createAudioFocus, registerAudioFocusRoutes } from './audio-focus.js'
 import { createAppleSync, registerAppleSyncRoutes } from './apple-sync.js'
 import { createAppleImportWatcher } from './providers/apple-import-watcher.js'
 import { createProviders } from './providers/index.js'
@@ -137,6 +138,8 @@ export function apply(ctx, config = {}) {
   const onlinePlaylists = createOnlinePlaylists({ accounts, providers: providerInstances, logger })
   // 清单 §3.5 模型点歌：主机只排队、等回执；出声在浏览器（客户端常驻执行者长轮询取动作）
   const control = createControlQueue({ logger })
+  // 清单 §3.6 说话 / 朗读时压低音量：登记簿在主机（每个理由一份、到期自动作废），压音量在客户端；状态一变就经点歌队列广播给所有窗口
+  const audioFocus = createAudioFocus({ onChange: (duck) => control.submit({ action: 'duck', fanout: true, duck }) })
   // 十九期：Apple Music 收藏 / 歌单同步（macOS Music.app 原生 + 网页书签脚本 + 文件导入三条路径汇到同一快照）；
   // 同样默认开启但完全被动：不连接、不触发就不发任何请求；config.appleMusic=false 关闭，config.appleAutoSyncHours=0 关掉自动同步。
   // 自动同步（macOS）：启动后 15 s 内若从未同步 / 已到期就先同步一次，Music.app 没开则每 10 分钟补试，成功后每 N 小时一次。
@@ -168,6 +171,7 @@ export function apply(ctx, config = {}) {
       ...registerLikedSyncRoutes(ctx.webServer, { likedSync, logger }),
       ...registerOnlinePlaylistRoutes(ctx.webServer, { onlinePlaylists, logger }),
       ...registerControlRoutes(ctx.webServer, { control, logger }),
+      ...registerAudioFocusRoutes(ctx.webServer, { audioFocus, diagnostics }),
       ...registerStreamRoutes(ctx.webServer, { stream, logger }),
       ...registerEventRoutes(ctx.webServer, { events, logger }),
       ...registerSettingsRoutes(ctx.webServer, { settings, logger }),
@@ -177,6 +181,7 @@ export function apply(ctx, config = {}) {
       for (const dispose of disposers) dispose()
       if (likedSync) likedSync.dispose()
       onlinePlaylists.dispose()
+      audioFocus.dispose()
       control.dispose()
       qishuiSigner.dispose()
       if (appleWatcher) appleWatcher.dispose()

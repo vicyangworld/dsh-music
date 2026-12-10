@@ -3966,6 +3966,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       controlResult: (id, result) => request('/dsh-music/api/control/result', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, ...result }),
       }),
+      /* §3.6 说话 / 朗读时压低音量：主机登记簿现在的状态（窗口刚起来时对齐一次） */
+      audioFocusStatus: () => request('/dsh-music/api/audio-focus/status'),
         likedSyncNeteaseQr: () => request('/dsh-music/api/liked-sync/netease/qr', { method: 'POST' }),
         likedSyncNeteaseQrPoll: (key) => request('/dsh-music/api/liked-sync/netease/qr/poll?key=' + encodeURIComponent(key || '')),
         likedSyncQqQr: () => request('/dsh-music/api/liked-sync/qq/qr', { method: 'POST' }),
@@ -6147,6 +6149,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         errorCase: null, /* §3.1 这次失败的分类（missing / platform / network / unsupported / blocked / gone）：界面据此决定给不给「重新扫描」 */
         rescanning: false, /* 「重新扫描」正在跑 */
         soundSeq: 0, /* 出过几次声（每收到一次 playing 事件 +1）：§3.5 模型点歌靠它认「这一次真的出声了」，不被上一首残留的 playing 骗过去 */
+        duck: { active: false, level: 1, fadeMs: 0, reasons: [], mul: 1 }, /* §3.6 说话 / 朗读时压低音量：请求压到多少（level）、现在真的乘着的倍率（mul） */
         /* §3.2 重开之后摆回来的那一首（队列、歌名、位置都在，还没出声）：按播放 = 从原位置接着放；一装歌就清掉 */
         resumable: false,
         autoSkip: prefs.autoSkip !== false, /* §3.1 放不出来时自动跳下一首（设置里可关） */
@@ -7172,9 +7175,122 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         set({ position: target, seekVersion: snap().seekVersion + 1 });
       }
 
+      /* ================================================================
+       * §3.6 说话 / 朗读时压低音量（思路来自 dsh-music-panel 的 audio-focus，代码自写）。
+       * 两层各管各的：本窗口这一层（window.__dshMusicAudioFocus.begin / end——别的插件在同一个页面里调）
+       * 和主机那一层（别的插件走 HTTP → 主机登记簿 → 经点歌队列广播给每一扇窗口）。生效倍率取两层里更低的那个，
+       * 乘在元素音量上（audio.volume = 用户音量 × 倍率）：响度均衡是在音频图里另加增益，两者相乘、互不覆盖
+       * （量响度时按元素音量归一，压着也照量）。按下按这一份的 fadeMs 渐变（30 毫秒一步）；每一份带有效期，
+       * 到点自动回来——调用方忘了 end 也不会一直压着。 */
+      const DUCK_STEP_MS = 30;
+      const DUCK_LOCAL_TTL_MS = 60000;
+      const DUCK_LOCAL_LEVEL = 0.3;
+      const DUCK_LOCAL_FADE_MS = 300;
+      const localDucks = new Map(); // reason → { level, fadeMs, expiresAt }（本窗口这一层）
+      let hostDuck = { active: false, level: 1, fadeMs: 0, reasons: [] }; // 主机那一层
+      let duckMul = 1; // 现在真的乘在元素上的倍率
+      let duckTimer = null; // 渐变的一步，或本窗口那一层的到期
+      const duckReason = (value) => {
+        const key = typeof value === 'string' ? value.trim().toLowerCase() : '';
+        return /^[a-z0-9:_-]{1,64}$/.test(key) ? key : '';
+      };
+      const duckNum = (value) => (value === undefined || value === null || value === '' || !Number.isFinite(Number(value)) ? null : Number(value));
+      function pruneLocal() {
+        const at = Date.now();
+        let fade = 0;
+        for (const [reason, entry] of localDucks) {
+          if (entry.expiresAt <= at) { localDucks.delete(reason); if (entry.fadeMs > fade) fade = entry.fadeMs; }
+        }
+        return fade;
+      }
+      /* 现在该压到多少：两层里更低的那个 */
+      function duckTarget() {
+        let level = 1;
+        let fadeMs = 0;
+        for (const entry of localDucks.values()) if (entry.expiresAt > Date.now() && entry.level < level) { level = entry.level; fadeMs = entry.fadeMs; }
+        if (hostDuck.active && hostDuck.level < level) { level = hostDuck.level; fadeMs = hostDuck.fadeMs; }
+        return { level, fadeMs };
+      }
+      const duckState = () => {
+        const target = duckTarget();
+        return {
+          active: target.level < 1, level: target.level, fadeMs: target.fadeMs,
+          reasons: [...localDucks.keys(), ...(hostDuck.active ? hostDuck.reasons : [])],
+          mul: Math.round(duckMul * 1000) / 1000, // 现在真的乘着的倍率（渐变途中和 level 不一样）
+        };
+      };
+      function applyVolume() { if (audio) audio.volume = snap().volume * duckMul; }
+      /* 往目标倍率渐变：压下去按目标那一份的 fadeMs，松开按刚走掉的那一份的 fadeMs（releaseMs） */
+      function duckApply(releaseMs) {
+        if (duckTimer) { clearTimeout(duckTimer); duckTimer = null; }
+        const from = duckMul;
+        const to = duckTarget();
+        set({ duck: duckState() });
+        if (from === to.level) { armDuck(); return; }
+        const ms = to.level < from ? to.fadeMs || 0 : releaseMs || 0;
+        const steps = Math.max(1, Math.round(ms / DUCK_STEP_MS));
+        let i = 0;
+        const step = () => {
+          i += 1;
+          duckMul = i >= steps ? to.level : from + (to.level - from) * (i / steps);
+          applyVolume();
+          set({ duck: duckState() }); // 界面上「现在压着多少」跟着渐变走
+          if (i < steps) duckTimer = setTimeout(step, DUCK_STEP_MS);
+          else { duckTimer = null; armDuck(); }
+        };
+        duckTimer = setTimeout(step, steps > 1 ? DUCK_STEP_MS : 0);
+      }
+      /* 盯着本窗口那一层最早到期的一份：到点清掉、淡回来 */
+      function armDuck() {
+        if (duckTimer) { clearTimeout(duckTimer); duckTimer = null; }
+        let first = 0;
+        for (const entry of localDucks.values()) if (Number.isFinite(entry.expiresAt) && (!first || entry.expiresAt < first)) first = entry.expiresAt;
+        if (!first) return;
+        duckTimer = setTimeout(() => { duckTimer = null; duckApply(pruneLocal()); }, Math.max(0, first - Date.now()));
+      }
+      /* 本窗口这一层：{ reason, level?, fadeMs?, ttlMs? }；同一个理由重复调 = 续期 + 换参数 */
+      function beginDuck(reason, opts) {
+        const key = duckReason(reason);
+        if (!key) return duckState();
+        const o = opts && typeof opts === 'object' ? opts : {};
+        pruneLocal();
+        const level = duckNum(o.level);
+        const fade = duckNum(o.fadeMs);
+        const ttl = duckNum(o.ttlMs);
+        localDucks.set(key, {
+          level: level === null ? DUCK_LOCAL_LEVEL : Math.min(1, Math.max(0, level)),
+          fadeMs: fade === null ? DUCK_LOCAL_FADE_MS : Math.min(5000, Math.max(0, Math.round(fade))),
+          expiresAt: ttl !== null && ttl <= 0 ? Infinity : Date.now() + (ttl === null ? DUCK_LOCAL_TTL_MS : Math.min(300000, ttl)),
+        });
+        duckApply(0);
+        return duckState();
+      }
+      function endDuck(reason) {
+        const key = duckReason(reason);
+        const gone = localDucks.get(key);
+        if (!gone) return duckState();
+        localDucks.delete(key);
+        duckApply(gone.fadeMs);
+        return duckState();
+      }
+      /* 主机那一层（经点歌队列广播来的状态）：压着 / 松开、压到多少变了才动 */
+      function setHostDuck(next) {
+        const clean = {
+          active: !!(next && next.active),
+          level: next && Number.isFinite(Number(next.level)) ? Math.min(1, Math.max(0, Number(next.level))) : 1,
+          fadeMs: next && Number.isFinite(Number(next.fadeMs)) ? Math.min(5000, Math.max(0, Number(next.fadeMs))) : 0,
+          reasons: next && Array.isArray(next.reasons) ? next.reasons.filter((r) => typeof r === 'string').slice(0, 32) : [],
+        };
+        const was = hostDuck;
+        hostDuck = clean;
+        if (was.active !== clean.active || (clean.active && was.level !== clean.level)) duckApply(was.fadeMs || 0);
+        else set({ duck: duckState() });
+        return duckState();
+      }
+
       function setVolume(v) {
         const volume = Math.min(1, Math.max(0, v));
-        if (audio) { audio.volume = volume; if (volume > 0 && audio.muted) { audio.muted = false; set({ muted: false }); } }
+        if (audio) { audio.volume = volume * duckMul; if (volume > 0 && audio.muted) { audio.muted = false; set({ muted: false }); } }
         set({ volume });
         writePrefs({ volume });
       }
@@ -7349,7 +7465,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       /* 给一个 <audio> 元素装上全部监听与包装（创建时、逃生换元素后各一次）。 */
       function bindAudio(el) {
         el.preload = 'auto';
-        el.volume = snap().volume;
+        el.volume = snap().volume * duckMul;
         el.muted = snap().muted;
         wrapElement(el);
         listen(el, 'timeupdate', () => {
@@ -7407,6 +7523,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         if (audio) { audio.pause(); audio.removeAttribute('src'); audio.load(); }
         if (actx) { try { const p = actx.close(); if (p && p.catch) p.catch(() => {}); } catch { /* ignore */ } actx = null; }
         detachGraph();
+        if (duckTimer) { clearTimeout(duckTimer); duckTimer = null; }
+        localDucks.clear();
       }
 
       return {
@@ -7444,6 +7562,11 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         clearSleep,
         cycleSleep,
         sleepChoices: SLEEP_CHOICES,
+        /* §3.6 压低音量 */
+        beginDuck,
+        endDuck,
+        setHostDuck,
+        audioFocus: Object.freeze({ begin: beginDuck, end: endDuck, status: duckState }),
         /* §3.1 的规则表与常数（纯函数，给测试钉住） */
         rules: Object.freeze({ afterFailure, classifyFailure, hasNextTrack, SKIP_DELAY_MS, MAX_CONSECUTIVE_SKIPS, queueInsertAfter, queueMove, queueRemove, resumeEntry, resumeView, resumeTrack, RESUME_MAX, PROGRESS_MS }),
         stop,
@@ -13860,6 +13983,10 @@ const DRAG_THRESHOLD = 4;
           if (stopped) return;
           for (const action of actions) {
             if (stopped) return;
+            if (action && action.action === 'duck') { /* §3.6：主机登记簿的状态变了，不用回执 */
+              player.setHostDuck(action.duck);
+              continue;
+            }
             let result;
             try { result = await execute(action); } catch (err) { result = { ok: false, reason: 'error', hint: String((err && err.message) || err) }; }
             try { await api.controlResult(action.id, result); } catch { /* 主机已经不等这一单了：回执丢就丢 */ }
@@ -13871,7 +13998,14 @@ const DRAG_THRESHOLD = 4;
       return {
         execute,
         cid: () => cid,
-        start() { if (!running) running = loop(); return running; },
+        start() {
+          if (!running) {
+            running = loop();
+            /* 窗口刚起来：主机那头可能正压着（别的插件在说话），对齐一次；拉不到就按没压算 */
+            Promise.resolve().then(() => api.audioFocusStatus()).then((s) => { if (!stopped) player.setHostDuck(s); }).catch(() => {});
+          }
+          return running;
+        },
         stop() { stopped = true; },
       };
     }
@@ -14074,6 +14208,13 @@ const DRAG_THRESHOLD = 4;
       };
 
       ctx.effect(() => () => player.dispose(), 'dsh-music: player engine');
+      /* §3.6：同窗口 API——别的插件（朗读、语音助手）在自己要出声的前后调 window.__dshMusicAudioFocus.begin('tts') / .end('tts')，
+       * 音乐压下去、再回来。接口形状和 dsh-music-panel 一致；插件停用就收走 */
+      ctx.effect(() => {
+        if (typeof window === 'undefined') return;
+        window.__dshMusicAudioFocus = player.audioFocus;
+        return () => { if (window.__dshMusicAudioFocus === player.audioFocus) delete window.__dshMusicAudioFocus; };
+      }, 'dsh-music: 压低音量的同窗口 API');
       /* §3.5 模型点歌的执行者：挂在插件本身上（不挂在面板上），面板从没打开过也能播；插件停用就停 */
       const controlRunner = createControlRunner({ api, player, library });
       ctx.effect(() => {

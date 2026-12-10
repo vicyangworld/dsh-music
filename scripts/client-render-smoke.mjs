@@ -8083,7 +8083,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     const runnerSrc = src.slice(src.indexOf('function createControlRunner('), src.indexOf("const inject = ['slots', 'locale', 'layout'];"));
     const apiUses = [...runnerSrc.matchAll(/api\.(\w+)/g)].map((m) => m[1]);
     check('§3.5 只读曲库：执行者只碰 control 两条路由，不下载、不删文件、不改歌单',
-      apiUses.length > 0 && apiUses.every((name) => name === 'controlPending' || name === 'controlResult'), apiUses.join(','));
+      apiUses.length > 0 && apiUses.every((name) => name === 'controlPending' || name === 'controlResult' || name === 'audioFocusStatus' /* §3.6：起来时对齐一次压低音量的状态，只读 */), apiUses.join(','));
     check('§3.5 接线：取动作 / 回执两条路由、执行者挂在插件上（不随面板卸载）、插件停用就停',
       /controlPending: \(wait, cid\) => request\('\/dsh-music\/api\/control\/pending\?wait=' \+ \(wait \| 0\)/.test(src)
       && /controlResult: \(id, result\) => request\('\/dsh-music\/api\/control\/result'/.test(src)
@@ -8092,6 +8092,108 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       && /rejected|NotAllowedError/.test(runnerSrc) === false /* 不自己判断错误类型：出不出得了声以播放器的 errorCase 为准 */,
       '');
   }
+
+    /* ── §3.6 说话 / 朗读时压低音量：两层（本窗口 API / 主机广播）、取更低的、渐变、到期自动回来 ── */
+    {
+      const hostStatus = { active: true, level: 0.35, fadeMs: 0, reasons: ['meeting'] }; /* 窗口刚起来时主机那头正压着 */
+      const prevFetch36 = sandbox.fetch;
+      /* §3.5 段的 ctl 是块内变量、收尾时也撤了：这里自己搭一份最小的点歌队列（只发给这一段的窗口） */
+      const ctl36 = { actions: [], results: [], serve: new Set(['win-36']) };
+      sandbox.fetch = async (url, init) => {
+        const u = String(url);
+        if (u.includes('/dsh-music/api/audio-focus/status')) return { ok: true, json: async () => ({ ok: true, ...hostStatus }) };
+        if (!u.includes('/dsh-music/api/control/')) return prevFetch36(url, init);
+        if (u.includes('/control/pending')) {
+          const cid = new URLSearchParams(u.replace(/^.*\?/, '')).get('cid') || '';
+          return { ok: true, json: async () => ({ actions: ctl36.serve.has(cid) ? ctl36.actions.splice(0) : [] }) };
+        }
+        ctl36.results.push(JSON.parse(String((init && init.body) || '{}')));
+        return { ok: true, json: async () => ({ accepted: true }) };
+      };
+      sandbox.sessionStorage = { v: 'win-36', getItem() { return this.v; }, setItem(key, val) { this.v = String(val); } }; /* §3.5 段收尾时删掉了，这里重建 */
+      const g36 = open();
+      const p36 = g36.player;
+      const st36 = () => p36.source.getSnapshot();
+      const duck36 = () => st36().duck;
+      const vol36 = () => (liveEl() ? liveEl().volume : -1);
+      const wait36 = (ms) => new Promise((r) => setTimeout(r, ms));
+      const api36 = sandbox.window.__dshMusicAudioFocus;
+      check('§3.6 同窗口 API window.__dshMusicAudioFocus：begin / end / status 三个函数；刚起来时没有压',
+        !!api36 && ['begin', 'end', 'status'].every((k) => typeof api36[k] === 'function') && duck36().active === false && duck36().mul === 1, JSON.stringify(duck36()));
+      await settle(); await settle();
+      check('§3.6 窗口刚起来：对齐一次主机的登记簿（主机那头正压着 → 跟着压）',
+        duck36().active === true && duck36().level === 0.35 && duck36().reasons.join() === 'meeting' && duck36().mul === 0.35, JSON.stringify(duck36()));
+      p36.playTracks([track('d1')], 0);
+      await settle();
+      check('§3.6 压着的时候装歌：元素音量 = 用户音量 × 倍率（open() 把音量定在 1）', near(vol36(), 0.35, 0.005), String(vol36()));
+      p36.setHostDuck({ active: false, level: 1, fadeMs: 0, reasons: [] });
+      await settle();
+      check('§3.6 主机那层松开：音量回来', near(vol36(), 1) && duck36().active === false, JSON.stringify(duck36()) + ' ' + vol36());
+
+      p36.setVolume(0.5);
+      const back36 = api36.begin('tts', { level: 0.3, fadeMs: 120 });
+      check('§3.6 begin：目标 0.3 倍、理由登记上了；按 fadeMs 渐变——刚按下时元素音量还没动',
+        back36.active === true && back36.level === 0.3 && back36.reasons.join() === 'tts' && near(vol36(), 0.5), JSON.stringify(back36) + ' ' + vol36());
+      await wait36(340);
+      check('§3.6 渐变到位：音量 = 0.5 × 0.3', near(vol36(), 0.15, 0.005) && duck36().mul === 0.3, vol36() + ' ' + duck36().mul);
+      p36.setVolume(0.8);
+      check('§3.6 压着的时候拖音量：仍是 用户音量 × 倍率', near(vol36(), 0.24, 0.005) && st36().volume === 0.8, vol36());
+      p36.setVolume(0.5);
+      api36.end('tts');
+      await wait36(340);
+      check('§3.6 end：按那一份的 fadeMs 淡回来', near(vol36(), 0.5) && duck36().active === false && duck36().mul === 1, vol36() + ' ' + duck36().mul);
+      api36.begin('a', { level: 0.5, fadeMs: 0 }); api36.begin('b', { level: 0.2, fadeMs: 0 });
+      await settle();
+      check('§3.6 两份同时在：取压得更狠的', near(vol36(), 0.1, 0.005) && duck36().reasons.join() === 'a,b', vol36() + ' ' + duck36().reasons.join());
+      api36.end('b');
+      await settle();
+      check('§3.6 收掉最狠的那份：退到次狠的', near(vol36(), 0.25, 0.005) && duck36().reasons.join() === 'a', vol36() + ' ' + duck36().reasons.join());
+      api36.end('a');
+      await settle();
+      check('§3.6 全收掉：回来', near(vol36(), 0.5) && duck36().active === false, vol36());
+      api36.begin('short', { level: 0.25, fadeMs: 0, ttlMs: 80 });
+      await settle();
+      const held36 = vol36();
+      await wait36(260);
+      check('§3.6 有效期到了自动回来（调用方忘了 end 也不会一直压着）', near(held36, 0.125, 0.005) && near(vol36(), 0.5) && duck36().active === false, held36 + ' → ' + vol36());
+      const before36 = JSON.stringify(duck36());
+      const bad36 = api36.begin('有中文', { level: 0.1 });
+      check('§3.6 理由不合法：不登记、不动音量', JSON.stringify(duck36()) === before36 && bad36.active === false && near(vol36(), 0.5), JSON.stringify(bad36));
+      api36.begin('  TTS ', { level: 0.4, fadeMs: 0 });
+      await settle();
+      check('§3.6 理由大小写、首尾空白归一（TTS = tts）；不带 fadeMs 立刻到位', duck36().reasons.join() === 'tts' && near(vol36(), 0.2, 0.005), vol36() + ' ' + duck36().reasons.join());
+
+      p36.setHostDuck({ active: true, level: 0.3, fadeMs: 0, reasons: ['meeting'] });
+      await settle();
+      check('§3.6 两层同时在：取两层里更低的（本窗口 0.4、主机 0.3）', near(vol36(), 0.15, 0.005) && duck36().reasons.join() === 'tts,meeting', vol36() + ' ' + duck36().reasons.join());
+      api36.end('tts');
+      await settle();
+      check('§3.6 本窗口这层收掉：主机那层还压着', near(vol36(), 0.15, 0.005) && duck36().reasons.join() === 'meeting', vol36() + ' ' + duck36().reasons.join());
+      p36.setHostDuck({ active: true, level: 0.6, fadeMs: 0, reasons: ['meeting'] });
+      await settle();
+      check('§3.6 主机改压得轻一点：跟着变', near(vol36(), 0.3, 0.005), vol36());
+      ctl36.actions.push({ id: 'duck-1', action: 'duck', duck: { active: false, level: 1, fadeMs: 0, reasons: [] } });
+      const until36 = Date.now() + 2500;
+      while (Date.now() < until36 && duck36().active) await wait36(25);
+      check('§3.6 主机广播：经点歌队列推过来「松开」→ 音量回来，这类动作不占回执', near(vol36(), 0.5) && duck36().active === false && !ctl36.results.some((r) => r && r.id === 'duck-1'), vol36());
+      p36.setHostDuck({ active: true, level: 0.4, fadeMs: 0, reasons: ['m'] });
+      await settle();
+      p36.playTracks([track('d2')], 0);
+      await settle();
+      check('§3.6 压着的时候换歌（换元素）：新元素一装上就带着倍率', near(vol36(), 0.2, 0.005), vol36());
+      p36.setHostDuck({ active: false, level: 1, fadeMs: 0, reasons: [] });
+      await settle();
+      p36.setVolume(1); /* 复原：open() 约定音量 1 */
+      g36.close();
+      check('§3.6 关窗 / 插件停用：同窗口 API 收走', sandbox.window.__dshMusicAudioFocus === undefined, String(sandbox.window.__dshMusicAudioFocus));
+      sandbox.fetch = prevFetch36;
+      delete sandbox.sessionStorage;
+      check('§3.6 接线：设音量 / 装元素都乘上倍率；执行者认 duck 广播；主机 api 有 audio-focus/status',
+        /audio\.volume = volume \* duckMul;/.test(src) && /el\.volume = snap\(\)\.volume \* duckMul;/.test(src)
+        && /action\.action === 'duck'\) \{[\s\S]{0,90}player\.setHostDuck\(action\.duck\);/.test(src)
+        && /audioFocusStatus: \(\) => request\('\/dsh-music\/api\/audio-focus\/status'\)/.test(src)
+        && /window\.__dshMusicAudioFocus = player\.audioFocus;/.test(src), '');
+    }
   /* ── D. 设置页「播放」区 ── */
   sandbox.fetch = realFetch6;
   const zh = { setPlayTitle: '播放', setLoudnessLabel: '响度均衡', setLoudnessOn: '开', setLoudnessOff: '关',

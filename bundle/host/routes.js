@@ -7,6 +7,7 @@
  *   GET/HEAD prefix /dsh-music/cover/<id>   内嵌封面
  *   GET/HEAD exact  /dsh-music/icon.png      插件图标（设置页首启 Logo，读包内 icon.png）
  *   POST exact  /dsh-music/api/client-report 客户端自诊断上报（错误边界 / 全局错误 / slot crash），追加到 <dataDir>/client-report.log
+ *   POST exact  /dsh-music/api/audio-focus/duck   说话 / 朗读时压低音量（audio-focus.js；另有 GET …/status、POST …/config）
  *   GET  exact  /dsh-music/api/debug/self-check 自检：存在 <dataDir>/SELF_CHECK_NOW 时返回 {run:true} 并消费该文件（一次性）
  * 安全：id 只经内存索引解析为路径，绝不拼接用户输入； realpath 必须落在曲库根内。
  * 非 2xx 一律 JSON {error:"中文原因"}。 */
