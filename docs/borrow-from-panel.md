@@ -174,6 +174,12 @@
 
 `bundle/client/index.js`：`FADE_CHOICES`（0 / 1 / 2 / 3 秒）、`FADE_STEP_MS`（30）、`canPreload`（只认本地文件）、`predictNextIndex`（和 `advance(true)` 同一步：挂起的「下一首播放」优先、随机 / 单曲循环说不准、库里的歌按主机那套顺序）是导出给测试的纯规则；`armNext` 只在放歌时装、`takeDeck` 换手（图跟着元素走）、`dropDeck` 丢弃。设置 → 播放一行单选，存偏好 `crossfade`。主机 `bundle/host/playback.js`：队列里带行内条目的在线 / 试听 id 也收，这样「下一首」算得准。测试：client-render-smoke §3.9 段（32 条，1364 → 1396）、`tests/playback-session.test.mjs`。
 
+### 26. 有新版本提示（§3.14）— ✅ 已落地（2026-12-11，`becd392`）
+
+> 借鉴清单 §3.14。只借思路：「全在主机查、浏览器不碰 npm」「结果落盘，重启先显示上次的结果，离线的机器安静工作」「失败的一次给更短的重试窗口」「设置里有开关」。代码自写（对方的 `src/host/services/update/checker.js` 没搬）。和对方的三处不同：① 来源只有 npm 和 npmmirror 两家（不查 GitHub releases，也没有「间隔小时」选项，固定 24 小时）；② 本插件不自己装更新——设置页那一行给的是一句可复制的话「把 dsh-music 插件更新到 {version}」，贴进对话让模型去升；③ 「关于」一节放在设置页末尾（当前版本、自动检查开关、现在检查），查完没更新说一声「已是最新」。
+
+`bundle/host/update-check.js`：`createUpdateCheck({ settings, storage, diagnostics, fetch, now, jitter, registries })` → `{ start(), stop(), check(), status(), dispose() }`；定时是 `setTimeout` 排的下一次到期（24 小时；两家都没回 6 小时后再试；5 分钟内抖动），关掉开关立刻停；进行中的 `check()` 合并成一个请求；结论经存储层原子写落到 `<数据目录>/update-check.json`（坏了读旁边的 `.bak`）。`bundle/host/settings.js` 加一项 `updateCheck`（默认开）。路由 `GET /dsh-music/api/update-check`（只读，不查）和 `POST /dsh-music/api/update-check/check`（现在查）。客户端 `createUpdateService(api)`（`load` / `check` / `source`），设置页顶部的提示行和「关于」一节（`updateBanner` / `aboutSection`）。测试：`tests/update-check.test.mjs`（12 项）、client-render-smoke §3.14 段（1396 → 1417）。
+
 ## 三、UI 层面（可选，按需）
 
 ### 7. Folia 歌词舞台与封面取色
