@@ -6,7 +6,7 @@
  *  - 旧文件备份 `.bak`：rename 前 copy 一份，主文件坏了读回落它；
  *  - Windows 偶发拒绝 rename-over-existing（有读者开着）：重试一次，再退化为整文件复制。
  */
-import { copyFile, mkdir, open, readFile, rename, stat, unlink } from 'node:fs/promises'
+import { copyFile, mkdir, open, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 
@@ -59,6 +59,23 @@ export async function readJsonWithBackup(file, fallback) {
   return fallback
 }
 
+/** 二进制原子写（封面缓存、入库时下载的封面这类可再生文件）：tmp + rename，不留 .bak、不 fsync——
+ *  进程被杀顶多多取一次，但绝不把半截文件留在缓存名下（缓存名按 id+mtime 固定，半截文件会被一直端出去）。 */
+export async function writeFileAtomic(file, data) {
+  await mkdir(dirname(file), { recursive: true })
+  const tmp = `${file}.tmp-${process.pid}-${Date.now()}`
+  try {
+    await writeFile(tmp, data)
+    try { await rename(tmp, file) } catch (error) {
+      if (!['EPERM', 'EBUSY', 'EEXIST'].includes(error?.code)) throw error
+      await new Promise((resolve) => setTimeout(resolve, 40))
+      await rename(tmp, file)
+    }
+  } finally {
+    await unlink(tmp).catch(() => {})
+  }
+}
+
 export function createStorage(config = {}) {
   const dataDir = config.dataDir || join(homedir(), '.dsh', 'dsh-music')
   const coversDir = join(dataDir, 'cache', 'covers')
@@ -74,5 +91,6 @@ export function createStorage(config = {}) {
     },
     readJson: readJsonWithBackup,
     writeJson: writeJsonAtomic,
+    writeFile: writeFileAtomic,
   }
 }

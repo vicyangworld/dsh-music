@@ -5,8 +5,7 @@
  *   通过 URL 尺寸段替换取 500x500；两源都失败返回 null（前端兜底，不报错）。
  * - 全部本机缓存 cache/reco/img-*.json（30 天；负结果 3 天），不引 LLM，不上传。
  * 磁盘缓存仅存 URL，不下载图片字节。 */
-import { mkdir, readFile, writeFile, rename } from 'node:fs/promises'
-import { withLock } from '../storage.js'
+import { readJsonWithBackup, writeJsonAtomic } from '../storage.js'
 import { join } from 'node:path'
 import { createHash } from 'node:crypto'
 
@@ -22,23 +21,18 @@ export function createImages({ storage, logger, config = {} } = {}) {
   const keyOf = (prefix, s) => `${prefix}-${createHash('sha1').update(String(s)).digest('hex').slice(0, 20)}.json`
 
   async function cacheRead(key, ttl) {
-    try {
-      const saved = JSON.parse(await readFile(join(dir, key), 'utf8'))
+    const saved = await readJsonWithBackup(join(dir, key), null) /* 主文件半截 / 损坏 → 读 .bak */
+    if (saved) {
       const age = Date.now() - (saved?.fetchedAt ?? 0)
       const limit = saved?.value == null ? Math.min(ttl, NEG_TTL_MS) : ttl
       if (age < limit) return { hit: true, value: saved.value ?? null }
-    } catch { /* 无缓存 */ }
+    }
     return { hit: false, value: null }
   }
 
   async function cacheWrite(key, value) {
     try {
-      await withLock(join(dir, key), async () => {
-        await mkdir(dir, { recursive: true })
-        const tmp = join(dir, `${key}.tmp-${process.pid}`)
-        await writeFile(tmp, JSON.stringify({ value, fetchedAt: Date.now() }), 'utf8')
-        await rename(tmp, join(dir, key))
-      })
+      await writeJsonAtomic(join(dir, key), { value, fetchedAt: Date.now() })
     } catch (err) {
       warn?.(`dsh-music: 写图片缓存失败: ${err.message}`)
     }

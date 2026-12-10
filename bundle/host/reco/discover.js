@@ -4,8 +4,7 @@
  * 探索位：按 quota.js 轮换轴选「与画像不同」的轴值，用代表曲目池（pools.js）+ MB tag 检索补充。
  * 所有发现结果只是候选，最终必须经 verify.js 逐首核实才进入推荐。
  * 发现缓存：~/.dsh/dsh-music/cache/reco/（歌手 30 天、曲目 7 天），二次生成提速。 */
-import { mkdir, readFile, writeFile, rename } from 'node:fs/promises'
-import { withLock } from '../storage.js'
+import { readJsonWithBackup, writeJsonAtomic } from '../storage.js'
 import { join } from 'node:path'
 import { createHash } from 'node:crypto'
 import { mbJson, mbUrl } from './mb.js'
@@ -81,21 +80,13 @@ export function createDiscover({ storage, logger } = {}) {
   const dir = join(storage.dataDir, 'cache', 'reco')
 
   async function cacheRead(name, ttl) {
-    try {
-      const saved = JSON.parse(await readFile(join(dir, name), 'utf8'))
-      if (saved?.fetchedAt && Date.now() - saved.fetchedAt < ttl) return saved
-    } catch { /* 无缓存 */ }
-    return null
+    const saved = await readJsonWithBackup(join(dir, name), null) /* 主文件半截 / 损坏 → 读 .bak */
+    return saved?.fetchedAt && Date.now() - saved.fetchedAt < ttl ? saved : null
   }
 
   async function cacheWrite(name, value) {
     try {
-      await withLock(join(dir, name), async () => {
-        await mkdir(dir, { recursive: true })
-        const tmp = join(dir, `${name}.tmp-${process.pid}`)
-        await writeFile(tmp, JSON.stringify({ ...value, fetchedAt: Date.now() }), 'utf8')
-        await rename(tmp, join(dir, name))
-      })
+      await writeJsonAtomic(join(dir, name), { ...value, fetchedAt: Date.now() })
     } catch (err) {
       warn?.(`dsh-music: 写发现缓存失败: ${err.message}`)
     }

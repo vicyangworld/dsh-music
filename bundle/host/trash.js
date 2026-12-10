@@ -4,7 +4,8 @@
  *  - 只搬用户亲手触发的单个文件；不做过期自动清理（那等于插件替用户删文件）。
  *  - id 只当 trash/ 目录内的文件名用：不得含路径分隔符 / 「..」/ 以 . 开头 / 以 .info.json 结尾。
  *  - 还原目标只认 sidecar（<id>.info.json）记下的原路径，且必须仍在曲库根目录内；原位置被占就另存为「名字 (restored)」。 */
-import { mkdir, readdir, readFile, writeFile, rename, copyFile, unlink, stat } from 'node:fs/promises'
+import { mkdir, readdir, writeFile, rename, copyFile, unlink, stat } from 'node:fs/promises'
+import { readJsonWithBackup, writeJsonAtomic } from './storage.js'
 import { basename, dirname, extname, isAbsolute, join, resolve, sep } from 'node:path'
 
 const INFO_SUFFIX = '.info.json'
@@ -56,11 +57,15 @@ export function createTrash({ dir, roots = () => [], io = {} } = {}) {
   }
 
   async function readInfo(id) {
-    try {
-      const v = JSON.parse(await readFile(infoFile(id), 'utf8'))
-      return v && typeof v === 'object' ? v : null
-    } catch {
-      return null
+    const v = await readJsonWithBackup(infoFile(id), null) /* sidecar 半截 / 损坏 → 读 .bak */
+    return v && typeof v === 'object' ? v : null
+  }
+
+  /** 条目没了，sidecar 连同它的 .bak、写到一半被杀留下的 .tmp-* 一起走（原子写会留一份上一版的 .bak） */
+  async function removeInfo(id) {
+    const names = await readdir(dir).catch(() => [])
+    for (const name of names) {
+      if (name.startsWith(id + INFO_SUFFIX)) await unlink(join(dir, name)).catch(() => {})
     }
   }
 
@@ -75,7 +80,8 @@ export function createTrash({ dir, roots = () => [], io = {} } = {}) {
       const dest = join(dir, id)
       const how = await moveFile(file, dest, fsx)
       try {
-        await fsx.writeFile(infoFile(id), JSON.stringify({ path: file, at: deletedAt }), 'utf8')
+        /* sidecar 走真 fs 原子写（§4.1）：它和回收站同在数据目录，永远同卷，不跟 fsx 的跨卷替身 */
+        await writeJsonAtomic(infoFile(id), { path: file, at: deletedAt })
       } catch (err) {
         await moveFile(dest, file, fsx).catch(() => {})
         throw err
@@ -92,7 +98,8 @@ export function createTrash({ dir, roots = () => [], io = {} } = {}) {
       }
       const out = []
       for (const id of names) {
-        if (id.startsWith('.') || id.endsWith(INFO_SUFFIX)) continue
+        /* sidecar 本体、它的 .bak 与半路被杀留下的 .tmp-* 都不是条目 */
+        if (id.startsWith('.') || id.includes(INFO_SUFFIX)) continue
         const p = join(dir, id)
         const st = await stat(p).catch(() => null)
         if (!st || !st.isFile()) continue
@@ -127,7 +134,7 @@ export function createTrash({ dir, roots = () => [], io = {} } = {}) {
         dest = n === 1 ? `${stem} (restored)${ext}` : `${stem} (restored ${n})${ext}`
       }
       await moveFile(p, dest, fsx)
-      await unlink(infoFile(id)).catch(() => {})
+      await removeInfo(id)
       return { id, path: dest, renamed: dest !== original }
     },
     /** 彻底删除（只有用户亲手点、二次确认后才走到这里） */
@@ -136,7 +143,7 @@ export function createTrash({ dir, roots = () => [], io = {} } = {}) {
       const st = await stat(p).catch(() => null)
       if (!st || !st.isFile()) throw fail(404, '回收站里没有这个文件')
       await unlink(p)
-      await unlink(infoFile(id)).catch(() => {})
+      await removeInfo(id)
       return { id }
     },
   }

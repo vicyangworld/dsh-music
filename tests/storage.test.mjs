@@ -48,4 +48,13 @@ test('createStorage 默认指向 ~/.dsh/dsh-music', () => {
   assert.equal(s.libraryCacheFile, join(s.dataDir, 'library-cache.json'))
 })
 
+test('writeFile（封面缓存这类二进制）原子落盘：内容正确、能覆盖旧文件、不留 .tmp-* 也不留 .bak', async () => {
+  const file = join(tmp, 'sub', 'cover.bin')
+  await storage.writeFile(file, Buffer.from([1, 2, 3]))
+  assert.deepEqual([...await readFile(file)], [1, 2, 3], '子目录不存在就先建')
+  await storage.writeFile(file, Buffer.from([9]))
+  assert.deepEqual([...await readFile(file)], [9], '覆盖旧文件')
+  assert.deepEqual((await readdir(join(tmp, 'sub'))).sort(), ['cover.bin'], '只该有目标文件本身')
+})
+
 test('清理', async () => { await rm(tmp, { recursive: true, force: true }) })

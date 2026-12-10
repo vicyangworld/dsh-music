@@ -139,6 +139,46 @@ test('还原防线：没有 sidecar → 409；原路径不在曲库根内 → 40
   } finally { await rm(tmp, { recursive: true, force: true }) }
 })
 
+test('sidecar 半截（写一半被杀）→ 回落上一版 .bak：原位置照样记得、照样能还原；还原后 .bak 一并清掉', async () => {
+  const { tmp, libRoot, trashDir, trash } = await fixture()
+  try {
+    const file = await put(join(libRoot, 'a.mp3'), 'hello')
+    const r = await trash.moveIn(file)
+    /* 模拟「sidecar 被改写过一次、第二次写到一半」：原子写会留一份上一版的 .bak，主文件是半截 */
+    const { writeJsonAtomic } = await import('../bundle/host/storage.js')
+    const side = join(trashDir, r.id + '.info.json')
+    const good = JSON.parse(await readFile(side, 'utf8'))
+    await writeJsonAtomic(side, good)
+    assert.equal(await exists(side + '.bak'), true, '第二次写才留 .bak')
+    await writeFile(side, '{"path":"/Users/so', 'utf8')
+    const list = await trash.list()
+    assert.equal(list[0].originalPath, file, '列表读的是 .bak 里记的原位置')
+    assert.equal(list[0].deletedAt, good.at)
+    const out = await trash.restore(r.id)
+    assert.equal(out.path, file, '半截 sidecar 不挡还原')
+    assert.equal(await readFile(file, 'utf8'), 'hello')
+    assert.equal(await exists(side), false)
+    assert.equal(await exists(side + '.bak'), false, '条目走了，.bak 不该留在回收站')
+  } finally { await rm(tmp, { recursive: true, force: true }) }
+})
+
+test('回收站里的 sidecar 备份（.info.json.bak）与写一半的临时文件（.info.json.tmp-*）不算条目；彻底删除连 .bak 一起清', async () => {
+  const { tmp, libRoot, trashDir, trash } = await fixture()
+  try {
+    await mkdir(trashDir, { recursive: true })
+    const id = (1700000000000).toString(36) + '-abc123-x.mp3'
+    await writeFile(join(trashDir, id), 'x')
+    await writeFile(join(trashDir, id + '.info.json'), JSON.stringify({ path: '/nope/x.mp3', at: 5 }))
+    await writeFile(join(trashDir, id + '.info.json.bak'), '{"path":"/old",')
+    await writeFile(join(trashDir, id + '.info.json.tmp-123-456'), '{"pa')
+    await writeFile(join(trashDir, (1700000000001).toString(36) + '-def456-y.mp3.info.json.tmp-1-1'), '{}')
+    const list = await trash.list()
+    assert.deepEqual(list.map((x) => x.id), [id], '只有真条目')
+    assert.equal((await trash.purge(id)).id, id)
+    assert.deepEqual((await readdir(trashDir)).sort(), [(1700000000001).toString(36) + '-def456-y.mp3.info.json.tmp-1-1'], '别的条目的残留不归这次删')
+  } finally { await rm(tmp, { recursive: true, force: true }) }
+})
+
 /* ---------- manage 接入 + HTTP 路由 ---------- */
 function fakeLibrary(record, libRoot) {
   let rescans = 0

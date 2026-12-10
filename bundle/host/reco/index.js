@@ -10,9 +10,8 @@
  *   const reco = createReco({ history, library, storage, config, logger })
  *   ctx.effect 内：...registerRecoRoutes(ctx.webServer, { reco, logger })；清理 reco.dispose()
  *   打包：package.json files 需含 host/reco 下全部 js（host 双星 glob 已覆盖）。 */
-import { join, dirname } from 'node:path'
-import { readFile, writeFile, rename, mkdir } from 'node:fs/promises'
-import { withLock } from '../storage.js'
+import { join } from 'node:path'
+import { readJsonWithBackup, writeJsonAtomic } from '../storage.js'
 import { createVerifier } from './verify.js'
 import { createDiscover, normalizeTaste, orderTags, COLD_START_TAGS } from './discover.js'
 import { detectLanguage } from './diversity.js'
@@ -63,21 +62,13 @@ export function createReco({ history, library, storage, config = {}, logger, ver
     await writeJson(dailyFile, value)
   }
 
-  async function readJson(file, fallback) {
-    try {
-      return JSON.parse(await readFile(file, 'utf8'))
-    } catch {
-      return fallback
-    }
+  /* 落盘统一走 storage（§4.1）：原子写 + .bak；主文件半截 / 损坏时读回落 .bak。 */
+  function readJson(file, fallback) {
+    return readJsonWithBackup(file, fallback)
   }
 
-  async function writeJson(file, value) {
-    await withLock(file, async () => {
-      await mkdir(dirname(file), { recursive: true })
-      const tmp = `${file}.tmp-${process.pid}-${Date.now()}`
-      await writeFile(tmp, JSON.stringify(value), 'utf8')
-      await rename(tmp, file)
-    })
+  function writeJson(file, value) {
+    return writeJsonAtomic(file, value)
   }
 
   /** 不喜欢标记（八期④）：只读 likes.json v2 的 dislikes，不进播放画像（口味事件不参与历史统计）。

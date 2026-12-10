@@ -110,7 +110,7 @@ async function serveCover(req, res, library, storage, warn) {
     buf = await library.reader.extractCover(record.filePath)
     if (buf) {
       try {
-        await writeFile(cacheFile, buf)
+        await storage.writeFile(cacheFile, buf) /* 原子写：缓存名按 id+mtime 固定，不能留半截 */
       } catch (err) {
         warn(`dsh-music: 写封面缓存失败: ${err.message}`)
       }

@@ -3,8 +3,7 @@
  * 缓存 ~/.dsh/dsh-music/cache/verifications/<key>.json（30 天复用）；限速/退避走共享 mb.js。
  * 0.8.8 华语补位：同一首歌可能同时有 MB 记录与平台记录（网易云新歌榜）——缓存文件允许是数组
  * [{verification}]，读时按 source 挑记录，写时替换同源记录、保留异源记录。 */
-import { mkdir, readFile, writeFile, rename } from 'node:fs/promises'
-import { withLock } from '../storage.js'
+import { readJsonWithBackup, writeJsonAtomic } from '../storage.js'
 import { join } from 'node:path'
 import { createHash } from 'node:crypto'
 import { mbJson, mbUrl } from './mb.js'
@@ -29,10 +28,7 @@ export function createVerifier({ storage, logger } = {}) {
 
   /** 读出该 key 下所有有效核实记录（单对象或数组；负缓存/坏文件 → []）。 */
   async function readAll(key) {
-    let saved
-    try {
-      saved = JSON.parse(await readFile(join(dir, `${key}.json`), 'utf8'))
-    } catch { return [] }
+    const saved = await readJsonWithBackup(join(dir, `${key}.json`), null)
     const records = Array.isArray(saved) ? saved : [saved]
     return records.filter((r) => r?.verification?.verifiedAt && Number.isFinite(Number(r.verification.verifiedAt)))
   }
@@ -46,23 +42,15 @@ export function createVerifier({ storage, logger } = {}) {
 
   /** 未命中负缓存：只挡重查，绝不构成「核实通过」——下载前仍以 verify 返回记录为准。 */
   async function readNegative(key) {
-    try {
-      const saved = JSON.parse(await readFile(join(dir, `${key}.json`), 'utf8'))
-      if (!Array.isArray(saved) && saved?.miss === true && Number.isFinite(saved.missedAt) && Date.now() - saved.missedAt < NEG_TTL_MS) return true
-    } catch { /* 无缓存 */ }
-    return false
+    const saved = await readJsonWithBackup(join(dir, `${key}.json`), null)
+    return !Array.isArray(saved) && saved?.miss === true && Number.isFinite(saved.missedAt) && Date.now() - saved.missedAt < NEG_TTL_MS
   }
 
   async function writeNegative(key, artist, title) {
     try {
       // 0.8.8 华语补位：已有任何来源的核实记录就不覆盖（那首歌是真实存在的，MB 文本未命中只是检索问题）
       if ((await readAll(key)).length > 0) return
-      await withLock(join(dir, `${key}.json`), async () => {
-        await mkdir(dir, { recursive: true })
-        const tmp = join(dir, `${key}.tmp-${process.pid}`)
-        await writeFile(tmp, JSON.stringify({ miss: true, missedAt: Date.now(), artist, title }), 'utf8')
-        await rename(tmp, join(dir, `${key}.json`))
-      })
+      await writeJsonAtomic(join(dir, `${key}.json`), { miss: true, missedAt: Date.now(), artist, title })
     } catch (err) {
       warn?.(`dsh-music: 写核实负缓存失败: ${err.message}`)
     }
@@ -73,12 +61,7 @@ export function createVerifier({ storage, logger } = {}) {
     try {
       const keep = (await readAll(key)).filter((r) => r.verification?.source !== record.verification?.source)
       const data = keep.length > 0 ? [...keep, record] : record
-      await withLock(join(dir, `${key}.json`), async () => {
-        await mkdir(dir, { recursive: true })
-        const tmp = join(dir, `${key}.tmp-${process.pid}`)
-        await writeFile(tmp, JSON.stringify(data), 'utf8')
-        await rename(tmp, join(dir, `${key}.json`))
-      })
+      await writeJsonAtomic(join(dir, `${key}.json`), data)
     } catch (err) {
       warn?.(`dsh-music: 写核实缓存失败: ${err.message}`)
     }

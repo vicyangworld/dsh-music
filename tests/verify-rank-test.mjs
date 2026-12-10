@@ -114,6 +114,23 @@ try {
   const all = await Promise.all((await readdir(negFile)).map((f) => readFile(join(negFile, f), 'utf8').then((s) => JSON.parse(s)).catch(() => null)))
   assert.ok(!all.some((n) => n && n.miss === true && n.artist === '丙'), '网络失败不写负缓存')
 
+  // ---- 7. §4.1：缓存文件半截 / 损坏 → 回落上一版 .bak，不当成「没缓存」重新打网 ----
+  const { writeFile } = await import('node:fs/promises')
+  const { writeJsonAtomic } = await import('../bundle/host/storage.js')
+  let bruceFile = null
+  for (const f of await readdir(negFile)) {
+    const parsed = await readFile(join(negFile, f), 'utf8').then((s) => JSON.parse(s)).catch(() => null)
+    if (parsed && parsed.matched && parsed.matched.album === 'Born to Run') bruceFile = join(negFile, f)
+  }
+  assert.ok(bruceFile, '找到 Bruce 那首的缓存文件')
+  await writeJsonAtomic(bruceFile, JSON.parse(await readFile(bruceFile, 'utf8'))) /* 同一份再写一遍 → 留下 .bak */
+  await writeFile(bruceFile, '{"verification":{"sour', 'utf8') /* 主文件半截 */
+  const before3 = calls.length
+  const bruceAgain = await verifier.verify({ artist: 'Bruce Springsteen', title: 'Thunder Road' })
+  assert.equal(calls.length, before3, '半截文件不算「没缓存」')
+  assert.equal(bruceAgain && bruceAgain.verification.url, 'https://musicbrainz.org/recording/88888888-8888-8888-8888-888888888888', '回落到 .bak 里的那版')
+  assert.ok((await readdir(negFile)).every((f) => !f.includes('.tmp-')), '不留临时文件')
+
   console.log('全部通过（推荐线核实评分统一：偏原版 / 短语转义+limit25 / 缓存 / 翻唱不算 / 负缓存 / 时长佐证 / 网络失败）')
 } finally {
   await rm(tmp, { recursive: true, force: true })

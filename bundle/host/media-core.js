@@ -2,8 +2,8 @@
  * 被 download.js（入库下载）与 preview.js（试听缓存）共用，保证同一套管线语义：
  * ytsearch10 原版择优（见 scoreYtEntries）→ itag 140 优先（YT Music ~128k AAC 上限）→ ffmpeg 原流拷贝+封面+标签。
  * 锁不在此模块（由调用方持同一把管线锁，见 lock.js）；本模块自身绝不并发执行两个下载。 */
-import { readdir, stat, writeFile, readFile } from 'node:fs/promises'
-import { readJsonWithBackup, writeJsonAtomic } from './storage.js'
+import { readdir, stat, readFile } from 'node:fs/promises'
+import { readJsonWithBackup, writeFileAtomic, writeJsonAtomic } from './storage.js'
 import { createReadStream, stat as statCb } from 'node:fs'
 import { join } from 'node:path'
 import { createHash } from 'node:crypto'
@@ -178,7 +178,7 @@ export function createMediaCore({ storage, config = {}, logger } = {}) {
       if (!resp.ok) return null
       const buf = Buffer.from(await resp.arrayBuffer())
       if (buf.length <= 1000) return null
-      await writeFile(dest, buf)
+      await writeFileAtomic(dest, buf)
       return dest
     } catch {
       return null
