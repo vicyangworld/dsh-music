@@ -32,6 +32,9 @@ import { createProviders } from './providers/index.js'
 import { createQishuiSigner, DEVICE_FILE as QISHUI_DEVICE_FILE } from './providers/qishui-signer.js'
 import { createStreamService, registerStreamRoutes } from './stream.js'
 import { createDiagnostics, createDiagnosticsTool, playbackChange } from './diagnostics.js'
+import { createEvents, registerEventRoutes } from './events.js'
+import { createSettings, registerSettingsRoutes } from './settings.js'
+import { createLibraryWatcher } from './library-watch.js'
 
 export const inject = ['webServer']
 
@@ -44,7 +47,28 @@ export function apply(ctx, config = {}) {
     warn: (msg) => { diagnostics.warn(String(msg)); ctx.logger?.warn?.(new Error(msg)) },
     error: (msg, data) => { diagnostics.error(String(msg), data); ctx.logger?.error?.(new Error(msg)) },
   }
-  const library = createLibrary({ storage, config, logger })
+  /* §3.11 自动重扫：主机 → 面板的事件流（SSE，GET /dsh-music/api/events）。每次扫完推一条「曲库变了」，
+   * 并把文件夹监听对齐到最新的曲库根（首扫之前 roots() 是空的，所以监听是在首扫之后才真正盯上）。 */
+  const events = createEvents({ logger })
+  let libraryWatcher = null
+  const library = createLibrary({
+    storage, config, logger,
+    onScanned: (snap) => {
+      events.push('library', { scannedAt: snap.scannedAt, count: snap.tracks.length })
+      libraryWatcher?.sync().catch((err) => logger.warn(`dsh-music: 曲库文件夹监听对齐失败: ${err?.message ?? err}`))
+    },
+  })
+  // 主机侧设置（目前只有「曲库文件夹有变化时自动重扫」，默认开；config.autoRescan === false 写死关）存 <dataDir>/settings.json。
+  // 等磁盘上的值读回来再决定开不开监听：免得用户明明关了，启动那一瞬还是先盯上。
+  const settings = createSettings({ storage, config, logger })
+  libraryWatcher = createLibraryWatcher({ library, logger, enabled: false })
+  ctx.effect(() => settings.onChange((s) => {
+    libraryWatcher.setEnabled(s.autoRescan)
+    return libraryWatcher.sync()
+  }))
+  settings.get()
+    .then((s) => { libraryWatcher.setEnabled(s.autoRescan); return libraryWatcher.sync() })
+    .catch((err) => logger.warn(`dsh-music: 读设置失败，自动重扫暂时不盯文件夹: ${err?.message ?? err}`))
   // S1-003：trackId/queue 存在性校验；首扫未完成时暂放行（历史落盘仍严格校验）。
   const playbackFile = join(storage.dataDir, 'playback.json')
   const playback = createPlayback({
@@ -137,6 +161,8 @@ export function apply(ctx, config = {}) {
       ...registerOnboardingRoutes(ctx.webServer, { onboarding, logger }),
       ...registerLikedSyncRoutes(ctx.webServer, { likedSync, logger }),
       ...registerStreamRoutes(ctx.webServer, { stream, logger }),
+      ...registerEventRoutes(ctx.webServer, { events, logger }),
+      ...registerSettingsRoutes(ctx.webServer, { settings, logger }),
       ...registerAppleSyncRoutes(ctx.webServer, { appleSync, logger }),
     ]
     return () => {
@@ -148,6 +174,8 @@ export function apply(ctx, config = {}) {
       sourceScan.dispose()
       ingest.dispose()
       reco.dispose()
+      if (libraryWatcher) libraryWatcher.dispose()
+      events.dispose()
       starter.dispose()
       preview.dispose()
       download.dispose()

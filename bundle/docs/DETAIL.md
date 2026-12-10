@@ -33,7 +33,7 @@ plugin_manager install_bundle  target=@vicyangorg/dsh-music
 
 `~/Music/dsh-music/` · `~/Music/spotify-liked/` · `~/Music/Music/Media.localized/`
 
-没扫到可以在面板里点「重新扫描」；想用别的目录，可在插件配置里用 `directories` 自定义。
+没扫到可以在面板里点「重新扫描」；之后往这些文件夹里放了新歌、改名或删除，几秒后会自动重扫、曲库跟着更新（「曲库文件夹有变化时自动重扫」默认开着，设置 → 音乐库里可以关）。想用别的目录，可在插件配置里用 `directories` 自定义。
 
 **第 3 步 · 开始听**
 - **有本地音乐**：直接在曲库点歌播放。

@@ -18,7 +18,8 @@
  *
  * Host contract (agreed with 磐石, S1): same-origin HTTP routes under
  * /dsh-music — GET api/library, POST api/rescan, prefix audio/ (Range),
- * prefix cover/. See bundle/host and docs for the Host half.
+ * prefix cover/, GET api/events (SSE: library), GET api/library/version,
+ * GET/POST api/settings. See bundle/host and docs for the Host half.
  */
 window.__ModuleLoader__.load({
   id: '@vicyangorg/dsh-music',
@@ -68,6 +69,8 @@ window.__ModuleLoader__.load({
       setLikedTitle: '喜欢列表同步',
       setTasteTitle: '推荐口味',
       setLibTitle: '音乐库',
+      setAutoRescanLabel: '曲库文件夹有变化时自动重扫',
+      setAutoRescanHint: '开着：往曲库文件夹里放进新歌、改名或删除，几秒后自动重扫、面板跟着刷新；关了：只在点「重新扫描」时更新。',
       bgTitle: '面板背景',
       bgLogo: '小蓝鱼',
       bgMist: '晨雾',
@@ -866,6 +869,8 @@ window.__ModuleLoader__.load({
       setLikedTitle: 'Liked-list sync',
       setTasteTitle: 'Taste',
       setLibTitle: 'Library',
+      setAutoRescanLabel: 'Rescan automatically when the library folder changes',
+      setAutoRescanHint: 'On: new, renamed or deleted files are rescanned within seconds and the panel follows. Off: the library only updates when you press Rescan.',
       bgTitle: 'Panel background',
       bgLogo: 'Blue fish',
       bgMist: 'Mist',
@@ -3790,6 +3795,10 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       return {
         library: () => request('/dsh-music/api/library'),
         rescan: () => request('/dsh-music/api/rescan', { method: 'POST' }),
+        /* §3.11 自动重扫：曲库版本（事件流不通时定时问）+ 主机那边的开关（<数据目录>/settings.json） */
+        libraryVersion: () => request('/dsh-music/api/library/version'),
+        settings: () => request('/dsh-music/api/settings'),
+        setSettings: (patch) => request('/dsh-music/api/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch || {}) }),
         lyrics: (trackId, refresh) => request('/dsh-music/api/lyrics?track=' + encodeURIComponent(trackId) + (refresh ? '&refresh=1' : '')),
         /* 0.8.23 歌词反馈与修正：候选清单 / 选一版 / 手动粘贴 / 恢复自动 / 只反馈 */
         lyricsCandidates: (trackId) => request('/dsh-music/api/lyrics/candidates?track=' + encodeURIComponent(trackId)),
@@ -3947,12 +3956,48 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
     /* ================================================================
      * 6. Library store
      * ================================================================ */
+    /* ── §3.11 自动重扫：曲库事件流 ─────────────────────────────────────
+     * 曲库文件夹里放进新歌、改名、删除 → 主机（library-watch.js）扫完往 /dsh-music/api/events 推一条
+     * `event: library`。这里不用 EventSource：桌面版页面在 dsh-app:// 下，那条路给不给 EventSource 用
+     * 没有保证；统一走 fetch 流式读，和其它接口同一条转发路径。三道保险：
+     *   ① 连上后 SSE_HELLO_TIMEOUT_MS 内一个字节都没收到 → 判定这条路把流攒着不放，退回定时问
+     *      /dsh-music/api/library/version（只回两个数，不拖整份曲库）；
+     *   ② 断了（主机重启 / 睡醒）按退避重连：1 秒起步、翻倍、封顶 SSE_RETRY_MAX_MS；连着 SSE_GIVE_UP 次连都连不上
+     *      一个字节（或主机明确回「没有这条路由」）才死心，退回轮询；
+     *   ③ SSE_STALE_MS 没收到任何字节（主机每 25 秒心跳一次）→ 这条连接多半已经死了，掐掉重连。
+     * 事件只带「扫到第几版」：和手里的一样就不动，不一样才重拉列表。 */
+    const SSE_HELLO_TIMEOUT_MS = 8000;
+    const SSE_POLL_MS = 20000;
+    const SSE_RETRY_MAX_MS = 30000;
+    const SSE_GIVE_UP = 3;
+    const SSE_STALE_MS = 70000;
+    /* SSE 的一帧（空行之前的那几行）：只认 event / data 两栏；`:` 开头是注释（主机的心跳），没有 data 的帧等于没说 */
+    function parseSseFrame(frame) {
+      const lines = String(frame).split('\n');
+      let event = 'message';
+      const data = [];
+      for (let i = 0; i < lines.length; i += 1) {
+        const line = lines[i];
+        if (line === '' || line.charAt(0) === ':') continue;
+        const colon = line.indexOf(':');
+        const field = colon < 0 ? line : line.slice(0, colon);
+        let value = colon < 0 ? '' : line.slice(colon + 1);
+        if (value.charAt(0) === ' ') value = value.slice(1);
+        if (field === 'event') event = value;
+        else if (field === 'data') data.push(value);
+      }
+      return data.length ? { event, data: data.join('\n') } : null;
+    }
+
     function createLibrary(api) {
       const store = createStore({ status: 'idle', tracks: [], error: null, scannedAt: 0 });
       let inflight = false;
+      let rescanning = false; /* 正在拉的那一份是「重扫」的回包：它比任何事件都新，事件来了不用再排一次 */
+      let again = false; /* 事件到了但正好有一份在拉：记一笔，拉完再拉一次（不然拉回来的还是旧名单，事件却白白过去） */
       async function load(rescan) {
         if (inflight) return;
         inflight = true;
+        rescanning = !!rescan;
         store.set({ status: 'loading', error: null });
         try {
           const data = rescan ? await api.rescan() : await api.library();
@@ -3962,7 +4007,156 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           store.set({ status: 'error', error: (err && err.message) || String(err) });
         } finally {
           inflight = false;
+          rescanning = false;
+          if (again) { again = false; load(false); }
         }
+      }
+      /* 事件 / 轮询说「曲库有新版本了」：手里这份就是这一版 → 不动。正在拉的那一份是重扫的回包 → 比事件新，不动；
+       * 正在拉的是普通的一份 → 可能比事件旧，拉完再拉一次。没有版本号（老主机 / 回包不对）→ 当没说。
+       * 返回「算不算一次变化」，听的人据此决定要不要跟着刷新 */
+      function noteVersion(data) {
+        const at = data ? Number(data.scannedAt) : 0;
+        if (!(at > 0)) return false;
+        const cur = store.getSnapshot();
+        if (cur.status === 'ready' && Number(cur.scannedAt) === at) return false;
+        if (inflight) { if (!rescanning) again = true; } else load(false);
+        return true;
+      }
+      /* 盯着主机的曲库事件流（见上面的说明）；stop 之后还能再 start。
+       * onEvent(data, changed)：每来一条 library 事件调一次（changed = 曲库列表要不要重拉） */
+      function watch({ onEvent, helloTimeoutMs = SSE_HELLO_TIMEOUT_MS, pollMs = SSE_POLL_MS, retryMaxMs = SSE_RETRY_MAX_MS, staleMs = SSE_STALE_MS } = {}) {
+        let running = false;
+        let mode = 'stream'; /* stream：事件流；poll：这条转发不放流，改定时问版本 */
+        let ctrl = null; /* 当前这条连接的 AbortController */
+        let gen = 0; /* 每掐断一次 +1：旧连接异步回来的人靠它认清自己已经过期 */
+        let fails = 0; /* 连着几次连不上：决定退避多久 */
+        let polls = 0; /* 轮询模式下问了几次：隔几次回头探一下事件流回来没有 */
+        let retryId = 0; /* 退避等待的那只定时器 */
+        const timers = new Set();
+        const later = (fn, ms) => {
+          const id = setTimeout(() => { timers.delete(id); if (retryId === id) retryId = 0; fn(); }, ms);
+          timers.add(id);
+          return id;
+        };
+        const clearTimers = () => { for (const id of timers) clearTimeout(id); timers.clear(); retryId = 0; };
+        const heard = (data) => {
+          const changed = noteVersion(data);
+          if (onEvent) { try { onEvent(data, changed); } catch { /* 听的人出错不该弄断事件流 */ } }
+        };
+        /* 退避：头一次等 1 秒（不超过 retryMaxMs），连着失败一次翻一倍，到 retryMaxMs 封顶；连上收到字节 / 网络回来了就归零 */
+        const backoff = () => Math.min(retryMaxMs, 1000 * Math.pow(2, Math.max(0, fails - 1)));
+        const retry = () => {
+          if (!running) return;
+          retryId = later(() => { if (mode === 'poll') poll(); else connect(); }, backoff());
+        };
+        const toPoll = () => {
+          if (mode === 'poll' || !running) return;
+          mode = 'poll';
+          gen += 1;
+          if (ctrl) ctrl.abort();
+          clearTimers();
+          fails = 0;
+          poll();
+        };
+        const poll = async () => {
+          if (!running || mode !== 'poll') return;
+          const my = gen;
+          polls += 1;
+          try {
+            const data = await api.libraryVersion();
+            if (my !== gen) return;
+            fails = 0;
+            heard(data);
+          } catch { /* 主机没起来 / 断网：下一轮再问 */ }
+          if (my !== gen || !running) return;
+          if (polls % 3 === 0) { mode = 'stream'; connect(); return; } /* 隔两次问一次，回头探一下事件流 */
+          later(poll, pollMs);
+        };
+        const connect = async () => {
+          if (!running || mode !== 'stream') return;
+          const my = gen;
+          const Ctl = globalThis.AbortController;
+          ctrl = Ctl ? new Ctl() : null;
+          let gotByte = false;
+          let staleId = 0;
+          const watchdogId = later(() => { if (my === gen && !gotByte) toPoll(); }, helloTimeoutMs);
+          const armStale = () => {
+            clearTimeout(staleId); timers.delete(staleId);
+            staleId = later(() => { if (my === gen) { gen += 1; if (ctrl) ctrl.abort(); retry(); } }, staleMs);
+          };
+          armStale();
+          let reader = null;
+          try {
+            const res = await fetch(resolveUrl('/dsh-music/api/events'), { signal: ctrl ? ctrl.signal : undefined, cache: 'no-store', headers: { Accept: 'text/event-stream' } });
+            if (my !== gen) return;
+            if (!res || !res.ok || !res.body || typeof res.body.getReader !== 'function') throw new Error('events: no stream');
+            reader = res.body.getReader();
+            const Decoder = globalThis.TextDecoder;
+            const decoder = Decoder ? new Decoder() : null;
+            let buf = '';
+            for (;;) {
+              const step = await reader.read();
+              if (my !== gen) return;
+              if (step.done) break;
+              if (step.value == null) continue;
+              buf += (typeof step.value === 'string' ? step.value : decoder ? decoder.decode(step.value, { stream: true }) : String(step.value)).replace(/\r\n/g, '\n');
+              if (!gotByte) { gotByte = true; fails = 0; clearTimeout(watchdogId); timers.delete(watchdogId); }
+              armStale();
+              let at = buf.indexOf('\n\n');
+              while (at >= 0) {
+                const frame = parseSseFrame(buf.slice(0, at));
+                buf = buf.slice(at + 2);
+                if (frame && frame.event === 'library') {
+                  let data = null;
+                  try { data = JSON.parse(frame.data); } catch { data = null; }
+                  heard(data);
+                }
+                at = buf.indexOf('\n\n');
+              }
+            }
+            throw new Error('events: closed');
+          } catch (err) {
+            if (my !== gen) return; /* 自己掐的（stop / 退回轮询 / 过期）：各走各的路 */
+            gen += 1;
+            clearTimers();
+            if (ctrl) ctrl.abort();
+            if (reader && reader.cancel) reader.cancel().catch(() => {});
+            if (mode !== 'stream') return;
+            /* 连上过、流又断了（主机重启 / 转发断了）：隔一小会儿重连，越连不上等得越久 */
+            if (gotByte) { fails += 1; retry(); return; }
+            fails += 1;
+            /* 明确说「没有事件流」（老版本主机 404 / 集线器停了 503 / 回包根本不是流），或连着三次连都连不上一个字节 → 退回轮询 */
+            if ((err && err.message) === 'events: no stream' || fails >= SSE_GIVE_UP) toPoll();
+            else retry();
+          }
+        };
+        /* 页面从后台回来 / 网络回来了：别干等退避，立刻试 */
+        const kick = () => {
+          if (!running || !retryId) return;
+          clearTimeout(retryId); timers.delete(retryId); retryId = 0;
+          fails = 0;
+          if (mode === 'poll') poll(); else connect();
+        };
+        const hasWindow = typeof window !== 'undefined' && typeof window.addEventListener === 'function';
+        const hasDoc = typeof document !== 'undefined' && typeof document.addEventListener === 'function';
+        return {
+          start() {
+            if (running) return;
+            running = true;
+            if (hasDoc) document.addEventListener('visibilitychange', kick);
+            if (hasWindow) window.addEventListener('online', kick);
+            connect();
+          },
+          stop() {
+            running = false;
+            gen += 1;
+            if (ctrl) ctrl.abort();
+            clearTimers();
+            if (hasDoc) document.removeEventListener('visibilitychange', kick);
+            if (hasWindow) window.removeEventListener('online', kick);
+          },
+          stats() { return { mode, fails }; },
+        };
       }
       async function remove(trackId, confirm) {
         await api.deleteTrack(trackId, confirm);
@@ -3988,6 +4182,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         source: store,
         load: () => load(false),
         rescan: () => load(true),
+        /* §3.11：盯主机的曲库事件流，返回 { start, stop, stats } */
+        watch,
         adopt,
         remove,
         reveal: (trackId) => api.revealTrack(trackId),
@@ -4018,6 +4214,34 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           return { local: [...localMap.values()], remote: [...remoteMap.values()] };
         },
       };
+    }
+
+    /* §3.11：主机那边的开关（目前只有「曲库文件夹有变化时自动重扫」），落在 <数据目录>/settings.json。
+     * 面板启动读一次；点开关先改手里的一份再去存，存失败退回去（界面上看得见没存上）。 */
+    function createSettingsService(api) {
+      const store = createStore({ loaded: false, autoRescan: true, error: null });
+      async function load() {
+        try {
+          const data = await api.settings();
+          store.set({ autoRescan: typeof (data && data.autoRescan) === 'boolean' ? data.autoRescan : true, loaded: true, error: null });
+        } catch (err) {
+          store.set({ loaded: true, error: (err && err.message) || String(err) });
+        }
+      }
+      async function set(patch) {
+        const next = {};
+        for (const key of Object.keys(patch || {})) if (typeof patch[key] === 'boolean') next[key] = patch[key];
+        if (!Object.keys(next).length) return;
+        const prev = store.getSnapshot();
+        store.set({ ...next, error: null });
+        try {
+          const saved = await api.setSettings(next);
+          if (saved && typeof saved === 'object') store.set(saved);
+        } catch (err) {
+          store.set({ ...prev, error: (err && err.message) || String(err) });
+        }
+      }
+      return { source: store, load, set };
     }
 
     /* ================================================================
@@ -7566,8 +7790,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           : null);
     }
 
-    function SettingsView({ t, onboarding, useOnboarding, sync, useSync, likedSync, useLikedSync, appleSync, useAppleSync, section, onExit, onRoute, onViewLikes, useUi, onBg, theme, onTheme, onComposerControls, useLikes, likes, library, themeSettingsOpen = THEME_SETTINGS_OPEN, player, usePlayer }) {
-      const snap = useOnboarding((st) => st) || {};
+    function SettingsView({ t, onboarding, useOnboarding, sync, useSync, likedSync, useLikedSync, appleSync, useAppleSync, section, onExit, onRoute, onViewLikes, useUi, onBg, theme, onTheme, onComposerControls, useLikes, likes, library, themeSettingsOpen = THEME_SETTINGS_OPEN, player, usePlayer, hostSettings, useSettings }) {
+      const snap = useOnboarding((st) => st) || {}
       const firstRun = snap.completed !== true;
       /* 导入过的「我喜欢」里还没入库的数量：决定首启出口落到哪里（有 → 「我喜欢」列表，把「入库」摆到眼前；导入只标 ♥，新用户在这里最容易断线） */
       const likeItems = useLikes ? (useLikes((st) => st.items || []) || []) : [];
@@ -7765,6 +7989,21 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           onKeyDown: (e) => { if (e.key === 'Enter') e.currentTarget.blur(); },
         }),
         h('p', { className: 'dshm-whint' }, t(firstRun ? 'welcomePathHint' : 'setPathHint')));
+      /* §3.11「曲库文件夹有变化时自动重扫」：和响度均衡同一套 wchip 形态。只在本地文件夹模式下有意义（starter 曲库不走
+       * 文件夹监听）；主机那边的开关还没读到（老版本 / 没读到）就不摆，免得摆一个按了没反应的开关、或先亮一下再翻过去 */
+      const autoRescanSnap = useSettings ? useSettings((st) => st) : null;
+      const autoRescanOn = autoRescanSnap && autoRescanSnap.loaded && typeof autoRescanSnap.autoRescan === 'boolean' ? autoRescanSnap.autoRescan : undefined;
+      const autoRescanChip = !firstRun && mode !== 'starter' && hostSettings && typeof hostSettings.set === 'function' && autoRescanOn !== undefined
+        ? h('div', { className: 'dshm-wgroup' },
+            h('div', { className: 'dshm-wlabel', id: 'dshm-set-autorescan-label' }, t('setAutoRescanLabel')),
+            h('div', { className: 'dshm-wchips', role: 'radiogroup', 'aria-labelledby': 'dshm-set-autorescan-label' },
+              [true, false].map((value) => h('button', {
+                key: String(value), type: 'button', role: 'radio', 'aria-checked': autoRescanOn === value,
+                className: cx('dshm-wchip', autoRescanOn === value && 'dshm-wchip-on'),
+                onClick: () => { hostSettings.set({ autoRescan: value }); },
+              }, value ? t('setLoudnessOn') : t('setLoudnessOff')))),
+            h('p', { className: 'dshm-whint' }, t('setAutoRescanHint')))
+        : null;
       const libSection = h('section', { className: 'dshm-set-section', ref: libRef, 'aria-label': t('setLibTitle') },
         sectionHead('dshm-set-lib', t('setLibTitle'), firstRun ? t('welcomeLibSub') : null),
         h('div', { className: 'dshm-set-body' },
@@ -7777,6 +8016,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           mode === 'starter'
             ? h('p', { className: 'dshm-whint' }, t(firstRun ? 'welcomeStarterHint' : 'welcomeStarterBody'))
             : pathInput,
+          autoRescanChip,
           /* 回收站入口：删掉的本地文件先挪到这里，可还原 / 彻底删除（不自动清理） */
           library && !firstRun ? listEntry('trash', 'trashEntry', 'trashHint', 0) : null));
 
@@ -12038,7 +12278,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
     /* ================================================================
      * 12. Music panel (main slot): header + tabs + per-view body
      * ================================================================ */
-    function MusicPanel({ t, player, library, lyrics, reco, playlists, download, sync, history, likes, preview, warm, openView, openArtistPage, goBack, backLabel, setMiniHidden, setComposerControls, ui, artistImages, artistPage, onboarding, likedSync, appleSync, ingest, themeSettingsOpen, useUi, useLibrary, usePlayer, useLyrics, useReco, useDownload, useSync, useHistory, useLikes, usePreview, useWarm, useArtistImages, useArtistPage, useOnboarding, useLikedSync, useAppleSync, useIngest, usePlaylists }) {
+    function MusicPanel({ t, player, library, lyrics, reco, playlists, download, sync, history, likes, preview, warm, openView, openArtistPage, goBack, backLabel, setMiniHidden, setComposerControls, ui, artistImages, artistPage, onboarding, likedSync, appleSync, ingest, themeSettingsOpen, useUi, useLibrary, usePlayer, useLyrics, useReco, useDownload, useSync, useHistory, useLikes, usePreview, useWarm, useArtistImages, useArtistPage, useOnboarding, useLikedSync, useAppleSync, useIngest, usePlaylists, hostSettings, useSettings }) {
       const view = useUi((s) => s.view);
       const theme = useUi((s) => s.theme) || 'classic';
       const settingsFromTheme = useUi((s) => s.settingsFromTheme);
@@ -12201,7 +12441,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 
       const settings = view === 'settings' ? h(SettingsView, {
         t, onboarding, useOnboarding, sync, useSync, likedSync, useLikedSync, appleSync, useAppleSync,
-        useUi, useLikes, likes, library, theme, themeSettingsOpen, player, usePlayer,
+        useUi, useLikes, likes, library, theme, themeSettingsOpen, player, usePlayer, hostSettings, useSettings,
         onComposerControls: setComposerControls,
         onTheme: (id) => { ui.set({ theme: id }); writePrefs({ theme: id }); },
         onBg: (id) => { ui.set({ bg: id }); writePrefs({ bg: id }); },
@@ -13271,6 +13511,8 @@ const DRAG_THRESHOLD = 4;
 
       const api = createHostApi(t);
       const library = createLibrary(api);
+      /* §3.11：主机那边的开关（自动重扫）；设置页「音乐库」区用 */
+      const settingsService = createSettingsService(api);
       const lyricsService = createLyricsService(api);
       const artistService = createArtistService(api);
       const artistPageService = createArtistPageService(api);
@@ -13457,6 +13699,16 @@ const DRAG_THRESHOLD = 4;
       };
 
       ctx.effect(() => () => player.dispose(), 'dsh-music: player engine');
+      /* §3.11 自动重扫：盯着主机的曲库事件流——曲库变了，列表自己重拉（事件里带版本号，一样的不重拉）；
+       * 「我喜欢」里在库 / 不在库的标记取决于曲库，一并重拉。多开的面板靠这条保持同步，开关关着时也一样 */
+      ctx.effect(() => {
+        const feed = library.watch({ onEvent: () => { likesService.load(); } });
+        /* 等手里第一份曲库落定再开始盯：免得兜底轮询头一问和正在拉的那份撞上、白白多拉一遍 */
+        let cancelled = false;
+        library.load().then(() => { if (!cancelled) feed.start(); });
+        return () => { cancelled = true; feed.stop(); };
+      }, 'dsh-music: library events');
+      settingsService.load();
 
       ctx.effect(() => {
         if (typeof document === 'undefined') return () => {};
@@ -13603,6 +13855,7 @@ const DRAG_THRESHOLD = 4;
           player, library, lyrics: lyricsService, artist: artistService, artistImages: artistImageService, onboarding: onboardingService,
           reco: recoService, playlists: playlistsService, download: downloadService, sync: syncService, history: historyService,
           likes: likesService, preview: previewService, warm: warmService, likedSync: likedSyncService, appleSync: appleSyncService, ingest: ingestService,
+          hostSettings: settingsService,
           openView, openArtistPage, goBack, backLabel, setMiniHidden, setComposerControls, ui, artistPage: artistPageService,
           hooks: {
             player: player.source, library: library.source, ui,
@@ -13611,6 +13864,7 @@ const DRAG_THRESHOLD = 4;
             sync: syncService.source, history: historyService.source,
             likes: likesService.source, preview: previewService.source,
             warm: warmService.source, likedSync: likedSyncService.source, appleSync: appleSyncService.source, ingest: ingestService.source,
+            settings: settingsService.source,
           },
         }),
       }, PanelRoot)), 'dsh-music: main panel');

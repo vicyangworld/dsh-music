@@ -59,6 +59,12 @@ check "rescan POST → 200" 200 "$(code -X POST "$B/dsh-music/api/rescan")"
 check "library DELETE → 405" 405 "$(code -X DELETE "$B/dsh-music/api/library")"
 check "playback GET → 200" 200 "$(code "$B/dsh-music/api/playback")"
 check "playback 非法 volume → 400" 400 "$(code -X POST -d '{"volume":5}' "$B/dsh-music/api/playback")"
+# §3.11 主机侧设置 + 事件流。事件流是长连接：只看 2 秒内响应头到没到（curl 超时退出，状态码照印）。
+check "settings GET → 200" 200 "$(code "$B/dsh-music/api/settings")"
+check "settings 非法 JSON → 400" 400 "$(code -X POST -d 'nope' "$B/dsh-music/api/settings")"
+check "events GET → 200（长连接，只看响应头）" 200 "$(code --max-time 2 "$B/dsh-music/api/events")"
+check "library/version GET → 200" 200 "$(code "$B/dsh-music/api/library/version")"
+check "library/version POST → 405" 405 "$(code -X POST "$B/dsh-music/api/library/version")"
 
 # 喜欢列表导入（只读）：状态 / 两个平台的二维码 / 未知二维码会话 / 未登录同步。响应体只看字段名，不落盘凭据。
 check "liked-sync 状态 GET → 200" 200 "$(code "$B/dsh-music/api/liked-sync/status")"

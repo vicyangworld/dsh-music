@@ -6933,7 +6933,8 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       JSON.stringify({ at: at && at - Date.now(), minutes: live.getSnapshot().sleepMinutes, left: live.getSnapshot().sleepLeftMs }));
     check('§3.3 截止时间戳和档位落进 dsh-music.prefs（重开窗口靠它接上）', prefsNow().sleepAt === at && prefsNow().sleepMinutes === 15, JSON.stringify(prefsNow()));
     let left1 = live.getSnapshot().sleepLeftMs;
-    for (let i = 0; i < 40 && left1 >= 15 * 60 * 1000; i += 1) { await new Promise((r) => setTimeout(r, 100)); left1 = live.getSnapshot().sleepLeftMs; } /* 这期间不渲染任何界面；机器忙时 1 秒那一拍会晚到，等它走一拍 */
+    /* 这期间不渲染任何界面。节拍表按自己的起算点对齐，头一拍可能紧跟着设定就到（只少 1 毫秒）：等到「真的少了一秒」再断言，机器忙时那一拍晚到也等它 */
+    for (let i = 0; i < 60 && left1 > 15 * 60 * 1000 - 990; i += 1) { await new Promise((r) => setTimeout(r, 100)); left1 = live.getSnapshot().sleepLeftMs; }
     check('§3.3 倒计时挂在 player 根上：不渲染界面也自己往下走（1 秒那一拍过后少了约 1 秒）', left1 <= 15 * 60 * 1000 - 990 && left1 > 14 * 60 * 1000, 'left=' + left1);
     s.player.setSleep(7);
     check('§3.3 档位之外的分钟数也收（sleepMinutes 记 0，三档都不打勾）', live.getSnapshot().sleepMinutes === 0 && Math.abs(live.getSnapshot().sleepLeftMs - 7 * 60 * 1000) < 5000);
@@ -7392,6 +7393,305 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     check('§3.2 接线：窗口一开（曲库加载之后）恢复一次；pagehide 监听登记进 cleanups（不随换 audio 元素被摘掉）；装歌 / 按停都清「摆回来的」标记',
       /library\.load\(\);\n\s+player\.restoreSession\(\);/.test(src) && /window\.addEventListener\('pagehide', onHide\);\n\s+cleanups\.push\(\(\) => window\.removeEventListener\('pagehide', onHide\)\);/.test(src)
       && (src.match(/resumable: false/g) || []).length === 3);
+  }
+  /* ── §3.11 自动重扫：曲库事件流（fetch 流式读，曲库变了自己重拉）、连不上退回轮询、设置页「自动重扫」开关 ── */
+  {
+    const realFetch11 = sandbox.fetch;
+    const keepCtl = sandbox.AbortController; const keepDec = sandbox.TextDecoder;
+    sandbox.AbortController = AbortController; /* 沙箱里原本没有这两样：喂真的，走和浏览器一样的掐断 / 解码路径 */
+    sandbox.TextDecoder = TextDecoder;
+    const enc = new TextEncoder();
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const mk = (at, ids) => ({ tracks: ids.map((id) => track(id)), scannedAt: at });
+    const frame = (data) => 'event: library\ndata: ' + data + '\n\n';
+    /* 假主机：events 是一条挂着的流（帧随时 push 进去，正在连的那条读得到）；library / library/version / rescan 报 h.lib；
+     * settings 记下写过来的补丁。 */
+    const mkHost = () => {
+      const h = { lib: mk(1, ['aaaaaaaa1']), loads: 0, rescanPosts: 0, polls: 0, connects: 0, aborts: 0, likes: 0, frames: [], waiters: new Set(), seen: [],
+        settings: { autoRescan: true }, gets: 0, posts: [], failPosts: false,
+        noStream: false, refuse: false, down: false, holdLib: false, releaseLib: null, holdRescan: false, releaseRescan: null };
+      const hang = () => new Promise((r) => { h.waiters.add(r); });
+      const wake = () => { for (const r of h.waiters) r(); h.waiters.clear(); };
+      h.push = (...frames) => { h.frames.push(...frames); wake(); };
+      h.fetch = async (url, init = {}) => {
+        const u = String(url); const method = (init.method || 'GET').toUpperCase();
+        h.seen.push({ method, path: u.replace(/^.*\/dsh-music/, ''), headers: init.headers || null, cache: init.cache || null });
+        if (u.endsWith('/dsh-music/api/events')) {
+          h.connects += 1;
+          if (h.noStream) return { ok: true, json: async () => ({}) };
+          if (h.down) throw new Error('boom'); /* 网络断了：请求直接抛（request() 会把它翻成 networkError） */
+          if (h.refuse) return { ok: false, status: 503, json: async () => ({}) }; /* 集线器停了 / 老版本没有这条路由 */
+          let cancelled = false;
+          init.signal.addEventListener('abort', () => { cancelled = true; h.aborts += 1; wake(); });
+          return { ok: true, body: { getReader: () => ({
+            read: async () => {
+              for (;;) {
+                if (cancelled) return { done: true };
+                const f = h.frames.shift();
+                if (f) { if (f.close) return { done: true }; return { value: f, done: false }; }
+                await hang();
+              }
+            },
+            cancel: async () => {},
+          }) } };
+        }
+        if (u.endsWith('/dsh-music/api/library/version')) { h.polls += 1; return { ok: true, status: 200, json: async () => ({ scannedAt: h.lib.scannedAt, count: h.lib.tracks.length }) }; }
+        if (/\/dsh-music\/api\/library(\?|$)/.test(u) && method === 'GET') {
+          h.loads += 1;
+          if (h.holdLib) await new Promise((r) => { h.releaseLib = r; });
+          return { ok: true, status: 200, json: async () => JSON.parse(JSON.stringify(h.lib)) };
+        }
+        if (u.endsWith('/dsh-music/api/rescan')) {
+          h.rescanPosts += 1;
+          if (h.holdRescan) await new Promise((r) => { h.releaseRescan = r; });
+          return { ok: true, status: 200, json: async () => JSON.parse(JSON.stringify(h.lib)) };
+        }
+        if (u.endsWith('/dsh-music/api/settings')) {
+          if (method === 'POST') {
+            const body = JSON.parse(String(init.body || '{}'));
+            h.posts.push({ body: String(init.body), json: body });
+            if (h.failPosts) return { ok: false, status: 500, json: async () => ({ error: '写不进去' }) };
+            Object.assign(h.settings, body);
+          } else h.gets += 1;
+          return { ok: true, status: 200, json: async () => ({ ...h.settings }) };
+        }
+        if (u.endsWith('/dsh-music/api/library/likes')) h.likes += 1;
+        return realFetch11(url, init);
+      };
+      return h;
+    };
+    const h = mkHost();
+    sandbox.fetch = h.fetch;
+    const r = open(); await settle(); await settle();
+    const lib = r.svc.music.library;
+    const ls = () => lib.source.getSnapshot();
+    const boot = { loads: h.loads, connects: h.connects, polls: h.polls, likes: h.likes };
+    check('§3.11 一开窗：第一份曲库落定之后连上事件流（一条连接、流式，不是轮询）；主机的开关读了一次',
+      boot.connects === 1 && boot.polls === 0 && h.gets === 1 && ls().scannedAt === 1 && h.seen.some((q) => /events$/.test(q.path) && q.headers && q.headers.Accept === 'text/event-stream' && q.cache === 'no-store'),
+      JSON.stringify({ ...boot, gets: h.gets }));
+    check('§3.11 事件流的连接排在曲库之后才发出（不是一开窗就抢在前面）',
+      h.seen.findIndex((q) => /events$/.test(q.path)) > h.seen.findIndex((q) => /library$/.test(q.path)));
+    h.lib = mk(2, ['aaaaaaaa1', 'bbbbbbbb1']);
+    h.push(frame('{"scannedAt":2,"count":2}'));
+    await settle(); await settle();
+    check('§3.11 主机推一条 library（版本变了）→ 曲库自己重拉、面板拿到的就是新名单；「我喜欢」跟着重拉（在库 / 不在库的标记要更新）',
+      h.loads === boot.loads + 1 && ls().scannedAt === 2 && ls().tracks.length === 2 && h.likes === boot.likes + 1, JSON.stringify({ loads: h.loads - boot.loads, at: ls().scannedAt, n: ls().tracks.length, likes: h.likes - boot.likes }));
+    h.push(frame('{"scannedAt":2,"count":2}'));
+    await settle(); await settle();
+    check('§3.11 版本号没变的事件 → 不重拉曲库（「我喜欢」照样刷一遍，它不靠版本号）', h.loads === boot.loads + 1 && h.likes === boot.likes + 2, JSON.stringify({ loads: h.loads - boot.loads, likes: h.likes - boot.likes }));
+    const closed = { loads: h.loads, aborts: h.aborts };
+    r.close();
+    h.lib = mk(3, ['cccccccc1']);
+    h.push(frame('{"scannedAt":3}'));
+    await wait(40);
+    check('§3.11 关窗：事件流掐断（算一次 abort），之后来事件不再动曲库', h.aborts === closed.aborts + 1 && h.loads === closed.loads, JSON.stringify({ aborts: h.aborts - closed.aborts, loads: h.loads - closed.loads }));
+
+    /* ——— 事件流本身：解码 / 切帧 / 去重 / 与正在拉的请求撞车 ——— */
+    h.frames.length = 0; /* 上一段留下的帧清掉 */
+    let seen1 = [];
+    const f1 = lib.watch({ onEvent: (data, changed) => seen1.push([data, changed]), helloTimeoutMs: 8000, pollMs: 30, retryMaxMs: 20 }); /* 看门狗这段不测（f4 专门测），给宽一点，免得机器忙时误退回轮询 */
+    const c1 = h.connects; const l1 = h.loads;
+    f1.start(); await settle();
+    check('§3.11 事件流：连上之后是「流式」模式，请求带 Accept: text/event-stream 与不缓存的头', f1.stats().mode === 'stream' && f1.stats().fails === 0 && h.connects === c1 + 1 && (() => { const q = h.seen[h.seen.length - 1]; return q.method === 'GET' && /events$/.test(q.path) && q.headers && q.headers.Accept === 'text/event-stream' && q.cache === 'no-store'; })(), JSON.stringify({ ...f1.stats(), connects: h.connects - c1, last: h.seen[h.seen.length - 1] }));
+    h.lib = mk(10, ['aaaaaaaa1', 'bbbbbbbb1']);
+    h.push(enc.encode(': connected\r\nevent: library\r\ndata: {"scannedAt":10,"count":2}\r\n\r\n'));
+    await settle(); await settle();
+    check('§3.11 字节流 + CRLF + 注释行：解得出来，曲库按新版本重拉', ls().scannedAt === 10 && h.loads === l1 + 1 && JSON.stringify(seen1[0]) === JSON.stringify([{ scannedAt: 10, count: 2 }, true]), JSON.stringify(seen1));
+    h.lib = mk(11, ['aaaaaaaa1']);
+    h.push('event: library\nda', 'ta: {"scannedAt":11}\n\n');
+    await settle(); await settle();
+    check('§3.11 一帧拆在两块里发：拼齐了才算一条', ls().scannedAt === 11 && JSON.stringify(seen1[1]) === JSON.stringify([{ scannedAt: 11 }, true]), JSON.stringify(seen1.slice(1)));
+    const l1b = h.loads;
+    h.push(': 心跳\n\nevent: ping\ndata: {}\n\nevent: library\ndata: nope\n\nevent: library\ndata: {"count": 9}\n\nevent: library\ndata: {"scannedAt":11}\n\n');
+    await settle(); await settle();
+    check('§3.11 心跳 / 别的事件 / 坏 JSON / 没有版本号 / 版本没变：一条都不重拉',
+      h.loads === l1b && ls().scannedAt === 11 && JSON.stringify(seen1.slice(2)) === JSON.stringify([[null, false], [{ count: 9 }, false], [{ scannedAt: 11 }, false]]), JSON.stringify(seen1.slice(2)));
+    h.lib = mk(12, ['aaaaaaaa1']);
+    h.push('event: library\ndata: {"scannedAt":\ndata: 12}\n\n');
+    await settle(); await settle();
+    check('§3.11 data 分多行：拼成一条 JSON', ls().scannedAt === 12 && JSON.stringify(seen1[seen1.length - 1]) === JSON.stringify([{ scannedAt: 12 }, true]), JSON.stringify(seen1[seen1.length - 1]));
+    /* 正在拉一份普通名单时事件到了：这份拉完再拉一次（不然手里是旧的、事件却白白过去）；正在拉的是重扫回包：它比事件新，不重复拉 */
+    h.holdLib = true; const l1c = h.loads; lib.load();
+    await settle();
+    h.lib = mk(20, ['aaaaaaaa1']);
+    h.push(frame('{"scannedAt":20}'));
+    await settle();
+    const heldLoads = h.loads;
+    h.holdLib = false; h.releaseLib();
+    await settle(); await settle(); await settle();
+    check('§3.11 普通名单正在拉时来了新版本：等它落定再补拉一次，最终是新名单', heldLoads === l1c + 1 && h.loads === l1c + 2 && ls().scannedAt === 20, JSON.stringify({ heldLoads, loads: h.loads, at: ls().scannedAt }));
+    h.holdRescan = true; const l1d = h.loads;
+    const q = lib.rescan(); /* 导出的 rescan = load(true)：正在拉的是重扫回包 */
+    await settle();
+    h.lib = mk(21, ['aaaaaaaa1']);
+    h.push(frame('{"scannedAt":21}'));
+    await settle();
+    h.holdRescan = false; h.releaseRescan();
+    await q; await settle(); await settle();
+    check('§3.11 重扫的回包正在路上时来了事件：回包比事件新，不再多拉一遍', h.loads === l1d && ls().scannedAt === 21, JSON.stringify({ loads: h.loads, at: ls().scannedAt }));
+    f1.stop(); await settle();
+    const l1e = h.loads;
+    h.lib = mk(13, ['aaaaaaaa1']);
+    h.push(frame('{"scannedAt":13}'));
+    await wait(40);
+    check('§3.11 stop：不再收事件', h.loads === l1e && ls().scannedAt === 21);
+    f1.start(); await settle();
+    h.push(frame('{"scannedAt":13}'));
+    await settle(); await settle();
+    check('§3.11 stop 之后还能再 start，接着盯', h.loads === l1e + 1 && ls().scannedAt === 13);
+    f1.stop();
+
+    /* ——— 连不上 / 断了 ——— */
+    h.noStream = true; h.frames.length = 0;
+    let seen3 = [];
+    const f3 = lib.watch({ onEvent: (data, changed) => seen3.push([data, changed]), pollMs: 25, helloTimeoutMs: 1500 });
+    const p3 = h.polls; const c3 = h.connects; const l3 = h.loads;
+    f3.start(); await settle();
+    check('§3.11 主机没有事件流（回包不是流）→ 立刻退回「轮询」模式问版本', f3.stats().mode === 'poll' && h.polls === p3 + 1 && h.connects === c3 + 1, JSON.stringify({ ...f3.stats(), polls: h.polls - p3 }));
+    await wait(140);
+    check('§3.11 轮询按间隔问；隔两次回头探一次事件流（还是连不上就继续轮询）', h.polls >= p3 + 4 && h.connects >= c3 + 2 && f3.stats().mode === 'poll' && h.loads === l3, JSON.stringify({ polls: h.polls - p3, connects: h.connects - c3, ...f3.stats() }));
+    h.lib = mk(30, ['cccccccc1']);
+    await wait(120);
+    check('§3.11 轮询问出版本变了 → 照样重拉曲库', ls().scannedAt === 30 && h.loads === l3 + 1 && seen3.some((x) => x[0] && x[0].scannedAt === 30 && x[1] === true), JSON.stringify({ at: ls().scannedAt, loads: h.loads - l3 }));
+    f3.stop();
+
+    h.noStream = false; h.frames.length = 0;
+    const f4 = lib.watch({ pollMs: 200, helloTimeoutMs: 40 });
+    const a4 = h.aborts;
+    f4.start(); await wait(110);
+    check('§3.11 连上了却一个字节都没有（转发把流咽了）→ 看门狗到点：掐掉、退回轮询', f4.stats().mode === 'poll' && h.aborts === a4 + 1, JSON.stringify({ ...f4.stats(), aborts: h.aborts - a4 }));
+    f4.stop();
+
+    h.frames.length = 0;
+    const c5 = h.connects; const a5 = h.aborts;
+    const f5 = lib.watch({ helloTimeoutMs: 1500, retryMaxMs: 20, staleMs: 60 });
+    f5.start(); await settle();
+    h.lib = mk(40, ['aaaaaaaa1']);
+    h.push(frame('{"scannedAt":40}'));
+    await settle();
+    await wait(220);
+    check('§3.11 流太久没动静（心跳也断了）→ 掐掉重连；重连后还是流式', h.connects >= c5 + 2 && h.aborts >= a5 + 1 && f5.stats().mode === 'stream' && ls().scannedAt === 40, JSON.stringify({ connects: h.connects - c5, aborts: h.aborts - a5, ...f5.stats() }));
+    f5.stop();
+
+    h.frames.length = 0;
+    const c6 = h.connects;
+    const f6 = lib.watch({ helloTimeoutMs: 1500, retryMaxMs: 20 });
+    f6.start(); await settle();
+    h.lib = mk(50, ['aaaaaaaa1']);
+    h.push(frame('{"scannedAt":50}'), { close: true });
+    await wait(160);
+    check('§3.11 主机把流关了 → 收到的算数，隔一小会儿重连（退避封顶 retryMaxMs），不会越重连越勤', ls().scannedAt === 50 && h.connects === c6 + 2 && f6.stats().mode === 'stream', JSON.stringify({ connects: h.connects - c6, at: ls().scannedAt, ...f6.stats() }));
+    f6.stop();
+
+    /* 集线器停了 / 老版本没有这条路由（非 2xx）：明确说「没有事件流」→ 不重试，直接退回轮询 */
+    h.frames.length = 0; h.refuse = true;
+    const f7 = lib.watch({ pollMs: 25, helloTimeoutMs: 1500 });
+    const c7 = h.connects; const p7 = h.polls;
+    f7.start(); await settle(); await settle();
+    check('§3.11 主机回非 2xx（集线器停了 / 老版本没有这条路由）→ 不重试，立刻退回轮询', f7.stats().mode === 'poll' && h.connects === c7 + 1 && h.polls === p7 + 1, JSON.stringify({ connects: h.connects - c7, polls: h.polls - p7, ...f7.stats() }));
+    h.refuse = false;
+    await wait(150);
+    check('§3.11 轮询几轮之后事件流回来了 → 自动切回流式', f7.stats().mode === 'stream' && h.connects >= c7 + 2, JSON.stringify({ connects: h.connects - c7, ...f7.stats() }));
+    f7.stop();
+
+    /* 网络断了（请求直接抛）：退避着重连（不是立刻再敲），连着三次连不上才退回轮询 */
+    h.frames.length = 0; h.down = true;
+    const f7b = lib.watch({ pollMs: 200, retryMaxMs: 60, helloTimeoutMs: 1500 });
+    const c7b = h.connects; const p7b = h.polls;
+    f7b.start(); await wait(30);
+    check('§3.11 网络断了：在等退避（没立刻再敲主机），还在流式模式', h.connects === c7b + 1 && f7b.stats().mode === 'stream' && f7b.stats().fails === 1, JSON.stringify({ connects: h.connects - c7b, ...f7b.stats() }));
+    await wait(170);
+    check('§3.11 连着三次连不上一个字节 → 退回轮询', f7b.stats().mode === 'poll' && h.connects === c7b + 3 && h.polls >= p7b + 1, JSON.stringify({ connects: h.connects - c7b, polls: h.polls - p7b, ...f7b.stats() }));
+    h.down = false;
+    await wait(560);
+    check('§3.11 网络回来了、轮询几轮之后 → 自动切回流式', f7b.stats().mode === 'stream' && h.connects >= c7b + 4, JSON.stringify({ connects: h.connects - c7b, ...f7b.stats() }));
+    f7b.stop();
+
+    /* 流被关、一个字节都没收到：也算一次失败，隔一小会儿重连 */
+    h.frames.length = 0;
+    const c6b = h.connects;
+    const f6b = lib.watch({ helloTimeoutMs: 1500, retryMaxMs: 20 });
+    f6b.start(); await settle();
+    h.push({ close: true });
+    await wait(100);
+    check('§3.11 连上就被关、一个字节都没收到 → 也重连', h.connects === c6b + 2 && f6b.stats().mode === 'stream', JSON.stringify({ connects: h.connects - c6b, ...f6b.stats() }));
+    f6b.stop();
+
+    const onlineBefore = windowListeners.filter((l) => l.type === 'online').length;
+    h.frames.length = 0; h.down = true;
+    const f8 = lib.watch({ pollMs: 25, retryMaxMs: 60000, helloTimeoutMs: 1500 });
+    const c8 = h.connects;
+    f8.start(); await settle(); await settle();
+    const afterFail = h.connects;
+    await wait(60);
+    const onlineLs = windowListeners.filter((l) => l.type === 'online');
+    check('§3.11 连不上在等退避（默认 1 秒起）：干等，不一直敲主机；同时登记了「网络回来了」监听', afterFail === c8 + 1 && h.connects === c8 + 1 && onlineLs.length === onlineBefore + 1, JSON.stringify({ connects: h.connects - c8, online: onlineLs.length - onlineBefore }));
+    onlineLs[onlineLs.length - 1].fn();
+    await settle(); await settle();
+    check('§3.11 网络回来了 → 不等退避，立刻重连', h.connects === c8 + 2);
+    f8.stop();
+    check('§3.11 stop 把「网络回来了」监听摘掉', windowListeners.filter((l) => l.type === 'online').length === onlineBefore);
+    h.down = false;
+
+    /* ——— 主机那边的开关（settings 服务） ——— */
+    const hs = r.svc.music.hostSettings;
+    check('§3.11 面板拿到主机开关服务（hostSettings）和它的 store', !!hs && typeof hs.load === 'function' && typeof hs.set === 'function' && r.svc.music.hooks.settings === hs.source);
+    h.settings = { autoRescan: false };
+    await hs.load();
+    check('§3.11 开关从主机读回来', JSON.stringify(hs.source.getSnapshot()) === JSON.stringify({ loaded: true, autoRescan: false, error: null }), JSON.stringify(hs.source.getSnapshot()));
+    h.settings = { autoRescan: 'x' };
+    await hs.load();
+    check('§3.11 主机给的值不像开关 → 按默认「开」', hs.source.getSnapshot().autoRescan === true);
+    const posts0 = h.posts.length;
+    const pSet = hs.set({ autoRescan: false, junk: 1 });
+    const optimistic = hs.source.getSnapshot().autoRescan;
+    await pSet;
+    check('§3.11 拨开关：界面上立刻翻过去，发给主机的只有开关本身（别的键不外传）', optimistic === false && h.posts.length === posts0 + 1 && h.posts[posts0].body === '{"autoRescan":false}', JSON.stringify(h.posts[posts0]));
+    h.failPosts = true;
+    await hs.set({ autoRescan: true });
+    h.failPosts = false;
+    check('§3.11 主机没存上 → 翻回原来的样子，并记下错误', hs.source.getSnapshot().autoRescan === false && !!hs.source.getSnapshot().error, JSON.stringify(hs.source.getSnapshot()));
+
+    /* ——— 设置页「音乐库」区：自动重扫开关 ——— */
+    const zh11 = { setLibTitle: '音乐库', setLoudnessOn: '开', setLoudnessOff: '关',
+      setAutoRescanLabel: '曲库文件夹有变化时自动重扫', setAutoRescanHint: '开着：往曲库文件夹里放进新歌、改名或删除，几秒后自动重扫、面板跟着刷新；关了：只在点「重新扫描」时更新。' };
+    const libSec = (tree) => walk(tree).find((nd) => cls(nd) === 'dshm-set-section' && (nd.props || {})['aria-label'] === '音乐库');
+    const chipOf = (tree) => {
+      const sec = libSec(tree);
+      const grp = sec && walk(sec).find((nd) => (nd.props || {}).role === 'radiogroup' && (nd.props || {})['aria-labelledby'] === 'dshm-set-autorescan-label');
+      return { grp, label: sec && walk(sec).find((nd) => nd.props && nd.props.id === 'dshm-set-autorescan-label'), radios: grp ? walk(grp).filter((nd) => (nd.props || {}).role === 'radio') : [] };
+    };
+    const settingsStore = r.svc.music.hooks.settings;
+    const useSettings11 = (sel) => sel(settingsStore.getSnapshot());
+    uiStore.set({ view: 'settings', settingsSection: null, composerControls: false });
+    const renderS = (extra, onb) => expand(music({ ...realProps, t: (k) => zh11[k] || k, usePlayer: (sel) => sel(playerState), useOnboarding: onb || ((sel) => sel(onboardingState)), ...extra }));
+    check('§3.11 设置页：主机没给开关值（老版本 / 还没读到）→ 不摆这组开关', !chipOf(renderS({})).grp && !chipOf(renderS({ useSettings: (sel) => sel({ loaded: false, autoRescan: true, error: null }) })).grp);
+    settingsStore.set({ loaded: true, autoRescan: true, error: null });
+    const setSpy = [];
+    const tOn = renderS({ useSettings: useSettings11, hostSettings: { set: (patch) => setSpy.push(patch) } });
+    const cOn = chipOf(tOn);
+    check('§3.11 设置页「音乐库」区：有「曲库文件夹有变化时自动重扫」一行（开 / 关 两个单选 + 一句说明），按主机的值选中',
+      !!libSec(tOn) && !!cOn.label && textOf(cOn.label) === zh11.setAutoRescanLabel && cOn.radios.length === 2 && textOf(cOn.radios[0]) === '开' && textOf(cOn.radios[1]) === '关'
+      && cOn.radios[0].props['aria-checked'] === true && cOn.radios[1].props['aria-checked'] === false
+      && walk(libSec(tOn)).some((nd) => cls(nd) === 'dshm-whint' && textOf(nd) === zh11.setAutoRescanHint), libSec(tOn) ? textOf(libSec(tOn)).slice(0, 160) : '(没有音乐库区)');
+    cOn.radios[1].props.onClick();
+    check('§3.11 设置页：点「关」→ 告诉主机 autoRescan: false', setSpy.length === 1 && JSON.stringify(setSpy[0]) === JSON.stringify({ autoRescan: false }), JSON.stringify(setSpy));
+    settingsStore.set({ loaded: true, autoRescan: false, error: null });
+    const cOff = chipOf(renderS({ useSettings: useSettings11, hostSettings: { set: (patch) => setSpy.push(patch) } }));
+    check('§3.11 设置页：主机存的是关 → 选中「关」', cOff.radios.length === 2 && cOff.radios[1].props['aria-checked'] === true && cOff.radios[0].props['aria-checked'] === false);
+    cOff.radios[0].props.onClick();
+    check('§3.11 设置页：点「开」→ 告诉主机 autoRescan: true', setSpy.length === 2 && JSON.stringify(setSpy[1]) === JSON.stringify({ autoRescan: true }));
+    check('§3.11 设置页：starter 曲库（不走文件夹监听）不摆这组开关', !chipOf(renderS({ useSettings: useSettings11, hostSettings: { set: noop } }, (sel) => sel({ ...onboardingState, mode: 'starter' }))).grp);
+    check('§3.11 设置页：首次引导里不摆这组开关', !chipOf(renderS({ useSettings: useSettings11, hostSettings: { set: noop } }, (sel) => sel({ ...onboardingState, completed: false }))).grp);
+    check('locale: §3.11 文案 key 中英各一份、非空', ['setAutoRescanLabel', 'setAutoRescanHint'].every((k) => (src.match(new RegExp('\\b' + k + ": '[^']+'", 'g')) || []).length === 2));
+    check('§3.11 接线：一开窗等第一份曲库落定后开始盯事件流，关窗停掉；事件来了「我喜欢」跟着刷；开关服务进了面板与 hooks',
+      /const feed = library\.watch\(\{ onEvent: \(\) => \{ likesService\.load\(\); \} \}\);/.test(src)
+      && /library\.load\(\)\.then\(\(\) => \{ if \(!cancelled\) feed\.start\(\); \}\);/.test(src)
+      && /return \(\) => \{ cancelled = true; feed\.stop\(\); \};/.test(src)
+      && /hostSettings: settingsService,/.test(src) && /settings: settingsService\.source,/.test(src)
+      && /themeSettingsOpen, player, usePlayer, hostSettings, useSettings,/.test(src));
+    sandbox.fetch = realFetch11;
+    sandbox.AbortController = keepCtl; sandbox.TextDecoder = keepDec;
   }
   /* ── D. 设置页「播放」区 ── */
   sandbox.fetch = realFetch6;

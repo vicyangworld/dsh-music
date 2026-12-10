@@ -85,6 +85,8 @@ export function createStorage(config = {}) {
     coversDir,
     ready,
     libraryCacheFile: join(dataDir, 'library-cache.json'),
+    /** 主机侧插件设置（§3.11 自动重扫开关等），见 host/settings.js。 */
+    settingsFile: join(dataDir, 'settings.json'),
     /** 封面缓存按 id+mtime 命名：文件内容变化后自然失效。 */
     coverFile(id, mtimeMs) {
       return join(coversDir, `${id}-${Math.round(mtimeMs)}.img`)

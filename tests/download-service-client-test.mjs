@@ -44,7 +44,9 @@ vm.createContext(sandbox);
 vm.runInContext(src, sandbox, { filename: 'client/index.js' });
 const mod = captured.factory((id) => { if (id === 'react') return React; throw new Error('unexpected require ' + id); });
 const services = {};
-mod.apply({ effect: (fn) => { const r = fn(); return typeof r === 'function' ? r : noop; }, locale: { register: noop, bind: () => (k) => k }, layout: { selectPanel: noop },
+/* ctx.effect 的清理函数留到最后一起调：真插件停用时就是这么做的（曲库事件流 / 播放器都靠它收摊） */
+const disposers = [];
+mod.apply({ effect: (fn) => { const r = fn(); const d = typeof r === 'function' ? r : noop; disposers.push(d); return d; }, locale: { register: noop, bind: () => (k) => k }, layout: { selectPanel: noop },
   slots: { inject: (name, fn) => fn(), register: (def) => { if (def.inject) services[def.key || def.id || def.name] = def.inject(); return { dispose: noop }; } } });
 const svc = services['dsh-music.download-float'].download;
 const snap = () => svc.source.getSnapshot();
@@ -108,4 +110,11 @@ await test('空闲复查时快照没变就不动 store（不白重渲染）；di
   assert.equal(statusCalls.length, before, 'dispose 后不再请求');
 });
 
-console.log(passed === 5 ? `全部通过（${passed} 项）` : `失败：${5 - passed} 项`);
+await test('插件停用（ctx.effect 的清理函数全跑一遍）→ 事件流与轮询都停，进程能自然退出', async () => {
+  for (const d of disposers) d();
+  const before = statusCalls.length;
+  await tick(900);
+  assert.equal(statusCalls.length, before, '停用后不再有任何轮询');
+});
+
+console.log(passed === 6 ? `全部通过（${passed} 项）` : `失败：${6 - passed} 项`);

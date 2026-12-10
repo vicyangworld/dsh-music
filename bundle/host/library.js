@@ -7,7 +7,7 @@ import { homedir } from 'node:os'
 import { join, relative, extname, basename } from 'node:path'
 import { createTagReader } from './tags.js'
 
-const FORMATS = {
+export const FORMATS = {
   '.m4a': { format: 'm4a', mime: 'audio/mp4' },
   '.opus': { format: 'opus', mime: 'audio/ogg' },
   '.mp3': { format: 'mp3', mime: 'audio/mpeg' },
@@ -38,7 +38,9 @@ export function parseFileName(name) {
   return { artist: '未知歌手', title: name.trim() || '未知标题' }
 }
 
-export function createLibrary({ storage, config = {}, logger }) {
+/** onScanned(snapshot)：每次扫完调一次（手动 / 自动重扫都算），抛错不影响扫描本身；
+ *  §3.11 用它把「曲库变了」推给面板。 */
+export function createLibrary({ storage, config = {}, logger, onScanned }) {
   const reader = createTagReader(config)
   const directories = (config.directories ?? DEFAULT_DIRECTORIES).map((d) => ({
     source: d.source,
@@ -176,6 +178,13 @@ export function createLibrary({ storage, config = {}, logger }) {
         await storage.writeJson(storage.libraryCacheFile, cache)
       } catch (err) {
         warn(`dsh-music: 写曲库缓存失败: ${err.message}`)
+      }
+      if (onScanned) {
+        try {
+          onScanned(snapshot())
+        } catch (err) {
+          warn(`dsh-music: 扫描完成回调出错: ${err.message}`)
+        }
       }
       return snapshot()
     })()

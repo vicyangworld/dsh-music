@@ -1,6 +1,7 @@
 /** HTTP 路由（ctx.webServer.register，真实契约见安装版 dsh-host-webserver）：
  *   GET  exact  /dsh-music/api/library   曲库 JSON
  *   POST exact  /dsh-music/api/rescan    重扫并返回同结构
+ *   GET  exact  /dsh-music/api/library/version  曲库版本（scannedAt + 首数）：面板的事件流不通时定时来问（events.js 末尾有说明）
  *   GET/POST exact /dsh-music/api/playback  播放状态读取/上报（S1 可选，S3 历史用；§3.2 重启续播读回上次的队列 + 位置）
  *   GET/HEAD prefix /dsh-music/audio/<id>   Range 音频流
  *   GET/HEAD prefix /dsh-music/cover/<id>   内嵌封面
@@ -177,6 +178,20 @@ export function registerRoutes(webServer, { library, playback, storage, logger }
           warn(`dsh-music: 重扫失败: ${err.message}`)
           fail(res, 500, '曲库重扫失败')
         }
+      },
+    }),
+  )
+
+  /* §3.11 自动重扫的兜底：面板那边的事件流不通时会定时来问「曲库扫到第几版了」——只回两个数，不拖整份曲库；
+   * 只读内存里的快照，不触发扫描（没扫过就是 0，面板看到 0 不动） */
+  disposers.push(
+    webServer.register({
+      kind: 'exact',
+      path: '/dsh-music/api/library/version',
+      handler: (req, res) => {
+        if (req.method !== 'GET') return fail(res, 405, '方法不允许')
+        const snap = library.snapshot()
+        sendJson(res, 200, { scannedAt: snap.scannedAt, count: snap.tracks.length })
       },
     }),
   )
