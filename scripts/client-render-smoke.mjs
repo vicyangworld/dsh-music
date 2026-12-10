@@ -6920,6 +6920,200 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     JSON.stringify(repB || null));
   sandbox.fetch = fetchKeepB;
 
+  /* ── D3. §3.7 第 5 步：输入框上方的歌词条（conversation.input.dock）──
+   * 面板参照 composer/lyrics.js 只借思路：一行 = 音符 + EQ + 当前句，强调色跟封面走；单独开关、默认关；
+   * 开着且有歌就永远不为空（前奏亮首句、没词 / 纯音乐 / 出错兜底「歌名 · 歌手」）；整行一颗按钮，点进「正在播放」。
+   * 按真接线测：inject() 的结果原样当 props（hooks.X 照壳层规矩变成 useX selector hook），状态走真 store。 */
+  const lyRoot = comps['dsh-music.composer-lyrics'];
+  const lySvc = services['dsh-music.composer-lyrics'] || {};
+  const lyReg = registrations.find((r) => r.def && r.def.id === 'dsh-music.composer-lyrics');
+  check('§3.7 歌词条：注册在 conversation.input.dock、id 独立、order 30（待发队列之下、紧贴输入框上方）；inject 给齐播放器 / 歌词 / ui / 封面色 / openNow',
+    !!lyReg && lyReg.def.name === 'conversation.input.dock' && lyReg.def.order === 30 && typeof lyRoot === 'function'
+    && typeof lySvc.openNow === 'function' && !!lySvc.coverAccent && ['pick', 'peek', 'quantize', 'setSampler'].every((k) => typeof lySvc.coverAccent[k] === 'function')
+    && !!lySvc.player && !!lySvc.lyrics && ['player', 'ui', 'lyrics'].every((k) => !!(lySvc.hooks && lySvc.hooks[k] && typeof lySvc.hooks[k].getSnapshot === 'function')),
+    JSON.stringify({ def: lyReg && lyReg.def, inject: Object.keys(lySvc), hooks: Object.keys((lySvc && lySvc.hooks) || {}) }));
+  const wiredLy = shellProps(lySvc);
+  const lyP = (lySvc.hooks && lySvc.hooks.player) || null;
+  const lyUi = (lySvc.hooks && lySvc.hooks.ui) || null;
+  const lyLy = (lySvc.hooks && lySvc.hooks.lyrics) || null;
+  const keepLy = lyP ? (({ track, playing, position }) => ({ track, playing, position }))(lyP.getSnapshot()) : null;
+  const keepLyOn = lyUi ? lyUi.getSnapshot().composerLyrics : undefined;
+  const keepLyLyr = lyLy ? (({ trackId, status, data, error }) => ({ trackId, status, data, error }))(lyLy.getSnapshot()) : null;
+  const lyTrack = { ...track('LY1'), title: '南山南', artist: '马頔', coverUrl: '/dsh-music/cover/ly1.jpg' };
+  const lyLines = [{ time: 1, text: '你在南方的艳阳里' }, { time: 5, text: '大雪纷飞' }];
+  const loads = [];
+  const lyProps = (over) => ({ t: (k) => k, ...wiredLy, lyrics: { load: (id) => loads.push(id) }, ...over });
+  /* 根 → 边界 → ComposerLyrics：停在 ComposerLyrics 上拿到它的 props，再展开成真按钮树 */
+  const strip = (over) => {
+    const el = expand(lyRoot(lyProps(over)), 'ComposerLyrics');
+    return el && typeof el.type === 'function' && el.type.name === 'ComposerLyrics' ? expand(el) : null;
+  };
+  const lineText = (tree) => { const tx = walk(tree).find((nd) => cls(nd).split(' ').includes('dshm-cl-text')); return tx ? textOf(tx) : ''; };
+  const eqOn = (tree) => walk(tree).some((nd) => cls(nd).split(' ').includes('dshm-eq-on'));
+  const settleLy = async () => { for (let i = 0; i < 8; i++) await Promise.resolve(); };
+  const acc = lySvc.coverAccent;
+  if (lyP && lyUi && lyLy) {
+    lyP.set({ track: lyTrack, playing: true, position: 0.5 });
+    lyUi.set({ composerLyrics: false });
+    check('§3.7 歌词条 默认关：这一格什么都不放（聊天输入框上方逐像素不变）', strip() === null);
+    lyUi.set({ composerLyrics: true });
+    lyLy.set({ trackId: 'LY1', status: 'idle', data: null, error: null });
+    const s0 = strip();
+    check('§3.7 歌词条 开 + 有歌 + 歌词还没到：出一颗整行按钮（音符 + EQ + 歌名 · 歌手），点进「正在播放」',
+      !!s0 && s0.type === 'button' && cls(s0) === 'dshm-cl' && s0.props['data-line'] === 'title' && lineText(s0) === '南山南 · 马頔'
+      && s0.props.title === 'openNow' && s0.props['aria-label'] === '南山南 · 马頔' && s0.props.style === undefined
+      && walk(s0).some((nd) => cls(nd) === 'dshm-cl-note') && eqOn(s0),
+      s0 ? lineText(s0) + ' / ' + JSON.stringify([s0.type, s0.props['data-line'], s0.props['aria-label']]) : '(null)');
+    check('§3.7 歌词条 歌词谁用谁取：开着且有歌就按曲目 id 去取（面板没开过也有词）', loads.includes('LY1'), loads.join(','));
+    lyLy.set({ trackId: 'LY1', status: 'ready', data: { synced: true, lines: lyLines }, error: null });
+    const sIntro = strip();
+    check('§3.7 歌词条 前奏：还没到第一句 → 先亮首句（淡），读屏报「还剩几秒、即将唱哪句」',
+      !!sIntro && sIntro.props['data-line'] === 'next' && lineText(sIntro) === '你在南方的艳阳里'
+      && walk(sIntro).some((nd) => cls(nd).split(' ').includes('dshm-cl-line-dim')) && sIntro.props['aria-label'] === 'barIntroAria',
+      sIntro ? lineText(sIntro) + ' / ' + sIntro.props['aria-label'] : '(null)');
+    lyP.set({ position: 1.1 });
+    const sLine = strip();
+    check('§3.7 歌词条 到点了 → 当前句（与播放栏同一算法：position + 0.2s 容差），不再发淡',
+      !!sLine && sLine.props['data-line'] === 'line' && lineText(sLine) === '你在南方的艳阳里'
+      && sLine.props['aria-label'] === 'miniLyrics：你在南方的艳阳里' && !walk(sLine).some((nd) => cls(nd).split(' ').includes('dshm-cl-line-dim')),
+      sLine ? lineText(sLine) + ' / ' + sLine.props['aria-label'] : '(null)');
+    lyP.set({ position: 5.3 });
+    const sLine2 = strip();
+    check('§3.7 歌词条 走到第二句', !!sLine2 && lineText(sLine2) === '大雪纷飞' && sLine2.props['aria-label'] === 'miniLyrics：大雪纷飞', lineText(sLine2));
+    lyP.set({ playing: false });
+    const sPaused = strip();
+    check('§3.7 歌词条 暂停：EQ 落平，句子照留', !!sPaused && lineText(sPaused) === '大雪纷飞' && walk(sPaused).some((nd) => cls(nd).split(' ').includes('dshm-eq')) && !eqOn(sPaused), lineText(sPaused));
+    lyP.set({ playing: true });
+    lyLy.set({ trackId: 'LY1', status: 'ready', data: { synced: false, plain: '…', source: 'none' }, error: null });
+    const sNo = strip();
+    lyLy.set({ trackId: 'LY1', status: 'ready', data: { instrumental: true, source: 'instrumental' }, error: null });
+    const sInst = strip();
+    lyLy.set({ trackId: 'LY1', status: 'error', data: null, error: 'HTTP 500' });
+    const sErr = strip();
+    lyLy.set({ trackId: 'OTHER', status: 'ready', data: { synced: true, lines: [{ time: 0, text: '别人的词' }] }, error: null });
+    const sOther = strip();
+    check('§3.7 歌词条 没词 / 纯音乐 / 取词出错 / 词是别的歌的 → 都兜底「歌名 · 歌手」（这一条永远不为空）',
+      [sNo, sInst, sErr, sOther].every((s) => !!s && s.props['data-line'] === 'title' && lineText(s) === '南山南 · 马頔'),
+      [sNo, sInst, sErr, sOther].map((s) => (s ? lineText(s) : '(null)')).join(' | '));
+    lyLy.set({ trackId: 'LY1', status: 'loading', data: null, error: null });
+    const sLoading = strip();
+    check('§3.7 歌词条 歌词还在找：也兜底歌名（不出「加载中」）', !!sLoading && lineText(sLoading) === '南山南 · 马頔', lineText(sLoading));
+    lyP.set({ track: { ...lyTrack, title: '', artist: '' } });
+    const sUntitled = strip();
+    check('§3.7 歌词条 歌名歌手都缺 → 「未命名」', !!sUntitled && lineText(sUntitled) === 'untitled', lineText(sUntitled));
+    lyP.set({ track: null });
+    check('§3.7 歌词条 没歌：返回 null（座位不占）', strip() === null);
+    lyP.set({ track: lyTrack, position: 1.1 });
+    lyLy.set({ trackId: 'LY1', status: 'ready', data: { synced: true, lines: lyLines }, error: null });
+    let opened = 0;
+    const sClick = strip({ openNow: () => { opened += 1; } });
+    sClick.props.onClick({});
+    check('§3.7 歌词条 整行点一下 → 进「正在播放」', opened === 1);
+    { /* 点击处理抛错：就地咽掉 + 记一条带槽位名的 boundary 诊断 */
+      const markCL = fetchBodies.length; const fetchKeepCL = sandbox.fetch; sandbox.fetch = fetchMock;
+      const sBoom = strip({ openNow: () => { throw new Error('open-boom'); } });
+      let threw = null;
+      try { sBoom.props.onClick({}); } catch (e) { threw = e; }
+      const repCL = fetchBodies.slice(markCL).filter((r) => r.url.includes('/dsh-music/api/client-report'))
+        .map((r) => { try { return JSON.parse(r.body); } catch { return null; } }).filter((b) => b && b.kind === 'boundary');
+      sandbox.fetch = fetchKeepCL;
+      check('§3.7 歌词条 点击保险：openNow 抛错不冒到聊天壳层，记一条 boundary 诊断（槽位名是 conversation.input.dock）',
+        threw === null && repCL.length === 1 && repCL[0].slot === 'conversation.input.dock' && repCL[0].message === 'open-boom',
+        (threw && threw.message) + ' ' + JSON.stringify(repCL.map((b) => [b.slot, b.message])));
+    }
+    check('§3.7 歌词条 没接上壳层（缺 useLyrics）→ 返回 null，不抛', lyRoot({ t: (k) => k, ...wiredLy, useLyrics: undefined }) === null);
+    lyUi.set({ composerLyrics: false });
+    const loadsOff = loads.length;
+    strip();
+    check('§3.7 歌词条 关着：不为它取词', loads.length === loadsOff);
+    lyUi.set({ composerLyrics: true });
+  } else check('§3.7 歌词条：hooks 给齐（player / ui / lyrics 三个 store）', false, 'hooks=' + Object.keys((lySvc && lySvc.hooks) || {}).join(','));
+
+  /* 封面取色：纯函数一份（quantize），服务一份（pick 缓存、peek 同步取、setSampler 可换） */
+  const solid = (r, g, b, n = 64) => { const px = new Uint8ClampedArray(n * 4); for (let i = 0; i < n; i++) { px[i * 4] = r; px[i * 4 + 1] = g; px[i * 4 + 2] = b; px[i * 4 + 3] = 255; } return px; };
+  const hslNums = (str) => { const m = /^hsl\((\d+) (\d+)% (\d+)%\)$/.exec(String(str || '')); return m ? m.slice(1).map(Number) : null; };
+  if (acc) {
+    const q = acc.quantize;
+    const red = q(solid(200, 30, 30)); const blue = q(solid(30, 80, 200)); const green = q(solid(30, 160, 60)); const pale = q(solid(200, 215, 235));
+    const nr = hslNums(red); const nb = hslNums(blue); const ng = hslNums(green); const np = hslNums(pale);
+    const inBand = (n) => n && n[1] >= 35 && n[1] <= 80 && n[2] >= 42 && n[2] <= 62;
+    check('§3.7 封面取色（纯函数）：纯色 → 同一色相（红 0° / 蓝 222° / 绿 134°），饱和度、亮度都夹在能看清的带宽里',
+      !!nr && nr[0] === 0 && !!nb && nb[0] === 222 && !!ng && ng[0] === 134 && !!np && inBand(nr) && inBand(nb) && inBand(ng) && inBand(np) && np[2] === 62,
+      [red, blue, green, pale].join(' | '));
+    const mix = (() => { const px = solid(30, 80, 200, 3); px[0] = 200; px[1] = 30; px[2] = 30; return px; })();
+    check('§3.7 封面取色：按像素数取主色（两个蓝 + 一个红 → 蓝）',
+      hslNums(q(mix))[0] === 222, String(q(mix)));
+    const trans = solid(200, 30, 30, 2); trans[3] = 0; trans[7] = 10;
+    check('§3.7 封面取色：灰图 / 全透明 / 空输入 / 不足一个像素 → null（不染色）',
+      q(solid(128, 128, 128)) === null && q(solid(120, 130, 125)) === null && q(trans) === null && q(null) === null && q(new Uint8ClampedArray(3)) === null,
+      [q(solid(128, 128, 128)), q(solid(120, 130, 125)), q(trans)].join(','));
+    if (lyP && lyUi && lyLy) {
+      let samples = 0; const seen = [];
+      await settleLy(); /* 先把前面各次渲染排着的取色（默认采样器，垫片里没有 Image → 回 null）都跑完，再换假采样器 */
+      acc.setSampler(async (url) => { samples += 1; seen.push(url); return solid(200, 30, 30); });
+      lyP.set({ track: { ...lyTrack, coverUrl: '/dsh-music/cover/ly-red.jpg' }, position: 1.1 });
+      const a0 = strip();
+      await settleLy();
+      const a1 = strip();
+      check('§3.7 歌词条 强调色跟封面走：取到颜色后这一行带上 --dshm-cl-accent（先不染色、算出来才上色，不闪别的色）；同一张封面只采一次',
+        !!a0 && a0.props.style === undefined && !!a1 && a1.props.style && a1.props.style['--dshm-cl-accent'] === 'hsl(0 80% 45%)'
+        && samples === 1 && /cover\/ly-red\.jpg/.test(seen[0]) && acc.peek(seen[0]) === 'hsl(0 80% 45%)'
+        && strip().props.style['--dshm-cl-accent'] === 'hsl(0 80% 45%)' && samples === 1,
+        JSON.stringify([a0 && a0.props.style, a1 && a1.props.style, samples, seen]));
+      acc.setSampler(async () => { throw new Error('tainted'); });
+      lyP.set({ track: { ...lyTrack, coverUrl: '/dsh-music/cover/ly-bad.jpg' } });
+      strip(); await settleLy();
+      const aBad = strip();
+      check('§3.7 歌词条 封面读不出（跨源污染画布 / 图挂了）→ 不染色，这一行照常出',
+        !!aBad && aBad.props.style === undefined && lineText(aBad) === '你在南方的艳阳里' && acc.peek(seen[0]) === 'hsl(0 80% 45%)',
+        JSON.stringify(aBad && aBad.props.style));
+      acc.setSampler(async () => solid(120, 130, 125));
+      lyP.set({ track: { ...lyTrack, coverUrl: '/dsh-music/cover/ly-gray.jpg' } });
+      strip(); await settleLy();
+      check('§3.7 歌词条 黑白 / 灰封面 → 不染色（用主题品牌色）', strip().props.style === undefined);
+      let seenNo = 0;
+      acc.setSampler(async () => { seenNo += 1; return solid(1, 2, 3); });
+      lyP.set({ track: { ...lyTrack, coverUrl: '' } });
+      strip(); await settleLy();
+      lyUi.set({ composerLyrics: false });
+      lyP.set({ track: { ...lyTrack, coverUrl: '/dsh-music/cover/ly-off.jpg' }, position: 1.1 });
+      strip(); await settleLy();
+      check('§3.7 歌词条 开关关着：不为它取色（一张图都不下）', seenNo === 0, String(seenNo));
+      lyUi.set({ composerLyrics: true });
+      acc.setSampler(null);
+      check('§3.7 封面取色：默认采样器在没有 Image / canvas 的垫片里安静地回 null（不抛）', (await acc.pick('/dsh-music/cover/ly-none.jpg')) === null);
+    }
+  } else check('§3.7 封面取色：服务有 pick / peek / quantize / setSampler', false);
+  if (lyP && keepLy) lyP.set(keepLy);
+  if (lyUi && keepLyOn !== undefined) lyUi.set({ composerLyrics: keepLyOn });
+  if (lyLy && keepLyLyr) lyLy.set(keepLyLyr);
+
+  check('§3.7 歌词条 样式：按钮 / 音符与 EQ 吃强调色 / 单行省略 / 前奏淡入 / 减少动效都在样式表里',
+    /\n\.dshm-cl\{/.test(src) && /\.dshm-cl-note\{[^}]*var\(--dshm-cl-accent,var\(--dsw-alias-brand-primary\)\)/.test(src)
+    && /\.dshm-cl \.dshm-eq i\{background:var\(--dshm-cl-accent/.test(src) && /\.dshm-cl-text\{[^}]*text-overflow:ellipsis/.test(src)
+    && /\.dshm-cl-line\{[^}]*animation:dshm-cl-in/.test(src) && /prefers-reduced-motion:reduce\)\{\.dshm-cl\{/.test(src), '');
+  check('locale: §3.7 歌词条的 key 中英各一份、非空',
+    ['setComposerLyricsLabel', 'setComposerLyricsHint'].every((k) => (src.match(new RegExp("\\b" + k + ": '[^']+'", 'g')) || []).length === 2));
+  /* 真错误边界：入口外面那层类组件带着槽位名——子树渲染抛错 → 这一格返回 null，诊断里记的是 conversation.input.dock */
+  {
+    const rootLyB = compsB['dsh-music.composer-lyrics'];
+    const markLyB = fetchBodies.length; const fetchKeepLyB = sandbox.fetch; sandbox.fetch = fetchMock;
+    const treeLyB = rootLyB({ t: (k) => k, ...wiredLy });
+    const BoundLy = treeLyB && treeLyB.type;
+    const isClassLy = typeof BoundLy === 'function' && !!BoundLy.prototype && typeof BoundLy.prototype.render === 'function';
+    const instLy = isClassLy ? new BoundLy({ children: 'kid', slot: treeLyB.props.slot }) : null;
+    if (instLy) instLy.componentDidCatch(new Error('boom'), {});
+    const repLy = fetchBodies.slice(markLyB).filter((r) => r.url.includes('/dsh-music/api/client-report'))
+      .map((r) => { try { return JSON.parse(r.body); } catch { return null; } }).filter((b) => b && b.kind === 'boundary');
+    sandbox.fetch = fetchKeepLyB;
+    check('§3.7 歌词条 真错误边界：入口外是一层类边界（slot = conversation.input.dock），抛错后返回 null，诊断记槽位名',
+      !!instLy && instLy.render() === 'kid' && treeLyB.props.slot === 'conversation.input.dock'
+      && treeLyB.props.children.type.name === 'ComposerLyrics'
+      && (instLy.state = BoundLy.getDerivedStateFromError(new Error('boom')), instLy.render() === null)
+      && repLy.length === 1 && repLy[0].slot === 'conversation.input.dock' && repLy[0].message === 'boom',
+      JSON.stringify(repLy.map((b) => [b.slot, b.message])));
+  }
+
   /* ── §3.3 睡眠定时器 ──
    * 契约：setSleep(分钟) 记的是截止时间戳（prefs.sleepAt），每秒刷 sleepLeftMs；到点暂停，曲目和队列都不动；
    * 挂在 apply() 根上——不渲染任何界面倒计时也照走（面板折起、切到别处同理）；重开窗口按时间戳把剩余时间接上；
@@ -7668,7 +7862,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     };
     const settingsStore = r.svc.music.hooks.settings;
     const useSettings11 = (sel) => sel(settingsStore.getSnapshot());
-    uiStore.set({ view: 'settings', settingsSection: null, composerControls: false });
+    uiStore.set({ view: 'settings', settingsSection: null, composerControls: false, composerLyrics: false });
     const renderS = (extra, onb) => expand(music({ ...realProps, t: (k) => zh11[k] || k, usePlayer: (sel) => sel(playerState), useOnboarding: onb || ((sel) => sel(onboardingState)), ...extra }));
     check('§3.11 设置页：主机没给开关值（老版本 / 还没读到）→ 不摆这组开关', !chipOf(renderS({})).grp && !chipOf(renderS({ useSettings: (sel) => sel({ loaded: false, autoRescan: true, error: null }) })).grp);
     settingsStore.set({ loaded: true, autoRescan: true, error: null });
@@ -8200,6 +8394,8 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     setPlayAutoSkipLabel: '放不出来时自动跳下一首', setPlayAutoSkipHint: '一首歌放不出来就停住并说明原因；队列里还有歌时等 3 秒自动跳下一首，连着放坏两首就停住。',
     setComposerLabel: '在聊天输入框显示播放控制',
     setComposerHint: '聊天框旁出现 ⏮ ▶/⏸ ⏭ 三颗按钮，不打开面板也能走带；播放时右下角的悬浮迷你条让位。',
+    setComposerLyricsLabel: '在聊天输入框上方显示歌词条',
+    setComposerLyricsHint: '聊天框正上方出一行当前歌词（音符 + 歌词，配色跟封面走），点一下进「正在播放」；没在放歌时不占位置。',
     setLoudnessHint: '边放边量，把每首歌往同一个响度水位上补：过响的压低、过轻的抬高（头一遍听的歌只压不抬）。记录只留在本机，关掉就恢复原样输出。',
     setLoudnessActive: '已测得 {db} dBFS，补偿 {gain} dB', setLoudnessMeasuring: '正在测这首歌的响度…',
     setLoudnessWaiting: '点一下页面任意处后开始（浏览器要求先有一次操作才允许处理声音）', setLoudnessUnavailable: '当前这首歌用不了响度均衡，播放不受影响' };
@@ -8208,7 +8404,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     ['setComposerLabel', 'setComposerHint'].every((k) => (src.match(new RegExp("\\b" + k + ": '[^']+'", 'g')) || []).length === 2));
   const idleL = { state: 'idle', measuredDb: null, gainDb: 0, peakDb: null, saved: 0 };
   const setView = (loudState, enabled = true, useOnboarding = hooks.useOnboarding) => {
-    uiStore.set({ view: 'settings', settingsSection: null, composerControls: false });
+    uiStore.set({ view: 'settings', settingsSection: null, composerControls: false, composerLyrics: false });
     return expand(music({ ...realProps, t: (k) => zh[k] || k, useOnboarding, usePlayer: (sel) => sel({ ...playerState, autoSkip: true, loudnessEnabled: enabled, loudness: loudState }) }));
   };
   const playSec = (tree) => walk(tree).find((nd) => cls(nd) === 'dshm-set-section' && (nd.props || {})['aria-label'] === '播放');
@@ -8222,7 +8418,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     && r1d[0].props.className.includes('dshm-wchip-on') && !r1d[1].props.className.includes('dshm-wchip-on')
     && !!grp1 && grp1.props['aria-labelledby'] === 'dshm-set-loudness-label' && !statusOf(sec1), textOf(sec1).slice(0, 200));
   const hints1 = walk(sec1).filter((nd) => cls(nd) === 'dshm-whint');
-  check('设置页「播放」区：说明写清开着会怎样、记录只留在本机', hints1.length === 3 && textOf(hints1[0]) === zh.setPlayAutoSkipHint && textOf(hints1[1]) === zh.setLoudnessHint && textOf(hints1[2]) === zh.setComposerHint);
+  check('设置页「播放」区：说明写清开着会怎样、记录只留在本机', hints1.length === 4 && textOf(hints1[0]) === zh.setPlayAutoSkipHint && textOf(hints1[1]) === zh.setLoudnessHint && textOf(hints1[2]) === zh.setComposerHint && textOf(hints1[3]) === zh.setComposerLyricsHint);
   const st = (loudState, name, want) => {
     const sec = playSec(setView(loudState)); const s2 = statusOf(sec);
     check(name, !!s2 && textOf(s2) === want, s2 ? textOf(s2) : '(无状态行)');
@@ -8258,6 +8454,22 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   asR[0].props.onClick();
   check('§3.1 设置页：点「开」恢复', svc.player.source.getSnapshot().autoSkip === true && prefsNow().autoSkip === true);
   svc.player.setAutoSkip(wasSkip);
+  /* §3.7 第 5 步 歌词条开关：在三颗钮那一行之下，默认「关」；点「开」→ ui 与偏好一起变 */
+  const setNodes1 = walk(sec1);
+  const posOf = (id) => setNodes1.findIndex((nd) => nd.props && nd.props.id === id);
+  const clGrp = setNodes1.find((nd) => (nd.props || {}).role === 'radiogroup' && (nd.props || {})['aria-labelledby'] === 'dshm-set-composerlyrics-label');
+  const clR = clGrp ? walk(clGrp).filter((nd) => (nd.props || {}).role === 'radio') : [];
+  check('§3.7 歌词条 设置页：「在聊天输入框上方显示歌词条」一行在输入框控制钮之下，默认选中「关」',
+    !!clGrp && clR.length === 2 && posOf('dshm-set-composer-label') >= 0 && posOf('dshm-set-composer-label') < posOf('dshm-set-composerlyrics-label')
+    && textOf(setNodes1.find((nd) => nd.props && nd.props.id === 'dshm-set-composerlyrics-label')) === zh.setComposerLyricsLabel
+    && textOf(clR[0]) === '开' && textOf(clR[1]) === '关' && clR[0].props['aria-checked'] === false && clR[1].props['aria-checked'] === true
+    && !clR[0].props.className.includes('dshm-wchip-on') && clR[1].props.className.includes('dshm-wchip-on'), textOf(sec1).slice(0, 160));
+  const wasCL = uiStore.getSnapshot().composerLyrics;
+  clR[0].props.onClick();
+  check('§3.7 歌词条 设置页：点「开」→ ui.composerLyrics 与偏好一起变', uiStore.getSnapshot().composerLyrics === true && prefsNow().composerLyrics === true);
+  clR[1].props.onClick();
+  check('§3.7 歌词条 设置页：点「关」→ 一起关', uiStore.getSnapshot().composerLyrics === false && prefsNow().composerLyrics === false);
+  uiStore.set({ composerLyrics: wasCL });
   /* 复原 */
   if (prefsKeep == null) localStorage.removeItem('dsh-music.prefs'); else localStorage.setItem('dsh-music.prefs', prefsKeep);
   if (loudKeep == null) localStorage.removeItem('dsh-music.loudness'); else localStorage.setItem('dsh-music.loudness', loudKeep);

@@ -85,6 +85,8 @@ window.__ModuleLoader__.load({
       setPlayAutoSkipHint: '一首歌放不出来就停住并说明原因；队列里还有歌时等 3 秒自动跳下一首，连着放坏两首就停住。',
       setComposerLabel: '在聊天输入框显示播放控制',
       setComposerHint: '聊天框旁出现 ⏮ ▶/⏸ ⏭ 三颗按钮，不打开面板也能走带；播放时右下角的悬浮迷你条让位。',
+      setComposerLyricsLabel: '在聊天输入框上方显示歌词条',
+      setComposerLyricsHint: '聊天框正上方出一行当前歌词（音符 + 歌词，配色跟封面走），点一下进「正在播放」；没在放歌时不占位置。',
       setLoudnessLabel: '响度均衡',
       setLoudnessOn: '开',
       setLoudnessOff: '关',
@@ -897,6 +899,8 @@ window.__ModuleLoader__.load({
       setPlayAutoSkipHint: 'A track that will not play stops with a reason; with more songs queued it waits 3 seconds and moves on — two failures in a row stop it.',
       setComposerLabel: 'Show playback controls in the chat input',
       setComposerHint: 'Puts ⏮ ▶/⏸ ⏭ next to the chat input so the queue can move without opening the panel; the floating mini player gives way while a track plays.',
+      setComposerLyricsLabel: 'Show a lyric strip above the chat input',
+      setComposerLyricsHint: 'Puts the current lyric line right above the chat input (note icon + lyric, tinted by the cover); click it to open Now Playing. It takes no space while nothing plays.',
       setLoudnessLabel: 'Loudness equalisation',
       setLoudnessOn: 'On',
       setLoudnessOff: 'Off',
@@ -2547,6 +2551,20 @@ window.__ModuleLoader__.load({
 .dshm-composer{display:flex;align-items:center;gap:6px;flex:none;}
 .dshm-composer :is(button,[role="button"]):focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;}
 .dshm-composer .dshm-iconbtn{width:34px;height:34px;border-radius:50%;}
+/* 借鉴清单 §3.7 第 5 步：输入框上方的歌词条（conversation.input.dock）——聊天框正上方的一行：音符 + EQ + 当前句；
+   整行是一颗按钮，点进「正在播放」。强调色默认跟主题品牌色，封面取到了颜色（createCoverAccent）就用 --dshm-cl-accent 盖上。 */
+.dshm-cl{display:flex;align-items:center;gap:8px;width:100%;min-width:0;margin:0 0 6px;padding:5px 10px;border:0;border-radius:10px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12.5px;line-height:18px;text-align:left;cursor:pointer;transition:background .15s ease,color .15s ease;}
+.dshm-cl:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);}
+.dshm-cl:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;}
+.dshm-cl-note{display:inline-flex;flex:none;color:var(--dshm-cl-accent,var(--dsw-alias-brand-primary));}
+.dshm-cl .dshm-eq{height:11px;}
+.dshm-cl .dshm-eq i{background:var(--dshm-cl-accent,var(--dsw-alias-brand-primary));opacity:.8;}
+.dshm-cl-text{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.dshm-cl-line{display:inline-block;animation:dshm-cl-in .32s ease-out both;}
+.dshm-cl-line-dim{opacity:.55;}
+.dshm-cl-title-sep{opacity:.45;white-space:pre;}
+@keyframes dshm-cl-in{from{opacity:0;transform:translateY(5px);}to{opacity:1;transform:none;}}
+@media (prefers-reduced-motion:reduce){.dshm-cl{transition:none;}.dshm-cl-line{animation:none;}}
 .dshm-mini-fab-badge{position:absolute;right:1px;bottom:1px;width:19px;height:19px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-inverted);border:2px solid var(--dsw-alias-bg-layer-1);pointer-events:none;}
 .dshm-mini-dragging{box-shadow:0 16px 40px var(--dsw-alias-bg-mask-2);transition:none;animation:none;cursor:grabbing;}
 .dshm-mini{touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer;}
@@ -7706,6 +7724,117 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       return [ask, dialog];
     }
 
+    /* ================================================================
+     * §3.7 歌词条 · 封面取色（createCoverAccent）
+     * 把封面缩成 16×16 数一遍像素，按色相分 18 桶累计分量（越饱和、越不贴着黑白越有分量），取最重的一桶做强调色；
+     * 饱和度夹到 35%–80%、亮度夹到 42%–62%——深浅两种主题上都看得清，也不会把整条染成一团黑 / 一团白。
+     * 整张图都没有颜色（黑白封面、灰色占位）→ null，调用方用回主题品牌色。
+     * 跨源封面读像素会污染画布：先按 CORS 取，取不到就不带 CORS 再读一次，还读不出来就放弃（回 null）——
+     * 一个颜色绝不能把歌词条拖垮。采样器可替换（setSampler）：没有 canvas / Image 的环境（冒烟脚本、极简垫片）塞假像素。
+     * ================================================================ */
+    const ACCENT_SIDE = 16;
+    const ACCENT_BUCKETS = 18;
+    const ACCENT_CACHE_MAX = 100;
+    function rgbToHsl(r, g, b) {
+      const max = Math.max(r, g, b) / 255;
+      const min = Math.min(r, g, b) / 255;
+      const l = (max + min) / 2;
+      const d = max - min;
+      if (d === 0) return [0, 0, l];
+      const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+      let h;
+      if (max === r / 255) h = ((g - b) / 255 / d + (g < b ? 6 : 0)) * 60;
+      else if (max === g / 255) h = ((b - r) / 255 / d + 2) * 60;
+      else h = ((r - g) / 255 / d + 4) * 60;
+      return [h, s, l];
+    }
+    /* 纯函数：RGBA 像素（Uint8ClampedArray 或数组）→ 'hsl(h s% l%)' 或 null */
+    function accentFromPixels(rgba) {
+      const count = Math.floor(((rgba && rgba.length) || 0) / 4);
+      if (!(count >= 1)) return null;
+      const weight = new Array(ACCENT_BUCKETS).fill(0);
+      const satSum = new Array(ACCENT_BUCKETS).fill(0);
+      const ligSum = new Array(ACCENT_BUCKETS).fill(0);
+      const tally = new Array(ACCENT_BUCKETS).fill(0);
+      const cosSum = new Array(ACCENT_BUCKETS).fill(0);
+      const sinSum = new Array(ACCENT_BUCKETS).fill(0);
+      let used = 0;
+      let satMax = 0;
+      for (let p = 0; p < count; p++) {
+        const o = p * 4;
+        if (rgba[o + 3] < 128) continue; /* 透明的丢掉 */
+        const [hue, sat, lig] = rgbToHsl(rgba[o], rgba[o + 1], rgba[o + 2]);
+        if (lig < 0.06 || lig > 0.96) continue; /* 纯黑 / 纯白的底不算颜色 */
+        const bucket = Math.min(ACCENT_BUCKETS - 1, Math.floor(hue / (360 / ACCENT_BUCKETS)));
+        weight[bucket] += 0.2 + sat * (1 - Math.abs(lig - 0.5));
+        satSum[bucket] += sat;
+        ligSum[bucket] += lig;
+        tally[bucket] += 1;
+        const rad = (hue * Math.PI) / 180;
+        cosSum[bucket] += Math.cos(rad);
+        sinSum[bucket] += Math.sin(rad);
+        used += 1;
+        if (sat > satMax) satMax = sat;
+      }
+      if (!used || satMax < 0.18) return null; /* 黑白 / 灰封面：不染色 */
+      let best = 0;
+      for (let bucket = 1; bucket < ACCENT_BUCKETS; bucket++) if (weight[bucket] > weight[best]) best = bucket;
+      /* 桶内取圆均值（cos / sin 各自求和再 atan2）：纯红落在 0°，不会被推到桶中心（10°） */
+      const hue = Math.round(Math.atan2(sinSum[best], cosSum[best]) * (180 / Math.PI) + 360) % 360;
+      const sat = Math.max(0.35, Math.min(0.8, (satSum[best] / tally[best]) * 1.15));
+      const lig = Math.max(0.42, Math.min(0.62, ligSum[best] / tally[best]));
+      return 'hsl(' + hue + ' ' + Math.round(sat * 100) + '% ' + Math.round(lig * 100) + '%)';
+    }
+    function createCoverAccent() {
+      const cache = new Map(); /* url → Promise<string|null>；null（灰图 / 读不出来）也记着，不反复试 */
+      const done = new Map(); /* url → 已经算出来的 string|null：同步可取，换回听过的歌不用再等一帧 */
+      let sampler = null;
+      const trim = () => {
+        while (done.size > ACCENT_CACHE_MAX) done.delete(done.keys().next().value);
+      };
+      /* 默认采样器：Image → 16×16 canvas → getImageData。cors=true 先按跨源规范取（对方给了 CORS 头才读得出来） */
+      function canvasSample(url, cors) {
+        return new Promise((resolve, reject) => {
+          const img = new Image();
+          if (cors) img.crossOrigin = 'anonymous';
+          img.onload = () => {
+            try {
+              const canvas = document.createElement('canvas');
+              canvas.width = ACCENT_SIDE;
+              canvas.height = ACCENT_SIDE;
+              const ctx = canvas.getContext('2d', { willReadFrequently: true });
+              if (!ctx) throw new Error('no 2d context');
+              ctx.drawImage(img, 0, 0, ACCENT_SIDE, ACCENT_SIDE);
+              resolve(ctx.getImageData(0, 0, ACCENT_SIDE, ACCENT_SIDE).data);
+            } catch (error) { reject(error); }
+          };
+          img.onerror = () => reject(new Error('cover load failed'));
+          img.src = url;
+        });
+      }
+      async function sample(url) {
+        if (sampler) return sampler(url);
+        try { return await canvasSample(url, true); }
+        catch (first) {
+          /* 再来一次不带 CORS：同源封面本来就不需要；跨源的读像素会抛 SecurityError → 调用方转成 null */
+          try { return await canvasSample(url, false); } catch { throw first; }
+        }
+      }
+      function pick(url) {
+        const key = String(url || '');
+        if (!key) return Promise.resolve(null);
+        if (done.has(key)) return Promise.resolve(done.get(key));
+        if (cache.has(key)) return cache.get(key);
+        const job = sample(key).then((pixels) => accentFromPixels(pixels)).catch(() => null)
+          .then((color) => { done.set(key, color || null); cache.delete(key); trim(); return color || null; });
+        cache.set(key, job);
+        if (cache.size > ACCENT_CACHE_MAX) cache.delete(cache.keys().next().value);
+        return job;
+      }
+      const peek = (url) => done.get(String(url || '')); /* 没算过 → undefined；算过 → string | null */
+      return Object.freeze({ pick, peek, quantize: accentFromPixels, setSampler: (fn) => { sampler = typeof fn === 'function' ? fn : null; } });
+    }
+
     function Cover({ track, size, className }) {
       const [failed, setFailed] = useState(false);
       const id = track && track.id;
@@ -8080,7 +8209,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           : null);
     }
 
-    function SettingsView({ t, onboarding, useOnboarding, sync, useSync, likedSync, useLikedSync, appleSync, useAppleSync, section, onExit, onRoute, onViewLikes, useUi, onBg, theme, onTheme, onComposerControls, useLikes, likes, library, themeSettingsOpen = THEME_SETTINGS_OPEN, player, usePlayer, hostSettings, useSettings }) {
+    function SettingsView({ t, onboarding, useOnboarding, sync, useSync, likedSync, useLikedSync, appleSync, useAppleSync, section, onExit, onRoute, onViewLikes, useUi, onBg, theme, onTheme, onComposerControls, onComposerLyrics, useLikes, likes, library, themeSettingsOpen = THEME_SETTINGS_OPEN, player, usePlayer, hostSettings, useSettings }) {
       const snap = useOnboarding((st) => st) || {}
       const firstRun = snap.completed !== true;
       /* 导入过的「我喜欢」里还没入库的数量：决定首启出口落到哪里（有 → 「我喜欢」列表，把「入库」摆到眼前；导入只标 ♥，新用户在这里最容易断线） */
@@ -8359,6 +8488,13 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         className: cx('dshm-wchip', composerControls === value && 'dshm-wchip-on'),
         onClick: () => { onComposerControls(value); },
       }, label);
+      /* §3.7 歌词条开关 */
+      const composerLyrics = useUi((s) => s.composerLyrics);
+      const composerLyricsChip = (value, label) => h('button', {
+        key: 'lyrics' + String(value), type: 'button', role: 'radio', 'aria-checked': composerLyrics === value,
+        className: cx('dshm-wchip', composerLyrics === value && 'dshm-wchip-on'),
+        onClick: () => { onComposerLyrics(value); },
+      }, label);
       const playSection = !firstRun ? h('section', { className: 'dshm-set-section', 'aria-label': t('setPlayTitle') },
         sectionHead('dshm-set-play', t('setPlayTitle')),
         h('div', { className: 'dshm-set-body' },
@@ -8377,7 +8513,12 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             h('div', { className: 'dshm-wlabel', id: 'dshm-set-composer-label' }, t('setComposerLabel')),
             h('div', { className: 'dshm-wchips', role: 'radiogroup', 'aria-labelledby': 'dshm-set-composer-label' },
               composerChip(true, t('setLoudnessOn')), composerChip(false, t('setLoudnessOff')))) : null,
-          composerControls !== undefined ? h('p', { className: 'dshm-whint' }, t('setComposerHint')) : null)) : null;
+          composerControls !== undefined ? h('p', { className: 'dshm-whint' }, t('setComposerHint')) : null,
+          composerLyrics !== undefined ? h('div', { className: 'dshm-wgroup' },
+            h('div', { className: 'dshm-wlabel', id: 'dshm-set-composerlyrics-label' }, t('setComposerLyricsLabel')),
+            h('div', { className: 'dshm-wchips', role: 'radiogroup', 'aria-labelledby': 'dshm-set-composerlyrics-label' },
+              composerLyricsChip(true, t('setLoudnessOn')), composerLyricsChip(false, t('setLoudnessOff')))) : null,
+          composerLyrics !== undefined ? h('p', { className: 'dshm-whint' }, t('setComposerLyricsHint')) : null)) : null;
 
       /* ── 首启选 starter 后的进度面板（原欢迎流程第 4 步） ── */
       const starterPanel = h('div', { className: 'dshm-welcome-panel dshm-set-section' },
@@ -12658,7 +12799,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
     /* ================================================================
      * 12. Music panel (main slot): header + tabs + per-view body
      * ================================================================ */
-    function MusicPanel({ t, player, library, lyrics, reco, playlists, download, sync, history, likes, preview, warm, openView, openArtistPage, goBack, backLabel, setMiniHidden, setComposerControls, ui, artistImages, artistPage, onboarding, likedSync, appleSync, ingest, themeSettingsOpen, useUi, useLibrary, usePlayer, useLyrics, useReco, useDownload, useSync, useHistory, useLikes, usePreview, useWarm, useArtistImages, useArtistPage, useOnboarding, useLikedSync, useAppleSync, useIngest, usePlaylists, hostSettings, useSettings, online, useOnline }) {
+    function MusicPanel({ t, player, library, lyrics, reco, playlists, download, sync, history, likes, preview, warm, openView, openArtistPage, goBack, backLabel, setMiniHidden, setComposerControls, setComposerLyrics, ui, artistImages, artistPage, onboarding, likedSync, appleSync, ingest, themeSettingsOpen, useUi, useLibrary, usePlayer, useLyrics, useReco, useDownload, useSync, useHistory, useLikes, usePreview, useWarm, useArtistImages, useArtistPage, useOnboarding, useLikedSync, useAppleSync, useIngest, usePlaylists, hostSettings, useSettings, online, useOnline }) {
       const view = useUi((s) => s.view);
       const theme = useUi((s) => s.theme) || 'classic';
       const settingsFromTheme = useUi((s) => s.settingsFromTheme);
@@ -12823,6 +12964,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         t, onboarding, useOnboarding, sync, useSync, likedSync, useLikedSync, appleSync, useAppleSync,
         useUi, useLikes, likes, library, theme, themeSettingsOpen, player, usePlayer, hostSettings, useSettings,
         onComposerControls: setComposerControls,
+        onComposerLyrics: setComposerLyrics,
         onTheme: (id) => { ui.set({ theme: id }); writePrefs({ theme: id }); },
         onBg: (id) => { ui.set({ bg: id }); writePrefs({ bg: id }); },
         section: settingsSection,
@@ -14147,6 +14289,8 @@ const DRAG_THRESHOLD = 4;
         panelActive: false,
         /* 借鉴清单 §3.7：聊天输入框旁的三颗播放控制钮（设置里可开，默认关）。开且有歌时迷你条让位。 */
         composerControls: savedPrefs.composerControls === true,
+        /* 借鉴清单 §3.7 第 5 步：聊天输入框上方的歌词条（设置里可开，默认关） */
+        composerLyrics: savedPrefs.composerLyrics === true,
         /* 导航历史栈：返回 = 回到刚才的地方（不再写死「返回推荐」/「返回曲库」） */
         navStack: [],
         /* 三十六期：首启流程未完成——完成 / 跳过之前，任何导航（页签、迷你条、播放栏、唱片抽屉的遮罩与 X、Esc）都不能把人带离设置页；
@@ -14205,6 +14349,10 @@ const DRAG_THRESHOLD = 4;
       const setComposerControls = (on) => {
         ui.set({ composerControls: on });
         writePrefs({ composerControls: on });
+      };
+      const setComposerLyrics = (on) => {
+        ui.set({ composerLyrics: on });
+        writePrefs({ composerLyrics: on });
       };
 
       ctx.effect(() => () => player.dispose(), 'dsh-music: player engine');
@@ -14318,12 +14466,14 @@ const DRAG_THRESHOLD = 4;
        * 出错只吞掉自己（返回 null），聊天壳层不受牵连——三颗钮坏了不该让输入框消失。
        * 两道保险：渲染抛错由 ComposerBoundary（真错误边界）兜；点击处理里的错用 safeCall 就地咽掉
        * （React 的错误边界接不到事件处理里的异常，不包会冒到 window.onerror）。 */
-      const safeCall = (fn) => (ev) => {
+      const safeCall = (fn, slot) => (ev) => {
         try { return fn(ev); } catch (error) {
-          try { report({ kind: 'boundary', slot: 'conversation.input.right', message: String((error && error.message) || error), stack: error && error.stack }); } catch { /* ignore */ }
+          try { report({ kind: 'boundary', slot: slot || 'conversation.input.right', message: String((error && error.message) || error), stack: error && error.stack }); } catch { /* ignore */ }
           return undefined;
         }
       };
+      /* 歌词条的封面强调色：一个插件一份（按封面地址缓存） */
+      const coverAccent = createCoverAccent();
       function ComposerControls({ t, player, ui, usePlayer, useUi }) {
         const on = useUi((s) => s.composerControls);
         const track = usePlayer((s) => s.track);
@@ -14341,7 +14491,7 @@ const DRAG_THRESHOLD = 4;
         state = { failed: false };
         static getDerivedStateFromError() { return { failed: true }; }
         componentDidCatch(error, info) {
-          try { report({ kind: 'boundary', slot: 'conversation.input.right', message: String((error && error.message) || error), stack: error && error.stack, componentStack: info && info.componentStack }); } catch { /* ignore */ }
+          try { report({ kind: 'boundary', slot: this.props.slot || 'conversation.input.right', message: String((error && error.message) || error), stack: error && error.stack, componentStack: info && info.componentStack }); } catch { /* ignore */ }
         }
         render() { return this.state.failed ? null : this.props.children; }
       } : function ComposerBoundary(props) { return props.children; };
@@ -14356,6 +14506,78 @@ const DRAG_THRESHOLD = 4;
         const useUi = props.useUi || (typeof ui === 'function' ? ui : null);
         if (!usePlayer || !useUi) return null;
         try { return h(ComposerBoundary, null, h(ComposerControls, { t: props.t, player, ui, usePlayer, useUi })); }
+        catch { return null; }
+      }
+
+      /* 借鉴清单 §3.7 第 5 步：输入框上方的歌词条（conversation.input.dock）。
+       * 一行 = 音符 + EQ（播放时动、暂停落平）+ 当前句；前奏显示首句（淡），没词 / 纯音乐 / 还在找 / 出错都兜底「歌名 · 歌手」——
+       * 这一条只要开着且有歌就永远不为空。整行是一颗按钮，点进「正在播放」。强调色跟封面走，取不到就用主题品牌色。
+       * 与播放栏 / 迷你条 / 正在播放同一套当前行算法（position + 0.2s 容差，取最后一条已到时间的行）。 */
+      function useCoverAccent(coverAccent, url) {
+        const known = (u) => (u && coverAccent && typeof coverAccent.peek === 'function' ? (coverAccent.peek(u) ?? null) : null);
+        /* 状态按封面地址记：换歌后旧颜色不跟着走；这张封面以前算过（peek 有）→ 当场就用，不闪一下主题色 */
+        const [got, setGot] = useState(() => ({ url, color: known(url) }));
+        useEffect(() => {
+          let alive = true;
+          if (!url || !coverAccent) return undefined;
+          Promise.resolve().then(() => coverAccent.pick(url)).then(
+            (color) => { if (alive) setGot({ url, color: color || null }); },
+            () => { if (alive) setGot({ url, color: null }); },
+          );
+          return () => { alive = false; };
+        }, [coverAccent, url]);
+        return got.url === url ? got.color : known(url);
+      }
+      function ComposerLyrics({ t, player, usePlayer, useUi, lyrics, useLyrics, openNow, coverAccent }) {
+        const on = useUi((s) => s.composerLyrics) === true;
+        const track = usePlayer((s) => s.track);
+        const playing = usePlayer((s) => s.playing);
+        const position = usePlayer((s) => s.position);
+        const trackId = track ? track.id : null;
+        const snap = useLyrics((s) => (trackId && s && s.trackId === trackId ? s : null));
+        const coverUrl = on && track && track.coverUrl ? resolveUrl(track.coverUrl) : '';
+        const accent = useCoverAccent(coverAccent, coverUrl);
+        /* 歌词谁用谁取：歌词条常驻在聊天页，面板没开过也要有词 */
+        useEffect(() => { if (on && trackId && lyrics) lyrics.load(trackId); }, [on, trackId, lyrics]);
+        if (!on || !track || !player) return null; /* 关着 / 没歌 / 壳层没接上播放器服务 → 这一格什么都不放 */
+        const lines = (snap && snap.data && snap.data.synced && Array.isArray(snap.data.lines)) ? snap.data.lines : [];
+        let activeIdx = -1;
+        for (let i = 0; i < lines.length; i++) {
+          if (lines[i].time == null) continue;
+          if (position + 0.2 >= lines[i].time) activeIdx = i;
+          else break;
+        }
+        const intro = !!(snap && snap.status === 'ready' && lines.length > 0 && activeIdx < 0);
+        const activeLine = activeIdx >= 0 ? (lines[activeIdx].text || '♪') : '';
+        const nextLine = intro ? (lines[0].text || '♪') : '';
+        const title = track.title || t('untitled');
+        const artist = track.artist || '';
+        const label = activeLine ? t('miniLyrics') + '：' + activeLine
+          : nextLine ? fmt(t('barIntroAria'), { time: formatTime(Math.max(0, lines[0].time - position)), line: nextLine })
+            : title + (artist ? ' · ' + artist : '');
+        return h('button', {
+          type: 'button', className: 'dshm-cl', title: t('openNow'), 'aria-label': label,
+          'data-line': activeLine ? 'line' : nextLine ? 'next' : 'title',
+          style: accent ? { '--dshm-cl-accent': accent } : undefined,
+          onClick: safeCall(() => { if (openNow) openNow(); }, 'conversation.input.dock'),
+        },
+          h('span', { className: 'dshm-cl-note', 'aria-hidden': true }, h(IconNote, { size: 12 })),
+          h(EqBars, { playing }),
+          h('span', { className: 'dshm-cl-text' },
+            (activeLine || nextLine)
+              ? h('span', { key: String(trackId) + ':' + activeIdx, className: cx('dshm-cl-line', nextLine && 'dshm-cl-line-dim') }, activeLine || nextLine)
+              : h('span', { className: 'dshm-cl-title' }, title,
+                artist ? h('span', { className: 'dshm-cl-title-sep', 'aria-hidden': true }, ' · ') : null, artist)));
+      }
+      function ComposerLyricsRoot(props) {
+        /* 同 ComposerRoot：inject() 的结果原样当 props；hooks.player / ui / lyrics 经壳层（PropsHooks）变成 usePlayer / useUi / useLyrics */
+        const player = props.player;
+        const lyrics = props.lyrics;
+        const usePlayer = props.usePlayer || (typeof player === 'function' ? player : null);
+        const useUi = props.useUi || (typeof props.ui === 'function' ? props.ui : null);
+        const useLyrics = props.useLyrics || (typeof lyrics === 'function' ? lyrics : null);
+        if (!usePlayer || !useUi || !useLyrics) return null;
+        try { return h(ComposerBoundary, { slot: 'conversation.input.dock' }, h(ComposerLyrics, { t: props.t, player, usePlayer, useUi, lyrics, useLyrics, openNow: props.openNow, coverAccent: props.coverAccent })); }
         catch { return null; }
       }
 
@@ -14378,7 +14600,7 @@ const DRAG_THRESHOLD = 4;
           reco: recoService, playlists: playlistsService, download: downloadService, sync: syncService, history: historyService,
           likes: likesService, preview: previewService, warm: warmService, likedSync: likedSyncService, appleSync: appleSyncService, ingest: ingestService, online: onlineService,
           hostSettings: settingsService,
-          openView, openArtistPage, goBack, backLabel, setMiniHidden, setComposerControls, ui, artistPage: artistPageService,
+          openView, openArtistPage, goBack, backLabel, setMiniHidden, setComposerControls, setComposerLyrics, ui, artistPage: artistPageService,
           hooks: {
             player: player.source, library: library.source, ui,
             lyrics: lyricsService.source, artist: artistService.source, artistPage: artistPageService.source, artistImages: artistImageService.source, onboarding: onboardingService.source,
@@ -14429,6 +14651,20 @@ const DRAG_THRESHOLD = 4;
           hooks: { player: player.source, ui }, /* ui 本身就是 store（同 main / 迷你条的 inject） */
         }),
       }, ComposerRoot)), 'dsh-music: composer controls');
+
+      /* 借鉴清单 §3.7 第 5 步：聊天输入框正上方的歌词条（conversation.input.dock 是 list 槽位、整行宽；
+       * order 30 排在待发队列（20）之下、紧贴输入框卡片）。开关在设置→播放，默认关；没在放歌时这一格返回 null，座位不占。 */
+      ctx.effect(() => ctx.slots.inject('conversation.input.dock', () => ctx.slots.register({
+        name: 'conversation.input.dock',
+        id: 'dsh-music.composer-lyrics',
+        order: 30,
+        locale: NS,
+        inject: () => ({
+          player, lyrics: lyricsService, ui, coverAccent,
+          openNow: () => { openView('now'); ctx.layout.selectPanel(PANEL_ID); },
+          hooks: { player: player.source, ui, lyrics: lyricsService.source },
+        }),
+      }, ComposerLyricsRoot)), 'dsh-music: composer lyrics');
 
       /* 启动心跳：记录壳层实际看到的 main 入口（排查「点侧栏空白」时区分：入口没注册 / 入口被 abdicate / 渲染抛错）。 */
       try {
