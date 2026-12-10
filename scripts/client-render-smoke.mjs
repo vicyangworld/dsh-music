@@ -7954,6 +7954,144 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     sandbox.fetch = realFetch17;
     libTabDefault = tabSaved17;
   }
+  /* ── §3.5 模型点歌：执行者挂在插件上，面板从没打开过也能播 ── */
+  {
+    const realFetch35 = sandbox.fetch;
+    /* 只把动作发给这一段自己开的窗口（别处还活着的实例照旧拿到空） */
+    const ctl = { actions: [], results: [], serve: new Set(), polls: new Map() };
+    sandbox.sessionStorage = { v: '', getItem() { return this.v; }, setItem(key, val) { this.v = String(val); } };
+    sandbox.fetch = async (url, init) => {
+      const u = String(url);
+      if (!u.includes('/dsh-music/api/control/')) return realFetch35(url, init);
+      fetchCalls.push(u);
+      if (u.includes('/control/pending')) {
+        const cid = new URLSearchParams(u.replace(/^.*\?/, '')).get('cid') || '';
+        ctl.polls.set(cid, (ctl.polls.get(cid) || 0) + 1);
+        const actions = ctl.serve.has(cid) ? ctl.actions.splice(0) : [];
+        return { ok: true, json: async () => ({ actions }) };
+      }
+      ctl.results.push(JSON.parse(String((init && init.body) || '{}')));
+      return { ok: true, json: async () => ({ accepted: true }) };
+    };
+    const libKeep35 = libState;
+    libState = { status: 'ready', tracks: [
+      { id: 'c1', title: '晴天', artist: '周杰伦', album: '叶惠美', duration: 269, source: 'dsh-music', audioUrl: '/dsh-music/audio/c1' }, /* 真曲库的快照带 audioUrl */
+      { id: 'c2', title: '七里香', artist: '周杰伦', album: '七里香', duration: 300, source: 'dsh-music', audioUrl: '/dsh-music/audio/c2' },
+      { id: 'c3', title: '稻香', artist: '周杰伦', album: '魔杰座', duration: 223, source: 'dsh-music', audioUrl: '/dsh-music/audio/c3' },
+    ], error: null };
+    const waitResult = async (id, ms = 4000) => {
+      const end = Date.now() + ms;
+      while (Date.now() < end) { const hit = ctl.results.find((r) => r && r.id === id); if (hit) return hit; await new Promise((r) => setTimeout(r, 25)); }
+      return null;
+    };
+    const send = async (a) => { ctl.actions.push(a); return waitResult(a.id); };
+    const brief = (r) => JSON.stringify(r);
+
+    /* 第一扇：按主机给的 id 开播 → 暂停 → 下一首 → 上一首 */
+    sandbox.sessionStorage.v = 'win-s';
+    const s35 = open();
+    ctl.serve.add('win-s');
+    await settle();
+    s35.svc.music.library.adopt({ tracks: libState.tracks, scannedAt: 1 }); /* 真窗口的曲库默认是空的：喂三首 */
+    const stS = () => s35.player.source.getSnapshot();
+    const r1 = await send({ id: 'k1', action: 'play', trackId: 'c2', queue: ['c2', 'c3'], count: 2 });
+    let a = stS();
+    check('§3.5 play：面板从没打开过，执行者照样按主机给的 id 开播；后面的歌排成队列，回执带歌名',
+      !!r1 && r1.ok === true && r1.track && r1.track.id === 'c2' && r1.track.title === '七里香' && r1.track.artist === '周杰伦'
+      && a.track && a.track.id === 'c2' && a.playing === true && a.queue.map((x) => x.id).join() === 'c2,c3' && a.queueIndex === 0,
+      brief(r1) + ' | ' + [a.track && a.track.id, a.playing, a.queue.map((x) => x.id).join(), a.queueIndex].join());
+    const r2 = await send({ id: 'k2', action: 'pause' });
+    await settle();
+    a = stS();
+    check('§3.5 pause：在放就暂停，回执带上是哪首', !!r2 && r2.ok === true && r2.track && r2.track.id === 'c2' && a.playing === false, brief(r2) + ' | ' + a.playing);
+    const r3 = await send({ id: 'k3', action: 'next' });
+    a = stS();
+    check('§3.5 next：切到下一首（队列里后面那首），回执带新歌', !!r3 && r3.ok === true && r3.track && r3.track.id === 'c3' && a.track && a.track.id === 'c3', brief(r3) + ' | ' + (a.track && a.track.id));
+    const r4 = await send({ id: 'k4', action: 'previous' });
+    a = stS();
+    check('§3.5 previous：回到上一首（不是从头播）', !!r4 && r4.ok === true && r4.track && r4.track.id === 'c2' && r4.restarted !== true && a.track && a.track.id === 'c2', brief(r4) + ' | ' + (a.track && a.track.id));
+    s35.player.source.set({ position: 10 }); /* 放了 10 秒再按上一首：只是回到开头 */
+    const r4b = await send({ id: 'k4b', action: 'previous' });
+    a = stS();
+    check('§3.5 previous：放了 3 秒以上只是回到开头（restarted），还是同一首', !!r4b && r4b.ok === true && r4b.restarted === true && r4b.track.id === 'c2' && a.track.id === 'c2' && a.position === 0, brief(r4b) + ' | ' + [a.track && a.track.id, a.position].join());
+    /* 关窗 = 插件停用：执行者跟着停，不再来取动作 */
+    s35.close();
+    const pollsS = ctl.polls.get('win-s') || 0;
+    await new Promise((r) => setTimeout(r, 1300));
+    check('§3.5 关窗 / 插件停用：执行者跟着停，不再来取动作', (ctl.polls.get('win-s') || 0) === pollsS, [pollsS, ctl.polls.get('win-s') || 0].join(' → '));
+
+    /* 第二扇：没歌的窗口、被浏览器拦住、接着放、随机放、空曲库、歌不在 */
+    sandbox.sessionStorage.v = 'win-g';
+    const g35 = open();
+    ctl.serve.add('win-g');
+    await settle();
+    g35.svc.music.library.adopt({ tracks: libState.tracks, scannedAt: 1 });
+    const stG = () => g35.player.source.getSnapshot();
+    const r5 = await send({ id: 'k5', action: 'pause' });
+    const r6 = await send({ id: 'k6', action: 'next' });
+    check('§3.5 广播类动作：手里没歌的窗口如实回「没在放」，不乱动',
+      !!r5 && r5.ok === false && r5.reason === 'not-playing' && !!r6 && r6.ok === false && r6.reason === 'not-playing' && !stG().track,
+      brief(r5) + ' ' + brief(r6));
+    const elG = liveEl();
+    elG.play = () => Promise.reject(Object.assign(new Error('blocked'), { name: 'NotAllowedError' }));
+    const r7 = await send({ id: 'k7', action: 'play', trackId: 'c1' });
+    delete elG.play; /* 元素复用：把原型上的 play 还回去 */
+    a = stG();
+    check('§3.5 被浏览器拦住：歌选好了，回执如实说「需要用户点一下页面」',
+      !!r7 && r7.ok === false && r7.reason === 'needs-gesture' && r7.track && r7.track.id === 'c1' && a.errorCase === 'blocked' && a.playing === false,
+      brief(r7) + ' | ' + [a.track && a.track.id, a.errorCase, a.playing].join());
+    g35.player.toggle(); /* 用户在应用窗口里点了一下播放键 */
+    await settle();
+    a = stG();
+    check('§3.5 被拦之后用户点了播放并出声：上一次的失败结论作废（之后再暂停也不会再把「浏览器拦住了」摆出来）', a.playing === true && a.errorCase === null && a.error === null, [a.playing, a.errorCase, a.error].join());
+    const r7b = await send({ id: 'k7b', action: 'pause' });
+    await settle();
+    a = stG();
+    check('§3.5 出过声之后再暂停：没有残留的失败提示', a.playing === false && a.errorCase === null && a.error === null, [a.playing, a.errorCase, a.error].join());
+    const r8 = await send({ id: 'k8', action: 'play' });
+    a = stG();
+    check('§3.5 play 不带 id：暂停着的那首接着放（resumed）', !!r8 && r8.ok === true && r8.resumed === true && r8.track.id === 'c1' && a.playing === true, brief(r8) + ' | ' + a.playing);
+    const r9 = await send({ id: 'k9', action: 'play' });
+    check('§3.5 play 不带 id：已经在放就照放，不反过来暂停', !!r9 && r9.ok === true && r9.resumed !== true && stG().playing === true, brief(r9));
+    g35.player.stop();
+    await settle();
+    g35.svc.music.library.source.set({ status: 'ready', tracks: [], error: null });
+    const r10 = await send({ id: 'k10', action: 'play' });
+    check('§3.5 空曲库：如实回「曲库里还没有歌」', !!r10 && r10.ok === false && r10.reason === 'empty-library' && !stG().track, brief(r10));
+    g35.svc.music.library.adopt({ tracks: libState.tracks, scannedAt: 2 });
+    const r11 = await send({ id: 'k11', action: 'play' });
+    a = stG();
+    check('§3.5 play 不带 id、手里没歌：曲库里随机放', !!r11 && r11.ok === true && r11.shuffle === true && a.queue.length === 3 && a.playing === true && a.track && ['c1', 'c2', 'c3'].includes(a.track.id), brief(r11) + ' | ' + [a.queue.length, a.playing, a.track && a.track.id].join());
+    silentPlay = true; /* 一直不出声：不能报成功 */
+    const r11b = await send({ id: 'k11b', action: 'play', trackId: 'c3' });
+    silentPlay = false;
+    check('§3.5 选好了但一直没出声：回 no-sound（不报成功）', !!r11b && r11b.ok === false && r11b.reason === 'no-sound' && r11b.track && r11b.track.id === 'c3', brief(r11b));
+    const r12 = await send({ id: 'k12', action: 'play', trackId: 'nope' });
+    const r13 = await send({ id: 'k13', action: 'dance' });
+    check('§3.5 歌不在曲库回 missing；不认识的动作回 bad-action（不执行）', !!r12 && r12.ok === false && r12.reason === 'missing' && !!r13 && r13.ok === false && r13.reason === 'bad-action', brief(r12) + ' ' + brief(r13));
+    check('§3.5 每扇窗口带固定的 cid 来取动作（广播类同一扇只给一次靠它）', ctl.polls.has('win-s') && ctl.polls.has('win-g'), [...ctl.polls.keys()].join(','));
+    g35.close();
+    const pollsG = ctl.polls.get('win-g') || 0;
+    await new Promise((r) => setTimeout(r, 1300));
+    check('§3.5 第二扇关窗后执行者也停', (ctl.polls.get('win-g') || 0) === pollsG, [pollsG, ctl.polls.get('win-g') || 0].join(' → '));
+    check('§3.5 执行者停了以后推动作不会被执行（结果里没有 k99）', (ctl.actions.push({ id: 'k99', action: 'play', trackId: 'c1' }), await new Promise((r) => setTimeout(r, 1200)), !ctl.results.some((r) => r.id === 'k99')), '');
+    ctl.actions.length = 0;
+
+    sandbox.fetch = realFetch35;
+    delete sandbox.sessionStorage;
+    libState = libKeep35;
+    const runnerSrc = src.slice(src.indexOf('function createControlRunner('), src.indexOf("const inject = ['slots', 'locale', 'layout'];"));
+    const apiUses = [...runnerSrc.matchAll(/api\.(\w+)/g)].map((m) => m[1]);
+    check('§3.5 只读曲库：执行者只碰 control 两条路由，不下载、不删文件、不改歌单',
+      apiUses.length > 0 && apiUses.every((name) => name === 'controlPending' || name === 'controlResult'), apiUses.join(','));
+    check('§3.5 接线：取动作 / 回执两条路由、执行者挂在插件上（不随面板卸载）、插件停用就停',
+      /controlPending: \(wait, cid\) => request\('\/dsh-music\/api\/control\/pending\?wait=' \+ \(wait \| 0\)/.test(src)
+      && /controlResult: \(id, result\) => request\('\/dsh-music\/api\/control\/result'/.test(src)
+      && /const controlRunner = createControlRunner\(\{ api, player, library \}\);/.test(src)
+      && /controlRunner\.start\(\);\n\s+return \(\) => controlRunner\.stop\(\);\n\s+\}, 'dsh-music: 模型点歌执行者'\);/.test(src)
+      && /rejected|NotAllowedError/.test(runnerSrc) === false /* 不自己判断错误类型：出不出得了声以播放器的 errorCase 为准 */,
+      '');
+  }
   /* ── D. 设置页「播放」区 ── */
   sandbox.fetch = realFetch6;
   const zh = { setPlayTitle: '播放', setLoudnessLabel: '响度均衡', setLoudnessOn: '开', setLoudnessOff: '关',

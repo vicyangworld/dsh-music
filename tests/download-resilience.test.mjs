@@ -23,10 +23,15 @@ const waitDone = async (dl) => { for (let i = 0; i < 100 && dl.isRunning(); i++)
 
 async function harness(t) {
   const tmp = await mkdtemp(join(tmpdir(), 'dshm-dlr-'))
-  t.after(() => rm(tmp, { recursive: true, force: true }))
   const storage = createStorage({ dataDir: join(tmp, 'data') })
   const logger = { warn: () => {} }
   const download = createDownload({ storage, library: { rescan: async () => {}, findByFile: () => null }, config: { pipelineLockPath: join(tmp, 'q.lock') }, logger })
+  // 收尾先停掉下载任务再删临时目录：断言跑完时闸门后的任务可能还在写，直接 rm 会撞上 ENOTEMPTY（时快时慢的假红）；rm 再带重试兜底
+  t.after(async () => {
+    download.dispose()
+    await tick(30)
+    await rm(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 30 })
+  })
   const gates = new Map()
   const order = []
   const outcomes = new Map() // title → result

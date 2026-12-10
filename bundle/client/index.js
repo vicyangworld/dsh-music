@@ -3961,6 +3961,11 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       onlinePlaylists: (provider) => request('/dsh-music/api/liked-sync/playlists?provider=' + encodeURIComponent(provider)),
       onlinePlaylistTracks: (provider, id, offset, limit) => request('/dsh-music/api/liked-sync/playlist-tracks?provider=' + encodeURIComponent(provider)
         + '&id=' + encodeURIComponent(id) + '&offset=' + (offset | 0) + '&limit=' + (limit | 0)),
+      /* §3.5 模型点歌：长轮询取动作（wait 毫秒内没动作就挂着）、回执。cid 是这一扇窗口的固定标识（广播类动作同一扇只给一次） */
+      controlPending: (wait, cid) => request('/dsh-music/api/control/pending?wait=' + (wait | 0) + '&cid=' + encodeURIComponent(cid || '')),
+      controlResult: (id, result) => request('/dsh-music/api/control/result', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, ...result }),
+      }),
         likedSyncNeteaseQr: () => request('/dsh-music/api/liked-sync/netease/qr', { method: 'POST' }),
         likedSyncNeteaseQrPoll: (key) => request('/dsh-music/api/liked-sync/netease/qr/poll?key=' + encodeURIComponent(key || '')),
         likedSyncQqQr: () => request('/dsh-music/api/liked-sync/qq/qr', { method: 'POST' }),
@@ -6141,6 +6146,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         error: null,
         errorCase: null, /* §3.1 这次失败的分类（missing / platform / network / unsupported / blocked / gone）：界面据此决定给不给「重新扫描」 */
         rescanning: false, /* 「重新扫描」正在跑 */
+        soundSeq: 0, /* 出过几次声（每收到一次 playing 事件 +1）：§3.5 模型点歌靠它认「这一次真的出声了」，不被上一首残留的 playing 骗过去 */
         /* §3.2 重开之后摆回来的那一首（队列、歌名、位置都在，还没出声）：按播放 = 从原位置接着放；一装歌就清掉 */
         resumable: false,
         autoSkip: prefs.autoSkip !== false, /* §3.1 放不出来时自动跳下一首（设置里可关） */
@@ -7362,7 +7368,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         }
         listen(el, 'play', () => { set({ playing: true, error: null }); loudOnPlay(); });
         listen(el, 'pause', () => { wantPlay = false; set({ playing: false }); flushLoudness(); stopProgress(); reportProgress('paused'); });
-        listen(el, 'playing', () => { failStreak = 0; set({ playing: true, loading: false }); publishCard(); loudOnPlay(); startProgress(); reportProgress('playing'); });
+        listen(el, 'playing', () => { failStreak = 0; set({ playing: true, loading: false, error: null, errorCase: null, soundSeq: (snap().soundSeq || 0) + 1 }); publishCard(); loudOnPlay(); startProgress(); reportProgress('playing'); }); /* 出声了：上一次的失败结论作废 */
         listen(el, 'waiting', () => set({ loading: true }));
         listen(el, 'canplay', () => set({ loading: false }));
         listen(el, 'ended', () => { wantPlay = false; flushLoudness(); advance(true); });
@@ -13760,6 +13766,116 @@ const DRAG_THRESHOLD = 4;
     /* ================================================================
      * 15. Plugin body
      * ================================================================ */
+    /* §3.5 模型点歌的执行者：music_control 工具跑在主机（找歌 + 排队 + 等回执），出声在这里。
+     *  - 长轮询 GET /control/pending?wait=25000&cid=…：没动作就挂着，有动作立刻回；两把之间至少隔 MIN_GAP_MS（被立刻放回来也不空转）；
+     *  - play：按主机给的曲库 id 挑歌、排成队列、开播，再等一小会儿看结果——被浏览器拦了（NotAllowedError）如实回
+     *    「需要点一下页面」，别让工具报成功却没声音；不带 id = 在放就照放 / 暂停着就接着放 / 什么都没有就曲库里随机；
+     *  - pause / next / previous：主机广播给所有窗口，手里有歌的那扇才真动，别的回「没在放」；
+     *  - 回执 POST /control/result。只读曲库：不下载、不删文件、不改歌单。
+     *  执行者挂在插件本身上（apply 的 effect），面板从没打开过也能播；插件停用就停。 */
+    function createControlRunner({ api, player, library, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), now = Date.now, settleMs = 800 }) {
+      const WAIT_MS = 25000;
+      const MIN_GAP_MS = 1000;
+      let stopped = false;
+      let running = null;
+      /* 这一扇窗口的固定标识：广播类动作（暂停 / 切歌）同一扇只给一次，刷新页面也算同一扇 */
+      let cid = '';
+      try { cid = String(sessionStorage.getItem('dshm-control-cid') || ''); } catch { cid = ''; }
+      if (!/^[\w-]{4,64}$/.test(cid)) {
+        cid = Math.random().toString(36).slice(2, 10);
+        try { sessionStorage.setItem('dshm-control-cid', cid); } catch { /* 隐私模式之类存不住：这一页用完就换 */ }
+      }
+      const snap = () => player.source.getSnapshot();
+      const pack = (track) => (track ? { id: track.id, title: track.title, artist: track.artist || '', album: track.album || '' } : null);
+      const until = async (pred, ms) => {
+        const end = now() + ms;
+        while (now() < end) { if (pred()) return true; await sleep(Math.min(50, Math.max(1, end - now()))); }
+        return pred();
+      };
+      async function readyTracks() {
+        const st = library.source.getSnapshot();
+        if (st.status === 'ready' && Array.isArray(st.tracks)) return st.tracks;
+        try { await library.load(); } catch { /* 曲库拉不下来就按手里有的算 */ }
+        return library.source.getSnapshot().tracks || [];
+      }
+      /* 结论如实带回：被浏览器拦了 → needs-gesture；别的错 → play-failed；选好了却一直没出声 → no-sound（不能报成功） */
+      const verdict = (sound, extra) => {
+        const s = snap();
+        if (s.errorCase === 'blocked') return { ok: false, reason: 'needs-gesture', track: pack(s.track) };
+        if (s.errorCase) return { ok: false, reason: 'play-failed', hint: String(s.error || s.errorCase), track: pack(s.track) };
+        if (!sound || !s.playing) return { ok: false, reason: 'no-sound', track: pack(s.track) };
+        return { ok: true, track: pack(s.track), ...extra };
+      };
+      /* 点下播放，等它出声或出错（settleMs 内）。上一首还在放时 playing 本来就是 true：只认「这一次之后」新出的声
+       * （播放器每收到一次 playing 事件给 soundSeq +1），不拿旧状态交差 */
+      async function playSettled(start, extra) {
+        const before = snap().soundSeq || 0;
+        await Promise.resolve().then(start).catch(() => { /* 装载自己出的错会落在 errorCase 里 */ });
+        await until(() => (snap().soundSeq || 0) > before || snap().errorCase, settleMs);
+        return verdict((snap().soundSeq || 0) > before, extra);
+      }
+      async function execute(action) {
+        const kind = action && action.action;
+        if (kind === 'play') {
+          if (!action.trackId) {
+            const s = snap();
+            if (s.playing) return { ok: true, track: pack(s.track) }; /* 已经在放：照放，不反过来暂停 */
+            if (s.track) return playSettled(() => player.toggle(), { resumed: true }); /* 暂停着的 / 摆回来的那一首：接着放 */
+            const list = await readyTracks();
+            if (!list.length) return { ok: false, reason: 'empty-library' };
+            return playSettled(() => player.playAll(list)).then((r) => (r.ok ? { ...r, shuffle: true } : r));
+          }
+          const byId = new Map((await readyTracks()).map((t) => [t.id, t]));
+          const first = byId.get(action.trackId);
+          if (!first) return { ok: false, reason: 'missing' };
+          const queue = (Array.isArray(action.queue) ? action.queue : [action.trackId]).map((id) => byId.get(id)).filter(Boolean);
+          if (!queue.some((t) => t.id === first.id)) queue.unshift(first);
+          return playSettled(() => player.playTracks(queue, queue.findIndex((t) => t.id === first.id)));
+        }
+        if (kind === 'pause') {
+          if (!snap().playing) return { ok: false, reason: 'not-playing' };
+          player.toggle();
+          return { ok: true, track: pack(snap().track) };
+        }
+        if (kind === 'next' || kind === 'previous') {
+          const before = snap();
+          if (!before.track) return { ok: false, reason: 'not-playing' };
+          if (kind === 'next') player.next(); else player.prev();
+          await sleep(60); /* 切歌后等状态落定 */
+          const after = snap();
+          /* 上一首：放了 3 秒以上只是回到开头（和面板一致）*/
+          const same = !!after.track && !!before.track && after.track.id === before.track.id && after.queueIndex === before.queueIndex;
+          return { ok: true, track: pack(after.track), playing: !!after.playing, restarted: kind === 'previous' && same };
+        }
+        return { ok: false, reason: 'bad-action' };
+      }
+      async function loop() {
+        while (!stopped) {
+          const started = now();
+          let actions = [];
+          try {
+            const data = await api.controlPending(WAIT_MS, cid);
+            if (data && Array.isArray(data.actions)) actions = data.actions;
+          } catch { actions = []; } /* 主机没起来 / 断网：下一把再试 */
+          if (stopped) return;
+          for (const action of actions) {
+            if (stopped) return;
+            let result;
+            try { result = await execute(action); } catch (err) { result = { ok: false, reason: 'error', hint: String((err && err.message) || err) }; }
+            try { await api.controlResult(action.id, result); } catch { /* 主机已经不等这一单了：回执丢就丢 */ }
+          }
+          const gap = MIN_GAP_MS - (now() - started);
+          if (gap > 0) await sleep(gap);
+        }
+      }
+      return {
+        execute,
+        cid: () => cid,
+        start() { if (!running) running = loop(); return running; },
+        stop() { stopped = true; },
+      };
+    }
+
     const inject = ['slots', 'locale', 'layout'];
 
     function apply(ctx) {
@@ -13958,6 +14074,12 @@ const DRAG_THRESHOLD = 4;
       };
 
       ctx.effect(() => () => player.dispose(), 'dsh-music: player engine');
+      /* §3.5 模型点歌的执行者：挂在插件本身上（不挂在面板上），面板从没打开过也能播；插件停用就停 */
+      const controlRunner = createControlRunner({ api, player, library });
+      ctx.effect(() => {
+        controlRunner.start();
+        return () => controlRunner.stop();
+      }, 'dsh-music: 模型点歌执行者');
       /* §3.11 自动重扫：盯着主机的曲库事件流——曲库变了，列表自己重拉（事件里带版本号，一样的不重拉）；
        * 「我喜欢」里在库 / 不在库的标记取决于曲库，一并重拉。多开的面板靠这条保持同步，开关关着时也一样 */
       ctx.effect(() => {
