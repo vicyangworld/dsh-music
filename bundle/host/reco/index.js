@@ -12,6 +12,7 @@
  *   打包：package.json files 需含 host/reco 下全部 js（host 双星 glob 已覆盖）。 */
 import { join, dirname } from 'node:path'
 import { readFile, writeFile, rename, mkdir } from 'node:fs/promises'
+import { withLock } from '../storage.js'
 import { createVerifier } from './verify.js'
 import { createDiscover, normalizeTaste, orderTags, COLD_START_TAGS } from './discover.js'
 import { detectLanguage } from './diversity.js'
@@ -71,10 +72,12 @@ export function createReco({ history, library, storage, config = {}, logger, ver
   }
 
   async function writeJson(file, value) {
-    await mkdir(dirname(file), { recursive: true })
-    const tmp = `${file}.tmp-${process.pid}`
-    await writeFile(tmp, JSON.stringify(value), 'utf8')
-    await rename(tmp, file)
+    await withLock(file, async () => {
+      await mkdir(dirname(file), { recursive: true })
+      const tmp = `${file}.tmp-${process.pid}-${Date.now()}`
+      await writeFile(tmp, JSON.stringify(value), 'utf8')
+      await rename(tmp, file)
+    })
   }
 
   /** 不喜欢标记（八期④）：只读 likes.json v2 的 dislikes，不进播放画像（口味事件不参与历史统计）。

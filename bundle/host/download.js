@@ -12,7 +12,7 @@
  *  - 取锁也可能抛错（~/.config/spotify-sync 不存在时的 ENOENT）→ 放进 try，条目标 fail 并写明原因，不再无声悬成 pending；
  *  - 运行中并入时按 key 去重（重复点「一键入库」不再把同一首塞进去几十次）；
  *  - 插件重载 / 停用打断批次时，没下完的 key 落盘到 ingest-resume.json，下次启动交给入库任务自动续跑。 */
-import { mkdir, readFile, writeFile, rm } from 'node:fs/promises'
+import { mkdir, readFile, rm } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { createPipelineLock } from './lock.js'
@@ -59,7 +59,7 @@ export function createDownload({ storage, library, config = {}, logger }) {
     } catch { /* 首次 */ }
     runs.push(summary)
     try {
-      await writeFile(file, JSON.stringify(runs.slice(-50), null, 1), 'utf8')
+      await storage.writeJson(file, runs.slice(-50), { pretty: true })
     } catch (err) {
       warn(`dsh-music: 写 downloads.json 失败: ${err.message}`)
     }
@@ -198,9 +198,8 @@ export function createDownload({ storage, library, config = {}, logger }) {
             const keys = [...new Set([...left.map((it) => it.key), ...interrupted].filter(Boolean))]
             if (keys.length) {
               try {
-                await mkdir(storage.dataDir, { recursive: true })
                 const prev = await readResumeKeys(storage)
-                await writeFile(join(storage.dataDir, RESUME_FILE), JSON.stringify({ keys: [...new Set([...prev, ...keys])], savedAt: Date.now() }), 'utf8')
+                await storage.writeJson(join(storage.dataDir, RESUME_FILE), { keys: [...new Set([...prev, ...keys])], savedAt: Date.now() })
               } catch (err) { warn(`dsh-music: 写入续跑清单失败: ${err.message}`) }
             }
           }

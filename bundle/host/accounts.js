@@ -1,7 +1,7 @@
 /** 第三方平台账号凭据（仅本地）：~/.dsh/dsh-music/accounts.json，权限 0600。
  * 对外只暴露脱敏摘要（uid / 昵称 / 登录时间）；cookie 永不离开 host，也绝不进日志。
- * 写入走“临时文件(0600) + rename”，与 storage.writeJson 同一套原子策略，但额外收紧权限。 */
-import { chmod, mkdir, rename, writeFile } from 'node:fs/promises'
+ * 写入走 storage.writeJson（tmp + fsync + rename + .bak + 同路径串行），额外收紧到 0600。 */
+import { chmod } from 'node:fs/promises'
 import { join } from 'node:path'
 import { cleanText } from './providers/common.js'
 
@@ -33,15 +33,10 @@ export function createAccounts({ storage, logger } = {}) {
 
   function persist() {
     const data = cache
-    const target = file()
+    // storage.writeJson 已做 tmp+fsync+rename+.bak 与同路径串行；这里只补 0600 权限（rename 继承临时文件权限，chmod 兜底 umask 以外的意外）
     const write = chain.then(async () => {
-      await storage.ready
-      await mkdir(storage.dataDir, { recursive: true })
-      const tmp = `${target}.tmp-${process.pid}-${Date.now()}`
-      await writeFile(tmp, JSON.stringify(data, null, 2), { encoding: 'utf8', mode: 0o600 })
-      await rename(tmp, target)
-      // 显式收紧（rename 继承临时文件权限，这里兜底 umask 以外的意外）
-      await chmod(target, 0o600).catch(() => {})
+      await storage.writeJson(file(), data, { mode: 0o600, pretty: true })
+      await chmod(file(), 0o600).catch(() => {})
     })
     chain = write.catch((err) => warn(`dsh-music: 写入 accounts.json 失败: ${err && err.message}`))
     return write

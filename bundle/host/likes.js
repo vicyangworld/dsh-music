@@ -57,7 +57,6 @@ export function createLikes({ storage, library, download, logger, history }) {
   const warn = (msg) => logger?.warn?.(msg)
   const file = () => `${storage.dataDir}/likes.json`
   let cache = null // { items, dislikes, removed }
-  let chain = Promise.resolve()
 
   async function load() {
     if (cache) return cache
@@ -72,9 +71,9 @@ export function createLikes({ storage, library, download, logger, history }) {
 
   async function persist() {
     const data = await load()
-    const write = chain.then(() => storage.writeJson(file(), { v: 2, items: data.items, dislikes: data.dislikes, removed: data.removed }))
-    chain = write.catch((err) => warn(`dsh-music: 写 likes.json 失败: ${err.message}`))
-    return write
+    // 同路径串行与失败隔离在 storage.writeJson 内部（withLock）
+    return storage.writeJson(file(), { v: 2, items: data.items, dislikes: data.dislikes, removed: data.removed })
+      .catch((err) => warn(`dsh-music: 写 likes.json 失败: ${err.message}`))
   }
 
   /** 在曲库中按 key 找曲（完整 track 对象）。 */

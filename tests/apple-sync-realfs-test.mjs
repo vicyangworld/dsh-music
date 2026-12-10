@@ -426,8 +426,14 @@ console.log('4. 书签：javascript: URL 解码 → 可编译 → vm 里真实 f
       legacyScript = decodeURIComponent(j.script.slice('javascript:'.length));
       assert.ok(!legacyScript.includes(cfg.token), '一次性脚本不带令牌（维持旧行为）');
       vm.runInContext(legacyScript, sandbox).catch((e) => { runErr = e; });
-      /* 等脚本跑完（最多 10s） */
-      for (let i = 0; i < 200 && !seen.some((s) => s.body && s.body.type === 'done') && !runErr; i++) await new Promise((r) => setTimeout(r, 50));
+      /* 等脚本跑完（最多 10s）：done 请求发出 ≠ 服务端落盘完成（applySnapshot 要 await 写盘），
+       * 所以等的是磁盘上的效果（source 变成 browser），不是 seen 里出现 done。 */
+      const syncFile = path.join(dataDir, 'apple-music', 'sync.json');
+      for (let i = 0; i < 200 && !runErr; i++) {
+        if (seen.some((s) => s.body && s.body.type === 'done') && exists(syncFile)
+          && JSON.parse(fs.readFileSync(syncFile, 'utf8')).favorites.source === 'browser') break;
+        await new Promise((r) => setTimeout(r, 50));
+      }
       assert.equal(runErr, null, runErr && runErr.message);
       const types = seen.map((s) => s.body && s.body.type).filter(Boolean);
       assert.ok(!seen.some((s) => s.url.endsWith('/session')), '脚本自带会话码，不再申请新会话');

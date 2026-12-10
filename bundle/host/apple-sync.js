@@ -159,12 +159,10 @@ export function createAppleSync(params) {
     return exportToken
   }
 
-  let persistChain = Promise.resolve()
   function persistState() {
-    const data = stateCache
-    const write = persistChain.then(() => storage.writeJson(stateFile(), data))
-    persistChain = write.catch((err) => warn(`dsh-music: 写 apple-music/sync.json 失败: ${err.message}`))
-    return write
+    // 同路径串行与失败隔离在 storage.writeJson 内部（withLock）
+    return storage.writeJson(stateFile(), stateCache)
+      .catch((err) => warn(`dsh-music: 写 apple-music/sync.json 失败: ${err.message}`))
   }
 
   async function readPlaylists() {
@@ -345,7 +343,7 @@ export function createAppleSync(params) {
       saved.playlists = kept
       saved.syncedAt = startedAt
       saved.source = snapshot.source
-      await persistChain.then(() => storage.writeJson(playlistsFile(), saved))
+      await storage.writeJson(playlistsFile(), saved)
     }
     result.playlists = { total: kept.length, synced: incoming.length, added: addedPl.length, updated: updatedPl.length, removed: removedPl.length, addedItems: addedPl.slice(0, REMOVED_PREVIEW), updatedItems: updatedPl.slice(0, REMOVED_PREVIEW), removedItems: removedPl.slice(0, REMOVED_PREVIEW), complete: playlistsComplete }
     st.playlists = { ids: kept.map((p) => p.id), known: Object.fromEntries(kept.map((p) => [p.id, { name: p.name, count: p.count, fingerprint: p.fingerprint }])), lastSyncAt: incoming.length || playlistsComplete ? now() : st.playlists.lastSyncAt, lastResult: result.playlists, lastError: null }
@@ -512,7 +510,7 @@ export function createAppleSync(params) {
 
   async function clearCache() {
     const st = await loadState()
-    await persistChain.then(() => storage.writeJson(playlistsFile(), { v: 1, syncedAt: null, playlists: [] }))
+    await storage.writeJson(playlistsFile(), { v: 1, syncedAt: null, playlists: [] })
     st.playlists = { ids: [], known: {}, lastSyncAt: null, lastResult: null, lastError: null }
     await persistState()
     return { ok: true }

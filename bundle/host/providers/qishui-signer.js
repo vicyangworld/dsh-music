@@ -105,15 +105,14 @@ export function normalizeDevice(value, { hostname = os.hostname() } = {}) {
 /** 读设备身份文件；没有或不完整就重建并写回（临时文件 0600 + rename） */
 export function loadDevice(stateFile, { hostname = os.hostname() } = {}) {
   let saved = null
-  try {
-    saved = JSON.parse(fs.readFileSync(stateFile, 'utf8'))
-  } catch {
-    saved = null
+  for (const candidate of [stateFile, stateFile + '.bak']) {
+    try { saved = JSON.parse(fs.readFileSync(candidate, 'utf8')); break } catch { /* 试下一个 */ }
   }
   const device = normalizeDevice(saved, { hostname })
   if (saved == null || JSON.stringify(saved) !== JSON.stringify(device)) {
     try {
       fs.mkdirSync(path.dirname(stateFile), { recursive: true })
+      if (fs.existsSync(stateFile)) { try { fs.copyFileSync(stateFile, stateFile + '.bak') } catch { /* best-effort */ } }
       const tmp = `${stateFile}.tmp-${process.pid}-${Date.now()}`
       fs.writeFileSync(tmp, JSON.stringify(device, null, 2), { encoding: 'utf8', mode: 0o600 })
       fs.renameSync(tmp, stateFile)

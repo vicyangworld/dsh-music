@@ -6,6 +6,7 @@
  * - 全部本机缓存 cache/reco/img-*.json（30 天；负结果 3 天），不引 LLM，不上传。
  * 磁盘缓存仅存 URL，不下载图片字节。 */
 import { mkdir, readFile, writeFile, rename } from 'node:fs/promises'
+import { withLock } from '../storage.js'
 import { join } from 'node:path'
 import { createHash } from 'node:crypto'
 
@@ -32,10 +33,12 @@ export function createImages({ storage, logger, config = {} } = {}) {
 
   async function cacheWrite(key, value) {
     try {
-      await mkdir(dir, { recursive: true })
-      const tmp = join(dir, `${key}.tmp-${process.pid}`)
-      await writeFile(tmp, JSON.stringify({ value, fetchedAt: Date.now() }), 'utf8')
-      await rename(tmp, join(dir, key))
+      await withLock(join(dir, key), async () => {
+        await mkdir(dir, { recursive: true })
+        const tmp = join(dir, `${key}.tmp-${process.pid}`)
+        await writeFile(tmp, JSON.stringify({ value, fetchedAt: Date.now() }), 'utf8')
+        await rename(tmp, join(dir, key))
+      })
     } catch (err) {
       warn?.(`dsh-music: 写图片缓存失败: ${err.message}`)
     }

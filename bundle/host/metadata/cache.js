@@ -2,6 +2,7 @@
  * 歌词反馈（用户点「歌词不对」的原因与修正动作）追加写在 cache/lyrics/feedback.jsonl，只落本机、不上传。 */
 import { appendFile, mkdir, readFile, writeFile, rename } from 'node:fs/promises'
 import { join } from 'node:path'
+import { withLock } from '../storage.js'
 
 /** 稳定 slug：小写、NFKC 归一、保留字母数字（含中日韩）、其余转 '-'、去首尾 '-'。 */
 export function slugify(s) {
@@ -47,10 +48,12 @@ export function createMetadataCache(dataDir) {
       }
     },
     async writeJson(file, value) {
-      await ready
-      const tmp = `${file}.tmp-${process.pid}-${Date.now()}`
-      await writeFile(tmp, JSON.stringify(value), 'utf8')
-      await rename(tmp, file)
+      await withLock(file, async () => {
+        await ready
+        const tmp = `${file}.tmp-${process.pid}-${Date.now()}`
+        await writeFile(tmp, JSON.stringify(value), 'utf8')
+        await rename(tmp, file)
+      })
     },
     /** 追加一行 JSON；目录不存在就先建（ready 已建 lyrics 目录，这里兜底）。 */
     async appendLine(file, value) {

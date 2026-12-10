@@ -6,6 +6,7 @@
  * 全部用临时目录 + 假 processItem，不联网。运行：node --test tests/download-resilience.test.mjs */
 import assert from 'node:assert/strict'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -51,7 +52,10 @@ test('lock.acquire() throwing (ENOENT) → every item fails with the reason, sna
   assert.equal(titles(snap), 'A:fail B:fail', 'no pending leftovers')
   for (const it of snap.items) assert.match(it.note, /无法取得管线锁：.*ENOENT/)
   assert.equal(download.status().pending, 0)
-  const runs = JSON.parse(await readFile(join(storage.dataDir, 'downloads.json'), 'utf8'))
+  // 等落盘也落地：persistRun 是 detach 的（fire-and-forget），快照收尾时文件可能还没写完
+  const runsFile = join(storage.dataDir, 'downloads.json')
+  for (let i = 0; i < 50 && !existsSync(runsFile); i++) await tick(10)
+  const runs = JSON.parse(await readFile(runsFile, 'utf8'))
   assert.equal(runs.length, 1, 'the failed run is still recorded')
   assert.ok(runs[0].error && /无法启动/.test(runs[0].error))
 })

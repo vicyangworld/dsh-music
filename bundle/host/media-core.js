@@ -2,7 +2,8 @@
  * 被 download.js（入库下载）与 preview.js（试听缓存）共用，保证同一套管线语义：
  * ytsearch10 原版择优（见 scoreYtEntries）→ itag 140 优先（YT Music ~128k AAC 上限）→ ffmpeg 原流拷贝+封面+标签。
  * 锁不在此模块（由调用方持同一把管线锁，见 lock.js）；本模块自身绝不并发执行两个下载。 */
-import { mkdir, readdir, stat, writeFile, readFile } from 'node:fs/promises'
+import { readdir, stat, writeFile, readFile } from 'node:fs/promises'
+import { readJsonWithBackup, writeJsonAtomic } from './storage.js'
 import { createReadStream, stat as statCb } from 'node:fs'
 import { join } from 'node:path'
 import { createHash } from 'node:crypto'
@@ -43,16 +44,11 @@ export function sanitize(name) {
  * 独立导出供 search.js 等非 core 持有者使用；archiveHasMatch 会读这里。 */
 export async function archiveVerificationFile(dataDir, item) {
   const key = createHash('sha1').update(`${item.artist}::${item.title}`).digest('hex').slice(0, 16)
-  const dir = join(dataDir, 'verifications')
-  await mkdir(dir, { recursive: true })
-  const file = join(dir, `${key}.json`)
-  let records = []
-  try {
-    const saved = JSON.parse(await readFile(file, 'utf8'))
-    if (Array.isArray(saved)) records = saved
-  } catch { /* 首次 */ }
+  const file = join(dataDir, 'verifications', `${key}.json`)
+  const saved = await readJsonWithBackup(file, [])
+  const records = Array.isArray(saved) ? saved : []
   records.push({ artist: item.artist, title: item.title, verification: item.verification, receivedAt: Date.now() })
-  await writeFile(file, JSON.stringify(records.slice(-20), null, 1), 'utf8')
+  await writeJsonAtomic(file, records.slice(-20), { pretty: true })
 }
 
 /* YouTube 候选打分（纯函数，便于测试）。yt-dlp --flat-playlist 的条目：{ id, title, duration, channel, uploader, track, view_count }。

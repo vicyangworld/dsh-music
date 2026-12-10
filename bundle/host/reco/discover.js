@@ -5,6 +5,7 @@
  * 所有发现结果只是候选，最终必须经 verify.js 逐首核实才进入推荐。
  * 发现缓存：~/.dsh/dsh-music/cache/reco/（歌手 30 天、曲目 7 天），二次生成提速。 */
 import { mkdir, readFile, writeFile, rename } from 'node:fs/promises'
+import { withLock } from '../storage.js'
 import { join } from 'node:path'
 import { createHash } from 'node:crypto'
 import { mbJson, mbUrl } from './mb.js'
@@ -89,10 +90,12 @@ export function createDiscover({ storage, logger } = {}) {
 
   async function cacheWrite(name, value) {
     try {
-      await mkdir(dir, { recursive: true })
-      const tmp = join(dir, `${name}.tmp-${process.pid}`)
-      await writeFile(tmp, JSON.stringify({ ...value, fetchedAt: Date.now() }), 'utf8')
-      await rename(tmp, join(dir, name))
+      await withLock(join(dir, name), async () => {
+        await mkdir(dir, { recursive: true })
+        const tmp = join(dir, `${name}.tmp-${process.pid}`)
+        await writeFile(tmp, JSON.stringify({ ...value, fetchedAt: Date.now() }), 'utf8')
+        await rename(tmp, join(dir, name))
+      })
     } catch (err) {
       warn?.(`dsh-music: 写发现缓存失败: ${err.message}`)
     }

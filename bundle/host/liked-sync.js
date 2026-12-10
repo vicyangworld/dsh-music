@@ -44,7 +44,6 @@ export function createLikedSync({ likes, accounts, storage, logger, providers, q
   const qqSessions = new Map() // QQ 扫码 key -> { createdAt, qrsig, cookies }（只在内存）
   const qishuiSessions = new Map() // 汽水 token -> createdAt（passport cookie 由 provider 按内存持有）
   let state = null
-  let stateChain = Promise.resolve()
 
   async function loadState() {
     if (state) return state
@@ -55,10 +54,9 @@ export function createLikedSync({ likes, accounts, storage, logger, providers, q
   }
 
   function persistState() {
-    const data = state
-    const write = stateChain.then(() => storage.writeJson(stateFile(), data))
-    stateChain = write.catch((err) => warn(`dsh-music: 写 liked-sync.json 失败: ${err.message}`))
-    return write
+    // 同路径串行与失败隔离在 storage.writeJson 内部（withLock）
+    return storage.writeJson(stateFile(), state)
+      .catch((err) => warn(`dsh-music: 写 liked-sync.json 失败: ${err.message}`))
   }
 
   /** 换账号 / 断开时清掉该平台的增量状态，避免把“另一个账号的移除”误报出来；不动 ♥ 标记。 */
