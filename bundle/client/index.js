@@ -317,10 +317,15 @@ window.__ModuleLoader__.load({
       playTrack: '播放这首歌',
       scanFailedHint: '请确认 Host 半已安装并启用（/dsh-music/api/library）。',
       networkError: '无法连接音乐服务，请确认插件 Host 半已启用。',
-      audioFailMissing: '文件不在了或读不出来（可能已移动或删除），可点「重新扫描」试试。',
-      audioFailPlatform: '这个平台暂时没有这首歌的音频，稍后再试或换一首。',
-      audioFailNetwork: '网络没连上，取不到音频，联网后再试。',
-      audioFailUnsupported: '这个格式放不出来，换一首试试。',
+      /* §3.1 四类失败各一句人话：missing（文件不在了，旁边给「重新扫描」）/ platform（平台没给音频）/
+       * network（网络或平台那边出了问题）/ unsupported（格式放不了）；blocked = 浏览器拦了自动播放；gone = 扫过了确实没有 */
+      audioFailMissing: '这个文件已经不在曲库文件夹里了（可能被移动或删除）。',
+      audioFailPlatform: '{platform}没有提供这首歌的音频，换一首试试。',
+      audioFailNetwork: '网络或平台那边出了问题，稍后再试。',
+      audioFailUnsupported: '这个文件的格式放不了，换一首试试。',
+      audioFailBlocked: '浏览器拦住了自动播放，点一下播放键就能接着放。',
+      audioFailGone: '重新扫描过了，曲库文件夹里确实没有这个文件。',
+      audioFailPlatformAny: '平台',
       lyricsTitle: '歌词',
       lyricsNone: '暂无歌词，仅播放',
       lyricsLoading: '歌词加载中…',
@@ -1084,10 +1089,13 @@ window.__ModuleLoader__.load({
       playTrack: 'Play this track',
       scanFailedHint: 'Make sure the Host half is installed and enabled (/dsh-music/api/library).',
       networkError: 'Cannot reach the music service. Is the plugin Host half enabled?',
-      audioFailMissing: 'The file is gone or unreadable (it may have moved or been deleted) — try “Rescan”.',
-      audioFailPlatform: 'This platform has no audio for the song right now — try again later or pick another.',
-      audioFailNetwork: 'The network is down; audio could not be fetched — try again once you are online.',
-      audioFailUnsupported: 'This format cannot be played — try another track.',
+      audioFailMissing: 'The file is no longer in the library folder (it may have been moved or deleted).',
+      audioFailPlatform: '{platform} did not provide audio for this song — try another track.',
+      audioFailNetwork: 'Something went wrong on the network or the platform side — try again later.',
+      audioFailUnsupported: 'This file format cannot be played — try another track.',
+      audioFailBlocked: 'The browser blocked autoplay — press play to continue.',
+      audioFailGone: 'Rescan finished: this file really is gone from the library folder.',
+      audioFailPlatformAny: 'The platform',
       lyricsTitle: 'Lyrics',
       lyricsNone: 'No lyrics — just play',
       lyricsLoading: 'Loading lyrics…',
@@ -2381,6 +2389,12 @@ window.__ModuleLoader__.load({
 .dshm-volumerow{display:grid;grid-template-columns:40px minmax(40px,1fr) 40px;align-items:center;gap:10px;width:100%;}
 .dshm-volume-pct{font-size:12px;color:var(--dsw-alias-label-tertiary);min-width:0;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap;}
 .dshm-errorline{display:flex;align-items:center;gap:7px;color:var(--dsw-alias-state-error-primary);font-size:12px;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l1);border-radius:9px;padding:8px 12px;}
+/* §3.1 播放出错的一行：文案 + 「文件不在了」时的「重新扫描」小钮（播放栏 / 迷你条 / 唱片抽屉 / 正在播放页共用） */
+.dshm-playerror-row{display:inline-flex;align-items:center;gap:8px;min-width:0;max-width:100%;}
+.dshm-playerror-row>.dshm-ellipsis{min-width:0;}
+.dshm-errorbtn{flex:none;border:1px solid currentColor;background:transparent;color:inherit;font:inherit;font-size:11px;line-height:16px;border-radius:99px;padding:2px 10px;cursor:pointer;}
+.dshm-errorbtn:hover:not(:disabled){background:var(--dsw-alias-bg-layer-1);}
+.dshm-errorbtn:disabled{opacity:.55;cursor:default;}
 .dshm-now-main{flex:1;min-height:0;display:flex;flex-direction:column;min-width:0;gap:10px;}
 .dshm-now-tabs{display:inline-flex;align-items:center;gap:4px;align-self:flex-start;padding:3px;border-radius:10px;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l1);flex:none;}
 .dshm-now-tab{appearance:none;border:0;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12.5px;font-weight:500;padding:5px 12px;border-radius:7px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:background .15s,color .15s;}
@@ -3875,10 +3889,18 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         await api.trashRestore(id);
         await load(false);
       }
+      /* 外面刚拿到一份现成的曲库数据（播放器「重新扫描」的回包）：直接采用，不再多打一次接口 */
+      function adopt(data) {
+        const tracks = Array.isArray(data && data.tracks) ? data.tracks : null;
+        if (!tracks) return false;
+        store.set({ status: 'ready', tracks, error: null, scannedAt: (data && data.scannedAt) || Date.now() });
+        return true;
+      }
       return {
         source: store,
         load: () => load(false),
         rescan: () => load(true),
+        adopt,
         remove,
         reveal: (trackId) => api.revealTrack(trackId),
         trashList,
@@ -5606,7 +5628,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
     /* ================================================================
      * 7. Player engine — singleton audio, survives panel navigation
      * ================================================================ */
-    function createPlayer(t, api, onHistoryEvent, diag) {
+    function createPlayer(t, api, onHistoryEvent, diag, hooks) {
       const prefs = readPrefs();
       const loudRecs = readLoudness();
       const store = createStore({
@@ -5624,6 +5646,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         shuffle: !!prefs.shuffle,
         repeat: prefs.repeat === 'all' || prefs.repeat === 'one' ? prefs.repeat : 'off',
         error: null,
+        errorCase: null, /* §3.1 这次失败的分类（missing / platform / network / unsupported / blocked / gone）：界面据此决定给不给「重新扫描」 */
+        rescanning: false, /* 「重新扫描」正在跑 */
         autoSkip: prefs.autoSkip !== false, /* §3.1 放不出来时自动跳下一首（设置里可关） */
         /* 响度均衡：开关存在偏好里（loudness），状态给设置页显示（idle 没接管 / waiting 等页面被点一下 / active 正在补 / unavailable 这个环境用不了） */
         loudnessEnabled: prefs.loudness !== false,
@@ -5804,40 +5828,142 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const heardOn = new Set();      // 带着 crossorigin 出过声的路由前缀 → 之后的静音是内容本身
       const probes = new Map();       // 进行中的探测（同一路由只探一次）
       const note = (event, detail) => { try { if (diag) diag({ event, detail }); } catch { /* 诊断不能反过来弄坏播放 */ } };
-      /* §3.1 播放失败策略：一首放不出来 → 停住并把原因说成人话，队列里还有歌就稍等 3 秒自动跳下一首；
-       *  连着放坏 2 首就停住（多半不是某一首的问题，是网络或文件本身）。开关在设置里（autoSkip）。
-       *  规则集中在这一个纯函数里，界面与诊断只消费它的结论。 */
+      /* §3.1 播放失败策略：一首放不出来 → 停住并把原因说成人话，队列里还有下一首就稍等 3 秒自动跳过去；
+       *  连着放坏就停住（最多连跳 2 次：第 1、2 首坏各等 3 秒跳过，第 3 首再坏就停——多半不是某一首的问题）。
+       *  开关在设置里（autoSkip）。规则集中在这几个纯函数里（player.rules 暴露给测试），界面与诊断只消费结论。 */
       const SKIP_DELAY_MS = 3000;
       const MAX_CONSECUTIVE_SKIPS = 2;
-      function afterFailure({ autoSkip, streak, queueLength }) {
-        if (!autoSkip || queueLength < 2 || streak >= MAX_CONSECUTIVE_SKIPS) return 'hold';
+      function hasNextTrack() {
+        const { queue, queueIndex, shuffle, repeat } = snap();
+        if (!queue || queue.length < 2 || queueIndex < 0) return false;
+        return !!(shuffle || repeat === 'all' || queueIndex + 1 < queue.length);
+      }
+      function afterFailure({ autoSkip, streak, hasNext }) {
+        if (!autoSkip || !hasNext || streak > MAX_CONSECUTIVE_SKIPS) return 'hold';
         return 'skip';
       }
+      /* 失败分类：元素的错误码 + 放不出来之后对同一个地址的一次探测（status 0 = 没探到）。
+       *  错误码 2 = 网络断了、3 = 解到一半坏了，不用探；4（源不支持）最含糊——文件 404、格式放不了、
+       *  平台没给流在浏览器里长得一模一样，所以要看主机这条路到底回了什么。 */
+      function classifyFailure({ mediaCode, status, isStream }) {
+        if (mediaCode === 2 || status === 0) return 'network';
+        if (mediaCode === 3 || status === 415 || status === 422) return 'unsupported';
+        if (status === 404 || status === 410) return isStream ? 'platform' : 'missing';
+        if (status >= 400) return 'network'; /* 401 / 403 / 408 / 5xx：平台或网络那边出了问题 */
+        if (status >= 200 && status < 300) return 'unsupported'; /* 文件在、也给得出来，却解不出来 */
+        return isStream ? 'platform' : 'missing'; /* 没探到结论：按这条路是谁的来定 */
+      }
+      const isStreamTrack = (track) => !!track && String(track.audioUrl || '').includes('/dsh-music/stream');
+      const providerOf = (track) => {
+        try { return new URL(String((track && track.audioUrl) || ''), baseUrl).searchParams.get('provider') || ''; } catch { return ''; }
+      };
       let skipTimer = null;
       let failStreak = 0;
+      let failedSeq = -1; // 这次加载（loadSeq）已经报过失败：元素的 error 事件和 play() 的拒绝说的是同一件事
+      let rescanBusy = false;
       const clearSkipTimer = () => { if (skipTimer) { clearTimeout(skipTimer); skipTimer = null; } };
-      /* 任何手动动作（播 / 停 / 换歌 / 选歌）都作废这次自动跳，streak 也归零；
-       * loadTrack 只作废挂起的跳、不清 streak——失败链里 advance → loadTrack 不能把计数抹掉。 */
+      /* 任何手动动作（播 / 停 / 上下首 / 选歌 / 换队列）都作废这次自动跳，streak 也归零；
+       * loadTrack 与失败链里的 skipFailed 只作废挂起的跳、不清 streak——不能把连续失败的计数抹掉。
+       * 放出来了（playing 事件）计数也归零：中间隔着一首好歌就不算「连着坏」。 */
       function clearSkip() { clearSkipTimer(); failStreak = 0; }
-      /* 失败原因 → 人话文案（诊断里带机器用的 case，界面只说用户要听的那句） */
-      const failCase = (track) => (!track ? 'other'
-        : String(track.audioUrl || '').includes('/dsh-music/stream') ? 'platform'
-          : 'missing');
-      const failText = (kase) => t(kase === 'platform' ? 'audioFailPlatform'
-        : kase === 'network' ? 'audioFailNetwork'
-          : kase === 'unsupported' ? 'audioFailUnsupported'
-            : 'audioFailMissing');
-      /* 所有「放不出来」的收口：记一条诊断、摆上文案，再按 afterFailure 决定跳不跳。 */
-      function failPlayback(detail) {
-        const track = snap().track;
-        const kase = failCase(track);
-        note('playback.failed', { case: kase, detail: detail || null, track: track ? track.id : null });
-        failStreak += 1;
-        const action = afterFailure({ autoSkip: snap().autoSkip, streak: failStreak, queueLength: (snap().queue || []).length });
-        set({ playing: false, loading: false, error: t(failText(kase)) });
-        if (action === 'skip') {
-          skipTimer = setTimeout(() => { skipTimer = null; advance(true); }, SKIP_DELAY_MS);
+      /* 分类 → 人话文案（诊断里带机器用的 case，界面只说用户要听的那句） */
+      function failText(kase, track) {
+        if (kase === 'platform') {
+          const provider = providerOf(track);
+          const name = provider === 'netease' ? t('srcNetease') : provider === 'qq' ? t('srcQq') : provider === 'qishui' ? t('srcQishui') : provider || t('audioFailPlatformAny');
+          return fmt(t('audioFailPlatform'), { platform: name });
         }
+        return t(kase === 'network' ? 'audioFailNetwork'
+          : kase === 'unsupported' ? 'audioFailUnsupported'
+            : kase === 'blocked' ? 'audioFailBlocked'
+              : kase === 'gone' ? 'audioFailGone' : 'audioFailMissing');
+      }
+      /* 放不出来之后对同一个地址再问一句「这条路到底回没回」：带 Range 的请求只要 1 个字节（与响度探测同一个形状）。
+       *  回包给状态码和错误体里的 code / case；600 毫秒没回、网络异常 → status 0。 */
+      function probeFailure(url) {
+        return new Promise((resolve) => {
+          let done = false;
+          const finish = (value) => { if (done) return; done = true; clearTimeout(timer); resolve(value); };
+          const timer = setTimeout(() => finish({ status: 0 }), 600);
+          try {
+            fetch(url, { mode: 'cors', credentials: 'omit', cache: 'no-store', headers: { Range: 'bytes=0-1' } })
+              .then(async (res) => {
+                const status = res.status;
+                if (!(status >= 400)) return finish({ status });
+                let body = null;
+                try { body = await res.json(); } catch { body = null; }
+                finish({ status, code: (body && body.code) || null, upstreamCase: (body && body.case) || null });
+              }, () => finish({ status: 0 }));
+          } catch { finish({ status: 0 }); }
+        });
+      }
+      /* 元素报错：错误码 2 / 3 当场有结论；其余等探测回来再说（期间换了歌就不算了）。 */
+      function onElementError(el) {
+        if (failedSeq === loadSeq) return;
+        failedSeq = loadSeq;
+        const mediaCode = el && el.error && typeof el.error.code === 'number' ? el.error.code : null;
+        if (mediaCode === 2 || mediaCode === 3) { failPlayback({ mediaCode }); return; }
+        const seq = loadSeq;
+        const url = (el && (el.currentSrc || el.src)) || '';
+        probeFailure(url).then((probe) => { if (seq === loadSeq) failPlayback({ mediaCode, ...probe }); });
+      }
+      /* play() 的拒绝：被打断不算；自动播放被浏览器拦住 → 停住等用户点（不算放坏、不跳）；其余当元素出错 */
+      function onPlayRejected(err) {
+        if (err && err.name === 'AbortError') return; // superseded by a newer load
+        if (err && err.name === 'NotAllowedError') {
+          clearSkipTimer();
+          note('playback.blocked', { name: err.name, track: snap().track ? snap().track.id : null });
+          set({ playing: false, loading: false, error: t('audioFailBlocked'), errorCase: 'blocked' });
+          return;
+        }
+        onElementError(audio);
+      }
+      /* 所有「放不出来」的收口：记一条诊断（分类 + 错误码 + HTTP 状态）、摆上文案，再按 afterFailure 决定跳不跳。 */
+      function failPlayback(info) {
+        const track = snap().track;
+        const kase = classifyFailure({ mediaCode: info.mediaCode, status: info.status, isStream: isStreamTrack(track) });
+        note('playback.failed', {
+          case: kase, mediaCode: info.mediaCode || null, httpStatus: typeof info.status === 'number' ? info.status : null,
+          code: info.code || null, upstreamCase: info.upstreamCase || null, track: track ? track.id : null,
+        });
+        failStreak += 1;
+        const action = afterFailure({ autoSkip: snap().autoSkip, streak: failStreak, hasNext: hasNextTrack() });
+        set({ playing: false, loading: false, error: failText(kase, track), errorCase: kase });
+        if (action === 'skip') {
+          skipTimer = setTimeout(() => { skipTimer = null; skipFailed(); }, SKIP_DELAY_MS);
+        }
+      }
+      /* 失败后的「跳下一首」：什么模式都换一首（单曲循环也照跳，不然会卡死在同一首上）；
+       *  随机模式随机换一首，顺序模式播到队尾只有循环播放才回头。 */
+      function skipFailed() {
+        const { queue, queueIndex, shuffle, repeat } = snap();
+        if (!queue || queueIndex < 0 || queueIndex >= queue.length) return;
+        let next = queueIndex + 1;
+        if (shuffle && queue.length > 1) {
+          do { next = Math.floor(Math.random() * queue.length); } while (next === queueIndex);
+        } else if (next >= queue.length) {
+          if (repeat !== 'all') return;
+          next = 0;
+        }
+        set({ queueIndex: next });
+        loadTrack(queue[next], true);
+        syncHost({ trackId: queue[next].id });
+      }
+      /* 「文件不在了」旁边的一键重新扫描：扫完刷新曲库列表；这首歌还在曲库里 → 原地重试，不在了 → 把话说死。 */
+      async function rescanAndRetry() {
+        const track = snap().track;
+        if (!track || rescanBusy || !api || typeof api.rescan !== 'function') return;
+        clearSkip();
+        rescanBusy = true;
+        set({ rescanning: true });
+        let data = null;
+        try { data = await api.rescan(); } catch { data = null; }
+        rescanBusy = false;
+        if (hooks && typeof hooks.onRescanned === 'function') { try { hooks.onRescanned(data); } catch { /* 列表刷新失败不影响重试 */ } }
+        if (!snap().track || snap().track.id !== track.id) { set({ rescanning: false }); return; } // 扫的时候已经换了歌
+        const list = data && Array.isArray(data.tracks) ? data.tracks : null;
+        if (!list || list.some((x) => x && x.id === track.id)) { set({ rescanning: false }); loadTrack(track, true); }
+        else set({ rescanning: false, error: t('audioFailGone'), errorCase: 'gone' });
       }
       const loudOn = () => snap().loudnessEnabled;
       const withCorsParam = (url) => url + (url.includes('?') ? '&' : '?') + 'cors=1';
@@ -6133,7 +6259,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         flushLoudness();
         clearSkipTimer(); /* 只作废挂起的自动跳；streak 由 clearSkip 管（advance 链里不能抹掉） */
         const seq = ++loadSeq;
-        set({ track, error: null, loading: true, position: 0, duration: track.duration || 0 });
+        set({ track, error: null, errorCase: null, loading: true, position: 0, duration: track.duration || 0 });
         artwork = [];
         const url = resolveMediaUrl(track.audioUrl);
         const start = (cross) => {
@@ -6167,9 +6293,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           if (autoplay) {
             const p = el.play();
             if (p && p.catch) p.catch((err) => {
-              if (err && err.name === 'AbortError') return; // superseded by a newer load
               if (seq !== loadSeq || gen !== revertGen) return; // 已被更新的加载顶掉 / 已因跨源失败退回重载
-              failPlayback(err && err.name);
+              onPlayRejected(err);
             });
           }
         };
@@ -6214,6 +6339,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       function playTracks(tracks, startIndex, opts) {
         const list = (tracks || []).filter((tr) => tr && tr.audioUrl);
         if (!list.length) return;
+        clearSkip(); /* 新队列 = 手动选歌：作废挂起的自动跳、连续失败计数归零 */
         const autoplay = opts?.autoplay !== false;
         if (autoplay && snap().track) report(snap().track, true);
         /* D1：播放全部必须跟随当前模式——随机态先打乱队列再随机起播，
@@ -6270,15 +6396,18 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       function jumpTo(index) {        const { queue } = snap();
         if (index < 0 || index >= queue.length) return;
         report(snap().track, true);
+        clearSkip();
         set({ queueIndex: index });
         loadTrack(queue[index], true);
         syncHost({ trackId: queue[index].id });
       }
 
-      function playById(id) {
+      /* manual=false 只给自然播完后的自动接播用：那是机器接着放，不算手动选歌，不动连续失败的计数 */
+      function playById(id, manual) {
         const { queue } = snap();
         const idx = queue.findIndex((tr) => tr && tr.id === id);
         if (idx < 0) return false;
+        if (manual !== false) clearSkip();
         set({ queueIndex: idx });
         loadTrack(queue[idx], true);
         syncHost({ trackId: id });
@@ -6288,6 +6417,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       function advanceLocal(auto) {
         const { queue, queueIndex, shuffle, repeat } = snap();
         if (!queue.length) return;
+        if (!auto) clearSkip(); // 手动「下一首」
         if (auto && repeat === 'one') {
           if (audio) { audio.currentTime = 0; const p = audio.play(); if (p && p.catch) p.catch(() => {}); }
           return;
@@ -6318,7 +6448,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
               if (audio) { audio.currentTime = 0; const p = audio.play(); if (p && p.catch) p.catch(() => {}); }
               return;
             }
-            if (playById(data.trackId)) return;
+            if (playById(data.trackId, false)) return;
           } catch { /* Host unavailable — local decision below */ }
         }
         advanceLocal(auto);
@@ -6327,6 +6457,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       function prev() {
         const { queue, queueIndex, shuffle, position } = snap();
         if (!queue.length) return;
+        clearSkip();
         if (position > 3 && audio) { audio.currentTime = 0; set({ position: 0 }); return; }
         report(snap().track, true);
         let index;
@@ -6344,12 +6475,11 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         if (!audio || !snap().track) return;
         clearSkip();
         if (snap().playing) audio.pause();
+        /* 上一次加载已经放坏了：再按播放 = 重新装一遍（不然 play() 立刻再拒绝一次，结论被去重吞掉） */
+        else if (failedSeq === loadSeq) loadTrack(snap().track, true);
         else {
           const p = audio.play();
-          if (p && p.catch) p.catch((err) => {
-            if (err && err.name === 'AbortError') return;
-            failPlayback(err && err.name);
-          });
+          if (p && p.catch) p.catch(onPlayRejected);
         }
       }
 
@@ -6396,7 +6526,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         flushLoudness();
         clearSkip();
         if (audio) { audio.pause(); audio.removeAttribute('src'); audio.load(); }
-        set({ track: null, playing: false, loading: false, position: 0, duration: 0, queue: [], queueIndex: -1, source: null, error: null });
+        set({ track: null, playing: false, loading: false, position: 0, duration: 0, queue: [], queueIndex: -1, source: null, error: null, errorCase: null, rescanning: false });
         card = null;
         const ms = mediaSession();
         if (ms) ms.metadata = null; // 只有队列真空了才清卡片
@@ -6424,7 +6554,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         }
         listen(el, 'play', () => { set({ playing: true, error: null }); loudOnPlay(); });
         listen(el, 'pause', () => { wantPlay = false; set({ playing: false }); flushLoudness(); });
-        listen(el, 'playing', () => { set({ playing: true, loading: false }); publishCard(); loudOnPlay(); });
+        listen(el, 'playing', () => { failStreak = 0; set({ playing: true, loading: false }); publishCard(); loudOnPlay(); });
         listen(el, 'waiting', () => set({ loading: true }));
         listen(el, 'canplay', () => set({ loading: false }));
         listen(el, 'ended', () => { wantPlay = false; flushLoudness(); advance(true); });
@@ -6432,7 +6562,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           if (el !== audio) return; // 早已换掉的旧元素
           if (!snap().track) return; // stop() clears src; ignore that teardown
           if (revertCors(el)) return; // 响度均衡的跨源加载失败：已退回不带 crossorigin 重载
-          failPlayback(el.error && el.error.code);
+          onElementError(el);
         });
       }
       if (audio) bindAudio(audio);
@@ -6484,6 +6614,9 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           writePrefs({ autoSkip });
           if (!autoSkip) clearSkip();
         },
+        rescanAndRetry,
+        /* §3.1 的规则表与常数（纯函数，给测试钉住） */
+        rules: Object.freeze({ afterFailure, classifyFailure, hasNextTrack, SKIP_DELAY_MS, MAX_CONSECUTIVE_SKIPS }),
         stop,
         dispose,
       };
@@ -6492,6 +6625,20 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
     /* ================================================================
      * 8. Shared UI atoms
      * ================================================================ */
+    /* §3.1：播放出错的那一行（正在播放页 / 播放栏 / 迷你条 / 唱片抽屉共用）。
+     * 「文件不在了」带一颗「重新扫描」：扫完还在曲库里就原地重试，不在了就把话说死；
+     * 别的原因只给文案。没按钮时文案是直接子节点（沿用各处原来的排法）。 */
+    function PlayError({ t, player, usePlayer, className, icon }) {
+      const error = usePlayer((s) => s.error);
+      const errorCase = usePlayer((s) => s.errorCase);
+      const rescanning = usePlayer((s) => s.rescanning);
+      if (!error) return null;
+      const rescan = errorCase === 'missing' && !!player && typeof player.rescanAndRetry === 'function';
+      return h('span', { className: (className || 'dshm-errorline') + (rescan ? ' dshm-playerror-row' : ''), role: 'alert' },
+        icon || null,
+        rescan ? h('span', { className: 'dshm-ellipsis' }, error) : error,
+        rescan ? h('button', { type: 'button', className: 'dshm-errorbtn', disabled: !!rescanning, onClick: () => player.rescanAndRetry() }, rescanning ? t('rescanning') : t('rescan')) : null);
+    }
     function IconButton({ label, title, onClick, active, disabled, className, children, ...rest }) {
       return h('button', {
         type: 'button',
@@ -6890,7 +7037,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           h('h2', { className: 'dshm-ellipsis', title: track.title }, track.title || t('untitled')),
           track.artist ? h('button', { type: 'button', className: 'dshm-ellipsis', onClick: () => openArtistPage(track.artist) }, track.artist) : null) : null,
         h('div', { className: 'dshm-record-lyrics' },
-          error ? h('div', { className: 'dshm-record-error', role: 'alert' }, error)
+          error ? h(PlayError, { t, player, usePlayer, className: 'dshm-record-error' })
             : track ? h(LyricsPanel, { t, lyrics, player, useLyrics, usePlayer })
             : h('div', { className: 'dshm-record-idle' }, h(IconNote, { size: 28 }), t('noTrackTitle'))),
         h('div', { className: 'dshm-record-transport', role: 'group', 'aria-label': t('barLabel') },
@@ -9527,7 +9674,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                     h(ArtistAvatar, { name: track.artist || '', size: 18, service: artistImages, useArtistImages }),
                     h('span', null, track.artist || t('unknownArtist'))),
                   track.album ? ' · ' + track.album : ''),
-                error ? h('div', { className: 'dshm-errorline', role: 'alert' }, h(IconAlert, { size: 15 }), error) : null,
+                error ? h(PlayError, { t, player, usePlayer, icon: h(IconAlert, { size: 15 }) }) : null,
                 h('div', { className: 'dshm-seekrow' },
                   h('span', { className: 'dshm-time' }, formatTime(position)),
                   h(Slider, {
@@ -11867,7 +12014,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
               /* §3.16 平台 30s 试听：标出来，别让人以为整首都在放 */
               track.preview ? h('span', { className: 'dshm-playbar-badge', title: t('preview30sTitle') }, t('preview30s')) : null),
             error
-              ? h('span', { className: 'dshm-playbar-artist dshm-playbar-artist-static dshm-playbar-error dshm-ellipsis', role: 'alert' }, error)
+              ? h(PlayError, { t, player, usePlayer, className: 'dshm-playbar-artist dshm-playbar-artist-static dshm-playbar-error dshm-ellipsis' })
               : artist
                 ? h('button', {
                   type: 'button', className: 'dshm-playbar-artist dshm-ellipsis',
@@ -12190,7 +12337,9 @@ const DRAG_THRESHOLD = 4;
         track.artist
           ? h(ArtistAvatar, { name: track.artist, size: 14, service: artistImages, useArtistImages })
           : null,
-        h('span', { className: 'dshm-ellipsis' }, error ? t('playError') : (track.artist || t('unknownArtist'))));
+        error
+          ? h(PlayError, { t, player, usePlayer, className: 'dshm-mini-artist dshm-playbar-error dshm-ellipsis' })
+          : h('span', { className: 'dshm-ellipsis' }, track.artist || t('unknownArtist')));
       const modeHintShort = String(mode.hint || '').replace(
         new RegExp('^' + String(mode.label || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[：:]\\s*'),
         '',
@@ -12633,8 +12782,11 @@ const DRAG_THRESHOLD = 4;
         report({ kind: 'loudness', event, detail });
       };
 
-      /* 播放事件落库 → 即时刷新历史统计/排行（无需切页）；响度均衡的关键节点经 loudDiag 落盘 */
-      const player = createPlayer(t, api, () => historyService.refreshSoon(), loudDiag);
+      /* 播放事件落库 → 即时刷新历史统计/排行（无需切页）；响度均衡的关键节点经 loudDiag 落盘；
+       * 播放器「重新扫描」扫完 → 曲库列表直接采用回包 */
+      const player = createPlayer(t, api, () => historyService.refreshSoon(), loudDiag, {
+        onRescanned: (data) => { if (!library.adopt(data)) library.load(); },
+      });
       const previewService = createPreviewService(api);
       const warmService = createWarmService(previewService, player, api);
       const likesService = createLikesService(api, () => downloadService.warm(), () => historyService.refreshSoon());
@@ -12848,24 +13000,46 @@ const DRAG_THRESHOLD = 4;
 
       /* 借鉴清单 §3.7：对话输入框里的播放控制（conversation.input.right，发送键左边）。
        * 面板参照 plugin.js 的 mountSilent 形态：组件自己从 ctx.hooks.player / ctx.hooks.ui 取状态，
-       * 出错只吞掉自己（返回 null），聊天壳层不受牵连——三颗钮坏了不该让输入框消失。 */
+       * 出错只吞掉自己（返回 null），聊天壳层不受牵连——三颗钮坏了不该让输入框消失。
+       * 两道保险：渲染抛错由 ComposerBoundary（真错误边界）兜；点击处理里的错用 safeCall 就地咽掉
+       * （React 的错误边界接不到事件处理里的异常，不包会冒到 window.onerror）。 */
+      const safeCall = (fn) => (ev) => {
+        try { return fn(ev); } catch (error) {
+          try { report({ kind: 'boundary', slot: 'conversation.input.right', message: String((error && error.message) || error), stack: error && error.stack }); } catch { /* ignore */ }
+          return undefined;
+        }
+      };
       function ComposerControls({ t, player, ui, usePlayer, useUi }) {
         const on = useUi((s) => s.composerControls);
         const track = usePlayer((s) => s.track);
         const playing = usePlayer((s) => s.playing);
-        if (!on || !track) return null;
+        if (!on || !track || !player) return null; /* 没接上播放器服务（壳层没给 player）→ 这一格什么都不放，别抛 */
         return h('div', { className: 'dshm-composer' },
-          h(IconButton, { label: t('prev'), title: t('prev'), onClick: player.prev }),
-          h(IconButton, { label: playing ? t('pause') : t('play'), title: playing ? t('pause') : t('play'), onClick: player.toggle, className: 'dshm-playbar-play' }),
-          h(IconButton, { label: t('next'), title: t('next'), onClick: player.next }));
+          h(IconButton, { label: t('prev'), title: t('prev'), onClick: safeCall(player.prev) }),
+          h(IconButton, { label: playing ? t('pause') : t('play'), title: playing ? t('pause') : t('play'), onClick: safeCall(player.toggle), className: 'dshm-playbar-play' }),
+          h(IconButton, { label: t('next'), title: t('next'), onClick: safeCall(player.next) }));
       }
+      /* 真错误边界：三颗钮渲染时抛错 → 只咽掉自己（这一格返回 null，座位空着），记一条诊断；不冒泡到聊天输入框的槽位。
+       * 需要 React.Component（真 React 才有）；极简 React 垫片（如 scripts/client-render-smoke.mjs 的 mock）下退化为直通组件。 */
+      const ComposerBoundary = hasReactComponent ? class ComposerBoundary extends React.Component {
+        state = { failed: false };
+        static getDerivedStateFromError() { return { failed: true }; }
+        componentDidCatch(error, info) {
+          try { report({ kind: 'boundary', slot: 'conversation.input.right', message: String((error && error.message) || error), stack: error && error.stack, componentStack: info && info.componentStack }); } catch { /* ignore */ }
+        }
+        render() { return this.state.failed ? null : this.props.children; }
+      } : function ComposerBoundary(props) { return props.children; };
       function ComposerRoot(props) {
-        const player = props.hooks && props.hooks.player;
-        const ui = props.hooks && props.hooks.ui;
-        const usePlayer = props.usePlayer || (player && player.source);
-        const useUi = props.useUi || (ui && ui.source);
+        /* 壳层把 inject() 的结果原样当 props 传进来：player 是服务（prev / toggle / next 在它身上，不在 store 上）；
+         * hooks.player / hooks.ui 经壳层（ui-slots 的 PropsHooks：use + 首字母大写）变成 usePlayer / useUi 两个 selector hook。
+         * 曾经写错过两处——从 props.hooks 上取 player（那是 store，按钮点了没反应）、inject 里给了 ui.source（store 没有 .source，
+         * useUi 恒 undefined）→ 真机上三颗钮永远不出现；冒烟脚本自己造 hooks prop 把它盖住了（同 docs/verification-v12.md 的遮蔽教训）。 */
+        const player = props.player;
+        const ui = props.ui;
+        const usePlayer = props.usePlayer || (typeof player === 'function' ? player : null);
+        const useUi = props.useUi || (typeof ui === 'function' ? ui : null);
         if (!usePlayer || !useUi) return null;
-        try { return h(ComposerControls, { t: props.t, player, ui, usePlayer, useUi }); }
+        try { return h(ComposerBoundary, null, h(ComposerControls, { t: props.t, player, ui, usePlayer, useUi })); }
         catch { return null; }
       }
 
@@ -12934,7 +13108,7 @@ const DRAG_THRESHOLD = 4;
         locale: NS,
         inject: () => ({
           download: downloadService, library, player, ui, ingest: ingestService, warm: warmService,
-          hooks: { player: player.source, ui: ui.source },
+          hooks: { player: player.source, ui }, /* ui 本身就是 store（同 main / 迷你条的 inject） */
         }),
       }, ComposerRoot)), 'dsh-music: composer controls');
 

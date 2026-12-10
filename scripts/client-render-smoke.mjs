@@ -413,9 +413,12 @@ const fetchMock = async (url, init) => {
  * the playhead and fires timeupdate (position follows the audio, not the wish);
  * load() surfaces metadata; play()/pause() fire their events. */
 const audioInstances = [];
+let silentPlay = false; /* §3.1：置 true = 这些歌根本放不起来（play() 不发 playing 事件），连续失败才连得起来 */
 class AudioMock {
+  set src(v) { this._src = v; this.error = null; } /* 换源 = 新的加载：error 归零（浏览器契约） */
+  get src() { return this._src; }
   constructor() {
-    this._ls = {}; this._time = 0; this.duration = NaN; this.paused = true;
+    this._ls = {}; this._time = 0; this.duration = NaN; this.paused = true; this.error = null;
     this.src = ''; this.preload = ''; this.volume = 1; this.muted = false; this.readyState = 0;
     audioInstances.push(this);
   }
@@ -427,7 +430,7 @@ class AudioMock {
     this.readyState = 4; this.duration = 200; this._time = 0; /* 换源后播放头归零（浏览器契约） */
     this._emit('loadedmetadata'); this._emit('durationchange'); this._emit('canplay');
   }
-  play() { this.paused = false; this._emit('play'); this._emit('playing'); return Promise.resolve(); }
+  play() { this.paused = false; this._emit('play'); if (!silentPlay) this._emit('playing'); return Promise.resolve(); }
   pause() { this.paused = true; this._emit('pause'); }
   removeAttribute(n) { if (n === 'src') { this.src = ''; this.readyState = 0; this.duration = NaN; } }
   get currentTime() { return this._time; }
@@ -5999,7 +6002,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       slots: { inject: ctx.slots.inject, register: (def) => { if (def.inject) svc[def.id || def.key || def.name] = def.inject(); return { dispose: noop }; } } });
     const player = svc.music.player;
     player.setVolume(1); /* 音量 1：样本不用除回去，期望值好算 */
-    return { player, close: () => { for (const d of disposers.splice(0)) d(); } };
+    return { player, svc, close: () => { for (const d of disposers.splice(0)) d(); } };
   };
   const settle = async () => { for (let i = 0; i < 8; i += 1) await Promise.resolve(); await new Promise((r) => setTimeout(r, 0)); };
   const track = (id, audioUrl) => ({ id, title: id, artist: '甲', album: '乙', duration: 200, audioUrl: audioUrl || '/dsh-music/audio/' + id });
@@ -6173,9 +6176,16 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   /* ── C. 跨源（桌面版：页面 dsh-app://，音频在 127.0.0.1）── */
   const HOST = 'http://127.0.0.1:60244';
   sandbox.__DSH_TRANSPORT__ = { streamBaseUrl: HOST };
-  const probes = []; let probeOk = true;
+  const probes = []; let probeOk = true; let probeReply = null; /* §3.1：失败探测的回包（{ status, body }），用一次就还回 null */
   sandbox.fetch = async (url, init) => {
-    if (init && init.headers && init.headers.Range) { probes.push({ url: String(url), init }); if (!probeOk) throw new TypeError('Failed to fetch'); }
+    if (init && init.headers && init.headers.Range) {
+      probes.push({ url: String(url), init });
+      if (!probeOk) throw new TypeError('Failed to fetch');
+      if (probeReply) {
+        const r = probeReply; probeReply = null;
+        return { status: r.status, ok: r.status >= 200 && r.status < 300, type: 'cors', headers: { get: () => null }, json: async () => r.body || null, text: async () => '' };
+      }
+    }
     return realFetch6(url, init);
   };
   const markC = intervalCalls.length;
@@ -6282,6 +6292,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     probes.length === pr8 && audioInstances.length === inst9 && co(liveEl()) === '' && !liveEl().paused);
   const elK3 = liveEl(); const inst10 = audioInstances.length;
   elK3._emit('error');
+  await settle(); /* §3.1：出错结论要探一次才下，等一拍 */
   check('响度均衡 · 跨源：不带 cors=1 的加载出错，不是均衡招的 → 照常报播放错误（不会拿它当跨源失败去重载）',
     !!c.player.source.getSnapshot().error && audioInstances.length === inst10 && liveEl() === elK3 && elK3.src === HOST + '/dsh-music/k/K3');
   /* 元素带着 crossorigin、装却是不带 cors=1 的地址（不是响度均衡装的）：出错照常报，不替别人收拾 */
@@ -6290,6 +6301,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   const elR = liveEl(); const instR = audioInstances.length; const gR = callsOf(cc).length;
   const okR = co(elR) === 'anonymous' && elR.src === HOST + '/dsh-music/r/R1?cors=1';
   elR.src = HOST + '/dsh-music/r/R1'; elR._emit('error');
+  await settle(); /* §3.1：出错结论要探一次才下，等一拍 */
   check('响度均衡 · 跨源：元素带着 crossorigin、装却是不带 cors=1 的地址（不是均衡加的参数）→ 出错照常报，不拿它当跨源失败去重载',
     okR && !!c.player.source.getSnapshot().error && elR === liveEl() && co(elR) === 'anonymous' && elR.src === HOST + '/dsh-music/r/R1'
     && audioInstances.length === instR && callsOf(cc).length === gR, elR.src + ' ' + JSON.stringify(loud(c.player)));
@@ -6367,46 +6379,252 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   feed(cs, meterSince(intervalCalls.length - 1), 45, 0, elZ);
   check('响度均衡：同源的歌全是零样本 → 是歌本身（静音的前奏），不逃生',
     okZ && audioInstances.length === inst14 && liveEl() === elZ && !elZ.paused && loud(s.player).state === 'active');
-  /* ── §3.1 播放失败策略：真·player 引擎，单首歌 → hold（error 立即可见，不跳） ── */
+  /* ── §3.1 播放失败策略：真·player 引擎 ──
+   * 先关掉响度均衡（它会用同一个带 Range 的请求探路），下面带 Range 的请求就都是失败探测（probeReply 给回包）。 */
+  s.player.setLoudness(false);
+  const rules = s.player.rules;
+  check('§3.1 规则表：自动跳要同时满足「开关开着、有下一首、连跳没到上限（2）」；连第 3 次失败就停住',
+    rules.afterFailure({ autoSkip: true, streak: 1, hasNext: true }) === 'skip' && rules.afterFailure({ autoSkip: true, streak: 2, hasNext: true }) === 'skip'
+    && rules.afterFailure({ autoSkip: true, streak: 3, hasNext: true }) === 'hold' && rules.afterFailure({ autoSkip: false, streak: 1, hasNext: true }) === 'hold'
+    && rules.afterFailure({ autoSkip: true, streak: 1, hasNext: false }) === 'hold' && rules.SKIP_DELAY_MS === 3000 && rules.MAX_CONSECUTIVE_SKIPS === 2);
+  check('§3.1 分类表：元素错误码 2 = 网络、3 = 解码；探测 404/410 = 文件不在（平台流 = 平台没给）、415/422 与「文件在却放不了」= 格式放不了、其余 4xx/5xx = 网络或平台那边、探不到 = 网络、没结论 = 按这条路是谁的',
+    rules.classifyFailure({ mediaCode: 2, status: null, isStream: false }) === 'network'
+    && rules.classifyFailure({ mediaCode: null, status: 0, isStream: false }) === 'network'
+    && rules.classifyFailure({ mediaCode: 3, status: null, isStream: false }) === 'unsupported'
+    && rules.classifyFailure({ mediaCode: 4, status: 404, isStream: false }) === 'missing'
+    && rules.classifyFailure({ mediaCode: 4, status: 410, isStream: false }) === 'missing'
+    && rules.classifyFailure({ mediaCode: 4, status: 404, isStream: true }) === 'platform'
+    && rules.classifyFailure({ mediaCode: 4, status: 415, isStream: false }) === 'unsupported'
+    && rules.classifyFailure({ mediaCode: 4, status: 200, isStream: false }) === 'unsupported'
+    && rules.classifyFailure({ mediaCode: 4, status: 503, isStream: true }) === 'network'
+    && rules.classifyFailure({ mediaCode: 4, status: 403, isStream: true }) === 'network'
+    && rules.classifyFailure({ mediaCode: null, status: null, isStream: false }) === 'missing'
+    && rules.classifyFailure({ mediaCode: null, status: null, isStream: true }) === 'platform');
+  /* 单首歌：元素报错（码 4）→ 对同一个地址探一次 → 404 → missing：停住、说「文件不在了」、诊断带状态码 */
   const repF = fetchBodies.length;
   s.player.playTracks([track('F0')], 0);
   await settle();
-  const elF = liveEl(); const snapF = s.player.source.getSnapshot();
+  const elF = liveEl();
+  probeReply = { status: 404, body: { error: 'no such file' } };
+  elF.error = { code: 4 };
   elF._emit('error');
+  await settle();
   const snapFe = s.player.source.getSnapshot();
-  check('§3.1：单首歌放不出来 → 停住（不跳），报「文件不在了」那句人话，并记一条带 case=missing 的诊断',
-    snapFe.error === '文件不在了或读不出来（可能已移动或删除），可点「重新扫描」试试。' && !snapFe.playing && snapFe.loading === false
-    && snapFe.queueIndex === 0 && diag(repF).some((x) => x.event === 'playback.failed' && x.detail.case === 'missing' && x.detail.track === 'F0'),
-    JSON.stringify({ error: snapFe.error, diags: diag(repF).filter((x) => x.event === 'playback.failed') }));
-  /* 平台流歌 → case=platform，文案是「平台暂时没有这首歌」 */
+  const df = diag(repF).filter((x) => x.event === 'playback.failed');
+  check('§3.1：单首歌放不出来 → 对同一个地址探一次（404）→ 停住（不跳）、报「文件不在了」、errorCase=missing，诊断带 case + HTTP 状态 + 元素错误码',
+    snapFe.error === '这个文件已经不在曲库文件夹里了（可能被移动或删除）。' && snapFe.errorCase === 'missing' && !snapFe.playing && snapFe.loading === false && snapFe.queueIndex === 0
+    && df.length === 1 && df[0].detail.case === 'missing' && df[0].detail.httpStatus === 404 && df[0].detail.mediaCode === 4 && df[0].detail.track === 'F0'
+    && probes[probes.length - 1].url === elF.src,
+    JSON.stringify({ error: snapFe.error, kase: snapFe.errorCase, diags: df, probe: probes[probes.length - 1] && probes[probes.length - 1].url, el: elF.src }));
+  /* 同一次加载里元素再报一次（或 play() 的拒绝）不重复记、也不再探 */
+  const prDedupe = probes.length;
+  probeReply = { status: 200 };
+  elF._emit('error');
+  await settle();
+  check('§3.1：同一次加载只记一次失败（元素 error 事件与 play() 的拒绝说的是同一件事）',
+    diag(repF).filter((x) => x.event === 'playback.failed').length === 1 && probes.length === prDedupe);
+  /* 文件在、也给得出来（200），却放不了 → 格式问题 */
+  s.player.playTracks([track('F0b')], 0);
+  await settle();
+  probeReply = { status: 200 };
+  liveEl()._emit('error');
+  await settle();
+  check('§3.1：文件在（探测 200）却放不了 → 「格式放不了」，errorCase=unsupported',
+    s.player.source.getSnapshot().error === '这个文件的格式放不了，换一首试试。' && s.player.source.getSnapshot().errorCase === 'unsupported');
+  /* 元素错误码 2（网络）/ 3（解码）当场有结论，不用探 */
+  s.player.playTracks([track('F0c')], 0);
+  await settle();
+  const prC = probes.length;
+  liveEl().error = { code: 2 };
+  liveEl()._emit('error');
+  const snapC2 = s.player.source.getSnapshot();
+  check('§3.1：元素错误码 2 → 网络问题，当场下结论（不探）',
+    snapC2.error === '网络或平台那边出了问题，稍后再试。' && snapC2.errorCase === 'network' && probes.length === prC,
+    JSON.stringify({ error: snapC2.error, kase: snapC2.errorCase }));
+  s.player.playTracks([track('F0d')], 0);
+  await settle();
+  liveEl().error = { code: 3 };
+  liveEl()._emit('error');
+  check('§3.1：元素错误码 3 → 解码失败 = 格式放不了（不探）',
+    s.player.source.getSnapshot().errorCase === 'unsupported' && probes.length === prC);
+  /* 探不到（断网）：本地歌 → 网络 */
+  probeOk = false;
+  s.player.playTracks([track('F0e')], 0);
+  await settle();
+  liveEl()._emit('error');
+  await settle();
+  const snapE = s.player.source.getSnapshot();
+  probeOk = true;
+  check('§3.1：探测本身发不出去（断网）→ 「网络出了问题」',
+    snapE.errorCase === 'network' && snapE.error === '网络或平台那边出了问题，稍后再试。', JSON.stringify({ kase: snapE.errorCase, error: snapE.error }));
+  /* 平台流：404 → 平台没给（带平台名），诊断带主机给的 code / case；探测 5xx → 网络或平台那边 */
   const repP = fetchBodies.length;
   s.player.playTracks([{ id: 'F1', title: 'F1', artist: '甲', duration: 100, audioUrl: '/dsh-music/stream?provider=netease&id=1' }], 0);
   await settle();
+  probeReply = { status: 404, body: { error: 'no audio', code: 'UPSTREAM_NO_AUDIO', case: 'no-audio' } };
   liveEl()._emit('error');
-  check('§3.1：平台流放不出来 → case=platform，文案说「平台暂时没有这首歌的音频」',
-    s.player.source.getSnapshot().error === '这个平台暂时没有这首歌的音频，稍后再试或换一首。'
-    && diag(repP).some((x) => x.event === 'playback.failed' && x.detail.case === 'platform' && x.detail.track === 'F1'),
-    JSON.stringify(diag(repP).filter((x) => x.event === 'playback.failed')));
-  /* 手动动作（toggle / stop）作废挂起的自动跳、streak 归零 —— 新窗口（streak 从 0 起），两首歌队列验证 */
-  const g = open();
-  const repM = fetchBodies.length;
-  g.player.playTracks([track('M1'), track('M2')], 0);
   await settle();
-  liveEl()._emit('error'); /* 队列 2 首、streak 1 → skip（3 秒后 advance） */
-  const snapMs = g.player.source.getSnapshot();
-  check('§3.1：队列里还有歌 → 失败后挂起 3 秒自动跳（此刻还停在原曲、error 已摆上）',
-    snapMs.error === '文件不在了或读不出来（可能已移动或删除），可点「重新扫描」试试。' && snapMs.queueIndex === 0, JSON.stringify(snapMs.queueIndex));
-  g.player.toggle(); /* 手动播/停 → 作废自动跳、streak 归零（play 事件把 error 清掉） */
-  await new Promise((r) => setTimeout(r, 10));
-  const snapMt = g.player.source.getSnapshot();
-  check('§3.1：挂起的自动跳被手动动作作废（3 秒过后仍停在原曲，error 被播放清掉）',
-    snapMt.queueIndex === 0 && snapMt.error === null, JSON.stringify({ queueIndex: snapMt.queueIndex, error: snapMt.error }));
-  /* 等过 3 秒的 skip 计时也真会跳：再失败一次（streak 1）→ 挂起 → 不动它，等真计时器 */
+  const snapP = s.player.source.getSnapshot();
+  const dp = diag(repP).filter((x) => x.event === 'playback.failed');
+  check('§3.1：平台流 404 → 「平台没给音频」（带平台名），case=platform，诊断带主机给的 code / case',
+    snapP.error === zhDict.srcNetease + '没有提供这首歌的音频，换一首试试。' && snapP.errorCase === 'platform'
+    && dp.length === 1 && dp[0].detail.case === 'platform' && dp[0].detail.code === 'UPSTREAM_NO_AUDIO' && dp[0].detail.upstreamCase === 'no-audio',
+    JSON.stringify({ error: snapP.error, kase: snapP.errorCase, diags: dp, neteaseName: zhDict.srcNetease }));
+  s.player.playTracks([{ id: 'F1b', title: 'F1b', artist: '甲', duration: 100, audioUrl: '/dsh-music/stream?provider=netease&id=2' }], 0);
+  await settle();
+  probeReply = { status: 503 };
   liveEl()._emit('error');
+  await settle();
+  check('§3.1：平台流探测 5xx → 「网络或平台那边出了问题」，case=network',
+    s.player.source.getSnapshot().errorCase === 'network' && s.player.source.getSnapshot().error === '网络或平台那边出了问题，稍后再试。');
+  /* 自动播放被浏览器拦住：停住等用户点，不算放坏（不进连续计数、不跳） */
+  s.player.playTracks([track('F0f')], 0);
+  await settle();
+  liveEl().play = () => Promise.reject(Object.assign(new Error('blocked'), { name: 'NotAllowedError' }));
+  s.player.toggle(); /* 暂停 */
+  s.player.toggle(); /* 再播放 → 被拦 */
+  await settle();
+  const snapB = s.player.source.getSnapshot();
+  check('§3.1：浏览器拦住自动播放 → 停住并提示点播放键；不算放坏（不进连续计数、不跳）',
+    snapB.error === '浏览器拦住了自动播放，点一下播放键就能接着放。' && snapB.errorCase === 'blocked' && !snapB.playing && snapB.queueIndex === 0,
+    JSON.stringify({ error: snapB.error, kase: snapB.errorCase }));
+  delete liveEl().play; /* 元素复用：把原型上的 play 还回去 */
+  /* 「重新扫描」：扫的时候按钮转圈；扫完这首歌还在曲库里 → 原地重试（错误清掉、重新装、曲库采用回包）；不在了 → 把话说死 */
+  let rescanHas = true; let rescanCalls = 0;
+  const fetchKeepR = sandbox.fetch;
+  sandbox.fetch = async (url, init) => {
+    if (String(url).includes('/dsh-music/api/rescan')) {
+      rescanCalls += 1;
+      return { ok: true, status: 200, json: async () => ({ tracks: rescanHas ? [track('F0'), track('F9')] : [track('F9')], scannedAt: 5 }) };
+    }
+    return fetchKeepR(url, init);
+  };
+  s.player.playTracks([track('F0')], 0);
+  await settle();
+  probeReply = { status: 404 };
+  liveEl().error = { code: 4 };
+  liveEl()._emit('error');
+  await settle();
+  const elR0 = liveEl();
+  const pR = s.player.rescanAndRetry();
+  const snapMid = s.player.source.getSnapshot();
+  await pR;
+  await settle();
+  const snapR = s.player.source.getSnapshot();
+  check('§3.1：「重新扫描」→ 扫的时候 rescanning，扫完还在曲库里 → 原地重试：错误清掉、重新装、曲库列表采用回包',
+    snapMid.rescanning === true && snapMid.errorCase === 'missing' && rescanCalls === 1 && snapR.error === null && snapR.errorCase === null && snapR.rescanning === false && snapR.playing === true /* 冒烟的 play() 同步发 playing：重装后直接是「在放」 */
+    && liveEl().src === elR0.src && s.svc.music.library.source.getSnapshot().tracks.some((x) => x.id === 'F9'),
+    JSON.stringify({ mid: snapMid.rescanning, calls: rescanCalls, error: snapR.error, loading: snapR.loading, src: liveEl().src }));
+  probeReply = { status: 404 };
+  liveEl().error = { code: 4 };
+  liveEl()._emit('error');
+  await settle();
+  rescanHas = false;
+  await s.player.rescanAndRetry();
+  const snapGone = s.player.source.getSnapshot();
+  check('§3.1：「重新扫描」扫完这首歌不在了 → 把话说死（gone），不再重试',
+    rescanCalls === 2 && snapGone.errorCase === 'gone' && snapGone.error === '重新扫描过了，曲库文件夹里确实没有这个文件。',
+    JSON.stringify({ calls: rescanCalls, error: snapGone.error, kase: snapGone.errorCase }));
+  sandbox.fetch = fetchKeepR;
+  /* 连着坏（真计时器）：第 1、2 首各等 3 秒跳过，第 3 首再坏就停住；中间放出来过一次，计数归零 */
+  const g = open();
+  silentPlay = true; /* 这些歌都放不起来：play() 不发 playing，连续失败才连得起来 */
+  g.player.source.set({ repeat: 'all', shuffle: false });
+  const repM = fetchBodies.length;
+  g.player.playTracks([track('M1'), track('M2'), track('M3'), track('M4')], 0);
+  await settle();
+  probeReply = { status: 404 };
+  liveEl()._emit('error');
+  await settle();
+  const snapM1 = g.player.source.getSnapshot();
+  check('§3.1：队列里还有歌 → 失败后挂起 3 秒自动跳（此刻还停在原曲、error 已摆上）',
+    snapM1.errorCase === 'missing' && snapM1.queueIndex === 0 && snapM1.playing === false, JSON.stringify({ queueIndex: snapM1.queueIndex, kase: snapM1.errorCase }));
+  g.player.toggle(); /* 手动播/停 → 作废自动跳、streak 归零（重新装一遍，error 清掉） */
+  await settle();
+  const snapMt = g.player.source.getSnapshot();
+  check('§3.1：挂起的自动跳被手动动作作废（3 秒过后仍停在原曲，error 清掉、重新装）',
+    snapMt.queueIndex === 0 && snapMt.error === null && snapMt.errorCase === null, JSON.stringify({ queueIndex: snapMt.queueIndex, error: snapMt.error }));
+  liveEl().error = { code: 4 };
+  liveEl()._emit('error'); /* streak 1 → 挂起 */
+  await settle();
   await new Promise((r) => setTimeout(r, 3200));
   const snapSk = g.player.source.getSnapshot();
-  check('§3.1：放着不管，3 秒后自动跳到下一首', snapSk.queueIndex === 1, JSON.stringify({ queueIndex: snapSk.queueIndex, error: snapSk.error, playing: snapSk.playing, track: snapSk.track && snapSk.track.id, repeat: snapSk.repeat, shuffle: snapSk.shuffle, autoSkip: snapSk.autoSkip, queueLen: (snapSk.queue || []).length }));
+  check('§3.1：放着不管，3 秒后自动跳到下一首', snapSk.queueIndex === 1 && snapSk.track.id === 'M2', JSON.stringify({ queueIndex: snapSk.queueIndex, track: snapSk.track && snapSk.track.id }));
+  probeReply = { status: 404 };
+  liveEl().error = { code: 4 };
+  liveEl()._emit('error'); /* M2 也坏：streak 2 → 再跳 */
+  await settle();
+  await new Promise((r) => setTimeout(r, 3200));
+  const snapSk2 = g.player.source.getSnapshot();
+  probeReply = { status: 404 };
+  liveEl().error = { code: 4 };
+  liveEl()._emit('error'); /* M3 再坏：streak 3 → 停住 */
+  await settle();
+  const snapH = g.player.source.getSnapshot();
+  check('§3.1：连着放坏 → 第 1、2 首各等 3 秒跳过，第 3 首再坏就停住（不跳）',
+    snapSk2.queueIndex === 2 && snapSk2.track.id === 'M3' && snapH.queueIndex === 2 && snapH.errorCase === 'missing' && snapH.playing === false,
+    JSON.stringify({ after2: snapSk2.queueIndex, held: snapH.queueIndex, kase: snapH.errorCase }));
+  liveEl()._emit('playing'); /* 放出来过一次 → 连续计数归零 */
+  g.player.jumpTo(0); /* 回到 M1 */
+  await settle();
+  probeReply = { status: 404 };
+  liveEl().error = { code: 4 };
+  liveEl()._emit('error'); /* 归零后又是 streak 1 → 还会跳 */
+  await settle();
+  await new Promise((r) => setTimeout(r, 3200));
+  const snapRe = g.player.source.getSnapshot();
+  check('§3.1：中间放出来过一次（playing 事件）→ 连续计数归零，之后单独一次失败照样自动跳',
+    snapRe.queueIndex === 1 && snapRe.track.id === 'M2', JSON.stringify({ queueIndex: snapRe.queueIndex, track: snapRe.track && snapRe.track.id }));
+  /* 单曲循环也照跳：不然会卡死在同一首上 */
+  g.player.setMode('one');
+  g.player.jumpTo(0);
+  await settle();
+  probeReply = { status: 404 };
+  liveEl().error = { code: 4 };
+  liveEl()._emit('error');
+  await settle();
+  await new Promise((r) => setTimeout(r, 3200));
+  const snapOne = g.player.source.getSnapshot();
+  check('§3.1：单曲循环也照跳（不卡死在同一首上）',
+    snapOne.queueIndex === 1 && snapOne.track.id === 'M2' && snapOne.repeat === 'one', JSON.stringify({ queueIndex: snapOne.queueIndex, repeat: snapOne.repeat }));
+  /* 顺序播到最后一首放坏了、又没开循环 → 没有下一首，停住 */
+  g.player.source.set({ repeat: 'off', shuffle: false });
+  g.player.jumpTo(3);
+  await settle();
+  probeReply = { status: 404 };
+  liveEl().error = { code: 4 };
+  liveEl()._emit('error');
+  await settle();
+  await new Promise((r) => setTimeout(r, 3200));
+  check('§3.1：顺序模式最后一首放坏了、没开循环 → 没有下一首，停住',
+    g.player.source.getSnapshot().queueIndex === 3 && g.player.source.getSnapshot().errorCase === 'missing', JSON.stringify({ queueIndex: g.player.source.getSnapshot().queueIndex }));
   g.close();
+  silentPlay = false;
+  /* 界面：「文件不在了」带「重新扫描」小钮（播放栏 / 迷你条 / 唱片抽屉 / 正在播放页共用 PlayError 这一行）；
+   * 别的原因不带；扫描中钮禁用防连点 */
+  let rescanSpies = 0;
+  const errPlayer = { ...svc.player, rescanAndRetry: () => { rescanSpies += 1; } };
+  const errBtns = (tree) => walk(tree).filter((n) => cls(n).split(' ').includes('dshm-errorbtn'));
+  const errRow = (tree) => walk(tree).find((n) => cls(n).split(' ').includes('dshm-playbar-error'));
+  const missTree = expand(music({ ...baseProps, player: errPlayer, usePlayer: (sel) => sel({ ...playerState, error: '文件不在了', errorCase: 'missing', rescanning: false }) }));
+  const missBtn = errBtns(missTree)[0]; const missRow = errRow(missTree);
+  check('§3.1 界面：「文件不在了」→ 播放栏错误行（role=alert）带「重新扫描」小钮，点下去调 player.rescanAndRetry',
+    !!missBtn && !!missRow && missRow.props.role === 'alert' && textOf(missRow).includes('文件不在了') && textOf(missBtn) === 'rescan' && missBtn.type === 'button',
+    'row=' + (missRow && textOf(missRow)) + ' btn=' + (missBtn && textOf(missBtn)));
+  missBtn.props.onClick();
+  const netTree = expand(music({ ...baseProps, player: errPlayer, usePlayer: (sel) => sel({ ...playerState, error: '网络问题', errorCase: 'network', rescanning: false }) }));
+  const netRow = errRow(netTree);
+  check('§3.1 界面：别的原因（网络）只给文案，不带「重新扫描」；钮点下去只调一次 rescanAndRetry',
+    rescanSpies === 1 && errBtns(netTree).length === 0 && !!netRow && netRow.type === 'span' && netRow.props.role === 'alert' && netRow.children[0] === '网络问题',
+    'spies=' + rescanSpies + ' row=' + (netRow && textOf(netRow)));
+  const busyTree = expand(music({ ...baseProps, player: errPlayer, usePlayer: (sel) => sel({ ...playerState, error: '文件不在了', errorCase: 'missing', rescanning: true }) }));
+  const busyBtn = errBtns(busyTree)[0];
+  check('§3.1 界面：扫描进行中 → 钮转圈（文案 rescanning、禁用防连点）', !!busyBtn && busyBtn.props.disabled === true && textOf(busyBtn) === 'rescanning', busyBtn ? textOf(busyBtn) : '(无钮)');
+  /* 同一行也出现在迷你条、正在播放页、唱片抽屉（找到即算） */
+  const miniErr = expand(mini({ ...miniProps, player: errPlayer, usePlayer: (sel) => sel({ ...playerState, track: track('U1'), playing: true, error: '文件不在了', errorCase: 'missing', rescanning: false }), useUi: (sel) => sel({ ...uiStore.getSnapshot(), panelActive: false, miniHidden: false, miniCollapsed: false }) }));
+  check('§3.1 界面：迷你条也带这颗钮', errBtns(miniErr).length === 1 && walk(miniErr).some((n) => cls(n).split(' ').includes('dshm-playbar-error')), 'btns=' + errBtns(miniErr).length + ' text=' + textOf(miniErr).slice(0, 80));
+  check('locale: §3.1 文案 key 中英各一份、非空', ['audioFailMissing', 'audioFailPlatform', 'audioFailNetwork', 'audioFailUnsupported', 'audioFailBlocked', 'audioFailGone', 'audioFailPlatformAny'].every((k) => (src.match(new RegExp('\\b' + k + ": '[^']+'", 'g')) || []).length === 2),
+    JSON.stringify(['audioFailMissing', 'audioFailPlatform', 'audioFailNetwork', 'audioFailUnsupported', 'audioFailBlocked', 'audioFailGone', 'audioFailPlatformAny'].map((k) => [k, (src.match(new RegExp('\\b' + k + ": '[^']+'", 'g')) || []).length])));
   /* 偏好里记着「关」：新窗口默认就是关的，放了也不接管 */
   localStorage.setItem('dsh-music.prefs', JSON.stringify({ ...prefsNow(), loudness: false }));
   const nCtxF = ctxs.length; const markF = intervalCalls.length;
@@ -6436,7 +6654,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   const ctlRender = (uiState, ps) => {
     const uiSel = (sel) => sel(uiState);
     const pSel = (sel) => sel(ps);
-    return expand(ctlComp({ t: (k) => k, hooks: { player: pSel, ui: uiSel }, usePlayer: pSel, useUi: uiSel }));
+    return expand(ctlComp({ t: (k) => k, player: ctlSvc.player, usePlayer: pSel, useUi: uiSel })); /* player 是服务（同壳层传法）；状态走替身 */
   };
   const ctlOff = ctlRender(state, playerState); /* 默认：composerControls 未置 → 关 */
   check('§3.7 默认关：聊天框里不出现任何按钮（输入框逐像素不变）', ctlOff === null);
@@ -6467,6 +6685,82 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   check('§3.7 注册在 conversation.input.right（order 10），组件带错误边界（抛错只吞自己）',
     !!ctlReg && ctlReg.def.name === 'conversation.input.right' && typeof ctlComp === 'function'
     && ctlRender(withOn, playerState) != null);
+
+  /* §3.7 真接线（壳层怎么传就怎么测）：inject() 的结果原样当 props，hooks.X 按壳层规矩（ui-slots 的 PropsHooks：
+   * use + 首字母大写）变成 useX selector hook。旧实现从 props.hooks 上取 player（那是 store，按钮点了没反应）、
+   * inject 里给了 ui.source（store 没有 .source → useUi 恒 undefined）→ 真机上三颗钮永远不出现；
+   * 上面 ctlRender 自己造 hooks / usePlayer prop，把这处接线错盖住了（同 docs/verification-v12.md 的遮蔽教训）。 */
+  const shellProps = (svc) => {
+    const p = { ...svc }; delete p.hooks;
+    for (const [k, v] of Object.entries(svc.hooks || {})) {
+      p['use' + k[0].toUpperCase() + k.slice(1)] = typeof v === 'function' ? v
+        : (v && typeof v.getSnapshot === 'function' ? (sel) => sel(v.getSnapshot()) : undefined);
+    }
+    return p;
+  };
+  const wired = shellProps(ctlSvc);
+  const snapW = ctlSvc.player.source.getSnapshot();
+  const keepW = { track: snapW.track, playing: snapW.playing };
+  ctlSvc.player.source.set({ track: track('W1'), playing: false });
+  const realUi = (ctlSvc.hooks && ctlSvc.hooks.ui) || uiStore; /* 真接线读的是真 store，不是上面的替身 state */
+  const keepUiOn = realUi.getSnapshot().composerControls;
+  realUi.set({ composerControls: true });
+  const wiredBtns = () => walk(expand(ctlComp({ t: (k) => k, ...wired }))).filter((nd) => nd.type === 'button');
+  check('§3.7 真接线：inject() 的 hooks 键齐（player / ui 各是一个 store），照壳层规矩拆成 usePlayer / useUi 后三颗钮渲染出来',
+    !!ctlSvc.hooks && !!ctlSvc.hooks.player && typeof ctlSvc.hooks.player.getSnapshot === 'function'
+    && !!ctlSvc.hooks.ui && typeof ctlSvc.hooks.ui.getSnapshot === 'function'
+    && wiredBtns().map((b) => b.props['aria-label']).join(',') === 'prev,play,next',
+    'hooks=' + Object.keys(ctlSvc.hooks || {}).join(',') + ' buttons=' + wiredBtns().map((b) => b.props['aria-label']).join(','));
+  { /* 点下去真的走到播放器服务（不是 store）上的 prev / toggle / next */
+    const hit = { prev: 0, toggle: 0, next: 0 };
+    const spy = { prev: () => { hit.prev += 1; }, toggle: () => { hit.toggle += 1; }, next: () => { hit.next += 1; } };
+    const spyBtns = walk(expand(ctlComp({ t: (k) => k, ...wired, player: spy }))).filter((nd) => nd.type === 'button');
+    spyBtns.forEach((b) => b.props.onClick({}));
+    check('§3.7 真接线：三颗钮点下去各走到播放器服务上的 prev / toggle / next（不碰真播放器：换成替身，各记到一次）',
+      hit.prev === 1 && hit.toggle === 1 && hit.next === 1, JSON.stringify(hit));
+  }
+  { /* 点击处理里抛错：就地咽掉（React 的错误边界接不到事件处理里的异常），记一条 boundary 诊断，不冒出去 */
+    const markC = fetchBodies.length; const fetchKeepC = sandbox.fetch; sandbox.fetch = fetchMock;
+    const boom = () => { throw new Error('toggle-boom'); };
+    const badBtns = walk(expand(ctlComp({ t: (k) => k, ...wired, player: { prev: boom, toggle: boom, next: boom } }))).filter((nd) => nd.type === 'button');
+    let threw = null;
+    try { badBtns.forEach((b) => b.props.onClick({})); } catch (e) { threw = e; }
+    const repC = fetchBodies.slice(markC).filter((r) => r.url.includes('/dsh-music/api/client-report'))
+      .map((r) => { try { return JSON.parse(r.body); } catch { return null; } }).filter((b) => b && b.kind === 'boundary');
+    sandbox.fetch = fetchKeepC;
+    check('§3.7 点击保险：prev / toggle / next 抛错也不冒到壳层，每颗钮各记一条 boundary 诊断（带槽位名与错误文案）',
+      threw === null && badBtns.length === 3 && repC.length === 3
+      && repC.every((b) => b.slot === 'conversation.input.right' && b.message === 'toggle-boom'),
+      (threw && threw.message) + ' ' + JSON.stringify(repC.map((b) => [b.slot, b.message])));
+  }
+  realUi.set({ composerControls: keepUiOn });
+  ctlSvc.player.source.set(keepW);
+
+  /* §3.7 真错误边界：要 React.Component 才走类组件那条路——垫片里没有，这里临时给一个最小实现，另起一份模块
+   * （同 5z5 的二次 apply），看入口外面那层类：子树渲染抛错 → 这一格返回 null（座位空着，输入框不受牵连），并记一条诊断。 */
+  class MiniComponent { constructor(p) { this.props = p || {}; } setState(part) { this.state = { ...this.state, ...part }; } }
+  const modB = captured.factory((id) => (id === 'react' ? { ...React, Component: MiniComponent } : requireMock(id)));
+  const compsB = {};
+  modB.apply({ ...ctx, slots: { inject: (name, fn) => fn(), register: (def, comp) => { compsB[def.id || def.key || def.name] = comp; return { dispose: noop }; } } });
+  const rootB = compsB['dsh-music.composer-controls'];
+  const markBnd = fetchBodies.length; const fetchKeepB = sandbox.fetch; sandbox.fetch = fetchMock;
+  const treeB = rootB({ t: (k) => k, ...wired });
+  const BoundaryB = treeB && treeB.type;
+  const isClassB = typeof BoundaryB === 'function' && !!BoundaryB.prototype && typeof BoundaryB.prototype.render === 'function';
+  const instB = isClassB ? new BoundaryB({ children: 'kid' }) : null;
+  const boundaryReports = () => fetchBodies.slice(markBnd).filter((r) => r.url.includes('/dsh-music/api/client-report'))
+    .map((r) => { try { return JSON.parse(r.body); } catch { return null; } }).filter((b) => b && b.kind === 'boundary');
+  check('§3.7 真错误边界：入口外面是一层类组件边界（getDerivedStateFromError），抛错后这一格返回 null，子树是 ComposerControls',
+    !!instB && instB.render() === 'kid' && typeof BoundaryB.getDerivedStateFromError === 'function'
+    && BoundaryB.getDerivedStateFromError(new Error('boom')).failed === true
+    && (instB.state = BoundaryB.getDerivedStateFromError(new Error('boom')), instB.render() === null)
+    && treeB.props.children.type.name === 'ComposerControls');
+  if (instB) instB.componentDidCatch(new Error('boom'), { componentStack: 'ComposerRoot > ComposerControls' });
+  const repB = boundaryReports()[0];
+  check('§3.7 真错误边界：componentDidCatch 记一条 boundary 诊断（带槽位名与组件栈），不再冒到聊天输入框的槽位',
+    !!repB && repB.slot === 'conversation.input.right' && repB.message === 'boom' && repB.componentStack === 'ComposerRoot > ComposerControls',
+    JSON.stringify(repB || null));
+  sandbox.fetch = fetchKeepB;
 
   /* ── D. 设置页「播放」区 ── */
   sandbox.fetch = realFetch6;
