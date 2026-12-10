@@ -1,12 +1,115 @@
-/** 播放状态服务：内存态，由 Client 播放器上报；S3 收听历史据此落盘。
+/** 播放状态服务：由 Client 播放器上报；S3 收听历史据此落盘。
  * 不驱动播放（播放由 Client HTMLAudioElement 单例负责），只持有/校验状态。
  * S1-003：注入 validateTrack 后，trackId 与 queue 元素必须存在于曲库索引。
- * 二期批1：mode 三态（single/sequential/shuffle）+ nextTrack 下一曲决策。 */
+ * 二期批1：mode 三态（single/sequential/shuffle）+ nextTrack 下一曲决策。
+ * §3.2 重启续播：注入 persist 后状态落 <dataDir>/playback.json（原子写 + .bak），启动时读回来
+ * （ready() 等恢复做完）；另收一份「队列整份」queueFull——库里的记 id，没入库的在线 / 试听条目记行内对象，
+ * 重开之后播放器据此把队列和位置摆回去（不自动出声）。 */
 const STATUSES = new Set(['playing', 'paused', 'stopped'])
 const REPEATS = new Set(['off', 'all', 'one'])
 const MODES = new Set(['single', 'sequential', 'shuffle'])
+const MAX_ID = 512
+const MAX_TEXT = 500
+const MAX_URL = 2048
+export const MAX_QUEUE = 500
 
-export function createPlayback({ validateTrack } = {}) {
+function isPlainObject(v) {
+  return v !== null && typeof v === 'object' && !Array.isArray(v)
+}
+
+/** 行内条目里的一段文本：字符串就截到上限，别的类型当没有。 */
+function text(v, max = MAX_TEXT) {
+  return typeof v === 'string' ? v.slice(0, max) : undefined
+}
+
+/** 行内条目的地址：音频只认本站 /dsh-music/ 开头的相对路径（//example 这种协议相对地址不算）；封面另收 http(s)。 */
+function mediaUrl(v, localOnly) {
+  if (typeof v !== 'string' || v.length === 0) return undefined
+  if (v.startsWith('/dsh-music/')) return v.slice(0, MAX_URL)
+  if (!localOnly && (v.startsWith('https://') || v.startsWith('http://'))) return v.slice(0, MAX_URL)
+  return undefined
+}
+
+/** 队列整份里的一条：曲目 id 字符串，或带 id 的行内对象（只留白名单字段）。不合法 → null。 */
+function cleanEntry(entry) {
+  if (typeof entry === 'string') return entry && entry.length <= MAX_ID ? entry : null
+  if (!isPlainObject(entry) || typeof entry.id !== 'string' || !entry.id || entry.id.length > MAX_ID) return null
+  const out = { id: entry.id }
+  for (const key of ['title', 'artist', 'album']) {
+    const v = text(entry[key])
+    if (v !== undefined) out[key] = v
+  }
+  for (const key of ['audioUrl', 'coverUrl']) {
+    const v = mediaUrl(entry[key], key === 'audioUrl')
+    if (v !== undefined) out[key] = v
+  }
+  for (const [key, max] of [['duration', 24 * 3600 * 7], ['clipStartMs', 24 * 3600 * 1000]]) {
+    const n = Number(entry[key])
+    if (entry[key] !== null && entry[key] !== undefined && entry[key] !== '' && Number.isFinite(n) && n >= 0 && n <= max) out[key] = n
+  }
+  if (typeof entry.preview === 'boolean') out.preview = entry.preview
+  return out
+}
+
+function cleanQueueFull(value, strict) {
+  if (!Array.isArray(value)) {
+    if (strict) throw new Error('queueFull 必须是数组')
+    return undefined
+  }
+  if (value.length > MAX_QUEUE) {
+    if (strict) throw new Error(`队列最多 ${MAX_QUEUE} 条`)
+    return undefined
+  }
+  const out = []
+  for (const item of value) {
+    /* 行内条目的字段类型不对 = 上报写错了，当场报错；地址前缀不对只是不收这一项 */
+    if (strict && isPlainObject(item)) {
+      if (item.audioUrl !== undefined && typeof item.audioUrl !== 'string') throw new Error('audioUrl 必须是字符串')
+      if (item.coverUrl !== undefined && typeof item.coverUrl !== 'string') throw new Error('coverUrl 必须是字符串')
+    }
+    const entry = cleanEntry(item)
+    if (entry === null) {
+      if (strict) throw new Error('queueFull 的条目必须是曲目 id 字符串或带 id 的对象')
+      continue
+    }
+    out.push(entry)
+  }
+  return out
+}
+
+function cleanIndex(value, strict) {
+  if (!Number.isInteger(value) || value < -1) {
+    if (strict) throw new Error('queueIndex 必须是不小于 -1 的整数')
+    return undefined
+  }
+  return value
+}
+
+/** 存档 → 恢复用的 patch：逐项过一遍，非法的字段直接不要（存档是磁盘上的东西，不保证还是自己写的样子）。 */
+function restorePatch(saved) {
+  if (!isPlainObject(saved)) return null
+  const patch = {}
+  if (typeof saved.trackId === 'string' && saved.trackId) patch.trackId = saved.trackId.slice(0, MAX_ID)
+  for (const key of ['position', 'duration']) {
+    const n = Number(saved[key])
+    if (saved[key] !== null && saved[key] !== undefined && saved[key] !== '' && Number.isFinite(n) && n >= 0) patch[key] = n
+  }
+  {
+    const v = Number(saved.volume)
+    if (Number.isFinite(v) && v >= 0 && v <= 1) patch.volume = v
+  }
+  if (Array.isArray(saved.queue)) patch.queue = saved.queue.filter((id) => typeof id === 'string' && id)
+  if (typeof saved.shuffle === 'boolean') patch.shuffle = saved.shuffle
+  if (REPEATS.has(saved.repeat)) patch.repeat = saved.repeat
+  if (MODES.has(saved.mode)) patch.mode = saved.mode
+  const full = cleanQueueFull(saved.queueFull, false)
+  if (full) patch.queueFull = full
+  const index = cleanIndex(saved.queueIndex, false)
+  if (index !== undefined) patch.queueIndex = index
+  return patch
+}
+
+export function createPlayback({ validateTrack, persist, debounceMs = 1500 } = {}) {
   let state = {
     trackId: null,
     status: 'stopped',
@@ -17,15 +120,74 @@ export function createPlayback({ validateTrack } = {}) {
     shuffle: false,
     repeat: 'off',
     mode: 'sequential',
+    queueFull: [],
+    queueIndex: -1,
     updatedAt: 0,
   }
   const listeners = new Set()
+  /* §3.2：落盘防抖 + 启动恢复。dirty 管「有没有一次写还欠着」；readyPromise 在恢复做完后落定。 */
+  let saveTimer = null
+  let dirty = false
+  let writing = null
+  const readyPromise = persist ? applySaved() : Promise.resolve()
+  async function applySaved() {
+    let saved = null
+    try { saved = await persist.load() } catch { /* 读不到 = 没有存档 */ }
+    /* 等存档的时候窗口已经报上来了：以窗口为准，存档作废 */
+    if (state.updatedAt !== 0) return
+    const patch = restorePatch(saved)
+    if (!patch) return
+    /* 重启后没有声音：有歌就记成 paused；位置已经贴到片尾的（存的是「放完了」那一拍）从头听 */
+    const hasTrack = !!patch.trackId || (patch.queueFull && patch.queueFull.length > 0)
+    /* 下标对不上整份（存档缺了 / 被改过）→ 用 trackId 在整份里找回来；再找不到就指第一首 */
+    if (patch.queueFull && patch.queueFull.length > 0) {
+      const idOf = (e) => (typeof e === 'string' ? e : e.id)
+      let idx = patch.queueIndex
+      if (!(Number.isInteger(idx) && idx >= 0 && idx < patch.queueFull.length)) {
+        idx = patch.trackId ? patch.queueFull.findIndex((e) => idOf(e) === patch.trackId) : -1
+        if (idx < 0) idx = 0
+      }
+      patch.queueIndex = idx
+    }
+    patch.status = hasTrack ? 'paused' : 'stopped'
+    if (patch.duration > 0 && patch.position >= patch.duration - 1) patch.position = 0
+    const next = { ...state }
+    for (const key of ['trackId', 'status', 'position', 'duration', 'volume', 'queue', 'shuffle', 'repeat', 'mode', 'queueFull', 'queueIndex']) {
+      if (key in patch) next[key] = patch[key]
+    }
+    /* 恢复不校验曲库里还有没有这首歌（首扫多半还没完）：不在了的由播放器恢复时跳过 */
+    next.updatedAt = Number(saved.updatedAt) > 0 ? Number(saved.updatedAt) : 0
+    state = next
+  }
+  function save() {
+    saveTimer = null
+    if (!dirty || !persist) return Promise.resolve()
+    dirty = false
+    const snapshot = get()
+    writing = Promise.resolve()
+      .then(() => persist.save(snapshot))
+      .catch(() => { /* 落盘失败不影响播放；下一拍上报会再试 */ })
+    return writing
+  }
+  function scheduleSave() {
+    if (!persist) return
+    dirty = true
+    if (saveTimer) clearTimeout(saveTimer)
+    saveTimer = setTimeout(save, debounceMs)
+    if (saveTimer.unref) saveTimer.unref()
+  }
+  /** 把欠着的那一次落盘立刻写掉（停用时调）。返回写完的 promise。 */
+  function flush() {
+    if (saveTimer) { clearTimeout(saveTimer); saveTimer = null }
+    if (dirty) return save()
+    return writing || Promise.resolve()
+  }
   let shufflePlayed = new Set()
   let shuffleQueueKey = null
   let shuffleLast = null
 
   function get() {
-    return { ...state, queue: [...state.queue] }
+    return { ...state, queue: [...state.queue], queueFull: state.queueFull.map((x) => (typeof x === 'string' ? x : { ...x })) }
   }
 
   /** 合并一次上报；字段非法时抛中文错误，路由转为 400。 */
@@ -65,6 +227,8 @@ export function createPlayback({ validateTrack } = {}) {
       }
       next.queue = [...patch.queue]
     }
+    if ('queueFull' in patch) next.queueFull = cleanQueueFull(patch.queueFull, true)
+    if ('queueIndex' in patch) next.queueIndex = cleanIndex(patch.queueIndex, true)
     if ('mode' in patch) {
       if (!MODES.has(patch.mode)) throw new Error('mode 必须是 single/sequential/shuffle')
       next.mode = patch.mode
@@ -83,6 +247,7 @@ export function createPlayback({ validateTrack } = {}) {
     }
     next.updatedAt = Date.now()
     state = next
+    scheduleSave()
     for (const fn of listeners) {
       try {
         fn(get())
@@ -129,6 +294,9 @@ export function createPlayback({ validateTrack } = {}) {
     get,
     report,
     nextTrack,
+    /* §3.2：恢复做完后给回当前状态（GET 路由等它）；flush 把防抖里欠的落盘写掉 */
+    ready: () => readyPromise.then(() => get()),
+    flush,
     onChange(fn) {
       listeners.add(fn)
       return () => listeners.delete(fn)

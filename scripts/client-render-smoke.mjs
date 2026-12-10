@@ -6932,9 +6932,9 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       set1 === true && typeof at === 'number' && Math.abs(at - Date.now() - 15 * 60 * 1000) < 5000 && live.getSnapshot().sleepMinutes === 15 && Math.abs(live.getSnapshot().sleepLeftMs - 15 * 60 * 1000) < 5000 && fetchBodies.length === netB,
       JSON.stringify({ at: at && at - Date.now(), minutes: live.getSnapshot().sleepMinutes, left: live.getSnapshot().sleepLeftMs }));
     check('§3.3 截止时间戳和档位落进 dsh-music.prefs（重开窗口靠它接上）', prefsNow().sleepAt === at && prefsNow().sleepMinutes === 15, JSON.stringify(prefsNow()));
-    await new Promise((r) => setTimeout(r, 1150)); /* 这期间不渲染任何界面 */
-    const left1 = live.getSnapshot().sleepLeftMs;
-    check('§3.3 倒计时挂在 player 根上：不渲染界面也自己往下走（1.1 秒后少了 ≥ 1 秒）', left1 < 15 * 60 * 1000 - 1000 && left1 > 14 * 60 * 1000, 'left=' + left1);
+    let left1 = live.getSnapshot().sleepLeftMs;
+    for (let i = 0; i < 40 && left1 >= 15 * 60 * 1000; i += 1) { await new Promise((r) => setTimeout(r, 100)); left1 = live.getSnapshot().sleepLeftMs; } /* 这期间不渲染任何界面；机器忙时 1 秒那一拍会晚到，等它走一拍 */
+    check('§3.3 倒计时挂在 player 根上：不渲染界面也自己往下走（1 秒那一拍过后少了约 1 秒）', left1 <= 15 * 60 * 1000 - 990 && left1 > 14 * 60 * 1000, 'left=' + left1);
     s.player.setSleep(7);
     check('§3.3 档位之外的分钟数也收（sleepMinutes 记 0，三档都不打勾）', live.getSnapshot().sleepMinutes === 0 && Math.abs(live.getSnapshot().sleepLeftMs - 7 * 60 * 1000) < 5000);
     check('§3.3 0 / 负数 / 非数字不收（原样不动）', s.player.setSleep(0) === false && s.player.setSleep(-5) === false && s.player.setSleep('x') === false && live.getSnapshot().sleepMinutes === 0);
@@ -7206,6 +7206,192 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       (src.match(/onPlayNext: \(tr\) => player\.playNext\(tr\)/g) || []).length === 1 && /onPlayNext: rows\.every\(\(r\) => !!r\.audioUrl\) \? \(tr\) => player\.playNext\(tr\) : null/.test(src)
       && /toast: \(text\) => ui\.set\(\{ toast: \{ kind: 'queue', text, at: Date\.now\(\) \} \}\),/.test(src));
     check('locale: §3.4 文案 key 中英各一份、非空', ['addedNext', 'queuePlayNext', 'queueMoveEnd', 'queueRemove'].every((k) => (src.match(new RegExp('\\b' + k + ": '[^']+'", 'g')) || []).length === 2));
+  }
+  /* ── §3.2 重启续播：窗口一开读回上次的队列 + 位置（不出声），按一下播放从原位置接着放 ── */
+  {
+    const realFetch7 = sandbox.fetch;
+    const mkHost = (lib) => { /* 一台假主机：一份存档 + 上报记录；库请求可以压住（模拟首扫还没完） */
+      const h = { saved: null, lib: lib || [], reports: [], gets: 0, holdLib: false, releaseLib: null };
+      h.fetch = async (url, init = {}) => {
+        const u = String(url); const method = (init.method || 'GET').toUpperCase();
+        if (u.includes('/dsh-music/api/playback')) {
+          if (method === 'GET') { h.gets += 1; const copy = JSON.parse(JSON.stringify(h.saved || {})); return { ok: true, status: 200, json: async () => copy }; }
+          const body = JSON.parse(String(init.body || '{}'));
+          h.saved = { ...(h.saved || {}), ...body, updatedAt: 1 };
+          h.reports.push({ body, keepalive: !!init.keepalive });
+          return { ok: true, status: 200, json: async () => ({}) };
+        }
+        if (/\/dsh-music\/api\/library(\?|$)/.test(u) && method === 'GET') {
+          if (h.holdLib) await new Promise((r) => { h.releaseLib = r; });
+          return { ok: true, status: 200, json: async () => ({ tracks: h.lib.map((x) => ({ ...x })), scannedAt: 1 }) };
+        }
+        return realFetch7(url, init);
+      };
+      return h;
+    };
+    const ONLINE = { id: 'preview:甲::在线', title: '在线', artist: '甲', album: '', coverUrl: null, audioUrl: '/dsh-music/stream?provider=netease&id=1', duration: 30, preview: true, clipStartMs: null };
+    const LIB = () => [track('aaaaaaaa1'), track('bbbbbbbb1'), track('cccccccc1')];
+    const qids = (s) => (s.queue || []).map((x) => x.id).join();
+    const snapOf = (p) => p.source.getSnapshot();
+    const timer5 = (mark) => { for (let i = intervalCalls.length - 1; i >= mark; i -= 1) { const c = intervalCalls[i]; if (c.ms === 5000) return c; } return null; };
+    const pagehide = (mark) => windowListeners.slice(mark).filter((l) => l.type === 'pagehide');
+    const status = (h, name) => (h.reports.find((x) => x.body.status === name) || {}).body;
+    const ru = svc.player.rules;
+    const eLib = ru.resumeEntry({ id: 'aaaaaaaa1', title: 'x', audioUrl: '/dsh-music/audio/aaaaaaaa1', source: 'local', extra: 1 });
+    const eOn = ru.resumeEntry({ ...ONLINE, source: 'netease', extra: 'drop-me' });
+    check('§3.2 规则：队列整份怎么存——库里的记 id；没入库的在线 / 试听条目只留播放要用的字段，别的不进存档',
+      eLib === 'aaaaaaaa1' && !!eOn && eOn.id === ONLINE.id && eOn.audioUrl === ONLINE.audioUrl && eOn.preview === true && eOn.clipStartMs === null && eOn.duration === 30
+      && !('extra' in eOn) && !('source' in eOn) && Object.keys(eOn).sort().join() === 'album,artist,audioUrl,clipStartMs,coverUrl,duration,id,preview,title',
+      JSON.stringify([eLib, eOn && Object.keys(eOn)]));
+    check('§3.2 规则：外站地址 / 空值 / 没地址的非库条目不进存档（重启之后本来也放不了）',
+      ru.resumeEntry({ id: 'zz', audioUrl: 'https://cdn.example.com/a.mp3' }) === null && ru.resumeEntry(null) === null && ru.resumeEntry({ id: 'zz' }) === null && ru.resumeEntry({ id: '', audioUrl: '/dsh-music/stream?provider=qq&id=2' }) === null);
+    const rt = ru.resumeTrack(eOn);
+    check('§3.2 规则：存档里的行内条目能装回能播的对象（id 不变、时长、试听起点）；外站地址装不回',
+      !!rt && rt.id === ONLINE.id && rt.title === '在线' && rt.audioUrl === ONLINE.audioUrl && rt.duration === 30 && rt.preview === true && ru.resumeTrack({ id: 'zz', audioUrl: 'https://cdn.example.com/a.mp3' }) === null);
+
+    const big = (i) => ({ id: ('0000000' + i).slice(-8), title: String(i), audioUrl: '/dsh-music/audio/' + i });
+    const w1 = ru.resumeView([big(1), ONLINE, { id: 'zz', audioUrl: 'https://cdn.example.com/a.mp3' }, big(2)], 1);
+    const bigList = Array.from({ length: 600 }, (_, i) => big(i + 1));
+    const w2 = ru.resumeView(bigList, 550);
+    check('§3.2 规则：队列整份连着当前下标一起给（存不下的那条不占位）；超过 500 条只带当前这首往后的 500 条，下标按存下来的重数',
+      ru.RESUME_MAX === 500 && w1.queueFull.length === 3 && w1.queueFull[0] === big(1).id && w1.queueFull[2] === big(2).id && w1.queueIndex === 1 && ru.resumeView([big(1)], -1).queueIndex === -1
+      && w2.queueFull.length === 500 && w2.queueFull[0] === big(101).id && w2.queueFull[499] === big(600).id && w2.queueIndex === 450);
+    /* 开一扇窗口：存档里有 4 首在库 + 1 首已删，正放到第 3 首的 1:01 */
+    const h = mkHost(LIB());
+    h.saved = { trackId: 'bbbbbbbb1', status: 'playing', position: 61.5, duration: 200, repeat: 'all', shuffle: false, updatedAt: 1,
+      queue: ['aaaaaaaa1', 'bbbbbbbb1', 'cccccccc1'], queueFull: ['aaaaaaaa1', ONLINE, 'bbbbbbbb1', 'cccccccc1', 'dddddddd1'], queueIndex: 2 };
+    const t0 = intervalCalls.length; const wl0 = windowListeners.length; const ai0 = audioInstances.length;
+    sandbox.fetch = h.fetch;
+    const r = open();
+    await settle(); await settle();
+    const st = snapOf(r.player);
+    check('§3.2 窗口一开：读回存档 → 队列、歌名、位置都摆回去（库里已经不在的条目跳过、模式照旧），但不出声、不写主机',
+      h.gets === 1 && !!st.track && st.track.id === 'bbbbbbbb1' && qids(st) === ['aaaaaaaa1', ONLINE.id, 'bbbbbbbb1', 'cccccccc1'].join()
+      && st.queueIndex === 2 && st.position === 61.5 && st.duration === 200 && st.playing === false && st.loading === false && st.resumable === true && st.repeat === 'all' && st.shuffle === false
+      && audioInstances.slice(ai0).every((e) => !e.src) && h.reports.length === 0 && timer5(t0) === null,
+      JSON.stringify({ gets: h.gets, track: st.track && st.track.id, q: qids(st), i: st.queueIndex, pos: st.position, resumable: st.resumable, reports: h.reports.length }));
+    const rUse = (sel) => sel(snapOf(r.player));
+    const zhT = (k) => (zhDict[k] != null ? zhDict[k] : k); /* 界面这一层由调用方传 t：给真字典 */
+    const panelAt = () => music({ ...realProps, t: zhT, player: r.player, usePlayer: rUse, useLibrary: (sel) => sel({ status: 'ready', tracks: LIB(), error: null }), useUi: (sel) => sel({ ...uiStore.getSnapshot(), view: 'library' }) });
+    const panel = panelAt();
+    const barOf = (tree) => { const bar = walk(expand(tree)).find((n) => cls(n).split(' ').includes('dshm-playbar')); return bar ? walk(bar) : []; };
+    const miniAt = () => expand(mini({ ...miniProps, t: zhT, player: r.player, usePlayer: rUse, useUi: (sel) => sel({ ...uiStore.getSnapshot(), panelActive: false, miniHidden: false, miniCollapsed: false }) }));
+    const barNow = barOf(panel);
+    const playBtn = barNow.find((n) => cls(n).split(' ').includes('dshm-playbar-play'));
+    const badge = barNow.find((n) => cls(n).split(' ').includes('dshm-playbar-resumebadge'));
+    const m0 = miniAt();
+    const mPlay = walk(m0).find((n) => cls(n).split(' ').includes('dshm-mini-play'));
+    const mMore = walk(m0).find((n) => cls(n).split(' ').includes('dshm-mini-morebtn'));
+    check('§3.2 界面：摆回来的那一首——播放栏歌名旁标「上次听到 1:01」，播放键叫「继续播放」',
+      !!playBtn && playBtn.props['aria-label'] === zhDict.resumePlay && playBtn.props.title === zhDict.resumePlay
+      && !!badge && textOf(badge) === zhDict.resumeAt.replace('{time}', '1:01') && badge.props.title === zhDict.resumeAtTitle,
+      JSON.stringify({ play: playBtn && playBtn.props['aria-label'], badge: badge && textOf(badge), want: zhDict.resumeAt }));
+    check('§3.2 界面：迷你条播放键也叫「继续播放」，··· 的提示里带「上次听到」',
+      !!mPlay && mPlay.props['aria-label'] === zhDict.resumePlay && !!mMore && (mMore.props.title || '').indexOf(zhDict.resumeAt.replace('{time}', '1:01')) > 0,
+      JSON.stringify({ play: mPlay && mPlay.props['aria-label'], more: mMore && mMore.props.title }));
+
+    /* 按播放 = 从原位置接着放；出声之后每 5 秒 + 暂停 + 关页 + 卸载 都把位置报给主机 */
+    const t1 = intervalCalls.length;
+    r.player.toggle();
+    await settle();
+    const el = liveEl(); const st2 = snapOf(r.player);
+    check('§3.2 按一下播放：从上次的位置（1:01）接着放，「摆回来的」标记清掉',
+      !!el && /\/dsh-music\/audio\/bbbbbbbb1$/.test(el.src) && el.currentTime === 61.5 && st2.playing === true && st2.resumable === false && st2.position === 61.5,
+      JSON.stringify({ src: el && el.src, at: el && el.currentTime, playing: st2.playing, resumable: st2.resumable, pos: st2.position }));
+    const barAfter = barOf(panelAt());
+    const mAfter = miniAt();
+    check('§3.2 界面：放起来之后小标消失，播放键回到「暂停」',
+      !barAfter.some((n) => cls(n).split(' ').includes('dshm-playbar-resumebadge')) && (barAfter.find((n) => cls(n).split(' ').includes('dshm-playbar-play')) || {}).props['aria-label'] === zhDict.pause
+      && (walk(mAfter).find((n) => cls(n).split(' ').includes('dshm-mini-play')) || {}).props['aria-label'] === zhDict.pause);
+    const full = (h2b) => h2b.reports.filter((x) => Array.isArray(x.body.queueFull)).pop();
+    const bPlay = status(h, 'playing');
+    check('§3.2 上报：放出来那一拍报「正在放 / 位置 / 时长 / 模式」；位置心跳不带队列（队列没变，那一份又大），也不碰主机的 queue 和存档',
+      !!bPlay && bPlay.trackId === 'bbbbbbbb1' && bPlay.position === 61.5 && bPlay.duration === 200 && bPlay.repeat === 'all'
+      && !('queueFull' in bPlay) && !('queue' in bPlay) && !('queueIndex' in bPlay) && JSON.stringify(h.saved.queue) === JSON.stringify(['aaaaaaaa1', 'bbbbbbbb1', 'cccccccc1'])
+      && h.saved.queueFull.length === 5 && h.saved.queueIndex === 2 && !full(h),
+      JSON.stringify(bPlay) + ' saved=' + JSON.stringify([h.saved.queue, h.saved.queueFull && h.saved.queueFull.length, h.saved.queueIndex]));
+    r.player.jumpTo(0);
+    await settle();
+    const bFull = full(h) && full(h).body;
+    check('§3.2 上报：选歌 / 跳歌那一拍把「模式 / 队列整份 / 当前下标」整份报给主机（库里的记 id、没入库的条目带着播放地址），盖掉旧存档',
+      !!bFull && bFull.trackId === 'aaaaaaaa1' && bFull.repeat === 'all' && bFull.queueIndex === 0 && bFull.queueFull.length === 4
+      && bFull.queueFull[0] === 'aaaaaaaa1' && bFull.queueFull[1].id === ONLINE.id && bFull.queueFull[1].audioUrl === ONLINE.audioUrl
+      && JSON.stringify(bFull.queue) === JSON.stringify(['aaaaaaaa1', 'bbbbbbbb1', 'cccccccc1']) && full(h).keepalive !== true && h.saved.queueFull.length === 4,
+      JSON.stringify(bFull));
+    const t5 = timer5(t1);
+    const n1 = h.reports.length;
+    check('§3.2 上报：放的时候每 5 秒报一次位置（定时挂在 player 根上，不随换 audio 元素丢）',
+      ru.PROGRESS_MS === 5000 && !!t5 && t5.cleared !== true && (t5.fn(), h.reports.length === n1 + 1 && h.reports[n1].body.status === 'playing' && h.reports[n1].body.position === 61.5 && !('queueFull' in h.reports[n1].body)));
+    el._emit('pause');
+    check('§3.2 上报：暂停那一拍报「已暂停」并停掉 5 秒定时', status(h, 'paused').position === 61.5 && h.reports[h.reports.length - 1].body.status === 'paused' && t5.cleared === true);
+    const ph = pagehide(wl0);
+    check('§3.2 上报：关页 / 刷新前再报一次，带 keepalive（请求不随页面一起被取消）',
+      ph.length === 1 && (ph[0].fn(), h.reports[h.reports.length - 1].keepalive === true && h.reports[h.reports.length - 1].body.status === 'paused'));
+    const n2 = h.reports.length;
+    r.close();
+    check('§3.2 上报：插件停用 / 重载前报最后一拍（keepalive），pagehide 监听摘干净',
+      h.reports.length === n2 + 1 && h.reports[n2].keepalive === true && pagehide(wl0).length === 0 && timer5(t1).cleared === true);
+
+    /* 摆不回来的几种 */
+    const h2 = mkHost(LIB());
+    const r2 = (sandbox.fetch = h2.fetch, open());
+    await settle();
+    const s2 = snapOf(r2.player);
+    const again = await r2.player.restoreSession();
+    check('§3.2 头一回用（没存档）：不摆回来；恢复只做一次（再调不发第二个请求）',
+      !s2.track && !s2.queue.length && s2.resumable === false && h2.gets === 1 && again === false && h2.gets === 1);
+    r2.close();
+    const h3 = mkHost(LIB());
+    h3.saved = { trackId: null, status: 'stopped', position: 0, queueFull: [], queueIndex: -1, updatedAt: 1 };
+    const r3 = (sandbox.fetch = h3.fetch, open());
+    await settle();
+    const s3 = snapOf(r3.player);
+    check('§3.2 上次是按了「停」：队列和位置已经清掉，重开不摆回来', !s3.track && !s3.queue.length && s3.resumable === false);
+    r3.close();
+    const h4 = mkHost(LIB());
+    h4.saved = { trackId: 'dddddddd1', status: 'paused', position: 10, duration: 100, queueFull: ['dddddddd1', 'aaaaaaaa1'], queueIndex: 0, updatedAt: 1 };
+    const r4 = (sandbox.fetch = h4.fetch, open());
+    await settle();
+    const s4 = snapOf(r4.player);
+    check('§3.2 正在放的那首已经不在曲库：位置对不上任何一首 → 整个不恢复', !s4.track && !s4.queue.length && s4.resumable === false);
+    r4.close();
+    const h5 = mkHost(LIB());
+    h5.saved = { trackId: 'cccccccc1', status: 'playing', position: 199.8, duration: 200, queueFull: ['aaaaaaaa1', 'cccccccc1'], queueIndex: 99, updatedAt: 1 };
+    const r5 = (sandbox.fetch = h5.fetch, open());
+    await settle();
+    const s5 = snapOf(r5.player);
+    check('§3.2 下标对不上 → 按歌的 id 找回；存的是「快放完」的那一拍 → 从头听',
+      !!s5.track && s5.track.id === 'cccccccc1' && s5.queueIndex === 1 && qids(s5) === 'aaaaaaaa1,cccccccc1' && s5.position === 0 && s5.resumable === true,
+      JSON.stringify({ track: s5.track && s5.track.id, i: s5.queueIndex, q: qids(s5), pos: s5.position }));
+    r5.close();
+    const h6 = mkHost(LIB());
+    h6.holdLib = true;
+    h6.saved = { trackId: 'aaaaaaaa1', status: 'playing', position: 30, duration: 200, queueFull: ['aaaaaaaa1', 'bbbbbbbb1'], queueIndex: 0, updatedAt: 1 };
+    const r6 = (sandbox.fetch = h6.fetch, open());
+    await settle(); /* 曲库请求被压着：恢复在等 */
+    r6.player.playTracks([track('xxxxxxxx1')]);
+    await settle();
+    h6.releaseLib();
+    await settle(); await settle();
+    const s6 = snapOf(r6.player);
+    check('§3.2 等曲库的这会儿用户已经动手：以用户为准，存档不再盖上来', !!s6.track && s6.track.id === 'xxxxxxxx1' && qids(s6) === 'xxxxxxxx1' && s6.resumable === false,
+      JSON.stringify({ track: s6.track && s6.track.id, q: qids(s6), resumable: s6.resumable }));
+    r6.close();
+    const h7 = mkHost(LIB());
+    const r7 = (sandbox.fetch = h7.fetch, open());
+    await settle();
+    r7.player.playTracks([track('aaaaaaaa1'), track('bbbbbbbb1')]);
+    await settle();
+    r7.player.stop();
+    const b7 = status(h7, 'stopped');
+    check('§3.2 按停：报「已停」并把队列、位置清空——重开之后不再摆回来',
+      !!b7 && b7.trackId === null && b7.position === 0 && Array.isArray(b7.queueFull) && b7.queueFull.length === 0 && b7.queueIndex === -1, JSON.stringify(b7));
+    r7.close();
+    sandbox.fetch = realFetch7;
+    check('locale: §3.2 文案 key 中英各一份、非空', ['resumePlay', 'resumeAt', 'resumeAtTitle'].every((k) => (src.match(new RegExp('\\b' + k + ": '[^']+'", 'g')) || []).length === 2));
+    check('§3.2 接线：窗口一开（曲库加载之后）恢复一次；pagehide 监听登记进 cleanups（不随换 audio 元素被摘掉）；装歌 / 按停都清「摆回来的」标记',
+      /library\.load\(\);\n\s+player\.restoreSession\(\);/.test(src) && /window\.addEventListener\('pagehide', onHide\);\n\s+cleanups\.push\(\(\) => window\.removeEventListener\('pagehide', onHide\)\);/.test(src)
+      && (src.match(/resumable: false/g) || []).length === 3);
   }
   /* ── D. 设置页「播放」区 ── */
   sandbox.fetch = realFetch6;

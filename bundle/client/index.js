@@ -284,6 +284,10 @@ window.__ModuleLoader__.load({
       pause: '暂停',
       paused: '已暂停',
       resume: '继续',
+      /* §3.2 重启续播：重开之后摆回来的那一首 */
+      resumePlay: '继续播放',
+      resumeAt: '上次听到 {time}',
+      resumeAtTitle: '队列和位置是重开之前存的，点一下从原位置接着放',
       locate: '定位',
       locateTitle: '定位到正在播放的歌曲',
       prev: '上一首',
@@ -1074,6 +1078,9 @@ window.__ModuleLoader__.load({
       pause: 'Pause',
       paused: 'Paused',
       resume: 'Resume',
+      resumePlay: 'Resume playback',
+      resumeAt: 'Last played {time}',
+      resumeAtTitle: 'Queue and position were saved before the last restart - press play to continue from where you left off',
       locate: 'Locate',
       locateTitle: 'Jump to the song playing now',
       prev: 'Previous',
@@ -3869,8 +3876,10 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         }),
         recoStyle: (q) => request('/dsh-music/api/reco/style?q=' + encodeURIComponent(q)),
         recoArtist: (name) => request('/dsh-music/api/reco/artist?name=' + encodeURIComponent(name)),
-        playback: (patch) => request('/dsh-music/api/playback', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch),
+        /* §3.2 重启续播：读回上次的播放状态（窗口一开就恢复）；opts.keepalive = 关页前的最后一报 */
+        playbackState: () => request('/dsh-music/api/playback'),
+        playback: (patch, opts) => request('/dsh-music/api/playback', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch), keepalive: !!(opts && opts.keepalive),
         }),
         playbackNext: (trackId) => request('/dsh-music/api/playback/next?trackId=' + encodeURIComponent(trackId || '')),
         like: (body) => request('/dsh-music/api/library/like', {
@@ -5747,6 +5756,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         error: null,
         errorCase: null, /* §3.1 这次失败的分类（missing / platform / network / unsupported / blocked / gone）：界面据此决定给不给「重新扫描」 */
         rescanning: false, /* 「重新扫描」正在跑 */
+        /* §3.2 重开之后摆回来的那一首（队列、歌名、位置都在，还没出声）：按播放 = 从原位置接着放；一装歌就清掉 */
+        resumable: false,
         autoSkip: prefs.autoSkip !== false, /* §3.1 放不出来时自动跳下一首（设置里可关） */
         /* §3.3 睡眠定时器：sleepAt 截止时间戳（墙钟；过期的不再恢复）、sleepMinutes 选的档（非档位的自定值记 0）、
          * sleepAfter「播完这首停」、sleepLeftMs 倒计时（每秒更新，给界面显示）。前两样存偏好，重开之后对得上。 */
@@ -5823,6 +5834,45 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       /* Preview tracks carry a synthetic "preview:" id — never report them to
        * history or push them into the Host playback queue (S1-003 validates
        * real library ids only). */
+      /* §3.2 重启续播：队列整份怎么存——库里的记 id；没入库的在线 / 试听条目只留播放要用的那几个字段
+       * （主机端另有一份白名单，两边的 audioUrl 都只认 /dsh-music/ 开头的本站地址）。存不了（既不是库里的、地址又不是本站的）给 null。 */
+      function resumeEntry(tr) {
+        if (!tr || typeof tr !== 'object') return null;
+        if (isLibraryId(tr.id)) return tr.id;
+        if (typeof tr.id !== 'string' || !tr.id || tr.id.length > 512) return null;
+        if (typeof tr.audioUrl !== 'string' || tr.audioUrl.indexOf('/dsh-music/') !== 0) return null;
+        return {
+          id: tr.id, title: tr.title, artist: tr.artist, album: tr.album, audioUrl: tr.audioUrl, coverUrl: tr.coverUrl,
+          duration: tr.duration, preview: !!tr.preview, clipStartMs: tr.clipStartMs,
+        };
+      }
+      /* 队列超过 RESUME_MAX 条（整库「播放全部」）只带当前这首往后的那一段：队列里排在前头的照旧在，重开之后接着往下放；
+       * 主机那头超过上限是整份上报都不收，所以这里先截。下标按「存下来的这几条」重新数。 */
+      const RESUME_MAX = 500;
+      function resumeView(queue, index) {
+        const list = Array.isArray(queue) ? queue : [];
+        const from = list.length > RESUME_MAX ? Math.max(0, Math.min(Math.max(index, 0), list.length - RESUME_MAX)) : 0;
+        const out = [];
+        let at = -1;
+        for (let i = from; i < Math.min(list.length, from + RESUME_MAX); i += 1) {
+          const e = resumeEntry(list[i]);
+          if (!e) continue;
+          if (i === index) at = out.length;
+          out.push(e);
+        }
+        return { queueFull: out, queueIndex: at };
+      }
+      /* 存档里的行内条目 → 队列里能播的对象（和点「我喜欢」时现装的那条同一个形状，id 不变：列表里照样认得出是当前这首） */
+      function resumeTrack(e) {
+        if (!e || typeof e !== 'object' || typeof e.id !== 'string' || !e.id) return null;
+        if (typeof e.audioUrl !== 'string' || e.audioUrl.indexOf('/dsh-music/') !== 0) return null;
+        return {
+          id: e.id, title: e.title || e.id, artist: e.artist || '', album: e.album || '', coverUrl: e.coverUrl || null, audioUrl: e.audioUrl,
+          duration: Number(e.duration) > 0 ? Number(e.duration) : 0, preview: !!e.preview,
+          clipStartMs: Number(e.clipStartMs) >= 0 ? Number(e.clipStartMs) : null,
+        };
+      }
+
       function isLibraryId(id) {
         return typeof id === 'string' && /^[0-9a-f]{8,}$/.test(id);
       }
@@ -6390,7 +6440,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         flushLoudness();
         clearSkipTimer(); /* 只作废挂起的自动跳；streak 由 clearSkip 管（advance 链里不能抹掉） */
         const seq = ++loadSeq;
-        set({ track, error: null, errorCase: null, loading: true, position: 0, duration: track.duration || 0 });
+        set({ track, error: null, errorCase: null, loading: true, position: 0, duration: track.duration || 0, resumable: false });
         artwork = [];
         const url = resolveMediaUrl(track.audioUrl);
         const start = (cross) => {
@@ -6449,22 +6499,30 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         return s.shuffle ? 'shuffle' : s.repeat === 'one' ? 'single' : 'sequential';
       }
 
-      function syncHost(extra) {
+      /* light = 位置心跳：只报状态和位置，不带队列（队列没变，那一份又大） */
+      function syncHost(extra, opts, light) {
         if (!api || !api.playback) return;
         const s = snap();
+        const view = light ? null : resumeView(s.queue, s.queueIndex);
 
         const merged = {
           mode: hostMode(),
           trackId: s.track ? s.track.id : null,
-          queue: (s.queue || []).map((tr) => tr && tr.id).filter(Boolean),
+          /* §3.2：模式记全（顺序循环 = repeat 'all'，只靠 mode 三态说不清）、队列整份与当前下标——重开之后据此摆回去 */
+          repeat: s.repeat,
+          ...(view ? {
+            queue: (s.queue || []).map((tr) => tr && tr.id).filter(Boolean),
+            queueFull: view.queueFull,
+            queueIndex: view.queueIndex,
+          } : {}),
           ...extra,
         };
         const patch = {
           ...merged,
           trackId: merged.trackId && isLibraryId(merged.trackId) ? merged.trackId : null,
-          queue: Array.isArray(merged.queue) ? merged.queue.filter((id) => id && isLibraryId(id)) : [],
         };
-        api.playback(patch).catch(() => { /* Host not installed yet — local playback still works */ });
+        if (Array.isArray(patch.queue)) patch.queue = patch.queue.filter((id) => id && isLibraryId(id)); /* 没带队列的心跳不碰主机那头的 queue */
+        api.playback(patch, opts).catch(() => { /* Host not installed yet — local playback still works */ });
       }
 
       function playTracks(tracks, startIndex, opts) {
@@ -6705,6 +6763,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         if (!audio || !snap().track) return;
         clearSkip();
         if (snap().playing) audio.pause();
+        /* §3.2 重开之后摆回来的那一首：元素里还没有东西，按播放 = 从上次的位置接着装 */
+        else if (snap().resumable) { const cur = snap(); loadTrack(cur.track, true, { resumeAt: cur.position }); }
         /* 上一次加载已经放坏了：再按播放 = 重新装一遍（不然 play() 立刻再拒绝一次，结论被去重吞掉） */
         else if (failedSeq === loadSeq) loadTrack(snap().track, true);
         else {
@@ -6798,6 +6858,73 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       }
       if (snap().sleepAt) armSleep();
 
+      /* ================================================================
+       * §3.2 重启续播（思路来自 dsh-music-panel 的 session/persist，代码自写）
+       * 位置每 5 秒 + 暂停 / 停 / 关页前报给主机（主机防抖落 playback.json，原子写 + .bak）；窗口一开读回来：
+       * 队列、歌名、位置都摆回去，但不出声（浏览器也不许没有手势就播）——播放键变成「继续播放」，按一下从原位置接着放。
+       * 已经不在曲库的条目跳过；正在放的那首不在了就不恢复（位置没有意义）。
+       * ================================================================ */
+      const PROGRESS_MS = 5000;
+      let progressTimer = null;
+      function reportProgress(status, opts) {
+        const cur = snap();
+        if (!cur.track || cur.resumable) return; /* 摆回来的还没出声，位置就是存档里那个，不用再报 */
+        const at = audio && isFinite(audio.currentTime) ? audio.currentTime : cur.position;
+        syncHost({ status, position: Math.max(0, at), duration: cur.duration > 0 ? cur.duration : null }, opts, true);
+      }
+      function startProgress() {
+        if (progressTimer) return;
+        progressTimer = setInterval(() => reportProgress(snap().playing ? 'playing' : 'paused'), PROGRESS_MS);
+      }
+      function stopProgress() {
+        if (!progressTimer) return;
+        clearInterval(progressTimer);
+        progressTimer = null;
+      }
+      if (typeof window !== 'undefined' && window && typeof window.addEventListener === 'function') {
+        /* 关页 / 刷新前报一次（keepalive 的请求不随页面一起被取消）；这个监听不属于某个 <audio>，换元素时不该被摘掉 */
+        const onHide = () => reportProgress(snap().playing ? 'playing' : 'paused', { keepalive: true });
+        window.addEventListener('pagehide', onHide);
+        cleanups.push(() => window.removeEventListener('pagehide', onHide));
+      }
+      let resumeTried = false;
+      async function restoreSession() {
+        if (resumeTried) return false;
+        resumeTried = true;
+        if (!api || typeof api.playbackState !== 'function') return false;
+        const data = await api.playbackState().catch(() => null);
+        if (!data || typeof data !== 'object') return false;
+        const entries = Array.isArray(data.queueFull) && data.queueFull.length ? data.queueFull : Array.isArray(data.queue) ? data.queue : [];
+        if (!entries.length) return false;
+        const idOf = (e) => (typeof e === 'string' ? e : (e && e.id));
+        let at = Number.isInteger(data.queueIndex) ? data.queueIndex : -1;
+        if (!(at >= 0 && at < entries.length)) at = data.trackId ? entries.findIndex((e) => idOf(e) === data.trackId) : -1;
+        if (at < 0) return false;
+        /* 库里的 id 要等曲库列表到了才对得上（窗口一开首扫可能还没完） */
+        const tracks = hooks && typeof hooks.libraryTracks === 'function' ? await hooks.libraryTracks() : null;
+        const list = [];
+        let index = -1;
+        for (let i = 0; i < entries.length; i += 1) {
+          const e = entries[i];
+          const tr = typeof e === 'string' ? (tracks || []).find((x) => x && x.id === e) || null : resumeTrack(e);
+          if (!tr) continue; /* 已经不在曲库的条目跳过 */
+          if (i === at) index = list.length;
+          list.push(tr);
+        }
+        if (index < 0) return false; /* 正在放的那首已经不在了 */
+        /* 等曲库的这会儿用户已经动手了：以用户为准 */
+        if (snap().track || (snap().queue || []).length || loadSeq !== 0) return false;
+        const duration = Number(data.duration) > 0 ? Number(data.duration) : (list[index].duration || 0);
+        let position = Number(data.position) >= 0 ? Number(data.position) : 0;
+        if (duration > 0 && position >= duration - 1) position = 0; /* 存的是「已经放完」的那一拍：从头听 */
+        const mode = {};
+        if (typeof data.shuffle === 'boolean') mode.shuffle = data.shuffle;
+        if (data.repeat === 'off' || data.repeat === 'all' || data.repeat === 'one') mode.repeat = data.repeat;
+        set({ queue: list, queueIndex: index, track: list[index], position, duration, playing: false, loading: false, resumable: true, error: null, errorCase: null, ...mode });
+        publishCard();
+        return true;
+      }
+
       function setMode(mode) {
         const next = mode === 'one'
           ? { shuffle: false, repeat: 'one' }
@@ -6819,7 +6946,10 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         flushLoudness();
         clearSkip();
         if (audio) { audio.pause(); audio.removeAttribute('src'); audio.load(); }
-        set({ track: null, playing: false, loading: false, position: 0, duration: 0, queue: [], queueIndex: -1, source: null, upNext: [], error: null, errorCase: null, rescanning: false });
+        set({ track: null, playing: false, loading: false, position: 0, duration: 0, queue: [], queueIndex: -1, source: null, upNext: [], error: null, errorCase: null, rescanning: false, resumable: false });
+        /* §3.2：停 = 上次的队列和位置一起清掉，重开之后不再摆回来 */
+        stopProgress();
+        syncHost({ status: 'stopped', position: 0, trackId: null, queue: [], queueFull: [], queueIndex: -1 });
         card = null;
         const ms = mediaSession();
         if (ms) ms.metadata = null; // 只有队列真空了才清卡片
@@ -6846,8 +6976,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           });
         }
         listen(el, 'play', () => { set({ playing: true, error: null }); loudOnPlay(); });
-        listen(el, 'pause', () => { wantPlay = false; set({ playing: false }); flushLoudness(); });
-        listen(el, 'playing', () => { failStreak = 0; set({ playing: true, loading: false }); publishCard(); loudOnPlay(); });
+        listen(el, 'pause', () => { wantPlay = false; set({ playing: false }); flushLoudness(); stopProgress(); reportProgress('paused'); });
+        listen(el, 'playing', () => { failStreak = 0; set({ playing: true, loading: false }); publishCard(); loudOnPlay(); startProgress(); reportProgress('playing'); });
         listen(el, 'waiting', () => set({ loading: true }));
         listen(el, 'canplay', () => set({ loading: false }));
         listen(el, 'ended', () => { wantPlay = false; flushLoudness(); advance(true); });
@@ -6877,6 +7007,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 
       function dispose() {
         flushLoudness();
+        reportProgress(snap().playing ? 'playing' : 'paused', { keepalive: true }); /* §3.2：插件停用 / 重载前的最后一报 */
+        stopProgress();
         stopSleepTick();
         stopMeter();
         for (const fn of cleanups.splice(0)) { try { fn(); } catch { /* ignore */ } }
@@ -6913,6 +7045,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           if (!autoSkip) clearSkip();
         },
         rescanAndRetry,
+        /* §3.2 重启续播（窗口一开由 apply() 调一次） */
+        restoreSession,
         /* §3.3 睡眠定时器 */
         setSleep,
         setSleepAfter,
@@ -6920,7 +7054,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         cycleSleep,
         sleepChoices: SLEEP_CHOICES,
         /* §3.1 的规则表与常数（纯函数，给测试钉住） */
-        rules: Object.freeze({ afterFailure, classifyFailure, hasNextTrack, SKIP_DELAY_MS, MAX_CONSECUTIVE_SKIPS, queueInsertAfter, queueMove, queueRemove }),
+        rules: Object.freeze({ afterFailure, classifyFailure, hasNextTrack, SKIP_DELAY_MS, MAX_CONSECUTIVE_SKIPS, queueInsertAfter, queueMove, queueRemove, resumeEntry, resumeView, resumeTrack, RESUME_MAX, PROGRESS_MS }),
         stop,
         dispose,
       };
@@ -9917,6 +10051,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
     function NowPlayingView({ t, player, lyrics, usePlayer, useLyrics, openView, openArtistPage, artistImages, useArtistImages, likes, useLikes, rightTabWish, fixWish, onFixWishDone, openSource }) {
       const track = usePlayer((s) => s.track);
       const playing = usePlayer((s) => s.playing);
+      const resumable = usePlayer((s) => s.resumable); /* §3.2：摆回来的那一首，播放键叫「继续播放」 */
       const position = usePlayer((s) => s.position);
       const duration = usePlayer((s) => s.duration);
       const volume = usePlayer((s) => s.volume);
@@ -10013,7 +10148,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                   h(IconButton, { label: t('prev'), onClick: () => player.prev() }, h(IconPrev, { size: 20 })),
                   h('button', {
                     type: 'button', className: 'dshm-playbtn',
-                    'aria-label': playing ? t('pause') : t('play'),
+                    'aria-label': playing ? t('pause') : resumable ? t('resumePlay') : t('play'),
                     onClick: () => player.toggle(),
                   }, h(playing ? IconPause : IconPlay, { size: 22 })),
                   h(IconButton, { label: t('next'), onClick: () => player.next() }, h(IconNext, { size: 20 })),
@@ -12291,6 +12426,9 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const sleepAfter = usePlayer((s) => s.sleepAfter);
       const sleepLeftMs = usePlayer((s) => s.sleepLeftMs);
       const sleepText = sleepBadgeText(t, sleepAfter, sleepLeftMs);
+      /* §3.2 重开之后摆回来的那一首：歌名旁标出上次听到的位置 */
+      const resumable = usePlayer((s) => s.resumable);
+      const resumeText = resumable ? fmt(t('resumeAt'), { time: formatTime(position) }) : '';
       const dislikedNow = useLikes ? (useLikes((st) => !!(track && (st.dislikes || {})[likeKey(track)])) || false) : false;
       const mode = modeMeta(t, shuffle, repeat);
       const rawLines = snap && snap.data && snap.data.synced ? snap.data.lines : null;
@@ -12387,7 +12525,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
               /* §3.16 平台 30s 试听：标出来，别让人以为整首都在放 */
               track.preview ? h('span', { className: 'dshm-playbar-badge', title: t('preview30sTitle') }, t('preview30s')) : null,
               /* §3.3 睡眠定时器：倒计时（或「播完这首停」）挂在歌名旁 */
-              sleepText ? h('span', { className: 'dshm-playbar-badge dshm-playbar-sleepbadge', title: t('sleepTitle') }, sleepText) : null),
+              sleepText ? h('span', { className: 'dshm-playbar-badge dshm-playbar-sleepbadge', title: t('sleepTitle') }, sleepText) : null,
+              resumeText ? h('span', { className: 'dshm-playbar-badge dshm-playbar-resumebadge', title: t('resumeAtTitle') }, resumeText) : null),
             error
               ? h(PlayError, { t, player, usePlayer, className: 'dshm-playbar-artist dshm-playbar-artist-static dshm-playbar-error dshm-ellipsis' })
               : artist
@@ -12403,7 +12542,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             h(IconButton, { label: t('prev'), onClick: () => player.prev() }, h(IconPrev, { size: 16 })),
             h('button', {
               type: 'button', className: 'dshm-playbar-play',
-              'aria-label': playing ? t('pause') : t('play'),
+              'aria-label': playing ? t('pause') : resumable ? t('resumePlay') : t('play'),
+              title: playing ? t('pause') : resumable ? t('resumePlay') : t('play'),
               onClick: () => player.toggle(),
             }, h(playing ? IconPause : IconPlay, { size: 16 })),
             h(IconButton, { label: t('next'), onClick: () => player.next() }, h(IconNext, { size: 16 }))),
@@ -12457,6 +12597,9 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const sleepAfter = usePlayer((s) => s.sleepAfter);
       const sleepLeftMs = usePlayer((s) => s.sleepLeftMs);
       const sleepText = sleepBadgeText(t, sleepAfter, sleepLeftMs);
+      /* §3.2：摆回来的那一首——播放键叫「继续播放」，··· 的提示里带「上次听到」 */
+      const resumable = usePlayer((s) => s.resumable);
+      const resumeText = resumable ? fmt(t('resumeAt'), { time: formatTime(position) }) : '';
       const hidden = useUi((s) => s.miniHidden);
       const collapsed = useUi((s) => s.miniCollapsed);
       const bg = useUi((s) => s.bg) || 'logo';
@@ -12772,7 +12915,7 @@ const DRAG_THRESHOLD = 4;
           h('div', { className: 'dshm-mini-controls' },
             h(IconButton, { label: t('prev'), onClick: () => player.prev() }, h(IconPrev, { size: 15 })),
             h(IconButton, {
-              label: playing ? t('pause') : t('play'), className: 'dshm-mini-play',
+              label: playing ? t('pause') : resumable ? t('resumePlay') : t('play'), className: 'dshm-mini-play',
               onClick: () => player.toggle(),
             }, h(playing ? IconPause : IconPlay, { size: 16 })),
             h(IconButton, { label: t('next'), onClick: () => player.next() }, h(IconNext, { size: 15 })),
@@ -12780,7 +12923,8 @@ const DRAG_THRESHOLD = 4;
             likes ? h(LikeButton, { t, item: track, likes, useLikes, size: 14, className: 'dshm-mini-like' }) : null,
             h('div', { className: 'dshm-mini-more', ref: menuRef },
               h(IconButton, {
-                label: t('miniMore'), title: sleepText ? t('miniMore') + ' · ' + sleepText : t('miniMore'), className: 'dshm-mini-morebtn',
+                label: t('miniMore'),
+                title: t('miniMore') + (sleepText ? ' · ' + sleepText : '') + (resumeText ? ' · ' + resumeText : ''), className: 'dshm-mini-morebtn',
                 'aria-haspopup': 'menu', 'aria-expanded': menuOpen,
                 onClick: () => setMenuOpen((v) => !v),
               }, h(IconMore, { size: 15 })),
@@ -13169,6 +13313,18 @@ const DRAG_THRESHOLD = 4;
        * 播放器「重新扫描」扫完 → 曲库列表直接采用回包 */
       const player = createPlayer(t, api, () => historyService.refreshSoon(), loudDiag, {
         onRescanned: (data) => { if (!library.adopt(data)) library.load(); },
+        /* §3.2：等曲库列表到了（首扫没完就等它完；出错 / 等太久给 null）再恢复队列 */
+        libraryTracks: () => new Promise((resolve) => {
+          let done = false;
+          let off = null;
+          const finish = (tracks) => { if (done) return; done = true; if (off) off(); resolve(tracks); };
+          const cur = library.source.getSnapshot();
+          if (cur.status === 'ready') return finish(cur.tracks);
+          if (cur.status === 'error') return finish(null);
+          /* store 的 subscribe 不带参数（只通知「变了」），状态自己去取 */
+          off = library.source.subscribe(() => { const st = library.source.getSnapshot(); if (st.status === 'ready') finish(st.tracks); else if (st.status === 'error') finish(null); });
+          setTimeout(() => finish(null), 15000);
+        }),
         /* §3.4 队列改动的轻提示（「下一首播放：××」）走面板那条 toast */
         toast: (text) => ui.set({ toast: { kind: 'queue', text, at: Date.now() } }),
       });
@@ -13398,10 +13554,11 @@ const DRAG_THRESHOLD = 4;
         const on = useUi((s) => s.composerControls);
         const track = usePlayer((s) => s.track);
         const playing = usePlayer((s) => s.playing);
+        const resumable = usePlayer((s) => s.resumable); /* §3.2：摆回来的那一首，播放键叫「继续播放」 */
         if (!on || !track || !player) return null; /* 没接上播放器服务（壳层没给 player）→ 这一格什么都不放，别抛 */
         return h('div', { className: 'dshm-composer' },
           h(IconButton, { label: t('prev'), title: t('prev'), onClick: safeCall(player.prev) }),
-          h(IconButton, { label: playing ? t('pause') : t('play'), title: playing ? t('pause') : t('play'), onClick: safeCall(player.toggle), className: 'dshm-playbar-play' }),
+          h(IconButton, { label: playing ? t('pause') : resumable ? t('resumePlay') : t('play'), title: playing ? t('pause') : resumable ? t('resumePlay') : t('play'), onClick: safeCall(player.toggle), className: 'dshm-playbar-play' }),
           h(IconButton, { label: t('next'), title: t('next'), onClick: safeCall(player.next) }));
       }
       /* 真错误边界：三颗钮渲染时抛错 → 只咽掉自己（这一格返回 null，座位空着），记一条诊断；不冒泡到聊天输入框的槽位。
@@ -13534,6 +13691,7 @@ const DRAG_THRESHOLD = 4;
 
       // Warm the library so the panel opens populated; errors surface in-view.
       library.load();
+      player.restoreSession(); /* §3.2 重启续播：读回上次的队列 + 位置（曲库到了再对 id），不出声 */
       ingestService.warm();
     }
 

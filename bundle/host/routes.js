@@ -1,7 +1,7 @@
 /** HTTP 路由（ctx.webServer.register，真实契约见安装版 dsh-host-webserver）：
  *   GET  exact  /dsh-music/api/library   曲库 JSON
  *   POST exact  /dsh-music/api/rescan    重扫并返回同结构
- *   GET/POST exact /dsh-music/api/playback  播放状态读取/上报（S1 可选，S3 历史用）
+ *   GET/POST exact /dsh-music/api/playback  播放状态读取/上报（S1 可选，S3 历史用；§3.2 重启续播读回上次的队列 + 位置）
  *   GET/HEAD prefix /dsh-music/audio/<id>   Range 音频流
  *   GET/HEAD prefix /dsh-music/cover/<id>   内嵌封面
  *   GET/HEAD exact  /dsh-music/icon.png      插件图标（设置页首启 Logo，读包内 icon.png）
@@ -187,7 +187,8 @@ export function registerRoutes(webServer, { library, playback, storage, logger }
       path: '/dsh-music/api/playback',
       handler: async (req, res) => {
         try {
-          if (req.method === 'GET') return sendJson(res, 200, playback.get())
+          /* §3.2：等启动恢复做完再给（窗口一开就来读上次的队列和位置） */
+          if (req.method === 'GET') return sendJson(res, 200, await (playback.ready ? playback.ready() : playback.get()))
           if (req.method === 'POST') {
             let patch
             try {

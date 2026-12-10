@@ -46,9 +46,16 @@ export function apply(ctx, config = {}) {
   }
   const library = createLibrary({ storage, config, logger })
   // S1-003：trackId/queue 存在性校验；首扫未完成时暂放行（历史落盘仍严格校验）。
+  const playbackFile = join(storage.dataDir, 'playback.json')
   const playback = createPlayback({
     validateTrack: (id) => library.snapshot().scannedAt === 0 || library.getRecord(id) !== undefined,
+    /* §3.2 重启续播：播放状态落 <dataDir>/playback.json（原子写 + .bak），上报后防抖 1.5 秒写一次；停用时把欠着的那次冲掉 */
+    persist: {
+      load: () => storage.readJson(playbackFile, null),
+      save: (state) => storage.writeJson(playbackFile, state, { pretty: true }),
+    },
   })
+  ctx.effect(() => () => { playback.flush() })
   // 播放时间线：开始 / 暂停 / 停止 / 切歌各记一行 info（带音量）——「放歌没反应」时能看出面板到底有没有播起来
   let lastPlayback = playback.get()
   ctx.effect(() => playback.onChange((state) => {
