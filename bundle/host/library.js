@@ -225,6 +225,27 @@ export function createLibrary({ storage, config = {}, logger, onScanned }) {
     roots() {
       return roots
     },
+    /** 运行时摘掉一个音乐目录（清「首启设置」时，欢迎页挂上去的自选目录跟着走）：摘了就重扫一次。
+     * 只摘登记，不碰目录里的文件；返回值 = 是否真的摘了。 */
+    async removeDirectory(path, source = 'custom') {
+      const p = expandHome(String(path ?? '').trim())
+      const idx = directories.findIndex((d) => d.path === p && (source == null || d.source === source))
+      if (idx < 0) return false
+      directories.splice(idx, 1)
+      await scan()
+      return true
+    },
+    /** §4.2：丢掉内存里的曲库索引（清「缓存」用）。只管内存——磁盘上的缓存文件由调用方删；
+     * 清完的面板是空的，下一拍请求（ensureScanned）或重扫会把它长回来。 */
+    async forget() {
+      if (scanning) await scanning.catch(() => {})
+      for (const key of Object.keys(cache.entries)) delete cache.entries[key]
+      cacheLoaded = false
+      byId = new Map()
+      tracks = []
+      scannedAt = 0
+      roots = []
+    },
     /** 运行时追加音乐目录（onboarding「使用我已有的音乐库」）：去重后重扫。
      * 只读用户目录；返回值 = 是否真的新增并触发扫描。 */
     async addDirectory(path, source = 'custom') {

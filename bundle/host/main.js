@@ -40,6 +40,7 @@ import { createSettings, registerSettingsRoutes } from './settings.js'
 import { createUpdateCheck, registerUpdateCheckRoutes } from './update-check.js'
 import { createLibraryWatcher } from './library-watch.js'
 import { createEnvProbe, recordProbe } from './env-probe.js'
+import { createDataMap, registerDataMapRoutes } from './data-map.js'
 
 export const inject = ['webServer']
 
@@ -166,6 +167,14 @@ export function apply(ctx, config = {}) {
    * 启动后首扫完记一次；模型经 music_diagnostics 的 probe 动作随时现查（现查才数磁盘上的文件）。 */
   const envProbe = createEnvProbe({ storage, config, library, accounts, webServer: ctx.webServer })
 
+  /* 清单 §4.2 清空插件数据一张地图：数据目录里每样东西 + 浏览器里每个存储键都归一类；清哪一类就把「磁盘上的文件」
+   * 和「各模块内存里的副本」一起清。在用的不动：下载 / 试听 / 首启曲 / 同步在跑 → 409，说明谁在忙。
+   * 表本身在 data-map.js（HOST_PATHS / CLIENT_STORAGE），tests/data-map.test.mjs 盯着主机和客户端源码——新增落盘点没登记就红。 */
+  const dataMap = createDataMap({
+    storage, library, likes, playlists, history, settings, accounts, playback, diagnostics, starter, download, preview,
+    onboarding, trash, updateCheck, likedSync, appleSync, appleWatcher, logger,
+  })
+
   ctx.effect(() => {
     const disposers = [
       ...registerRoutes(ctx.webServer, { library, playback, storage, logger }),
@@ -190,6 +199,7 @@ export function apply(ctx, config = {}) {
       ...registerEventRoutes(ctx.webServer, { events, logger }),
       ...registerSettingsRoutes(ctx.webServer, { settings, logger }),
       ...registerUpdateCheckRoutes(ctx.webServer, { updateCheck }),
+      ...registerDataMapRoutes(ctx.webServer, { dataMap, logger }),
       ...registerAppleSyncRoutes(ctx.webServer, { appleSync, logger }),
     ]
     return () => {

@@ -9,6 +9,8 @@
  *   POST exact  /dsh-music/api/client-report 客户端自诊断上报（错误边界 / 全局错误 / slot crash），追加到 <dataDir>/client-report.log
  *   POST exact  /dsh-music/api/audio-focus/duck   说话 / 朗读时压低音量（audio-focus.js；另有 GET …/status、POST …/config）
  *   GET  exact  /dsh-music/api/debug/self-check 自检：存在 <dataDir>/SELF_CHECK_NOW 时返回 {run:true} 并消费该文件（一次性）
+ *   GET  exact  /dsh-music/api/data           清空插件数据一张地图（data-map.js）：每类多大、谁在忙、浏览器要跟着清哪些键
+ *   POST exact  /dsh-music/api/data/clear     {category} 清一类（或 all）：文件 + 内存副本一起清；在用的不动（409 {error,busy}）
  * 安全：id 只经内存索引解析为路径，绝不拼接用户输入； realpath 必须落在曲库根内。
  * 非 2xx 一律 JSON {error:"中文原因"}。 */
 import { appendFile, readFile, writeFile, realpath, unlink } from 'node:fs/promises'

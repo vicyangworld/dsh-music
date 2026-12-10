@@ -4,12 +4,12 @@
  * 署名/许可/来源留档 ~/.dsh/dsh-music/starter.json（仅本地）。
  * 失败逐首跳过不阻塞 onboarding；与其余下载管线共享同一把锁（不并发）。
  * 红线：只写 ~/Music/dsh-music/；不触 spotify-liked；不读 refresh_token。 */
-import { mkdir, stat } from 'node:fs/promises'
+import { mkdir, rm, stat } from 'node:fs/promises'
 import { createWriteStream } from 'node:fs'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { join, relative } from 'node:path'
 import { createPipelineLock } from './lock.js'
 import { createToolRunner } from './binaries.js'
 import { sanitize } from './media-core.js'
@@ -131,6 +131,8 @@ export function createStarter({ storage, library, config = {}, logger, deps = {}
 
   let state = null
   let running = null
+  let workdirNow = null // 在用的工作目录（清数据时跳过它）
+  let generation = 0 // forget() 之后，还没读完的旧文件别再灌回内存
   let disposed = false
 
   function emptyState() {
@@ -175,8 +177,10 @@ export function createStarter({ storage, library, config = {}, logger, deps = {}
   async function load() {
     if (state) return
     if (!loading) {
+      const stamp = generation
       loading = (async () => {
         const saved = await storage.readJson(stateFile, null)
+        if (stamp !== generation) return
         if (!state) state = saved && typeof saved === 'object' && Array.isArray(saved.tracks) ? saved : emptyState()
         loading = null
       })()
@@ -224,6 +228,7 @@ export function createStarter({ storage, library, config = {}, logger, deps = {}
       try {
         await mkdir(outDir, { recursive: true })
         await mkdir(workdir, { recursive: true })
+        workdirNow = workdir
         for (let i = 0; i < catalog.length; i++) {
           if (disposed) break
           const item = catalog[i]
@@ -279,6 +284,9 @@ export function createStarter({ storage, library, config = {}, logger, deps = {}
         state.note = String(err?.message ?? err).slice(0, 160)
         warn(`dsh-music: starter provisioning 异常: ${state.note}`)
       } finally {
+        // 工作目录用完就删（从前建了从不删，~/.dsh/dsh-music/tmp/ 里会越攒越多）
+        await rm(workdir, { recursive: true, force: true }).catch(() => {})
+        if (workdirNow === workdir) workdirNow = null
         await lock.release()
         state.finishedAt = Date.now()
         await persist()
@@ -303,6 +311,14 @@ export function createStarter({ storage, library, config = {}, logger, deps = {}
     /** 手动重试：仅在未运行时启动（已完成状态下用于补齐失败曲目）。 */
     provision,
     isRunning: () => Boolean(running),
+    /* §4.2：清数据前问「首启曲在不在跑、哪个目录在用」；forget() 把内存里的进度丢掉（下次用时重读） */
+    isBusy: () => Boolean(running),
+    tmpInUse: () => (workdirNow ? [{ path: relative(storage.dataDir, workdirNow), what: '首启曲' }] : []),
+    forget() {
+      generation++
+      state = null
+      loading = null
+    },
     dispose() {
       disposed = true
     },

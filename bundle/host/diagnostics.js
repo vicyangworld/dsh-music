@@ -119,6 +119,14 @@ export function createDiagnostics({ dir, keepDays = 7, maxBytes = 4 * 1024 * 102
     return queue
   }
 
+  /** §4.2：日志被清空了——当日计数归零，下一条从头记（不然超过过上限的那天会一直「停写」到隔夜）。
+   * 调用方先 flush() 再删文件。 */
+  function reset() {
+    currentDate = ''
+    written = 0
+    capped = false
+  }
+
   /** 时间窗内的行（升序，最多 limit 行；limit 不传 = 最近 30 行，上限 200）。 */
   async function read({ sinceMinutes = 60, level, q, limit } = {}) {
     const rows = await load({ sinceMinutes, level, q })
@@ -182,7 +190,7 @@ export function createDiagnostics({ dir, keepDays = 7, maxBytes = 4 * 1024 * 102
     }
   }
 
-  return { dir, warn: (msg, data) => log('warn', msg, data), error: (msg, data) => log('error', msg, data), info: (msg, data) => log('info', msg, data), flush, read, summary }
+  return { dir, warn: (msg, data) => log('warn', msg, data), error: (msg, data) => log('error', msg, data), info: (msg, data) => log('info', msg, data), flush, reset, read, summary }
 }
 
 const fmtTime = (iso) => {

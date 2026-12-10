@@ -183,6 +183,37 @@ export function createPlayback({ validateTrack, persist, debounceMs = 1500 } = {
     if (dirty) return save()
     return writing || Promise.resolve()
   }
+  /** §4.2：回到「什么都没播过」（清「缓存」用——存档跟着缓存一起走）。
+   * 只动内存、不落盘：欠着的那次写直接作废，免得把刚删掉的文件写回来。之后窗口的下一拍上报照常生效。 */
+  function reset() {
+    if (saveTimer) { clearTimeout(saveTimer); saveTimer = null }
+    dirty = false
+    state = {
+      trackId: null,
+      status: 'stopped',
+      position: 0,
+      duration: null,
+      volume: 1,
+      queue: [],
+      shuffle: false,
+      repeat: 'off',
+      mode: 'sequential',
+      queueFull: [],
+      queueIndex: -1,
+      updatedAt: 0,
+    }
+    shufflePlayed = new Set()
+    shuffleQueueKey = null
+    shuffleLast = null
+    for (const fn of listeners) {
+      try {
+        fn(get())
+      } catch {
+        /* 监听者异常不影响状态服务 */
+      }
+    }
+    return get()
+  }
   let shufflePlayed = new Set()
   let shuffleQueueKey = null
   let shuffleLast = null
@@ -302,6 +333,7 @@ export function createPlayback({ validateTrack, persist, debounceMs = 1500 } = {
     /* §3.2：恢复做完后给回当前状态（GET 路由等它）；flush 把防抖里欠的落盘写掉 */
     ready: () => readyPromise.then(() => get()),
     flush,
+    reset,
     onChange(fn) {
       listeners.add(fn)
       return () => listeners.delete(fn)

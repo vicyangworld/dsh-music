@@ -393,7 +393,14 @@ export function createPlaylists({ storage, library, history, discover = null, no
     return playlist
   }
 
-  return { list, get, create, remove, rename, generate, addTracks, removeTrack, file }
+  /* §4.2：清数据时丢掉内存里的歌单和自增序号；磁盘文件由调用方删，下次用时重读（= 从头开始） */
+  async function forget() {
+    await queue
+    state = { version: 1, seq: 1, playlists: [] }
+    loaded = false
+  }
+
+  return { list, get, create, remove, rename, generate, addTracks, removeTrack, file, forget }
 }
 
 /** 路由：GET/POST /dsh-music/api/playlists；POST /dsh-music/api/playlists/generate；

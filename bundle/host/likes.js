@@ -511,7 +511,13 @@ export function createLikes({ storage, library, download, logger, history, platf
     }
   }
 
-  return { set, setDislike, importItems, removeSource, list, listDislikes, listRemoved, forgetRemoved, summary, statusOf, tasteOf, file, get, setSource, missingKeys, inLibrary, playSource }
+  /* §4.2：清数据时丢掉内存里的副本——不丢的话，下一次取消 ♥ 会把一首「已经不存在的喜欢」记进取消名单 */
+  function forget() {
+    cache = null
+    looseIdx = { tracks: null, map: null }
+  }
+
+  return { set, setDislike, importItems, removeSource, list, listDislikes, listRemoved, forgetRemoved, summary, statusOf, tasteOf, file, get, setSource, missingKeys, inLibrary, playSource, forget }
 }
 
 export function registerLikesRoutes(webServer, { likes, logger, scan }) {

@@ -286,6 +286,20 @@ export function createLikedSync({ likes, accounts, storage, logger, providers, q
     }
   }
 
+  /* §4.2：清数据前问「有没有哪一家正在同步」 */
+  function isBusy() {
+    return Object.values(busy).some(Boolean)
+  }
+
+  /** 清「登录与账号」用：丢掉内存里的差分状态和没走完的扫码会话。调用方先确认不忙；磁盘文件由调用方删。 */
+  async function forget() {
+    await storage.settled?.(stateFile())
+    state = null
+    qrSessions.clear()
+    qqSessions.clear()
+    qishuiSessions.clear()
+  }
+
   function dispose() {
     qrSessions.clear()
     qqSessions.clear()
@@ -293,7 +307,7 @@ export function createLikedSync({ likes, accounts, storage, logger, providers, q
     providers.qishui?.dispose?.()
   }
 
-  return { status, neteaseQrCreate, neteaseQrPoll, qqQrCreate, qqQrPoll, qqConnect, qishuiQrCreate, qishuiQrPoll, qishuiConnect, refresh, disconnect, sync, dispose, stateFile }
+  return { status, neteaseQrCreate, neteaseQrPoll, qqQrCreate, qqQrPoll, qqConnect, qishuiQrCreate, qishuiQrPoll, qishuiConnect, refresh, disconnect, sync, dispose, stateFile, isBusy, forget }
 }
 
 export function registerLikedSyncRoutes(webServer, { likedSync, logger }) {

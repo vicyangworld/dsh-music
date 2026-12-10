@@ -107,11 +107,17 @@ const React = {
     if (v === '' && plNewTitle !== null && /PlaylistNewDialog/.test(new Error().stack || '')) { v = plNewTitle; plNewTitle = null; }
     /* 十七期 test hook: 预置「音源候选弹窗」状态（setter 是 noop，异步 setState 后树不会自己变） */
     if (v === null && pickerDefault) v = pickerDefault;
+    /* 设置页自己那个 useConfirm 的格子不算进名单（下面 §4.2 的钩子专管它），免得抢走弹窗那一串里的一个 */
+    const dataConfirmSlot = v === null && /at useConfirm \([^\n]*\n\s*at (Object\.)?SettingsView\b/.test(new Error().stack || '');
     /* 九期 test hook：按顺序把前几个 useState(null) 换成 listModalPlan 里的值（跳过 listModalSkip 个），
      * 让设置页的名单弹窗（及其列表数据）在没有真 setState 的 harness 里也能渲染出来。 */
-    if (v === null && listModalPlan.length) {
+    if (v === null && listModalPlan.length && !dataConfirmSlot) {
       if (listModalSkip > 0) listModalSkip--;
       else v = listModalPlan.shift();
+    }
+    /* §4.2 test hook：只换 SettingsView 里 useConfirm 那个 useState(null)——按调用栈认（那一格的栈里有 useConfirm 这一帧），名单弹窗的不碰 */
+    if (dataConfirmSlot && dataConfirmDefault) {
+      v = dataConfirmDefault; dataConfirmDefault = null;
     }
     return [v, recordSet];
   },
@@ -180,6 +186,11 @@ let ingestPosts = 0;
 let pickerDefault = null; /* 十七期 test hook：渲染时注入的候选弹窗状态 */
 let listModalPlan = []; /* 九期 test hook：依次替换 useState(null) 的初始值（'removed' | 'dislikes' | 行数组） */
 let listModalSkip = 0;
+/* §4.2 test hook：SettingsView 里 useConfirm 的那个 useState(null)（清空数据的二次确认框）。
+ * 置 dataConfirmDefault 后下一次渲染把它换成这个值（consume-once），确认框就渲染在树里，能点「确认」让挂着的 ask 拿到 true。 */
+let dataConfirmDefault = null;
+/* §4.2：清空数据地图的 mock——GET 回一张固定的地图（忙不忙看 dataBusyMock），POST /clear 忙时回 409、否则回回执 */
+let dataBusyMock = null;
 let dislikeMockCleared = false; /* 二十五期 test hook：/library/dislike mock 是否回报 clearedLike（👎 掉一首已 ♥ 的歌） */
 let applePlaylistsMock = { syncedAt: 1, playlists: [] }; /* Apple Music test hook：/apple-music/playlists 回包 */
 let featureOff = { liked: false, apple: false }; /* 主机关着的功能（config likedSync / appleMusic = false）：客户端一个多余请求都不发 */
@@ -250,6 +261,18 @@ const fetchMock = async (url, init) => {
     if (method === 'DELETE') { playlistsMock.list = playlistsMock.list.filter((x) => '/' + x.id !== rest); return { ok: true, json: async () => ({ ok: true }) }; }
     if (method === 'PATCH') { const p = find(); if (p) p.title = JSON.parse(String(init.body)).title; return { ok: true, json: async () => p || { error: '歌单不存在' } }; }
     return { ok: false, status: 405, json: async () => ({ error: '方法不允许' }) };
+  }
+  /* §4.2：清空数据地图 */
+  if (url.includes('/dsh-music/api/data')) {
+    const method = (init && init.method) || 'GET';
+    const busy = dataBusyMock ? dataBusyMock.map((id) => ({ id, label: '任务' + id })) : [];
+    if (method === 'GET') return { ok: true, json: async () => ({ dataDir: '/tmp/dsh-music-data', freeBytes: 1024, busy: dataBusyMock, busyDetail: busy, categories: [
+      { id: 'likes', label: '我喜欢', bytes: 2048, files: 1 }, { id: 'playlists', label: '歌单', bytes: 0, files: 0 }, { id: 'history', label: '播放与下载记录', bytes: 5 * 1048576, files: 7 } ],
+      other: [], kept: [], client: ['dsh-music.prefs', 'dsh-music.loudness'] }) };
+    if (method === 'POST') {
+      if (dataBusyMock) return { ok: false, status: 409, json: async () => ({ error: '正在忙', code: 'BUSY', busy }) };
+      return { ok: true, json: async () => ({ cleared: true, categories: ['history'], client: [], removed: [], skipped: [], rescanning: false, removedDirectory: null }) };
+    }
   }
   const body = url.includes('/onboarding/state')
     ? { status: 'ready', completed: false, mode: 'none', libraryConfigured: false, libraryPath: null, prefs: {}, starter: null }
@@ -1773,16 +1796,16 @@ check('returning settings view renders a compact title row (back arrow + title; 
   && !has(realSettingsTree, (n) => /dshm-count|dshm-set-head-icon/.test(cls(n))));
 const retLabels = walk(realSettingsTree).filter((n) => cls(n) === 'dshm-set-label').map((n) => (n.children || []).join(','));
 const retSections = walk(realSettingsTree).filter((n) => cls(n) === 'dshm-set-section');
-check('returning settings is a two-column list: 6 labelled sections (liked / taste / library / playback / background / about — 三十期：theme closed by default), each = label + body, no subs', JSON.stringify(retLabels) === JSON.stringify(['setLikedTitle', 'setTasteTitle', 'setLibTitle', 'setPlayTitle', 'bgTitle', 'setAboutTitle'])
-  && retSections.length === 6 && retSections.every((s) => { const k = s.children || []; return cls(k[0]) === 'dshm-set-label' && cls(k[1]) === 'dshm-set-body'; })
+check('returning settings is a two-column list: 7 labelled sections (liked / taste / library / playback / background / data / about — 三十期：theme closed by default；§4.2：「清空插件数据」排在「关于」前面), each = label + body, no subs', JSON.stringify(retLabels) === JSON.stringify(['setLikedTitle', 'setTasteTitle', 'setLibTitle', 'setPlayTitle', 'bgTitle', 'setDataTitle', 'setAboutTitle'])
+  && retSections.length === 7 && retSections.every((s) => { const k = s.children || []; return cls(k[0]) === 'dshm-set-label' && cls(k[1]) === 'dshm-set-body'; })
   && !has(realSettingsTree, (n) => (n.props || {})['data-theme-choice'] || (n.props || {})['aria-label'] === 'themeTitle')
   && !has(realSettingsTree, (n) => cls(n) === 'dshm-wstep-sub') && has(realSettingsTree, (n) => cls(n) === 'dshm-settings dshm-settings-returning'),
   JSON.stringify(retLabels));
 const openSettingsTree = expand(music({ ...realProps, themeSettingsOpen: true }));
-check('…with themeSettingsOpen=true the returning page is back to 7 sections with the theme swatches (classic checked)', (() => {
+check('…with themeSettingsOpen=true the returning page is back to 8 sections with the theme swatches (classic checked)', (() => {
   const labels = walk(openSettingsTree).filter((n) => cls(n) === 'dshm-set-label').map((n) => (n.children || []).join(','));
   const sw = walk(openSettingsTree).filter((n) => (n.props || {})['data-theme-choice']);
-  return JSON.stringify(labels) === JSON.stringify(['setLikedTitle', 'setTasteTitle', 'setLibTitle', 'setPlayTitle', 'themeTitle', 'bgTitle', 'setAboutTitle']) && sw.length === 2 && sw[0].props['aria-checked'] === true;
+  return JSON.stringify(labels) === JSON.stringify(['setLikedTitle', 'setTasteTitle', 'setLibTitle', 'setPlayTitle', 'themeTitle', 'bgTitle', 'setDataTitle', 'setAboutTitle']) && sw.length === 2 && sw[0].props['aria-checked'] === true;
 })(), JSON.stringify(walk(openSettingsTree).filter((n) => cls(n) === 'dshm-set-label').map((n) => (n.children || []).join(','))));
 check('first-run wizard keeps the card/foot layout and only loses the icon chips', !/dshm-set-head-icon/.test(src)
   && /\.dshm-settings-first \.dshm-set-body\{display:contents;\}/.test(src));
@@ -3922,7 +3945,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     const closedRecord = walk(expand(music({ ...baseProps, useUi: (sel) => sel({ ...store.getSnapshot(), theme: 'record', settingsFromTheme: 'record' }) })));
     return !closedClassic.some((n) => (n.props || {})['data-theme-choice'] || (n.props || {})['aria-label'] === 'themeTitle')
       && !closedRecord.some((n) => (n.props || {})['data-theme-choice'] || (n.props || {})['aria-label'] === 'themeTitle')
-      && closedClassic.filter((n) => cls(n) === 'dshm-set-section').length === 6
+      && closedClassic.filter((n) => cls(n) === 'dshm-set-section').length === 7 /* §4.2：「清空插件数据」多一节 */
       && /const THEME_SETTINGS_OPEN = false;/.test(src);
   })(), 'src=' + /const THEME_SETTINGS_OPEN = (true|false);/.exec(src)?.[1]);
   const options = walk(render()).filter((node) => node.props['data-theme-choice']);
@@ -8606,7 +8629,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       /const onlineService = createOnlinePlaylistsService\(api\);/,
       /ingest: ingestService, online: onlineService,/,
       /ingest: ingestService\.source, online: onlineService\.source,/,
-      /hostSettings, useSettings, online, useOnline, hostUpdate, useUpdate, coverAccent \}\) \{/,
+      /hostSettings, useSettings, online, useOnline, hostUpdate, useUpdate, coverAccent, dataMap, useData \}\) \{/,
       /const updateService = createUpdateService\(api\);/, /hostSettings: settingsService, hostUpdate: updateService, coverAccent,/, /update: updateService\.source,/,
       /liked-sync\/playlists\?provider=/, /liked-sync\/playlist-tracks\?provider=/,
       /!\/\^\(liked::\|preview:\|online:\)\//,
@@ -9436,7 +9459,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     check('§3.14 接线：inject() 里给了更新服务（hostUpdate：load / check）和它的 store（hooks.update）；两条路由都在 api 里；设置页拿到 useUpdate',
       !!services.music.hostUpdate && typeof services.music.hostUpdate.load === 'function' && typeof services.music.hostUpdate.check === 'function' && services.music.hooks.update === services.music.hostUpdate.source
       && /updateCheck: \(\) => request\('\/dsh-music\/api\/update-check'\)/.test(src) && /updateCheckRun: \(\) => request\('\/dsh-music\/api\/update-check\/check', \{ method: 'POST' \}\)/.test(src)
-      && /updateCheck: hostUpdate, useUpdate,/.test(src) && /usePlaylists, hostSettings, useSettings, online, useOnline, hostUpdate, useUpdate, coverAccent \}\) \{/.test(src));
+      && /updateCheck: hostUpdate, useUpdate,/.test(src) && /usePlaylists, hostSettings, useSettings, online, useOnline, hostUpdate, useUpdate, coverAccent, dataMap, useData \}\) \{/.test(src));
     const none = renderU();
     const a0 = aboutSec(none); const r0 = upRadios(a0); const b0 = chkBtn(a0);
     check('§3.14 设置页：没有新版本 → 顶部不出横幅；末尾多一节「关于」：当前版本、「自动检查新版本」默认选中「开」+ 一句说明、「现在检查」能点',
@@ -9445,7 +9468,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       && r0.length === 2 && textOf(r0[0]) === D.setLoudnessOn && textOf(r0[1]) === D.setLoudnessOff && r0[0].props['aria-checked'] === true && r0[1].props['aria-checked'] === false
       && walk(a0).some((nd) => cls(nd) === 'dshm-whint' && textOf(nd) === D.setUpdateCheckHint)
       && !!b0 && b0.props.disabled === false && textOf(b0) === D.updateCheckNow, a0 ? textOf(a0).slice(0, 200) : '(没有「关于」节)');
-    check('§3.14 设置页：「关于」排在最后一节；进设置页只读一次主机上次的结论（GET，不查）',
+    check('§3.14 设置页：「关于」排在最后一节（§4.2 的「清空插件数据」在它前面）；进设置页只读一次主机上次的结论（GET，不查）',
       (() => { const secs = walk(none).filter((nd) => cls(nd) === 'dshm-set-section'); return secs[secs.length - 1] === a0; })() && loads.length === 1 && checks.length === 0);
     upState = { ...upState, hasUpdate: true, latest: '0.8.29' };
     const newer = renderU();
@@ -9526,6 +9549,222 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       .every((k) => (src.match(new RegExp('\\b' + k + ": '[^']+'", 'g')) || []).length === 2));
     check('§3.14 样式：横幅（新版本一行 / 提示行 / 复制钮）与「关于」的版本行都在样式表里',
       /\.dshm-set-update\{/.test(src) && /\.dshm-set-update-new\{/.test(src) && /\.dshm-set-update-note\{/.test(src) && /\.dshm-set-update-copy:focus-visible\{/.test(src) && /\.dshm-set-about-version\{/.test(src));
+  }
+  /* ── §4.2 清空插件数据：设置页一节，主机那张地图原样列出（每类多大、清了丢什么）；每一按都二次确认；清完客户端跟着对齐 ── */
+  {
+    const D = zhDict;
+    const CATS = ['likes', 'playlists', 'history', 'reco', 'settings', 'cache', 'lyrics', 'trash', 'logs', 'accounts', 'onboarding'];
+    const NAME = (id) => D['dataCat_' + id];
+    const loads = []; const clearSpy = [];
+    const mkMap = (over) => ({ dataDir: '/Users/u/.dsh/dsh-music', freeBytes: 99, busy: null, busyDetail: [],
+      categories: CATS.map((id, i) => ({ id, label: '主机' + id, bytes: [0, 2048, 5 * 1048576, 1536][i % 4], files: [0, 1, 7, 2][i % 4] })),
+      other: [{ path: 'notes.txt', bytes: 12 }],
+      kept: [{ path: 'a.m3u8', bytes: 3, why: '面板自己存的' }, { path: 'x.db', bytes: 4, why: '面板自己存的' }, { path: 'y.db', bytes: 4, why: '别的工具在读' }],
+      client: ['dsh-music.prefs', 'dsh-music.loudness'], ...over });
+    let map = mkMap(); const setMap = (next) => { map = next; state.map = next; };
+    const fresh = { loaded: false, unsupported: false, loading: false, error: null, map: null, clearing: null, last: null };
+    const state = { ...fresh, loaded: true, map };
+    const fakeData = { load: () => { loads.push(1); return Promise.resolve(); }, clear: (id) => { clearSpy.push(id); return Promise.resolve({ cleared: true, categories: id === 'all' ? CATS : [id], client: [], removed: [], skipped: [], rescanning: false, removedDirectory: null }); } };
+    const secOf = (tree) => walk(tree).find((nd) => cls(nd) === 'dshm-set-section' && (nd.props || {})['aria-label'] === D.setDataTitle);
+    const rowsOf = (sec) => (sec ? walk(sec).filter((nd) => (nd.props || {}).role === 'listitem') : []);
+    const rowOf = (sec, id) => rowsOf(sec).find((r) => r.props['data-dshm-clear'] === id);
+    const btnOf = (row) => (row ? walk(row).find((nd) => nd.type === 'button') : null);
+    const spanOf = (row, name) => (row ? walk(row).find((nd) => cls(nd) === name) : null);
+    const lineOf = (sec, name) => (sec ? walk(sec).find((nd) => cls(nd) === name) : null);
+    const btnsOf = (sec) => (sec ? walk(sec).filter((nd) => nd.type === 'button') : []);
+    const renderD = (extra, st) => {
+      uiStore.set({ view: 'settings', settingsSection: null, composerControls: false, composerLyrics: false });
+      return expand(music({ ...realProps, t: (k) => D[k] || k, usePlayer: (sel) => sel(playerState), useUpdate: (sel) => sel({ loaded: true }), hostUpdate: { load: noop, check: async () => ({}) },
+        useData: (sel) => sel(st || state), dataMap: fakeData, ...extra }));
+    };
+    const tick = () => new Promise((r) => setTimeout(r, 0));
+    const askObj = { title: '确认框', body: '正文', confirmLabel: '清空吧', danger: true };
+    const withDialog = () => { const wl = windowListeners.length; dataConfirmDefault = { ...askObj }; const tree = renderD(); const dlg = walk(tree).find((nd) => (nd.props || {}).role === 'alertdialog'); return { tree, dlg, btns: dlg ? walk(dlg).filter((nd) => nd.type === 'button') : [], cleanup: () => windowListeners.splice(wl) }; };
+    check('§4.2 接线：inject() 里给了数据服务（dataMap：load / clear）和它的 store（hooks.data）；两条路由都在 api 里；MusicPanel / SettingsView 收到 dataMap, useData；player 有 forgetLoudness',
+      !!services.music.dataMap && typeof services.music.dataMap.load === 'function' && typeof services.music.dataMap.clear === 'function' && services.music.hooks.data === services.music.dataMap.source
+      && /dataMap: \(\) => request\('\/dsh-music\/api\/data'\)/.test(src) && /dataClear: \(category\) => request\('\/dsh-music\/api\/data\/clear', \{ method: 'POST', headers: \{ 'Content-Type': 'application\/json' \}, body: JSON\.stringify\(\{ category \}\) \}\)/.test(src)
+      && /updateCheck: hostUpdate, useUpdate, dataMap, useData,/.test(src) && typeof services.music.player.forgetLoudness === 'function' && services.music.hooks.data !== services.music.hooks.update);
+    /* 读取：刚进设置页读一次；读到之后不再读 */
+    const reading = renderD({}, { ...fresh });
+    const readSec = secOf(reading);
+    check('§4.2 老用户的设置页：「关于」之前多一节「清空插件数据」；还没读到地图时只摆一句「正在读…」，进这一节就去读一次',
+      !!readSec && rowsOf(readSec).length === 0 && loads.length === 1 && !!lineOf(readSec, 'dshm-data-note') && lineOf(readSec, 'dshm-data-note').props.role === 'status' && textOf(lineOf(readSec, 'dshm-data-note')) === D.dataLoading
+      && (() => { const secs = walk(reading).filter((nd) => cls(nd) === 'dshm-set-section'); return secs[secs.length - 2] === readSec && (secs[secs.length - 1].props || {})['aria-label'] === D.setAboutTitle; })(),
+      readSec ? textOf(readSec).slice(0, 160) : '(没有这一节)');
+    const reading2 = renderD({}, { ...fresh, loading: true });
+    check('§4.2 正在读：不再重复发请求', loads.length === 1 && rowsOf(secOf(reading2)).length === 0 && textOf(lineOf(secOf(reading2), 'dshm-data-note')) === D.dataLoading);
+    const full = renderD();
+    const sec = secOf(full); const rows = rowsOf(sec);
+    const SIZE = (i) => ['0 B', '2 KB', '5 MB', '1.5 KB'][i % 4];
+    const SIZEKEY = (i) => [0, 1, 7, 2][i % 4] === 1 ? D.dataSizeOne : D.dataSize;
+    check('§4.2 地图原样列出：主机给几类就几行、顺序照主机；每行 = 类别名（客户端自己的说法，不照搬主机的中文）+ 大小和文件数 + 这一类丢了什么 + 一颗「清空」钮',
+      rows.length === CATS.length + 1 && rows.slice(0, CATS.length).every((r, i) => r.props['data-dshm-clear'] === CATS[i]
+        && textOf(spanOf(r, 'dshm-data-name')) === NAME(CATS[i]) && textOf(spanOf(r, 'dshm-data-size')) === SIZEKEY(i).replace('{size}', SIZE(i)).replace('{n}', String([0, 1, 7, 2][i % 4]))
+        && textOf(spanOf(r, 'dshm-data-what')) === D['dataHint_' + CATS[i]] && !textOf(r).includes('主机' + CATS[i]) /* 夹具里主机的类别名 = 「主机」+ id，一个都不能漏出来 */
+        && (() => { const b = btnOf(r); return !!b && b.props.disabled === false && textOf(b) === D.dataClearBtn; })()),
+      rows.map((r) => r.props['data-dshm-clear'] + '=' + textOf(r).slice(0, 40)).join(' | '));
+    const allRow = rowOf(sec, 'all'); const allBtn = btnOf(allRow);
+    const listNode = walk(sec).find((nd) => (nd.props || {}).role === 'list');
+    check('§4.2 列表最后一行是「全部清空」：红色危险钮，同一颗按钮文案；整个列表 role=list',
+      !!listNode && cls(listNode) === 'dshm-data-list' && !!allRow && !!allBtn && /\bdshm-wbtn-danger\b/.test(cls(allBtn)) && /\bdshm-data-all\b/.test(cls(allBtn)) && textOf(allBtn) === D.dataClearBtn && allBtn.props.disabled === false,
+      allBtn ? cls(allBtn) + ' ' + textOf(allBtn) : '(没有全部清空)');
+    check('§4.2 说明在列表上方；「先留着」和「别的文件」各一句（同类原因合并）',
+      !!lineOf(sec, 'dshm-whint') && walk(sec).find((nd) => cls(nd) === 'dshm-whint') && textOf(walk(sec).find((nd) => cls(nd) === 'dshm-whint')) === D.setDataHint
+      && !!lineOf(sec, 'dshm-data-other') && textOf(lineOf(sec, 'dshm-data-other')) === D.dataOther.replace('{n}', '1').replace('{size}', '12 B')
+      && !!lineOf(sec, 'dshm-data-kept') && textOf(lineOf(sec, 'dshm-data-kept')) === D.dataKept.replace('{n}', '3').replace('{why}', '面板自己存的、别的工具在读'));
+    check('§4.2 读到之后：来回渲染不再读', loads.length === 1 && !!lineOf(sec, 'dshm-whint'));
+    setMap(mkMap({ categories: [...map.categories, { id: 'zzz', label: '新类别', bytes: 10, files: 1 }] }));
+    const odd = rowOf(secOf(renderD()), 'zzz');
+    check('§4.2 主机多出一类客户端不认识的 → 名字用主机的、不摆说明，照样能清',
+      !!odd && textOf(spanOf(odd, 'dshm-data-name')) === '新类别' && !spanOf(odd, 'dshm-data-what') && textOf(btnOf(odd)) === D.dataClearBtn);
+    setMap(mkMap());
+    /* 主机报忙 */
+    setMap(mkMap({ busy: ['download', 'zzz'], busyDetail: [{ id: 'download', label: '下载进行中' }, { id: 'zzz', label: '别的活' }] }));
+    const busyTree = renderD(); const busySec = secOf(busyTree); const busyBtns = btnsOf(busySec);
+    check('§4.2 主机报忙（下载进行中）→ 十二颗钮全灰着 + 一句 role=status 说明谁在忙（忙的来源用客户端的说法，不认识的回退主机的字）',
+      busyBtns.length === CATS.length + 1 && busyBtns.every((b) => b.props.disabled === true)
+      && !!lineOf(busySec, 'dshm-data-busy') && lineOf(busySec, 'dshm-data-busy').props.role === 'status' && textOf(lineOf(busySec, 'dshm-data-busy')) === D.dataBusyNow.replace('{who}', D.dataBusyDownload + '、' + '别的活'),
+      busySec ? textOf(lineOf(busySec, 'dshm-data-busy')) : '(没有忙的说明)');
+    setMap(mkMap());
+    /* 二次确认：没确认之前不清 */
+    const t1 = renderD(); const sAsk = setCalls.length;
+    btnOf(rowOf(secOf(t1), 'history')).props.onClick();
+    await tick();
+    const ask1 = setCalls.slice(sAsk).find((x) => x && typeof x === 'object' && x.title === D.dataConfirmTitle.replace('{name}', NAME('history')));
+    check('§4.2 点某一类的「清空」→ 先弹危险样式的二次确认（标题点名这一类、说清删了找不回来）；没确认之前一个请求都不发',
+      !!ask1 && ask1.danger === true && ask1.body === D.dataConfirmBody && ask1.confirmLabel === D.dataConfirmBtn && clearSpy.length === 0
+      && /title: fmt\(t\('dataConfirmTitle'\), \{ name \}\)/.test(src) && /danger: true,\s+confirmLabel: t\('dataConfirmBtn'\)/.test(src),
+      ask1 ? JSON.stringify(ask1) : '没弹确认');
+    const sAll = setCalls.length;
+    btnOf(rowOf(secOf(t1), 'all')).props.onClick();
+    await tick();
+    const askAll = setCalls.slice(sAll).find((x) => x && typeof x === 'object' && x.title === D.dataAllConfirmTitle);
+    check('§4.2 点「全部清空」→ 另一套更重的确认（全部 / 相当于回到刚装好的样子），也是危险样式；没确认不清',
+      !!askAll && askAll.danger === true && askAll.body === D.dataAllConfirmBody && askAll.confirmLabel === D.dataConfirmBtn && clearSpy.length === 0 && /dataAllConfirmBody: '[^']*删了找不回来/.test(src),
+      askAll ? JSON.stringify(askAll) : '没弹确认');
+    const c0 = withDialog();
+    btnOf(rowOf(secOf(c0.tree), 'history')).props.onClick();
+    c0.btns[0].props.onClick();
+    await tick();
+    c0.cleanup();
+    check('§4.2 确认框里点「取消」→ 什么都不清', c0.btns.length === 2 && clearSpy.length === 0);
+    const c1 = withDialog();
+    btnOf(rowOf(secOf(c1.tree), 'history')).props.onClick();
+    check('§4.2 确认框没答之前：不清', clearSpy.length === 0);
+    c1.btns[1].props.onClick();
+    await tick();
+    c1.cleanup();
+    check('§4.2 点「清空」确认 → 清的就是点的那一类', clearSpy.length === 1 && clearSpy[0] === 'history');
+    const c2 = withDialog();
+    btnOf(rowOf(secOf(c2.tree), 'all')).props.onClick();
+    c2.btns[1].props.onClick();
+    await tick();
+    c2.cleanup();
+    check('§4.2 「全部清空」确认 → 一次、类别是 all', clearSpy.length === 2 && clearSpy[1] === 'all');
+    /* 清的时候 / 结果行（状态在服务的 store 里，界面照着摆） */
+    const doing = renderD({}, { ...state, clearing: 'history' });
+    check('§4.2 正在清：那一行的钮写「正在清…」并灰着，别的钮也灰着（一次只清一样）',
+      textOf(btnOf(rowOf(secOf(doing), 'history'))) === D.dataClearing && btnOf(rowOf(secOf(doing), 'history')).props.disabled === true
+      && btnOf(rowOf(secOf(doing), 'likes')).props.disabled === true && btnOf(rowOf(secOf(doing), 'all')).props.disabled === true);
+    const withLast = (last, over) => secOf(renderD({}, { ...state, last, ...(over || {}) }));
+    const n1 = lineOf(withLast({ category: 'history', ok: true, at: 5, receipt: { rescanning: false, removedDirectory: null, skipped: [] } }), 'dshm-data-note');
+    check('§4.2 清完说一声清的是哪一类（role=status），没别的就不多话', !!n1 && n1.props.role === 'status' && textOf(n1) === D.dataDone.replace('{name}', NAME('history')), n1 ? textOf(n1) : '(没有结果行)');
+    const n2 = lineOf(withLast({ category: 'all', ok: true, at: 5, receipt: { rescanning: true, removedDirectory: '/tmp/搬走的文件夹', skipped: [{ path: 'a' }, { path: 'b' }] } }), 'dshm-data-note');
+    check('§4.2 回执里有话 → 接在后面：曲库在重扫、从曲库里摘掉了哪个自选目录、几个文件没删掉',
+      !!n2 && textOf(n2).startsWith(D.dataDone.replace('{name}', D.dataClearAll)) && textOf(n2).includes(D.dataRescanning) && textOf(n2).includes(D.dataRemovedDir.replace('{path}', '/tmp/搬走的文件夹')) && textOf(n2).includes(D.dataSkipped.replace('{n}', '2')), n2 ? textOf(n2) : '(没有结果行)');
+    const err409 = Object.assign(new Error('正在忙'), { status: 409, body: { error: '正在忙', code: 'BUSY', busy: [{ id: 'download', label: '下载进行中' }, { id: 'zzz', label: '别的活' }] } });
+    const n3 = lineOf(withLast({ category: 'history', ok: false, at: 5, error: err409 }), 'dshm-data-note');
+    check('§4.2 点下去才撞上「正在忙」（409）→ role=alert 说清谁在忙、等它做完再来',
+      !!n3 && n3.props.role === 'alert' && textOf(n3) === D.dataBusy.replace('{who}', D.dataBusyDownload + '、' + '别的活'), n3 ? textOf(n3) : '(没有结果行)');
+    const n4 = lineOf(withLast({ category: 'history', ok: false, at: 5, error: new Error('HTTP 500') }), 'dshm-data-note');
+    check('§4.2 别的失败 → role=alert 带上原因', !!n4 && n4.props.role === 'alert' && textOf(n4) === D.dataFailed.replace('{error}', 'HTTP 500'));
+    check('§4.2 之前的成功提示在下一次渲染里不再出现（结果行只认最近一次）', !lineOf(withLast(null), 'dshm-data-note'));
+    /* 读失败 / 老主机 / 首启 */
+    setMap(mkMap());
+    const failedTree = renderD({}, { ...fresh, loaded: true, error: 'HTTP 500' }); const failedSec = secOf(failedTree);
+    const retryBtn = btnsOf(failedSec).find((b) => textOf(b) === D.dataRetry); const l0 = loads.length;
+    check('§4.2 地图没读成 → 这一节还在，一句 role=alert 带原因 +「重新读取」；不摆列表',
+      !!failedSec && rowsOf(failedSec).length === 0 && !!lineOf(failedSec, 'dshm-data-note') && lineOf(failedSec, 'dshm-data-note').props.role === 'alert' && textOf(lineOf(failedSec, 'dshm-data-note')) === D.dataLoadFailed.replace('{error}', 'HTTP 500') && !!retryBtn && loads.length === l0,
+      failedSec ? textOf(failedSec).slice(0, 120) : '(没有这一节)');
+    if (retryBtn) retryBtn.props.onClick();
+    check('§4.2 点「重新读取」→ 再读一次', loads.length === l0 + 1);
+    const old = renderD({}, { loaded: true, unsupported: true, map: null });
+    check('§4.2 老主机（没有这条路由）→ 整节不摆，也不去读', !secOf(old) && loads.length === l0 + 1);
+    const noSvc = renderD({ dataMap: undefined, useData: (sel) => sel({}) });
+    check('§4.2 没拿到数据服务（组件单独挂）→ 不摆、不抛错', !secOf(noSvc));
+    const fr = renderD({ useOnboarding: (sel) => sel({ ...onboardingState, completed: false }) }, fresh);
+    check('§4.2 首次引导里不摆这一节，也不去读', !secOf(fr) && loads.length === l0 + 1 && !walk(fr).some((nd) => cls(nd) === 'dshm-data-list'));
+    /* 真服务：读 = GET；清 = POST（JSON 体）；回执里的客户端键逐个删、清到的类逐个刷新；清完重读地图 */
+    const realData = services.music.dataMap; const realFetchD = sandbox.fetch; const seenD = [];
+    const reply = mkMap({ dataDir: '/tmp/dsh-music-data' });
+    let receipt = { cleared: true, categories: ['settings'], client: ['dsh-music.prefs'], removed: [], skipped: [], rescanning: false, removedDirectory: null };
+    const seenGet = () => seenD.filter((x) => x.m === 'GET' && x.u.endsWith('/dsh-music/api/data')).length;
+    sandbox.fetch = async (url, init) => {
+      const u = String(url).split('?')[0]; const m = (init && init.method) || 'GET';
+      const hdr = (init && init.headers) || {};
+      seenD.push({ m, u, type: hdr['Content-Type'], body: init && init.body });
+      if (m === 'POST' && u.endsWith('/dsh-music/api/data/clear')) return { ok: true, status: 200, json: async () => receipt };
+      if (m === 'GET' && u.endsWith('/dsh-music/api/data')) return { ok: true, status: 200, json: async () => reply };
+      return { ok: false, status: 500, json: async () => ({ error: '测试桩' }) };
+    };
+    await realData.load();
+    const s1 = realData.source.getSnapshot();
+    check('§4.2 数据服务 load() = GET /dsh-music/api/data；地图原样进 store（目录、各类大小、忙不忙、客户端键），不标 unsupported',
+      seenGet() === 1 && s1.loaded === true && s1.unsupported === false && s1.error === null && s1.map && s1.map.dataDir === '/tmp/dsh-music-data'
+      && s1.map.categories.length === CATS.length && s1.map.categories[2].bytes === 5 * 1048576 && s1.map.client.length === 2, JSON.stringify(seenD));
+    localStorage.setItem('dsh-music.prefs', JSON.stringify({ theme: 'record', bg: 'dune', volume: 0.5 }));
+    uiStore.set({ theme: 'record', bg: 'dune' });
+    const out = await realData.clear('settings');
+    const s2 = realData.source.getSnapshot(); const uiNow = uiStore.getSnapshot();
+    const post = seenD.find((x) => x.m === 'POST');
+    check('§4.2 数据服务 clear(settings) = POST /dsh-music/api/data/clear、JSON 体 {category}；回执原样交给调用方；清完 clearing 落下、重读一次地图',
+      !!post && post.body === '{"category":"settings"}' && post.type === 'application/json' && out === receipt && s2.clearing === null && seenGet() === 2 && s2.last && s2.last.ok === true && s2.last.category === 'settings' && s2.last.receipt === receipt,
+      JSON.stringify(post) + ' get=' + seenGet());
+    check('§4.2 回执里的客户端键逐个删：dsh-music.prefs 没了；主题和背景立刻回默认，且不把偏好键又写回去',
+      localStorage.getItem('dsh-music.prefs') === null && uiNow.theme === 'classic' && uiNow.bg === 'logo', JSON.stringify({ prefs: localStorage.getItem('dsh-music.prefs'), theme: uiNow.theme, bg: uiNow.bg }));
+    check('§4.2 清到哪些类就刷哪些服务：settings → 设置服务和新版本服务各自重读一次主机（别的类不动）',
+      seenD.filter((x) => x.m === 'GET' && /\/(dsh-music\/api\/)(settings|update-check)$/.test(x.u)).length === 2 && !seenD.some((x) => x.m === 'GET' && /\/dsh-music\/api\/(history|playlists|library\/likes|sync\/status)$/.test(x.u)), JSON.stringify(seenD.map((x) => x.m + ' ' + x.u)));
+    /* 响度键：窗口自己的播放器丢掉内存里的表 */
+    const win = () => { const svc = {}; const disposers = []; mod.apply({ ...ctx, effect: (fn) => { const r = fn(); if (typeof r === 'function') disposers.push(r); return r; }, slots: { inject: ctx.slots.inject, register: (def) => { if (def.inject) svc[def.id || def.key || def.name] = def.inject(); return { dispose: noop }; } } }); return { svc, player: svc.music.player, close: () => { for (const d of disposers.splice(0)) d(); } }; };
+    localStorage.setItem('dsh-music.loudness', JSON.stringify({ v: 1, recs: { k1: { l: -5, p: -1, t: 100, at: 1 } } })); /* 存盘格式带 v: 1，不带的不认 */
+    const w = win();
+    const savedBefore = w.player.source.getSnapshot().loudness.saved;
+    receipt = { cleared: true, categories: ['cache'], client: ['dsh-music.loudness'], removed: [], skipped: [], rescanning: true, removedDirectory: null };
+    let threw = null;
+    try { await w.svc.music.dataMap.clear('cache'); } catch (e) { threw = e; }
+    const savedAfter = w.player.source.getSnapshot().loudness.saved;
+    const loudLeft = localStorage.getItem('dsh-music.loudness');
+    w.close();
+    check('§4.2 清到缓存：dsh-music.loudness 删掉，这个窗口的播放器把内存里的响度表也丢掉（之后边放边量重新攒）；清不到的界面键不动',
+      savedBefore === 1 && savedAfter === 0 && loudLeft === null && threw === null, JSON.stringify({ savedBefore, savedAfter, loudLeft, threw: String(threw) }));
+    sandbox.fetch = async (url, init) => { const u = String(url).split('?')[0]; const m = (init && init.method) || 'GET'; seenD.push({ m, u });
+      if (m === 'POST') return { ok: false, status: 409, json: async () => ({ error: '正在忙（下载进行中）', code: 'BUSY', busy: [{ id: 'download', label: '下载进行中' }] }) };
+      if (u.endsWith('/dsh-music/api/data')) return { ok: false, status: 404, json: async () => ({ message: '没有这条路由' }) }; return { ok: false, status: 500, json: async () => ({ error: 'x' }) }; };
+    let errClear = null;
+    try { await realData.clear('history'); } catch (e) { errClear = e; }
+    const s3 = realData.source.getSnapshot();
+    check('§4.2 主机回 409 → 记下「没清成」（带状态码和主机的 busy 清单，界面据此说谁在忙）再原样抛给调用方；clearing 落下',
+      !!errClear && errClear.status === 409 && Array.isArray(errClear.body && errClear.body.busy) && s3.clearing === null && s3.last && s3.last.ok === false && s3.last.error === errClear && s3.last.category === 'history', errClear ? errClear.status + ' ' + JSON.stringify(errClear.body) : '没抛');
+    await realData.load();
+    const s4 = realData.source.getSnapshot();
+    check('§4.2 老主机回 404 → 标 unsupported（界面整节不摆），不算报错', s4.unsupported === true && s4.error === null);
+    sandbox.fetch = async () => { throw new Error('网络断了'); };
+    let errLoad = null;
+    try { await realData.load(); } catch (e) { errLoad = e; }
+    const s5 = realData.source.getSnapshot();
+    check('§4.2 读地图时网络断了 → 记下原因（界面给「重新读取」）、loaded 落下',
+      errLoad === null && s5.unsupported === false && typeof s5.error === 'string' && s5.error.length > 0, JSON.stringify({ errLoad: String(errLoad), error: s5.error }));
+    let errNet = null;
+    try { await realData.clear('logs'); } catch (e) { errNet = e; }
+    const s6 = realData.source.getSnapshot();
+    check('§4.2 清的时候网络断了 → 记下没清成再抛；clearing 落下（钮不再灰）', !!errNet && s6.clearing === null && s6.last && s6.last.ok === false && s6.last.category === 'logs');
+    sandbox.fetch = realFetchD;
+    uiStore.set({ theme: 'classic', bg: 'logo' });
+    check('locale: §4.2 的 key 中英各一份、非空（标题 / 说明 / 11 个类别名 / 11 条说明 / 大小 / 按钮 / 忙 / 回执 / 失败 / 重读）',
+      ['setDataTitle', 'setDataHint', 'dataLoading', 'dataSize', 'dataSizeOne', 'dataClearBtn', 'dataClearing', 'dataClearAll', 'dataConfirmTitle', 'dataConfirmBody', 'dataAllConfirmTitle', 'dataAllConfirmBody', 'dataConfirmBtn', 'dataBusyDownload', 'dataBusyPreview', 'dataBusyStarter', 'dataBusyLikedSync', 'dataBusyAppleSync', 'dataBusyAppleWatcher', 'dataBusyNow', 'dataOther', 'dataKept', 'dataDone', 'dataRescanning', 'dataRemovedDir', 'dataSkipped', 'dataBusy', 'dataFailed', 'dataLoadFailed', 'dataRetry',
+        ...CATS.map((c) => 'dataCat_' + c), ...CATS.map((c) => 'dataHint_' + c)].every((k) => (src.match(new RegExp('\\b' + k + ": '[^']+'", 'g')) || []).length === 2));
+    check('§4.2 样式：列表 / 行 / 类别名 / 大小 / 说明 / 清空钮 / 忙的说明 / 结果行都在样式表里',
+      [/\.dshm-data-list\{/, /\.dshm-data-row\{/, /\.dshm-data-text\{/, /\.dshm-data-name\{/, /\.dshm-data-size\{/, /\.dshm-data-what\{/, /\.dshm-data-clear:focus-visible\{/, /\.dshm-data-row-all/, /\.dshm-data-busy\{/, /\.dshm-data-other\{/, /\.dshm-data-kept\{/, /\.dshm-data-note\{/].every((re) => re.test(src)));
   }
   /* 复原 */
   if (prefsKeep == null) localStorage.removeItem('dsh-music.prefs'); else localStorage.setItem('dsh-music.prefs', prefsKeep);

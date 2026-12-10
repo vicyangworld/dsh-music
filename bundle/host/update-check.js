@@ -288,6 +288,11 @@ export function createUpdateCheck(deps = {}) {
     offChange = null
   }
 
+  /** §4.2：丢掉「上次查到的结果」（清「偏好」用）。文件由调用方删；正在查的那一次让它查完——结果只进内存状态。 */
+  function reset() {
+    st = { ...EMPTY }
+  }
+
   return {
     load,
     status,
@@ -295,6 +300,7 @@ export function createUpdateCheck(deps = {}) {
     start,
     poke,
     dispose,
+    reset,
     get busy() {
       return flying !== null
     },

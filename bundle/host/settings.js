@@ -49,6 +49,30 @@ export function createSettings({ storage, config = {}, logger } = {}) {
     },
     /** 同步读当前值（监听器 / 接线用，不卡在磁盘上；load() 之前回默认值）。 */
     current: effective,
+    /** §4.2：回默认值（清「偏好」用）。只动内存、不落盘——文件由调用方删；写死的键不动。
+     * 有变化才喊监听器一次，回「是否变了」。 */
+    async reset() {
+      await load()
+      let changed = false
+      for (const k of SETTING_KEYS) {
+        if (fixed.includes(k)) continue
+        if (values[k] !== SETTING_DEFAULTS[k]) {
+          values[k] = SETTING_DEFAULTS[k]
+          changed = true
+        }
+      }
+      if (changed) {
+        const now = effective()
+        for (const fn of [...listeners]) {
+          try {
+            fn(now)
+          } catch (err) {
+            warn(`dsh-music: 设置监听器异常: ${err.message}`)
+          }
+        }
+      }
+      return changed
+    },
     /** 部分更新：只认登记过且类型对的键，值没变不落盘不喊。回全量。 */
     async set(patch) {
       await load()

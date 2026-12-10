@@ -3,7 +3,7 @@
  * 管线原语复用 media-core（同一套 pick/process），与下载/spotify-sync 共享同一把锁（不并发）。
  * 播放路由 /dsh-music/preview/<sha16>.<ext>：文件名完全由 Host 生成并经正则校验，无用户输入拼接。 */
 import { mkdir, readdir, stat, rename, rm } from 'node:fs/promises'
-import { join } from 'node:path'
+import { join, relative } from 'node:path'
 import { createHash } from 'node:crypto'
 import { createPipelineLock } from './lock.js'
 import { createMediaCore, serveRangeFile } from './media-core.js'
@@ -18,12 +18,18 @@ export function previewKey(artist, title) {
   return createHash('sha1').update(`${normalizeZh(artist).trim()}::${normalizeZh(title).trim()}`).digest('hex').slice(0, 16)
 }
 
+/** 数据目录下的相对路径（回执里不带本机绝对路径）。 */
+function relativeToData(dataDir, p) {
+  return relative(dataDir, p).split('\\').join('/')
+}
+
 export function createPreview({ storage, library, config = {}, logger } = {}) {
   const core = createMediaCore({ storage, config, logger })
   const lock = createPipelineLock(config.pipelineLockPath)
   const warn = (msg) => logger?.warn?.(msg)
   const previewDir = join(storage.dataDir, 'cache', 'preview')
   let job = null
+  let workdirNow = null // 在用的工作目录（清数据时跳过它）
   let disposed = false
 
   async function findCached(key16) {
@@ -73,6 +79,7 @@ export function createPreview({ storage, library, config = {}, logger } = {}) {
           return
         }
         await mkdir(workdir, { recursive: true })
+        workdirNow = workdir
         const outDir = join(workdir, 'out')
         await mkdir(outDir, { recursive: true })
         const result = await core.processItem(item, outDir, workdir)
@@ -94,6 +101,7 @@ export function createPreview({ storage, library, config = {}, logger } = {}) {
         snapshot.error = `试听失败：${err.message.slice(0, 200)}`
       } finally {
         await rm(workdir, { recursive: true, force: true }).catch(() => {})
+        if (workdirNow === workdir) workdirNow = null
         await lock.release()
         snapshot.running = false
       }
@@ -148,6 +156,10 @@ export function createPreview({ storage, library, config = {}, logger } = {}) {
     serve,
     trimLru,
     previewDir,
+    /* §4.2：清数据前问「试听在不在跑、哪个目录在用」 */
+    isRunning: () => job?.running === true,
+    isBusy: () => job?.running === true,
+    tmpInUse: () => (workdirNow ? [{ path: relativeToData(storage.dataDir, workdirNow), what: '试听' }] : []),
     checkVerification: (item) => core.checkVerification(item),
     archive: (item) => core.archiveVerification(item),
     archiveHasMatch: (item) => core.archiveHasMatch(item),

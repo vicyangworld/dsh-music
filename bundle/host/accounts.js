@@ -65,6 +65,12 @@ export function createAccounts({ storage, logger } = {}) {
       }
       return had
     },
+    /** §4.2：清「登录与账号」用——丢掉内存里的全部账号。先等排队里的写落定（否则它会把刚删掉的文件写回来）。
+     * 磁盘文件由调用方删。 */
+    async forget() {
+      await chain
+      cache = null
+    },
     /** 脱敏摘要：绝不含 cookie */
     async summary() {
       const data = await load()

@@ -14,7 +14,7 @@
  *  - 插件重载 / 停用打断批次时，没下完的 key 落盘到 ingest-resume.json，下次启动交给入库任务自动续跑。 */
 import { mkdir, readFile, rm } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { join, relative } from 'node:path'
 import { createPipelineLock } from './lock.js'
 import { createMediaCore, sanitize } from './media-core.js'
 
@@ -46,6 +46,7 @@ export function createDownload({ storage, library, config = {}, logger }) {
   let disposed = false
   let job = null // 当前批次（可序列化状态：items 按执行顺序排列）
   let ctl = null // 当前批次的运行时句柄 { sources, finishing, done, resolve }
+  let workdirNow = null // 在用的工作目录（清数据时跳过它）
   const aborted = new WeakSet() // 被用户停止的「正在下载」条目：processItem 返回后按 cancelled 收尾而不是 fail
   const interrupted = new Set() // dispose 之后才失败的那首（yt-dlp 被 kill）：key 也要进续跑清单
   const CANCEL_NOTE = '已停止'
@@ -118,6 +119,7 @@ export function createDownload({ storage, library, config = {}, logger }) {
       try {
         await mkdir(OUT_DIR, { recursive: true })
         await mkdir(workdir, { recursive: true })
+        workdirNow = workdir
         for (;;) {
           if (disposed) break
           const idx = snapshot.items.findIndex((it) => it.status === 'pending')
@@ -205,6 +207,7 @@ export function createDownload({ storage, library, config = {}, logger }) {
           }
         }
         await rm(workdir, { recursive: true, force: true }).catch(() => {})
+        if (workdirNow === workdir) workdirNow = null
         await lock.release()
         snapshot.running = false
         snapshot.finishedAt = Date.now()
@@ -308,6 +311,10 @@ export function createDownload({ storage, library, config = {}, logger }) {
       return copy
     },
     archiveVerification: (item) => core.archiveVerification(item),
+    /* §4.2：清数据前问「下载在不在跑、哪个目录在用」 */
+    isRunning: () => Boolean(job?.running),
+    isBusy: () => Boolean(job?.running),
+    tmpInUse: () => (workdirNow ? [{ path: relative(storage.dataDir, workdirNow), what: '下载' }] : []),
     dispose() {
       disposed = true
       core.killAll()

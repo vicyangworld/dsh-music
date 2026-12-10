@@ -48,6 +48,7 @@ export function createAppleImportWatcher(params) {
   const pending = new Map()
   /** abs path → 因 EBUSY 重试的次数 */
   const retries = new Map()
+  let taking = 0 // 正在处理中的文件数（去抖定时器之外的「在用」）
 
   appleSync.setAutoImport(target ? { enabled: true, dir: target } : { enabled: false, dir: null })
 
@@ -65,6 +66,15 @@ export function createAppleImportWatcher(params) {
     clearTimeout(pending.get(file))
     pending.delete(file)
     if (stopped) return
+    taking++
+    try {
+      await takeNow(file)
+    } finally {
+      taking--
+    }
+  }
+
+  async function takeNow(file) {
     try {
       const st = await stat(file).catch(() => null)
       if (!st || !st.isFile() || st.size < 2 || st.size > MAX_BYTES) return
@@ -128,6 +138,8 @@ export function createAppleImportWatcher(params) {
 
   return {
     dir: target,
+    /** §4.2：有导出文件在去抖 / 重试 / 处理中 = 在用（清数据前问）。 */
+    isBusy: () => pending.size > 0 || retries.size > 0 || taking > 0,
     dispose() {
       stopped = true
       for (const timer of pending.values()) clearTimeout(timer)

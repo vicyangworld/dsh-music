@@ -533,8 +533,24 @@ export function createAppleSync(params) {
     return { ok: true, unlinked }
   }
 
+  /* §4.2：清数据前问「导入 / 同步在不在跑」 */
+  function isBusy() {
+    return busy
+  }
+
+  /** 清「登录与账号」用：丢掉内存里的快照和没走完的导入会话。调用方先确认不忙；磁盘文件由调用方删。
+   * 不调 disconnect()——那会解除 ♥ 的 apple 来源关系，♥ 是用户的数据，不在这一类里。 */
+  async function forget() {
+    await storage.settled?.(stateFile())
+    await storage.settled?.(playlistsFile())
+    sessions.clear()
+    stateCache = null
+    nativeStatusCache = null
+    exportToken = null
+  }
+
   schedule()
-  return { SOURCE, native, status, createSession, ingest, checkOrigin, syncNative, importFiles, applySnapshot, run, refresh, getPlaylists, clearCache, disconnect, setAutoImport, exportToken: () => ensureExportToken(), stateFile, playlistsFile, dispose() { disposed = true; clearTimer(timer); sessions.clear() } }
+  return { SOURCE, native, status, createSession, ingest, checkOrigin, syncNative, importFiles, applySnapshot, run, refresh, getPlaylists, clearCache, disconnect, setAutoImport, exportToken: () => ensureExportToken(), isBusy, forget, stateFile, playlistsFile, dispose() { disposed = true; clearTimer(timer); sessions.clear() } }
 }
 
 /** HTTP 路由。ingest 路由单独处理 CORS / OPTIONS / Origin 校验（书签脚本来自 https://music.apple.com）。 */

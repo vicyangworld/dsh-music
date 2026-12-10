@@ -94,5 +94,9 @@ export function createStorage(config = {}) {
     readJson: readJsonWithBackup,
     writeJson: writeJsonAtomic,
     writeFile: writeFileAtomic,
+    /** 等这个路径上在途的原子写落定（清数据前用：文件删了，排队里的写别再把它写回来）。 */
+    settled: (file) => locks.get(file) ?? Promise.resolve(),
+    /** 这个文件此刻有没有写在途（数据地图据此认出「自己写到一半的临时文件」，不当成残留）。 */
+    writing: (file) => locks.has(file),
   }
 }

@@ -31,10 +31,13 @@ export function createOnboarding({ storage, library, starter, config = {}, logge
   const file = join(storage.dataDir, 'onboarding.json')
   let saved = null
   let loaded = false
+  let generation = 0 // forget() 之后，还没读完的旧文件别再灌回内存
 
   async function load() {
     if (loaded) return saved
+    const stamp = generation
     const raw = await storage.readJson(file, null)
+    if (stamp !== generation) return load()
     saved = raw && typeof raw === 'object' && !Array.isArray(raw)
       ? { completed: false, mode: null, prefs: {}, libraryPath: null, completedAt: null, ...raw }
       : { completed: false, mode: null, prefs: {}, libraryPath: null, completedAt: null }
@@ -167,7 +170,26 @@ export function createOnboarding({ storage, library, starter, config = {}, logge
     return { state: await state(), startedStarter }
   }
 
-  return { file, state, complete }
+  /** §4.2：清「首启设置」用——回到「还没选过」。欢迎页挂上去的自选音乐目录从曲库摘掉（只摘登记，
+   * 目录和里面的歌一个不动，摘了会重扫一次）。磁盘文件由调用方删；回 { removedDirectory }（没摘到是 null）。 */
+  async function forget() {
+    await storage.settled?.(file)
+    const was = saved?.libraryPath ?? null
+    let removedDirectory = null
+    if (was) {
+      try {
+        if (await library.removeDirectory(was, 'custom')) removedDirectory = was
+      } catch (err) {
+        warn(`dsh-music: 摘掉自选音乐目录失败: ${err.message}`)
+      }
+    }
+    generation++
+    saved = null
+    loaded = false
+    return { removedDirectory }
+  }
+
+  return { file, state, complete, forget }
 }
 
 export function registerOnboardingRoutes(webServer, { onboarding, logger }) {

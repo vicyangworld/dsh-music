@@ -76,6 +76,59 @@ window.__ModuleLoader__.load({
       setUpdateCheckLabel: '自动检查新版本',
       setUpdateCheckHint: '开着：主机每 24 小时去 npm 上看一眼本包有没有更新的版本，只在真有更新时在这页顶部提一句；关了：一个请求都不发，想知道有没有新版本就自己看插件列表。',
       updateCheckNow: '现在检查',
+      /* §4.2 清空插件数据 */
+      setDataTitle: '清空插件数据',
+      setDataHint: '插件存在这台电脑上的东西都在下面：每一类占多大、清了会丢什么。点「清空」会再问一次。',
+      dataLoading: '正在清点…',
+      dataSize: '{size} · {n} 个文件',
+      dataSizeOne: '{size} · 1 个文件',
+      dataClearBtn: '清空',
+      dataClearing: '正在清…',
+      dataClearAll: '全部数据',
+      dataConfirmTitle: '清空「{name}」？',
+      dataConfirmBody: '这一项删掉就找不回来了，没法撤销。',
+      dataAllConfirmTitle: '清空全部数据？',
+      dataAllConfirmBody: '登录、「我喜欢」、歌单、播放记录、设置都会回到刚装好的样子，回收站里的歌删了找不回来。真的要清吗？',
+      dataConfirmBtn: '确认清空',
+      dataBusyDownload: '下载',
+      dataBusyPreview: '试听',
+      dataBusyStarter: '首套示例曲',
+      dataBusyLikedSync: '「我喜欢」同步',
+      dataBusyAppleSync: 'Apple Music 同步',
+      dataBusyAppleWatcher: 'Apple Music 导入',
+      dataBusyNow: '{who}还没做完，等它做完再来清。',
+      dataBusy: '没清成：{who}还没做完，等它做完再来。',
+      dataOther: '还有 {n} 个不认识的文件没列出来，合计 {size}。',
+      dataKept: '有 {n} 个文件特意没动：{why}',
+      dataDone: '已清空「{name}」。',
+      dataRescanning: '曲库正在重新扫描，稍等一会儿就回来。',
+      dataRemovedDir: '曲库里摘掉了自选的音乐目录 {path}（目录和歌都没动）。',
+      dataSkipped: '有 {n} 个文件没删掉（多半正被别的程序占用）。',
+      dataFailed: '没清成：{error}',
+      dataLoadFailed: '没读到清单：{error}',
+      dataRetry: '重新读取',
+      dataCat_likes: '我喜欢',
+      dataHint_likes: '点过 ♥ 的歌、不喜欢的记录和「取消喜欢」名单。歌单和播放记录不受影响。',
+      dataCat_playlists: '歌单',
+      dataHint_playlists: '自己建的和生成的歌单（含生成条件）。歌还在原处，只是列表没了。',
+      dataCat_history: '播放与下载记录',
+      dataHint_history: '播放时间线、播放次数和下载批次记录。已入库的歌不受影响。',
+      dataCat_reco: '推荐页',
+      dataHint_reco: '推荐页看过的记录、状态和抓下来的榜单。下次打开重新拉。',
+      dataCat_settings: '偏好',
+      dataHint_settings: '主机设置回默认（自动重扫、新版本提示），播放器的界面和播放偏好回默认，上次查版本的结果清掉。',
+      dataCat_cache: '缓存',
+      dataHint_cache: '曲库索引（会自动重扫重建）、封面、歌手资料、试听缓存、上次播到哪、入库续跑清单和陈旧的临时文件。正在用的临时目录不动。',
+      dataCat_lyrics: '歌词',
+      dataHint_lyrics: '逐首的歌词缓存（含线上来源）和「歌词不对」的反馈记录。下次播放重新取。',
+      dataCat_trash: '回收站',
+      dataHint_trash: '从曲库删掉、还没彻底删除的歌——清了就找不回来。',
+      dataCat_logs: '诊断日志',
+      dataHint_logs: '主机的诊断日志和面板上报的异常记录。',
+      dataCat_accounts: '登录与账号',
+      dataHint_accounts: '网易云 / QQ / 汽水的登录凭据和设备状态、「我喜欢」同步差分、Apple Music 导入快照。点过 ♥ 的歌不动。',
+      dataCat_onboarding: '首启设置',
+      dataHint_onboarding: '欢迎页的设置和首套示例曲的进度；欢迎页挂上去的自选音乐目录从曲库摘掉（目录和歌都不动）。',
       updateChecking: '正在查…',
       updateAvailable: '有新版本 {version}（当前 {current}）',
       updateAsk: '在对话里对模型说：把 dsh-music 插件更新到 {version}',
@@ -915,6 +968,59 @@ window.__ModuleLoader__.load({
       setUpdateCheckLabel: 'Check for updates automatically',
       setUpdateCheckHint: 'On: every 24 hours the host asks npm whether a newer version of this plugin exists, and the top of this page mentions it only when there is one. Off: no request is ever sent — look at the plugin list yourself if you want to know.',
       updateCheckNow: 'Check now',
+      /* §4.2 Clear plugin data */
+      setDataTitle: 'Clear plugin data',
+      setDataHint: 'Everything the plugin keeps on this computer is listed below: how big each part is and what you lose by clearing it. Clearing always asks first.',
+      dataLoading: 'Counting…',
+      dataSize: '{size} · {n} files',
+      dataSizeOne: '{size} · 1 file',
+      dataClearBtn: 'Clear',
+      dataClearing: 'Clearing…',
+      dataClearAll: 'All data',
+      dataConfirmTitle: 'Clear “{name}”?',
+      dataConfirmBody: 'This cannot be undone. It is gone once cleared.',
+      dataAllConfirmTitle: 'Clear all data?',
+      dataAllConfirmBody: 'Sign-ins, liked songs, playlists, play history and settings go back to a fresh install, and songs in the trash cannot be recovered. Clear everything?',
+      dataConfirmBtn: 'Clear it',
+      dataBusyDownload: 'Downloads',
+      dataBusyPreview: 'Preview',
+      dataBusyStarter: 'Starter songs',
+      dataBusyLikedSync: 'Liked-songs sync',
+      dataBusyAppleSync: 'Apple Music sync',
+      dataBusyAppleWatcher: 'Apple Music import',
+      dataBusyNow: '{who} still running. Wait for it to finish before clearing.',
+      dataBusy: 'Not cleared: {who} still running. Wait for it to finish.',
+      dataOther: '{n} unrecognized files are not listed, {size} in total.',
+      dataKept: '{n} files are deliberately left alone: {why}',
+      dataDone: 'Cleared “{name}”.',
+      dataRescanning: 'The library is being rescanned; it will be back shortly.',
+      dataRemovedDir: 'The music folder {path} was detached from the library (the folder and its songs are untouched).',
+      dataSkipped: '{n} files could not be deleted (probably in use by another program).',
+      dataFailed: 'Not cleared: {error}',
+      dataLoadFailed: 'Could not read the list: {error}',
+      dataRetry: 'Read again',
+      dataCat_likes: 'Liked',
+      dataHint_likes: 'Songs you have liked, dislikes, and the unlike list. Playlists and play history are not affected.',
+      dataCat_playlists: 'Playlists',
+      dataHint_playlists: 'Playlists you created or generated (with their rules). The songs stay; only the lists go.',
+      dataCat_history: 'Play and download history',
+      dataHint_history: 'The play timeline, play counts and download batches. Songs in the library are not affected.',
+      dataCat_reco: 'Recommendations',
+      dataHint_reco: 'What the recommendations page has seen, its state and fetched charts. Pulled again next time.',
+      dataCat_settings: 'Preferences',
+      dataHint_settings: 'Host settings go back to defaults (auto rescan, update notice), so do the player interface and playback preferences; the last update check is forgotten.',
+      dataCat_cache: 'Cache',
+      dataHint_cache: 'Library index (rebuilt by an automatic rescan), covers, artist profiles, preview cache, last played position, ingest resume list and stale temp files. Temp folders in use are left alone.',
+      dataCat_lyrics: 'Lyrics',
+      dataHint_lyrics: 'Per-song lyric cache (online sources included) and wrong-lyrics reports. Fetched again on next play.',
+      dataCat_trash: 'Trash',
+      dataHint_trash: 'Songs removed from the library but not deleted yet. Once cleared they cannot be recovered.',
+      dataCat_logs: 'Diagnostic logs',
+      dataHint_logs: 'Host diagnostic logs and errors reported by the panel.',
+      dataCat_accounts: 'Sign-ins and accounts',
+      dataHint_accounts: 'NetEase / QQ / Qishui credentials and device state, liked-sync deltas, Apple Music import snapshots. Liked songs are not touched.',
+      dataCat_onboarding: 'First-run setup',
+      dataHint_onboarding: 'Welcome-page settings and starter-song progress; the music folder you attached on the welcome page is detached from the library (the folder and its songs are not touched).',
       updateChecking: 'Checking…',
       updateAvailable: 'Version {version} is available (you have {current})',
       updateAsk: 'Tell the model in the conversation: update the dsh-music plugin to {version}',
@@ -3351,6 +3457,26 @@ window.__ModuleLoader__.load({
 .dshm-set-update-copy:hover{background:var(--dsw-alias-interactive-bg-hover);}
 .dshm-set-update-copy:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;}
 .dshm-set-about-version{margin:0;font-size:13px;line-height:1.6;color:var(--dsw-alias-label-secondary);}
+/* §4.2 清空插件数据：一行一类（名字 · 多大几个文件 · 清了丢什么）+ 一颗「清空」；最后一行全部清空（危险钮） */
+.dshm-data-list{display:flex;flex-direction:column;gap:6px;margin:12px 0 4px;}
+.dshm-data-row{display:flex;align-items:center;gap:14px;padding:9px 12px;border:1px solid var(--dsw-alias-border-l3);border-radius:12px;background:var(--dsw-alias-bg-layer-1);}
+.dshm-data-text{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;}
+.dshm-data-name{font-weight:600;color:var(--dsw-alias-label-primary);}
+.dshm-data-size{font-size:12px;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-secondary);}
+.dshm-data-what{flex-basis:100%;font-size:12px;line-height:1.55;color:var(--dsw-alias-label-secondary);}
+.dshm-data-clear{appearance:none;flex:none;margin:0;font:inherit;font-size:13px;line-height:1;padding:7px 14px;border-radius:999px;border:1px solid var(--dsw-alias-state-error-primary);background:transparent;color:var(--dsw-alias-state-error-primary);cursor:pointer;transition:background .15s,color .15s;}
+.dshm-data-clear:hover{background:var(--dsw-alias-state-error-primary);color:var(--dsw-alias-label-primary-inverted);}
+.dshm-data-clear:disabled{opacity:.5;cursor:not-allowed;background:transparent;color:var(--dsw-alias-state-error-primary);}
+.dshm-data-clear:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;}
+.dshm-data-row-all{border-color:var(--dsw-alias-state-error-primary);}
+.dshm-data-row-all .dshm-data-clear{background:var(--dsw-alias-state-error-primary);border-color:transparent;color:var(--dsw-alias-label-primary-inverted);}
+.dshm-data-row-all .dshm-data-clear:hover{filter:brightness(1.08);}
+.dshm-data-row-all .dshm-data-clear:disabled{opacity:.5;background:var(--dsw-alias-state-error-primary);color:var(--dsw-alias-label-primary-inverted);filter:none;}
+.dshm-data-busy{margin:10px 0 0;font-size:12px;line-height:1.55;color:var(--dsw-alias-label-secondary);}
+.dshm-data-other{margin:10px 0 0;font-size:12px;line-height:1.55;color:var(--dsw-alias-label-secondary);}
+.dshm-data-kept{margin:4px 0 0;font-size:12px;line-height:1.55;color:var(--dsw-alias-label-secondary);}
+.dshm-data-note{margin:10px 0 0;font-size:13px;line-height:1.55;color:var(--dsw-alias-label-primary);}
+.dshm-data-note[role=alert]{color:var(--dsw-alias-state-error-primary);}
 /* 九期：名单入口（取消喜欢名单 / 不喜欢名单）——跟随区块正文之后，弱化但可点 */
 .dshm-set-listlink{color:var(--dsw-alias-label-secondary);}
 .dshm-set-listlink:hover,.dshm-set-listlink:focus-visible{color:var(--dsw-alias-brand-primary);}
@@ -4271,6 +4397,9 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         /* §3.14 有新版本了：上次的检查结果（不发请求）/ 现在查一次 */
         updateCheck: () => request('/dsh-music/api/update-check'),
         updateCheckRun: () => request('/dsh-music/api/update-check/check', { method: 'POST' }),
+        /* §4.2 清空插件数据：主机那张地图（每类多大、清了丢什么 + 浏览器这边的键）/ 按类清 */
+        dataMap: () => request('/dsh-music/api/data'),
+        dataClear: (category) => request('/dsh-music/api/data/clear', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ category }) }),
         setSettings: (patch) => request('/dsh-music/api/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch || {}) }),
         lyrics: (trackId, refresh) => request('/dsh-music/api/lyrics?track=' + encodeURIComponent(trackId) + (refresh ? '&refresh=1' : '')),
         /* 0.8.23 歌词反馈与修正：候选清单 / 选一版 / 手动粘贴 / 恢复自动 / 只反馈 */
@@ -4772,6 +4901,63 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         return flying;
       }
       return { source: store, load, check };
+    }
+
+    /* §4.2：一个数占多大——给人看的字节数（不满 10 带一位小数；0 就是 0 B） */
+    function fmtBytes(n) {
+      const v = Number(n);
+      if (!Number.isFinite(v) || v <= 0) return '0 B';
+      const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+      let i = 0;
+      let x = v;
+      while (x >= 1024 && i < units.length - 1) { x /= 1024; i += 1; }
+      const rounded = x >= 10 || i === 0 ? Math.round(x) : Math.round(x * 10) / 10;
+      return rounded + ' ' + units[i];
+    }
+
+    /* §4.2 清空插件数据：主机那张地图（<数据目录>里每一类多大、清了丢什么，外加浏览器这边的两个键）。设置页打开时读一次；
+     * clear(category) 让主机按地图删，回执里写了「删掉哪些客户端键、清到哪些类」——这边逐个对齐：键从 localStorage 删掉、
+     * 对应的服务重读主机。对齐的某一步砸了不影响清空的结果（记一行日志，下一次读会补上）。主机没有这条路由（老版本）→ unsupported，界面整节不摆。 */
+    function createDataService(api, opts = {}) {
+      const store = createStore({ loaded: false, unsupported: false, loading: false, error: null, map: null, clearing: null, last: null });
+      const refresh = (opts && opts.refresh) || {};
+      const onClientKey = (opts && opts.onClientKey) || (() => {});
+      const safe = (label, fn) => {
+        try {
+          const r = fn();
+          if (r && typeof r.catch === 'function') r.catch((err) => console.warn('[dsh-music] 清空数据之后对齐失败：' + label, err));
+        } catch (err) { console.warn('[dsh-music] 清空数据之后对齐失败：' + label, err); }
+      };
+      const note = (ok, category, extra) => store.set({ last: { category, ok, at: Date.now(), ...extra } });
+      async function load() {
+        store.set({ loading: true });
+        try {
+          const map = await api.dataMap();
+          store.set({ loaded: true, unsupported: false, loading: false, error: null, map });
+        } catch (err) {
+          const status = err && err.status;
+          /* 没读到先留着手里那份地图（列表还在），只记原因——界面据此给「重新读取」 */
+          const unsupported = status === 404 || status === 405;
+          store.set({ loaded: true, unsupported, loading: false, error: unsupported ? null : (err && err.message) || String(err) });
+        }
+      }
+      async function clear(category) {
+        store.set({ clearing: category });
+        try {
+          const receipt = await api.dataClear(category);
+          for (const key of (receipt && receipt.client) || []) safe('删 ' + key, () => { localStorage.removeItem(key); onClientKey(key); });
+          for (const id of (receipt && receipt.categories) || []) safe('刷新 ' + id, () => { if (typeof refresh[id] === 'function') return refresh[id](); return undefined; });
+          note(true, category, { receipt });
+          await load();
+          return receipt;
+        } catch (err) {
+          note(false, category, { error: err });
+          throw err;
+        } finally {
+          store.set({ clearing: null });
+        }
+      }
+      return { source: store, load, clear };
     }
 
     /* ================================================================
@@ -5694,6 +5880,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         ensureBookmark,
         selectMethod: (method) => set({ method }),
         dismissError: () => set({ error: null }),
+        /* §4.2 清空插件数据：主机把 Apple Music 的会话 / 书签 / 快照忘掉了，手里这份也跟着丢，再按主机的状态重来 */
+        forget: () => { stopPoll(); set({ session: null, bookmark: null, result: null, status: null, playlists: null, playlistsError: null, error: null, syncing: false, importing: false }) },
         togglePlaylists: async () => {
           const st = store.getSnapshot()
           if (st.playlistsOpen) { set({ playlistsOpen: false }); return }
@@ -7324,6 +7512,15 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         setLoud({ state: 'active', measuredDb: known ? known.l : null, peakDb: known && typeof known.p === 'number' ? known.p : null, gainDb: base, from: known ? known.kind : null });
       }
 
+      /* §4.2 清空插件数据：丢掉内存里的响度表（磁盘上的键由数据服务删）。正在放的那首按「没有记录」重来——之后边放边量
+       * 会重新攒这一首；后台正在量的那一遍作废（它的结果不存）。 */
+      function forgetLoudness() {
+        for (const key of Object.keys(loudRecs.recs)) delete loudRecs.recs[key];
+        jobGen += 1;
+        jobTried.clear();
+        beginTrack();
+        setLoud({ saved: 0 });
+      }
       function saveRecord(key, reading) {
         loudRecs.recs[key] = mergeLoudnessRecord(loudRecs.recs[key], { l: reading.db, p: reading.peakDb, t: Math.round(reading.gatedSec), at: Date.now() });
         saveLoudness(loudRecs);
@@ -8705,6 +8902,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         setMode,
         cycleMode,
         setLoudness,
+        forgetLoudness,
         setEqOn,
         setEqBands,
         setEqPreset,
@@ -9383,7 +9581,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           : null);
     }
 
-    function SettingsView({ t, onboarding, useOnboarding, sync, useSync, likedSync, useLikedSync, appleSync, useAppleSync, section, onExit, onRoute, onViewLikes, useUi, onBg, theme, onTheme, onComposerControls, onComposerLyrics, useLikes, likes, library, themeSettingsOpen = THEME_SETTINGS_OPEN, player, usePlayer, hostSettings, useSettings, updateCheck, useUpdate }) {
+    function SettingsView({ t, onboarding, useOnboarding, sync, useSync, likedSync, useLikedSync, appleSync, useAppleSync, section, onExit, onRoute, onViewLikes, useUi, onBg, theme, onTheme, onComposerControls, onComposerLyrics, useLikes, likes, library, themeSettingsOpen = THEME_SETTINGS_OPEN, player, usePlayer, hostSettings, useSettings, updateCheck, useUpdate, dataMap, useData }) {
       const snap = useOnboarding((st) => st) || {}
       const firstRun = snap.completed !== true;
       /* 导入过的「我喜欢」里还没入库的数量：决定首启出口落到哪里（有 → 「我喜欢」列表，把「入库」摆到眼前；导入只标 ♥，新用户在这里最容易断线） */
@@ -9665,6 +9863,98 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                 onClick: () => { hostSettings.set({ updateCheck: value }); },
               }, value ? t('setLoudnessOn') : t('setLoudnessOff')))))
         : null;
+      /* §4.2 清空插件数据：照主机的地图一类一行（占多大、清了会丢什么），最后一行全部清空；每颗钮都要再确认一次。
+       * 「正在清」和「上一次清的结果」记在数据服务的 store 里（clearing / last），界面照着摆。 */
+      const dataSnap = dataMap ? (useData ? useData((st) => st) : dataMap.source.getSnapshot()) : null
+      const dataReady = !!(dataSnap && dataSnap.loaded)
+      const dataReading = !!(dataSnap && dataSnap.loading)
+      useEffect(() => {
+        if (firstRun || !dataMap || !dataSnap || dataSnap.unsupported || dataSnap.loaded || dataSnap.loading) return undefined
+        dataMap.load()
+        return undefined
+      }, [dataMap, firstRun, dataReady, dataReading])
+      const [dataAsk, dataDialog] = useConfirm(t)
+      const dataMapData = (dataSnap && dataSnap.map) || null
+      const dataRows = dataMapData && Array.isArray(dataMapData.categories) ? dataMapData.categories : []
+      const dataOther = dataMapData && Array.isArray(dataMapData.other) ? dataMapData.other : []
+      const dataKept = dataMapData && Array.isArray(dataMapData.kept) ? dataMapData.kept : []
+      const dataBusyList = dataMapData && Array.isArray(dataMapData.busyDetail) ? dataMapData.busyDetail : []
+      const dataById = {}
+      for (const cat of dataRows) if (cat && cat.id != null) dataById[cat.id] = cat
+      /* 客户端有自己的说法就用客户端的；没有（主机新加了类别、这台主机在忙的活客户端不认识）才退回主机的中文 */
+      const dataLabel = (key, fallback) => { const said = t(key); return said === key ? fallback : said }
+      const dataCatName = (id) => dataLabel('dataCat_' + id, (dataById[id] || {}).label || String(id))
+      const dataBusyWho = (list) => list.map((b) => {
+        const id = String((b && b.id) || '')
+        return dataLabel('dataBusy' + id.charAt(0).toUpperCase() + id.slice(1), (b && b.label) || id)
+      }).filter(Boolean).join('、')
+      const dataAskClear = (id) => {
+        const name = id === 'all' ? t('dataClearAll') : dataCatName(id)
+        const req = id === 'all'
+          ? { title: t('dataAllConfirmTitle'), body: t('dataAllConfirmBody'), danger: true, confirmLabel: t('dataConfirmBtn') }
+          : { title: fmt(t('dataConfirmTitle'), { name }), body: t('dataConfirmBody'), danger: true, confirmLabel: t('dataConfirmBtn') }
+        // 清砸了由数据服务记进 last（界面照着说原因），这里只管别让 Promise 漏出去
+        dataAsk(req).then((ok) => (ok ? dataMap.clear(id) : undefined)).catch(() => {})
+      }
+      const dataBusy = dataBusyList.length > 0 || !!(dataSnap && dataSnap.clearing)
+      const dataLast = (dataSnap && dataSnap.last) || null
+      const dataLines = []
+      if (dataMap && dataSnap && !dataSnap.unsupported && !dataMapData && !dataSnap.error) dataLines.push({ cls: 'dshm-data-note', role: 'status', text: t('dataLoading') })
+      // 清单没读成：手里一份都没有 → 一句提醒 +「重新读取」；手里还是上一份 → 列表照摆，提醒跟在后面
+      if (dataMap && dataSnap && dataSnap.error && !dataSnap.unsupported) dataLines.push({ cls: 'dshm-data-note', role: dataMapData ? 'status' : 'alert', text: fmt(t('dataLoadFailed'), { error: dataSnap.error }), retry: true, after: !!dataMapData })
+      if (dataBusyList.length) dataLines.push({ cls: 'dshm-data-busy', role: 'status', text: fmt(t('dataBusyNow'), { who: dataBusyWho(dataBusyList) }) })
+      if (dataLast) {
+        if (dataLast.ok) {
+          const rc = dataLast.receipt || {}
+          let text = fmt(t('dataDone'), { name: dataLast.category === 'all' ? t('dataClearAll') : dataCatName(dataLast.category) })
+          if (rc.rescanning) text += ' ' + t('dataRescanning')
+          if (rc.removedDirectory) text += ' ' + fmt(t('dataRemovedDir'), { path: rc.removedDirectory })
+          if (Array.isArray(rc.skipped) && rc.skipped.length) text += ' ' + fmt(t('dataSkipped'), { n: rc.skipped.length })
+          dataLines.push({ cls: 'dshm-data-note', role: 'status', text })
+        } else {
+          const err = dataLast.error
+          const clash = err && err.status === 409 && err.body && Array.isArray(err.body.busy) ? err.body.busy : null
+          dataLines.push({ cls: 'dshm-data-note', role: 'alert', text: clash ? fmt(t('dataBusy'), { who: dataBusyWho(clash) }) : fmt(t('dataFailed'), { error: (err && err.message) || String(err) }) })
+        }
+      }
+      const dataLine = (ln, i) => h('p', { key: ln.cls + i, className: ln.cls, role: ln.role }, ln.text)
+      const dataRetry = dataLines.some((ln) => ln.retry)
+        ? h('button', { type: 'button', className: 'dshm-wbtn', onClick: () => dataMap.load() }, t('dataRetry'))
+        : null
+      const dataSection = firstRun || !dataMap || !dataSnap || dataSnap.unsupported ? null : h('section', { className: 'dshm-set-section', 'aria-label': t('setDataTitle') },
+        sectionHead('dshm-set-data', t('setDataTitle')),
+        h('div', { className: 'dshm-set-body' },
+          h('p', { className: 'dshm-whint' }, t('setDataHint')),
+          dataLines.filter((ln) => !ln.after).map(dataLine),
+          dataRetry,
+          dataMapData ? h('div', { className: 'dshm-data-list', role: 'list' },
+            dataRows.map((cat) => {
+              const id = cat && cat.id != null ? cat.id : '?'
+              const files = Number(cat.files) || 0
+              const what = t('dataHint_' + id)
+              const mine = !!dataSnap.clearing && dataSnap.clearing === id
+              return h('div', { key: String(id), className: 'dshm-data-row', role: 'listitem', 'data-dshm-clear': String(id) },
+                h('div', { className: 'dshm-data-text' },
+                  h('span', { className: 'dshm-data-name' }, dataCatName(id)),
+                  h('span', { className: 'dshm-data-size' }, fmt(t(files === 1 ? 'dataSizeOne' : 'dataSize'), { size: fmtBytes(cat.bytes), n: files })),
+                  what === 'dataHint_' + id ? null : h('span', { className: 'dshm-data-what' }, what)),
+                h('button', {
+                  type: 'button', className: 'dshm-data-clear', disabled: dataBusy, 'aria-label': t('dataClearBtn') + ' ' + dataCatName(id),
+                  onClick: () => dataAskClear(id),
+                }, t(mine ? 'dataClearing' : 'dataClearBtn')))
+            }),
+            h('div', { key: 'all', className: 'dshm-data-row dshm-data-row-all', role: 'listitem', 'data-dshm-clear': 'all' },
+              h('div', { className: 'dshm-data-text' }, h('span', { className: 'dshm-data-name' }, t('dataClearAll'))),
+              h('button', {
+                type: 'button', className: 'dshm-data-clear dshm-wbtn-danger dshm-data-all', disabled: dataBusy, 'aria-label': t('dataClearBtn') + ' ' + t('dataClearAll'),
+                onClick: () => dataAskClear('all'),
+              }, t('dataClearBtn'))))
+          : null,
+          dataOther.length ? h('p', { className: 'dshm-data-other' }, fmt(t('dataOther'), { n: dataOther.length, size: fmtBytes(dataOther.reduce((sum, f) => sum + (Number(f && f.bytes) || 0), 0)) })) : null,
+          dataKept.length ? h('p', { className: 'dshm-data-kept' }, fmt(t('dataKept'), { n: dataKept.length, why: Array.from(new Set(dataKept.map((f) => (f && f.why) || '').filter(Boolean))).join('、') })) : null,
+          dataLines.filter((ln) => ln.after).map(dataLine),
+          dataDialog))
+
       const aboutSection = !firstRun
         ? h('section', { className: 'dshm-set-section', 'aria-label': t('setAboutTitle') },
             sectionHead('dshm-set-about', t('setAboutTitle'), null),
@@ -9900,6 +10190,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             playSection,
             themeSection,
             bgSection,
+            dataSection,
             aboutSection),
           foot),
         listModal === 'trash'
@@ -14165,7 +14456,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
     /* ================================================================
      * 12. Music panel (main slot): header + tabs + per-view body
      * ================================================================ */
-    function MusicPanel({ t, player, library, lyrics, reco, playlists, download, sync, history, likes, preview, warm, openView, openArtistPage, goBack, backLabel, setMiniHidden, setComposerControls, setComposerLyrics, ui, artistImages, artistPage, onboarding, likedSync, appleSync, ingest, themeSettingsOpen, useUi, useLibrary, usePlayer, useLyrics, useReco, useDownload, useSync, useHistory, useLikes, usePreview, useWarm, useArtistImages, useArtistPage, useOnboarding, useLikedSync, useAppleSync, useIngest, usePlaylists, hostSettings, useSettings, online, useOnline, hostUpdate, useUpdate, coverAccent }) {
+    function MusicPanel({ t, player, library, lyrics, reco, playlists, download, sync, history, likes, preview, warm, openView, openArtistPage, goBack, backLabel, setMiniHidden, setComposerControls, setComposerLyrics, ui, artistImages, artistPage, onboarding, likedSync, appleSync, ingest, themeSettingsOpen, useUi, useLibrary, usePlayer, useLyrics, useReco, useDownload, useSync, useHistory, useLikes, usePreview, useWarm, useArtistImages, useArtistPage, useOnboarding, useLikedSync, useAppleSync, useIngest, usePlaylists, hostSettings, useSettings, online, useOnline, hostUpdate, useUpdate, coverAccent, dataMap, useData }) {
       const view = useUi((s) => s.view);
       const theme = useUi((s) => s.theme) || 'classic';
       const settingsFromTheme = useUi((s) => s.settingsFromTheme);
@@ -14329,7 +14620,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const settings = view === 'settings' ? h(SettingsView, {
         t, onboarding, useOnboarding, sync, useSync, likedSync, useLikedSync, appleSync, useAppleSync,
         useUi, useLikes, likes, library, theme, themeSettingsOpen, player, usePlayer, hostSettings, useSettings,
-        updateCheck: hostUpdate, useUpdate,
+        updateCheck: hostUpdate, useUpdate, dataMap, useData,
         onComposerControls: setComposerControls,
         onComposerLyrics: setComposerLyrics,
         onTheme: (id) => { ui.set({ theme: id }); writePrefs({ theme: id }); },
@@ -15674,6 +15965,23 @@ const DRAG_THRESHOLD = 4;
          * 只有设置页自己的出口（onRoute / onViewLikes）和错误边界的重置会解除。由首启 boot 置位，不持久化。 */
         firstRun: false,
       });
+      /* §4.2 清空插件数据：清完之后客户端跟着对齐——清到哪些类就重读哪些服务；浏览器那边的两个键被清时：偏好键 → 界面回默认
+       * （不再写回去，之后改什么才存什么；音量、循环这些正在用的值不动），响度键 → 播放器丢掉内存里的表 */
+      const dataService = createDataService(api, {
+        refresh: {
+          likes: () => likesService.load(),
+          playlists: () => playlistsService.load(),
+          history: () => historyService.refreshSoon(),
+          settings: () => { settingsService.load(); updateService.load(); },
+          cache: () => library.load(),
+          accounts: () => { syncService.refresh(); likedSyncService.load(); appleSyncService.forget(); appleSyncService.load(); },
+          onboarding: () => onboardingService.load(),
+        },
+        onClientKey: (key) => {
+          if (key === 'dsh-music.prefs') ui.set({ theme: 'classic', bg: 'logo', miniHidden: false, miniCollapsed: false });
+          if (key === 'dsh-music.loudness') player.forgetLoudness();
+        },
+      });
       /* 主视图切换：栈里压「能原样回到的位置」（视图 + 歌手名 + 曲库位置 + 设置分区），上限 20。
        * 三十六期：进曲库且没点名去哪（页签、空态「去曲库」、悬浮条「打开曲库」、返回）→ 回到上次离开时的位置；去别处时清掉没用上的曲库愿望 */
       const openView = (view, extra) => {
@@ -15971,7 +16279,7 @@ const DRAG_THRESHOLD = 4;
           player, library, lyrics: lyricsService, artist: artistService, artistImages: artistImageService, onboarding: onboardingService,
           reco: recoService, playlists: playlistsService, download: downloadService, sync: syncService, history: historyService,
           likes: likesService, preview: previewService, warm: warmService, likedSync: likedSyncService, appleSync: appleSyncService, ingest: ingestService, online: onlineService,
-          hostSettings: settingsService, hostUpdate: updateService, coverAccent,
+          hostSettings: settingsService, hostUpdate: updateService, coverAccent, dataMap: dataService,
           openView, openArtistPage, goBack, backLabel, setMiniHidden, setComposerControls, setComposerLyrics, ui, artistPage: artistPageService,
           hooks: {
             player: player.source, library: library.source, ui,
@@ -15982,6 +16290,7 @@ const DRAG_THRESHOLD = 4;
             warm: warmService.source, likedSync: likedSyncService.source, appleSync: appleSyncService.source, ingest: ingestService.source, online: onlineService.source,
             settings: settingsService.source,
             update: updateService.source,
+            data: dataService.source,
           },
         }),
       }, PanelRoot)), 'dsh-music: main panel');
