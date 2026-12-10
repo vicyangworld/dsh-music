@@ -138,6 +138,12 @@
 
 主机三件：`bundle/host/library-watch.js`（递归 `fs.watch` + 防抖门）、`events.js`（SSE 集线器，`GET /dsh-music/api/events`，25 秒心跳、最多 8 个连接）、`settings.js`（主机侧设置 `~/.dsh/dsh-music/settings.json`，目前只有 `autoRescan`，默认开）。另加 `GET /dsh-music/api/library/version`（只回 `{ scannedAt, count }`）。客户端 `createLibrary` 多一个 `watch()`：fetch 流式读事件流，连不上 / 不放流自动退回每 20 秒问版本，断了退避重连；设置 → 音乐库里一组开关。测试：`tests/library-watch.test.mjs`、client-render-smoke §3.11 段。
 
+### 20. 模型点歌工具（`music_control`）— ✅ 已落地（2026-12-10，`6ac2fcc`）
+
+> 借鉴清单 §3.5。只借思路：工具名、四个动作（play / pause / next / previous）、「工具跑在主机、播放发生在浏览器，所以主机只往队列里塞动作」「消费者必须比面板活得久」这几条，以及描述里那句「播放失败先用 music_diagnostics 看日志，不要凭现象猜」。代码自写，回执的结局分类比对方细（多了「选好了却没出声」「没有应用窗口在跑」）。
+
+`bundle/host/control.js`：内存队列 + 两条路由（`pending` 长轮询、`result` 回执）+ 工具本体（主机自己用 `search.js` 找歌，排成「第一首 + 后面跟着匹配到的」，找不到带最接近的几首）。客户端 `createControlRunner`：长轮询取动作、执行、回执；播放类结论看播放器的 `soundSeq`（真的出过声才算成功），被浏览器拦了回「需要点一下」。测试：`tests/control.test.mjs`、client-render-smoke §3.5 段。
+
 ## 三、UI 层面（可选，按需）
 
 ### 7. Folia 歌词舞台与封面取色
@@ -202,3 +208,4 @@ panel 在 `conversation.input.right`（发送键左边）只放了一颗队列�
 | 落盘（#15） | `dsh-music-panel/src/host/stores/json-store.js`（`writeJsonAtomic` / `withJsonLock` / `readJsonWithBackup`，只借思路） |
 | 队列三件套（#17） | `dsh-music-panel/src/client/services/player/core.js`（`playNext(at)` / `removeQueueAt(at)`，只借思路） |
 | 重启续播（#18） | `dsh-music-panel/src/client/services/player/session/persist.js`（队列快照、启动恢复、位置回写；主机侧 `playback.json`，只借思路） |
+| 模型点歌工具（#20，只借思路） | `dsh-music-panel/src/host/services/playback/control.js`、`src/client/services/player/engine/control-drainer.js`（工具名、动作、「消费者比面板活得久」） |
