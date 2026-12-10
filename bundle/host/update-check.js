@@ -139,6 +139,8 @@ export function createUpdateCheck(deps = {}) {
   let controller = null
   let offChange = null
   let disposed = false
+  let loading = null // 启动时读上次结果的那一下；它没落定之前来了检查 → 先等它
+  let seq = 0 // 状态换过几回（查完一次 / 清空一次）：等读档的时候换过，读回来的就是旧的，不要
 
   const enabled = () => config.updateCheck !== false && (!settings || settings.current().updateCheck !== false)
 
@@ -163,8 +165,13 @@ export function createUpdateCheck(deps = {}) {
   /** 把磁盘上那份读回来；读不到 = 还没查过。 */
   async function load() {
     if (!file || !storage) return
+    const mine = seq
     try {
-      st = readUpdateCheck(await storage.readJson(file, null))
+      const saved = readUpdateCheck(await storage.readJson(file, null))
+      /* 读档要一会儿（冷盘 / 网络盘）：这段时间里查完过一次（start() 还没被调就有人点了「现在查」）
+       * 或者清空过，读回来的是那之前的那份——盖上去就把新结果弄丢了，不要 */
+      if (mine !== seq) return
+      st = saved
     } catch (err) {
       warn(`dsh-music: 读新版本检查结果失败: ${err?.message ?? err}`)
     }
@@ -182,6 +189,8 @@ export function createUpdateCheck(deps = {}) {
   /** 查一次：两个源挨个试，一个成了就停。进行中的检查合并成一个；关着 = 不发请求。 */
   function check({ force = false } = {}) {
     if (flying) return flying
+    /* 读档没落定就查：查完的结果会被读回来的旧档盖掉（内存里那份），所以先等读档 */
+    if (loading) return loading.then(() => check({ force }))
     if (!enabled()) return Promise.resolve(status())
     if (!force && !status().due) return Promise.resolve(status())
     flying = (async () => {
@@ -214,21 +223,26 @@ export function createUpdateCheck(deps = {}) {
       /* 停用时被掐断的：不算一次失败，也不动磁盘上那份 */
       if (cut) return status()
       const at = now()
+      let next
       if (done) {
-        st = { v: 1, at, latest: done.latest, ok: true, source: done.source, error: null, streak: 0 }
+        next = { v: 1, at, latest: done.latest, ok: true, source: done.source, error: null, streak: 0 }
         diagnostics?.info?.('新版本检查', { current: version, latest: done.latest, source: done.source, hasUpdate: isNewer(version, done.latest) })
       } else {
         const streak = st.ok ? 1 : st.streak + 1
-        st = { v: 1, at, latest: st.latest, ok: false, source: st.source, error: errors.join('；').slice(0, 200), streak }
-        if (streak === 1 || streak % UPDATE_WARN_EVERY === 0) warn(`dsh-music: 查新版本失败（npm / npmmirror 都没回）: ${st.error}`)
+        next = { v: 1, at, latest: st.latest, ok: false, source: st.source, error: errors.join('；').slice(0, 200), streak }
+        if (streak === 1 || streak % UPDATE_WARN_EVERY === 0) warn(`dsh-music: 查新版本失败（npm / npmmirror 都没回）: ${next.error}`)
       }
       if (file && storage) {
         try {
-          await storage.writeJson(file, st)
+          await storage.writeJson(file, next)
         } catch (err) {
           warn(`dsh-music: 写新版本检查结果失败: ${err?.message ?? err}`)
         }
       }
+      /* 先落盘、再换内存、最后才算「换过一回」：读档要是开读在写盘之前，读回来的是旧的——
+       * 它回来时 seq 已经变了，会被 load() 丢掉；写在半道上时内存里也还是旧状态，不会被它占回去 */
+      st = next
+      seq += 1
       return status()
     })().finally(() => {
       flying = null
@@ -272,12 +286,18 @@ export function createUpdateCheck(deps = {}) {
   }
 
   /** 启动：读上次的结果、排第一次检查、跟着设置开关走。 */
-  async function start() {
-    await load()
-    poke()
-    if (settings && typeof settings.onChange === 'function' && !offChange) {
-      offChange = settings.onChange(() => poke(enabled() && status().due ? 5000 : undefined))
-    }
+  function start() {
+    if (!loading) loading = load() // load() 自己兜错，不会 reject
+    const mine = loading
+    return mine.then(() => {
+      /* 读档落定就撒手：之后的 check() 直接查（留着它 check() 会一直在「等读档」里打转） */
+      if (loading === mine) loading = null
+      if (disposed) return
+      poke()
+      if (settings && typeof settings.onChange === 'function' && !offChange) {
+        offChange = settings.onChange(() => poke(enabled() && status().due ? 5000 : undefined))
+      }
+    })
   }
 
   function dispose() {
@@ -290,6 +310,7 @@ export function createUpdateCheck(deps = {}) {
 
   /** §4.2：丢掉「上次查到的结果」（清「偏好」用）。文件由调用方删；正在查的那一次让它查完——结果只进内存状态。 */
   function reset() {
+    seq += 1
     st = { ...EMPTY }
   }
 

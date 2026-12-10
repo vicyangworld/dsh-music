@@ -1,7 +1,7 @@
 /** 清单 §3.14 有新版本了：主机隔一阵查一次 npm 上的最新版本，结果落盘、重启先给上次结果；关着 = 一个请求都不发。 */
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -67,12 +67,12 @@ function registry() {
   return { fetch, calls, plan, pending, state }
 }
 
-function harness(t, { version = '1.2.3', settings = null, config = {}, withFetch = registry(), diagnostics = null, start } = {}) {
+function harness(t, { version = '1.2.3', settings = null, config = {}, withFetch = registry(), diagnostics = null, start, storage: ownStorage } = {}) {
   const dataDir = withFetch.dataDir || null
   const ck = clock(start)
   const warns = []
   const infos = []
-  const storage = createStorage({ dataDir })
+  const storage = ownStorage || createStorage({ dataDir })
   const svc = createUpdateCheck({
     storage, config, settings, version,
     logger: { warn: (m) => warns.push(m) },
@@ -443,4 +443,95 @@ test('§3.14 路由：GET 给上次的结果（不发请求）、POST 现在查�
   assert.equal(bad2.body.error, '现在检查只用 POST')
   const again = await call('/dsh-music/api/update-check', 'GET')
   assert.equal(again.body.latest, '0.8.30', '查完之后 GET 给的就是新结果')
+})
+
+/* ── §4.5 起真插件时带出来的两处：启动时读上次结果（load）还没落定，中间插进来一件事 ── */
+async function slowDisk(t) {
+  const dir = await tmp(t)
+  const real = createStorage({ dataDir: dir })
+  let release = () => {}
+  const gate = new Promise((r) => { release = r })
+  const storage = {
+    dataDir: dir,
+    readJson: async (...a) => { await gate; return real.readJson(...a) },
+    writeJson: (...a) => real.writeJson(...a),
+  }
+  return { dir, gate, release: () => release(), storage }
+}
+
+test('§4.5 带出来的：启动读档还没落定就点「现在查」——等读档完再查，查完的结果不被读回来的旧档盖掉', async (t) => {
+  const disk = await slowDisk(t)
+  await writeFile(join(disk.dir, 'update-check.json'), JSON.stringify({ v: 1, at: 1_700_000_000_000, latest: null, ok: false, source: null, error: 'HTTP 503', streak: 1 }))
+  const { svc, reg } = harness(t, { version: '0.8.28', withFetch: Object.assign(registry(), { dataDir: disk.dir }), storage: disk.storage })
+  t.after(() => svc.dispose())
+  const starting = svc.start() // 卡在读档上
+  const checking = svc.check({ force: true })
+  await flush()
+  assert.equal(reg.calls.length, 0, '读档没落定：先不查')
+  disk.release()
+  const out = await checking
+  await starting
+  assert.equal(out.ok, true)
+  assert.equal(out.latest, '9.9.9')
+  await flush()
+  assert.equal(svc.status().latest, '9.9.9', '查完的结果还在，没被读回来的旧档盖掉')
+  assert.equal(svc.status().ok, true)
+  assert.equal(JSON.parse(await readFile(join(disk.dir, 'update-check.json'), 'utf8')).latest, '9.9.9', '磁盘上也是新结果')
+  assert.equal(reg.calls.length, 1)
+})
+
+test('§4.5 带出来的：读档读到一半清空了「偏好」——读回来的那份不算数', async (t) => {
+  const disk = await slowDisk(t)
+  await writeFile(join(disk.dir, 'update-check.json'), JSON.stringify({ v: 1, at: 1_700_000_000_000, latest: null, ok: false, source: null, error: 'HTTP 503', streak: 1 }))
+  const { svc } = harness(t, { version: '0.8.28', withFetch: Object.assign(registry(), { dataDir: disk.dir }), storage: disk.storage })
+  t.after(() => svc.dispose())
+  const starting = svc.start() // 卡在读档上
+  svc.reset() // §4.2：清空插件数据
+  disk.release()
+  await starting
+  assert.equal(svc.status().loaded, false, '清过了：读回来的旧结果不作数')
+  assert.equal(svc.status().at, 0)
+})
+
+test('§4.5 带出来的：start() 还没被调（设置还没读完）就有人点「现在查」——结果照样留得住', async (t) => {
+  const disk = await slowDisk(t)
+  await writeFile(join(disk.dir, 'update-check.json'), JSON.stringify({ v: 1, at: 1_700_000_000_000, latest: null, ok: false, source: null, error: 'HTTP 503', streak: 1 }))
+  const { svc, reg } = harness(t, { version: '0.8.28', withFetch: Object.assign(registry(), { dataDir: disk.dir }), storage: disk.storage })
+  t.after(() => svc.dispose())
+  const out = await svc.check({ force: true }) // 没等 start()：直接查
+  assert.equal(out.latest, '9.9.9')
+  const starting = svc.start() // 这才起步：读档读到的是刚才那次检查之前开读的旧档
+  await flush()
+  disk.release()
+  await starting
+  assert.equal(svc.status().latest, '9.9.9', '没被旧档盖掉')
+  assert.equal(svc.status().error, null)
+  assert.equal(reg.calls.length, 1)
+})
+
+test('§4.5 带出来的：检查写到一半读档回来了——旧档不作数，这次检查的结果留得住', async (t) => {
+  const dir = await tmp(t)
+  const real = createStorage({ dataDir: dir })
+  await writeFile(join(dir, 'update-check.json'), JSON.stringify({ v: 1, at: 1_700_000_000_000, latest: null, ok: false, source: null, error: 'HTTP 503', streak: 1 }))
+  let release = () => {}
+  const gate = new Promise((r) => { release = r })
+  let writing = null
+  const storage = {
+    dataDir: dir,
+    readJson: (...a) => real.readJson(...a),
+    writeJson: (...a) => (writing ??= (async () => { await gate; return real.writeJson(...a) })()),
+  }
+  const { svc } = harness(t, { version: '0.8.28', withFetch: Object.assign(registry(), { dataDir: dir }), storage })
+  t.after(() => svc.dispose())
+  const checking = svc.check({ force: true }) // 没等 start()：查完卡在写盘上
+  await flush()
+  const starting = svc.start() // 这时读档：开读在写盘之前，拿到的是上次那份失败的旧档
+  await flush()
+  release()
+  const out = await checking
+  await starting
+  assert.equal(out.latest, '9.9.9')
+  assert.equal(svc.status().ok, true)
+  assert.equal(svc.status().error, null, '旧档里的失败原因没盖回来')
+  assert.equal(JSON.parse(await readFile(join(dir, 'update-check.json'), 'utf8')).latest, '9.9.9', '磁盘上也是新结果')
 })

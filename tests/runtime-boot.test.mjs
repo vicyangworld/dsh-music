@@ -1,0 +1,520 @@
+/**
+ * §4.5 起真插件的集成测试。
+ *
+ * 别的测试都是「拿一个模块 + 几个假件」；这里反过来：拿入口的 apply 把整套插件装配起来
+ * （真扫描、真存储、真路由、真工具），只把宿主（DSH）换成三个假件——
+ *   - 假 webServer：register() 收路由、回注销函数；getOrigin() 回一个回环地址；
+ *   - 假 tools：register() 收工具；
+ *   - 记账的 logger。
+ * 请求真的打进路由处理器：req 是 Readable、res 是最小的 ServerResponse 替身。
+ * 数据目录、曲库目录都在临时目录里。回环地址以外的 fetch 一律记下来并回 503（不出网），
+ * 有用例盯着「哪些流程一个外部请求都不该发」。
+ *
+ * 每条用例都是一次真启动：apply → 打请求 → 停用 → 数据目录整个清掉。
+ */
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import { readFile, realpath, rm, stat, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { syncBuiltinESMExports } from 'node:module'
+import { Readable, Writable } from 'node:stream'
+import { spawnSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+import * as entry from '../bundle/index.js'
+import * as hostMain from '../bundle/host/main.js'
+
+const ORIGIN = 'http://127.0.0.1:3080'
+const TRACK_FILE = '测试歌手 - 测试歌曲.wav'
+const TRACK_TITLE = '测试歌曲'
+const TRACK_ARTIST = '测试歌手'
+const TRACK_SECONDS = 0.5
+/** 本机 PATH 上有没有 ffprobe：没有的话时长那两句放水——这套测试盯的是接线，不是标签读取。 */
+const HAS_FFPROBE = spawnSync('ffprobe', ['-version'], { stdio: 'ignore' }).status === 0
+const PKG = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../bundle/package.json', import.meta.url)), 'utf8'))
+
+/** 必须在的路由（kind + 路径）。按清单条目分组——哪条功能该注册什么，这里就是账。 */
+const MUST_HAVE = [
+  // 曲库 / 扫描 / 喜欢 / 回收站
+  ['exact', '/dsh-music/api/library'], ['exact', '/dsh-music/api/rescan'], ['exact', '/dsh-music/api/library/search'],
+  ['exact', '/dsh-music/api/library/like'], ['exact', '/dsh-music/api/library/likes'], ['exact', '/dsh-music/api/library/trash'],
+  ['exact', '/dsh-music/api/library/trash/restore'], ['exact', '/dsh-music/api/library/reveal'],
+  // 播放 / 队列 / 历史 / 歌单 / 歌词
+  ['exact', '/dsh-music/api/playback'], ['exact', '/dsh-music/api/playback/next'], ['exact', '/dsh-music/api/history'],
+  ['exact', '/dsh-music/api/history/stats'], ['prefix', '/dsh-music/api/playlists'], ['exact', '/dsh-music/api/lyrics'],
+  ['exact', '/dsh-music/api/lyrics/candidates'], ['prefix', '/dsh-music/cover'], ['exact', '/dsh-music/api/artist'],
+  // 下载 / 试听 / 入库 / 流代理
+  ['exact', '/dsh-music/api/download'], ['exact', '/dsh-music/api/download/status'], ['exact', '/dsh-music/api/download/cancel'],
+  ['exact', '/dsh-music/api/library/preview'], ['prefix', '/dsh-music/preview'], ['exact', '/dsh-music/api/liked/ingest'],
+  ['prefix', '/dsh-music/stream'], ['exact', '/dsh-music/stream-info'],
+  // 推荐 / 首启 / 登录 / 同步
+  ['exact', '/dsh-music/api/reco'], ['exact', '/dsh-music/api/reco/sections'], ['exact', '/dsh-music/api/onboarding/state'],
+  ['exact', '/dsh-music/api/onboarding/complete'], ['exact', '/dsh-music/api/liked-sync/status'],
+  ['exact', '/dsh-music/api/liked-sync/qq/sync'], ['exact', '/dsh-music/api/sync/status'], ['exact', '/dsh-music/api/apple-music/status'],
+  // 媒体 / 图标 / 设置 / 诊断
+  ['prefix', '/dsh-music/audio'], ['exact', '/dsh-music/icon.png'], ['exact', '/dsh-music/api/settings'],
+  ['exact', '/dsh-music/api/client-report'], ['exact', '/dsh-music/api/debug/self-check'],
+  // §3.5 模型点歌 / §3.6 压低音量 / §3.11 自动重扫 / §3.14 新版本提示 / §3.17 在线歌单 / §4.2 清空数据
+  ['exact', '/dsh-music/api/control/pending'], ['exact', '/dsh-music/api/control/result'],
+  ['exact', '/dsh-music/api/audio-focus/duck'], ['exact', '/dsh-music/api/audio-focus/status'],
+  ['exact', '/dsh-music/api/events'], ['exact', '/dsh-music/api/update-check'], ['exact', '/dsh-music/api/update-check/check'],
+  ['exact', '/dsh-music/api/liked-sync/playlists'], ['exact', '/dsh-music/api/liked-sync/playlist-tracks'],
+  ['exact', '/dsh-music/api/data'], ['exact', '/dsh-music/api/data/clear'],
+]
+
+/* fs.watch 记账：两个监视器（曲库 / Apple 下载目录）都走 node:fs 的 watch()。
+   活动句柄列表里看不到它，只能自己数——起了几个、关了几个。
+   内置模块的具名导出不跟默认导出走：改完必须 syncBuiltinESMExports() 才对 `import { watch }` 生效。 */
+const realWatch = fs.watch
+const watching = new Map() // 句柄 → 盯的目录
+const watchPaths = () => [...watching.values()]
+fs.watch = function patchedWatch(...args) {
+  const w = realWatch.apply(this, args)
+  watching.set(w, String(args[0]))
+  w.once('close', () => watching.delete(w))
+  return w
+}
+syncBuiltinESMExports()
+test.after(() => { fs.watch = realWatch; syncBuiltinESMExports() })
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+async function until(probe, what, { timeout = 15000, step = 40 } = {}) {
+  const end = Date.now() + timeout
+  for (;;) {
+    const value = await probe()
+    if (value) return value
+    if (Date.now() > end) throw new Error(`等太久：${what}`)
+    await sleep(step)
+  }
+}
+
+/** 一段能被 ffprobe 认的静音 WAV（8kHz / 单声道 / 8 位）。 */
+function wavBytes(seconds) {
+  const rate = 8000
+  const data = Buffer.alloc(Math.round(rate * seconds), 128)
+  const h = Buffer.alloc(44)
+  h.write('RIFF', 0); h.writeUInt32LE(36 + data.length, 4); h.write('WAVE', 8)
+  h.write('fmt ', 12); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22)
+  h.writeUInt32LE(rate, 24); h.writeUInt32LE(rate, 28); h.writeUInt16LE(1, 32); h.writeUInt16LE(8, 34)
+  h.write('data', 36); h.writeUInt32LE(data.length, 40)
+  return Buffer.concat([h, data])
+}
+
+class FakeRes extends Writable {
+  constructor() {
+    super()
+    this.statusCode = 200
+    this.statusMessage = ''
+    this.headers = {}
+    this.headersSent = false
+    this.chunks = []
+  }
+  _write(chunk, _enc, done) { this.chunks.push(Buffer.from(chunk)); done() }
+  setHeader(name, value) { this.headers[String(name).toLowerCase()] = value; return this }
+  getHeader(name) { return this.headers[String(name).toLowerCase()] }
+  removeHeader(name) { delete this.headers[String(name).toLowerCase()] }
+  hasHeader(name) { return String(name).toLowerCase() in this.headers }
+  flushHeaders() { this.headersSent = true }
+  writeHead(status, headers) {
+    this.statusCode = status
+    this.headersSent = true
+    for (const [k, v] of Object.entries(headers || {})) this.setHeader(k, v)
+    return this
+  }
+}
+
+const isLoopback = (url) => /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?(\/|\?|#|$)/.test(url)
+const leftTimers = () => process._getActiveHandles().filter((h) => h?.constructor?.name === 'Timeout').length
+
+/** 起一次真插件。config 覆盖插件配置；返回打请求 / 停用的把手。 */
+function boot(config = {}, { withTools = true } = {}) {
+  const root = fs.mkdtempSync(join(tmpdir(), 'dshm-boot-'))
+  const dataDir = config.dataDir || join(root, 'data')
+  const music = config.directories ? config.directories[0].path : join(root, '音乐')
+  fs.mkdirSync(dataDir, { recursive: true })
+  fs.mkdirSync(music, { recursive: true })
+
+  const live = new Map()
+  let serial = 0
+  const webServer = {
+    getOrigin: () => ORIGIN,
+    register(route) {
+      const id = ++serial
+      live.set(id, route)
+      return () => live.delete(id)
+    },
+  }
+  const tools = new Map()
+  const logs = []
+  const disposers = []
+  const timersBefore = leftTimers()
+  const realFetch = globalThis.fetch
+  const fetched = []
+  globalThis.fetch = function offlineFetch(...args) {
+    const url = String(args[0] instanceof Request ? args[0].url : args[0])
+    fetched.push(url)
+    if (isLoopback(url)) return realFetch.apply(this, args)
+    return Promise.resolve(new Response('offline (test)', { status: 503 }))
+  }
+  const ctx = {
+    webServer,
+    effect(fn) {
+      const out = fn()
+      if (typeof out === 'function') disposers.push(out)
+      return out
+    },
+    logger: {
+      warn: (err) => logs.push(['warn', String(err?.message ?? err)]),
+      error: (err) => logs.push(['error', String(err?.message ?? err)]),
+      info: (err) => logs.push(['info', String(err?.message ?? err)]),
+    },
+    get(name) {
+      if (name !== 'tools' || !withTools) return undefined
+      return {
+        register(tool, extra) {
+          // 真宿主在这两处不合格就直接拒绝注册：照着卡一遍
+          if (!tool || typeof tool.name !== 'string' || typeof tool.execute !== 'function') throw new Error('工具缺 name / execute')
+          if (!tool.parameters || !tool.output || typeof tool.output.render !== 'function') throw new Error('工具缺参数表 / 输出声明')
+          if (!extra || typeof extra !== 'object') throw new Error('注册时要带第二个参数')
+          tools.set(tool.name, tool)
+          return () => tools.delete(tool.name)
+        },
+      }
+    },
+  }
+  entry.apply(ctx, {
+    updateCheck: false,
+    appleMusic: false,
+    appleWatchDownloads: false,
+    appleAutoSyncHours: 0,
+    ...config,
+    dataDir,
+    directories: [{ path: music, source: 'test' }],
+  })
+
+  async function call(method, url, body, headers = {}) {
+    const pathname = url.split('?')[0]
+    let route = null
+    for (const r of live.values()) {
+      if (r.kind === 'prefix' ? pathname.startsWith(r.path) : pathname === r.path) { route = r; break }
+    }
+    if (!route) return { status: 404, headers: {}, chunks: [], size: 0, text: '', body: null }
+    const payload = body == null ? null : Buffer.isBuffer(body) ? body : Buffer.from(String(body))
+    const req = Readable.from(payload ? [payload] : [])
+    req.method = method
+    req.url = url
+    req.headers = { host: '127.0.0.1:3080', ...(payload ? { 'content-type': 'application/json', 'content-length': String(payload.length) } : {}), ...headers }
+    req.destroy = () => {}
+    const res = new FakeRes()
+    await route.handler(req, res)
+    /* 流式回包（音频 / 图片 / 事件流）：处理器返回时还没写完，等它收尾 */
+    if (!res.writableFinished) {
+      await Promise.race([new Promise((done) => res.once('finish', done)), sleep(5000)])
+    }
+    const chunks = res.chunks
+    const size = chunks.reduce((n, c) => n + c.length, 0)
+    const text = Buffer.concat(chunks).toString('utf8')
+    let parsed = null
+    try { parsed = JSON.parse(text) } catch { /* 不是 JSON（音频、图片） */ }
+    return { status: res.statusCode, headers: res.headers, chunks, size, text, body: parsed }
+  }
+  const json = (method, url, value) => call(method, url, JSON.stringify(value))
+
+  /** 放一首歌进曲库目录（重扫后才在曲库里）。 */
+  async function addTrack(name = TRACK_FILE) { await writeFile(join(music, name), wavBytes(TRACK_SECONDS)) }
+  /** 等曲库里有 n 首。 */
+  async function waitTracks(n) {
+    return until(async () => {
+      const r = await call('GET', '/dsh-music/api/library')
+      return r.status === 200 && Array.isArray(r.body?.tracks) && r.body.tracks.length === n ? r.body : null
+    }, `曲库里有 ${n} 首歌`)
+  }
+
+  let stopped = null
+  /** 停用：倒序跑 disposer，等落盘 / 长轮询 / 后台任务收摊。幂等。 */
+  function stop() {
+    stopped ??= (async () => {
+      for (const d of disposers.splice(0).reverse()) {
+        try { d() } catch (err) { logs.push(['dispose-error', String(err?.message ?? err)]) }
+      }
+      await sleep(450)
+      globalThis.fetch = realFetch
+    })()
+    return stopped
+  }
+  /** 停用 + 删临时目录，回一份「还剩什么」的账。幂等。 */
+  let cleaned = null
+  function shutdown() {
+    cleaned ??= (async () => {
+      await stop()
+      await rm(root, { recursive: true, force: true, maxRetries: 40, retryDelay: 50 })
+      return {
+        routes: live.size,
+        tools: tools.size,
+        watchers: watching.size,
+        timersLeft: leftTimers() - timersBefore,
+        externalFetches: fetched.filter((u) => !isLoopback(u)),
+      }
+    })()
+    return cleaned
+  }
+
+  return { root, dataDir, music, live, tools, logs, call, json, addTrack, waitTracks, stop, shutdown }
+}
+
+test('§4.5 入口：inject 只要 webServer，apply 就是 host/main.js 的那一个', () => {
+  assert.deepEqual(entry.inject, ['webServer'])
+  assert.equal(entry.apply, hostMain.apply)
+  assert.equal(typeof entry.apply, 'function')
+})
+
+test('§4.5 起得来：最小宿主（effect + webServer）就装配出整套插件，关键路由都在', async (t) => {
+  const app = boot()
+  t.after(() => app.shutdown())
+  assert.ok(app.live.size >= 80, `路由数 ${app.live.size}`)
+  for (const [kind, path] of MUST_HAVE) {
+    const hit = [...app.live.values()].find((r) => r.path === path)
+    assert.ok(hit, `缺路由 ${kind} ${path}`)
+    assert.equal(hit.kind, kind, `${path} 的 kind`)
+  }
+  for (const r of app.live.values()) {
+    assert.ok(r.kind === 'exact' || r.kind === 'prefix', `${r.path} 的 kind 不认识：${r.kind}`)
+    assert.ok(r.path.startsWith('/dsh-music/'), `路由不在 /dsh-music/ 下：${r.path}`)
+    assert.equal(typeof r.handler, 'function', `${r.path} 没有 handler`)
+  }
+  // 同一条路由不许注册两遍（真宿主里重复注册会抛错）
+  const keys = [...app.live.values()].map((r) => `${r.kind} ${r.path}`)
+  assert.equal(new Set(keys).size, keys.length, '有重复注册的路由')
+  const after = await app.shutdown()
+  assert.equal(after.routes, 0)
+  assert.equal(after.tools, 0)
+})
+
+test('§4.5 自动重扫：默认开着 → 没人喊，监视器自己把新文件扫进曲库', async (t) => {
+  const app = boot()
+  t.after(() => app.shutdown())
+  // 首扫扫完（空目录）→ 监视器对齐到曲库根
+  await until(async () => (await app.call('GET', '/dsh-music/api/library')).body.scannedAt > 0, '首扫完成')
+  // 空目录也算曲库根：首扫扫完就该盯上（不然往空文件夹里放歌永远不会自动进曲库）
+  const root = await realpath(app.music)
+  await until(() => watchPaths().includes(root), '监视器盯上曲库目录', { timeout: 8000 })
+  assert.deepEqual(watchPaths(), [root], '只盯曲库目录这一处')
+  await app.addTrack() // 没人喊重扫
+  const library = await app.waitTracks(1)
+  assert.equal(library.tracks[0].title, TRACK_TITLE)
+  const after = await app.shutdown()
+  assert.equal(after.watchers, 0, '停用后监视器都该关')
+})
+
+test('§4.5 请求走得通：曲库、音频流、数据地图、设置、登录态、压音量、图标、自检', async (t) => {
+  const app = boot()
+  t.after(() => app.shutdown())
+  await app.addTrack()
+  const library = await app.waitTracks(1)
+  const track = library.tracks[0]
+  assert.equal(track.title, TRACK_TITLE)
+  assert.equal(track.artist, TRACK_ARTIST)
+  assert.equal(track.format, 'wav')
+  if (HAS_FFPROBE) assert.ok(track.duration > 0 && track.duration < 2, `时长 ${track.duration}`)
+  else assert.ok(Number.isFinite(track.duration), `时长 ${track.duration}`)
+  assert.match(track.audioUrl, /^\/dsh-music\/audio\/[0-9a-f]+$/)
+
+  // 音频流：整段 + Range
+  const whole = await app.call('GET', track.audioUrl)
+  assert.equal(whole.status, 200)
+  assert.match(String(whole.headers['content-type']), /^audio\/wav/)
+  assert.equal(whole.size, wavBytes(TRACK_SECONDS).length)
+  const part = await app.call('GET', track.audioUrl, null, { range: 'bytes=0-1' })
+  assert.equal(part.status, 206)
+  assert.equal(part.size, 2)
+
+  // 数据地图（§4.2）：11 类，都在自己的数据目录下
+  const map = await app.call('GET', '/dsh-music/api/data')
+  assert.equal(map.status, 200)
+  assert.equal(map.body.dataDir, app.dataDir)
+  assert.equal(map.body.categories.length, 11)
+  for (const c of map.body.categories) {
+    assert.ok(c.id && c.label, '类别要有 id 和名字')
+    assert.ok(Number.isFinite(c.bytes) && c.bytes >= 0, `${c.id} 的 bytes`)
+  }
+  assert.equal(map.body.busy, false)
+
+  // 设置往返
+  assert.equal((await app.call('GET', '/dsh-music/api/settings')).body.autoRescan, true)
+  assert.equal((await app.json('POST', '/dsh-music/api/settings', { autoRescan: false })).status, 200)
+  assert.equal((await app.call('GET', '/dsh-music/api/settings')).body.autoRescan, false)
+  assert.equal(JSON.parse(await readFile(join(app.dataDir, 'settings.json'), 'utf8')).autoRescan, false)
+
+  // 登录态：全没登
+  const sync = await app.call('GET', '/dsh-music/api/liked-sync/status')
+  assert.equal(sync.status, 200)
+  for (const p of Object.values(sync.body.providers)) assert.equal(p.connected, false, `${p.label} 不该是已登录`)
+
+  // 压低音量（§3.6）：登记 / 撤销
+  assert.equal((await app.call('GET', '/dsh-music/api/audio-focus/status')).body.active, false)
+  const duck = await app.json('POST', '/dsh-music/api/audio-focus/duck', { active: true, reason: 'test-tts', level: 0.3 })
+  assert.equal(duck.status, 200)
+  assert.equal(duck.body.active, true)
+  assert.deepEqual(duck.body.reasons, ['test-tts'])
+  assert.equal((await app.json('POST', '/dsh-music/api/audio-focus/duck', { active: false, reason: 'test-tts' })).body.active, false)
+  assert.equal((await app.json('POST', '/dsh-music/api/audio-focus/duck', { active: true })).status, 400)
+
+  // 图标
+  const icon = await app.call('GET', '/dsh-music/icon.png')
+  assert.equal(icon.status, 200)
+  assert.equal(icon.headers['content-type'], 'image/png')
+  assert.equal(icon.chunks[0].subarray(0, 8).toString('latin1'), '\x89PNG\r\n\x1a\n')
+
+  // 新版本提示（§3.14）：配置里关了 → 不查、不发请求
+  const update = await app.call('GET', '/dsh-music/api/update-check')
+  assert.equal(update.status, 200)
+  assert.equal(update.body.enabled, false)
+  assert.equal(update.body.current, PKG.version)
+  assert.equal(update.body.latest, null)
+
+  // 自检标志：放下一次、只被消费一次（§4.4）
+  assert.equal((await app.call('GET', '/dsh-music/api/debug/self-check')).body.run, false)
+  await writeFile(join(app.dataDir, 'SELF_CHECK_NOW'), 'now')
+  assert.equal((await app.call('GET', '/dsh-music/api/debug/self-check')).body.run, true)
+  assert.equal((await app.call('GET', '/dsh-music/api/debug/self-check')).body.run, false)
+
+  // 坏请求有像样的回话
+  const badJson = await app.call('POST', '/dsh-music/api/playback', '{oops')
+  assert.equal(badJson.status, 400)
+  assert.equal(badJson.body.error, '请求体不是合法 JSON')
+  assert.equal((await app.call('DELETE', '/dsh-music/api/library')).status, 405)
+  assert.equal((await app.json('POST', '/dsh-music/api/data/clear', { category: 'nope' })).status, 400)
+
+  const after = await app.shutdown()
+  // 没装 ffprobe 时插件会照实提醒一句「工具没装」——那是该说的，不算异常
+  if (HAS_FFPROBE) assert.deepEqual(app.logs.filter(([level]) => level !== 'info'), [], '启动到停用不该报警告')
+  assert.deepEqual(after.externalFetches, [], '全程一个外部请求都不该发')
+  assert.equal(after.timersLeft, 0, '停用后不该留定时器')
+})
+
+test('§4.5 重启续播端到端：上报 → 停用落盘 → 同一份数据再起 → 接着上次', async (t) => {
+  const first = boot()
+  t.after(() => first.shutdown())
+  await first.addTrack()
+  const track = (await first.waitTracks(1)).tracks[0]
+  const report = { trackId: track.id, status: 'playing', position: 42000, duration: 180000, volume: 0.7, queue: [track.id], queueFull: [track.id], queueIndex: 0, mode: 'shuffle' }
+  assert.equal((await first.json('POST', '/dsh-music/api/playback', report)).status, 200)
+  await first.stop() // 停用时把欠着的那次写落盘
+  const saved = JSON.parse(await readFile(join(first.dataDir, 'playback.json'), 'utf8'))
+  assert.equal(saved.trackId, track.id)
+
+  const second = boot({ dataDir: first.dataDir, directories: [{ path: first.music, source: 'test' }] }, { withTools: false })
+  t.after(() => second.shutdown())
+  assert.equal(second.tools.size, 0, '宿主没有 tools 服务时不该硬注册工具')
+  const restored = await second.call('GET', '/dsh-music/api/playback')
+  assert.equal(restored.status, 200)
+  assert.equal(restored.body.trackId, track.id)
+  assert.equal(restored.body.status, 'paused', '重启后没有声音：记成暂停')
+  assert.equal(restored.body.position, 42000)
+  assert.equal(restored.body.volume, 0.7)
+  assert.deepEqual(restored.body.queue, [track.id])
+  assert.deepEqual(restored.body.queueFull, [track.id])
+  assert.equal(restored.body.mode, 'shuffle')
+  // 不在曲库里的 id 不收（首扫很快，等扫完再验）
+  await second.waitTracks(1)
+  const bad = await second.json('POST', '/dsh-music/api/playback', { trackId: 'no-such-track' })
+  assert.equal(bad.status, 400)
+  const after = await second.shutdown()
+  assert.equal(after.timersLeft, 0)
+  assert.equal((await first.shutdown()).routes, 0)
+})
+
+test('§4.5 清空一类（§4.2）端到端：真删文件、丢内存、自动重扫长回来', async (t) => {
+  const app = boot()
+  t.after(() => app.shutdown())
+  await app.addTrack()
+  const track = (await app.waitTracks(1)).tracks[0]
+  assert.equal((await app.json('POST', '/dsh-music/api/playback', { trackId: track.id, status: 'playing' })).status, 200)
+  const cover = join(app.dataDir, 'cache', 'covers', 'x.png')
+  await writeFile(cover, 'x')
+  const receipt = await app.json('POST', '/dsh-music/api/data/clear', { category: 'cache' })
+  assert.equal(receipt.status, 200)
+  assert.equal(receipt.body.cleared, 'cache')
+  assert.deepEqual(receipt.body.categories, ['cache'])
+  assert.equal(receipt.body.rescanning, true)
+  await assert.rejects(stat(cover), { code: 'ENOENT' })
+  assert.ok(receipt.body.removed.some((f) => f.path === 'library-cache.json'), '索引要删掉')
+  assert.ok(receipt.body.client.includes('dsh-music.loudness'))
+  // 清缓存也作废了播放存档
+  const playback = await app.call('GET', '/dsh-music/api/playback')
+  assert.equal(playback.body.trackId, null)
+  // 文件还在曲库目录里 → 索引自己长回来，同一个文件还是同一个 id
+  const again = await app.waitTracks(1)
+  assert.equal(again.tracks[0].id, track.id)
+  await until(async () => {
+    try { await stat(join(app.dataDir, 'library-cache.json')); return true } catch { return false }
+  }, '索引重新落盘')
+  const after = await app.shutdown()
+  assert.deepEqual(after.externalFetches, [])
+})
+
+test('§4.5 工具：挂上 tools 服务就注册两个，能调；没有这个服务就一个都不注册', async (t) => {
+  const app = boot()
+  t.after(() => app.shutdown())
+  assert.deepEqual([...app.tools.keys()].sort(), ['music_control', 'music_diagnostics'])
+  for (const [name, tool] of app.tools) {
+    assert.equal(tool.name, name)
+    assert.equal(typeof tool.execute, 'function')
+    assert.ok(tool.description && tool.description.length > 20, `${name} 要有像样的说明`)
+    assert.equal(tool.parameters?.type, 'object', `${name} 的参数表`)
+    assert.ok(Array.isArray(tool.parameters.required) && tool.parameters.required.includes('action'), `${name} 必须要 action`)
+    assert.equal(tool.output?.schema?.type, 'object', `${name} 的输出声明`)
+    assert.deepEqual(tool.output.render({ text: '你好' }), [{ type: 'text', text: '你好' }])
+  }
+  const control = app.tools.get('music_control')
+  const bad = await control.execute({ action: 'nope' })
+  assert.equal(bad.ok, false)
+  assert.equal(bad.reason, 'bad-action')
+  const miss = await control.execute({ action: 'play', query: '根本没有这首歌' })
+  assert.equal(miss.ok, false)
+  assert.equal(miss.reason, 'not-found')
+  assert.match(miss.text, /根本没有这首歌/)
+  const diag = await app.tools.get('music_diagnostics').execute({ action: 'summary' })
+  assert.ok(typeof diag?.text === 'string' && diag.text.length > 0)
+  const after = await app.shutdown()
+  assert.equal(after.tools, 0, '停用后工具要注销')
+})
+
+test('§4.5 停用：路由、工具、监视器、定时器一样不留，临时目录整个清掉', async (t) => {
+  const app = boot()
+  t.after(() => app.shutdown())
+  await app.addTrack()
+  await app.waitTracks(1)
+  assert.ok(watchPaths().includes(await realpath(app.music)), '跑着的时候盯着曲库目录')
+  const after = await app.shutdown()
+  assert.equal(after.routes, 0)
+  assert.equal(after.tools, 0)
+  assert.equal(after.watchers, 0)
+  assert.equal(after.timersLeft, 0)
+  await assert.rejects(stat(app.root))
+})
+
+test('§4.5 新版本检查开着时：断网也安静——记下失败、不报有新版、停用后不留定时器', async (t) => {
+  const app = boot({ updateCheck: true })
+  t.after(() => app.shutdown())
+  const before = await app.call('GET', '/dsh-music/api/update-check')
+  assert.equal(before.status, 200)
+  assert.equal(before.body.enabled, true)
+  assert.equal(before.body.current, PKG.version)
+  assert.equal(before.body.due, true)
+  // 用户点「现在查」→ 主机去拿清单，拿不到（这里回 503）就记一笔失败
+  const checked = await app.json('POST', '/dsh-music/api/update-check/check', {})
+  assert.equal(checked.status, 200)
+  const done = await until(async () => {
+    const r = await app.call('GET', '/dsh-music/api/update-check')
+    return r.body.at > 0 ? r.body : null
+  }, '现在查跑完')
+  assert.equal(done.ok, false)
+  assert.equal(done.hasUpdate, false)
+  assert.ok(done.error, '失败原因要记下来')
+  const after = await app.shutdown()
+  assert.ok(after.externalFetches.length >= 1, '确实试着去拿了清单')
+  assert.equal(after.timersLeft, 0)
+})
