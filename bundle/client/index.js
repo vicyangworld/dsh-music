@@ -80,6 +80,8 @@ window.__ModuleLoader__.load({
       setPlayTitle: '播放',
       setPlayAutoSkipLabel: '放不出来时自动跳下一首',
       setPlayAutoSkipHint: '一首歌放不出来就停住并说明原因；队列里还有歌时等 3 秒自动跳下一首，连着放坏两首就停住。',
+      setComposerLabel: '在聊天输入框显示播放控制',
+      setComposerHint: '聊天框旁出现 ⏮ ▶/⏸ ⏭ 三颗按钮，不打开面板也能走带；播放时右下角的悬浮迷你条让位。',
       setLoudnessLabel: '响度均衡',
       setLoudnessOn: '开',
       setLoudnessOff: '关',
@@ -848,6 +850,8 @@ window.__ModuleLoader__.load({
       setPlayTitle: 'Playback',
       setPlayAutoSkipLabel: 'Skip ahead when a track fails',
       setPlayAutoSkipHint: 'A track that will not play stops with a reason; with more songs queued it waits 3 seconds and moves on — two failures in a row stop it.',
+      setComposerLabel: 'Show playback controls in the chat input',
+      setComposerHint: 'Puts ⏮ ▶/⏸ ⏭ next to the chat input so the queue can move without opening the panel; the floating mini player gives way while a track plays.',
       setLoudnessLabel: 'Loudness equalisation',
       setLoudnessOn: 'On',
       setLoudnessOff: 'Off',
@@ -2402,6 +2406,10 @@ window.__ModuleLoader__.load({
 .dshm-mini-fab:hover{box-shadow:0 12px 34px var(--dsw-alias-bg-mask-2);}
 .dshm-mini-fab:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;}
 .dshm-mini-fab-dragging{cursor:grabbing;animation:none;box-shadow:0 16px 40px var(--dsw-alias-bg-mask-2);}
+/* 借鉴清单 §3.7：对话输入框里的播放控制——按钮尺寸对齐发送键（清单 :235），中钮直接复用 .dshm-playbar-play */
+.dshm-composer{display:flex;align-items:center;gap:6px;flex:none;}
+.dshm-composer :is(button,[role="button"]):focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;}
+.dshm-composer .dshm-iconbtn{width:34px;height:34px;border-radius:50%;}
 .dshm-mini-fab-badge{position:absolute;right:1px;bottom:1px;width:19px;height:19px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-inverted);border:2px solid var(--dsw-alias-bg-layer-1);pointer-events:none;}
 .dshm-mini-dragging{box-shadow:0 16px 40px var(--dsw-alias-bg-mask-2);transition:none;animation:none;cursor:grabbing;}
 .dshm-mini{touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer;}
@@ -6973,7 +6981,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           : null);
     }
 
-    function SettingsView({ t, onboarding, useOnboarding, sync, useSync, likedSync, useLikedSync, appleSync, useAppleSync, section, onExit, onRoute, onViewLikes, useUi, onBg, theme, onTheme, useLikes, likes, library, themeSettingsOpen = THEME_SETTINGS_OPEN, player, usePlayer }) {
+    function SettingsView({ t, onboarding, useOnboarding, sync, useSync, likedSync, useLikedSync, appleSync, useAppleSync, section, onExit, onRoute, onViewLikes, useUi, onBg, theme, onTheme, onComposerControls, useLikes, likes, library, themeSettingsOpen = THEME_SETTINGS_OPEN, player, usePlayer }) {
       const snap = useOnboarding((st) => st) || {};
       const firstRun = snap.completed !== true;
       /* 导入过的「我喜欢」里还没入库的数量：决定首启出口落到哪里（有 → 「我喜欢」列表，把「入库」摆到眼前；导入只标 ♥，新用户在这里最容易断线） */
@@ -7230,6 +7238,12 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         className: cx('dshm-wchip', autoSkip === value && 'dshm-wchip-on'),
         onClick: () => { player.setAutoSkip(value); },
       }, label);
+      const composerControls = useUi((s) => s.composerControls);
+      const composerChip = (value, label) => h('button', {
+        key: String(value), type: 'button', role: 'radio', 'aria-checked': composerControls === value,
+        className: cx('dshm-wchip', composerControls === value && 'dshm-wchip-on'),
+        onClick: () => { onComposerControls(value); },
+      }, label);
       const playSection = !firstRun ? h('section', { className: 'dshm-set-section', 'aria-label': t('setPlayTitle') },
         sectionHead('dshm-set-play', t('setPlayTitle')),
         h('div', { className: 'dshm-set-body' },
@@ -7243,7 +7257,12 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             h('div', { className: 'dshm-wchips', role: 'radiogroup', 'aria-labelledby': 'dshm-set-loudness-label' },
               loudChip(true, t('setLoudnessOn')), loudChip(false, t('setLoudnessOff')))),
           h('p', { className: 'dshm-whint' }, t('setLoudnessHint')),
-          loudStatus ? h('p', { className: 'dshm-whint', role: 'status' }, loudStatus) : null)) : null;
+          loudStatus ? h('p', { className: 'dshm-whint', role: 'status' }, loudStatus) : null,
+          composerControls !== undefined ? h('div', { className: 'dshm-wgroup' },
+            h('div', { className: 'dshm-wlabel', id: 'dshm-set-composer-label' }, t('setComposerLabel')),
+            h('div', { className: 'dshm-wchips', role: 'radiogroup', 'aria-labelledby': 'dshm-set-composer-label' },
+              composerChip(true, t('setLoudnessOn')), composerChip(false, t('setLoudnessOff')))) : null,
+          composerControls !== undefined ? h('p', { className: 'dshm-whint' }, t('setComposerHint')) : null)) : null;
 
       /* ── 首启选 starter 后的进度面板（原欢迎流程第 4 步） ── */
       const starterPanel = h('div', { className: 'dshm-welcome-panel dshm-set-section' },
@@ -11410,7 +11429,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
     /* ================================================================
      * 12. Music panel (main slot): header + tabs + per-view body
      * ================================================================ */
-    function MusicPanel({ t, player, library, lyrics, reco, playlists, download, sync, history, likes, preview, warm, openView, openArtistPage, goBack, backLabel, setMiniHidden, ui, artistImages, artistPage, onboarding, likedSync, appleSync, ingest, themeSettingsOpen, useUi, useLibrary, usePlayer, useLyrics, useReco, useDownload, useSync, useHistory, useLikes, usePreview, useWarm, useArtistImages, useArtistPage, useOnboarding, useLikedSync, useAppleSync, useIngest, usePlaylists }) {
+    function MusicPanel({ t, player, library, lyrics, reco, playlists, download, sync, history, likes, preview, warm, openView, openArtistPage, goBack, backLabel, setMiniHidden, setComposerControls, ui, artistImages, artistPage, onboarding, likedSync, appleSync, ingest, themeSettingsOpen, useUi, useLibrary, usePlayer, useLyrics, useReco, useDownload, useSync, useHistory, useLikes, usePreview, useWarm, useArtistImages, useArtistPage, useOnboarding, useLikedSync, useAppleSync, useIngest, usePlaylists }) {
       const view = useUi((s) => s.view);
       const theme = useUi((s) => s.theme) || 'classic';
       const settingsFromTheme = useUi((s) => s.settingsFromTheme);
@@ -11574,6 +11593,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const settings = view === 'settings' ? h(SettingsView, {
         t, onboarding, useOnboarding, sync, useSync, likedSync, useLikedSync, appleSync, useAppleSync,
         useUi, useLikes, likes, library, theme, themeSettingsOpen, player, usePlayer,
+        onComposerControls: setComposerControls,
         onTheme: (id) => { ui.set({ theme: id }); writePrefs({ theme: id }); },
         onBg: (id) => { ui.set({ bg: id }); writePrefs({ bg: id }); },
         section: settingsSection,
@@ -11914,6 +11934,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const bg = useUi((s) => s.bg) || 'logo';
       /* 二十六期：音乐面板正开着时让位——走带由面板底部播放栏接管，悬浮条不再压在列表右下角 */
       const panelActive = !!useUi((s) => s.panelActive);
+      /* 借鉴清单 §3.7：聊天框播放控制开着且有歌时也整体让位（迷你条与三颗钮是两套走带，不同时出现） */
+      const composerCtl = !!useUi((s) => s.composerControls);
       const shuffle = usePlayer((s) => s.shuffle);
       const repeat = usePlayer((s) => s.repeat);
       const mode = modeMeta(t, shuffle, repeat);
@@ -11984,13 +12006,13 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       /* 把迷你播放条（或圆标）的位置发布到 ui store：右下角的入库悬浮窗据此叠在它上方，不互相遮挡 */
       useEffect(() => {
         if (!publishRect || typeof window === 'undefined') return;
-        if (hidden || panelActive || !track) { publishRect(null); return; }
+        if (hidden || panelActive || composerCtl || !track) { publishRect(null); return; }
         const el = collapsed ? fabRef.current : boxRef.current;
         if (!el) return;
         const r = el.getBoundingClientRect();
         if (!collapsed) sizeRef.current = { w: r.width, h: r.height };
         publishRect({ left: r.left, top: r.top, w: r.width, h: r.height, collapsed: !!collapsed });
-      }, [pos, fabPos, collapsed, hidden, panelActive, track ? 1 : 0]);
+      }, [pos, fabPos, collapsed, hidden, panelActive, composerCtl, track ? 1 : 0]);
 
       useEffect(() => { if (trackId) lyrics.load(trackId); }, [trackId]);
 
@@ -12027,6 +12049,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       if (hidden) return null;
       /* 二十六期：面板正开着 → 让位给面板底部播放栏（面板卸载时自动回来，不改 prefs）。 */
       if (panelActive) return null;
+      /* §3.7：聊天框三颗钮接管走带 → 迷你条整体让位（含悬浮球与矩形发布）。 */
+      if (composerCtl) return null;
 
       /* ---------------- collapsed: circular floating badge ---------------- */
       if (collapsed) {
@@ -12677,6 +12701,8 @@ const DRAG_THRESHOLD = 4;
         /* 二十六期：音乐面板是否正挂载（用户正开着它）。true 时悬浮迷你条让位、走带由面板底部播放栏接管；
          * 面板卸载（切到别的面板）自动还回来。由 MusicPanel 的挂载 effect 维护，不持久化。 */
         panelActive: false,
+        /* 借鉴清单 §3.7：聊天输入框旁的三颗播放控制钮（设置里可开，默认关）。开且有歌时迷你条让位。 */
+        composerControls: savedPrefs.composerControls === true,
         /* 导航历史栈：返回 = 回到刚才的地方（不再写死「返回推荐」/「返回曲库」） */
         navStack: [],
         /* 三十六期：首启流程未完成——完成 / 跳过之前，任何导航（页签、迷你条、播放栏、唱片抽屉的遮罩与 X、Esc）都不能把人带离设置页；
@@ -12731,6 +12757,10 @@ const DRAG_THRESHOLD = 4;
       const setMiniCollapsed = (collapsed) => {
         ui.set({ miniCollapsed: collapsed });
         writePrefs({ miniCollapsed: collapsed });
+      };
+      const setComposerControls = (on) => {
+        ui.set({ composerControls: on });
+        writePrefs({ composerControls: on });
       };
 
       ctx.effect(() => () => player.dispose(), 'dsh-music: player engine');
@@ -12816,6 +12846,29 @@ const DRAG_THRESHOLD = 4;
         return h(MusicPanel, props);
       };
 
+      /* 借鉴清单 §3.7：对话输入框里的播放控制（conversation.input.right，发送键左边）。
+       * 面板参照 plugin.js 的 mountSilent 形态：组件自己从 ctx.hooks.player / ctx.hooks.ui 取状态，
+       * 出错只吞掉自己（返回 null），聊天壳层不受牵连——三颗钮坏了不该让输入框消失。 */
+      function ComposerControls({ t, player, ui, usePlayer, useUi }) {
+        const on = useUi((s) => s.composerControls);
+        const track = usePlayer((s) => s.track);
+        const playing = usePlayer((s) => s.playing);
+        if (!on || !track) return null;
+        return h('div', { className: 'dshm-composer' },
+          h(IconButton, { label: t('prev'), title: t('prev'), onClick: player.prev }),
+          h(IconButton, { label: playing ? t('pause') : t('play'), title: playing ? t('pause') : t('play'), onClick: player.toggle, className: 'dshm-playbar-play' }),
+          h(IconButton, { label: t('next'), title: t('next'), onClick: player.next }));
+      }
+      function ComposerRoot(props) {
+        const player = props.hooks && props.hooks.player;
+        const ui = props.hooks && props.hooks.ui;
+        const usePlayer = props.usePlayer || (player && player.source);
+        const useUi = props.useUi || (ui && ui.source);
+        if (!usePlayer || !useUi) return null;
+        try { return h(ComposerControls, { t: props.t, player, ui, usePlayer, useUi }); }
+        catch { return null; }
+      }
+
       // Sidebar entry: global "音乐" panel icon.
       ctx.effect(() => ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
         name: 'sidebar.panellist',
@@ -12834,7 +12887,7 @@ const DRAG_THRESHOLD = 4;
           player, library, lyrics: lyricsService, artist: artistService, artistImages: artistImageService, onboarding: onboardingService,
           reco: recoService, playlists: playlistsService, download: downloadService, sync: syncService, history: historyService,
           likes: likesService, preview: previewService, warm: warmService, likedSync: likedSyncService, appleSync: appleSyncService, ingest: ingestService,
-          openView, openArtistPage, goBack, backLabel, setMiniHidden, ui, artistPage: artistPageService,
+          openView, openArtistPage, goBack, backLabel, setMiniHidden, setComposerControls, ui, artistPage: artistPageService,
           hooks: {
             player: player.source, library: library.source, ui,
             lyrics: lyricsService.source, artist: artistService.source, artistPage: artistPageService.source, artistImages: artistImageService.source, onboarding: onboardingService.source,
@@ -12873,6 +12926,17 @@ const DRAG_THRESHOLD = 4;
           hooks: { download: downloadService.source, library: library.source, ui, ingest: ingestService.source, warm: warmService.source },
         }),
       }, DownloadFloat)), 'dsh-music: download float');
+
+      /* 借鉴清单 §3.7：聊天输入框（发送键左边）的三颗播放控制钮；开关在设置→播放，默认关。 */
+      ctx.effect(() => ctx.slots.inject('conversation.input.right', () => ctx.slots.register({
+        name: 'conversation.input.right',
+        id: 'dsh-music.composer-controls',
+        locale: NS,
+        inject: () => ({
+          download: downloadService, library, player, ui, ingest: ingestService, warm: warmService,
+          hooks: { player: player.source, ui: ui.source },
+        }),
+      }, ComposerRoot)), 'dsh-music: composer controls');
 
       /* 启动心跳：记录壳层实际看到的 main 入口（排查「点侧栏空白」时区分：入口没注册 / 入口被 abdicate / 渲染抛错）。 */
       try {

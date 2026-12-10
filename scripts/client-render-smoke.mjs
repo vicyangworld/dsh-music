@@ -6425,30 +6425,78 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     !liveEl().paused && ctxs.length === nCtxN && !meterSince(markN) && loud(n.player).state === 'idle');
   n.close();
 
+  /* ── D2. §3.7 对话输入框里的播放控制（conversation.input.right）──
+   * 形态照抄面板参照 plugin.js 的 mountSilent：组件自己从 ctx.hooks.player / ctx.hooks.ui 取状态；
+   * 开关关着（默认）→ 什么都不出现，迷你条照旧；开 + 有歌 → 三颗钮，且迷你条整体让位。 */
+  const ctl = comps['dsh-music.composer-controls'];
+  const ctlSvc = services['dsh-music.composer-controls'] || {};
+  const ctlComp = ctl;
+  const ctlUsePlayer = ctlSvc.hooks && ctlSvc.hooks.player;
+  const ctlUseUi = ctlSvc.hooks && ctlSvc.hooks.ui;
+  const ctlRender = (uiState, ps) => {
+    const uiSel = (sel) => sel(uiState);
+    const pSel = (sel) => sel(ps);
+    return expand(ctlComp({ t: (k) => k, hooks: { player: pSel, ui: uiSel }, usePlayer: pSel, useUi: uiSel }));
+  };
+  const ctlOff = ctlRender(state, playerState); /* 默认：composerControls 未置 → 关 */
+  check('§3.7 默认关：聊天框里不出现任何按钮（输入框逐像素不变）', ctlOff === null);
+  const withOn = { ...state, composerControls: true };
+  const ctlOn = ctlRender(withOn, playerState);
+  const ctlBox = walk(ctlOn).find((nd) => cls(nd) === 'dshm-composer');
+  const ctlBtns = ctlBox ? walk(ctlBox).filter((nd) => nd.type === 'button' || (nd.props && nd.props.type === 'button')) : [];
+  check('§3.7 开 + 有歌：三颗钮（上一首 / 播放暂停 / 下一首）都在，中钮是播放栏圆钮形态、标签随播放态翻',
+    !!ctlBox && ctlBtns.length === 3
+    && ctlBtns[0].props['aria-label'] === 'prev' && ctlBtns[1].props['aria-label'] === 'pause'
+    && ctlBtns[2].props['aria-label'] === 'next'
+    && cls(ctlBtns[1]).split(' ').includes('dshm-playbar-play'),
+    ctlBtns.map((b) => b.props['aria-label']).join(','));
+  const ctlPaused = ctlRender(withOn, { ...playerState, playing: false });
+  check('§3.7 中钮在暂停态显示「播放」', walk(ctlPaused).find((nd) => nd.props && nd.props['aria-label'] === 'play') != null);
+  const ctlNoTrack = ctlRender(withOn, { ...playerState, track: null });
+  check('§3.7 没歌时不出现（输入框照旧）', ctlNoTrack === null);
+  const ctlYield = mini(miniProps) === null; /* 当前 state 还没开 → 迷你条在 */
+  state.composerControls = true;
+  check('§3.7 开 + 有歌：迷你条整体让位（含悬浮球与矩形发布）', mini(miniProps) === null && uiStore.getSnapshot().miniRect === null,
+    'miniRect=' + JSON.stringify(uiStore.getSnapshot().miniRect));
+  state.composerControls = false;
+  state.panelActive = false; state.miniHidden = false; state.miniCollapsed = false;
+  check('§3.7 关回来：迷你条恢复', walk(expand(mini(miniProps))).some((nd) => cls(nd) === 'dshm-mini'));
+  check('locale: §3.7 keys exist in both zh and en', ['setComposerLabel', 'setComposerHint'].every((k) => (src.match(new RegExp('\\b' + k + ':', 'g')) || []).length === 2),
+    JSON.stringify(['setComposerLabel', 'setComposerHint'].map((k) => [k, (src.match(new RegExp('\\b' + k + ':', 'g')) || []).length])));
+  const ctlReg = registrations.find((r) => r.def && r.def.id === 'dsh-music.composer-controls');
+  check('§3.7 注册在 conversation.input.right（order 10），组件带错误边界（抛错只吞自己）',
+    !!ctlReg && ctlReg.def.name === 'conversation.input.right' && typeof ctlComp === 'function'
+    && ctlRender(withOn, playerState) != null);
+
   /* ── D. 设置页「播放」区 ── */
   sandbox.fetch = realFetch6;
   const zh = { setPlayTitle: '播放', setLoudnessLabel: '响度均衡', setLoudnessOn: '开', setLoudnessOff: '关',
     setPlayAutoSkipLabel: '放不出来时自动跳下一首', setPlayAutoSkipHint: '一首歌放不出来就停住并说明原因；队列里还有歌时等 3 秒自动跳下一首，连着放坏两首就停住。',
+    setComposerLabel: '在聊天输入框显示播放控制',
+    setComposerHint: '聊天框旁出现 ⏮ ▶/⏸ ⏭ 三颗按钮，不打开面板也能走带；播放时右下角的悬浮迷你条让位。',
     setLoudnessHint: '边放边量，把每首歌往同一个响度水位上补：过响的压低、过轻的抬高（头一遍听的歌只压不抬）。记录只留在本机，关掉就恢复原样输出。',
     setLoudnessActive: '已测得 {db} dBFS，补偿 {gain} dB', setLoudnessMeasuring: '正在测这首歌的响度…',
     setLoudnessWaiting: '点一下页面任意处后开始（浏览器要求先有一次操作才允许处理声音）', setLoudnessUnavailable: '当前这首歌用不了响度均衡，播放不受影响' };
+  /* locale 断言（照抄既有 keyCount 模式）：setComposer* 两个 key 必须 zh / en 各有一份。 */
+  check('locale: setComposer* 两个 key 中英各一份、非空',
+    ['setComposerLabel', 'setComposerHint'].every((k) => (src.match(new RegExp("\\b" + k + ": '[^']+'", 'g')) || []).length === 2));
   const idleL = { state: 'idle', measuredDb: null, gainDb: 0, peakDb: null, saved: 0 };
   const setView = (loudState, enabled = true, useOnboarding = hooks.useOnboarding) => {
-    uiStore.set({ view: 'settings', settingsSection: null });
+    uiStore.set({ view: 'settings', settingsSection: null, composerControls: false });
     return expand(music({ ...realProps, t: (k) => zh[k] || k, useOnboarding, usePlayer: (sel) => sel({ ...playerState, autoSkip: true, loudnessEnabled: enabled, loudness: loudState }) }));
   };
   const playSec = (tree) => walk(tree).find((nd) => cls(nd) === 'dshm-set-section' && (nd.props || {})['aria-label'] === '播放');
   const radios = (sec) => walk(sec).filter((nd) => (nd.props || {}).role === 'radio');
   const statusOf = (sec) => walk(sec).find((nd) => (nd.props || {}).role === 'status');
   const sec1 = playSec(setView(idleL));
-  const r1d = radios(sec1).slice(2); const grp1 = walk(sec1).find((nd) => (nd.props || {}).role === 'radiogroup' && (nd.props || {})['aria-labelledby'] === 'dshm-set-loudness-label');
+  const r1d = radios(sec1).slice(2, 4); const grp1 = walk(sec1).find((nd) => (nd.props || {}).role === 'radiogroup' && (nd.props || {})['aria-labelledby'] === 'dshm-set-loudness-label');
   check('设置页「播放」区：有「响度均衡」一行（标签 + 开 / 关 两个单选，默认选中「开」）和一句说明；没在播时没有状态行',
     !!sec1 && textOf(walk(sec1).find((nd) => nd.props && nd.props.id === 'dshm-set-loudness-label')) === '响度均衡'
     && r1d.length === 2 && textOf(r1d[0]) === '开' && textOf(r1d[1]) === '关' && r1d[0].props['aria-checked'] === true && r1d[1].props['aria-checked'] === false
     && r1d[0].props.className.includes('dshm-wchip-on') && !r1d[1].props.className.includes('dshm-wchip-on')
     && !!grp1 && grp1.props['aria-labelledby'] === 'dshm-set-loudness-label' && !statusOf(sec1), textOf(sec1).slice(0, 200));
   const hints1 = walk(sec1).filter((nd) => cls(nd) === 'dshm-whint');
-  check('设置页「播放」区：说明写清开着会怎样、记录只留在本机', hints1.length === 2 && textOf(hints1[0]) === zh.setPlayAutoSkipHint && textOf(hints1[1]) === zh.setLoudnessHint);
+  check('设置页「播放」区：说明写清开着会怎样、记录只留在本机', hints1.length === 3 && textOf(hints1[0]) === zh.setPlayAutoSkipHint && textOf(hints1[1]) === zh.setLoudnessHint && textOf(hints1[2]) === zh.setComposerHint);
   const st = (loudState, name, want) => {
     const sec = playSec(setView(loudState)); const s2 = statusOf(sec);
     check(name, !!s2 && textOf(s2) === want, s2 ? textOf(s2) : '(无状态行)');
@@ -6459,7 +6507,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   st({ state: 'waiting', measuredDb: null, gainDb: 0, peakDb: null, saved: 0 }, '设置页状态行：等用户点页面 → 说清在等什么', zh.setLoudnessWaiting);
   st({ state: 'unavailable', measuredDb: null, gainDb: 0, peakDb: null, saved: 0 }, '设置页状态行：这首歌用不了 → 说明不影响播放', zh.setLoudnessUnavailable);
   const offSec = playSec(setView({ state: 'unavailable', measuredDb: null, gainDb: 0, peakDb: null, saved: 0 }, false));
-  const offR = radios(offSec).slice(2);
+  const offR = radios(offSec).slice(2, 4);
   check('设置页：关着的时候选中「关」，也没有状态行', offR[1].props['aria-checked'] === true && offR[0].props['aria-checked'] === false && !statusOf(offSec));
   check('设置页：首次引导（选曲库 / 选 starter）时没有「播放」区',
     !playSec(setView(idleL, true, (sel) => sel({ status: 'ready', completed: false }))));

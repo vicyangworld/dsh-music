@@ -132,7 +132,7 @@
 
 **本项目做法**：没有另写「上报」——主机直接聚合收听历史（`bundle/host/history.js:176-181`，`GET /dsh-music/api/history/stats` 给 `topSongs` / `topArtists` 各 10 个），数据来源只有 `history.jsonl` 一份；历史页把它做成「常听歌曲 / 常听歌手」两栏，前三名带奖牌名次。
 
-### 14. 对话输入框里的播放控制按钮 — 未做
+### 14. 对话输入框里的播放控制按钮 — 已落地（2026-12-10）
 
 > 2026-12-10 点名加的。细节在 [dsh-music-panel-借鉴清单.md](dsh-music-panel-借鉴清单.md) §3.7，这里只留一句。
 
