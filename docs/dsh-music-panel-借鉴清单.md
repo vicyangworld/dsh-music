@@ -4,35 +4,39 @@
 > 上游 `main` 已经到 **0.50.9**（本地克隆之后又 9 个提交，以修复为主）；本文用 `git show origin/main:…` 读了其中三条体验修复（`5f2c805e`、`031cc541`、`be12fed2`），没有改动本地克隆。
 > 本项目：`@vicyangorg/dsh-music` 0.8.28（`2c1b988` 之后）。
 > 成文：2026-12-10。深度分析见仓库根的 `dsh-music-panel-分析报告.md`；逐条落地的流水账见 `docs/borrow-from-panel.md`。
+> **增补（同日）**：按点名加了三条——§3.16 在线歌直接播、不下载；§3.17 各平台收藏的歌单；§3.7 改写成「对话输入框里的播放控制按钮」。
 
 ---
 
 ## 0. 一页结论
 
-下面 20 条按「建议动手的先后」排。成本：**S** = 一个模块、几百行内、一次存档点；**M** = 跨主机和客户端、要配测试和文档；**L** = 动音频或渲染架构、要分几期。
+下面 23 条按「建议动手的先后」排。成本：**S** = 一个模块、几百行内、一次存档点；**M** = 跨主机和客户端、要配测试和文档；**L** = 动音频或渲染架构、要分几期。
 
 | # | 候选 | 类型 | 价值 | 成本 | 一句话 |
 |---|---|---|---|---|---|
 | 1 | 一键验证 + AGENTS.md（§4.3） | 工程 | 高 | S | 测试入口散在二十几个脚本里，先收成一个命令，后面每一批都省事 |
-| 2 | 播放失败策略（§3.1） | 体验 | 高 | S | 一首放不出来就停住，而且在线歌的报错说成「文件可能已移动」 |
-| 3 | 重启续播（§3.2） | 体验 | 高 | S–M | 重开 DSH 队列和位置全没了 |
-| 4 | 模型点歌工具（§3.5） | DSH 原生 | 高 | M | 在对话里说「放一首晴天」，现在模型只能教你去看面板 |
-| 5 | 队列三件套（§3.4） | 体验 | 中高 | S–M | 下一首播放 / 移到末尾 / 从队列移除 |
-| 6 | 落盘加 .bak（§4.1） | 工程 | 中高 | S | 喜欢、歌单、账号这些用户数据只靠 tmp + rename |
-| 7 | 睡眠定时器（§3.3） | 体验 | 中 | S | 15 / 30 / 60 分钟、播完这首停 |
-| 8 | 文件夹变化自动重扫（§3.11） | 体验 | 中 | S–M | 自己往曲库文件夹拷歌，现在要手点「重新扫描」 |
-| 9 | 清空数据一张地图（§4.2） | 工程 | 中 | M | 应用内没有清空入口，数据位置散在 README |
-| 10 | 整首预量 + 读 ReplayGain 标签（§3.8） | 听感 | 中 | M | 头一遍听也能抬，不用先听够 10 秒 |
-| 11 | 输入框上方歌词条（§3.7） | 体验 | 中 | M | 边聊边看当前句，不用开面板 |
-| 12 | 均衡器（§3.10） | 听感 | 中 | M | 响度均衡已经把音频图建好了，中间插一串滤波器就有 |
-| 13 | 无缝接播 / 交叉淡入（§3.9） | 听感 | 中 | M–L | `ended` 之后才装下一首，曲间有空档 |
-| 14 | 拼音搜索（§3.12） | 体验 | 中 | M | 打 `zjl` 找不到周杰伦 |
-| 15 | 封面取色（§3.13） | 体验 | 中低 | S–M | 「正在播放」配色跟着封面走 |
-| 16 | 有新版本提示（§3.14） | 体验 | 中低 | S | 现在靠用户自己去看目录 |
-| 17 | 诊断环境自检（§4.4） | 工程 | 中 | S–M | 模型读日志就能判断「是不是环境问题」 |
-| 18 | 起真插件的集成测试（§4.5） | 工程 | 中 | M | 入口只被 import 过，没被真正 apply 过 |
-| 19 | 说话 / 朗读时压低音量（§3.6） | 生态 | 看调用方 | S–M | 先定接口，等有朗读插件再接 |
-| 20 | 逐字歌词（§3.15） | 体验 | 中 | M / L | AMLL 的逐字数据已经接进来，现在只用到行级 |
+| 2 | 在线歌直接播、不下载（§3.16） | 体验 | 高 | M | 「我喜欢」页点 ▶ 其实是入库下载；取流只对带网易云 / QQ / 汽水 id 的歌生效 |
+| 3 | 对话输入框里的播放控制按钮（§3.7） | 体验 | 高 | S–M | 聊天时不打开面板也能上一首 / 播放暂停 / 下一首；设置里可开 |
+| 4 | 播放失败策略（§3.1） | 体验 | 高 | S | 一首放不出来就停住，而且在线歌的报错说成「文件可能已移动」 |
+| 5 | 重启续播（§3.2） | 体验 | 高 | S–M | 重开 DSH 队列和位置全没了 |
+| 6 | 模型点歌工具（§3.5） | DSH 原生 | 高 | M | 在对话里说「放一首晴天」，现在模型只能教你去看面板 |
+| 7 | 队列三件套（§3.4） | 体验 | 中高 | S–M | 下一首播放 / 移到末尾 / 从队列移除 |
+| 8 | 各平台收藏的歌单（§3.17） | 体验 | 中高 | M–L | 网易云 / QQ / 汽水里自建和收藏的歌单，现在只读到「我喜欢的音乐」一张 |
+| 9 | 落盘加 .bak（§4.1） | 工程 | 中高 | S | 喜欢、歌单、账号这些用户数据只靠 tmp + rename |
+| 10 | 睡眠定时器（§3.3） | 体验 | 中 | S | 15 / 30 / 60 分钟、播完这首停 |
+| 11 | 文件夹变化自动重扫（§3.11） | 体验 | 中 | S–M | 自己往曲库文件夹拷歌，现在要手点「重新扫描」 |
+| 12 | 清空数据一张地图（§4.2） | 工程 | 中 | M | 应用内没有清空入口，数据位置散在 README |
+| 13 | 整首预量 + 读 ReplayGain 标签（§3.8） | 听感 | 中 | M | 头一遍听也能抬，不用先听够 10 秒 |
+| 14 | 均衡器（§3.10） | 听感 | 中 | M | 响度均衡已经把音频图建好了，中间插一串滤波器就有 |
+| 15 | 无缝接播 / 交叉淡入（§3.9） | 听感 | 中 | M–L | `ended` 之后才装下一首，曲间有空档 |
+| 16 | 拼音搜索（§3.12） | 体验 | 中 | M | 打 `zjl` 找不到周杰伦 |
+| 17 | 封面取色（§3.13） | 体验 | 中低 | S–M | 「正在播放」配色跟着封面走 |
+| 18 | 有新版本提示（§3.14） | 体验 | 中低 | S | 现在靠用户自己去看目录 |
+| 19 | 诊断环境自检（§4.4） | 工程 | 中 | S–M | 模型读日志就能判断「是不是环境问题」 |
+| 20 | 起真插件的集成测试（§4.5） | 工程 | 中 | M | 入口只被 import 过，没被真正 apply 过 |
+| 21 | 输入框上方歌词条（§3.7 的可选项） | 体验 | 中低 | M | 跟着播放控制按钮做；占输入框空间，默认不开 |
+| 22 | 说话 / 朗读时压低音量（§3.6） | 生态 | 看调用方 | S–M | 先定接口，等有朗读插件再接 |
+| 23 | 逐字歌词（§3.15） | 体验 | 中 | M / L | AMLL 的逐字数据已经接进来，现在只用到行级 |
 
 ---
 
@@ -64,6 +68,7 @@
 - panel 侧：读本地克隆的源文件头注释、i18n 词典、`AGENTS.md`、CHANGELOG，以及上游新提交的 `git show`。
 - 本项目侧：在 `bundle/` 里逐项探测下面 30 个关键词（睡眠定时、压低音量、交叉淡入、均衡器、拼音、目录监听、`.bak`、续播、清空数据、模型工具……），命中的再读上下文确认。下文每条「本项目现状」都带文件和行号，行号对应 `2c1b988`。
 - DSH 宿主侧：扫了本机这版 DSH 的 1,298 个内置文件（65 MB），确认两个槽位名存在、没有内置功能在用 panel 的压低音量接口。
+- 输入框槽位：本机 `app.asar` 里 `@deepseek-ai/dsh-cordis-client-runner` 自带一份槽位说明（每个槽位一句话，加注册项的含义），排布和尺寸看 `@deepseek-ai/dsh-client-ui-conversation` 的渲染代码。§3.7 引的就是这两处。
 
 ---
 
@@ -89,6 +94,8 @@
 ---
 
 ## 3. 体验提升点（按优先级）
+
+节号一经发出就不重排（别处引用的 §3.x 不失效）；§3.16、§3.17 是后来点名加的，先后以 §0 的表为准。
 
 ### 3.1 播放失败：延迟跳曲、连续失败停住、文案说人话
 
@@ -199,17 +206,39 @@
 
 **成本**：接口 S；实现 S–M。**验收**（接实现时）：`begin` 后 300 毫秒内降到 30%，TTL 到了自动回来；调用方不调 `end` 也不会一直压着。
 
-### 3.7 输入框上方的一条歌词
+### 3.7 对话输入框里的播放控制按钮（设置里可开）
 
-**panel 怎么做**：挂 `conversation.input.dock` 槽位放一条歌词条（ComposerLyrics），`conversation.input.right` 放一簇迷你控制。聊天的时候当前句就在输入框上面。
+**panel 怎么做**：
 
-**本项目现状**：槽位只有 `sidebar.panellist`（`:12716`）、`main`（`:12725`）、`shell.overlay` 两个（`:12746`、`:12762`）。离开面板后只有右下角迷你条。已核实本机这版 DSH 有这两个槽位（`@deepseek-ai/dsh-client-ui-conversation/lib/client.js` 里两个名字都在）。
+- 输入框这块占两个槽位（`src/client/app/plugin.js:218-262`）：`conversation.input.dock`（输入框正上方一整行，id `music-lyrics-above`）放当前句歌词；`conversation.input.right`（发送键左边，id `music-composer-cluster`，order 10）放一簇控制。
+- 挂法是 `ctx.effect(() => ctx.slots.inject(name, () => ctx.slots.register(registration, component)))`，两个组件外面各包一层 SilentBoundary——输入框是宿主的地盘，自己出错自己咽，不能把输入框带崩。
+- 右边那一簇其实只有一颗键：当前歌的队列按钮。`src/client/components/ui/composer/cluster.js:1-10` 的注释写得很直白——暂停和继续在上一行，侧边栏的走带一直在，所以这里不重复放。点开在旁边贴一个队列浮层，Esc 关。
+- 两个开关默认都开（`src/client/stores/prefs/defaults.js:376-384`）。关掉是整个位置不出现，不是留个空壳（「Off removes the seat, not just its content」）。
 
-**怎么落地**：输入框上方一行，当前句高亮，悬停出上一句 / 下一句和控制；没歌、暂停时收起，**一像素高度都不占**；设置里独立开关，迷你条开着时默认不显示（两个同时出现太吵）。
+**本项目现状**：槽位只有 `sidebar.panellist`（`bundle/client/index.js:12716`）、`main`（`:12725`）、`shell.overlay` 两个（`:12746`、`:12762`）。离开面板后只剩右下角迷你条（开关在面板底部播放栏，`:11795`）——在对话页里想切歌，要么点迷你条，要么打开面板。走带本身是现成的：`prev`（`:6240`，播过 3 秒先回到开头）、`toggle`（`:6256`）、`next`。
 
-**成本**：M。**风险**：占输入框空间是最容易招人烦的改版——默认关，让想要的人打开。
+**本机这版 DSH 的输入框槽位**（说明来自 `@deepseek-ai/dsh-cordis-client-runner` 自带的契约，排布看 `@deepseek-ai/dsh-client-ui-conversation`）：
 
-**验收**：没在播放时输入框高度和现在完全一样；窄屏不换行；截图 + 冒烟。
+| 槽位 | 位置 | 一句话 |
+|---|---|---|
+| `conversation.input.right` | 发送键左边，和模型选择同一行 | 「紧凑的控制」；固定浮层必须 portal 到 `document.body`，输入栏会把它框住 |
+| `conversation.input.dock` | 输入框卡片正上方，一整行 | 整行的条目；内置的 `queue`（order 20）和 `todo`（order 0）就在这里 |
+| `conversation.composer.dock` | 输入框卡片下方 | 环境类的条目 |
+
+- `conversation.input.right` 的排布：`standardControls`（`display:flex; gap:12px`）里依次是模型选择、自定义控制，后面是活动按钮和发送键（34×34 的圆钮）。输入框的「活动」面板展开时这一行**整行隐藏**。
+- 注册项的 `id` 必填，而且**别撞内置的**：复用内置 id 会直接顶掉那一格（「reusing a shipped id puts you in THAT cell and replaces it」）。扫了本机全部 8,596 个文件，没有内置插件往 `conversation.input.right` 注册，这个位置是空的。
+
+**怎么落地**：
+
+1. `conversation.input.right` 放三颗圆钮：⏮ ▶ / ⏸ ⏭，和发送键一样的 34 像素；**不放歌名**（输入框里塞不下，歌名在迷你条上看）。
+2. 没歌、或者开关关着，组件返回 `null`，那个位置就不占。
+3. 设置加「在聊天输入框显示播放控制」，默认关。打开后在对话页里悬浮迷你条让位，不然屏幕上两套按钮（复用现在「面板挂载时迷你条让位」那套判断，`:11459`）。
+4. 组件只读播放器状态（有没有歌、放没放），每个会话各挂一份，外面包错误边界；不碰内置的 `queue` / `todo`，也不往 dock 里塞东西。
+5. 「输入框上方的歌词条」（panel 的 `composerLyrics`：音符 + 当前句 + 跟着封面走的强调色）放在这条后面再说。它占输入框的高度，是最容易招人烦的一种改版，所以单独一个开关、默认不开。
+
+**成本**：控制按钮 S–M；歌词条 M。
+
+**验收**：开关关着时对话页逐像素不变；开着且有歌才出现三颗钮，暂停 / 播放和面板一致；迷你条和控制钮不同时出现；输入框「活动」面板展开时不报错；窄屏不换行；截图 + 冒烟。
 
 ### 3.8 整首预量 + 读 ReplayGain 标签
 
@@ -298,6 +327,62 @@
 
 **成本**：逐字高亮 M；舞台 L。
 
+### 3.16 在线歌直接播，不下载
+
+**panel 怎么做**：
+
+- 取流是一条专门的 HTTP 路由（`src/host/http/routes/online/streaming.js:38-320`）：页面问主机要 `/online/stream?provider&id&quality`，主机去平台换一个播放地址，自己当代理把音频转给页面。**取流过程中不往磁盘写。**
+- 只有用户把一首歌听完了，页面才报一声 `/online/played`（`routes/online/cache.js:38-80`），主机自己再取一遍、确认是整首（时长够、不是换了个版本）才落盘（`services/media/cache-writer.js`）。没听完的歌一首都不占地方。
+- 当代理会踩的坑它都写过了：播放地址是短效的，上游断了带着原来的位置再签一次（必要时降一档音质）；网易云的 404 是地区版权，别的 404 多半是「要登录或 VIP」，这两种各给一句文案；`Range` 一律带着转发（对 `Range` 回 200，Chromium 会以为不能拖动）。
+- 播之前先问一声「这首是整首、试听片、还是没流」（`src/client/services/api/urls.js:16-40` 的 `onlineStreamInfo`），是试听片就明说是试听。
+
+**本项目现状**：
+
+- **「我喜欢」页点 ▶，其实是入库下载。** 不在曲库的歌，页面手里有下载服务（整机里一直有）就走 `playLikedFallback` → `addMissing`（`bundle/client/index.js:8819-8872`）：MusicBrainz 匹配 → 交给下载管线 → 写进 `~/Music/dsh-music/`。代码注释前后两句对不上——开头写「先问平台要临时播放地址直接开播」，紧接着写「有入库能力（download）时先入库（老语义，同 tick 浮层可见）；没入库能力才先取流」，实际按后一句走。想听一首、并不想收藏的歌，也会进曲库。
+- 推荐页点 ▶ 是下载到试听缓存（`bundle/host/preview.js:1-4`，`~/.dsh/dsh-music/cache/preview/`，最多留 30 首，和入库、spotify-sync 共用一把锁——同一时刻只能下一首）。
+- 取流其实已经有了，但只是备胎：主机 `/dsh-music/stream`（`bundle/host/stream.js:1-16`），客户端 `streamFirst`（`bundle/client/index.js:5286-5304`）。它只认 `item.sources` 里网易云 / QQ / 汽水的 id；而且把主机给的试听标记（`preview` / `clipStartMs`，`:3806`）丢掉了，播的是试听片也不说。主机这边没有「断了再签」，也没有「换低一档」。
+
+**怎么落地**（大头在前三步）：
+
+1. **把 ▶ 改回「只是听」**：`playLiked` 调个个儿，先取流，取不到再回下载。有平台 id 的歌（网易云 / QQ / 汽水导入的）直接问地址；没有平台 id 的（比如 Apple Music 导入的）先「搜一下再播」——复用 `bundle/host/platform-verify.js:100` 的核实器（标题拆成歌手 + 歌名、到平台公开搜索、`titleMatches` 两样都对上才认，`:1-40`）。这次要的不是核实记录，是那首歌的平台 id，顺手写回 `sources`，下次不用再搜。
+2. **入库入口不动**：行尾「入库」、页头「入库 N 首」、点 ♥ 触发下载照旧。「想留」和「想听」从此是两个动作。
+3. **试听片要说清楚**：`streamFirst` 把主机给的 `preview` / `clipStartMs` 传下去，播的是试听就在歌名旁标出来。
+4. **主机补两样**（可以晚一步）：上游断了带着位置再签一次；失败原因分「地区没有 / 要 VIP / 要登录 / 平台抽风」，各给一句人话（和 §3.1 是同一张表）。
+5. **听完才落盘**（可选）：取流时顺手写试听缓存，播完才转正。不做也不影响上面四步。
+
+**成本**：第 1–3 步 M（测试主要加在 `playLiked` 和 `streamFirst` 两处）；第 4 步 S–M。
+
+**验收**：「我喜欢」页点一首不在曲库的歌，几秒内出声，`~/Music/dsh-music/` 和试听缓存都不多出文件；点 ♥ 或「入库」照旧下载；一个平台都没登录（只有 Apple Music 导入）时搜不到、取不到流，就回退到现在的下载；断网时说的是「取不到流」，不是「文件可能已移动」。
+
+### 3.17 各平台收藏的歌单
+
+**panel 怎么做**：
+
+- 三个只读接口（`src/host/http/routes/online/library.js:173-285`）：`/online/my-playlists`（一个平台自建的 + 收藏的歌单）、`/online/playlist-groups`（所有支持的平台一次拿齐，**某个平台挂了只坏它自己那一组**）、`/online/playlist-songs`（一页 100 首，滚动加载）。
+- 「哪些平台有这个能力」写在能力声明里（`capabilities.userPlaylists`，`folia-bridge/capabilities.js:34`），界面按声明出来，不写死哪几家。
+- 歌单卡片分「自建」和「收藏」（`isOwned` / `kind: 'own' | 'collect'`）；平台的听歌排行（最近一周 / 年度 / 所有时间）也当成歌单插在最前面。
+
+**本项目现状**：
+
+- **网易云**：接口其实已经把所有歌单都返回来了。`bundle/host/providers/netease.js:190-214` 调的是 `/api/user/playlist`（一页 30 张），然后按「创建者是不是我」过滤，再只留一张「喜欢的音乐」——**收藏的歌单就在同一个响应里，被丢掉了**。
+- **QQ**：能读自己建的（`fcg_user_created_diss`，`dirid === 201`），也能按 id 读任意歌单的曲目（`uniform_get_Dissinfo`，带 Cookie 能读私有的）；「我收藏了哪些」要另找一个接口（`qqmusic.js:99-160`）。
+- **汽水**：`/luna/pc/me/playlist`、`/luna/pc/playlist/detail` 都在；和「收藏」有关的三条接口（`/luna/pc/me/collection/mixed` 等）对一个只点过 ♥ 的账号只回空信封（2026-12-07 实测），得先搞清要什么条件（`qishui.js:5-18`、`:62-64`）。
+- 能力声明里没有这一项：`bundle/host/providers/index.js:1-13` 的 SPECS 里三家都只有登录、喜欢列表、账号、核实、取流这几类（网易云多一个搜索），没有歌单。
+
+**怎么落地**：
+
+1. 能力位先加：SPECS 里加 `userPlaylists` / `playlistTracks`，网易云和 QQ 打开，汽水先标「暂不可用」。界面按声明出来。
+2. 网易云最省事：把那段过滤改成「我建的」和「我收藏的」两组，曲目接口不用动。
+3. 两条只读路由（列出歌单、读歌单曲目），挂在现在的 `/dsh-music/api/liked-sync/…` 下面，用同一个账号、同一把 Cookie。
+4. 「我喜欢」页加一个「在线歌单」入口，按平台分组；某个平台失败只提示那一组，别的照常。
+5. 歌单里的歌都带着平台 id，取流直接能播（和 §3.16 配套）。
+
+**只读**：往歌单里加歌、删歌、建歌单，都不做。
+
+**成本**：M–L（网易云 M；QQ 的收藏列表、汽水要先探接口）。
+
+**验收**：网易云登录后能看到自己建的和收藏的歌单，点进去能播；QQ 挂了不影响网易云那一组；退出登录后歌单入口消失、缓存清掉。
+
 ---
 
 ## 4. 工程做法（给维护者，也给模型）
@@ -356,7 +441,7 @@
 | Folia 镜像 + 适配层 + SHA256 登记这套体系本身 | 它是为「逐字节跟一个上游」设计的；本项目没有要跟的上游，照搬等于白养 17 项检查。等真移植某个块时再对那一个块用 |
 | 17 种歌词舞台、three / pixi 渲染栈、9 MB 视觉包 | 和「简约」的定位冲突；许可证也不允许（AGPL）。要也只是自己做一种 |
 | HiFi（mpv 独占输出）、AutoEQ 耳机曲线库 | 重依赖、小众 |
-| Navidrome / Subsonic、五平台的歌单和收藏写入、酷狗 / 波点、播客 | PRD 的非目标：本项目对平台只读导入 |
+| Navidrome / Subsonic、往平台歌单里增删歌、酷狗 / 波点、播客 | PRD 的非目标：本项目对平台**只读**。读歌单不算写，在借的清单里（§3.17） |
 | 自建 i18n 词典 + 检查脚本 | 本项目已经走宿主的 locale 服务 |
 | 「顺序 → 单曲 → 随机」一颗按钮轮转 | 本项目三态按钮用户已经习惯 |
 | 运行时依赖 `pinyin-pro` | 用构建期生成表代替（§3.12） |
@@ -368,10 +453,10 @@
 
 **第 0 批（先做，后面都省事）**：§4.3 一键验证 + AGENTS.md → §4.1 落盘加 `.bak`。
 
-**第 1 批（体验补强，互相独立、风险低，可以一条一个存档点）**：
-§3.1 播放失败策略 → §3.3 睡眠定时器 → §3.4 队列三件套 → §3.2 重启续播 → §3.11 自动重扫。
+**第 1 批（体验补强，风险低，可以一条一个存档点）**：
+§3.16 在线歌直接播（先做第 1–3 步）→ §3.1 播放失败策略（直接播以后取流失败会更常见，两条挨着做）→ §3.7 输入框播放控制按钮 → §3.3 睡眠定时器 → §3.4 队列三件套 → §3.2 重启续播 → §3.11 自动重扫。
 
-**第 2 批（DSH 原生）**：§3.5 模型点歌工具 → §3.7 歌词条 → §3.6 压低音量（只定接口）。
+**第 2 批（平台和 DSH 原生）**：§3.17 各平台收藏的歌单（网易云先做）→ §3.5 模型点歌工具 → §3.6 压低音量（只定接口）→ §3.7 的歌词条（可选，默认不开）。
 
 **第 3 批（听感）**：§3.8 先读 ReplayGain 标签，再做后台预量 → §3.10 均衡器 → §3.9 无缝接播。
 
@@ -394,7 +479,9 @@
 | 队列行内动作 | `src/client/i18n/dicts/zh/panel.js:143-145`、`src/client/panel-v3/shell/queue.js` |
 | 模型点歌 | `index.js:215-262`、`src/host/services/playback/control.js`、`src/client/services/player/engine/control-drainer.js`、`src/host/http/routes/control.js` |
 | 压低音量 | `src/host/services/audio-focus/ducking.js`、`voice-input-monitor.js`、`src/client/services/player/host/audio-focus.js` |
-| 输入框歌词条 | `src/client/app/plugin.js`（`conversation.input.dock`、`conversation.input.right`） |
+| 输入框的两个槽位 | `src/client/app/plugin.js:218-262`、`src/client/components/ui/composer/cluster.js`、`composer/lyrics.js`、`src/client/stores/prefs/defaults.js:376-384` |
+| 取流 / 听完才落盘 | `src/host/http/routes/online/streaming.js:38-320`、`routes/online/cache.js:38-80`、`src/host/services/media/cache-writer.js`、`src/client/services/api/urls.js:16-40` |
+| 我的歌单 | `src/host/http/routes/online/library.js:173-285`、`src/host/providers/sources/folia-bridge/capabilities.js:34`、`folia-bridge/dto.js:188-202`、`src/client/components/online/playlist.js` |
 | 整首预量 / ReplayGain | `src/client/services/player/effects/loudness/analyze.js`、`loudness/math.js`、`effects/volume-balance.js`、`src/host/services/media/replaygain.js` |
 | 交叉淡入 / automix | `src/client/services/player/effects/crossfade.js`、`transition.js`、`services/automix/trackProfile.ts` |
 | 均衡器 | `src/client/services/player/effects/eq/`、`engine/eq-control.js`、`src/host/stores/eq-presets.js` |
@@ -422,6 +509,13 @@
 | locale 注册 | `bundle/client/index.js:12465` |
 | 快捷键 | `bundle/client/index.js:11397` |
 | 重新扫描 | `bundle/client/index.js:3666`、`:3849` |
+| 取流（现有的） | `bundle/host/stream.js:1-16`；客户端 `bundle/client/index.js:5286-5304`（`streamFirst`）、`:3806`（`streamInfo`） |
+| 点 ▶ 走下载 | `bundle/client/index.js:8819-8872`（`playLiked` / `playLikedFallback` / `addMissing`）、`bundle/host/preview.js:1-4`、`bundle/host/download.js:1-5` |
+| 核实器（「搜一下再播」可复用） | `bundle/host/platform-verify.js:1-40`、`:100` |
+| 平台能力声明 | `bundle/host/providers/index.js:1-13` |
+| 歌单接口 | `bundle/host/providers/netease.js:190-214`、`qqmusic.js:99-160`、`qishui.js:5-18`、`:62-64` |
+| 走带 / 偏好 / 迷你条让位 | `bundle/client/index.js:6240`（`prev`）、`:6256`（`toggle`）、`:1713-1719`（`readPrefs` / `writePrefs`）、`:11795`、`:11459` |
+| 宿主的输入框槽位契约 | 本机 `app.asar`：`@deepseek-ai/dsh-cordis-client-runner/lib/client.js`、`@deepseek-ai/dsh-client-ui-conversation/lib/client.js` |
 | 现有模型工具 | `bundle/host/diagnostics.js:207-211`、`bundle/host/main.js` |
 | 落盘 | `bundle/host/storage.js:28-34`、`bundle/host/accounts.js:40-42` |
 | 本地搜索 | `bundle/host/search.js` |

@@ -4,7 +4,7 @@
 > 定位差异：panel 是在线多平台播放器（网易云/QQ/酷狗/波点/汽水/Navidrome + 流媒体），本项目是本地曲库 + 反茧房推荐 + 下载入库（PRD 非目标：在线流媒体、账号体系）。
 > 所以借鉴的是**工程做法**，不是功能照搬。按价值排序。
 >
-> **2026-12-10 更新**：本文是按「几条大思路」写的早期清单。逐模块对照上游 0.50.9 的完整版在 [dsh-music-panel-借鉴清单.md](dsh-music-panel-借鉴清单.md)——20 条按先后排好、每条带本项目现状的行号、成本、风险和验收；本文只保留已落地项的记录。
+> **2026-12-10 更新**：本文是按「几条大思路」写的早期清单。逐模块对照上游 0.50.9 的完整版在 [dsh-music-panel-借鉴清单.md](dsh-music-panel-借鉴清单.md)——23 条按先后排好、每条带本项目现状的行号、成本、风险和验收；本文只保留已落地项的记录。
 > **许可证**：panel 自 0.36.0 起是 AGPL-3.0-only（因为它移植了同许可证的 Folia），本项目是 MIT——**不能把 panel 现在的代码搬进来**，只能对齐思路、行为规格和常数；代码要自己写。
 
 ## 一、架构层面（最值得做）
@@ -100,6 +100,13 @@
 
 **注意**：panel 是 AGPL，这一条只对齐思路与几个常数，没有抄代码。冒烟见 `scripts/client-render-smoke.mjs` 的「5z6) 响度均衡」段。
 
+### 12. 在线歌直接播、不下载 + 各平台收藏的歌单 — 未做
+
+> 2026-12-10 点名加的两条。现状、做法、验收写在 [dsh-music-panel-借鉴清单.md](dsh-music-panel-借鉴清单.md) §3.16 和 §3.17，这里只留一句。
+
+- **在线歌直接播**：取流已经有了（#6 的 `streamFirst`），但「我喜欢」页点 ▶ 走的还是入库下载；panel 是「取流不落盘、听完才存」。要改的是 ▶ 的次序（先取流、取不到再下载），入库留给 ♥ 和「入库」。
+- **收藏的歌单**：网易云的接口其实把收藏的歌单一起返回来了，现在只留了「喜欢的音乐」一张；按能力位逐家打开，只读。
+
 ## 三、UI 层面（可选，按需）
 
 ### 7. Folia 歌词舞台与封面取色
@@ -119,11 +126,18 @@
 
 **本项目做法**：没有另写「上报」——主机直接聚合收听历史（`bundle/host/history.js:176-181`，`GET /dsh-music/api/history/stats` 给 `topSongs` / `topArtists` 各 10 个），数据来源只有 `history.jsonl` 一份；历史页把它做成「常听歌曲 / 常听歌手」两栏，前三名带奖牌名次。
 
+### 13. 对话输入框里的播放控制按钮 — 未做
+
+> 2026-12-10 点名加的。细节在 [dsh-music-panel-借鉴清单.md](dsh-music-panel-借鉴清单.md) §3.7，这里只留一句。
+
+panel 在 `conversation.input.right`（发送键左边）只放了一颗队列键，暂停 / 继续在侧边栏走带上。本项目没有侧边栏走带，所以这里放 ⏮ ▶ / ⏸ ⏭ 三颗，设置里可开，默认关；打开后悬浮迷你条让位。本机这版 DSH 的槽位契约已经查过（见 §3.7 的小表）。
+
 ## 四、不建议借的
 
 | 项 | 原因 |
 |---|---|
-| 在线队列混源 | 本项目非目标；本地曲库 + 下载入库模型更简单 |
+| 在线歌全走平台流、曲库只是缓存 | 本项目的主体仍是本地曲库 + 下载入库，在线流是补充（`6bdb47c` 起队列里已经能混在线流）。「点 ▶ 先取流」这一步还要做，见 #12 |
+| 往平台歌单里增删歌 | PRD 的非目标：本项目对平台只读。**读**歌单不在这一行里，见 #12 |
 | Navidrome / Subsonic | 自建服务器场景，本项目没有 |
 | 网易云 worker 线程内嵌 API | 为解决 API 包主进程加载问题；本项目零依赖写法反而更轻 |
 | 能力表全量照搬 | 本项目 provider 全只读，先借形状，能力位按需声明 |
@@ -142,3 +156,6 @@
 | 多窗口主从（只借思路） | `dsh-music-panel/src/client/services/player/engine/leader.js`、`src/client/app/plugin.js`、`A_other/docs/踩坑记录.md` §90 |
 | 回收站（只借思路） | `dsh-music-panel/src/host/services/media/trash.js`（sidecar 记原位置 / `(restored)` 另存） |
 | 响度均衡（只借思路） | `dsh-music-panel/src/client/services/player/effects/volume-balance.js`、`effects/balance-meter.js`、`effects/loudness/{analyze,cache,math}.js`、`src/audio/entry.ts` |
+| 取流不落盘 / 听完才存（#12） | `dsh-music-panel/src/host/http/routes/online/streaming.js:38-320`、`routes/online/cache.js:38-80`、`src/host/services/media/cache-writer.js` |
+| 我的歌单（#12） | `dsh-music-panel/src/host/http/routes/online/library.js:173-285`、`src/host/providers/sources/folia-bridge/capabilities.js:34` |
+| 输入框槽位（#13） | `dsh-music-panel/src/client/app/plugin.js:218-262`、`src/client/components/ui/composer/cluster.js` |
