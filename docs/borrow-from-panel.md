@@ -180,6 +180,12 @@
 
 `bundle/host/update-check.js`：`createUpdateCheck({ settings, storage, diagnostics, fetch, now, jitter, registries })` → `{ start(), stop(), check(), status(), dispose() }`；定时是 `setTimeout` 排的下一次到期（24 小时；两家都没回 6 小时后再试；5 分钟内抖动），关掉开关立刻停；进行中的 `check()` 合并成一个请求；结论经存储层原子写落到 `<数据目录>/update-check.json`（坏了读旁边的 `.bak`）。`bundle/host/settings.js` 加一项 `updateCheck`（默认开）。路由 `GET /dsh-music/api/update-check`（只读，不查）和 `POST /dsh-music/api/update-check/check`（现在查）。客户端 `createUpdateService(api)`（`load` / `check` / `source`），设置页顶部的提示行和「关于」一节（`updateBanner` / `aboutSection`）。测试：`tests/update-check.test.mjs`（12 项）、client-render-smoke §3.14 段（1396 → 1417）。
 
+### 27. 封面取色 → 正在播放 / 迷你条（§3.13）— ✅ 已落地（2026-12-11，`95dd84a`）
+
+> 借鉴清单 §3.13。只借思路：「封面主色喂给界面」「取不到色回退」。代码自写（对方的 `render/folia/folia-theme.js` / `folia-local-theme.js` 没搬）。和对方的三处不同：① 对方把主色变成整套主题变量（歌词舞台和背景都跟着换），这里**不改任何主题变量**，只染三处（背景一层淡渐变、滑杆填充、迷你条底纹）；② 浓度不是拍脑袋定的，是按亮暗两套主题把文字对比度全算过一遍定的；③ 取色器是 §3.7 歌词条那份，三处共用一份缓存。
+
+`bundle/client/index.js`：`useCoverAccent(coverAccent, url)` 提到模块级，`apply` 里 `const coverAccent = createCoverAccent()` 一份，主面板槽和迷你条槽的 `inject` 都带 `coverAccent`；`NowPlayingView` / `MiniPlayer` 根节点按取到色与否挂 `data-dshm-ac="on"` 和 `style['--dshm-ac']`。样式四条规则都以 `[data-dshm-ac="on"]` 为前提，并进了「减少动态效果」清单。测试在 `scripts/client-render-smoke.mjs` 的 §3.13 段（15 条：接线、第一帧不染色、只采一次、换歌不跟旧色、换回即时、灰图 / 读不出 / 无封面 / 无取色器都不染、迷你条、位置与颜色共存、样式范围、对比度算式三条）。
+
 ## 三、UI 层面（可选，按需）
 
 ### 7. Folia 歌词舞台与封面取色
