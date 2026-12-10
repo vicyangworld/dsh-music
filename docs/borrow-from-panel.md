@@ -144,6 +144,12 @@
 
 `bundle/host/control.js`：内存队列 + 两条路由（`pending` 长轮询、`result` 回执）+ 工具本体（主机自己用 `search.js` 找歌，排成「第一首 + 后面跟着匹配到的」，找不到带最接近的几首）。客户端 `createControlRunner`：长轮询取动作、执行、回执；播放类结论看播放器的 `soundSeq`（真的出过声才算成功），被浏览器拦了回「需要点一下」。测试：`tests/control.test.mjs`、client-render-smoke §3.5 段。
 
+### 21. 说话 / 朗读时压低音量（audio-focus）— ✅ 已落地（2026-12-10，`fcd7991`）
+
+> 借鉴清单 §3.6。只借思路：路由名、窗口 API 名（`window.__dshMusicAudioFocus` 的 begin / end / status）、参数形状（`{ reason, level, fadeMs, ttlMs }`）和三个常数（30% / 300 毫秒 / 60 秒），写给 panel 的朗读 / 语音插件两边通用；「每个理由带有效期，调用方崩了也不会把播放器一直压着」「duck 增益和响度均衡增益要并联」这两条也照做。代码自写，比对方多一层：除了同窗口 API，主机那头还有一张登记簿，别的插件走 HTTP、经点歌队列广播到每一扇窗口。Windows 麦克风占用监视没借（没有跨平台的零依赖办法）。
+
+`bundle/host/audio-focus.js`：登记簿（同时几份取压得最狠的；每份带有效期）+ 三条路由（`duck` 开始 / 结束、`status`、`config`）。客户端在 `createPlayer` 里：本窗口那一层和主机那一层各管各的，生效倍率取两层里更低的，乘在元素音量上（和响度均衡在音频图里加的增益相乘，互不覆盖）；按那一份的 `fadeMs` 渐变、到期自动淡回来。测试：`tests/audio-focus.test.mjs`、client-render-smoke §3.6 段。
+
 ## 三、UI 层面（可选，按需）
 
 ### 7. Folia 歌词舞台与封面取色
