@@ -547,7 +547,11 @@ const textOf = (n) => {
 };
 
 const results = [];
-function check(name, ok, detail) { results.push({ name, ok, detail }); }
+/* 2026-12：有个别断言写成 ok ? true : JSON.stringify(详情)——失败时回的是一串非空字符串，以前被当成真值记成 PASS。字符串一律按失败算，并把它当详情打出来。 */
+function check(name, ok, detail) {
+  const pass = typeof ok === 'string' ? false : !!ok;
+  results.push({ name, ok: pass, detail: pass ? detail : (detail || (typeof ok === 'string' ? ok : undefined)) });
+}
 
 /* 1) library view renders; single cycle mode button; play-all follows list */
 state.view = 'library';
@@ -1132,8 +1136,8 @@ check('mini has a ··· more button (low-frequency actions moved off the bar)',
   miniMenuDefault = false;
   const menuItems = walk(menuOpenTree).filter((n) => cls(n).split(' ').includes('dshm-mini-menuitem')); /* 0.8.23：多一个带 -fix 后缀类的「歌词不对」项，按 token 匹配 */
   const menuText = (m) => walk(m).flatMap((x) => (x.children || []).filter((c) => typeof c === 'string'));
-check('··· menu exposes play mode / dislike / 歌词不对 / collapse / hide as menu items', menuItems.length === 5
-  && menuText(menuItems[1]).includes('dislikeBtn') && menuText(menuItems[2]).includes('lyricsFixOpen') && menuText(menuItems[3]).includes('miniCollapse') && menuText(menuItems[4]).includes('hideMini'),
+check('··· menu exposes play mode / dislike / 歌词不对 / 定时停止一组 / collapse / hide as menu items', menuItems.length === 10
+  && menuText(menuItems[1]).includes('dislikeBtn') && menuText(menuItems[2]).includes('lyricsFixOpen') && menuText(menuItems.slice(3, 8)).every((x) => /sleep/.test(x)) && menuText(menuItems[8]).includes('miniCollapse') && menuText(menuItems[9]).includes('hideMini'),
   'items=' + menuItems.length + ' ' + JSON.stringify(menuItems.map(menuText)));
 check('mini 👎 lives in ··· (not inline): no dislike button among the resident controls', !inlineIconBtns.some((x) => /dshm-dislike/.test(String(cls(x) || ''))) && !has(expanded, (n) => /dshm-mini-controls/.test(cls(n)) && has(n, (y) => /dshm-dislike-btn/.test(cls(y)))));
 {
@@ -1346,7 +1350,7 @@ const uiStoreEarly = svc.hooks && svc.hooks.ui;
     'kids=' + kids.map(cls).join('|'));
   check('…mounting the panel flags the REAL ui store (panelActive) for the mini player to read', !!(uiStoreEarly && uiStoreEarly.getSnapshot().panelActive === true),
     'panelActive=' + (uiStoreEarly && uiStoreEarly.getSnapshot().panelActive));
-  check('…bar carries cover · title→正在播放 · artist→歌手页 · prev/play/next · seek with two time labels · ♥ · mini-bar toggle · ···', (() => {
+  check('…bar carries cover · title→正在播放 · artist→歌手页 · prev/play/next · seek with two time labels · ♥ · 👎 · 歌词不对 · 定时停止 · 模式 · mini-bar toggle', (() => {
     if (!barNode) return 'no bar';
     const all = walk(barNode);
     const byCls = (c) => all.filter((n) => cls(n).split(' ').includes(c));
@@ -1363,7 +1367,7 @@ const uiStoreEarly = svc.hooks && svc.hooks.ui;
       && !!controls && walk(controls).filter((n) => /(^| )dshm-iconbtn( |$)/.test(cls(n))).length === 2
       && !!play && play.type === 'button' && play.props['aria-label'] === 'pause'
       && byCls('dshm-playbar-seek').length === 1 && byCls('dshm-slider').length === 1 && times.length === 2
-      && !!side && walk(side).filter((n) => /(^| )dshm-iconbtn( |$)/.test(cls(n))).length === 3 && byCls('dshm-playbar-like').length === 1
+      && !!side && walk(side).filter((n) => /(^| )dshm-iconbtn( |$)/.test(cls(n))).length === 5 /* 👎 · 歌词不对 · 定时停止 · 模式 · 迷你条开关 */ && byCls('dshm-playbar-sleep').length === 1 && byCls('dshm-playbar-like').length === 1
       && byCls('dshm-playbar-toggle').length === 1 && byCls('dshm-playbar-mode').length === 1 && byCls('dshm-playbar-dislike').length === 1
       && byCls('dshm-playbar-morebtn').length === 0 && byCls('dshm-playbar-more').length === 0;
     return ok ? true : JSON.stringify({ cover: byCls('dshm-cover').length, title: title && [title.type, title.props.title], artist: artist && [artist.type, artist.props.title],
@@ -4530,7 +4534,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     const setB = setCalls.length;
     if (fixItem) fixItem.props.onClick();
     check('mini ··· has a「歌词不对」menu item (role=menuitem, after 👎, before 收起); click closes the menu and calls openLyricsFix',
-      items.length === 5 && items.indexOf(fixItem) === 2 && fixItem.props.role === 'menuitem' && fixItem.props.title === 'lyricsFixOpen'
+      items.length === 10 && items.indexOf(fixItem) === 2 && fixItem.props.role === 'menuitem' && fixItem.props.title === 'lyricsFixOpen'
       && textOf(fixItem) === 'lyricsFixOpen' && calls.length === 1 && setCalls.slice(setB).includes(false),
       'items=' + items.length + ' idx=' + items.indexOf(fixItem) + ' calls=' + JSON.stringify(calls));
     miniMenuDefault = true;
@@ -6913,6 +6917,127 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     JSON.stringify(repB || null));
   sandbox.fetch = fetchKeepB;
 
+  /* ── §3.3 睡眠定时器 ──
+   * 契约：setSleep(分钟) 记的是截止时间戳（prefs.sleepAt），每秒刷 sleepLeftMs；到点暂停，曲目和队列都不动；
+   * 挂在 apply() 根上——不渲染任何界面倒计时也照走（面板折起、切到别处同理）；重开窗口按时间戳把剩余时间接上；
+   * 「播完这首停」是一次性标记，ended 时生效（不往下走）；两者互斥；cycleSleep 按档轮换。 */
+  {
+    const s = open();
+    const live = s.player.source;
+    const prefsNow = () => JSON.parse(localStorage.getItem('dsh-music.prefs') || '{}');
+    const netB = fetchBodies.length;
+    const set1 = s.player.setSleep(15);
+    const at = live.getSnapshot().sleepAt;
+    check('§3.3 setSleep(15)：记下截止时间戳（≈ 现在 + 15 分钟）、档位 15、剩余 ≈ 15 分钟、不发网络请求',
+      set1 === true && typeof at === 'number' && Math.abs(at - Date.now() - 15 * 60 * 1000) < 5000 && live.getSnapshot().sleepMinutes === 15 && Math.abs(live.getSnapshot().sleepLeftMs - 15 * 60 * 1000) < 5000 && fetchBodies.length === netB,
+      JSON.stringify({ at: at && at - Date.now(), minutes: live.getSnapshot().sleepMinutes, left: live.getSnapshot().sleepLeftMs }));
+    check('§3.3 截止时间戳和档位落进 dsh-music.prefs（重开窗口靠它接上）', prefsNow().sleepAt === at && prefsNow().sleepMinutes === 15, JSON.stringify(prefsNow()));
+    await new Promise((r) => setTimeout(r, 1150)); /* 这期间不渲染任何界面 */
+    const left1 = live.getSnapshot().sleepLeftMs;
+    check('§3.3 倒计时挂在 player 根上：不渲染界面也自己往下走（1.1 秒后少了 ≥ 1 秒）', left1 < 15 * 60 * 1000 - 1000 && left1 > 14 * 60 * 1000, 'left=' + left1);
+    s.player.setSleep(7);
+    check('§3.3 档位之外的分钟数也收（sleepMinutes 记 0，三档都不打勾）', live.getSnapshot().sleepMinutes === 0 && Math.abs(live.getSnapshot().sleepLeftMs - 7 * 60 * 1000) < 5000);
+    check('§3.3 0 / 负数 / 非数字不收（原样不动）', s.player.setSleep(0) === false && s.player.setSleep(-5) === false && s.player.setSleep('x') === false && live.getSnapshot().sleepMinutes === 0);
+    s.player.setSleepAfter(true);
+    check('§3.3 「播完这首停」与倒计时互斥：立标记时撤掉倒计时、prefs 里的截止时间清空',
+      live.getSnapshot().sleepAfter === true && live.getSnapshot().sleepAt === null && live.getSnapshot().sleepLeftMs === 0 && prefsNow().sleepAt === null && prefsNow().sleepAfter === true);
+    s.player.setSleepAfter(false);
+    check('§3.3 setSleepAfter(false) = 取消（标记与 prefs 一起清）', live.getSnapshot().sleepAfter === false && live.getSnapshot().sleepAt === null && prefsNow().sleepAfter === false);
+    const seq = [s.player.cycleSleep(), s.player.cycleSleep(), s.player.cycleSleep(), s.player.cycleSleep(), s.player.cycleSleep()];
+    check('§3.3 cycleSleep：关 → 15 → 30 → 60 → 播完这首停 → 关（与播放模式键同一套「轮换」）', JSON.stringify(seq) === JSON.stringify([15, 30, 60, 'after', 'off'])
+      && live.getSnapshot().sleepAt === null && live.getSnapshot().sleepAfter === false && live.getSnapshot().sleepLeftMs === 0, JSON.stringify(seq));
+    s.player.setSleep(30);
+    check('§3.3 轮换到一半接着轮：30 → 60', s.player.cycleSleep() === 60 && live.getSnapshot().sleepMinutes === 60);
+    s.player.clearSleep();
+    check('§3.3 clearSleep：定时、标记、prefs 一起清干净', live.getSnapshot().sleepAt === null && live.getSnapshot().sleepAfter === false && live.getSnapshot().sleepLeftMs === 0 && prefsNow().sleepAt === null);
+    /* 重开窗口：prefs 里有未来的截止时间就接上；过期的当没有 */
+    localStorage.setItem('dsh-music.prefs', JSON.stringify({ ...prefsNow(), sleepAt: Date.now() + 20 * 60 * 1000, sleepMinutes: 20, sleepAfter: false }));
+    const w2 = open();
+    check('§3.3 重开窗口：prefs 里还有未来的截止时间 → 剩余时间接上（≈ 20 分钟）', Math.abs(w2.player.source.getSnapshot().sleepLeftMs - 20 * 60 * 1000) < 5000 && w2.player.source.getSnapshot().sleepMinutes === 20, 'left=' + w2.player.source.getSnapshot().sleepLeftMs);
+    localStorage.setItem('dsh-music.prefs', JSON.stringify({ ...prefsNow(), sleepAt: Date.now() - 1000, sleepMinutes: 15 }));
+    const w3 = open();
+    check('§3.3 prefs 里的截止时间已经过了 → 当没有定时（不会一打开就停）', w3.player.source.getSnapshot().sleepAt === null && w3.player.source.getSnapshot().sleepLeftMs === 0 && w3.player.source.getSnapshot().sleepAfter === false);
+    w3.close(); w2.close();
+    /* 到点：暂停，曲目和队列不动，定时清掉 */
+    s.player.setMode('order'); /* 列表循环：否则默认的单曲循环放完还是这一首 */
+    s.player.playTracks([track('S1'), track('S2')]);
+    await settle();
+    const playing0 = live.getSnapshot().playing;
+    s.player.setSleep(0.02); /* 1.2 秒 */
+    check('§3.3 设了定时不影响当下播放', playing0 === true && live.getSnapshot().playing === true && live.getSnapshot().track.id === 'S1');
+    await new Promise((r) => setTimeout(r, 1900));
+    check('§3.3 到点：暂停（曲目和队列原样留着，按播放键能接着听），定时与 prefs 一起清掉',
+      live.getSnapshot().playing === false && live.getSnapshot().track.id === 'S1' && live.getSnapshot().queueIndex === 0 && live.getSnapshot().queue.length === 2
+      && live.getSnapshot().sleepAt === null && live.getSnapshot().sleepLeftMs === 0 && live.getSnapshot().sleepAfter === false && prefsNow().sleepAt === null,
+      JSON.stringify({ playing: live.getSnapshot().playing, id: live.getSnapshot().track.id, sleepAt: live.getSnapshot().sleepAt }));
+    s.player.toggle();
+    await settle();
+    check('§3.3 到点停了以后按一下播放键接着放', live.getSnapshot().playing === true && live.getSnapshot().track.id === 'S1');
+    /* 「播完这首停」：这首放完就停；没有标记时 ended 照常下一首 */
+    s.player.setSleepAfter(true);
+    liveEl()._emit('ended');
+    await settle();
+    check('§3.3 「播完这首停」：这首放完就停（不往下走、标记用掉、队列不动）',
+      live.getSnapshot().playing === false && live.getSnapshot().track.id === 'S1' && live.getSnapshot().queueIndex === 0 && live.getSnapshot().sleepAfter === false && prefsNow().sleepAfter === false,
+      JSON.stringify({ playing: live.getSnapshot().playing, id: live.getSnapshot().track.id, after: live.getSnapshot().sleepAfter }));
+    liveEl()._emit('ended');
+    await settle();
+    check('§3.3 没有标记时 ended 照常下一首', live.getSnapshot().track.id === 'S2', 'id=' + live.getSnapshot().track.id);
+    s.player.clearSleep();
+    s.close();
+  }
+  /* 界面：播放栏右端一枚「定时停止」键（条面上不放菜单：点一下换一档）+ 歌名旁的倒计时小标；迷你条 ··· 里一组五项 */
+  {
+    let cyc = 0; const picks = [];
+    const sleepPlayer = { ...svc.player, sleepChoices: [15, 30, 60], cycleSleep: () => { cyc += 1; }, setSleep: (m) => { picks.push('min' + m); }, setSleepAfter: (v) => { picks.push('after' + v); }, clearSleep: () => { picks.push('clear'); } };
+    const barAt = (sleep) => expand(music({ ...baseProps, player: sleepPlayer, usePlayer: (sel) => sel({ ...playerState, track: track('S1'), playing: true, sleepAfter: false, sleepLeftMs: 0, sleepMinutes: 0, ...sleep }) }));
+    const sleepBtn = (tree) => walk(tree).find((n) => cls(n).split(' ').includes('dshm-playbar-sleep'));
+    const sleepBadge = (tree) => walk(tree).find((n) => cls(n).split(' ').includes('dshm-playbar-sleepbadge'));
+    /* 带参的文案要真 t：按 zhDict 填 {time} / {m}（baseProps 的 t 只回 key） */
+    const tz = (k, v) => String(zhDict[k] || k).replace('{time}', v ? v.time : '').replace('{m}', v ? v.m : '');
+    const leftText = zhDict.sleepLeft.replace('{time}', '14:09');
+    const barTz = (sleep) => expand(music({ ...baseProps, t: tz, player: sleepPlayer, usePlayer: (sel) => sel({ ...playerState, track: track('S1'), playing: true, sleepAfter: false, sleepLeftMs: 0, sleepMinutes: 0, ...sleep }) }));
+    const offTree = barAt({}); const b0 = sleepBtn(offTree);
+    check('§3.3 界面：播放栏右端有「定时停止」键（月牙钮、标签「定时停止」、提示讲清到点会停）；没设定时歌名旁不出小标',
+      !!b0 && b0.type === 'button' && b0.props['aria-label'] === 'sleepTitle' && b0.props.title === 'sleepHint' && !cls(b0).includes('dshm-iconbtn-active') && !sleepBadge(offTree) && b0.props['aria-haspopup'] === undefined,
+      b0 ? JSON.stringify([b0.type, b0.props['aria-label'], b0.props.title]) : '(没有键)');
+    b0.props.onClick();
+    check('§3.3 界面：定时键点下去调 player.cycleSleep（换一档），不弹菜单', cyc === 1 && picks.length === 0, 'cyc=' + cyc);
+    const runTree = barTz({ sleepLeftMs: 14 * 60 * 1000 + 9000, sleepMinutes: 15 }); const b1 = sleepBtn(runTree); const badge1 = sleepBadge(runTree);
+    check('§3.3 界面：倒计时中 → 歌名旁小标「剩 14:09」（向上取整到秒）、键高亮、提示带剩余时间',
+      !!badge1 && textOf(badge1) === leftText && badge1.props.title === zhDict.sleepTitle && cls(b1).includes('dshm-iconbtn-active') && b1.props.title === zhDict.sleepTitle + ' · ' + leftText + ' · ' + zhDict.sleepCycleHint,
+      'badge=' + (badge1 && textOf(badge1)) + ' title=' + (b1 && b1.props.title));
+    const afterTree = barTz({ sleepAfter: true }); const badge2 = sleepBadge(afterTree);
+    check('§3.3 界面：「播完这首停」→ 小标改成「播完这首停」', !!badge2 && textOf(badge2) === zhDict.sleepAfterShort, 'badge=' + (badge2 && textOf(badge2)));
+    check('§3.3 界面：剩 59.4 秒在小标上向上取整成「剩 1:00」（沿用 formatTime 的 m:ss），剩 0 不出小标', textOf(sleepBadge(barTz({ sleepLeftMs: 59400, sleepMinutes: 0 }))) === zhDict.sleepLeft.replace('{time}', '1:00') && !sleepBadge(barTz({ sleepLeftMs: 0 })));
+    const sideNow = walk(afterTree).find((n) => cls(n) === 'dshm-playbar-side');
+    check('§3.3 界面：定时键排在 👎 / 歌词修正之后、播放模式之前；整条播放栏仍然没有菜单', (() => {
+      const order = walk(sideNow).filter((n) => /dshm-playbar-(dislike|lyricsfix|sleep|mode)( |$)/.test(cls(n))).map((n) => (cls(n).match(/dshm-playbar-(dislike|lyricsfix|sleep|mode)/) || [])[1]);
+      return order.join('>') === 'dislike>sleep>mode' /* 这棵树没传 openLyricsFix，所以没有歌词修正钮 */ && !walk(afterTree).some((n) => /dshm-mini-menu/.test(cls(n)) || (n.props || {}).role === 'menu' || (n.props || {})['aria-haspopup'] !== undefined);
+    })(), walk(sideNow).map(cls).join(' | '));
+    const miniAt = (sleep, t) => { miniMenuDefault = true; const tree = expand(mini({ ...miniProps, ...(t ? { t } : {}), player: sleepPlayer, usePlayer: (sel) => sel({ ...playerState, track: track('S1'), playing: true, sleepAfter: false, sleepLeftMs: 0, sleepMinutes: 0, ...sleep }), useUi: (sel) => sel({ ...uiStore.getSnapshot(), panelActive: false, miniHidden: false, miniCollapsed: false }) })); miniMenuDefault = false; return tree; };
+    const groupOf = (tree) => walk(tree).find((n) => cls(n) === 'dshm-mini-menugroup');
+    const m0 = miniAt({}); const g0 = groupOf(m0); const gItems = g0 ? g0.children.filter((n) => n.type === 'button') : [];
+    check('§3.3 界面：迷你条 ··· 菜单里「定时停止」一组五项（15 / 30 / 60 分钟 · 播完这首停 · 取消）；没设定时「取消」禁用、都不打勾',
+      !!g0 && g0.props.role === 'group' && g0.props['aria-label'] === 'sleepTitle' && gItems.length === 5 && gItems.slice(0, 3).every((b) => b.props.role === 'menuitemradio' && b.props['aria-checked'] === false && !cls(b).includes('dshm-mini-menuitem-on'))
+      && gItems[3].props.role === 'menuitemcheckbox' && gItems[3].props['aria-checked'] === false && gItems[4].props.role === 'menuitem' && gItems[4].props.disabled === true,
+      'items=' + gItems.map((b) => b.props.role + ':' + textOf(b)).join('|'));
+    const setB = setCalls.length;
+    gItems[1].props.onClick();
+    check('§3.3 界面：点「30 分钟」→ 调 setSleep(30) 并关菜单；点「播完这首停」→ setSleepAfter(true)', JSON.stringify(picks) === JSON.stringify(['min30']) && setCalls.slice(setB).includes(false) && (gItems[3].props.onClick(), JSON.stringify(picks) === JSON.stringify(['min30', 'aftertrue'])), JSON.stringify(picks));
+    const m1 = miniAt({ sleepLeftMs: 14 * 60 * 1000 + 9000, sleepMinutes: 15 }, tz); const g1 = groupOf(m1); const g1Items = g1 ? g1.children.filter((n) => n.type === 'button') : [];
+    check('§3.3 界面：倒计时中 → 15 分钟那项打勾，小标题右侧与 ··· 的提示都带「剩 14:09」，「取消」可点',
+      !!g1 && g1Items[0].props['aria-checked'] === true && cls(g1Items[0]).includes('dshm-mini-menuitem-on') && g1Items.slice(1, 4).every((b) => b.props['aria-checked'] === false) && g1Items[4].props.disabled === false
+      && textOf(g1.children[0]).indexOf(leftText) >= 0 && walk(m1).some((n) => cls(n).split(' ').includes('dshm-mini-morebtn') && n.props.title.indexOf(leftText) > 0)
+      && textOf(g1Items[1]) === zhDict.sleepMinutes.replace('{m}', '30') && textOf(g1Items[3]) === zhDict.sleepAfterTrack && textOf(g1Items[4]) === zhDict.sleepCancel,
+      'label=' + (g1 && textOf(g1.children[0])));
+    const m2 = miniAt({ sleepAfter: true }); const g2 = groupOf(m2); const g2Items = g2 ? g2.children.filter((n) => n.type === 'button') : [];
+    check('§3.3 界面：「播完这首停」→ 那一项打勾（menuitemcheckbox），取消可点；点取消调 clearSleep 并关菜单',
+      !!g2 && g2Items[3].props['aria-checked'] === true && cls(g2Items[3]).includes('dshm-mini-menuitem-on') && g2Items.slice(0, 3).every((b) => b.props['aria-checked'] === false) && g2Items[4].props.disabled === false
+      && (g2Items[4].props.onClick(), picks[picks.length - 1] === 'clear'));
+    check('locale: §3.3 文案 key 中英各一份、非空', ['sleepTitle', 'sleepMinutes', 'sleepAfterTrack', 'sleepAfterShort', 'sleepLeft', 'sleepCancel', 'sleepHint', 'sleepCycleHint'].every((k) => (src.match(new RegExp('\\b' + k + ": '[^']+'", 'g')) || []).length === 2),
+      JSON.stringify(['sleepTitle', 'sleepMinutes', 'sleepAfterTrack', 'sleepAfterShort', 'sleepLeft', 'sleepCancel', 'sleepHint', 'sleepCycleHint'].map((k) => [k, (src.match(new RegExp('\\b' + k + ": '[^']+'", 'g')) || []).length])));
+  }
   /* ── D. 设置页「播放」区 ── */
   sandbox.fetch = realFetch6;
   const zh = { setPlayTitle: '播放', setLoudnessLabel: '响度均衡', setLoudnessOn: '开', setLoudnessOff: '关',

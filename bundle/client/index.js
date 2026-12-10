@@ -470,6 +470,15 @@ window.__ModuleLoader__.load({
       modeHintOne: '单曲循环：反复播放当前这首',
       modeHintOrder: '顺序播放：按队列依次播放',
       modeCycleHint: '点击切换播放模式',
+      /* §3.3 睡眠定时器 */
+      sleepTitle: '定时停止',
+      sleepMinutes: '{m} 分钟后停',
+      sleepAfterTrack: '播完这首停',
+      sleepAfterShort: '播完这首停',
+      sleepLeft: '剩 {time}',
+      sleepCancel: '取消定时',
+      sleepHint: '到点自动暂停。折起面板、切到别处都照走，重开之后剩的时间照算',
+      sleepCycleHint: '点一下换一档：15 → 30 → 60 分钟 → 播完这首停 → 关',
       modeHintShuffle: '随机播放：每轮打乱不重复',
       artistPageBack: '返回',
       artistSongs: '歌曲',
@@ -1240,6 +1249,15 @@ window.__ModuleLoader__.load({
       modeHintOne: 'Repeat one: loop the current song',
       modeHintOrder: 'Play in order through the queue',
       modeCycleHint: 'Click to switch play mode',
+      /* §3.3 sleep timer */
+      sleepTitle: 'Sleep timer',
+      sleepMinutes: 'Stop after {m} min',
+      sleepAfterTrack: 'Stop after this track',
+      sleepAfterShort: 'After this track',
+      sleepLeft: '{time} left',
+      sleepCancel: 'Cancel timer',
+      sleepHint: 'Pauses when the time is up. It keeps counting with the panel folded or switched away, and the remaining time survives a reload',
+      sleepCycleHint: 'Click to step through: 15 → 30 → 60 min → after this track → off',
       modeHintShuffle: 'Shuffle: random each pass, no repeats',
       artistPageBack: 'Back',
       artistSongs: 'Songs',
@@ -2134,6 +2152,8 @@ window.__ModuleLoader__.load({
       ['circle', { cx: 12, cy: 12, r: 1.4, ...FILLED }],
       ['circle', { cx: 18.5, cy: 12, r: 1.4, ...FILLED }],
     ]);
+    /* §3.3 睡眠定时器：一轮月牙（路径自绘） */
+    const IconMoon = makeIcon([['path', { d: 'M20.8 13.1A8.5 8.5 0 1 1 10.9 3.2a7.2 7.2 0 0 0 9.9 9.9z' }]]);
     /* 迷你条开关：画中画——一块面板，右下角浮着一条小条（就是悬浮迷你条的样子）。 */
     const IconMini = makeIcon([
       ['rect', { x: 3, y: 4.5, width: 18, height: 15, rx: 2.5 }],
@@ -2840,6 +2860,11 @@ window.__ModuleLoader__.load({
 .dshm-removed-actions{display:flex;gap:6px;flex:none;}
 .dshm-removed-actions .dshm-chipbtn{height:26px;padding:0 10px;font-size:12px;}
 .dshm-mini-menuitem-on{color:var(--dsw-alias-brand-primary);}
+/* §3.3 睡眠定时器：··· 菜单里的一组（小标题 + 剩余时间）；没设定时「取消」是灰的 */
+.dshm-mini-menugroup{display:flex;flex-direction:column;gap:2px;padding-top:5px;margin-top:3px;border-top:1px solid var(--dsw-alias-border-l1);}
+.dshm-mini-menulabel{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:3px 10px 4px;font-size:11px;color:var(--dsw-alias-label-tertiary);}
+.dshm-mini-menuitem:disabled{opacity:.5;cursor:default;}
+.dshm-mini-menuitem:disabled:hover{background:transparent;}
 .dshm-settings-returning .dshm-set-body .dshm-wgroup,.dshm-settings-returning .dshm-set-body .dshm-whint{margin:0;}
 .dshm-settings-returning .dshm-set-body .dshm-wpath{margin-top:0;}
 .dshm-settings-returning .dshm-bg-tiles{gap:12px;}
@@ -5680,6 +5705,9 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
     /* ================================================================
      * 7. Player engine — singleton audio, survives panel navigation
      * ================================================================ */
+    /* §3.3 睡眠定时器的档位（分钟）。播放栏上的按钮按这个顺序轮换，迷你条 ··· 菜单里平铺成三项。 */
+    const SLEEP_CHOICES = Object.freeze([15, 30, 60]);
+
     function createPlayer(t, api, onHistoryEvent, diag, hooks) {
       const prefs = readPrefs();
       const loudRecs = readLoudness();
@@ -5701,6 +5729,12 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         errorCase: null, /* §3.1 这次失败的分类（missing / platform / network / unsupported / blocked / gone）：界面据此决定给不给「重新扫描」 */
         rescanning: false, /* 「重新扫描」正在跑 */
         autoSkip: prefs.autoSkip !== false, /* §3.1 放不出来时自动跳下一首（设置里可关） */
+        /* §3.3 睡眠定时器：sleepAt 截止时间戳（墙钟；过期的不再恢复）、sleepMinutes 选的档（非档位的自定值记 0）、
+         * sleepAfter「播完这首停」、sleepLeftMs 倒计时（每秒更新，给界面显示）。前两样存偏好，重开之后对得上。 */
+        sleepAt: typeof prefs.sleepAt === 'number' && prefs.sleepAt > Date.now() ? prefs.sleepAt : null,
+        sleepMinutes: typeof prefs.sleepMinutes === 'number' ? prefs.sleepMinutes : 0,
+        sleepAfter: !!prefs.sleepAfter,
+        sleepLeftMs: 0,
         /* 响度均衡：开关存在偏好里（loudness），状态给设置页显示（idle 没接管 / waiting 等页面被点一下 / active 正在补 / unavailable 这个环境用不了） */
         loudnessEnabled: prefs.loudness !== false,
         loudness: { state: 'idle', measuredDb: null, gainDb: 0, peakDb: null, saved: Object.keys(loudRecs.recs).length },
@@ -6494,6 +6528,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       async function advance(auto) {
         const cur = snap().track;
         if (cur) report(cur, !auto);
+        /* §3.3「播完这首停」：这一首放完就停，不往下走（一次性；听歌记录照常报了） */
+        if (auto && snap().sleepAfter) { wantPlay = false; clearSleep(); set({ playing: false }); return; }
         if (auto && cur && isLibraryId(cur.id) && api && api.playbackNext) {
           try {
             const data = await api.playbackNext(cur.id);
@@ -6558,6 +6594,69 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         set({ muted });
         writePrefs({ muted });
       }
+
+      /* ================================================================
+       * §3.3 睡眠定时器（思路来自 dsh-music-panel 的 sleep-timer，代码自写）：一个倒计时，到点暂停。
+       * - 存的是截止时间戳（墙钟），不是「还剩几分钟」：页面重载、面板折起、切到别的面板都不影响——
+       *   它挂在 apply() 根上（createPlayer），不放在会卸载的槽位里；重开之后按时间戳对上还剩多久；
+       * - sleepAfter 是「播完这首停」的一次性标记，在 advance(true) 里生效（自然放完 / 平台试听到点都算）；
+       * - 定时和「播完这首停」二选一：设一个就清另一个。
+       * ================================================================ */
+      let sleepTimer = null;
+      function stopSleepTick() { if (sleepTimer) { clearTimeout(sleepTimer); sleepTimer = null; } }
+      function sleepLeftNow() { const at = snap().sleepAt; return at ? Math.max(0, at - Date.now()) : 0; }
+      function sleepTick() {
+        sleepTimer = null;
+        if (!snap().sleepAt) return;
+        const left = sleepLeftNow();
+        if (left > 0) {
+          set({ sleepLeftMs: left });
+          sleepTimer = setTimeout(sleepTick, Math.min(1000, left));
+          return;
+        }
+        /* 到点：暂停（曲目和位置都留着，按一下播放键能接着听），定时清掉 */
+        if (audio && !audio.paused) audio.pause();
+        set({ sleepAt: null, sleepMinutes: 0, sleepLeftMs: 0 });
+        writePrefs({ sleepAt: null, sleepMinutes: 0 });
+      }
+      function armSleep() {
+        stopSleepTick();
+        if (!snap().sleepAt) { set({ sleepLeftMs: 0 }); return; }
+        set({ sleepLeftMs: sleepLeftNow() });
+        sleepTimer = setTimeout(sleepTick, 1000);
+      }
+      function setSleep(minutes) {
+        const mins = Number(minutes);
+        if (!Number.isFinite(mins) || !(mins > 0)) return false;
+        const sleepAt = Date.now() + mins * 60000;
+        const sleepMinutes = SLEEP_CHOICES.includes(mins) ? mins : 0;
+        set({ sleepAt, sleepMinutes, sleepLeftMs: mins * 60000, sleepAfter: false });
+        writePrefs({ sleepAt, sleepMinutes, sleepAfter: false });
+        armSleep();
+        return true;
+      }
+      function setSleepAfter(on) {
+        if (!on) { clearSleep(); return; }
+        stopSleepTick();
+        set({ sleepAfter: true, sleepAt: null, sleepMinutes: 0, sleepLeftMs: 0 });
+        writePrefs({ sleepAfter: true, sleepAt: null, sleepMinutes: 0 });
+      }
+      function clearSleep() {
+        stopSleepTick();
+        set({ sleepAt: null, sleepMinutes: 0, sleepLeftMs: 0, sleepAfter: false });
+        writePrefs({ sleepAt: null, sleepMinutes: 0, sleepAfter: false });
+      }
+      /* 播放栏上的定时按钮：点一下换一档（关 → 15 → 30 → 60 分钟 → 播完这首停 → 关），和播放模式按钮同一套「轮换」 */
+      function cycleSleep() {
+        const s = snap();
+        if (s.sleepAfter) { clearSleep(); return 'off'; }
+        const i = s.sleepAt ? SLEEP_CHOICES.indexOf(s.sleepMinutes) : -1;
+        const next = i >= 0 ? SLEEP_CHOICES[i + 1] : SLEEP_CHOICES[0];
+        if (next) { setSleep(next); return next; }
+        setSleepAfter(true);
+        return 'after';
+      }
+      if (snap().sleepAt) armSleep();
 
       function setMode(mode) {
         const next = mode === 'one'
@@ -6638,6 +6737,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 
       function dispose() {
         flushLoudness();
+        stopSleepTick();
         stopMeter();
         for (const fn of cleanups.splice(0)) { try { fn(); } catch { /* ignore */ } }
         for (const fn of elementCleanups.splice(0)) { try { fn(); } catch { /* ignore */ } }
@@ -6669,6 +6769,12 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           if (!autoSkip) clearSkip();
         },
         rescanAndRetry,
+        /* §3.3 睡眠定时器 */
+        setSleep,
+        setSleepAfter,
+        clearSleep,
+        cycleSleep,
+        sleepChoices: SLEEP_CHOICES,
         /* §3.1 的规则表与常数（纯函数，给测试钉住） */
         rules: Object.freeze({ afterFailure, classifyFailure, hasNextTrack, SKIP_DELAY_MS, MAX_CONSECUTIVE_SKIPS }),
         stop,
@@ -11964,6 +12070,48 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         }));
     }
 
+    /* ================================================================
+     * §3.3 睡眠定时器（思路来自 dsh-music-panel 的 sleep-timer，代码自写）
+     * 状态全在 player（挂在 apply() 根上，不随面板 / 槽位卸载）：sleepAt 截止时间戳、sleepAfter 播完这首停、sleepLeftMs 倒计时。
+     * 入口两处：播放栏右端一枚轮换键（条面上不放菜单）；迷你条 ··· 菜单里一组五项。
+     * ================================================================ */
+    function sleepBadgeText(t, sleepAfter, sleepLeftMs) {
+      if (sleepAfter) return t('sleepAfterShort');
+      return sleepLeftMs > 0 ? t('sleepLeft', { time: formatTime(Math.ceil(sleepLeftMs / 1000)) }) : '';
+    }
+    function SleepMenuItems({ t, player, usePlayer, onPick }) {
+      const sleepAfter = usePlayer((s) => s.sleepAfter);
+      const sleepLeftMs = usePlayer((s) => s.sleepLeftMs);
+      const sleepMinutes = usePlayer((s) => s.sleepMinutes);
+      const counting = !sleepAfter && sleepLeftMs > 0;
+      const pick = (fn) => () => { if (typeof onPick === 'function') onPick(); fn(); };
+      return h('div', { className: 'dshm-mini-menugroup', role: 'group', 'aria-label': t('sleepTitle') },
+        h('div', { className: 'dshm-mini-menulabel' }, h('span', null, t('sleepTitle')),
+          sleepAfter || counting ? h('span', { className: 'dshm-count' }, sleepBadgeText(t, sleepAfter, sleepLeftMs)) : null),
+        player.sleepChoices.map((m) => h('button', {
+          type: 'button', role: 'menuitemradio', className: cx('dshm-mini-menuitem', counting && sleepMinutes === m && 'dshm-mini-menuitem-on'),
+          'aria-checked': counting && sleepMinutes === m, onClick: pick(() => player.setSleep(m)),
+        }, h(IconMoon, { size: 14 }), h('span', null, t('sleepMinutes', { m })))),
+        h('button', {
+          type: 'button', role: 'menuitemcheckbox', className: cx('dshm-mini-menuitem', sleepAfter && 'dshm-mini-menuitem-on'),
+          'aria-checked': !!sleepAfter, onClick: pick(() => player.setSleepAfter(!sleepAfter)),
+        }, h(IconMoon, { size: 14 }), h('span', null, t('sleepAfterTrack'))),
+        h('button', {
+          type: 'button', role: 'menuitem', className: 'dshm-mini-menuitem', disabled: !sleepAfter && !counting,
+          onClick: pick(() => player.clearSleep()),
+        }, h(IconClose, { size: 13 }), h('span', null, t('sleepCancel'))));
+    }
+    function SleepButton({ t, player, usePlayer }) {
+      const sleepAfter = usePlayer((s) => s.sleepAfter);
+      const sleepLeftMs = usePlayer((s) => s.sleepLeftMs);
+      const on = !!sleepAfter || sleepLeftMs > 0;
+      return h(IconButton, {
+        label: t('sleepTitle'),
+        title: on ? t('sleepTitle') + ' · ' + sleepBadgeText(t, sleepAfter, sleepLeftMs) + ' · ' + t('sleepCycleHint') : t('sleepHint'),
+        className: cx('dshm-playbar-sleep', on && 'dshm-iconbtn-active'),
+        onClick: () => player.cycleSleep(),
+      }, h(IconMoon, { size: 16 }));
+    }
     function PlayBar({ t, player, lyrics, useLyrics, likes, useLikes, usePlayer, openNow, openLyricsFix, openArtistPage, miniHidden, setMiniHidden }) {
       const track = usePlayer((s) => s.track);
       const playing = usePlayer((s) => s.playing);
@@ -11975,6 +12123,10 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const repeat = usePlayer((s) => s.repeat);
       const trackId = track ? track.id : null;
       const snap = useLyrics((s) => (trackId && s && s.trackId === trackId ? s : null));
+      /* §3.3 睡眠定时器：歌名旁的小标——倒计时，或「播完这首停」 */
+      const sleepAfter = usePlayer((s) => s.sleepAfter);
+      const sleepLeftMs = usePlayer((s) => s.sleepLeftMs);
+      const sleepText = sleepBadgeText(t, sleepAfter, sleepLeftMs);
       const dislikedNow = useLikes ? (useLikes((st) => !!(track && (st.dislikes || {})[likeKey(track)])) || false) : false;
       const mode = modeMeta(t, shuffle, repeat);
       const rawLines = snap && snap.data && snap.data.synced ? snap.data.lines : null;
@@ -12069,7 +12221,9 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                 title: t('openNow'), 'aria-label': t('openNow'), onClick: openNow,
               }, titleText),
               /* §3.16 平台 30s 试听：标出来，别让人以为整首都在放 */
-              track.preview ? h('span', { className: 'dshm-playbar-badge', title: t('preview30sTitle') }, t('preview30s')) : null),
+              track.preview ? h('span', { className: 'dshm-playbar-badge', title: t('preview30sTitle') }, t('preview30s')) : null,
+              /* §3.3 睡眠定时器：倒计时（或「播完这首停」）挂在歌名旁 */
+              sleepText ? h('span', { className: 'dshm-playbar-badge dshm-playbar-sleepbadge', title: t('sleepTitle') }, sleepText) : null),
             error
               ? h(PlayError, { t, player, usePlayer, className: 'dshm-playbar-artist dshm-playbar-artist-static dshm-playbar-error dshm-ellipsis' })
               : artist
@@ -12114,6 +12268,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                 className: 'dshm-playbar-lyricsfix', onClick: openLyricsFix,
               }, h(IconLyricFix, { size: 16 }))
               : null,
+            /* §3.3 睡眠定时器：到点自动暂停。条面上不放菜单，一枚键轮换：关 → 15 → 30 → 60 分钟 → 播完这首停 → 关（与迷你条 ··· 里同一套） */
+            h(SleepButton, { t, player, usePlayer }),
             /* 播放模式：顺序 / 列表循环 / 单曲循环 / 随机，点一下换一种（与迷你条 ··· 里同一套 cycleMode） */
             h(IconButton, {
               label: mode.label, title: mode.hint + ' · ' + t('modeCycleHint'),
@@ -12133,6 +12289,10 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const position = usePlayer((s) => s.position);
       const duration = usePlayer((s) => s.duration);
       const error = usePlayer((s) => s.error);
+      /* §3.3 睡眠定时器：··· 的提示里带剩余时间 */
+      const sleepAfter = usePlayer((s) => s.sleepAfter);
+      const sleepLeftMs = usePlayer((s) => s.sleepLeftMs);
+      const sleepText = sleepBadgeText(t, sleepAfter, sleepLeftMs);
       const hidden = useUi((s) => s.miniHidden);
       const collapsed = useUi((s) => s.miniCollapsed);
       const bg = useUi((s) => s.bg) || 'logo';
@@ -12456,7 +12616,7 @@ const DRAG_THRESHOLD = 4;
             likes ? h(LikeButton, { t, item: track, likes, useLikes, size: 14, className: 'dshm-mini-like' }) : null,
             h('div', { className: 'dshm-mini-more', ref: menuRef },
               h(IconButton, {
-                label: t('miniMore'), title: t('miniMore'), className: 'dshm-mini-morebtn',
+                label: t('miniMore'), title: sleepText ? t('miniMore') + ' · ' + sleepText : t('miniMore'), className: 'dshm-mini-morebtn',
                 'aria-haspopup': 'menu', 'aria-expanded': menuOpen,
                 onClick: () => setMenuOpen((v) => !v),
               }, h(IconMore, { size: 15 })),
@@ -12480,6 +12640,8 @@ const DRAG_THRESHOLD = 4;
                     onClick: () => { setMenuOpen(false); openLyricsFix(); },
                   }, h(IconLyricFix, { size: 14 }), h('span', null, t('lyricsFixOpen')))
                   : null,
+                /* §3.3 睡眠定时器：一组五项（15 / 30 / 60 分钟 · 播完这首停 · 取消），点一下关菜单 */
+                h(SleepMenuItems, { t, player, usePlayer, onPick: () => setMenuOpen(false) }),
                 h('button', {
                   type: 'button', role: 'menuitem', className: 'dshm-mini-menuitem',
                   onClick: () => { setMenuOpen(false); collapseToFab(); setMiniCollapsed(true); },
