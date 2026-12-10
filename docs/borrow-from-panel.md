@@ -156,6 +156,12 @@
 
 `bundle/client/index.js`：`conversation.input.dock` 挂 `dsh-music.composer-lyrics`（order 30，排在待发队列之下）。整行一颗按钮，当前行算法和播放栏同一套，点进「正在播放」；歌词谁用谁取。封面取色 `createCoverAccent()`：缩到 16×16、按色相 18 桶取主色、灰图回 `null`、按封面地址缓存——后面 §3.13「正在播放」页配色直接复用它。外面一层带槽位名的 `ComposerBoundary`，点击包 `safeCall`。测试：client-render-smoke §3.7 歌词条段（30 条，1249 → 1279）。
 
+### 23. 整首预量 + 读 ReplayGain 标签（§3.8）— ✅ 已落地（2026-12-11，`d1d3449`）
+
+> 借鉴清单 §3.8。只借思路：「补偿的来源按次序挑」这个骨架（整首量过的 > 文件标签 > 现场量的）、用 `OfflineAudioContext` 把整首歌解码一遍来量、按曲目缓存在 localStorage 且有条数上限、面板空闲时才做且大文件跳过。代码自写，三处和对方不同：① 次序里标签排在现场记录之前（现场量的是零碎几秒，标签是整首的结论）；② 没有 K 加权（对方 22.05 kHz + BS.1770），和本项目现场量同一套未加权门限响度，两边口径一致；③ 记录不只按「曲目 + 体积」，还分「整首量过」（`w: 1`）和「现场零碎」两档。标签解析在主机（`bundle/host/replaygain.js`，FLAC / MP3 / MP4 三种容器），不在浏览器里做。
+
+`bundle/host/replaygain.js`（解析）+ `bundle/host/tags.js`、`library.js`（扫描时顺手读、随曲库条目下发）；客户端 `createPlayer`：`tagToSource` / `loudSourceFor` 两个纯规则、后台预量（一次一首、每秒分块让出主线程、条件一破就作废）、记录合并时保住整首量过的数字。测试：`tests/replaygain.test.mjs`、client-render-smoke §3.8 段。
+
 ## 三、UI 层面（可选，按需）
 
 ### 7. Folia 歌词舞台与封面取色
