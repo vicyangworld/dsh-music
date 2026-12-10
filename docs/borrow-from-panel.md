@@ -126,6 +126,12 @@
 
 `bundle/client/index.js` `createPlayer` 内：纯运算 `queueInsertAfter / queueMove / queueRemove`，动作 `playNext` / `playQueueNext` / `moveInQueue` / `removeFromQueue`。「下一首播放」挂 `upNext`（只认排在当前歌后面的），`advance(true)` 与 `skipFailed()` 都先放它。界面：`TrackRow` 加 `queueCtl` / `onPlayNext` 两个 props，队列页签行三颗钮、曲库 / 搜索 / 歌单详情行一颗钮。测试：client-render-smoke §3.4 段（1061 → 1099）。
 
+### 18. 重启续播（重开之后回到上次：队列 + 位置）— ✅ 已落地（2026-12-10，`6022847`）
+
+> 借鉴清单 §3.2。只借思路：panel 的 `session/persist.js`「存截止状态而不是剩余量、启动恢复不自动出声、本地曲目要在库列表里对得上才恢复、在线曲目靠行内字段重建」；主机侧 `playback.json` 的 `MAX_QUEUE=500` + `.bak` 备份。代码自写。
+
+`bundle/host/playback.js`：`playback.json` 从「只有 id 列表」扩成「队列整份 `queueFull` + 当前下标 `queueIndex`」，库里的记 id、没入库的条目存行内字段，超过 500 条只带当前这首往后的 500 条；校验、原子写、`.bak`。客户端 `createPlayer`：`restoreSession()` 窗口一开读回（不出声、不写主机），播放栏 / 迷你条小标「上次听到 ××:××」+ 播放键「继续播放」；位置心跳只报位置，选歌 / 跳歌才报整份。`GET /dsh-music/api/playback` 顺带把存档给回来。测试：`tests/playback-session.test.mjs`、client-render-smoke §3.2 段。
+
 ## 三、UI 层面（可选，按需）
 
 ### 7. Folia 歌词舞台与封面取色
@@ -189,3 +195,4 @@ panel 在 `conversation.input.right`（发送键左边）只放了一颗队列�
 | 播放失败策略（#13） | `dsh-music-panel/src/client/services/player/engine/online-failure.js`（`afterFailure`；常数 `SKIP_DELAY_MS=3000`、`MAX_UNAVAILABLE_AUTO_SKIP_COUNT=2` 来自 Folia） |
 | 落盘（#15） | `dsh-music-panel/src/host/stores/json-store.js`（`writeJsonAtomic` / `withJsonLock` / `readJsonWithBackup`，只借思路） |
 | 队列三件套（#17） | `dsh-music-panel/src/client/services/player/core.js`（`playNext(at)` / `removeQueueAt(at)`，只借思路） |
+| 重启续播（#18） | `dsh-music-panel/src/client/services/player/session/persist.js`（队列快照、启动恢复、位置回写；主机侧 `playback.json`，只借思路） |
