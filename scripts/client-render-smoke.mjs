@@ -5227,11 +5227,11 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   check('dictionary: nowFromPlaylist / nowFromLikes / nowFromAlbum / playlistPlayingHint exist in zh + en',
     /\bnowFromPlaylist: '[^']+',\n\s+nowFromLikes: '[^']+',\n\s+nowFromAlbum: '[^']+',\n\s+playlistPlayingHint: '[^']+'/.test(src) && src.includes("nowFromPlaylist: 'From playlist") && src.includes("nowFromAlbum: 'From album") && src.includes("playlistPlayingHint: 'Playing from"));
   check('player.source: playTracks tags the queue (opts.source) and stop() clears it; likes entries tag {kind:likes}',
-    /source: \(opts && opts\.source\) \|\| null/.test(src) && /queueIndex: -1, source: null, error: null/.test(src) && /playTracks\(likedPlayable, idx >= 0 \? idx : 0, \{ source: \{ kind: 'likes' \} \}\)/.test(src)
+    /source: \(opts && opts\.source\) \|\| null/.test(src) && /queueIndex: -1, source: null, upNext: \[\], error: null/.test(src) && /playTracks\(likedPlayable, idx >= 0 \? idx : 0, \{ source: \{ kind: 'likes' \} \}\)/.test(src)
     && /player\.playAll\(likedPlayable, \{ source: \{ kind: 'likes' \} \}\)/.test(src)
     && !/dshm-favs-ctx/.test(src));
   check('player.source: playTracks tags the queue (opts.source) and stop() clears it',
-    /source: \(opts && opts\.source\) \|\| null/.test(src) && /queueIndex: -1, source: null, error: null/.test(src) && /playTracks\(likedPlayable, idx >= 0 \? idx : 0, \{ source: \{ kind: 'likes' \} \}\)/.test(src)
+    /source: \(opts && opts\.source\) \|\| null/.test(src) && /queueIndex: -1, source: null, upNext: \[\], error: null/.test(src) && /playTracks\(likedPlayable, idx >= 0 \? idx : 0, \{ source: \{ kind: 'likes' \} \}\)/.test(src)
     && /player\.playAll\(likedPlayable, \{ source: \{ kind: 'likes' \} \}\)/.test(src));
   check('dictionary: paused exists in zh + en', /\bpaused: '[^']+',\n\s+resume:/.test(src) && src.includes("paused: 'Paused'"));
 
@@ -7037,6 +7037,175 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       && (g2Items[4].props.onClick(), picks[picks.length - 1] === 'clear'));
     check('locale: §3.3 文案 key 中英各一份、非空', ['sleepTitle', 'sleepMinutes', 'sleepAfterTrack', 'sleepAfterShort', 'sleepLeft', 'sleepCancel', 'sleepHint', 'sleepCycleHint'].every((k) => (src.match(new RegExp('\\b' + k + ": '[^']+'", 'g')) || []).length === 2),
       JSON.stringify(['sleepTitle', 'sleepMinutes', 'sleepAfterTrack', 'sleepAfterShort', 'sleepLeft', 'sleepCancel', 'sleepHint', 'sleepCycleHint'].map((k) => [k, (src.match(new RegExp('\\b' + k + ": '[^']+'", 'g')) || []).length])));
+  }
+  /* ── §3.4 队列三件套：下一首播放 / 移到末尾 / 从队列移除 ──
+   * 契约：三个纯运算只动数组；「下一首播放」插到当前歌后面并记进 upNext（只认排在当前歌后面的那些，后加的先播），
+   * 自然播完 / 放坏了自动跳都先放它——顺序、随机都照插；移除正在放的 = 接着放它后面那首（原来在放就接着放）；
+   * 挪动 / 移除别的行，正在放的不受影响（下标跟着换，音频元素不换）。 */
+  {
+    const s = open();
+    const live = s.player.source;
+    s.player.setLoudness(false); /* 响度探测与失败探测是同一种请求，关掉它网络记录才干净 */
+    const snap = () => live.getSnapshot();
+    const ids = () => snap().queue.map((x) => x.id).join('');
+    const wait = () => new Promise((r) => setTimeout(r, 25));
+    const uiOf = () => s.svc.music.hooks.ui.getSnapshot(); /* 这扇窗口自己的 ui store（提示落在这里） */
+    /* 纯运算 */
+    const r = s.player.rules;
+    const A = { id: 'A' }, B = { id: 'B' }, C = { id: 'C' }, D = { id: 'D' };
+    const nm = (list) => list.map((x) => x.id).join('');
+    const base = [A, B, C];
+    check('§3.4 queueInsertAfter：插到 index+1；下标越界夹到两端；原数组不动',
+      nm(r.queueInsertAfter(base, 0, D)) === 'ADBC' && nm(r.queueInsertAfter(base, -1, D)) === 'DABC' && nm(r.queueInsertAfter(base, 9, D)) === 'ABCD' && nm(r.queueInsertAfter([], 3, D)) === 'D' && nm(base) === 'ABC');
+    check('§3.4 queueMove：from 挪到最终顺序的第 to 位；越界夹住；from 越界原样返回',
+      nm(r.queueMove([A, B, C, D], 0, 3)) === 'BCDA' && nm(r.queueMove([A, B, C, D], 3, 0)) === 'DABC' && nm(r.queueMove([A, B, C, D], 0, 1)) === 'BACD'
+      && nm(r.queueMove([A, B], 0, 99)) === 'BA' && nm(r.queueMove([A, B], 9, 0)) === 'AB');
+    check('§3.4 queueRemove：只去掉那一位', nm(r.queueRemove(base, 1)) === 'AC' && nm(r.queueRemove(base, 9)) === 'ABC');
+    /* 行为：下一首播放 */
+    s.player.setMode('order'); /* 列表循环：默认的单曲循环放完还是这一首 */
+    s.player.playTracks([track('Q1'), track('Q2'), track('Q3')]);
+    await settle();
+    const el0 = liveEl();
+    check('§3.4 换一条新队列：没有挂起的「下一首播放」', snap().upNext.length === 0);
+    const patch0 = fetchBodies.length;
+    s.player.playNext(track('X'));
+    const patch1 = [...fetchBodies].reverse().find((b) => b.url.includes('/dsh-music/api/playback'));
+    check('§3.4 playNext：插到当前歌后面、记进 upNext、正在放的歌和音频元素都不动、主机队列同步、提示「下一首播放：X」',
+      ids() === 'Q1XQ2Q3' && snap().queueIndex === 0 && snap().track.id === 'Q1' && liveEl() === el0 && snap().upNext.length === 1 && snap().upNext[0].id === 'X'
+      && fetchBodies.length === patch0 + 1 && !!patch1 && Array.isArray(JSON.parse(patch1.body).queue)
+      && !!uiOf().toast && uiOf().toast.kind === 'queue' && uiOf().toast.text === '下一首播放：X',
+      JSON.stringify({ q: ids(), toast: uiOf().toast }));
+    check('§3.4 没在放的时候点「下一首播放」= 直接播它（没有可以插的队列）',
+      s.player.playNext(null) === false && s.player.playNext({ id: 'noaudio' }) === false && ids() === 'Q1XQ2Q3');
+    s.player.playNext(track('Y'));
+    check('§3.4 连着加两个：都插在当前歌后面，后加的先播', ids() === 'Q1YXQ2Q3' && snap().upNext.map((x) => x.id).join('') === 'XY');
+    el0._emit('ended');
+    await wait();
+    check('§3.4 放完当前这首 → 真的播挂起的「下一首」（后加的 Y 先播）', snap().track.id === 'Y' && snap().queueIndex === 1 && snap().playing === true && snap().upNext.map((x) => x.id).join('') === 'X');
+    liveEl()._emit('ended');
+    await wait();
+    check('§3.4 挂着的放完一个少一个：接着放 X，挂起清单清空', snap().track.id === 'X' && snap().queueIndex === 2 && snap().upNext.length === 0);
+    liveEl()._emit('ended');
+    await wait();
+    check('§3.4 挂着的都放完 → 回到正常顺序（X 后面是 Q2）', snap().track.id === 'Q2' && snap().queueIndex === 3 && ids() === 'Q1YXQ2Q3');
+    /* 随机模式：下标不动，放完也是先播挂着的 */
+    s.player.setMode('shuffle');
+    s.player.jumpTo(0);
+    await settle();
+    s.player.playNext(track('Z'));
+    check('§3.4 随机模式也照插：挂在当前歌后面，当前下标不动', ids() === 'Q1ZYXQ2Q3' && snap().queueIndex === 0 && snap().track.id === 'Q1');
+    liveEl()._emit('ended');
+    await wait();
+    check('§3.4 随机模式下放完当前这首 → 也是先播挂着的 Z', snap().track.id === 'Z' && snap().queueIndex === 1 && snap().upNext.length === 0);
+    /* 行为：队列里已有的行 */
+    s.player.setMode('order');
+    s.player.playTracks([track('Q1'), track('Q2'), track('Q3'), track('Q4')]);
+    await settle();
+    const elA = liveEl();
+    s.player.playQueueNext(3);
+    check('§3.4 playQueueNext：队列里后面的行挪到当前歌后面（其余顺序不变）、提示、不断播',
+      ids() === 'Q1Q4Q2Q3' && snap().queueIndex === 0 && liveEl() === elA && snap().track.id === 'Q1' && uiOf().toast.text === '下一首播放：Q4');
+    check('§3.4 playQueueNext(当前行 / 越界) 不收', s.player.playQueueNext(0) === false && s.player.playQueueNext(9) === false && s.player.playQueueNext(-1) === false && ids() === 'Q1Q4Q2Q3');
+    s.player.playQueueNext(1);
+    check('§3.4 已经紧挨着的行再点「下一首播放」：顺序不动，照样点名它先播（挂起清单不重复）', ids() === 'Q1Q4Q2Q3' && snap().upNext.length === 1);
+    s.player.playQueueNext(2);
+    check('§3.4 再点更后面的一行：挪到当前歌后面，离得近的先播', ids() === 'Q1Q2Q4Q3' && snap().upNext.length === 2);
+    s.player.jumpTo(3);
+    await settle();
+    liveEl()._emit('ended');
+    await wait();
+    check('§3.4 手动跳到更后面的歌：挂起的两行都落到前面去了，作废——放完照常回第一首，挂起清单清空',
+      snap().track.id === 'Q1' && snap().queueIndex === 0 && snap().upNext.length === 0 && ids() === 'Q1Q2Q4Q3');
+    /* 行为：移除 */
+    s.player.playTracks([track('Q1'), track('Q2'), track('Q3'), track('Q4')]);
+    await settle();
+    check('§3.4 开播状态：Q1 在放', snap().track.id === 'Q1' && snap().playing === true);
+    s.player.removeFromQueue(0);
+    await settle();
+    check('§3.4 移除正在放的这首 → 接着放它后面那首，原来在放就接着放',
+      ids() === 'Q2Q3Q4' && snap().queueIndex === 0 && snap().track.id === 'Q2' && snap().playing === true);
+    s.player.jumpTo(2);
+    await settle();
+    const elC = liveEl();
+    s.player.removeFromQueue(0);
+    check('§3.4 移除前面的行：正在放的不受影响（下标减一、音频元素不换）', ids() === 'Q3Q4' && snap().queueIndex === 1 && snap().track.id === 'Q4' && liveEl() === elC && snap().playing === true);
+    s.player.removeFromQueue(1);
+    s.player.jumpTo(0);
+    await settle();
+    const elD = liveEl();
+    s.player.removeFromQueue(1);
+    check('§3.4 移除后面的行：正在放的不受影响（下标、元素都不变）', ids() === 'Q3' && snap().queueIndex === 0 && snap().track.id === 'Q3' && liveEl() === elD && snap().playing === true);
+    check('§3.4 移除越界不收', s.player.removeFromQueue(5) === false && s.player.removeFromQueue(-1) === false && ids() === 'Q3');
+    s.player.removeFromQueue(0);
+    check('§3.4 最后一行也移掉 = 停（队列、挂起清单、曲目一起清）', snap().track === null && snap().queue.length === 0 && snap().queueIndex === -1 && snap().upNext.length === 0 && snap().playing === false);
+    /* 行为：挪动 */
+    s.player.playTracks([track('Q1'), track('Q2'), track('Q3')]);
+    await settle();
+    const elM = liveEl();
+    s.player.moveInQueue(0, 2);
+    check('§3.4 把正在放的这行挪到末尾：下标跟着换、音频元素不换、不断播', ids() === 'Q2Q3Q1' && snap().queueIndex === 2 && snap().track.id === 'Q1' && liveEl() === elM && snap().playing === true);
+    s.player.moveInQueue(2, 0);
+    check('§3.4 再挪回最前：下标跟着回 0', ids() === 'Q1Q2Q3' && snap().queueIndex === 0 && liveEl() === elM);
+    s.player.moveInQueue(0, 1);
+    check('§3.4 正在放的行往后挪一格：下标 +1', ids() === 'Q2Q1Q3' && snap().queueIndex === 1 && liveEl() === elM);
+    s.player.moveInQueue(0, 2);
+    check('§3.4 把前面的行挪到自己后面：当前下标 -1（Q1 回到第 0 位）', ids() === 'Q1Q3Q2' && snap().queueIndex === 0 && snap().track.id === 'Q1' && liveEl() === elM);
+    check('§3.4 挪动越界不收', s.player.moveInQueue(9, 0) === false && s.player.moveInQueue(-1, 0) === false && ids() === 'Q1Q3Q2');
+    /* 放坏了自动跳：也是先播挂着的 */
+    s.player.setAutoSkip(true);
+    s.player.playTracks([track('B1'), track('B2')]);
+    await settle();
+    s.player.playNext(track('N1'));
+    const elB = liveEl();
+    elB.error = { code: 4 };
+    probeReply = { status: 200 }; /* 探测说文件在 → 格式放不了 */
+    elB._emit('error');
+    await settle();
+    check('§3.4 放坏了：提示照出、3 秒后要跳', snap().errorCase === 'unsupported' && ids() === 'B1N1B2');
+    await new Promise((res) => setTimeout(res, 3200));
+    check('§3.4 放坏了自动跳 → 跳的正是挂着的「下一首」（不是队列里原来的下一首）', snap().track.id === 'N1' && snap().queueIndex === 1 && snap().error === null && snap().upNext.length === 0);
+    s.close();
+    localStorage.setItem('dsh-music.prefs', JSON.stringify({ ...JSON.parse(localStorage.getItem('dsh-music.prefs') || '{}'), loudness: true })); /* 偏好拨回「开」：顶层那扇窗口的响度一直是开的，设置页的断言靠两边一致 */
+    /* 界面：队列页签每行三颗（当前行没有「下一首播放」，末行没有「移到末尾」） */
+    const qc = { next: [], end: [], rm: [] };
+    const qPlayer = { ...svc.player,
+      playQueueNext: (i) => qc.next.push(i) || true, moveInQueue: (i, to) => qc.end.push([i, to]) || true, removeFromQueue: (i) => qc.rm.push(i) || true };
+    const qState = { track: track('U2'), playing: true, queue: [track('U1'), track('U2'), track('U3')], queueIndex: 1, repeat: 'all', shuffle: false, error: null };
+    const noLyrics = { trackId: 'U2', status: 'ready', data: null, loading: false };
+    const qTree = expand(music({ ...baseProps, player: qPlayer, usePlayer: (sel) => sel(qState), useLyrics: (sel) => sel(noLyrics),
+      useUi: (sel) => sel({ ...uiStore.getSnapshot(), view: 'now' }) }));
+    const qRows = walk(qTree).filter((n) => (cls(n) || '').split(/\s+/).includes('dshm-row') && has(n, (x) => cls(x) === 'dshm-row-actions dshm-row-queuectl'));
+    const ctlOf = (row) => walk(row).find((x) => cls(x) === 'dshm-row-actions dshm-row-queuectl');
+    const labelsOf = (row) => (ctlOf(row).children || []).map((b) => b.props['aria-label']);
+    check('§3.4 界面：队列页签三行各有三颗，顺序固定（下一首播放 / 移到末尾 / 从队列移除）', qRows.length === 3 && JSON.stringify(labelsOf(qRows[0])) === JSON.stringify(['queuePlayNext', 'queueMoveEnd', 'queueRemove']));
+    check('§3.4 界面：正在放的那行没有「下一首播放」；末行没有「移到末尾」',
+      JSON.stringify(labelsOf(qRows[1])) === JSON.stringify(['queueMoveEnd', 'queueRemove']) && JSON.stringify(labelsOf(qRows[2])) === JSON.stringify(['queuePlayNext', 'queueRemove']));
+    let stopped = 0;
+    const ev = { stopPropagation: () => { stopped += 1; } };
+    ctlOf(qRows[2]).props.onClick(ev);
+    ctlOf(qRows[2]).children[0].props.onClick(ev); /* 末行的「下一首播放」 */
+    ctlOf(qRows[0]).children[1].props.onClick(ev); /* 首行的「移到末尾」：挪到队尾 */
+    ctlOf(qRows[1]).children[1].props.onClick(ev); /* 当前行的「从队列移除」 */
+    check('§3.4 界面：三颗钮各调到 player 的对应方法（行号 / 目标位都对），点击不冒泡到「播放这一行」',
+      JSON.stringify(qc) === JSON.stringify({ next: [2], end: [[0, 2]], rm: [1] }) && stopped === 4, JSON.stringify(qc));
+    check('§3.4 界面：按钮有 title 提示、都是IconButton；改动沿用 .dshm-row-actions 的悬停显隐，不加新样式', 
+      src.includes('const IconPlayNext = makeIcon([') && src.includes('const IconMoveEnd = makeIcon([')
+      && ctlOf(qRows[0]).children.every((b) => b.props.title === b.props['aria-label'] && b.props.className === 'dshm-iconbtn'));
+    /* 界面：别的列表里有可播地址的行给一颗「下一首播放」；没有可播地址的行不给 */
+    const pn = [];
+    const libRows = [track('L1'), { ...track('L2'), audioUrl: null }];
+    const libTree = expand(music({ ...baseProps, player: { ...svc.player, playNext: (tr) => pn.push(tr.id) || true },
+      usePlayer: (sel) => sel({ ...playerState, track: null, queue: [] }),
+      useLibrary: (sel) => sel({ status: 'ready', tracks: libRows, error: null }),
+      useUi: (sel) => sel({ ...uiStore.getSnapshot(), view: 'library' }) }));
+    const libCtl = walk(libTree).filter((n) => cls(n) === 'dshm-row-actions dshm-row-queuectl');
+    check('§3.4 界面：曲库 / 搜索列表每行一颗「下一首播放」（在库里 = 有可播地址才给）', libCtl.length === 1 && libCtl[0].children.length === 1 && libCtl[0].children[0].props['aria-label'] === 'queuePlayNext');
+    libCtl[0].children[0].props.onClick(ev);
+    check('§3.4 界面：点它 → player.playNext(这一行)', JSON.stringify(pn) === JSON.stringify(['L1']));
+    check('§3.4 接线：曲库 / 搜索行、歌单详情行（整表都能直接播才给）；「我喜欢」在库 / 不在库混排，不加这一格',
+      (src.match(/onPlayNext: \(tr\) => player\.playNext\(tr\)/g) || []).length === 1 && /onPlayNext: rows\.every\(\(r\) => !!r\.audioUrl\) \? \(tr\) => player\.playNext\(tr\) : null/.test(src)
+      && /toast: \(text\) => ui\.set\(\{ toast: \{ kind: 'queue', text, at: Date\.now\(\) \} \}\),/.test(src));
+    check('locale: §3.4 文案 key 中英各一份、非空', ['addedNext', 'queuePlayNext', 'queueMoveEnd', 'queueRemove'].every((k) => (src.match(new RegExp('\\b' + k + ": '[^']+'", 'g')) || []).length === 2));
   }
   /* ── D. 设置页「播放」区 ── */
   sandbox.fetch = realFetch6;

@@ -477,6 +477,11 @@ window.__ModuleLoader__.load({
       sleepAfterShort: '播完这首停',
       sleepLeft: '剩 {time}',
       sleepCancel: '取消定时',
+      /* §3.4 队列三件套 */
+      addedNext: '下一首播放：{title}',
+      queuePlayNext: '下一首播放',
+      queueMoveEnd: '移到末尾',
+      queueRemove: '从队列移除',
       sleepHint: '到点自动暂停。折起面板、切到别处都照走，重开之后剩的时间照算',
       sleepCycleHint: '点一下换一档：15 → 30 → 60 分钟 → 播完这首停 → 关',
       modeHintShuffle: '随机播放：每轮打乱不重复',
@@ -1256,6 +1261,10 @@ window.__ModuleLoader__.load({
       sleepAfterShort: 'After this track',
       sleepLeft: '{time} left',
       sleepCancel: 'Cancel timer',
+      addedNext: 'Playing up next: {title}',
+      queuePlayNext: 'Play next',
+      queueMoveEnd: 'Move to end',
+      queueRemove: 'Remove from queue',
       sleepHint: 'Pauses when the time is up. It keeps counting with the panel folded or switched away, and the remaining time survives a reload',
       sleepCycleHint: 'Click to step through: 15 → 30 → 60 min → after this track → off',
       modeHintShuffle: 'Shuffle: random each pass, no repeats',
@@ -2126,6 +2135,15 @@ window.__ModuleLoader__.load({
       ['path', { d: 'M12 7.6v5.2M12 16.4v.1' }],
     ]);
     const IconQueue = makeIcon([['path', { d: 'M4 6.5h16M4 12h16M4 17.5h10' }]]);
+    /* §3.4 队列三件套：列表 + 播放三角 = 下一首播放；落到末线的箭头 = 移到末尾 */
+    const IconPlayNext = makeIcon([
+      ['path', { d: 'M4 6.5h12M4 12h7M4 17.5h7' }],
+      ['path', { d: 'M14.5 9v9l7.5-4.5z', ...FILLED }],
+    ]);
+    const IconMoveEnd = makeIcon([
+      ['path', { d: 'M12 4.5v11M7.5 11.5l4.5 4.5 4.5-4.5' }],
+      ['path', { d: 'M5 19.5h14' }],
+    ]);
     /* 三十二期：曲库列表「封面墙 / 曲目单」切换 */
     const IconGrid = makeIcon([['path', { d: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z' }]]);
     const IconList = makeIcon([['path', { d: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01' }]]);
@@ -5723,6 +5741,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         queue: [],
         queueIndex: -1,
         source: null, /* 三十三期：这份队列从哪来（{kind:'likes'|'playlist'|…}）；界面据此说清「正在播放的是什么」 */
+        upNext: [], /* §3.4「下一首播放」挂起的条目（队列里的对象引用；只认排在当前歌后面的那些） */
         shuffle: !!prefs.shuffle,
         repeat: prefs.repeat === 'all' || prefs.repeat === 'one' ? prefs.repeat : 'off',
         error: null,
@@ -5924,6 +5943,23 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         if (!queue || queue.length < 2 || queueIndex < 0) return false;
         return !!(shuffle || repeat === 'all' || queueIndex + 1 < queue.length);
       }
+
+      /* §3.4 队列三件套：三个纯运算，不碰音频元素。当前歌的下标按位置推（不按对象找：
+       * 同一首在队列里可能有两份，按引用认会认到前面那份）。 */
+      function queueInsertAfter(queue, index, item) {
+        const at = Math.min(Math.max(index + 1, 0), queue.length);
+        return [...queue.slice(0, at), item, ...queue.slice(at)];
+      }
+      /* 把 from 那一行挪到最终顺序里的第 to 位（越界夹住） */
+      function queueMove(queue, from, to) {
+        if (from < 0 || from >= queue.length) return queue.slice();
+        const rest = queue.filter((_x, i) => i !== from);
+        rest.splice(Math.min(Math.max(to, 0), rest.length), 0, queue[from]);
+        return rest;
+      }
+      function queueRemove(queue, index) {
+        return queue.filter((_x, i) => i !== index);
+      }
       function afterFailure({ autoSkip, streak, hasNext }) {
         if (!autoSkip || !hasNext || streak > MAX_CONSECUTIVE_SKIPS) return 'hold';
         return 'skip';
@@ -6026,6 +6062,13 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       function skipFailed() {
         const { queue, queueIndex, shuffle, repeat } = snap();
         if (!queue || queueIndex < 0 || queueIndex >= queue.length) return;
+        const up = takeUpNext(); /* §3.4：挂着「下一首播放」就先放它 */
+        if (up >= 0) {
+          set({ queueIndex: up });
+          loadTrack(queue[up], true);
+          syncHost({ trackId: queue[up].id });
+          return;
+        }
         let next = queueIndex + 1;
         if (shuffle && queue.length > 1) {
           do { next = Math.floor(Math.random() * queue.length); } while (next === queueIndex);
@@ -6460,7 +6503,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             index = 0;
           }
         }
-        set({ queue, queueIndex: index, shuffle: wantShuffle, source: (opts && opts.source) || null });
+        set({ queue, queueIndex: index, shuffle: wantShuffle, source: (opts && opts.source) || null, upNext: [] });
         if (opts && typeof opts.shuffle === 'boolean') writePrefs({ shuffle: wantShuffle });
         if (!autoplay) {
           audio?.pause();
@@ -6481,7 +6524,93 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         syncHost({ queue: queue.map((x) => (x && x.id) || null).filter(Boolean) });
       }
 
-      function jumpTo(index) {        const { queue } = snap();
+      /* §3.4「下一首播放」：挂起的条目记在 upNext 里（按对象认）。只认排在当前歌**后面**的那些——
+       * 界面上它们就插在当前歌的下一行，播完这一首就轮到离得最近的那一行（后加的先播）；
+       * 手动跳到更后面的歌，挂起的都落到前面去了，就地作废。
+       * 顺序 / 随机模式都照插：随机的「下一首」也一定是它，不去问主机的下一首。 */
+      function takeUpNext() {
+        const { queue, queueIndex, upNext } = snap();
+        if (!upNext || !upNext.length) return -1;
+        /* 已经落到当前歌前面（含当前这首）的作废：放过的、被手动跳过去的，都不再算数 */
+        const ahead = upNext.filter((x) => queue.indexOf(x) > queueIndex);
+        if (ahead.length !== upNext.length) set({ upNext: ahead });
+        if (!ahead.length) return -1;
+        for (let i = queueIndex + 1; i < queue.length; i += 1) {
+          if (ahead.includes(queue[i])) {
+            const rest = ahead.filter((x) => queue.indexOf(x) > i);
+            if (rest.length !== ahead.length) set({ upNext: rest });
+            return i;
+          }
+        }
+        return -1;
+      }
+      const queueIds = (queue) => queue.map((tr) => (tr && tr.id) || null).filter(Boolean);
+      function noticeAdded(track) {
+        if (hooks && typeof hooks.toast === 'function') hooks.toast(fmt(t('addedNext'), { title: (track && track.title) || t('untitled') }));
+      }
+      /* 队列外的一首：插到当前歌后面。没在放的歌就等于直接播它 */
+      function playNext(track) {
+        if (!track || !track.audioUrl) return false;
+        const { queue, queueIndex, upNext } = snap();
+        if (queueIndex < 0 || !queue.length) { playTracks([track], 0); return true; }
+        const item = { ...track }; /* 新对象：和队列里已有的同一首区分得开 */
+        const next = queueInsertAfter(queue, queueIndex, item);
+        set({ queue: next, upNext: [...(upNext || []), item] });
+        syncHost({ queue: queueIds(next) });
+        noticeAdded(track);
+        return true;
+      }
+      /* 队列里已有的一行挪到当前歌后面（顺序模式下已经紧挨着的不用挪，随机模式下照样点名它先播） */
+      function playQueueNext(index) {
+        const { queue, queueIndex } = snap();
+        if (index < 0 || index >= queue.length || index === queueIndex) return false;
+        const item = queue[index];
+        if (index !== queueIndex + 1 && !moveInQueue(index, queueIndex + 1)) return false;
+        set({ upNext: [...(snap().upNext || []).filter((x) => x !== item), item] });
+        noticeAdded(item);
+        return true;
+      }
+      /* 挪动一行：正在放的歌被挪走也只是下标跟着换，元素不动、不断播 */
+      function moveInQueue(from, to) {
+        const { queue, queueIndex } = snap();
+        if (from < 0 || from >= queue.length) return false;
+        const next = queueMove(queue, from, to);
+        const at = Math.min(Math.max(to, 0), queue.length - 1); /* 挪完落在第几位 */
+        let idx = queueIndex;
+        if (from === queueIndex) idx = at;
+        else {
+          if (from < queueIndex) idx -= 1; /* 前面少了一行 */
+          if (at <= idx) idx += 1; /* 又插到了自己前面 */
+        }
+        set({ queue: next, queueIndex: idx });
+        syncHost({ queue: queueIds(next) });
+        return true;
+      }
+      /* 从队列移除：移的正是正在放的这首 = 接着放它后面那首（原来在放就接着放）；
+       * 移别的行，正在放的不受影响。整条队列都空了才算停。 */
+      function removeFromQueue(index) {
+        const { queue, queueIndex, upNext, playing } = snap();
+        if (index < 0 || index >= queue.length) return false;
+        const gone = queue[index];
+        const next = queueRemove(queue, index);
+        const restUp = (upNext || []).filter((x) => x !== gone);
+        if (!next.length) { stop(); return true; }
+        if (index === queueIndex) {
+          report(snap().track, true);
+          clearSkip();
+          const at = Math.min(index, next.length - 1);
+          set({ queue: next, queueIndex: at, upNext: restUp });
+          loadTrack(next[at], playing);
+          syncHost({ trackId: next[at].id, queue: queueIds(next) });
+          return true;
+        }
+        set({ queue: next, queueIndex: index < queueIndex ? queueIndex - 1 : queueIndex, upNext: restUp });
+        syncHost({ queue: queueIds(next) });
+        return true;
+      }
+
+      function jumpTo(index) {
+        const { queue } = snap();
         if (index < 0 || index >= queue.length) return;
         report(snap().track, true);
         clearSkip();
@@ -6530,6 +6659,17 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         if (cur) report(cur, !auto);
         /* §3.3「播完这首停」：这一首放完就停，不往下走（一次性；听歌记录照常报了） */
         if (auto && snap().sleepAfter) { wantPlay = false; clearSleep(); set({ playing: false }); return; }
+        if (auto) {
+          /* §3.4 挂着「下一首播放」：先放它（顺序 / 随机都照插，不去问主机的下一首） */
+          const up = takeUpNext();
+          if (up >= 0) {
+            const tr = snap().queue[up];
+            set({ queueIndex: up });
+            loadTrack(tr, true);
+            syncHost({ trackId: tr.id });
+            return;
+          }
+        }
         if (auto && cur && isLibraryId(cur.id) && api && api.playbackNext) {
           try {
             const data = await api.playbackNext(cur.id);
@@ -6679,7 +6819,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         flushLoudness();
         clearSkip();
         if (audio) { audio.pause(); audio.removeAttribute('src'); audio.load(); }
-        set({ track: null, playing: false, loading: false, position: 0, duration: 0, queue: [], queueIndex: -1, source: null, error: null, errorCase: null, rescanning: false });
+        set({ track: null, playing: false, loading: false, position: 0, duration: 0, queue: [], queueIndex: -1, source: null, upNext: [], error: null, errorCase: null, rescanning: false });
         card = null;
         const ms = mediaSession();
         if (ms) ms.metadata = null; // 只有队列真空了才清卡片
@@ -6750,6 +6890,10 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         source: store,
         playTracks,
         appendTrack,
+        playNext,
+        playQueueNext,
+        moveInQueue,
+        removeFromQueue,
         playAll: (tracks, opts) => playTracks(tracks, 0, { ...(opts || {}), shuffleStart: true }),
         jumpTo,
         toggle,
@@ -6776,7 +6920,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         cycleSleep,
         sleepChoices: SLEEP_CHOICES,
         /* §3.1 的规则表与常数（纯函数，给测试钉住） */
-        rules: Object.freeze({ afterFailure, classifyFailure, hasNextTrack, SKIP_DELAY_MS, MAX_CONSECUTIVE_SKIPS }),
+        rules: Object.freeze({ afterFailure, classifyFailure, hasNextTrack, SKIP_DELAY_MS, MAX_CONSECUTIVE_SKIPS, queueInsertAfter, queueMove, queueRemove }),
         stop,
         dispose,
       };
@@ -8035,7 +8179,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 
     /* 行的点击规则（与推荐页 SongRow 一致）：当前行 = 暂停 / 继续（onToggle 由父组件传入 player.toggle），
      * 其它行 = 从这首开始播。行尾 ▶ 对当前行常显并换成 ⏸ / ▶，这样不用 hover 整行也能一眼找到「正在播放的是哪首」。 */
-    function TrackRow({ track, index, isCurrent, playing, onPlay, onToggle, onReveal, onOpenArtist, likes, useLikes, t, muted, pending, onAdd, addSlot, add, onRemove }) {
+    function TrackRow({ track, index, isCurrent, playing, onPlay, onToggle, onReveal, onOpenArtist, likes, useLikes, t, muted, pending, onAdd, addSlot, add, onRemove, onPlayNext, queueCtl }) {
       const curCtl = isCurrent && onToggle && !pending;
       const playCur = () => { if (curCtl) onToggle(); else onPlay(track, index); };
       return h('div', {
@@ -8120,6 +8264,17 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             }, icon);
           })()
           : (addSlot ? h('span', { key: 'add', className: 'dshm-row-add-slot', 'aria-hidden': true }) : null),
+        /* §3.4：队列行悬停三颗（下一首播放 / 移到末尾 / 从队列移除），哪一颗不给就不出；
+         * 别的列表里有可播地址的行给一颗「下一首播放」——插到正在放的那首后面 */
+        queueCtl
+          ? h('span', { className: 'dshm-row-actions dshm-row-queuectl', onClick: (e) => e.stopPropagation() },
+              queueCtl.onNext ? h(IconButton, { key: 'next', label: t('queuePlayNext'), title: t('queuePlayNext'), onClick: (e) => { e.stopPropagation(); queueCtl.onNext(track, index); } }, h(IconPlayNext, { size: 15 })) : null,
+              queueCtl.onEnd ? h(IconButton, { key: 'end', label: t('queueMoveEnd'), title: t('queueMoveEnd'), onClick: (e) => { e.stopPropagation(); queueCtl.onEnd(track, index); } }, h(IconMoveEnd, { size: 15 })) : null,
+              queueCtl.onRemove ? h(IconButton, { key: 'rm', label: t('queueRemove'), title: t('queueRemove'), onClick: (e) => { e.stopPropagation(); queueCtl.onRemove(track, index); } }, h(IconClose, { size: 14 })) : null)
+          : (onPlayNext && track.audioUrl
+            ? h('span', { className: 'dshm-row-actions dshm-row-queuectl', onClick: (e) => e.stopPropagation() },
+                h(IconButton, { label: t('queuePlayNext'), title: t('queuePlayNext'), onClick: (e) => { e.stopPropagation(); onPlayNext(track); } }, h(IconPlayNext, { size: 15 })))
+            : null),
         onReveal ? h('span', { className: 'dshm-row-actions', onClick: (e) => e.stopPropagation() },
           h(IconButton, { label: t('revealTrack'), onClick: (e) => { e.stopPropagation(); onReveal(track); } }, h(IconFolder, { size: 15 }))) : null,
         /* 三十四期：歌单详情行（未封卷）的「从歌单移除」——和「定位文件」一样悬停才显，不占常驻宽度 */
@@ -8628,6 +8783,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                 rows.map((r, i) => h(TrackRow, {
                   key: r.id, track: r, index: i, t, isCurrent: currentId === r.id, playing, muted: r.muted,
                   onPlay: (tr) => start(rows, tr, d), onToggle: player.toggle, onOpenArtist: openArtistPage, likes, useLikes,
+                  /* §3.4：整表都能直接播才给「下一首播放」——每行都多一格，行尾各列才对得齐 */
+                  onPlayNext: rows.every((r) => !!r.audioUrl) ? (tr) => player.playNext(tr) : null,
                   onRemove: canEdit && !String(r.id).startsWith('pl::') ? removeRow : undefined,
                 }))))
           : h(EmptyState, {
@@ -9409,6 +9566,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         key: tr.id || i, track: tr, index: i,
         isCurrent: currentId === tr.id, playing,
         onPlay: playFromFiltered, onToggle: player.toggle, onReveal, onOpenArtist: openArtistPage, likes, useLikes, t,
+        onPlayNext: (tr) => player.playNext(tr), /* §3.4 */
       });
       /* 三十二期：封面墙形态——同一份 shownList / 分组，tile 点一下 = 从这首起播整个筛选结果 */
       const wallTracks = (list, onPlay) => h(SongWall, {
@@ -9902,6 +10060,12 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                           key: (tr.id || '') + ':' + i, track: tr, index: i,
                           isCurrent: i === queueIndex, playing: playing && i === queueIndex,
                           onPlay: (_tr, idx) => player.jumpTo(idx), onToggle: player.toggle, onOpenArtist: openArtistPage, t,
+                          /* §3.4：正在放的那行没有「下一首播放」，已经是末行的不出「移到末尾」 */
+                          queueCtl: {
+                            onNext: i !== queueIndex ? () => player.playQueueNext(i) : null,
+                            onEnd: i !== queue.length - 1 ? () => player.moveInQueue(i, queue.length - 1) : null,
+                            onRemove: () => player.removeFromQueue(i),
+                          },
                         }))))),
           /* 同一首歌的歌词修正弹窗（队列顶上的入口也能打开） */
           fixOpen && track ? portalToBody(h(LyricsFixDialog, { t, track, lyrics, current: lyrSnap ? lyrSnap.data : null, onClose: () => setFixOpen(false) })) : null));
@@ -13005,6 +13169,8 @@ const DRAG_THRESHOLD = 4;
        * 播放器「重新扫描」扫完 → 曲库列表直接采用回包 */
       const player = createPlayer(t, api, () => historyService.refreshSoon(), loudDiag, {
         onRescanned: (data) => { if (!library.adopt(data)) library.load(); },
+        /* §3.4 队列改动的轻提示（「下一首播放：××」）走面板那条 toast */
+        toast: (text) => ui.set({ toast: { kind: 'queue', text, at: Date.now() } }),
       });
       const previewService = createPreviewService(api);
       const warmService = createWarmService(previewService, player, api, t);
