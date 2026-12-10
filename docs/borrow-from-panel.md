@@ -100,11 +100,11 @@
 
 **注意**：panel 是 AGPL，这一条只对齐思路与几个常数，没有抄代码。冒烟见 `scripts/client-render-smoke.mjs` 的「5z6) 响度均衡」段。
 
-### 12. 在线歌直接播、不下载 + 各平台收藏的歌单 — 未做
+### 12. 在线歌直接播、不下载 + 各平台收藏的歌单 — 在线歌直接播 ✅ 已落地（2026-12-10）
 
 > 2026-12-10 点名加的两条。现状、做法、验收写在 [dsh-music-panel-借鉴清单.md](dsh-music-panel-借鉴清单.md) §3.16 和 §3.17，这里只留一句。
 
-- **在线歌直接播**：取流已经有了（#6 的 `streamFirst`），但「我喜欢」页点 ▶ 走的还是入库下载；panel 是「取流不落盘、听完才存」。要改的是 ▶ 的次序（先取流、取不到再下载），入库留给 ♥ 和「入库」。
+- **在线歌直接播**：✅ 落地（存档点 `4f8effc`）。`playLiked` 改序——无本地音频的喜欢行先 `warm.streamFirst` 问平台要流（主机 `POST /library/play-source` 搜出平台 id 并写回 `sources` → `GET /stream-info` 拿 30s 试听地址），拿到就开播 `preview:` 轨（`preview:true`、`clipStartMs`），播放栏歌名旁挂「试听」小标，到点（30s 或 `clipStartMs+30s`）自动切下一首；平台无流才回既有 match/download 流程（`playLikedFallback`），入库入口（行尾「入库」、页头「入库 N 首」、♥）不动。主机侧 `platform-verify.js` 加 `findSource`（有 id 直用、无 id 搜索并写回）、`likes.js` 加 `playSource` + `POST /library/play-source` 路由、`stream.js` 透传 `clipStartMs`。测试：client-render-smoke +9 断言（970/970）、import-smoke 41/41。
 - **收藏的歌单**：网易云的接口其实把收藏的歌单一起返回来了，现在只留了「喜欢的音乐」一张；按能力位逐家打开，只读。
 
 ## 三、UI 层面（可选，按需）
