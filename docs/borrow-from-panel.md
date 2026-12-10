@@ -114,6 +114,12 @@
 - ✅ 落地（存档点 `8d6ac06`）。`bundle/client/index.js` `createPlayer` 内：`failPlayback` 收口所有「放不出来」（元素 error、play() 拒绝），`failCase` 按音源分类（`/dsh-music/stream` → platform、本地 → missing、无 track → other），四类各一句人话（`audioFailMissing/Platform/Network/Unsupported`，旧 `audioError` 一句「文件可能已移动或损坏」删除）；`afterFailure` 纯函数裁决 hold/skip（`SKIP_DELAY_MS=3000`、`MAX_CONSECUTIVE_SKIPS=2`，与 Folia 常量一致），skip 挂 3 秒定时器后 `advance(true)`；手动播/停 `clearSkip()` 作废挂起的跳并归零 streak；诊断 `playback.failed` 带 `{case, detail, track}`。设置→播放加「放不出来时自动跳下一首」开关（默认开，`autoSkip` 偏好落盘，与响度均衡同形态 wchip）。测试：client-render-smoke +9（978/978）。落地中修掉一个真 bug：判据 `streak+1>=2` 让第一次失败就 hold，应为 `streak>=2`。
 - **尾巴**（`c897429`）：判类不再只看音源路径——元素报错后先对音源探一次（`Range: bytes=0-1`，600ms 超时），`classifyFailure` 按 HTTP 状态 + `mediaCode` 定性；「文件不在了」的错误行里多一颗「重新扫描」钮（`PlayError` 原子，四处共用）；自动播放被拦单独一句；连续失败计数在真放出来时归零，单曲循环也照跳。client-render-smoke §3.1 段重写，978 → 1007。
 
+### 16. 睡眠定时器 — ✅ 已落地（2026-12-10，`e03b8d8`）
+
+> 借鉴清单 §3.3。只借两个思路（截止时间戳进偏好、从 `apply()` 根上启动），代码自写。
+
+`bundle/client/index.js` `createPlayer` 内：`setSleep(分钟)` / `setSleepAfter` / `clearSleep` / `cycleSleep`，状态 `sleepAt`（截止时间戳）、`sleepMinutes`、`sleepAfter`、`sleepLeftMs`，都写 `dsh-music.prefs`；到点 `audio.pause()`，「播完这首停」在 `advance(true)` 里生效。界面：播放栏 `SleepButton`（轮换键）+ 歌名旁小标，迷你条 ··· 里 `SleepMenuItems` 一组五项。测试：client-render-smoke §3.3 段（1033 → 1061）。同一次提交修了冒烟 `check()` 把字符串当 PASS 的问题。
+
 ## 三、UI 层面（可选，按需）
 
 ### 7. Folia 歌词舞台与封面取色
