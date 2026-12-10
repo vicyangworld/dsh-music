@@ -804,6 +804,7 @@ window.__ModuleLoader__.load({
       appleNoticeCleared: '已清理 Apple Music 的本地快照（♥ 列表不受影响）',
       appleNoticeDisconnected: '已断开：Apple Music 来源关系与快照已清除；已导入的 ♥ 会保留，可在喜欢列表里手动取消',
       appleError: '操作失败：{msg}',
+      closeBtn: '关闭',
     };
     const en = {
       themeTitle: 'Theme',
@@ -1549,6 +1550,7 @@ window.__ModuleLoader__.load({
       appleNoticeCleared: 'Apple Music local snapshot cleared (your ♥ list is untouched)',
       appleNoticeDisconnected: 'Disconnected: Apple Music source links and snapshot removed; imported ♥ stay in your likes list, remove them there if you want',
       appleError: 'Failed: {msg}',
+      closeBtn: 'Close',
     };
 
     /* ================================================================

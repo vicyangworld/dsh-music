@@ -1,0 +1,54 @@
+# AGENTS.md
+
+`dsh-music` —— DSH 的本地 + 在线音乐插件（DSH bundle：Host 服务 + Web 客户端面板）。
+
+## 给模型的工作纪律
+
+- **验证过再存档**：每做完一步、`node scripts/verify-all.mjs` 绿了才 `git commit`；message 中文写清这一步做了什么；`git add` 用显式路径（仓库里有大量不入库的本机资料，别 `git add -A`）。
+- **发版要明示**：用户说「发版」才动版本号（`bundle/package.json` 的 `version`）、打 tag、发 npm / GitHub Release；平时只提交代码。
+- **改哪类文件补哪类测试**：
+  - `bundle/host/**` → 新增或扩 `tests/*.test.mjs`（node:test 风格）；
+  - `bundle/client/index.js` → `scripts/client-render-smoke.mjs` 加场景（该脚本 6000+ 行、961 项，是客户端行为的唯一真凭据）；
+  - `bundle/package.json` 的 `files` / `locale` / `docs/DETAIL.md` → `tests/packaging-check.mjs`；
+  - 持久化存储加新文件 → 「清空插件数据」的地图（`bundle/host/routes.js` 的 clear 分支）+ 对应测试同步扩。
+- **许可证红线**：`dsh-music-panel/`（本地克隆）与其上游 Folia 是 AGPL-3.0-only，本插件 MIT——**只借思路、行为规格、常数、接口形状，代码自己写**；能照搬的唯一例外是登记过的镜像 / 适配层（见 `docs/borrow-from-panel.md`）。
+- **数据只写 `~/.dsh/dsh-music/`**：插件数据目录是唯一写入口；`~/Music/spotify-liked/` 只读（spotify-sync 的地盘），入库只写 `~/Music/dsh-music/`。
+- **文档命名用中文**（`docs/` 下）；平台约定名（README.md / AGENTS.md / CHANGELOG.md / LICENSE / THIRD_PARTY_NOTICES.md）除外。
+
+## 验证命令
+
+```bash
+node scripts/verify-all.mjs            # 全量（不含本机数据 / 活体 DSH / 过时步骤）
+node scripts/verify-all.mjs --quick    # 跳过最慢的三道（打包自检、冷装冒烟、面板渲染冒烟）
+node scripts/verify-all.mjs --all      # 连「吃本机数据」「期望过时」「需活体 DSH」一起跑
+node scripts/verify-all.mjs --with-routes  # 额外跑 scripts/verify-routes.sh（要 DSH 在跑，默认 127.0.0.1:53079）
+```
+
+步骤分档的原因：`scan-test` / `v2b3-test` 的断言跟着 `~/Music` 漂移（本机多了歌就红），`s4-d1d2-retest` / `v5-d1-playall-retest` 的期望停在旧版本行为（活体端点也要跑起来的 DSH），`verify-routes.sh` 要 DSH 在跑——这三组不进默认全量，否则每次验证都「假红」。`cold-start-audit` 只审计不判失败（恒 exit 0）。
+
+## 结构
+
+```text
+bundle/            npm 包根（@vicyangorg/dsh-music，MIT，"type": "module"）
+  package.json     版本号、files 白名单、engines.dsh
+  index.js         Host 入口（Cordis 插件 name="music"）
+  host/            Host：Node 侧——曲库扫描、标签、歌词、在线源、下载、诊断、HTTP 路由
+  client/index.js  Client：浏览器侧（单文件，12000+ 行；面板 / 播放器 / 歌词 / 设置）
+  locale/*.json    八语插件元数据（meta.title/description/detail）
+  docs/            随包的 DETAIL.md + 截图
+scripts/           构建与验证脚本（verify-all.mjs 是唯一验证入口；其余是被它的步骤）
+tests/             node:test 套件（*.test.mjs）+ 独立测试脚本 + 冷装/打包自检
+docs/              中文文档：借鉴清单、发布手册、验证记录（gitignored）等
+A_other/           非插件资料（设计、上游参照）
+dsh-music-panel/   面板参照（AGPL，本地克隆，只读）
+```
+
+分工：Host 承担全部外部访问与重活（扫描、标签、歌词、在线源、下载、`/dsh-music/*` HTTP）；Client 只消费 Host 的 HTTP 接口。浏览器不直连外部平台。
+
+## 参考
+
+- [README](README.md)
+- [借鉴清单](docs/dsh-music-panel-借鉴清单.md)（23 条，按先后排好）
+- [已借记录](docs/borrow-from-panel.md)（落地项 + 许可证提醒）
+- [发布流程](docs/publishing.md)
+- [CHANGELOG](CHANGELOG.md)
