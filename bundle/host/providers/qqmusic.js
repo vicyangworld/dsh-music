@@ -245,55 +245,70 @@ export function createQQMusic({ fetchImpl, timeoutMs = 15000 } = {}) {
     ],
   })
 
-  /** 播放地址（照面板 requestQq('music_play') 的响应形状）：musicu.fcg 的 playBase.musicPlay.getMusicPlay
-   *  → data.playUrl[songmid].url / .preview。cookie 可选（匿名拿 128k / 试听）。 */
-  async function playViaMusicu(mid, apiQuality, cookie) {
+  /** QQ 取流的文件名前缀（CgiGetVkey 按 filename 给 vkey，一档一个前缀；2026-12 实测） */
+  const QQ_FILE_PREFIX = Object.freeze({ '128': ['M500', '.mp3'], '320': ['M800', '.mp3'], flac: ['F000', '.flac'] })
+  /** vkey 接口的固定 guid（随便一串数字；实测回包 purl 里原样带回） */
+  const QQ_VKEY_GUID = '1429839143'
+
+  /** 问一档的 vkey：musicu.fcg 的 vkey.GetVkeyServer / CgiGetVkey（不用 sign）→ 播放地址或 ''。
+   *  回包 req_0.data = { sip: ['http://…/'], midurlinfo: [{ purl: 'M500….mp3?guid=…&vkey=…' }] }，地址 = sip[0] + purl
+   *  （purl 偶尔是绝对地址）；没有 / 失败 / 该档拿不到（purl 空）都回 ''。http 升 https（实测 CDN 两个协议都认）。 */
+  async function vkeyUrl(mid, apiQuality, uin, cookie) {
+    const [prefix, ext] = QQ_FILE_PREFIX[apiQuality] || QQ_FILE_PREFIX['128']
     const payload = {
-      comm: { g_tk: 5381, uin: 0, format: 'json', inCharset: 'utf-8', outCharset: 'utf-8', notice: 0, platform: 'yqq.json', needNewCode: 0 },
       req_0: {
-        module: 'playBase.musicPlay', method: 'getMusicPlay',
-        param: { songmid: mid, ...(apiQuality ? { quality: apiQuality } : {}) },
+        module: 'vkey.GetVkeyServer',
+        method: 'CgiGetVkey',
+        param: { filename: [prefix + mid + ext], guid: QQ_VKEY_GUID, songmid: [mid], songtype: [0], uin: String(uin || '0'), loginflag: 1, platform: '20' },
       },
+      loginUin: String(uin || '0'),
+      comm: { uin: String(uin || '0'), format: 'json', ct: 24, cv: 0 },
     }
-    const j = await get(MUSICU + '?data=' + encodeURIComponent(JSON.stringify(payload)), cookie)
+    const j = await get(MUSICU + '?format=json&data=' + encodeURIComponent(JSON.stringify(payload)), cookie)
     const r0 = (j && j.req_0) || {}
     const data = r0.data && typeof r0.data === 'object' ? r0.data : null
-    if (!data) return null
-    const playUrl = data.playUrl && typeof data.playUrl === 'object' ? data.playUrl : {}
-    return playUrl[mid] && typeof playUrl[mid] === 'object' ? playUrl[mid] : null
+    const info = data && Array.isArray(data.midurlinfo) ? data.midurlinfo[0] : null
+    const purl = info && typeof info.purl === 'string' ? info.purl.trim() : ''
+    if (Number(r0.code) !== 0 || !purl) return ''
+    if (/^https?:\/\//i.test(purl)) return purl.replace(/^http:/, 'https:')
+    const sips = data && Array.isArray(data.sip) ? data.sip : []
+    const sip = sips.find((s) => typeof s === 'string' && /^https?:\/\/[^/]+\//i.test(s)) || ''
+    if (!sip) return ''
+    return (sip + purl).replace(/^http:/, 'https:')
   }
 
-  /** playUrl 可能是逗号分隔的多地址串：取第一个（照面板 qqPlaybackUrl）。 */
-  function firstPlaybackUrl(value) {
-    const first = String(value || '').split(/,\s*(?=https?:\/\/)/i)[0].trim()
-    return /^https?:\/\//i.test(first) ? first : ''
+  /** 是不是要付费才能听的歌（详情 pay.pay_play === 1）；查不到 / 接口挂了 → null（说不出原因） */
+  async function paidSong(mid) {
+    try {
+      const info = (await songDetails([mid])).get(mid)
+      return !!(info && info.pay && Number(info.pay.pay_play) === 1)
+    } catch {
+      return null
+    }
   }
 
-  /** 歌曲播放地址（0.8.29 取流对齐）：musicu 播放接口逐档降档重试 → { url, quality, preview } 或 null。
-   *  cookie 可选（匿名拿 128k / 试听）；全档都拿不到 → preview:1 兜底（面板的 preview 通道）→ 仍无则 null。 */
+  /** 歌曲播放地址：vkey 接口逐档降档 → { url, quality, preview: false }；
+   *  全档都空且是付费歌 → { url: '', case }（已登录 need-vip / 匿名 need-login，实测匿名和登录的非会员都拿不到）；
+   *  不付费却拿不到、或详情也查不到 → null。cookie 可选；登录时请求带 QQ 号（实测非会员拿 320 / flac 也是空）。 */
   async function stream(cookie, id, quality = 'high') {
     const mid = String(id == null ? '' : id).trim()
     if (!mid) return null
     let a = null
     try { a = auth(cookie) } catch { a = null }
-    const authCookie = a && a.cookie ? a.cookie : (typeof cookie === 'string' ? cookie : '')
+    const authCookie = a && a.cookie ? a.cookie : ''
+    const uin = a && a.musicid ? a.musicid : '0'
     const tiers = QQ_QUALITY_FALLBACKS[quality] || QQ_QUALITY_FALLBACKS.high
     for (const tier of tiers) {
-      let entry
+      let url = ''
       try {
-        entry = await playViaMusicu(mid, tier.apiQuality, authCookie)
+        url = await vkeyUrl(mid, tier.apiQuality, uin, authCookie)
       } catch {
-        entry = null // 网络/风控失败：继续降档
+        url = '' // 网络/风控失败：继续降档
       }
-      const url = entry ? firstPlaybackUrl(entry.url) : ''
-      if (url) return { url, quality: tier.resolvedQuality, preview: entry.preview === true }
+      if (url) return { url, quality: tier.resolvedQuality, preview: false }
     }
-    /* 全档都空 → 预览兜底（面板 requestQqPreviewSource：preview:1 → 30s 试听地址） */
-    try {
-      const entry = await playViaMusicu(mid, '', authCookie)
-      const url = entry ? firstPlaybackUrl(entry.url) : ''
-      if (url) return { url, quality: 'standard', preview: true }
-    } catch { /* 兜底也失败 → null */ }
+    const paid = await paidSong(mid)
+    if (paid === true) return { url: '', case: a ? 'need-vip' : 'need-login' }
     return null
   }
 

@@ -326,6 +326,10 @@ window.__ModuleLoader__.load({
       audioFailBlocked: '浏览器拦住了自动播放，点一下播放键就能接着放。',
       audioFailGone: '重新扫描过了，曲库文件夹里确实没有这个文件。',
       audioFailPlatformAny: '平台',
+      /* §3.16 第 4 步：在线歌拿不到整首的原因，各给一句人话（和 §3.1 是同一张表；平台抽风走 audioFailNetwork） */
+      streamWhyRegion: '{platform}没有这首歌的版权（可能已下架或当前地区放不了）',
+      streamWhyVip: '这首歌是{platform}的会员歌曲，当前账号听不了整首',
+      streamWhyLogin: '这首歌是{platform}的会员歌曲，登录{platform}后再试',
       lyricsTitle: '歌词',
       lyricsNone: '暂无歌词，仅播放',
       lyricsLoading: '歌词加载中…',
@@ -1096,6 +1100,9 @@ window.__ModuleLoader__.load({
       audioFailBlocked: 'The browser blocked autoplay — press play to continue.',
       audioFailGone: 'Rescan finished: this file really is gone from the library folder.',
       audioFailPlatformAny: 'The platform',
+      streamWhyRegion: '{platform} has no licence for this song (it may have been taken down or is unavailable in your region).',
+      streamWhyVip: 'This is a {platform} members-only track — this account cannot play the full song.',
+      streamWhyLogin: 'This is a {platform} members-only track — sign in to {platform} and try again.',
       lyricsTitle: 'Lyrics',
       lyricsNone: 'No lyrics — just play',
       lyricsLoading: 'Loading lyrics…',
@@ -1638,6 +1645,28 @@ window.__ModuleLoader__.load({
       return !s ? p : (s.startsWith(p) || s.startsWith('试听失败') ? s : p + '：' + s);
     };
 
+    /* §3.16 第 4 步：在线歌拿不到整首的原因 → 一句人话（和 §3.1 是同一张表）。case 来自主机 stream-info / stream
+     *  404 回包的 case：region-restricted（地区没有）/ need-vip（要 VIP）/ need-login（要登录）各有各的话；
+     *  upstream = 主机没应答或网络断了 → 用主机给的那句话，主机只回了裸的「HTTP 503」就改说网络那句；
+     *  no-audio 和不认识的 → ''（调用方用回默认文案，不乱说）。 */
+    const STREAM_CASE_KEYS = Object.freeze({ 'region-restricted': 'streamWhyRegion', 'need-vip': 'streamWhyVip', 'need-login': 'streamWhyLogin' });
+    function platformName(t, provider) {
+      return provider === 'netease' ? t('srcNetease') : provider === 'qq' ? t('srcQq') : provider === 'qishui' ? t('srcQishui') : (provider || t('audioFailPlatformAny'));
+    }
+    function streamWhyText(t, failure) {
+      const kase = failure && failure.case;
+      if (kase && Object.hasOwn(STREAM_CASE_KEYS, kase)) return fmt(t(STREAM_CASE_KEYS[kase]), { platform: platformName(t, failure.platform) });
+      if (kase !== 'upstream') return '';
+      const msg = String((failure && failure.message) || '').trim();
+      return !msg || /^HTTP \d+$/.test(msg) ? t('audioFailNetwork') : msg;
+    }
+    /* 两句说明接在一起（平台原因 + 预热没成的原因）：前一句以句号收尾就直接接（英文补个空格），否则用「；」隔开 */
+    function joinNotes(a, b) {
+      const x = String(a || '').trim();
+      const y = String(b || '').trim();
+      if (!x || !y) return x || y;
+      return /[。！？…]$/.test(x) ? x + y : (/[.!?]$/.test(x) ? x + ' ' + y : x + '；' + y);
+    }
     function formatTime(sec) {
       if (sec == null || !isFinite(sec) || sec < 0) return '--:--';
       const s = Math.floor(sec % 60);
@@ -3693,13 +3722,18 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         }
         if (!res.ok) {
           let message = 'HTTP ' + res.status;
+          let body = null;
           try {
-            const body = await res.json();
+            body = await res.json();
             /* 修正歌词类接口的错误带中文说明（message），比错误码（error）更适合作提示 */
             if (body && typeof body.message === 'string' && body.message) message = body.message;
             else if (body && typeof body.error === 'string') message = body.error;
           } catch { /* non-JSON error body */ }
-          throw new Error(message);
+          const err = new Error(message);
+          /* §3.16 第 4 步：把状态码和错误体捎上（stream-info 的 404 里带「为什么拿不到整首」的 case） */
+          err.status = res.status;
+          err.body = body && typeof body === 'object' ? body : null;
+          throw err;
         }
         return res.json();
       }
@@ -3844,9 +3878,11 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         }),
         appleAction: (action) => request('/dsh-music/api/apple-music/' + encodeURIComponent(action), { method: 'POST' }),
         /* 0.8.29 取流对齐：向平台要临时播放地址（主机 stream.js；4 分钟地址缓存）。
-         * 只查地址不取流——有流 → streamUrl 让 <audio> 直接走宿主代理；无流（404）→ null。 */
+         * 只查地址不取流——有流 → { ok: true, url, quality, preview, clipStartMs }；平台给不出整首（404）→
+         * { ok: false, code: 'NO_STREAM', case, message }（§3.16 第 4 步：case 分地区没有 / 要 VIP / 要登录 / 平台没给，客户端据此出人话）。
+         * 主机没带 case 的 404（老主机 / 路由没注册）也当 NO_STREAM：调用方回退到下载 / 入库。 */
         streamInfo: (provider, id, quality) => request('/dsh-music/stream-info?provider=' + encodeURIComponent(provider || '') + '&id=' + encodeURIComponent(id || '') + (quality ? '&quality=' + encodeURIComponent(quality) : '')).catch((err) => {
-          if (err && err.message === 'HTTP 404') return null;
+          if (err && err.status === 404) return err.body && err.body.code === 'NO_STREAM' ? err.body : { ok: false, code: 'NO_STREAM', case: 'no-audio' };
           throw err;
         }),
         /* §3.16 在线歌直接播：喜欢条目没有平台 id 时，主机按歌手 + 歌名到平台搜出播放 id */
@@ -5330,7 +5366,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
      * 立即解除该行转圈并追加到队列（首首就绪即开播）。同一时间只跑一轮，
      * 转圈期间再点任何一首都被忽略，避免连点重复下载。
      * ================================================================ */
-    function createWarmService(preview, player, api) {
+    function createWarmService(preview, player, api, t) { /* t：取流失败原因要说人话（§3.16 第 4 步） */
       const store = createStore({ pending: {}, running: false, rows: [] });
       /* 0.8.29 取流对齐：有平台导入 id 的条目（喜欢列表）→ 先问平台要临时播放地址
        * （主机 stream.js，4 分钟缓存）；平台给得出地址就直接走宿主代理开播，
@@ -5339,7 +5375,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
        * §3.16 在线歌直接播：连平台 id 都没有 → api.playSource（主机按歌手 + 歌名搜，
        * 命中写回 sources）再取流；主机也搜不到 → null，回试听 / 入库。 */
       const STREAM_PROVIDERS = ['netease', 'qq', 'qishui'];
-      async function streamFirst(item) {
+      /* onNoStream（可选）：每个平台都给不出整首时，把最后一个平台的原因 { platform, case, message } 告诉它（§3.16 第 4 步） */
+      async function streamFirst(item, onNoStream) {
         if (!item || !item.title || !api || typeof api.streamInfo !== 'function') return null;
         const ids = [];
         const sources = item.sources && typeof item.sources === 'object' ? item.sources : {};
@@ -5352,19 +5389,28 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           if (hit && hit.platform && hit.id != null) ids.push({ platform: hit.platform, id: String(hit.id) });
         }
         if (!ids.length) return null;
+        let last = null; // 最后一个平台为什么给不出整首
         for (const { platform, id } of ids) {
+          let info = null;
           try {
-            const info = await api.streamInfo(platform, id);
-            if (info && info.ok && info.url) {
-              return {
-                provider: platform, id,
-                audioUrl: '/dsh-music/stream?provider=' + encodeURIComponent(platform) + '&id=' + encodeURIComponent(id),
-                /* §3.16 平台只给 30s 试听（freeTrialInfo）：到点自动切下一首 */
-                preview: !!info.preview,
-                clipStartMs: info.clipStartMs == null ? null : info.clipStartMs,
-              };
-            }
-          } catch { /* 平台接口失败 → 试下一平台 */ }
+            info = await api.streamInfo(platform, id);
+          } catch (err) {
+            last = { platform, case: 'upstream', message: (err && err.message) || '' }; // 主机没应答 / 网络断了
+            continue;
+          }
+          if (info && info.ok && info.url) {
+            return {
+              provider: platform, id,
+              audioUrl: '/dsh-music/stream?provider=' + encodeURIComponent(platform) + '&id=' + encodeURIComponent(id),
+              /* §3.16 平台只给 30s 试听（freeTrialInfo）：到点自动切下一首 */
+              preview: !!info.preview,
+              clipStartMs: info.clipStartMs == null ? null : info.clipStartMs,
+            };
+          }
+          last = { platform, case: (info && info.case) || 'no-audio', message: (info && info.message) || '' };
+        }
+        if (last && typeof onNoStream === 'function') {
+          try { onNoStream(last); } catch { /* 只是提示：调用方出错不影响回退 */ }
         }
         return null;
       }
@@ -5464,7 +5510,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             rowStatus(it, 'loading');
             /* 0.8.29 取流对齐：远程条目先问平台要临时地址（不下载、不占试听管线）；
              * 平台无流 → 回到既有串行预热下载。 */
-            const stream = await streamFirst(it).catch(() => null);
+            let why = ''; // 平台为什么给不出整首（§3.16 第 4 步）：回退预热也没成时，行上先说这一句
+            const stream = await streamFirst(it, (r) => { why = t ? streamWhyText(t, r) : ''; }).catch(() => null);
             if (stream) {
               const tr = trackOf(it, stream.audioUrl, stream);
               if (!started) { player.playTracks([tr], 0, { source: { kind: 'likes' } }); started = true; }
@@ -5475,9 +5522,10 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             }
             const res = await warmOne(it);
             mark([it], false);
-            if (!res.audioUrl && res.error && !firstError) firstError = res.error;
+            const note = joinNotes(why, (res && res.error) || ''); // 平台的原因在前、预热没成的原因在后
+            if (!res.audioUrl && note && !firstError) firstError = note;
             const ok = handle(it, res, !started);
-            rowDone(it, ok ? 'ready' : 'error', ok ? { audioUrl: res.audioUrl } : { note: (res && res.error) || '试听失败' });
+            rowDone(it, ok ? 'ready' : 'error', ok ? { audioUrl: res.audioUrl } : { note: note || '试听失败' });
             if (ok) started = true;
           }
         } finally {
@@ -5497,7 +5545,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         let err = null;
         try {
           /* 0.8.29 取流对齐：单行点播也先问平台要临时地址；无流 → 既有预热。 */
-          const stream = await streamFirst(item).catch(() => null);
+          let why = ''; // 平台为什么给不出整首（§3.16 第 4 步）：回退预热也没成时，行上和提示里先说这一句
+          const stream = await streamFirst(item, (r) => { why = t ? streamWhyText(t, r) : ''; }).catch(() => null);
           if (stream) {
             const tr = trackOf(item, stream.audioUrl, stream);
             player.playTracks([tr], 0);
@@ -5508,7 +5557,10 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           const res = await warmOne(item);
           if (res && res.error) err = res.error;
           const ok = handle(item, res, true);
-          rowDone(item, ok ? 'ready' : 'error', ok ? { audioUrl: res.audioUrl } : { note: err || '试听失败' });
+          if (!ok && why && !err) err = why; // 预热没说出为什么 → 提示里说平台的原因
+          /* 行上两句都说：平台为什么给不出整首在前、预热没成的原因在后 */
+          const note = joinNotes(why, (res && res.error) || '');
+          rowDone(item, ok ? 'ready' : 'error', ok ? { audioUrl: res.audioUrl } : { note: note || '试听失败' });
         } finally {
           mark([item], false);
           store.set({ running: false });
@@ -5867,11 +5919,13 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
        * 放出来了（playing 事件）计数也归零：中间隔着一首好歌就不算「连着坏」。 */
       function clearSkip() { clearSkipTimer(); failStreak = 0; }
       /* 分类 → 人话文案（诊断里带机器用的 case，界面只说用户要听的那句） */
-      function failText(kase, track) {
+      function failText(kase, track, info) {
         if (kase === 'platform') {
           const provider = providerOf(track);
-          const name = provider === 'netease' ? t('srcNetease') : provider === 'qq' ? t('srcQq') : provider === 'qishui' ? t('srcQishui') : provider || t('audioFailPlatformAny');
-          return fmt(t('audioFailPlatform'), { platform: name });
+          /* §3.16 第 4 步：主机在 404 里说明了原因（地区没有 / 要 VIP / 要登录）就说那句；没说明（no-audio）用通用的一句 */
+          const why = streamWhyText(t, { case: info && info.upstreamCase, platform: provider });
+          if (why) return why;
+          return fmt(t('audioFailPlatform'), { platform: platformName(t, provider) });
         }
         return t(kase === 'network' ? 'audioFailNetwork'
           : kase === 'unsupported' ? 'audioFailUnsupported'
@@ -5928,7 +5982,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         });
         failStreak += 1;
         const action = afterFailure({ autoSkip: snap().autoSkip, streak: failStreak, hasNext: hasNextTrack() });
-        set({ playing: false, loading: false, error: failText(kase, track), errorCase: kase });
+        set({ playing: false, loading: false, error: failText(kase, track, info), errorCase: kase });
         if (action === 'skip') {
           skipTimer = setTimeout(() => { skipTimer = null; skipFailed(); }, SKIP_DELAY_MS);
         }
@@ -9091,7 +9145,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
            * 取不到再回既有入库 / 提示流程；inLibrary 为 true 的照旧直接播。 */
           if (warm && typeof warm.streamFirst === 'function' && track.inLibrary !== true) {
             setPlayNotice('');
-            warm.streamFirst(track).then((stream) => {
+            let why = ''; // 平台为什么给不出整首（§3.16 第 4 步）：回退入库 / 提示时先说这一句
+            warm.streamFirst(track, (r) => { why = streamWhyText(t, r); }).then((stream) => {
               if (stream) {
                 setPlayNotice('');
                 player.playTracks([{
@@ -9102,7 +9157,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                   clipStartMs: stream.clipStartMs == null ? null : stream.clipStartMs,
                 }], 0, { source: { kind: 'likes' } });
               } else {
-                playLikedFallback(track);
+                playLikedFallback(track, why);
               }
             }).catch(() => playLikedFallback(track));
             return;
@@ -9117,14 +9172,16 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         player.playTracks(likedPlayable, idx >= 0 ? idx : 0, { source: { kind: 'likes' } });
       }
       /* 无平台流（或未启用取流）：走既有入库 / 提示流程 */
-      function playLikedFallback(track) {
+      function playLikedFallback(track, why) {
+        const head = !why ? '' : (/[。！？…]$/.test(why) ? why : (/[.!?]$/.test(why) ? why + ' ' : why + '。')); // 先说平台为什么给不出整首，再说接下来怎么办
         if (track.inLibrary === false && download) {
           /* 后台已找到可靠音源 → 直接置顶入库，不再当场搜（也就不会"没找到"） */
-          if (!knownHit(track)) setPlayNotice(fmt(t('addMissingSearching'), { title: track.title }));
+          if (!knownHit(track)) setPlayNotice(head + fmt(t('addMissingSearching'), { title: track.title }));
+          else if (head) setPlayNotice(head);
           addMissing(track, { front: true });
           return;
         }
-        setPlayNotice(t('topUnplayable'));
+        setPlayNotice(head + t('topUnplayable'));
       }
       /* 「入库」：导入的喜欢条目还不在本地 → 主机 match 接口按「歌手 + 歌名（+ 时长/专辑/ISRC）」去 MusicBrainz 找原版录音
        * （结构化查询链 + 偏好原版评分 + 核实留档，规则只在主机端维护一份），命中交给既有下载管线
@@ -12788,7 +12845,7 @@ const DRAG_THRESHOLD = 4;
         onRescanned: (data) => { if (!library.adopt(data)) library.load(); },
       });
       const previewService = createPreviewService(api);
-      const warmService = createWarmService(previewService, player, api);
+      const warmService = createWarmService(previewService, player, api, t);
       const likesService = createLikesService(api, () => downloadService.warm(), () => historyService.refreshSoon());
       /* 曲目入库完成（单曲落盘或整批结束）→ 同步刷新曲库与「我喜欢」，无需切页即可直接播放 */
       syncAfterDownload = () => {

@@ -318,26 +318,41 @@ export function createNetease({ fetchImpl, timeoutMs = 15000 } = {}) {
     return quality // lossless / hires：网易云同词
   }
 
-  /** 歌曲播放地址（0.8.29 取流对齐）：/song/url/v1 → { url, quality, preview, replayGain } 或 null。
-   *  cookie 可选（未登录也能拿普通/试听）；freeTrialInfo 为对象=试听片段；gain=ReplayGain（面板口径）。
-   *  url 为空（地区限制 / 下架 / VIP 且未登录）→ null。http: 前缀统一换 https:（CDN 同证书）。 */
+  /** 网易云回包的 level（实际给的档）→ 本插件音质档；空 / 不认识 → 回请求的那个档 */
+  function tierOf(level, fallback) {
+    if (level === 'standard') return 'standard'
+    if (level === 'exhigh') return 'high'
+    if (level === 'lossless') return 'lossless'
+    if (level === 'hires' || level === 'jyeffect' || level === 'jymaster' || level === 'sky' || level === 'dolby') return 'hires'
+    return fallback
+  }
+
+  /** 歌曲播放地址：POST /api/song/enhance/player/url/v1（旧的 /api/song/url/v1 2026-12 实测已拿不到地址）。
+   *  → { url, quality, preview, replayGain? }；拿不到整首但原因说得出来 → { url: '', case }
+   *  （case ∈ region-restricted 无版权 / need-vip 会员歌且已登录 / need-login 会员歌且未登录）；说不清 → null。
+   *  cookie 可选；freeTrialInfo 是对象 = 试听片段；gain = ReplayGain；quality 是平台实际给的档。
+   *  http: 前缀统一换 https:（实测 CDN 两个协议都认）。 */
   async function stream(cookie, id, quality = 'high') {
     const rawId = String(id == null ? '' : id).trim()
     if (!/^\d+$/.test(rawId)) return null
     const level = mapQuality(quality || 'high')
     let j
     try {
-      j = await either('取流', '/api/song/url/v1', { id: rawId, level, randomCNIP: 'true', https: 'true' }, cookie)
+      j = await either('取流', '/api/song/enhance/player/url/v1', { ids: `[${rawId}]`, level, encodeType: level === 'standard' || level === 'exhigh' ? 'mp3' : 'flac' }, cookie)
     } catch {
       return null // 网络/风控失败：交给上层回退本地
     }
     const raw = Array.isArray(j && j.data) ? j.data[0] : null
-    const url = raw && typeof raw.url === 'string' ? raw.url.replace(/^http:/, 'https:') : ''
-    if (!url) return null
+    const url = raw && typeof raw.url === 'string' ? raw.url.trim().replace(/^http:/, 'https:') : ''
+    if (!url) {
+      if (raw && Number(raw.code) === 404) return { url: '', case: 'region-restricted' }
+      if (raw && Number(raw.fee) > 0) return { url: '', case: cookie ? 'need-vip' : 'need-login' }
+      return null
+    }
     const gain = raw.gain == null || raw.gain === '' ? null : Number(raw.gain)
     return {
       url,
-      quality: level,
+      quality: tierOf(raw.level, level),
       preview: typeof raw.freeTrialInfo === 'object' && raw.freeTrialInfo !== null,
       ...(gain !== null && Number.isFinite(gain) ? { replayGain: { trackGain: gain } } : {}),
     }

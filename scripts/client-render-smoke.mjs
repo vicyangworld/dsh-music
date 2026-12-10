@@ -168,6 +168,10 @@ const rafCalls = []; /* requestAnimationFrame 桩：只记录回调、不执行�
 let qqConnected = false; /* 5w：新用户先未连接（三步引导），粘贴后变已连接 */
 let matchMode = 'hit'; /* 十七期：/library/match mock 的返回形态：hit | candidates | none */
 let matchGate = null; /* §3.16：下一次 /library/match 先算好回包再等这个闸门（模拟「平台匹配慢、队列先动」）；{ promise } */
+/* /download/status 的回包（取消用例里会改成运行中 / 已取消）。必须声明在 fetchMock 之前：以前声明在后面，
+ * 前面的用例一点下载、轮询拿到的是暂时性死区报错 → 下载服务每 3 s 重试，拖到后面某个用例才成功并触发
+ * 「下载完成 → 重读曲库 / 喜欢」，请求就漏进那个用例（时快时慢，假红）。 */
+let dlState = { running: false, total: 0, done: 0, items: [] };
 /* 十八期：一键入库任务 mock——POST 返回 { ...status, accepted }，GET status 返回同一份；测试按需改字段 */
 let ingestMock = { running: false, runId: null, total: 0, done: 0, found: 0, none: 0, failed: 0, skipped: 0, queued: 0, pending: 0, items: [], error: null, startedAt: null, finishedAt: null, cancelled: false };
 let ingestPosts = 0;
@@ -397,6 +401,8 @@ const fetchMock = async (url, init) => {
     const q = Object.fromEntries(new URLSearchParams(qs));
     const info = playSourceMock ? playSourceMock({ platform: q.provider || 'netease', id: q.id || '' }) : null;
     const st = info && info.stream;
+    /* §3.16 第 4 步：stream 带 status → 像真主机那样回非 2xx（404 带 NO_STREAM + case；5xx 可以没有错误体） */
+    if (st && st.status) return { ok: false, status: st.status, json: async () => (st.body || { ok: false, code: 'NO_STREAM', case: 'no-audio' }) };
     return { ok: true, json: async () => (st || { ok: false, error: 'NO_STREAM' }) };
   }
   /* 0.8.23 歌词反馈与修正：五个主机路由 */
@@ -2574,8 +2580,13 @@ if (addBtn) {
       && !reverted.some((n) => n.type === 'button' && n.props && n.props['aria-label'] === 'ingestStopAll')
       && reverted.some((n) => n.type === 'button' && n.props.title === 'addMissingBatchHint' && (n.children || []).includes('addMissingBatch')),
       JSON.stringify(fetchCalls.slice(cc)));
+    /* 轮询链的最后一拍要到 1.5 s 后才来（它看到任务结束 → 回调 onChange → 重读曲库 / 喜欢）：在这里等它落地。
+     * 以前不等，这几条请求就漏进后面哪个用例窗口里——机器一慢就落到「试听缓存不触发任何入库请求」那条上，假红 */
+    const cEnd = fetchCalls.length;
     ingestMock = { ...ingestMock, running: false, finishedAt: 2, done: 1, found: 1, queued: 1, pending: 0 };
     await services['music'].ingest.refresh();
+    for (let i = 0; i < 30 && fetchCalls.slice(cEnd).filter((u) => u.includes('/liked/ingest/status')).length < 2; i++) await tick();
+    await tick(); await tick();
   }
 }
 /* §3.16 在线歌直接播（平台 30s 试听）：① 点没有本地音频的喜欢行 → 先问平台要流（play-source
@@ -2624,6 +2635,127 @@ if (addBtn) {
     && /preview30s: '试听'/.test(src) && /preview30s: 'Preview'/.test(src));
   const plainBadge = walk(expand(music({ ...baseProps, usePlayer: (sel) => sel(playerState) }))).find((n) => cls(n) === 'dshm-playbar-badge');
   check('§3.16: a plain track shows no badge', !plainBadge);
+}
+/* §3.16 第 4 步：平台给不出整首的原因要说人话。主机在 stream-info / stream 的 404 里带 case
+ * （region-restricted 地区没有 / need-vip 要 VIP / need-login 要登录 / no-audio 平台没给），客户端：
+ * ① request 把状态码和错误体捎在 Error 上，streamInfo 只把 404 归成 NO_STREAM（带主机的 case），其他错误照抛；
+ * ② streamFirst 把「最后一个平台为什么给不出」交给调用方（onNoStream）；③ 喜欢页回退入库 / 提示前先说这一句（中文真文案）；
+ * ④ 推荐页预热回退也没成 → 行上「平台原因；预热原因」两句都留；⑤ 主机没应答（5xx）→ 「网络或平台那边出了问题」；
+ * ⑥ 没说明 / 不认识的 case 不乱说，提示和原来一样。 */
+{
+  const warmSvc = (services['music'] || {}).warm;
+  const neteaseOnly = (id) => ({ title: '会员曲', artist: '歌手甲', album: '', coverUrl: null, durationMs: 1000, sources: { netease: { id: String(id) } } });
+  const seen = [];
+  const ask = async (item, stream) => {
+    seen.length = 0;
+    playSourceMock = (req) => ({ stream: typeof stream === 'function' ? stream(req) : stream });
+    const out = await warmSvc.streamFirst(item, (r) => seen.push(r));
+    playSourceMock = null;
+    return out;
+  };
+  /* ① ② */
+  let out = await ask(neteaseOnly(7), { status: 404, body: { ok: false, code: 'NO_STREAM', case: 'need-vip', message: 'vip only' } });
+  check('§3.16 第 4 步：stream-info 404 带 case（need-vip）→ streamFirst 回 null，并把 { platform, case, message } 交给调用方（只一次）',
+    out === null && seen.length === 1 && seen[0].platform === 'netease' && seen[0].case === 'need-vip' && seen[0].message === 'vip only', JSON.stringify({ out, seen }));
+  out = await ask(neteaseOnly(7), { status: 404 }); /* 主机没带错误体（老主机 / 路由没注册） */
+  check('…404 没有错误体 → 也当「平台没给」（no-audio）：调用方照旧回退，不乱说原因', out === null && seen.length === 1 && seen[0].case === 'no-audio' && seen[0].message === '', JSON.stringify(seen));
+  out = await ask(neteaseOnly(7), { status: 404, body: { error: 'no such route' } }); /* 404，但错误体不是 NO_STREAM */
+  check('…404 的错误体不是 NO_STREAM → 同样归 no-audio（不把别的主机错误当成原因）', out === null && seen[0].case === 'no-audio', JSON.stringify(seen));
+  out = await ask(neteaseOnly(7), { status: 503 }); /* 主机没应答：没有错误体 */
+  check('…5xx（主机没应答）→ 原因记 upstream + 主机给的话（裸的 HTTP 503），取流照旧回 null', out === null && seen[0].case === 'upstream' && seen[0].message === 'HTTP 503', JSON.stringify(seen));
+  out = await ask(neteaseOnly(7), { status: 500, body: { error: '平台接口超时' } });
+  check('…5xx 带错误体 → 用错误体里主机的话（不再是裸的 HTTP 500）', out === null && seen[0].case === 'upstream' && seen[0].message === '平台接口超时', JSON.stringify(seen));
+  const both = { ...neteaseOnly(7), sources: { netease: { id: '7' }, qq: { id: '8' } } };
+  out = await ask(both, (req) => (req.platform === 'netease'
+    ? { status: 404, body: { ok: false, code: 'NO_STREAM', case: 'region-restricted' } }
+    : { status: 404, body: { ok: false, code: 'NO_STREAM', case: 'need-login' } }));
+  check('…两个平台都没给 → 都试完才说一次，说的是最后一个平台的原因（qq / need-login）',
+    out === null && seen.length === 1 && seen[0].platform === 'qq' && seen[0].case === 'need-login', JSON.stringify(seen));
+  out = await ask(both, (req) => (req.platform === 'netease' ? { ok: true, url: 'https://cdn.example/v.mp3', preview: true, clipStartMs: 4000 } : { ok: false }));
+  check('…第一个平台给得出地址 → 直接开播（preview / clipStartMs 原样带上），不报原因',
+    !!out && out.provider === 'netease' && out.preview === true && out.clipStartMs === 4000 && String(out.audioUrl).includes('provider=netease') && seen.length === 0, JSON.stringify({ out, seen }));
+
+  /* ③ 喜欢页：回退入库 / 提示前先说平台为什么给不出整首 */
+  const zhT = (k) => zhDict[k] || k;
+  const fill = (k, map) => Object.keys(map).reduce((str, name) => str.split('{' + name + '}').join(map[name]), zhDict[k]);
+  const rowA = { key: 'k9', artist: '甲', title: '乙', trackId: null, audioUrl: null, inLibrary: false, durationMs: 1000, sources: {} };
+  const lib316 = (item, extra) => {
+    libTabDefault = 'likes';
+    const tree = expand(music({ ...realProps, t: zhT, useUi: (sel) => sel({ ...uiStore.getSnapshot(), view: 'library' }), useLikes: (sel) => sel({ keys: {}, dislikes: {}, loaded: true, error: null, items: [item] }), ...extra }));
+    libTabDefault = 'library';
+    return tree;
+  };
+  const dlSvc = services['music'].download;
+  const realStart = dlSvc.start;
+  dlSvc.start = async () => false; /* 回退入库真排队会轮询下载状态（harness 里会拖到后面的用例）→ 这里只看提示，不真排 */
+  const clickRow = async (item, found, stream, extra) => {
+    playSourceMock = (req) => (req && req.key ? { found: true, platform: found, id: '123' } : { stream });
+    const row = walk(lib316(item, extra)).find((n) => cls(n) === 'dshm-row dshm-row-off');
+    const b = fetchBodies.length;
+    const b2 = setCalls.length;
+    if (row) row.props.onClick({ stopPropagation: noop });
+    await tick(); await tick();
+    playSourceMock = null;
+    /* harness 的 useState setter 不改状态（recordSet 只记账）→ 异步 setPlayNotice 的值从 setCalls 里读（真 React 会据此重渲染出提示行） */
+    return { row: !!row, notices: setCalls.slice(b2).filter((x) => typeof x === 'string'), posts: fetchBodies.slice(b).map((x) => String(x.url).replace(/^.*\/dsh-music\/api/, '')) };
+  };
+  playerSvc.playTracks = realPlayTracks;
+  playerSvc.source.set({ queue: [], queueIndex: 0, track: null });
+  const vip = fill('streamWhyVip', { platform: zhDict.srcNetease });
+  let c = await clickRow(rowA, 'netease', { status: 404, body: { ok: false, code: 'NO_STREAM', case: 'need-vip', message: 'vip only' } });
+  check('§3.16 第 4 步：喜欢行取不到整首（会员歌曲）→ 回退入库的提示先说「网易云的会员歌曲…。」再说怎么办；核实入库的请求照旧发了',
+    c.row && c.notices.includes(vip + '。' + zhDict.addMissingSearching)
+    && c.posts.includes('/library/play-source') && c.posts.includes('/library/match'),
+    JSON.stringify({ ...c, want: vip + '。' + zhDict.addMissingSearching }));
+  const noDl = { download: null }; /* 没有入库服务的宿主：取不到整首又入不了库 → 原来那句「放不了」，前面带上平台原因 */
+  c = await clickRow(rowA, 'qq', { status: 404, body: { ok: false, code: 'NO_STREAM', case: 'need-login', message: 'x' } }, noDl);
+  check('…要登录（平台名跟着来源走：QQ 音乐）→ 「这首歌是QQ 音乐的会员歌曲，登录QQ 音乐后再试。」+ 原来那句放不了，不去核实',
+    c.notices.includes(fill('streamWhyLogin', { platform: zhDict.srcQq }) + '。' + zhDict.topUnplayable) && !c.posts.includes('/library/match'), JSON.stringify(c));
+  c = await clickRow(rowA, 'netease', { status: 503 }, noDl);
+  check('…主机没应答（503、没有错误体）→ 说「网络或平台那边出了问题，稍后再试。」（不重复句号），不把 HTTP 503 甩给人',
+    c.notices.includes(zhDict.audioFailNetwork + zhDict.topUnplayable) && !c.notices.some((x) => x.includes('HTTP')), JSON.stringify(c.notices));
+  c = await clickRow(rowA, 'netease', { status: 404, body: { ok: false, code: 'NO_STREAM', case: 'no-audio' } }, noDl);
+  check('…平台没说明原因（no-audio）→ 不乱说，提示和原来一样', c.notices.includes(zhDict.topUnplayable), JSON.stringify(c.notices));
+  c = await clickRow(rowA, 'netease', { status: 404, body: { ok: false, code: 'NO_STREAM', case: 'made-up-case' } }, noDl);
+  check('…不认识的 case → 同样不乱说', c.notices.includes(zhDict.topUnplayable) && c.notices.every((x) => !x.includes('made-up') && !x.includes('会员')), JSON.stringify(c.notices));
+  dlSvc.start = realStart;
+  dlSvc.source.set({ matching: [] });
+  check('…曲库里的歌照旧不问平台（inLibrary 为 true 的没有「平台原因」这句）',
+    /if \(warm && typeof warm\.streamFirst === 'function' && track\.inLibrary !== true\) \{/.test(src));
+  /* ④ 推荐页预热：回退预热也没成 → 行上两句都留（平台原因在前、预热原因在后）；提示里说预热没成的原因 */
+  warmSvc.source.set({ rows: [], pending: {}, running: false });
+  previewMock = { status: 409, error: '下载管线正在运行' };
+  playSourceMock = (req) => (req && req.key ? { found: true, platform: 'netease', id: '123' } : { stream: { ok: false, code: 'NO_STREAM', case: 'need-vip', message: 'vip only' } });
+  const resOne = await warmSvc.playOne({ title: '会员曲', artist: '歌手甲', album: '', coverUrl: null, durationMs: 1000, verification: { ok: true } });
+  await tick();
+  const rowVip = (warmSvc.source.getSnapshot().rows || []).find((r) => r.title === '会员曲');
+  /* 预热服务里的 t 是宿主的（冒烟里是 key 本身）→ 这里对 key；中文真文案在上面「喜欢页」和对播放器的用例里对 */
+  check('§3.16 第 4 步：点播（预热）取不到整首、预热也失败 → 行上「平台原因；预热原因」都留，返回的 error 是预热没成的原因',
+    !!rowVip && rowVip.status === 'error' && rowVip.note === 'streamWhyVip；下载管线正在运行' && !!resOne && resOne.error === '下载管线正在运行',
+    JSON.stringify({ row: rowVip, res: resOne }));
+  const resList = await warmSvc.playList([
+    { title: '会员曲二', artist: '歌手甲', album: '', coverUrl: null, durationMs: 1000, verification: { ok: true } },
+    { title: '地区曲', artist: '歌手乙', album: '', coverUrl: null, durationMs: 1000, verification: { ok: true } },
+  ], () => null);
+  await tick();
+  const rowsL = (warmSvc.source.getSnapshot().rows || []).map((r) => [r.title, r.status, r.note]);
+  check('…整列点播同理：失败行两句都留，整列的 error 也是这一句',
+    !!resList && resList.error === 'streamWhyVip；下载管线正在运行' && rowsL.some((r) => r[0] === '会员曲二' && r[1] === 'error' && r[2] === 'streamWhyVip；下载管线正在运行'),
+    JSON.stringify({ res: resList, rows: rowsL }));
+  previewMock = null;
+  playSourceMock = null;
+  warmSvc.source.set({ rows: [], pending: {}, running: false });
+
+  /* 文案与接线 */
+  const cnt = (name) => (src.match(new RegExp('\\b' + name + ':', 'g')) || []).length;
+  check('§3.16 第 4 步：三条原因文案中英各一份、都带 {platform}（「登录」那句两个）；英文「登录」句把两个占位都写上了',
+    ['streamWhyRegion', 'streamWhyVip', 'streamWhyLogin'].every((k) => cnt(k) === 2 && zhDict[k].includes('{platform}'))
+    && (zhDict.streamWhyLogin.match(/\{platform\}/g) || []).length === 2
+    && /streamWhyLogin: 'This is a \{platform\} members-only track — sign in to \{platform\} and try again\.'/.test(src),
+    JSON.stringify(['streamWhyRegion', 'streamWhyVip', 'streamWhyLogin'].map((k) => [k, cnt(k), zhDict[k]])));
+  check('…request 把状态码和错误体捎在 Error 上；streamInfo 只把 404 归 NO_STREAM（带主机的 case），其他错误照抛',
+    /err\.status = res\.status;/.test(src) && /err\.body = body && typeof body === 'object' \? body : null;/.test(src)
+    && /if \(err && err\.status === 404\) return err\.body && err\.body\.code === 'NO_STREAM' \? err\.body : \{ ok: false, code: 'NO_STREAM', case: 'no-audio' \};/.test(src));
 }
 /* §3.16 试听片段到点自动切歌：preview 轨播到 30s（或 clipStartMs+30s）→ advance → 队列下一首。 */
 {
@@ -2786,7 +2918,7 @@ uiStore.set({ view: 'library', settingsSection: null });
   const played = [];
   const says = (node, text) => !!node && has(node, (x) => (x.children || []).includes(text));
   const fp = (dlState) => ({ t: (k) => k, ...floatSvc, library: { source: { getSnapshot: () => ({ status: 'ready', tracks: [{ id: 'a'.repeat(16), title: '乙' }], error: null }) } }, player: { playTracks: (...a) => played.push(a) }, useUi: (sel) => sel(uiStore.getSnapshot()), useDownload: (sel) => sel(dlState) });
-  let dlState = { running: false, total: 0, done: 0, items: [] }; /* /download/status 的可变回包（取消后要能变） */
+  /* dlState（/download/status 的回包）声明在文件顶部、fetchMock 之前；取消用例里改它 */
   const runningState = { running: true, total: 3, done: 1, error: null, items: [
     { artist: '甲', title: '乙', status: 'ok', note: null, trackId: 'a'.repeat(16) },
     { artist: '丙', title: '丁', status: 'downloading', note: null, trackId: null, progress: 42, stage: 'downloading' },
@@ -6477,6 +6609,25 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   await settle();
   check('§3.1：平台流探测 5xx → 「网络或平台那边出了问题」，case=network',
     s.player.source.getSnapshot().errorCase === 'network' && s.player.source.getSnapshot().error === '网络或平台那边出了问题，稍后再试。');
+  /* §3.16 第 4 步：主机在 404 里说明了原因（要 VIP / 要登录 / 地区没有）→ 说那句人话，平台名跟着 provider 走 */
+  for (const [kase, key, provider, name] of [['need-vip', 'streamWhyVip', 'netease', 'srcNetease'], ['need-login', 'streamWhyLogin', 'qq', 'srcQq'], ['region-restricted', 'streamWhyRegion', 'netease', 'srcNetease']]) {
+    s.player.playTracks([{ id: 'F1c', title: 'F1c', artist: '甲', duration: 100, audioUrl: '/dsh-music/stream?provider=' + provider + '&id=3' }], 0);
+    await settle();
+    probeReply = { status: 404, body: { ok: false, code: 'NO_STREAM', case: kase, message: 'whatever' } };
+    liveEl()._emit('error');
+    await settle();
+    const sn = s.player.source.getSnapshot();
+    check('§3.16：平台流 404 + ' + kase + '（' + provider + '）→ 「' + key + '」那句（平台名对得上），case 仍记 platform',
+      sn.errorCase === 'platform' && sn.error === zhDict[key].split('{platform}').join(zhDict[name]), JSON.stringify({ kase: sn.errorCase, error: sn.error, want: zhDict[key] }));
+  }
+  s.player.playTracks([{ id: 'F1d', title: 'F1d', artist: '甲', duration: 100, audioUrl: '/dsh-music/stream?provider=netease&id=3' }], 0);
+  await settle();
+  probeReply = { status: 404, body: { ok: false, code: 'NO_STREAM', case: 'made-up' } };
+  liveEl()._emit('error');
+  await settle();
+  check('§3.16：404 的 case 不认识 → 不乱说，仍用「平台没给音频」那句',
+    s.player.source.getSnapshot().errorCase === 'platform' && s.player.source.getSnapshot().error === zhDict.srcNetease + '没有提供这首歌的音频，换一首试试。',
+    JSON.stringify(s.player.source.getSnapshot().error));
   /* 自动播放被浏览器拦住：停住等用户点，不算放坏（不进连续计数、不跳） */
   s.player.playTracks([track('F0f')], 0);
   await settle();
