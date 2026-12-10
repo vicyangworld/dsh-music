@@ -8604,8 +8604,8 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       /const onlineService = createOnlinePlaylistsService\(api\);/,
       /ingest: ingestService, online: onlineService,/,
       /ingest: ingestService\.source, online: onlineService\.source,/,
-      /hostSettings, useSettings, online, useOnline, hostUpdate, useUpdate \}\) \{/,
-      /const updateService = createUpdateService\(api\);/, /hostSettings: settingsService, hostUpdate: updateService,/, /update: updateService\.source,/,
+      /hostSettings, useSettings, online, useOnline, hostUpdate, useUpdate, coverAccent \}\) \{/,
+      /const updateService = createUpdateService\(api\);/, /hostSettings: settingsService, hostUpdate: updateService, coverAccent,/, /update: updateService\.source,/,
       /liked-sync\/playlists\?provider=/, /liked-sync\/playlist-tracks\?provider=/,
       /!\/\^\(liked::\|preview:\|online:\)\//,
       /if \(libTab === 'likes' && online && typeof online\.sync === 'function'\) online\.sync\(\);/,
@@ -9016,6 +9016,129 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       && /if \(fade\) stopFade\(true\); \/\* §3\.9/.test(src)
       && /setCrossfade\(sec\) \{[\s\S]{0,160}writePrefs\(\{ crossfade: n \}\);/.test(src), '');
   }
+
+  /* ── D2c. §3.13 封面取色 → 正在播放页 + 迷你条 ──
+   * 面板参照（客户端的封面取色）只借思路：取封面主色染「正在播放」和迷你条；取不到色就什么都不改（主题品牌色）。
+   * 按真接线测：两个槽位的 inject 结果原样当 props，取色器是 apply 里那一份；采样器换成假的（垫片里没有 Image / canvas）。 */
+  {
+    const acc = services['music'] && services['music'].coverAccent;
+    const solid = (r, g, b, n = 64) => { const px = new Uint8ClampedArray(n * 4); for (let i = 0; i < n; i++) { px[i * 4] = r; px[i * 4 + 1] = g; px[i * 4 + 2] = b; px[i * 4 + 3] = 255; } return px; };
+    const settleAc = async () => { for (let i = 0; i < 8; i++) await Promise.resolve(); };
+    const withCover = (id, coverUrl) => (sel) => sel({ ...playerState, track: { ...playerState.track, id, coverUrl } });
+    const noTrack = (sel) => sel({ ...playerState, track: null, queue: [], queueIndex: 0 });
+    const nowRoot = (usePlayer, extra) => walk(expand(music({ ...baseProps, useUi: (sel) => sel({ ...state, view: 'now', lyricsFix: false }), usePlayer, ...(extra || {}) }))).find((n) => cls(n) === 'dshm-now') || null;
+    const miniRoot = (usePlayer, extra) => walk(expand(mini({ ...miniProps, usePlayer, ...(extra || {}) }))).find((n) => cls(n) === 'dshm-mini') || null;
+    const on = (root) => !!root && root.props['data-dshm-ac'] === 'on' && !!root.props.style && typeof root.props.style['--dshm-ac'] === 'string'
+      && Object.keys(root.props.style).every((k) => k === '--dshm-ac' || k === 'left' || k === 'top' || k === 'right' || k === 'bottom');
+    const off = (root) => !!root && root.props['data-dshm-ac'] === undefined && root.props.style === undefined;
+    const RED = 'hsl(0 80% 45%)';
+    if (acc && typeof acc.pick === 'function' && typeof acc.setSampler === 'function') {
+      const urlA = '/dsh-music/cover/ac-a.jpg'; const urlB = '/dsh-music/cover/ac-b.jpg';
+      const urlC = '/dsh-music/cover/ac-c.jpg'; const urlG = '/dsh-music/cover/ac-gray.jpg'; const urlX = '/dsh-music/cover/ac-bad.jpg';
+      check('§3.13 接线：取色器一个插件一份——主面板槽和迷你条槽 inject 到的是同一个对象（都从 apply 里拿）',
+        !!services['dsh-music.mini-player'] && services['dsh-music.mini-player'].coverAccent === acc && miniProps.coverAccent === acc && baseProps.coverAccent === acc
+        && (src.match(/createCoverAccent\(\)/g) || []).length === 2 && /^ {4}function useCoverAccent\(coverAccent, url\) \{/m.test(src),
+        [miniProps.coverAccent === acc, baseProps.coverAccent === acc].join(','));
+      let samples = 0; const seen = [];
+      acc.setSampler(async (url) => { samples += 1; seen.push(url); return solid(200, 30, 30); });
+      const r0 = nowRoot(withCover('ac1', urlA));
+      check('§3.13 正在播放页：这张封面还没算过 → 第一帧不染色（染色层在、不亮），算出来才上色，不先闪一下别的色',
+        off(r0) && has(r0, (n) => cls(n) === 'dshm-now-tint' && n.props['aria-hidden'] === true),
+        JSON.stringify(r0 && [r0.props['data-dshm-ac'], r0.props.style]));
+      await settleAc();
+      const r1 = nowRoot(withCover('ac1', urlA));
+      check('§3.13 正在播放页：取到主色 → 根节点挂 data-dshm-ac="on" 和 --dshm-ac；同一张封面只采一次',
+        on(r1) && r1.props.style['--dshm-ac'] === RED && acc.peek(urlA) === RED && samples === 1 && seen[0] === urlA,
+        JSON.stringify(r1 && r1.props.style) + ' samples=' + samples);
+      acc.setSampler(() => new Promise(() => {})); /* 下一张封面永远算不出来 */
+      const rB0 = nowRoot(withCover('ac2', urlB));
+      await settleAc();
+      check('§3.13 正在播放页：换歌后旧颜色不跟着走——新封面没算出来就不染色，也不沿用上一首的红；一直算不出来就一直不染（不抛、不卡）',
+        off(rB0) && off(nowRoot(withCover('ac2', urlB))) && samples === 1, JSON.stringify(rB0 && rB0.props.style));
+      check('§3.13 正在播放页：换回算过的那首 → 当场就是它的颜色（同步取缓存，不用再等一帧）',
+        on(nowRoot(withCover('ac1', urlA))) && nowRoot(withCover('ac1', urlA)).props.style['--dshm-ac'] === RED && samples === 1);
+      acc.setSampler(async () => solid(120, 130, 125));
+      nowRoot(withCover('ac3', urlG)); await settleAc();
+      check('§3.13 正在播放页：黑白 / 灰封面 → 不染色（进度条照旧主题品牌色），结果也记下来、不反复试',
+        off(nowRoot(withCover('ac3', urlG))) && acc.peek(urlG) === null);
+      acc.setSampler(async () => { throw new Error('tainted'); });
+      const rX = nowRoot(withCover('ac4', urlX)); await settleAc();
+      check('§3.13 正在播放页：封面读不出（跨源污染画布 / 图挂了）→ 不染色，这一页照常出',
+        off(rX) && off(nowRoot(withCover('ac4', urlX))) && has(nowRoot(withCover('ac4', urlX)), (n) => cls(n) === 'dshm-now-tint'));
+      let none = 0;
+      acc.setSampler(async () => { none += 1; return solid(200, 30, 30); });
+      check('§3.13 正在播放页：没有封面 → 不染色、也不取色（一张图都不下）；没歌的空态根节点也不染色',
+        off(nowRoot(withCover('ac5', null))) && !has(expand(music({ ...baseProps, useUi: (sel) => sel({ ...state, view: 'now', lyricsFix: false }), usePlayer: noTrack })), (n) => n.props && n.props['data-dshm-ac'] === 'on')
+        && none === 0, 'none=' + none);
+      check('§3.13 正在播放页：没接取色器（别的壳层单独复用这个组件）→ 不染色、不抛', off(nowRoot(withCover('ac6', urlA), { coverAccent: undefined })));
+      acc.setSampler(async () => solid(30, 80, 200));
+      const m0 = miniRoot(withCover('ac7', urlC));
+      await settleAc();
+      const m1 = miniRoot(withCover('ac7', urlC)); const mA = miniRoot(withCover('ac1', urlA));
+      check('§3.13 迷你条：同一个取色器——蓝色封面算出来才染色（--dshm-ac 是蓝的）；刚才那首红的算过，直接就是红的',
+        off(m0) && on(m1) && m1.props.style['--dshm-ac'] === acc.peek(urlC) && /^hsl\(222 \d+% \d+%\)$/.test(m1.props.style['--dshm-ac'])
+        && on(mA) && mA.props.style['--dshm-ac'] === RED,
+        JSON.stringify([m1 && m1.props.style, mA && mA.props.style]));
+      check('§3.13 迷你条：没封面 / 灰封面 → 不染色', off(miniRoot(withCover('ac8', null))) && off(miniRoot(withCover('ac3', urlG))));
+      acc.setSampler(null);
+      const prefsAc = localStorage.getItem('dsh-music.prefs');
+      localStorage.setItem('dsh-music.prefs', JSON.stringify({ miniPos: { left: 120, top: 80 } }));
+      const mPos = miniRoot(withCover('ac1', urlA)); const mPosOff = miniRoot(withCover('ac5', null));
+      if (prefsAc == null) localStorage.removeItem('dsh-music.prefs'); else localStorage.setItem('dsh-music.prefs', prefsAc);
+      check('§3.13 迷你条：拖动过的位置和封面色不冲突——style 里既有 left / top 也有 --dshm-ac；不染色时只有位置',
+        !!mPos && mPos.props.style.left === 120 && mPos.props.style.top === 80 && mPos.props.style.right === 'auto' && mPos.props.style.bottom === 'auto' && mPos.props.style['--dshm-ac'] === RED
+        && !!mPosOff && mPosOff.props.style.left === 120 && mPosOff.props.style['--dshm-ac'] === undefined && mPosOff.props['data-dshm-ac'] === undefined,
+        JSON.stringify([mPos && mPos.props.style, mPosOff && mPosOff.props.style]));
+
+      /* 样式里的算式：背景染色 = 主色先朝页面底色靠 N%、再压 α 当一层渐变；进度 / 音量条的填充 = 主色 M% + 文字色。
+       * 按同样的式子（color-mix 在伽马空间按比例取整）把色相 / 饱和度 / 亮度都走一遍，量最坏处文字和轨道的对比度——常数被人改大就红 */
+      const tintRule = /\.dshm-now-tint\{[^}]*background:radial-gradient\(120% 90% at 22% 18%,color-mix\(in srgb,color-mix\(in srgb,var\(--dshm-ac\) (\d+)%,var\(--dsw-alias-bg-base\)\) (\d+)%,transparent\) 0%,transparent 68%\);\}/.exec(src);
+      const fillNow = /\.dshm-now\[data-dshm-ac="on"\] \.dshm-slider-fill,\.dshm-now\[data-dshm-ac="on"\] \.dshm-slider-thumb\{background:color-mix\(in srgb,var\(--dshm-ac\) (\d+)%,var\(--dsw-alias-label-primary\)\);\}/.exec(src);
+      const fillMini = /\.dshm-mini\[data-dshm-ac="on"\] \.dshm-slider-fill,\.dshm-mini\[data-dshm-ac="on"\] \.dshm-slider-thumb\{background:color-mix\(in srgb,var\(--dshm-ac\) (\d+)%,var\(--dsw-alias-label-primary\)\);\}/.exec(src);
+      const brandMini = /\.dshm-mini\[data-dshm-ac="on"\]\{--dshm-brand:color-mix\(in srgb,var\(--dshm-ac\) (\d+)%,var\(--dsw-alias-bg-base\)\);\}/.exec(src);
+      check('§3.13 样式：染色层默认不亮、取到色才亮；只挂在取到色的那一页 / 那一根上（.dshm-now[data-dshm-ac="on"] 只管染色层和滑杆两处）',
+        /\.dshm-now-tint\{[^}]*opacity:0;transition:opacity \.6s ease;/.test(src) && /\.dshm-now\[data-dshm-ac="on"\] \.dshm-now-tint\{opacity:1;\}/.test(src)
+        && !!tintRule && !!fillNow && !!fillMini && !!brandMini
+        && (src.match(/\.dshm-now\[data-dshm-ac="on"\]/g) || []).length === 3 && (src.match(/\.dshm-mini\[data-dshm-ac="on"\]/g) || []).length === 3,
+        [!!tintRule, !!fillNow, !!fillMini, !!brandMini].join(','));
+      check('§3.13 样式：不改 DSH 的品牌变量（别处的按钮 / 链接不受影响）、播放键不染色；「减少动态效果」下染色层不做渐入',
+        !/--dsw-alias-brand-primary\s*:[^;}]*dshm-ac/.test(src) && !/\.dshm-(?:now|mini)\[data-dshm-ac="on"\] [^{]*(?:play|toggle)[^{]*\{/.test(src)
+        && /\.dshm-locate-pill,\.dshm-now-tint\{transition:none;\}/.test(src));
+      if (tintRule && fillNow && fillMini && brandMini) {
+        const toBase = Number(tintRule[1]) / 100; const alpha = Number(tintRule[2]) / 100;
+        const mix = (a, b, t) => a.map((v, i) => Math.round(v * (1 - t) + b[i] * t)); /* color-mix(in srgb, a, b t) */
+        const over = (fg, a, bg) => fg.map((v, i) => Math.round(v * a + bg[i] * (1 - a)));
+        const lum = (c) => { const w = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * w[0] + 0.7152 * w[1] + 0.0722 * w[2]; };
+        const cr = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+        const hsl = (h, s, l) => { s /= 100; l /= 100; const k = (n) => (n + h / 30) % 12; const a = s * Math.min(l, 1 - l); const f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1))); return [f(0), f(8), f(4)].map((v) => Math.round(v * 255)); };
+        /* 两套主题的近似底子：亮色（底 #fff、文字 #1f1f1f / #666 / #8a8a8a、轨道 #e8e8e8）；暗色（底 #141414、文字 #f0f0f0 / #a0a0a0 / #7a7a7a、轨道 #2a2a2a） */
+        const themes = [
+          { name: '亮色', base: [255, 255, 255], layer: [250, 250, 250], p: [31, 31, 31], s: [102, 102, 102], t: [138, 138, 138], track: [232, 232, 232] },
+          { name: '暗色', base: [20, 20, 20], layer: [28, 28, 28], p: [240, 240, 240], s: [160, 160, 160], t: [122, 122, 122], track: [42, 42, 42] },
+        ];
+        const worst = themes.map((th) => {
+          const w = { theme: th.name, nowP: 99, nowS: 99, nowT: 99, fill: 99, miniS: 99, miniT: 99 };
+          for (let hue = 0; hue < 360; hue += 10) for (const sat of [35, 80]) for (const lig of [42, 62]) {
+            const ac = hsl(hue, sat, lig);
+            const tinted = over(mix(ac, th.base, toBase), alpha, th.base); /* 正在播放页：染色层最浓处（渐变中心） */
+            w.nowP = Math.min(w.nowP, cr(th.p, tinted)); w.nowS = Math.min(w.nowS, cr(th.s, tinted)); w.nowT = Math.min(w.nowT, cr(th.t, tinted));
+            w.fill = Math.min(w.fill, cr(mix(ac, th.p, Number(fillNow[1]) / 100), th.track)); /* 滑杆填充 vs 轨道 */
+            const miniBg = over(mix(ac, th.base, Number(brandMini[1]) / 100), 0.26, th.layer); /* 迷你条：底纹最浓处（26%，和品牌色底纹同一个数） */
+            w.miniS = Math.min(w.miniS, cr(th.s, miniBg)); w.miniT = Math.min(w.miniT, cr(th.t, miniBg));
+          }
+          return w;
+        });
+        const r3 = (v) => Math.round(v * 100) / 100;
+        check('§3.13 对比度（亮 / 暗两套主题、色相 0–350°、饱和度 35% / 80%、亮度 42% / 62% 全走一遍取最坏）：正在播放染色最浓处 主文字 ≥ 7、次文字 ≥ 4.5、辅助文字 ≥ 3',
+          worst.every((w) => w.nowP >= 7 && w.nowS >= 4.5 && w.nowT >= 3), worst.map((w) => w.theme + ' 主' + r3(w.nowP) + ' 次' + r3(w.nowS) + ' 辅' + r3(w.nowT)).join(' / '));
+        check('§3.13 对比度：进度 / 音量条的填充和轨道拉得开（≥ 3:1；主题品牌色在暗色下只有 2.65）',
+          worst.every((w) => w.fill >= 3) && Number(fillNow[1]) === Number(fillMini[1]) && Number(brandMini[1]) === Number(tintRule[1]),
+          worst.map((w) => w.theme + ' ' + r3(w.fill)).join(' / '));
+        check('§3.13 对比度：迷你条底纹上的次文字 ≥ 4.5（主题品牌色做底纹时亮色下只有 3.75）', worst.every((w) => w.miniS >= 4.5),
+          worst.map((w) => w.theme + ' 次' + r3(w.miniS) + ' 辅' + r3(w.miniT)).join(' / '));
+      } else check('§3.13 样式算式：四条规则都读得到', false);
+    } else check('§3.13 接线：取色器有 pick / peek / setSampler', false);
+  }
   /* ── D. 设置页「播放」区 ── */
   sandbox.fetch = realFetch6;
   const zh = { setPlayTitle: '播放', setLoudnessLabel: '响度均衡', setLoudnessOn: '开', setLoudnessOff: '关',
@@ -9234,7 +9357,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     check('§3.14 接线：inject() 里给了更新服务（hostUpdate：load / check）和它的 store（hooks.update）；两条路由都在 api 里；设置页拿到 useUpdate',
       !!services.music.hostUpdate && typeof services.music.hostUpdate.load === 'function' && typeof services.music.hostUpdate.check === 'function' && services.music.hooks.update === services.music.hostUpdate.source
       && /updateCheck: \(\) => request\('\/dsh-music\/api\/update-check'\)/.test(src) && /updateCheckRun: \(\) => request\('\/dsh-music\/api\/update-check\/check', \{ method: 'POST' \}\)/.test(src)
-      && /updateCheck: hostUpdate, useUpdate,/.test(src) && /usePlaylists, hostSettings, useSettings, online, useOnline, hostUpdate, useUpdate \}\) \{/.test(src));
+      && /updateCheck: hostUpdate, useUpdate,/.test(src) && /usePlaylists, hostSettings, useSettings, online, useOnline, hostUpdate, useUpdate, coverAccent \}\) \{/.test(src));
     const none = renderU();
     const a0 = aboutSec(none); const r0 = upRadios(a0); const b0 = chkBtn(a0);
     check('§3.14 设置页：没有新版本 → 顶部不出横幅；末尾多一节「关于」：当前版本、「自动检查新版本」默认选中「开」+ 一句说明、「现在检查」能点',

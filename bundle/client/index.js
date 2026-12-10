@@ -2533,6 +2533,14 @@ window.__ModuleLoader__.load({
 .dshm-skel-box{border-radius:8px;background:var(--dsw-alias-bg-skeleton);animation:dshm-pulse 1.4s ease-in-out infinite;}
 .dshm-now{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;width:100%;max-width:var(--dshm-axis);margin:0 auto;padding:0 var(--dshm-pad);overflow:hidden;}
 .dshm-now-glow{position:absolute;inset:-40px;pointer-events:none;z-index:0;opacity:.085;filter:blur(72px) saturate(1.15);transform:scale(1.15);background-position:center;background-size:cover;mask-image:radial-gradient(ellipse 68% 64% at 28% 46%,#000 0%,transparent 74%);}
+/* §3.13 封面取色：取到主色 → 正在播放页背景一层低饱和渐变（主色先朝页面底色靠 72%，再压到 22%），迷你条的底纹换成同一份；
+   进度 / 音量条的填充 = 主色 60% + 文字色 40%（明暗两种模式下都和轨道拉得开）。对比度的算式在 client-render-smoke §3.13 段：
+   染色最浓处主文字 ≥ 7、次文字 ≥ 4.5、辅助文字 ≥ 3。取不到色（黑白封面 / 读不出来）两处都不挂 --dshm-ac，回到主题品牌色。 */
+.dshm-now-tint{position:absolute;inset:0;pointer-events:none;z-index:0;opacity:0;transition:opacity .6s ease;background:radial-gradient(120% 90% at 22% 18%,color-mix(in srgb,color-mix(in srgb,var(--dshm-ac) 72%,var(--dsw-alias-bg-base)) 22%,transparent) 0%,transparent 68%);}
+.dshm-now[data-dshm-ac="on"] .dshm-now-tint{opacity:1;}
+.dshm-now[data-dshm-ac="on"] .dshm-slider-fill,.dshm-now[data-dshm-ac="on"] .dshm-slider-thumb{background:color-mix(in srgb,var(--dshm-ac) 60%,var(--dsw-alias-label-primary));}
+.dshm-mini[data-dshm-ac="on"]{--dshm-brand:color-mix(in srgb,var(--dshm-ac) 72%,var(--dsw-alias-bg-base));}
+.dshm-mini[data-dshm-ac="on"] .dshm-slider-fill,.dshm-mini[data-dshm-ac="on"] .dshm-slider-thumb{background:color-mix(in srgb,var(--dshm-ac) 60%,var(--dsw-alias-label-primary));}
 .dshm-now-stage{position:relative;z-index:1;flex:1;min-height:0;display:grid;grid-template-columns:minmax(280px,380px) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:stretch;padding:18px 0 8px;}
 .dshm-now-side{display:flex;flex-direction:column;gap:14px;min-width:0;align-self:center;position:sticky;top:0;}
 .dshm-now-hero{display:flex;flex-direction:column;gap:16px;min-width:0;}
@@ -3641,7 +3649,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 .dshm-group-head,.dshm-set-foot{background:color-mix(in srgb,var(--dsw-alias-bg-base) 82%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);}
 @media (prefers-reduced-motion:reduce){
   .dshm-eq-on i,.dshm-tab-dot,.dshm-skel-box,.dshm-spin,.dshm-state-spin,.dshm-mini,.dshm-mini-fab,.dshm-playbar,.dshm-drawer,.dshm-welcome-fish,.dshm-settings,.dshm-logo,.dshm-toast,.dshm-dl-float,.dshm-dl-pill,.dshm-modal,.dshm-modal-mask,.dshm-row-flash,.dshm-srow-flash{animation:none;}
-  .dshm-row,.dshm-iconbtn,.dshm-chipbtn,.dshm-playbtn,.dshm-playbar-play,.dshm-slider-thumb,.dshm-mini-progress>div,.dshm-reco-card,.dshm-dl-bar>div,.dshm-dl-pill-bar>span,.dshm-like-btn,.dshm-playround,.dshm-artcard,.dshm-mode-btn,.dshm-prv,.dshm-prv-icon,.dshm-lyric-line,.dshm-row-actions,.dshm-srow-tail,.dshm-playcover::after,.dshm-playcover-ico,.dshm-locate-pill{transition:none;}
+  .dshm-row,.dshm-iconbtn,.dshm-chipbtn,.dshm-playbtn,.dshm-playbar-play,.dshm-slider-thumb,.dshm-mini-progress>div,.dshm-reco-card,.dshm-dl-bar>div,.dshm-dl-pill-bar>span,.dshm-like-btn,.dshm-playround,.dshm-artcard,.dshm-mode-btn,.dshm-prv,.dshm-prv-icon,.dshm-lyric-line,.dshm-row-actions,.dshm-srow-tail,.dshm-playcover::after,.dshm-playcover-ico,.dshm-locate-pill,.dshm-now-tint{transition:none;}
   .dshm-song-cover,.dshm-song-ico,.dshm-song-acts,.dshm-ava-btn,.dshm-alb-hero-play,.dshm-alb-hero-play::after{transition:none;}
   .dshm-song-flash{animation:none;}
   .dshm-lyric-line{transform:none;}
@@ -8657,6 +8665,23 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const peek = (url) => done.get(String(url || '')); /* 没算过 → undefined；算过 → string | null */
       return Object.freeze({ pick, peek, quantize: accentFromPixels, setSampler: (fn) => { sampler = typeof fn === 'function' ? fn : null; } });
     }
+    /* 当前这张封面的强调色（歌词条 / 正在播放页 / 迷你条共用）：算过的当场就有（peek），没算过先返回空、算出来再重渲染。
+     * 状态按封面地址记：换歌后旧颜色不跟着走；这张封面以前算过 → 当场就用，不闪一下主题色。 */
+    function useCoverAccent(coverAccent, url) {
+      const known = (u) => (u && coverAccent && typeof coverAccent.peek === 'function' ? (coverAccent.peek(u) ?? null) : null);
+      /* 状态按封面地址记：换歌后旧颜色不跟着走；这张封面以前算过（peek 有）→ 当场就用，不闪一下主题色 */
+      const [got, setGot] = useState(() => ({ url, color: known(url) }));
+      useEffect(() => {
+        let alive = true;
+        if (!url || !coverAccent) return undefined;
+        Promise.resolve().then(() => coverAccent.pick(url)).then(
+          (color) => { if (alive) setGot({ url, color: color || null }); },
+          () => { if (alive) setGot({ url, color: null }); },
+        );
+        return () => { alive = false; };
+      }, [coverAccent, url]);
+      return got.url === url ? got.color : known(url);
+    }
 
     function Cover({ track, size, className }) {
       const [failed, setFailed] = useState(false);
@@ -11824,7 +11849,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
     /* ================================================================
      * 10. Now-playing view — hero + transport + queue
      * ================================================================ */
-    function NowPlayingView({ t, player, lyrics, usePlayer, useLyrics, openView, openArtistPage, artistImages, useArtistImages, likes, useLikes, rightTabWish, fixWish, onFixWishDone, openSource }) {
+    function NowPlayingView({ t, player, lyrics, usePlayer, useLyrics, openView, openArtistPage, artistImages, useArtistImages, likes, useLikes, rightTabWish, fixWish, onFixWishDone, openSource, coverAccent }) {
       const track = usePlayer((s) => s.track);
       const playing = usePlayer((s) => s.playing);
       const resumable = usePlayer((s) => s.resumable); /* §3.2：摆回来的那一首，播放键叫「继续播放」 */
@@ -11841,6 +11866,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const src = usePlayer((s) => s.source || null); // 队列来自哪张列表：playlist | likes | null（曲库行 / 专辑 / 歌手页…）
       const trackId = track ? track.id : null;
       const lyrSnap = useLyrics((s) => (trackId && s.trackId === trackId ? s : null));
+      /* §3.13：封面取到了主色 → 这一页的染色层和进度 / 音量条跟封面走；取不到回主题品牌色 */
+      const coverAccentColor = useCoverAccent(coverAccent, track ? track.coverUrl : null);
       const [rightTab, setRightTab] = useState(null);
       const [fixOpen, setFixOpen] = useState(false);
       useEffect(() => { setRightTab(null); setFixOpen(false); }, [trackId]);
@@ -11869,7 +11896,11 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const activeRightTab = rightTab || rightTabWish || (lyricsEmpty ? 'queue' : 'lyrics');
 
       const sourceName = nowSourceLabel(track, t);
-      return h('div', { className: 'dshm-now' },
+      return h('div', {
+        className: 'dshm-now', 'data-dshm-ac': coverAccentColor ? 'on' : undefined,
+        style: coverAccentColor ? { '--dshm-ac': coverAccentColor } : undefined,
+      },
+        h('div', { className: 'dshm-now-tint', 'aria-hidden': true }),
         track.coverUrl ? h('div', {
           className: 'dshm-now-glow', 'aria-hidden': true,
           style: { backgroundImage: 'url("' + imgUrl(track.coverUrl) + '")' },
@@ -13814,7 +13845,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
     /* ================================================================
      * 12. Music panel (main slot): header + tabs + per-view body
      * ================================================================ */
-    function MusicPanel({ t, player, library, lyrics, reco, playlists, download, sync, history, likes, preview, warm, openView, openArtistPage, goBack, backLabel, setMiniHidden, setComposerControls, setComposerLyrics, ui, artistImages, artistPage, onboarding, likedSync, appleSync, ingest, themeSettingsOpen, useUi, useLibrary, usePlayer, useLyrics, useReco, useDownload, useSync, useHistory, useLikes, usePreview, useWarm, useArtistImages, useArtistPage, useOnboarding, useLikedSync, useAppleSync, useIngest, usePlaylists, hostSettings, useSettings, online, useOnline, hostUpdate, useUpdate }) {
+    function MusicPanel({ t, player, library, lyrics, reco, playlists, download, sync, history, likes, preview, warm, openView, openArtistPage, goBack, backLabel, setMiniHidden, setComposerControls, setComposerLyrics, ui, artistImages, artistPage, onboarding, likedSync, appleSync, ingest, themeSettingsOpen, useUi, useLibrary, usePlayer, useLyrics, useReco, useDownload, useSync, useHistory, useLikes, usePreview, useWarm, useArtistImages, useArtistPage, useOnboarding, useLikedSync, useAppleSync, useIngest, usePlaylists, hostSettings, useSettings, online, useOnline, hostUpdate, useUpdate, coverAccent }) {
       const view = useUi((s) => s.view);
       const theme = useUi((s) => s.theme) || 'classic';
       const settingsFromTheme = useUi((s) => s.settingsFromTheme);
@@ -14035,7 +14066,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       };
       const recoProps = { t, reco, download, player, library, likes, preview, history, openArtistPage, warm,
         useReco, useDownload, useLibrary, useLikes, usePlayer, useHistory, useWarm };
-      const nowProps = { t, player, lyrics, usePlayer, useLyrics, openView, openArtistPage, artistImages, useArtistImages, likes, useLikes, openSource };
+      const nowProps = { t, player, lyrics, usePlayer, useLyrics, openView, openArtistPage, artistImages, useArtistImages, likes, useLikes, openSource, coverAccent };
       const body = view === 'library'
         /* 三十六期：tabWish 之外再带专辑 / 搜索词两个愿望（返回时原样恢复）；onLocChange 收曲库「现在在哪」——离开时压栈，返回时从这里回到原位 */
         ? h(LibraryView, { ...libraryProps, tabWish: libTabWish, focusSearch: record && recordSearch,
@@ -14371,8 +14402,10 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
     /* ================================================================
      * 14. Mini player (shell.overlay — mounted across navigation)
      * ================================================================ */
-    function MiniPlayer({ t, player, lyrics, artistImages, likes, useLikes, usePlayer, useUi, useLyrics, useArtistImages, openNow, openLyricsFix, openArtistPage, setMiniHidden, setMiniCollapsed, publishRect }) {
+    function MiniPlayer({ t, player, lyrics, artistImages, likes, useLikes, usePlayer, useUi, useLyrics, useArtistImages, openNow, openLyricsFix, openArtistPage, setMiniHidden, setMiniCollapsed, publishRect, coverAccent }) {
       const track = usePlayer((s) => s.track);
+      /* §3.13：迷你条的底纹和进度条跟封面主色走；取不到回主题品牌色 */
+      const coverAccentColor = useCoverAccent(coverAccent, track ? track.coverUrl : null);
       const playing = usePlayer((s) => s.playing);
       const position = usePlayer((s) => s.position);
       const duration = usePlayer((s) => s.duration);
@@ -14633,7 +14666,9 @@ const DRAG_THRESHOLD = 4;
         const start = activeIdx < 0 ? 0 : Math.max(0, Math.min(activeIdx - 1, lines.length - 3));
         for (let i = start; i < Math.min(lines.length, start + 3); i++) win.push({ i, text: lines[i].text || '♪' });
       }
-      const style = pos ? { left: pos.left, top: pos.top, right: 'auto', bottom: 'auto' } : undefined;
+      const style = pos || coverAccentColor
+        ? { ...(pos ? { left: pos.left, top: pos.top, right: 'auto', bottom: 'auto' } : null), ...(coverAccentColor ? { '--dshm-ac': coverAccentColor } : null) }
+        : undefined;
       const activeLine = activeIdx >= 0 && lines && lines[activeIdx] ? (lines[activeIdx].text || '♪') : '';
       /* .dshm-mini-main 用 <div> 容器，歌名与歌手各自是独立原生 <button>，彻底消除按钮嵌套 */
       const openArtist = (e) => { e.stopPropagation(); openArtistPage(track.artist || ''); };
@@ -14657,6 +14692,7 @@ const DRAG_THRESHOLD = 4;
       return portalToBody(h('div', {
         ref: boxRef, style,
         className: cx('dshm-mini', dragging && 'dshm-mini-dragging'),
+        'data-dshm-ac': coverAccentColor ? 'on' : undefined,
         role: 'region', 'aria-label': t('miniLabel'),
         onPointerDown: barDown, onPointerMove: barMove,
         onPointerUp: barUp, onPointerCancel: (e) => barUp(e, true),
@@ -15179,6 +15215,8 @@ const DRAG_THRESHOLD = 4;
       /* §3.11：主机那边的开关（自动重扫）；设置页「音乐库」区用 */
       const settingsService = createSettingsService(api);
       const updateService = createUpdateService(api);
+      /* 封面取色：一个插件一份（按封面地址缓存）——歌词条、正在播放页、迷你条共用（§3.7 歌词条带进来的，§3.13 接到后两处） */
+      const coverAccent = createCoverAccent();
       const lyricsService = createLyricsService(api);
       const artistService = createArtistService(api);
       const artistPageService = createArtistPageService(api);
@@ -15503,8 +15541,6 @@ const DRAG_THRESHOLD = 4;
           return undefined;
         }
       };
-      /* 歌词条的封面强调色：一个插件一份（按封面地址缓存） */
-      const coverAccent = createCoverAccent();
       function ComposerControls({ t, player, ui, usePlayer, useUi }) {
         const on = useUi((s) => s.composerControls);
         const track = usePlayer((s) => s.track);
@@ -15544,21 +15580,6 @@ const DRAG_THRESHOLD = 4;
        * 一行 = 音符 + EQ（播放时动、暂停落平）+ 当前句；前奏显示首句（淡），没词 / 纯音乐 / 还在找 / 出错都兜底「歌名 · 歌手」——
        * 这一条只要开着且有歌就永远不为空。整行是一颗按钮，点进「正在播放」。强调色跟封面走，取不到就用主题品牌色。
        * 与播放栏 / 迷你条 / 正在播放同一套当前行算法（position + 0.2s 容差，取最后一条已到时间的行）。 */
-      function useCoverAccent(coverAccent, url) {
-        const known = (u) => (u && coverAccent && typeof coverAccent.peek === 'function' ? (coverAccent.peek(u) ?? null) : null);
-        /* 状态按封面地址记：换歌后旧颜色不跟着走；这张封面以前算过（peek 有）→ 当场就用，不闪一下主题色 */
-        const [got, setGot] = useState(() => ({ url, color: known(url) }));
-        useEffect(() => {
-          let alive = true;
-          if (!url || !coverAccent) return undefined;
-          Promise.resolve().then(() => coverAccent.pick(url)).then(
-            (color) => { if (alive) setGot({ url, color: color || null }); },
-            () => { if (alive) setGot({ url, color: null }); },
-          );
-          return () => { alive = false; };
-        }, [coverAccent, url]);
-        return got.url === url ? got.color : known(url);
-      }
       function ComposerLyrics({ t, player, usePlayer, useUi, lyrics, useLyrics, openNow, coverAccent }) {
         const on = useUi((s) => s.composerLyrics) === true;
         const track = usePlayer((s) => s.track);
@@ -15630,7 +15651,7 @@ const DRAG_THRESHOLD = 4;
           player, library, lyrics: lyricsService, artist: artistService, artistImages: artistImageService, onboarding: onboardingService,
           reco: recoService, playlists: playlistsService, download: downloadService, sync: syncService, history: historyService,
           likes: likesService, preview: previewService, warm: warmService, likedSync: likedSyncService, appleSync: appleSyncService, ingest: ingestService, online: onlineService,
-          hostSettings: settingsService, hostUpdate: updateService,
+          hostSettings: settingsService, hostUpdate: updateService, coverAccent,
           openView, openArtistPage, goBack, backLabel, setMiniHidden, setComposerControls, setComposerLyrics, ui, artistPage: artistPageService,
           hooks: {
             player: player.source, library: library.source, ui,
@@ -15657,6 +15678,7 @@ const DRAG_THRESHOLD = 4;
           openLyricsFix: () => { openView('now', { lyricsFix: true }); ctx.layout.selectPanel(PANEL_ID); },
           openArtistPage: (name) => { if (!name) return; openArtistPage(name); ctx.layout.selectPanel(PANEL_ID); },
           publishRect: (rect) => ui.set({ miniRect: rect }),
+          coverAccent, /* §3.13：迷你条的强调色跟封面走 */
           hooks: { player: player.source, ui, lyrics: lyricsService.source, artistImages: artistImageService.source, likes: likesService.source },
         }),
       }, MiniPlayer)), 'dsh-music: mini player');
