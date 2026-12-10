@@ -186,6 +186,12 @@
 
 `bundle/client/index.js`：`useCoverAccent(coverAccent, url)` 提到模块级，`apply` 里 `const coverAccent = createCoverAccent()` 一份，主面板槽和迷你条槽的 `inject` 都带 `coverAccent`；`NowPlayingView` / `MiniPlayer` 根节点按取到色与否挂 `data-dshm-ac="on"` 和 `style['--dshm-ac']`。样式四条规则都以 `[data-dshm-ac="on"]` 为前提，并进了「减少动态效果」清单。测试在 `scripts/client-render-smoke.mjs` 的 §3.13 段（15 条：接线、第一帧不染色、只采一次、换歌不跟旧色、换回即时、灰图 / 读不出 / 无封面 / 无取色器都不染、迷你条、位置与颜色共存、样式范围、对比度算式三条）。
 
+### 28. 拼音首字母搜索（§3.12）— ✅ 已落地（2026-12-11，`1153970`）
+
+> 借鉴清单 §3.12。只借思路：「中文歌用拼音首字母也能搜到」。没搬对方的代码，也没引它的 `pinyin-pro`——那是个运行时依赖，本项目是 0 运行时依赖。和对方的三处不同：① 对方在运行时给每首现算「全拼 + 首字母」，这里是构建期生成一张「汉字 → 声母字母」表随包发，运行时只查表；② 只做首字母，不做全拼；③ 表和匹配那一小段核心由生成脚本同时写进主机和客户端，两边不可能走样。
+
+`scripts/build-pinyin-table.mjs` → `bundle/host/pinyin-table.js`（20,902 字 + 1952 条多音字）；`bundle/host/pinyin.js` 里 `/* pinyin-core:start */ … /* pinyin-core:end */` 之间那一块被原样抄进 `bundle/client/index.js` 的 `/* … pinyin-table:start */ … /* pinyin-table:end */`。主机 `localSearch`、客户端歌曲 / 专辑 /「我喜欢」页签和「添加歌曲」弹窗四处共用 `queryMatcher`。要重算表（比如以后想加全拼）就在装了 `pinyin-pro` 的地方跑一次不带参数的脚本；`--check` 不需要 `pinyin-pro`，验的是「仓库里的表 = 磁盘上这两份」。测试 `tests/pinyin.test.mjs`。
+
 ## 三、UI 层面（可选，按需）
 
 ### 7. Folia 歌词舞台与封面取色
