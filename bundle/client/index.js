@@ -102,6 +102,10 @@ window.__ModuleLoader__.load({
       setEqHeadroom: '整体让出 {db} dB 余量：抬起来的部分先压回去，不削波',
       setEqBandsLabel: '各段增益', setEqBandAria: '{hz} 这一段的增益',
       setEqBypassed: '均衡器现在用不了（这个环境，或这首歌浏览器没让插件处理声音），原样输出，播放不受影响',
+      setFadeLabel: '曲间衔接',
+      setFadeHint: '一首快放完时，下一首已经装好、在曲末交叉淡入几秒——中间没有空当。在线流和试听片段接不了，照常放完再加载。',
+      setFadeOff: '直接切',
+      setFadeSecs: '淡入 {n} 秒',
       settingsFinishHint: '完成后随时能从右上角「设置」回来修改',
       welcomeSkip: '先随便看看',
       welcomePoint1: '播放本地曲库，歌词与歌手资料齐全',
@@ -923,6 +927,10 @@ window.__ModuleLoader__.load({
       setEqHeadroom: 'Headroom: {db} dB. Boosted ranges are scaled back first, so nothing clips',
       setEqBandsLabel: 'Band gains', setEqBandAria: '{hz} band gain',
       setEqBypassed: 'The equaliser is unavailable here (this environment, or the browser will not let the plugin process this track); playback is unaffected',
+      setFadeLabel: 'Gapless & crossfade',
+      setFadeHint: 'The next track is loaded ahead and crossfades in near the end, with no gap in between. Online streams and previews cannot be preloaded and load as usual.',
+      setFadeOff: 'Straight cut',
+      setFadeSecs: 'Fade {n} s',
       settingsFinishHint: 'You can come back any time via “Settings” in the top-right corner',
       welcomeSkip: 'Just browse',
       welcomePoint1: 'Play your local library with lyrics and artist profiles',
@@ -6312,6 +6320,41 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
     /* §3.3 睡眠定时器的档位（分钟）。播放栏上的按钮按这个顺序轮换，迷你条 ··· 菜单里平铺成三项。 */
     const SLEEP_CHOICES = Object.freeze([15, 30, 60]);
 
+    /* §3.9 无缝接播的纯规则（player.rules 暴露给测试）。
+     * FADE_CHOICES：曲间衔接的档位（秒）——0 = 播完直接接着放；1 / 2 / 3 = 曲末交叉淡入几秒。FADE_STEP_MS：淡入每一步的时长。
+     * canPreload：哪些歌值得提前装进备用元素——只认本地文件（/dsh-music/audio/…）：同源、地址不过期；
+     *   在线流的地址带签名会过期，试听片段和提示音又短，都不装。 */
+    const FADE_CHOICES = Object.freeze([0, 1, 2, 3]);
+    const FADE_STEP_MS = 30;
+    function canPreload(tr) {
+      return !!(tr && !tr.preview && typeof tr.audioUrl === 'string' && tr.audioUrl.indexOf('/dsh-music/audio/') === 0);
+    }
+    /* 放完当前这首会接哪一首（队列里的下标；−1 = 说不准 / 没有下一首）。和 advance(true) 一步一样一步：
+     *   「播完这首停」→ 不接；挂着「下一首播放」→ 排在当前歌后面、离得最近的那一行（随机 / 单曲循环也照它）；
+     *   随机（现抽）、单曲循环（原地重播）→ 说不准；当前是库里的歌 → 主机那套顺序（队列里排在它后面的那一个，到队尾回头），
+     *   没有主机可用（api.playbackNext 不在）才按本地的顺序（到队尾只有列表循环才回头）；其余（在线 / 试听当前）按本地的顺序。
+     * hostIds = 报给主机的那份队列（hostQueueIds）；下标按这首歌在 queue 里第一个出现处算（playById 也是这么找的）。 */
+    function predictNextIndex(view, hostIds, opts) {
+      const { queue, queueIndex, upNext, shuffle, repeat, sleepAfter, track } = view;
+      if (!queue || queue.length < 2 || queueIndex < 0 || queueIndex >= queue.length || sleepAfter) return -1;
+      if (upNext && upNext.length) {
+        for (let i = queueIndex + 1; i < queue.length; i += 1) if (upNext.includes(queue[i])) return i;
+      }
+      if (shuffle || repeat === 'one') return -1;
+      const cur = track && track.id;
+      if (cur && /^[0-9a-f]{8,}$/.test(cur) && opts && opts.hostDecides) {
+        const ids = Array.isArray(hostIds) ? hostIds : [];
+        if (!ids.length) return -1;
+        const nid = ids[(ids.indexOf(cur) + 1) % ids.length];
+        if (!nid || nid === cur) return -1; /* 又轮到这一首：原地重播，不预装 */
+        const idx = queue.findIndex((tr) => tr && tr.id === nid);
+        return idx < 0 || idx === queueIndex ? -1 : idx;
+      }
+      const next = queueIndex + 1;
+      if (next >= queue.length) return repeat === 'all' ? 0 : -1;
+      return next;
+    }
+
     function createPlayer(t, api, onHistoryEvent, diag, hooks) {
       const prefs = readPrefs();
       const loudRecs = readLoudness();
@@ -6345,6 +6388,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         /* §3.2 重开之后摆回来的那一首（队列、歌名、位置都在，还没出声）：按播放 = 从原位置接着放；一装歌就清掉 */
         resumable: false,
         autoSkip: prefs.autoSkip !== false, /* §3.1 放不出来时自动跳下一首（设置里可关） */
+        /* §3.9 曲间衔接（秒）：0 = 播完直接接着放（下一首是本地歌时提前装好，不等加载）；1 / 2 / 3 = 曲末交叉淡入几秒。存偏好。 */
+        crossfade: FADE_CHOICES.includes(Number(prefs.crossfade)) ? Number(prefs.crossfade) : 0,
         /* §3.10 均衡器：开关和十段曲线存偏好（eq: { on, bands }），preset 由曲线推出来不存；
          * eqBypassed = 这首歌 / 这个环境用不了（跨源探不通、上下文卡死、内核没有 Web Audio），原样输出、照常放 */
         eq: eqStateFrom(prefs.eq),
@@ -6362,8 +6407,22 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 
       const hasAudio = typeof Audio !== 'undefined';
       const cleanups = [];
-      const elementCleanups = [];   // 只属于当前这个 <audio> 的监听：换元素时整组摘掉
-      let audio = hasAudio ? new Audio() : null;   /* let：响度均衡「逃生」时会换一个新元素原地接着放 */
+      let audio = hasAudio ? new Audio() : null;   /* let：响度均衡「逃生」/ §3.9 换手时会换成别的元素接着放 */
+      /* §3.9 无缝接播（思路来自 dsh-music-panel 的预加载下一首，代码自写）：
+       *   deck  = 备用元素里提前装好的「下一首」，播完直接换成它接着放，不等加载；
+       *   spare = 挂着备用监听、还没装歌的元素；pool = 退役了还能再用的元素（最多 POOL_MAX 个）。
+       * 一个元素只能被 Web Audio 接管一次：接管过的记在 graphs 里（源节点 + 分析器这两样不可重建），换手时图跟着元素走，
+       * 补偿增益 / 均衡器那一串每次接回时重建。退役的被接管元素照旧能回收——图重新接上就行。 */
+      const POOL_MAX = 2;
+      let deck = null;               // { el, id, track, url, cross, ready, gen }
+      let spare = null;
+      const pool = [];
+      const graphs = new Map();      // 被接管过的元素 → { source, analyser }
+      let deckGen = 0;               // 备用元素作废号：换装 / 丢弃时 +1，慢半拍的回调据此作罢
+      const deckFailed = new Set();  // 预装时出过错的曲目 id（不再反复装；轮到它当主角时再按正常流程来）
+      let fade = null;               // 正在淡出的那一份旧元素：{ el, steps, i, timer }
+      let armTimer = null;           // 「看看该不该预装」的防抖
+      let advancing = null;          // 进行中的自动接播 { key: 当前曲目 id, run }（曲末淡入已经接上了，旧的那份随后播完就不再接一次）
 
       /* 多窗口主从（思路来自 dsh-music-panel 的 leader 仲裁，写法更省事）：
        * 同一个 profile 开了几扇窗口时只有「主」出声——主 = 持有 navigator.locks 那把锁的窗口。
@@ -6385,7 +6444,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           waiting = new Promise((resolve) => {
             const ask = setInterval(() => channel.postMessage(0), 1000); // 主窗口没听见（正忙着换主）就每秒再喊一声
             channel.postMessage(0);                                       // 让一让：主窗口听见就停手放锁
-            const stepDown = () => { leader = false; release = null; waiting = null; audio.pause(); }; // 锁交出去了：停手
+            const stepDown = () => { leader = false; release = null; waiting = null; dropDeck('leadership'); audio.pause(); }; // 锁交出去了：停手（§3.9：备用元素也丢掉，出声的不在这扇窗口）
             navigator.locks.request(LOCK, () => new Promise((done) => { clearInterval(ask); leader = true; release = done; resolve(); }))
               .then(stepDown, () => { clearInterval(ask); resolve(); }); // 锁交出去了 / 锁本身出错（当没仲裁，照常播）
           });
@@ -6399,7 +6458,10 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 
       let wantPlay = false;    // 现在是不是「想播」（play() 调过且没被打断）：跨源加载失败退回重载时据此接着播
       /* 给元素装 play / pause 的包装：最里层记「想播」，外面套多窗口主从（每个新元素都要装一次） */
+      const wrapped = new WeakSet(); // 装过包装的元素（§3.9：池里回收的元素不套第二层）
       function wrapElement(el) {
+        if (wrapped.has(el)) return;
+        wrapped.add(el);
         const rawPlay = el.play.bind(el);
         el.play = () => {
           const seq = loadSeq;
@@ -6411,7 +6473,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         if (!canElect) return;
         const native = { play: el.play, pause: el.pause.bind(el) };
         el.play = () => { const n = ++intent; return takeLeadership().then(() => (n === intent ? native.play() : Promise.reject(abort()))); };
-        el.pause = () => { intent += 1; native.pause(); };
+        /* 只有当前主元素的 pause 才打断等锁的播放（§3.9：换手时退役的旧元素不能把新主元素的 play 顶掉） */
+        el.pause = () => { if (el === audio) intent += 1; native.pause(); };
       }
 
       const set = (patch) => store.set(patch);
@@ -6419,6 +6482,16 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       /* §3.8：放完了 / 暂停了 / 停了 → 歇一会儿看看有没有能后台量的歌 */
       let wasPlaying = false;
       store.subscribe(() => { const p = snap().playing; if (wasPlaying && !p) kickLoudnessJob(800); wasPlaying = p; });
+      /* §3.9：队列 / 当前下标 / 挂起的「下一首播放」/ 模式 / 「播完这首停」/ 衔接设置 / 当前这首歌变了 → 看看备用元素里该装哪一首。
+       * 按引用比；位置心跳只改 position，不触发。 */
+      let armKey = null;
+      store.subscribe(() => {
+        const s = snap();
+        const key = [s.queue, s.queueIndex, s.upNext, s.repeat, s.shuffle, s.sleepAfter, s.crossfade, s.track];
+        const changed = !armKey || key.some((v, i) => v !== armKey[i]);
+        armKey = key;
+        if (changed) scheduleArm();
+      });
       const setLoud = (patch) => set({ loudness: { ...snap().loudness, ...patch } });
 
       /* S3 listening history: fire-and-forget report on natural track end
@@ -6490,13 +6563,19 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         } catch { /* best-effort */ }
       }
 
-      /* 只给当前这个 <audio> 挂监听：摘监听的回调记在 elementCleanups，换元素时整组摘掉 */
+      /* 监听按元素记（§3.9：主元素、备用元素各有各的一组）：摘掉某一个元素的整组，不碰别的元素 */
+      const elCleanups = new Map(); // 元素 → 摘监听的回调
       function listen(target, name, fn) {
         target.addEventListener(name, fn);
-        elementCleanups.push(() => target.removeEventListener(name, fn));
+        let list = elCleanups.get(target);
+        if (!list) { list = []; elCleanups.set(target, list); }
+        list.push(() => target.removeEventListener(name, fn));
       }
-      function unbindAudio() {
-        for (const fn of elementCleanups.splice(0)) { try { fn(); } catch { /* ignore */ } }
+      function unbind(el) {
+        const list = elCleanups.get(el);
+        if (!list) return;
+        elCleanups.delete(el);
+        for (const fn of list) { try { fn(); } catch { /* ignore */ } }
       }
 
       /* navigator.mediaSession（系统媒体卡片：Windows SMTC / macOS 播放中心）；老内核 / 测试环境里是 null */
@@ -6937,6 +7016,181 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         source = analyser = trim = wave = eqChain = eqBandsLive = null;
       }
 
+      /* ── §3.9 图跟着元素走：三个小步 ──
+       * wireOutputs：从分析器到喇叭这一段——补偿增益（均衡器开着且不平就再串一串滤波器）。都是能重建的，每次接回时重建。 */
+      function wireOutputs() {
+        let chain = null;
+        let chainErr = null;
+        try { chain = eqActive() && eqSupported() ? buildEqChain(snap().eq.bands) : null; } catch (err) { chainErr = err; }
+        const g = actx.createGain();
+        if (chain) chain.tail.connect(g); else analyser.connect(g);
+        g.connect(actx.destination);
+        if (chain) analyser.connect(chain.head);
+        trim = g;
+        eqChain = chain;
+        wave = new Float32Array(analyser.fftSize);
+        if (chainErr) {
+          note('loudness.capture-failed', { message: 'eq: ' + String((chainErr && chainErr.message) || chainErr) });
+          setEqBypass(true, 'capture-failed');
+        }
+      }
+      /* parkGraph：换手前把当前主元素的图断开（源节点留着——元素还在，只是暂时不出声） */
+      function parkGraph() {
+        stopMeter();
+        const rec = audio ? graphs.get(audio) : null;
+        if (rec) { try { rec.source.disconnect(); } catch { /* 本来就没接 */ } }
+        if (eqChain) {
+          try { analyser.disconnect(eqChain.head); } catch { /* 同上 */ }
+          eqChain.filters.forEach((f) => { try { f.disconnect(); } catch (e) { /* 同上 */ } });
+          try { eqChain.head.disconnect(); } catch (e) { /* 同上 */ }
+        }
+        try { if (trim) trim.disconnect(); } catch { /* 同上 */ }
+        try { if (analyser) analyser.disconnect(); } catch { /* 同上 */ }
+        source = analyser = trim = wave = eqChain = eqBandsLive = null;
+      }
+      /* adoptGraph：换手时把图带给新的主元素。它以前被接管过（池里回收的）→ 源节点还在，重新接上（不接就是哑的）；
+       * 现在不需要图也照样接（增益就是 1）。从没接管过的元素返回 false——按「播放」事件里正常的接管流程走。 */
+      function adoptGraph(el) {
+        const rec = graphs.get(el);
+        if (!rec || loudDead || !actx) return false;
+        try {
+          analyser = rec.analyser;
+          wireOutputs();
+          rec.source.connect(analyser);
+          source = rec.source;
+          if (actx.state !== 'running') { const p = actx.resume && actx.resume(); if (p && p.catch) p.catch(() => {}); }
+          if (graphWanted()) { beginTrack(); applyEqChange(); startMeter(); }
+          return true;
+        } catch (err) {
+          note('loudness.capture-failed', { message: 'handover: ' + String((err && err.message) || err) });
+          parkGraph();
+          return false;
+        }
+      }
+
+      /* ── §3.9 备用元素：当前这首出声以后，把「放完会接的那一首」提前装进另一个 <audio> ── */
+      function tryRecycle(el) {
+        try { el.pause(); el.removeAttribute('src'); el.load(); el.volume = 1; } catch { /* 元素已经不认这些了：丢掉就是 */ }
+      }
+      /* 彻底不要了（窗口不再主事 / 这页救不回图了）：备用、闲着的、池里的全丢 */
+      function dropRecycled() {
+        deckGen += 1;
+        const els = [deck && deck.el, spare, ...pool.splice(0)].filter(Boolean);
+        deck = null;
+        spare = null;
+        for (const el of els) { unbind(el); tryRecycle(el); graphs.delete(el); }
+      }
+      /* 退役一个元素：监听摘掉、停手、清空；被接管过的把源节点断开（池里不出声，捞回来再接上）。池没满就留着复用 */
+      function retire(el) {
+        if (!el) return;
+        if (fade && fade.el === el) stopFade(false);
+        unbind(el);
+        tryRecycle(el);
+        const rec = graphs.get(el);
+        if (rec) { try { rec.source.disconnect(); } catch { /* 本来就没接 */ } }
+        if (pool.length < POOL_MAX && !pool.includes(el)) pool.push(el);
+        else graphs.delete(el);
+      }
+      /* 备用元素的监听：只管「装好了没有」和「装失败了」 */
+      function bindStandby(el) {
+        el.preload = 'auto';
+        listen(el, 'loadedmetadata', () => { if (deck && deck.el === el) deck.ready = el.readyState >= 3; });
+        listen(el, 'canplay', () => { if (deck && deck.el === el) deck.ready = true; });
+        listen(el, 'error', () => { if (deck && deck.el === el) dropDeck('error', true); });
+      }
+      function ensureSpare() {
+        if (spare) return spare;
+        const el = pool.pop() || new Audio();
+        bindStandby(el);
+        spare = el;
+        return el;
+      }
+      /* 把备用元素里装着的丢掉（换一首装 / 不用装了 / 装失败了）；元素留着当下一个备用的壳 */
+      function dropDeck(why, bad) {
+        const d = deck;
+        deck = null;
+        deckGen += 1;
+        if (!d) return;
+        if (bad) deckFailed.add(d.id);
+        if (why === 'error') note('playback.standby-dropped', { case: 'error', track: d.id });
+        tryRecycle(d.el);
+        spare = d.el;
+      }
+      function scheduleArm() {
+        if (armTimer) return;
+        armTimer = setTimeout(() => { armTimer = null; armNext(); }, 0);
+      }
+      /* 备用元素里现在该装哪一首：predictNextIndex 算出来的那一首（只装本地文件）。只在放歌的时候装：
+       * 没在放（暂停 / 停了 / 这扇窗口不主事）就把装着的丢掉，不留一个闲着装着歌的元素。
+       * 当前这首还在缓冲先等等——它出声（playing）会再叫一次。 */
+      function armNext() {
+        const s = snap();
+        if (disposed || !audio || !s.track || !s.playing || (canElect && !leader)) { dropDeck('idle'); return; }
+        const hostIds = hostQueueIds(s.queue, resumeView(s.queue, s.queueIndex));
+        const idx = predictNextIndex(s, hostIds, { hostDecides: !!(api && typeof api.playbackNext === 'function') });
+        const next = idx >= 0 ? s.queue[idx] : null;
+        if (!next || !canPreload(next) || deckFailed.has(next.id)) { dropDeck('not-preloadable'); return; }
+        const url = resolveMediaUrl(next.audioUrl);
+        if (deck && deck.id === next.id && deck.url === url && deck.gen === deckGen) return;
+        if (audio.readyState < 3 || s.loading) return;
+        dropDeck('replaced');
+        const gen = deckGen;
+        const el = ensureSpare();
+        const fill = (cross) => {
+          if (gen !== deckGen) return;
+          el.crossOrigin = cross;
+          el.src = cross ? withCorsParam(url) : url;
+          el.load();
+          deck = { el, id: next.id, track: next, url, cross, ready: el.readyState >= 3, gen };
+        };
+        const cross = loudCrossOriginFor(url);
+        if (cross && typeof cross.then === 'function') cross.then(fill, () => fill(''));
+        else fill(cross);
+      }
+      /* 换手：备用元素成为主元素（监听、音量、图都带给它），旧的那份淡出或直接退役。装着的不是这首 / 还没装好 / 装法不同 → 不换，走正常的加载 */
+      function takeDeck(track, url, cross, fadeMs) {
+        const d = deck;
+        if (!d || d.el === audio || d.id !== track.id || d.url !== url || d.cross !== cross || d.gen !== deckGen || !d.ready) return false;
+        deck = null;
+        spare = null;
+        parkGraph();
+        const old = audio;
+        unbind(old);
+        unbind(d.el);
+        audio = d.el;
+        bindAudio(audio);
+        applyVolume(); /* 新主元素按当前音量出声（淡入的话下一步再按正弦压） */
+        note('playback.handover', { track: track.id, fadeMs, recycled: graphs.has(audio) });
+        /* 淡入只叠在「旧的那份还在响」的那一小段上：旧元素 已经停了（播完了 / 没赶上）就直接满音量出声 */
+        const left = !old || old.paused || !isFinite(old.duration) ? 0 : Math.round((old.duration - old.currentTime) * 1000);
+        if (fadeMs > 0 && left > 0) startFade(old, Math.min(fadeMs, Math.max(FADE_STEP_MS, left)));
+        else retire(old);
+        return true;
+      }
+      function startFade(old, ms) {
+        fade = { el: old, steps: Math.max(1, Math.round(ms / FADE_STEP_MS)), i: 0, timer: null };
+        fadeStep();
+      }
+      function fadeStep() {
+        const f = fade;
+        if (!f) return;
+        f.i += 1;
+        applyVolume();
+        if (f.i >= f.steps) { stopFade(true); return; }
+        f.timer = setTimeout(fadeStep, FADE_STEP_MS);
+      }
+      function stopFade(retireOld) {
+        const f = fade;
+        if (!f) return;
+        fade = null;
+        if (f.timer) clearTimeout(f.timer);
+        if (f.el === audio) return; /* 自保：它已经是主元素了 */
+        f.el.volume = 0;
+        if (retireOld) retire(f.el);
+        /* 淡到一半就停（暂停 / 换歌 / 关掉衔接）：新主元素得回到自己的音量上，不能停在半路上一直小声 */
+        if (audio) applyVolume();
+      }
+
       /* 播放 / 上下文跑起来时调：把当前元素接进 Web Audio（只接一次）。响度均衡、均衡器（开着且不平）谁要用就接。 */
       function loudOnPlay() {
         if (!graphWanted() || loudDead || source || !AudioCtor || !audio || !snap().track) return;
@@ -6959,29 +7213,23 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             return;
           }
           /* 先把图里不挨着元素的部分接好，最后才接元素：中途出错也不会把元素变成哑的。
-           * 分析器在均衡器之前（响度量表的是原信号），补偿增益在均衡器之后（量到多少补多少）——两张互不干扰 */
-          const an = actx.createAnalyser();
-          an.fftSize = 8192;
-          an.smoothingTimeConstant = 0;
-          const chain = eqActive() && eqSupported() ? buildEqChain(snap().eq.bands) : null;
-          const g = actx.createGain();
-          if (chain) chain.tail.connect(g); else an.connect(g);
-          g.connect(actx.destination);
-          const src = actx.createMediaElementSource(el);
-          src.connect(an);
-          if (chain) an.connect(chain.head);
-          source = src;
+           * 分析器在均衡器之前（响度量表的是原信号），补偿增益在均衡器之后（量到多少补多少）——两张互不干扰。
+           * §3.9：这个元素以前被接管过（池里回收的）就复用它的源节点和分析器（一个元素只能接一次），只重建后面一段 */
+          const rec = graphs.get(el);
+          const an = rec ? rec.analyser : actx.createAnalyser();
+          if (!rec) { an.fftSize = 8192; an.smoothingTimeConstant = 0; }
           analyser = an;
-          trim = g;
-          eqChain = chain;
-          wave = new Float32Array(an.fftSize);
+          wireOutputs();
+          if (rec) rec.source.connect(an);
+          else { const src = actx.createMediaElementSource(el); src.connect(an); graphs.set(el, { source: src, analyser: an }); }
+          source = graphs.get(el).source;
           beginTrack();
           startMeter();
           setEqBypass(false);
-          if (eqActive() && !chain) setEqBypass(true, 'unsupported');   /* 内核没有双二阶滤波器：响度照旧，均衡器旁路 */
+          if (eqActive() && !eqChain) setEqBypass(true, 'unsupported');   /* 内核没有双二阶滤波器：响度照旧，均衡器旁路 */
         } catch (err) {
           note('loudness.capture-failed', { message: String((err && err.message) || err) });
-          detachGraph();
+          parkGraph();
           if (loudOn()) setLoud({ state: 'unavailable' });
           if (eqActive()) setEqBypass(true, 'capture-failed');
         }
@@ -7043,10 +7291,11 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       /* 换一个新的 <audio>（接管过的元素回不去：只要它还在图里，去掉 crossorigin 放跨源地址就是哑的）：
        * 断图、停掉旧元素并摘掉它的监听；给了地址就装上（去掉响度均衡加的参数）、定位到 resumeAt，要接着放就放。 */
       function swapElement(url, resume, resumeAt) {
-        detachGraph();
+        parkGraph();
         const el = audio;
         if (el) {
-          unbindAudio();
+          unbind(el);
+          graphs.delete(el); /* §3.9：这个元素不再回来——它接不了的图留着也没用，别再从池里捞到它 */
           try { el.pause(); } catch { /* ignore */ }
           try { el.removeAttribute('src'); el.load(); } catch { /* ignore */ }
         }
@@ -7079,6 +7328,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         const prefix = mediaRoutePrefix(url);
         if (reason === 'context-lost' || !isCrossOriginUrl(url)) loudDead = true;
         else if (prefix) { corsMemo.set(prefix, false); noCorsFor.add(prefix); }
+        if (loudDead) dropRecycled(); /* §3.9：救不回来的图会让回收的元素变哑——备用、池里的一律不要了 */
         if (eqActive()) setEqBypass(true, reason, prefix);
         flushLoudness();
         swapElement(url, !el.paused, el.currentTime);
@@ -7241,15 +7491,32 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 
       function loadTrack(track, autoplay, opts) {
         if (!audio) return;
+        deckFailed.delete(track.id); /* §3.9：预装时的失败不算数，轮到它当主角时走正常流程 */
         jobGen += 1; /* §3.8：要放歌了，后台量着的那一遍作废（结果不存，那首下次空闲再量） */
         flushLoudness();
         clearSkipTimer(); /* 只作废挂起的自动跳；streak 由 clearSkip 管（advance 链里不能抹掉） */
+        if (fade) stopFade(true); /* §3.9：上一份还在淡出、这次不叠了（手点的歌立刻出声）→ 旧元素直接退场 */
         const seq = ++loadSeq;
         set({ track, error: null, errorCase: null, loading: true, position: 0, duration: track.duration || 0, resumable: false });
         artwork = [];
         const url = resolveMediaUrl(track.audioUrl);
+        /* §3.9 曲间衔接：只有自动接播带 fadeMs（毫秒）——下一首正好装在备用元素里就叠着旧的那份淡入；手点的歌不叠 */
+        const fadeMs = autoplay && opts && Number(opts.fadeMs) > 0 ? Math.round(Number(opts.fadeMs)) : 0;
         const start = (cross) => {
           if (seq !== loadSeq || !audio) return;
+          if (takeDeck(track, url, cross, fadeMs)) {
+            /* §3.9 换手：下一首早就装好了，直接出声——没有加载，也就没有那一下空当 */
+            publishCard();
+            set({ loading: false });
+            wantPlay = !!autoplay;
+            beginTrack();
+            if (autoplay) {
+              const p = audio.play();
+              if (p && p.catch) p.catch((err) => { if (seq !== loadSeq) return; onPlayRejected(err); });
+            }
+            return true;
+          }
+          if (deck) dropDeck(deck.id === track.id ? 'not-ready' : 'replaced');
           /* 元素已被接管时，去掉 crossorigin 放跨源地址会被浏览器掐成哑的（均衡关掉了 / 这条路探不通 / 退回过，都会这样加载）：
            * 先换一个没接管的干净元素——这首歌不均衡，照常出声 */
           if (source && cross !== 'anonymous' && isCrossOriginUrl(url)) {
@@ -7317,17 +7584,14 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           /* §3.2：模式记全（顺序循环 = repeat 'all'，只靠 mode 三态说不清）、队列整份与当前下标——重开之后据此摆回去 */
           repeat: s.repeat,
           ...(view ? {
-            queue: (s.queue || []).map((tr) => tr && tr.id).filter(Boolean),
+            queue: hostQueueIds(s.queue, view),
             queueFull: view.queueFull,
             queueIndex: view.queueIndex,
           } : {}),
           ...extra,
         };
-        const patch = {
-          ...merged,
-          trackId: merged.trackId && isLibraryId(merged.trackId) ? merged.trackId : null,
-        };
-        if (Array.isArray(patch.queue)) patch.queue = patch.queue.filter((id) => id && isLibraryId(id)); /* 没带队列的心跳不碰主机那头的 queue */
+        /* 当前这首不是库里的（在线 / 试听）→ 报 null：主机只认曲库 id，带上去整份上报都会被退回 */
+        const patch = { ...merged, trackId: merged.trackId && isLibraryId(merged.trackId) ? merged.trackId : null };
         api.playback(patch, opts).catch(() => { /* Host not installed yet — local playback still works */ });
       }
 
@@ -7374,7 +7638,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           set({ playing: false });
         }
         loadTrack(queue[index], autoplay);
-        syncHost({ trackId: queue[index].id, queue: queue.map((tr) => tr.id).filter(Boolean) });
+        syncHost({ trackId: queue[index].id, queue: queueIds(queue, index) });
       }
 
       /* Append one ready track without interrupting what plays now (十期②：
@@ -7385,7 +7649,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         if (!snapNow.track) { playTracks([tr], 0); return; }
         const queue = [...snapNow.queue, tr];
         set({ queue });
-        syncHost({ queue: queue.map((x) => (x && x.id) || null).filter(Boolean) });
+        syncHost({ queue: queueIds(queue) });
       }
 
       /* §3.4「下一首播放」：挂起的条目记在 upNext 里（按对象认）。只认排在当前歌**后面**的那些——
@@ -7408,7 +7672,15 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         }
         return -1;
       }
-      const queueIds = (queue) => queue.map((tr) => (tr && tr.id) || null).filter(Boolean);
+      /* 报给主机的那份队列 id（§3.9）：库里的全带；没入库的（在线 / 试听）只要整份里有它的行内条目也带——
+       * 主机那头「下一首」才点得准（本地歌放完先播紧挨着的在线那首，不再跳过它 / 原地重播） */
+      function hostQueueIds(queue, view) {
+        const ids = (Array.isArray(queue) ? queue : []).map((tr) => (tr && tr.id) || null).filter(Boolean);
+        const full = view && Array.isArray(view.queueFull) ? view.queueFull : null;
+        return full ? ids.filter((id) => isLibraryId(id) || full.some((e) => e && e.id === id)) : ids.filter(isLibraryId);
+      }
+      /* 带队列的上报都从这里拿 id（下标按这次上报的那份算，默认当前下标） */
+      const queueIds = (queue, index) => hostQueueIds(queue, resumeView(queue, index === undefined ? snap().queueIndex : index));
       function noticeAdded(track) {
         if (hooks && typeof hooks.toast === 'function') hooks.toast(fmt(t('addedNext'), { title: (track && track.title) || t('untitled') }));
       }
@@ -7483,19 +7755,20 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         syncHost({ trackId: queue[index].id });
       }
 
-      /* manual=false 只给自然播完后的自动接播用：那是机器接着放，不算手动选歌，不动连续失败的计数 */
-      function playById(id, manual) {
+      /* manual=false 只给自然播完后的自动接播用：那是机器接着放，不算手动选歌，不动连续失败的计数。
+       * opts.fadeMs：曲间衔接的毫秒数（§3.9，只有自动接播会带） */
+      function playById(id, manual, opts) {
         const { queue } = snap();
         const idx = queue.findIndex((tr) => tr && tr.id === id);
         if (idx < 0) return false;
         if (manual !== false) clearSkip();
         set({ queueIndex: idx });
-        loadTrack(queue[idx], true);
+        loadTrack(queue[idx], true, opts);
         syncHost({ trackId: id });
         return true;
       }
 
-      function advanceLocal(auto) {
+      function advanceLocal(auto, fadeMs) {
         const { queue, queueIndex, shuffle, repeat } = snap();
         if (!queue.length) return;
         if (!auto) clearSkip(); // 手动「下一首」
@@ -7514,11 +7787,26 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           }
         }
         set({ queueIndex: next });
-        loadTrack(queue[next], true);
+        loadTrack(queue[next], true, fadeMs ? { fadeMs } : undefined);
         syncHost({ trackId: queue[next].id });
       }
 
-      async function advance(auto) {
+      /* 自动接播同一首只跑一份：曲末淡入已经接上了（或正在接），这一首随后播完就不再接第二次。
+       * 只认「同一首」——上一首那次还挂在路上（主机迟迟不回话）不能拦住下一首自己的接播 */
+      function advance(auto, fadeMs) {
+        if (!auto) return runAdvance(auto, 0);
+        const cur = snap().track;
+        const key = cur ? cur.id : '';
+        if (advancing && advancing.key === key) return advancing.run;
+        const run = { key, run: null };
+        run.run = runAdvance(auto, fadeMs);
+        advancing = run;
+        const done = () => { if (advancing === run) advancing = null; };
+        run.run.then(done, done);
+        return run.run;
+      }
+      async function runAdvance(auto, fadeMs) {
+        const opts = fadeMs ? { fadeMs } : undefined;
         const cur = snap().track;
         if (cur) report(cur, !auto);
         /* §3.3「播完这首停」：这一首放完就停，不往下走（一次性；听歌记录照常报了） */
@@ -7529,23 +7817,33 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           if (up >= 0) {
             const tr = snap().queue[up];
             set({ queueIndex: up });
-            loadTrack(tr, true);
+            loadTrack(tr, true, opts);
             syncHost({ trackId: tr.id });
             return;
           }
         }
         if (auto && cur && isLibraryId(cur.id) && api && api.playbackNext) {
           try {
+            /* §3.9 快路：下一首已经装在备用元素里，而且和按队列顺序算出来的是同一首 → 不等主机回话（免得加载那一下漏出去） */
+            const s = snap();
+            const guess = predictNextIndex(s, hostQueueIds(s.queue, resumeView(s.queue, s.queueIndex)), { hostDecides: false });
+            if (deck && deck.ready && deck.gen === deckGen && guess >= 0 && s.queue[guess] && deck.id === s.queue[guess].id) {
+              const id = deck.id;
+              set({ queueIndex: guess });
+              loadTrack(s.queue[guess], true, opts);
+              syncHost({ trackId: id });
+              return;
+            }
             const data = await api.playbackNext(cur.id);
             if (!data || !data.trackId) { set({ playing: false }); return; }
             if (data.reason === 'replay' || data.trackId === cur.id) {
               if (audio) { audio.currentTime = 0; const p = audio.play(); if (p && p.catch) p.catch(() => {}); }
               return;
             }
-            if (playById(data.trackId, false)) return;
+            if (playById(data.trackId, false, opts)) return;
           } catch { /* Host unavailable — local decision below */ }
         }
-        advanceLocal(auto);
+        advanceLocal(auto, fadeMs);
       }
 
       function prev() {
@@ -7631,7 +7929,17 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           mul: Math.round(duckMul * 1000) / 1000, // 现在真的乘着的倍率（渐变途中和 level 不一样）
         };
       };
-      function applyVolume() { if (audio) audio.volume = snap().volume * duckMul; }
+      /* 元素上的音量 = 音量 × 压低倍率；§3.9 曲间淡入淡出途中，新主元素按正弦淡入、旧的那份按余弦淡出（两条平方和恒为 1） */
+      function applyVolume() {
+        const base = snap().volume * duckMul;
+        const cur = audio;
+        const f = fade;
+        if (!cur) return;
+        if (!f || f.el === cur) { cur.volume = base; return; }
+        const k = Math.min(1, Math.max(0, (f.i + 0.5) / f.steps));
+        cur.volume = base * Math.sin((k * Math.PI) / 2);
+        f.el.volume = base * Math.cos((k * Math.PI) / 2);
+      }
       /* 往目标倍率渐变：压下去按目标那一份的 fadeMs，松开按刚走掉的那一份的 fadeMs（releaseMs） */
       function duckApply(releaseMs) {
         if (duckTimer) { clearTimeout(duckTimer); duckTimer = null; }
@@ -7702,8 +8010,9 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 
       function setVolume(v) {
         const volume = Math.min(1, Math.max(0, v));
-        if (audio) { audio.volume = volume * duckMul; if (volume > 0 && audio.muted) { audio.muted = false; set({ muted: false }); } }
+        if (audio && volume > 0 && audio.muted) { audio.muted = false; set({ muted: false }); }
         set({ volume });
+        applyVolume();
         writePrefs({ volume });
       }
 
@@ -7864,6 +8173,9 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       function stop() {
         flushLoudness();
         clearSkip();
+        if (fade) stopFade(false);
+        dropDeck('stopped'); /* §3.9：停 = 备用元素里装着的也清掉 */
+        if (spare) { unbind(spare); spare = null; }
         if (audio) { audio.pause(); audio.removeAttribute('src'); audio.load(); }
         set({ track: null, playing: false, loading: false, position: 0, duration: 0, queue: [], queueIndex: -1, source: null, upNext: [], error: null, errorCase: null, rescanning: false, resumable: false });
         /* §3.2：停 = 上次的队列和位置一起清掉，重开之后不再摆回来 */
@@ -7887,6 +8199,12 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           /* §3.16 平台试听：只给 30s（或平台标了 clipStartMs 的片段）→ 到点自动切下一首 */
           const tr = snap().track;
           if (tr && tr.preview && audio.currentTime >= previewEnd(tr)) advance(true);
+          /* §3.9 曲间衔接：曲末还剩几秒、下一首已经装在备用元素里 → 现在就接上，旧的那份淡出、新的淡入 */
+          const fadeSec = snap().crossfade;
+          if (tr && fadeSec > 0 && !fade && !advancing && deck && deck.ready && deck.id !== tr.id
+            && isFinite(audio.duration) && audio.duration > 0 && audio.duration - audio.currentTime <= fadeSec) {
+            advance(true, Math.round(fadeSec * 1000));
+          }
         });
         for (const name of ['loadedmetadata', 'durationchange']) {
           listen(el, name, () => {
@@ -7895,7 +8213,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           });
         }
         listen(el, 'play', () => { set({ playing: true, error: null }); loudOnPlay(); });
-        listen(el, 'pause', () => { wantPlay = false; set({ playing: false }); flushLoudness(); stopProgress(); reportProgress('paused'); });
+        listen(el, 'pause', () => { wantPlay = false; if (fade) stopFade(true); set({ playing: false }); flushLoudness(); stopProgress(); reportProgress('paused'); scheduleArm(); /* §3.9：暂停了就不留装着歌的备用元素 */ });
         listen(el, 'playing', () => { failStreak = 0; set({ playing: true, loading: false, error: null, errorCase: null, soundSeq: (snap().soundSeq || 0) + 1 }); publishCard(); loudOnPlay(); startProgress(); reportProgress('playing'); }); /* 出声了：上一次的失败结论作废 */
         listen(el, 'waiting', () => set({ loading: true }));
         listen(el, 'canplay', () => set({ loading: false }));
@@ -7935,8 +8253,11 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         stopProgress();
         stopSleepTick();
         stopMeter();
+        if (armTimer) { clearTimeout(armTimer); armTimer = null; }
+        if (fade && fade.timer) clearTimeout(fade.timer);
+        fade = null;
         for (const fn of cleanups.splice(0)) { try { fn(); } catch { /* ignore */ } }
-        for (const fn of elementCleanups.splice(0)) { try { fn(); } catch { /* ignore */ } }
+        for (const el of [...elCleanups.keys()]) unbind(el); /* 主元素、备用元素、池里的：监听全摘 */
         if (audio) { audio.pause(); audio.removeAttribute('src'); audio.load(); }
         if (actx) { try { const p = actx.close(); if (p && p.catch) p.catch(() => {}); } catch { /* ignore */ } actx = null; }
         detachGraph();
@@ -7966,6 +8287,14 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         setEqOn,
         setEqBands,
         setEqPreset,
+        /* §3.9 曲间衔接：0 = 播完直接接着放；1 / 2 / 3 = 曲末交叉淡入几秒 */
+        setCrossfade(sec) {
+          const n = FADE_CHOICES.includes(Number(sec)) ? Number(sec) : 0;
+          writePrefs({ crossfade: n });
+          if (n === snap().crossfade) return;
+          set({ crossfade: n });
+          if (!n && fade) stopFade(true);
+        },
         setAutoSkip(on) {
           const autoSkip = !!on;
           if (autoSkip === snap().autoSkip) return;
@@ -7992,7 +8321,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         noteTracks,
         kickLoudnessJob,
         rules: Object.freeze({ loudSourceFor, tagToSource, RG_REF_DB, PREMEASURE_MAX_BYTES, afterFailure, classifyFailure, hasNextTrack, SKIP_DELAY_MS, MAX_CONSECUTIVE_SKIPS, queueInsertAfter, queueMove, queueRemove, resumeEntry, resumeView, resumeTrack, RESUME_MAX, PROGRESS_MS,
-          EQ_FREQS, EQ_MAX_DB, EQ_PRESETS, EQ_CURVE_HZ, eqNormalizeBands, eqIsFlat, eqPresetFor, eqCoefficients, eqResponseDb, eqHeadroomDb }),
+          EQ_FREQS, EQ_MAX_DB, EQ_PRESETS, EQ_CURVE_HZ, eqNormalizeBands, eqIsFlat, eqPresetFor, eqCoefficients, eqResponseDb, eqHeadroomDb,
+          FADE_CHOICES, FADE_STEP_MS, canPreload, predictNextIndex }),
         stop,
         dispose,
       };
@@ -8900,6 +9230,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         onClick: () => { player.setEqPreset(id); },
       }, label);
       /* §3.1 播放失败策略的开关（与响度均衡同一套 wchip 形态） */
+      /* §3.9 曲间衔接的档位（秒；0 = 播完直接切） */
+      const crossfade = usePlayer((s) => s.crossfade || 0);
       const autoSkip = usePlayer((s) => s.autoSkip);
       const autoSkipChip = (value, label) => h('button', {
         key: String(value), type: 'button', role: 'radio', 'aria-checked': autoSkip === value,
@@ -8933,6 +9265,16 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
               loudChip(true, t('setLoudnessOn')), loudChip(false, t('setLoudnessOff')))),
           h('p', { className: 'dshm-whint' }, t('setLoudnessHint')),
           loudStatus ? h('p', { className: 'dshm-whint', role: 'status' }, loudStatus) : null,
+          /* §3.9 曲间衔接：下一首提前装进备用元素，曲末交叉淡入；0 = 播完直接切 */
+          h('div', { className: 'dshm-wgroup' },
+            h('div', { className: 'dshm-wlabel', id: 'dshm-set-fade-label' }, t('setFadeLabel')),
+            h('div', { className: 'dshm-wchips', role: 'radiogroup', 'aria-labelledby': 'dshm-set-fade-label' },
+              FADE_CHOICES.map((sec) => h('button', {
+                key: 'fade' + sec, type: 'button', role: 'radio', 'aria-checked': crossfade === sec,
+                className: cx('dshm-wchip', crossfade === sec && 'dshm-wchip-on'),
+                onClick: () => { player.setCrossfade(sec); },
+              }, sec ? fmt(t('setFadeSecs'), { n: sec }) : t('setFadeOff'))))),
+          h('p', { className: 'dshm-whint' }, t('setFadeHint')),
           h('div', { className: 'dshm-wgroup' },
             h('div', { className: 'dshm-wlabel', id: 'dshm-set-eq-label' }, t('setEqLabel')),
             h('div', { className: 'dshm-wchips', role: 'radiogroup', 'aria-labelledby': 'dshm-set-eq-label' },

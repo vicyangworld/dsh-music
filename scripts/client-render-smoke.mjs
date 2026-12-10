@@ -418,7 +418,7 @@ const fetchMock = async (url, init) => {
  * Mirrors the browser contract the player relies on: setting currentTime moves
  * the playhead and fires timeupdate (position follows the audio, not the wish);
  * load() surfaces metadata; play()/pause() fire their events. */
-const audioInstances = [];
+const audioAll = []; /* 建过的每个 <audio>（含 §3.9 的备用元素） */
 let silentPlay = false; /* §3.1：置 true = 这些歌根本放不起来（play() 不发 playing 事件），连续失败才连得起来 */
 class AudioMock {
   set src(v) { this._src = v; this.error = null; } /* 换源 = 新的加载：error 归零（浏览器契约） */
@@ -426,7 +426,7 @@ class AudioMock {
   constructor() {
     this._ls = {}; this._time = 0; this.duration = NaN; this.paused = true; this.error = null;
     this.src = ''; this.preload = ''; this.volume = 1; this.muted = false; this.readyState = 0;
-    audioInstances.push(this);
+    audioAll.push(this);
   }
   addEventListener(n, f) { (this._ls[n] = this._ls[n] || []).push(f); }
   removeEventListener(n, f) { this._ls[n] = (this._ls[n] || []).filter((x) => x !== f); }
@@ -446,6 +446,10 @@ class AudioMock {
     this._emit('seeking'); this._emit('timeupdate'); this._emit('seeked');
   }
 }
+/* §3.9 之后播放器会多建一个「备用」元素（提前装下一首，只挂 canplay 一类的加载监听；换手之后它才变成主元素）。
+ * 老断言里的 audioInstances 只数「不是备用」的那些——挂着的备用元素不算进去，视图随监听现算。 */
+const isStandbyEl = (e) => !!(e._ls && e._ls.canplay && e._ls.canplay.length && !(e._ls.play && e._ls.play.length));
+const audioInstances = new Proxy([], { get: (_t, k) => { const list = audioAll.filter((e) => !isStandbyEl(e)); const v = list[k]; return typeof v === 'function' ? v.bind(list) : v; } });
 const sandbox = { window: windowMock, localStorage, console, setTimeout, clearTimeout, fetch: fetchMock,
   setInterval: (fn, ms) => { intervalCalls.push({ fn, ms }); return intervalCalls.length; },
   clearInterval: (id) => { if (intervalCalls[id - 1]) intervalCalls[id - 1].cleared = true; }, /* 只记一下「被清掉了」，不真计时 */
@@ -6112,9 +6116,11 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     createAnalyser() {
       const self = this;
       const an = { fftSize: 2048, smoothingTimeConstant: 0.8, links: [], connect(t) { an.links.push(t); }, disconnect(t) { if (t == null) an.links.length = 0; else an.links = an.links.filter((x) => x !== t); } };
-      /* 整段都是「当前信号」——而且是元素音量之后的（真·MediaElementSource 听到的就是元素放出来的那一股） */
+      /* 整段都是「当前信号」——而且是元素音量之后的（真·MediaElementSource 听到的就是元素放出来的那一股）。
+       * §3.9 换手以后旧元素的源节点被断开、新元素的接上：量的是「最后还接着的那一个」 */
       an.getFloatTimeDomainData = (out) => {
-        const el = self.el; const k = !el || el.muted ? 0 : (typeof el.volume === 'number' ? el.volume : 1);
+        let src = null; for (const s of self.tapped) if (s.links.length) src = s;
+        const el = src ? src.el : self.el; const k = !el || el.muted ? 0 : (typeof el.volume === 'number' ? el.volume : 1);
         out.fill(self.signal * k);
       };
       this.analyser = an; return an;
@@ -6135,6 +6141,8 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   sandbox.AudioContext = FakeAudioContext;
   /* 一扇窗口「现在用的」元素 = 最近一个还挂着 play 监听的（关窗 / 换元素都会摘掉监听；别的窗口之后建的元素不算） */
   const liveEl = () => { for (let i = audioInstances.length - 1; i >= 0; i -= 1) { const e = audioInstances[i]; if (e._ls && e._ls.play && e._ls.play.length) return e; } return null; };
+  const standbyEls = () => audioAll.filter(isStandbyEl); /* §3.9：挂着的备用元素 */
+  const allSrcs = () => audioAll.map((e) => e.src || '').filter(Boolean); /* 建过的元素里还装着歌的 */
   const lastCtx = () => ctxs[ctxs.length - 1];
   const co = (el) => el.crossOrigin || ''; /* 真 <audio> 的默认值是 ''，mock 上是 undefined */
   const open = () => { /* 开一扇窗口（同 5z5）：返回它的 player 与关窗函数。
@@ -7971,10 +7979,10 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     r.player.jumpTo(0);
     await settle();
     const bFull = full(h) && full(h).body;
-    check('§3.2 上报：选歌 / 跳歌那一拍把「模式 / 队列整份 / 当前下标」整份报给主机（库里的记 id、没入库的条目带着播放地址），盖掉旧存档',
+    check('§3.2 上报：选歌 / 跳歌那一拍把「模式 / 队列整份 / 当前下标」整份报给主机（库里的记 id、没入库的条目带着播放地址），盖掉旧存档；队列里库里的全带、整份里有行内条目的在线那首也带（§3.9：主机的「下一首」才点得准）',
       !!bFull && bFull.trackId === 'aaaaaaaa1' && bFull.repeat === 'all' && bFull.queueIndex === 0 && bFull.queueFull.length === 4
       && bFull.queueFull[0] === 'aaaaaaaa1' && bFull.queueFull[1].id === ONLINE.id && bFull.queueFull[1].audioUrl === ONLINE.audioUrl
-      && JSON.stringify(bFull.queue) === JSON.stringify(['aaaaaaaa1', 'bbbbbbbb1', 'cccccccc1']) && full(h).keepalive !== true && h.saved.queueFull.length === 4,
+      && JSON.stringify(bFull.queue) === JSON.stringify(['aaaaaaaa1', ONLINE.id, 'bbbbbbbb1', 'cccccccc1']) && full(h).keepalive !== true && h.saved.queueFull.length === 4,
       JSON.stringify(bFull));
     const t5 = timer5(t1);
     const n1 = h.reports.length;
@@ -8434,11 +8442,12 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       String(liveEl().src).endsWith('/dsh-music/stream?provider=netease&id=1') && !!ps17.track && ps17.track.id === 'online:netease:1' && ps17.queue.length === 4
       && !!ps17.source && ps17.source.kind === 'online' && ps17.source.title === '夜跑', JSON.stringify({ src: String(liveEl().src), id: ps17.track && ps17.track.id, kind: ps17.source && ps17.source.kind }));
     await settle(); await settle();
-    /* 主机只认曲库 id：trackId 报空、queue 里没有 online: 开头的（整份曲目 queueFull 原样带过去，重开才摆得回这条队列） */
+    /* 主机只认曲库 id：trackId 报空（不按 online: id 去点 ♥）；队列里带着这些在线 id——整份里有它们的行内条目（知道怎么放），
+     * §3.9 之后主机据此点「下一首」：本地歌放完接着播紧挨着的在线那首 */
     const sent17 = h17.bodies.slice(bodiesBefore).map((b) => { try { return JSON.parse(b); } catch { return {}; } });
-    check('§3.17 在线歌单里的歌不往主机队列里报（主机只认曲库 id：trackId 报空、queue 里滤掉）',
-      sent17.length > 0 && sent17.every((p) => !(String(p.trackId || '').startsWith('online:')) && (p.queue || []).every((id) => !String(id).startsWith('online:')))
-      && sent17.some((p) => Array.isArray(p.queue) && p.queue.length === 0 && Array.isArray(p.queueFull) && p.queueFull.length === 4 && p.queueIndex === 1), JSON.stringify(sent17.map((p) => [p.trackId, p.queue, p.queueFull && p.queueFull.length, p.queueIndex])));
+    check('§3.17 在线歌单里的歌：trackId 报空（主机只认曲库 id）；队列里带着在线 id（整份里有行内条目的才带），队列整份原样带过去',
+      sent17.length > 0 && sent17.every((p) => !(String(p.trackId || '').startsWith('online:')) && (p.queue || []).every((id) => list17.some((tr) => tr.id === id)))
+      && sent17.some((p) => Array.isArray(p.queue) && p.queue.length === 4 && Array.isArray(p.queueFull) && p.queueFull.length === 4 && p.queueIndex === 1), JSON.stringify(sent17.map((p) => [p.trackId, p.queue, p.queueFull && p.queueFull.length, p.queueIndex])));
     const likeMark = h17.bodies.length;
     await r17.svc.music.likes.toggle(list17[0], true);
     const likeReq = h17.bodies.slice(likeMark).find((b) => b.includes('歌0'));
@@ -8599,10 +8608,10 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       /liked-sync\/playlists\?provider=/, /liked-sync\/playlist-tracks\?provider=/,
       /!\/\^\(liked::\|preview:\|online:\)\//,
       /if \(libTab === 'likes' && online && typeof online\.sync === 'function'\) online\.sync\(\);/,
-      /\.filter\(\(id\) => id && isLibraryId\(id\)\)/,
+      /ids\.filter\(\(id\) => isLibraryId\(id\) \|\| full\.some\(\(e\) => e && e\.id === id\)\)/,
       /else if \(src\.kind === 'online' && src\.provider && src\.id != null && online && typeof online\.openPlaylist === 'function'\) \{/,
       /\.dshm-onpl-chip\{/, /\.dshm-onpl-view\{/];
-    check('§3.17 接线：服务挂在 liked-sync 的登录态上、进了面板与 hooks；主机只认曲库 id（online: 不报、不按 trackId 点 ♥）',
+    check('§3.17 接线：服务挂在 liked-sync 的登录态上、进了面板与 hooks；主机只认曲库 id（trackId 不报 online:、不按 trackId 点 ♥）',
       wiring17.every((re) => re.test(src)), wiring17.map((re) => (re.test(src) ? 1 : 0)).join(''));
     r17.close();
     sandbox.fetch = realFetch17;
@@ -8843,11 +8852,169 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       sandbox.fetch = prevFetch36;
       delete sandbox.sessionStorage;
       check('§3.6 接线：设音量 / 装元素都乘上倍率；执行者认 duck 广播；主机 api 有 audio-focus/status',
-        /audio\.volume = volume \* duckMul;/.test(src) && /el\.volume = snap\(\)\.volume \* duckMul;/.test(src)
+        /function applyVolume\(\) \{[\s\S]{0,80}const base = snap\(\)\.volume \* duckMul;/.test(src) && /set\(\{ volume \}\);\s*applyVolume\(\);/.test(src) && /el\.volume = snap\(\)\.volume \* duckMul;/.test(src)
         && /action\.action === 'duck'\) \{[\s\S]{0,90}player\.setHostDuck\(action\.duck\);/.test(src)
         && /audioFocusStatus: \(\) => request\('\/dsh-music\/api\/audio-focus\/status'\)/.test(src)
         && /window\.__dshMusicAudioFocus = player\.audioFocus;/.test(src), '');
     }
+  /* ── §3.9 曲间衔接：下一首提前装进备用元素，曲末交叉淡入（只有本地文件装得上；在线流 / 试听照常） ── */
+  {
+    const prefs39 = localStorage.getItem('dsh-music.prefs'); const ac39 = sandbox.AudioContext; const fetch39 = sandbox.fetch;
+    const next39 = []; let answer39 = null; /* 主机对「下一首是谁」的回答（没设 = 原样转发） */
+    sandbox.fetch = (url, init) => {
+      const u = String(url);
+      if (u.indexOf('/dsh-music/api/playback/next') >= 0) { next39.push(u); return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(answer39) }); }
+      return fetch39(url, init);
+    };
+    sandbox.AudioContext = FakeAudioContext;
+    const hold39 = FakeAudioContext.HOLD; const fails39 = FakeAudioContext.TAP_FAILS; FakeAudioContext.HOLD = false; FakeAudioContext.TAP_FAILS = false;
+    const g39 = open(); const P = g39.player; const R = P.rules;
+    const wasEq39 = P.source.getSnapshot().eq; P.setEqOn(false); P.setLoudness(false);
+    const A = 'aaaaaaaa1', B = 'bbbbbbbb1', C = 'cccccccc1', D = 'dddddddd1';
+    const q39 = [track(A), track(B), track(C)];
+    const ON = track('online:qq:1', 'https://example.com/s/1.mp3');
+    const wait39 = (ms) => new Promise((r) => setTimeout(r, ms));
+    const srcOf = (el, frag) => !!el && (el.src || '').indexOf(frag) >= 0;
+    const aud = () => '/dsh-music/audio/';
+    const st = () => P.source.getSnapshot();
+    const sb = () => standbyEls().filter((e) => e.src); /* 只数装着歌的：退回来的空壳还挂着备用监听 */
+    const sbSrc = () => sb().map((e) => (e.src || '').replace(/^.*\/dsh-music\/audio\//, '')).join();
+    const view39 = (o) => ({ queue: q39, queueIndex: 0, upNext: [], shuffle: false, repeat: 'all', sleepAfter: false, track: q39[0], ...o });
+    check('§3.9 规则：档位 0 / 1 / 2 / 3 秒、淡入一步 30 毫秒；只提前装本地文件（/dsh-music/audio/…，同源、地址不过期）——在线流、试听片段、别的接口都不装',
+      R.FADE_CHOICES.join() === '0,1,2,3' && R.FADE_STEP_MS === 30 && R.canPreload(q39[0]) && !R.canPreload(ON) && !R.canPreload({ ...q39[0], preview: true })
+      && !R.canPreload(track('x', '/dsh-music/api/stream?x')) && !R.canPreload(null) && !R.canPreload({ id: 'x' }),
+      JSON.stringify(R.FADE_CHOICES) + ' ' + R.FADE_STEP_MS);
+    check('§3.9 规则：放完当前这首接哪一首（队列里的下标；−1 = 说不准）——库里的歌按报给主机那份队列的顺序、到队尾回头；「播完这首停」/ 随机现抽 / 单曲循环说不准；挂着「下一首播放」就接它（随机也照）；没有主机可用 / 当前不是库里的 → 按本地顺序',
+      R.predictNextIndex(view39({}), [A, B, C], { hostDecides: true }) === 1
+      && R.predictNextIndex(view39({ queueIndex: 2, track: q39[2] }), [A, B, C], { hostDecides: true }) === 0
+      && R.predictNextIndex(view39({}), [B, A, C], { hostDecides: true }) === 2
+      && R.predictNextIndex(view39({ sleepAfter: true }), [A, B, C], { hostDecides: true }) === -1
+      && R.predictNextIndex(view39({ shuffle: true }), [A, B, C], { hostDecides: true }) === -1
+      && R.predictNextIndex(view39({ repeat: 'one' }), [A, B, C], { hostDecides: true }) === -1
+      && R.predictNextIndex(view39({ shuffle: true, upNext: [q39[2]] }), [A, B, C], { hostDecides: true }) === 2
+      && R.predictNextIndex(view39({ queueIndex: 2, track: q39[2], repeat: 'none' }), [], { hostDecides: false }) === -1
+      && R.predictNextIndex(view39({ queueIndex: 2, track: q39[2] }), [], { hostDecides: false }) === 0
+      && R.predictNextIndex(view39({ queue: [q39[0]], queueIndex: 0 }), [A], { hostDecides: true }) === -1
+      && R.predictNextIndex(view39({ queue: [ON, q39[0], q39[1]], track: ON }), [A, B], { hostDecides: true }) === 1, '');
+    check('§3.9 默认「直接切」：没设过 / 偏好里不认识的值都按 0', st().crossfade === 0);
+    P.playTracks(q39, 0);
+    await settle();
+    const e1 = liveEl(); const s1 = sb()[0];
+    check('§3.9 放歌时：下一首（本地文件）已经装进备用元素里等着（只装、不出声）', srcOf(e1, aud() + A) && !e1.paused && sb().length === 1 && srcOf(s1, B) && s1.paused,
+      'live=' + (e1 && e1.src) + ' standby=' + sbSrc());
+    e1._emit('ended');
+    check('§3.9 直接切：放完 → 备用元素接上成为主元素（不用重新加载），旧的退役；曲目、下标跟上，不等主机回话',
+      liveEl() === s1 && !s1.paused && srcOf(s1, B) && st().track.id === B && st().queueIndex === 1 && st().playing && e1.paused && e1.src === '' && near(liveEl().volume, 1, 0.001) && next39.length === 0,
+      'track=' + (st().track && st().track.id) + ' next=' + next39.length);
+    await settle();
+    check('§3.9 换手之后：新的「下一首」又装进备用元素', sb().length === 1 && srcOf(sb()[0], C), sbSrc());
+    P.setCrossfade(1);
+    check('§3.9 设成 1 秒：状态和偏好都落盘（档位以外的值按 0）', st().crossfade === 1 && prefsNow().crossfade === 1);
+    P.playTracks(q39, 0);
+    await settle();
+    const f1 = liveEl(); const fs = sb()[0];
+    f1.currentTime = 199.5;
+    const vOld0 = f1.volume; const vNew0 = fs.volume;
+    check('§3.9 曲末还剩半秒：下一首现在就接上——备用元素成为主元素、从头放，旧的还在响、开始淡出，新的从接近 0 淡入；下标先跟上，不等主机回话',
+      liveEl() === fs && !fs.paused && srcOf(fs, B) && st().track.id === B && st().queueIndex === 1 && srcOf(f1, aud() + A) && !f1.paused
+      && vOld0 > 0.85 && vOld0 < 1 && vNew0 > 0 && vNew0 < 0.2 && near(vOld0 * vOld0 + vNew0 * vNew0, 1, 0.005) && next39.length === 0,
+      'old=' + vOld0.toFixed(4) + ' new=' + vNew0.toFixed(4));
+    await wait39(80);
+    check('§3.9 淡入按 30 毫秒一步走：旧的越来越轻、新的越来越响（一条压下去、一条抬起来，合起来的能量不变）',
+      fs.volume > vNew0 + 0.03 && f1.volume < vOld0 - 0.03 && near(f1.volume * f1.volume + fs.volume * fs.volume, 1, 0.005),
+      'old=' + f1.volume.toFixed(4) + ' new=' + fs.volume.toFixed(4));
+    const until39 = Date.now() + 3000;
+    while (Date.now() < until39 && f1.src !== '') await wait39(25);
+    check('§3.9 淡满剩下的那半秒：旧的收走（停、清空），新的满音量接着放', f1.paused && f1.src === '' && near(fs.volume, 1, 0.001) && liveEl() === fs && st().playing,
+      'old=' + (f1.paused ? 'paused' : 'playing') + ' src=' + JSON.stringify(f1.src) + ' new=' + fs.volume.toFixed(3));
+    P.playTracks(q39, 0);
+    await settle();
+    const g1 = liveEl(); const gs = sb()[0];
+    g1.currentTime = 199.5;
+    P.toggle();
+    check('§3.9 淡到一半按下暂停：淡入立刻停、旧的直接收走，新主元素回到自己的音量（不停在半路上一直小声）',
+      liveEl() === gs && st().playing === false && gs.paused && g1.paused && g1.src === '' && near(gs.volume, 1, 0.001),
+      'live=' + (liveEl() === gs) + ' vol=' + gs.volume.toFixed(3) + ' old=' + (g1.paused ? 'paused' : 'playing'));
+    P.toggle();
+    await settle();
+    check('§3.9 暂停后接着放：由新元素出声、音量照旧；它的下一首又装进备用元素', !gs.paused && st().playing && st().track.id === B && near(gs.volume, 1, 0.001) && sb().length === 1 && srcOf(sb()[0], C), sbSrc());
+    answer39 = { trackId: ON.id };
+    P.playTracks([q39[0], ON], 0);
+    await settle();
+    const n1 = liveEl(); const asked39 = next39.length;
+    n1.currentTime = 198.5;
+    check('§3.9 下一首是在线流（地址带签名会过期）：不提前装；曲末也不提前接，照常把这一首放完', sb().length === 0 && liveEl() === n1 && st().track.id === A && st().playing && srcOf(n1, aud() + A) && next39.length === asked39, sbSrc());
+    n1._emit('ended');
+    await settle();
+    check('§3.9 本地歌放完接在线那首：放完了才加载（还是同一个元素），中间问过主机下一首是谁',
+      liveEl() === n1 && srcOf(n1, ON.audioUrl) && st().track.id === ON.id && st().playing && next39.length === asked39 + 1 && next39[next39.length - 1].indexOf('trackId=' + A) >= 0,
+      'track=' + (st().track && st().track.id) + ' next=' + JSON.stringify(next39));
+    answer39 = { trackId: C };
+    P.playTracks([q39[0], q39[2], q39[1]], 0); /* A、C、B：装着的是 C */
+    await settle();
+    const h1 = liveEl(); const hs = sb()[0]; const asked29 = next39.length;
+    hs._emit('error');
+    await settle();
+    check('§3.9 备用元素装不出声：丢掉，这首不再反复试', sb().length === 0 && st().track.id === A && st().playing, sbSrc());
+    h1.currentTime = 199.5;
+    check('§3.9 备用元素没了：曲末不提前接，这一首照常放完', st().track.id === A && liveEl() === h1 && st().playing && next39.length === asked29);
+    h1._emit('ended');
+    await settle();
+    check('§3.9 放完了才问主机下一首是谁：它说接哪首就接哪首（没装上的照常加载，还是同一个元素）',
+      st().track.id === C && liveEl() === h1 && srcOf(h1, aud() + C) && st().playing && next39.length === asked29 + 1 && next39[next39.length - 1].indexOf('trackId=' + A) >= 0,
+      'track=' + (st().track && st().track.id) + ' next=' + JSON.stringify(next39.slice(-1)));
+    answer39 = null;
+    P.playTracks(q39, 0);
+    await settle();
+    check('§3.9 （前置）放歌时装着下一首', sb().length === 1 && srcOf(sb()[0], B), sbSrc());
+    P.setSleepAfter(true);
+    await settle();
+    check('§3.9 开了「播完这首停」：没有下一首可接，装着的丢掉', sb().length === 0, sbSrc());
+    P.setSleepAfter(false);
+    await settle();
+    check('§3.9 关掉「播完这首停」：下一首又装进备用元素', sb().length === 1 && srcOf(sb()[0], B), sbSrc());
+    P.setMode('shuffle');
+    await settle();
+    check('§3.9 随机现抽：下一首说不准，不装', sb().length === 0, sbSrc());
+    P.setMode('one');
+    await settle();
+    check('§3.9 单曲循环：原地重播，不装', sb().length === 0, sbSrc());
+    P.playQueueNext(2);
+    await settle();
+    check('§3.9 单曲循环下挂着「下一首播放」：接被点名的那首，先装它', sb().length === 1 && srcOf(sb()[0], C) && st().track.id === A, sbSrc());
+    P.setMode('order');
+    P.playTracks([q39[0], track(D), q39[2]], 0);
+    await settle();
+    check('§3.9 换了队列：备用元素里跟着换装新的下一首', sb().length === 1 && srcOf(sb()[0], D), sbSrc());
+    P.toggle();
+    await settle();
+    check('§3.9 暂停：不留一个闲着装着歌的元素', sb().length === 0, sbSrc());
+    P.toggle();
+    await settle();
+    const mark39 = ctxs.length; const wasB39 = st().eq.bands.slice();
+    P.setEqBands(R.EQ_PRESETS.rock); P.setEqOn(true);
+    const run39 = async () => { await settle(); for (const c of ctxs.slice(mark39)) if (c.state === 'suspended') c._run(); /* 自动播放策略放行 */ await settle(); };
+    await run39();
+    P.playTracks(q39, 0);
+    await run39();
+    const k1 = liveEl(); const ks = sb()[0];
+    const wired39 = () => ctxs.slice(mark39).flatMap((c) => c.tapped).filter((s) => s.links.length > 0).map((s) => s.el);
+    check('§3.9 （前置）均衡器开着：主元素接进了 Web Audio', wired39().length === 1 && wired39()[0] === k1, 'wired=' + wired39().length + ' ctxs=' + ctxs.length + '/' + mark39 + ' k1=' + srcOf(k1, aud()));
+    k1._emit('ended');
+    await run39();
+    check('§3.9 换手时音频图跟着走：旧元素断开、新元素接进 Web Audio（均衡器照常管用）', liveEl() === ks && wired39().length === 1 && wired39()[0] === ks,
+      'live=' + (liveEl() === ks) + ' wired=' + wired39().length);
+    P.stop();
+    P.setEqBands(wasB39); P.setEqOn(false); P.setCrossfade(0);
+    g39.close();
+    sandbox.fetch = fetch39; sandbox.AudioContext = ac39; FakeAudioContext.HOLD = hold39; FakeAudioContext.TAP_FAILS = fails39;
+    if (prefs39 == null) localStorage.removeItem('dsh-music.prefs'); else localStorage.setItem('dsh-music.prefs', prefs39);
+    check('§3.9 接线：曲末那一下在 timeupdate 里、只认装好的那首；换手记一笔；换歌时上一份的淡出直接收走；设置写进偏好',
+      /const fadeSec = snap\(\)\.crossfade;[\s\S]{0,420}advance\(true, Math\.round\(fadeSec \* 1000\)\);/.test(src)
+      && /note\('playback\.handover', \{ track: track\.id, fadeMs, recycled: graphs\.has\(audio\) \}\);/.test(src)
+      && /if \(fade\) stopFade\(true\); \/\* §3\.9/.test(src)
+      && /setCrossfade\(sec\) \{[\s\S]{0,160}writePrefs\(\{ crossfade: n \}\);/.test(src), '');
+  }
   /* ── D. 设置页「播放」区 ── */
   sandbox.fetch = realFetch6;
   const zh = { setPlayTitle: '播放', setLoudnessLabel: '响度均衡', setLoudnessOn: '开', setLoudnessOff: '关',
@@ -8864,7 +9031,10 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     setEqHint: '十段（31 Hz – 16 kHz）：按口味挑一套预设，或自己拧。默认平曲、不动声音；抬起来的部分会先让出同样的余量，所以不削波、只会略轻一点。',
     setEqPresetLabel: '预设', setEqPresetFlat: '平曲', setEqPresetPop: '流行', setEqPresetClassical: '古典', setEqPresetRock: '摇滚', setEqPresetVocal: '人声', setEqPresetBass: '低音增强', setEqCustom: '自定义',
     setEqBandsLabel: '各段增益', setEqBandAria: '{hz} 这一段的增益', setEqHeadroom: '整体让出 {db} dB 余量：抬起来的部分先压回去，不削波',
-    setEqBypassed: '均衡器现在用不了（这个环境，或这首歌浏览器没让插件处理声音），原样输出，播放不受影响' };
+    setEqBypassed: '均衡器现在用不了（这个环境，或这首歌浏览器没让插件处理声音），原样输出，播放不受影响',
+    setFadeLabel: '曲间衔接',
+    setFadeHint: '一首快放完时，下一首已经装好、在曲末交叉淡入几秒——中间没有空当。在线流和试听片段接不了，照常放完再加载。',
+    setFadeOff: '直接切', setFadeSecs: '淡入 {n} 秒' };
   /* locale 断言（照抄既有 keyCount 模式）：setComposer* 两个 key 必须 zh / en 各有一份。 */
   check('locale: setComposer* 两个 key 中英各一份、非空',
     ['setComposerLabel', 'setComposerHint'].every((k) => (src.match(new RegExp("\\b" + k + ": '[^']+'", 'g')) || []).length === 2));
@@ -8884,7 +9054,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     && r1d[0].props.className.includes('dshm-wchip-on') && !r1d[1].props.className.includes('dshm-wchip-on')
     && !!grp1 && grp1.props['aria-labelledby'] === 'dshm-set-loudness-label' && !statusOf(sec1), textOf(sec1).slice(0, 200));
   const hints1 = walk(sec1).filter((nd) => cls(nd) === 'dshm-whint');
-  check('设置页「播放」区：说明写清开着会怎样、记录只留在本机', hints1.length === 5 && textOf(hints1[0]) === zh.setPlayAutoSkipHint && textOf(hints1[1]) === zh.setLoudnessHint && textOf(hints1[2]) === zh.setEqHint && textOf(hints1[3]) === zh.setComposerHint && textOf(hints1[4]) === zh.setComposerLyricsHint);
+  check('设置页「播放」区：说明写清开着会怎样、记录只留在本机（§3.9 的「曲间衔接」排在响度均衡之后）', hints1.length === 6 && textOf(hints1[0]) === zh.setPlayAutoSkipHint && textOf(hints1[1]) === zh.setLoudnessHint && textOf(hints1[2]) === zh.setFadeHint && textOf(hints1[3]) === zh.setEqHint && textOf(hints1[4]) === zh.setComposerHint && textOf(hints1[5]) === zh.setComposerLyricsHint);
   const st = (loudState, name, want) => {
     const sec = playSec(setView(loudState)); const s2 = statusOf(sec);
     check(name, !!s2 && textOf(s2) === want, s2 ? textOf(s2) : '(无状态行)');
@@ -9023,6 +9193,24 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     ['setEqLabel', 'setEqHint', 'setEqPresetLabel', 'setEqPresetFlat', 'setEqPresetPop', 'setEqPresetClassical', 'setEqPresetRock', 'setEqPresetVocal', 'setEqPresetBass', 'setEqCustom', 'setEqHeadroom', 'setEqBandsLabel', 'setEqBandAria', 'setEqBypassed']
       .every((k) => (src.match(new RegExp('\\b' + k + ": '[^']+'", 'g')) || []).length === 2));
   svc.player.setEqBands(wasEqBands); svc.player.setEqOn(wasEqOn);}
+  /* §3.9 曲间衔接：响度均衡之下、均衡器之上；四枚：直接切 / 淡入 1 / 2 / 3 秒；默认「直接切」 */
+  const fadeTree = (fade) => { uiStore.set({ view: 'settings', settingsSection: null, composerControls: false, composerLyrics: false }); return playSec(expand(music({ ...realProps, t: (k) => zh[k] || k, usePlayer: (sel) => sel({ ...playerState, autoSkip: true, loudnessEnabled: false, crossfade: fade }) }))); };
+  const radios39 = (sec, labelId) => { const grp = walk(sec).find((nd) => (nd.props || {}).role === 'radiogroup' && (nd.props || {})['aria-labelledby'] === labelId); return grp ? walk(grp).filter((nd) => (nd.props || {}).role === 'radio') : []; };
+  const idx39 = (nodes, id) => nodes.findIndex((nd) => nd.props && nd.props.id === id);
+  const fR = radios39(fadeTree(0), 'dshm-set-fade-label'); const fNodes = walk(fadeTree(2));
+  check('§3.9 设置页：「曲间衔接」在响度均衡之下、均衡器之上；四枚单选（直接切 / 淡入 1 / 2 / 3 秒），默认选中「直接切」，下面一句说明',
+    fR.length === 4 && textOf(fR[0]) === '直接切' && textOf(fR[1]) === '淡入 1 秒' && textOf(fR[3]) === '淡入 3 秒' && fR[0].props['aria-checked'] === true && fR.filter((r) => r.props['aria-checked']).length === 1
+    && textOf(fNodes.find((nd) => nd.props && nd.props.id === 'dshm-set-fade-label')) === '曲间衔接'
+    && idx39(fNodes, 'dshm-set-loudness-label') < idx39(fNodes, 'dshm-set-fade-label') && idx39(fNodes, 'dshm-set-fade-label') < idx39(fNodes, 'dshm-set-eq-label')
+    && fNodes.some((nd) => cls(nd) === 'dshm-whint' && textOf(nd) === zh.setFadeHint),
+    fR.map((r) => textOf(r) + (r.props['aria-checked'] ? '*' : '')).join(' | '));
+  const fR3 = radios39(fadeTree(3), 'dshm-set-fade-label');
+  check('§3.9 设置页：设了 3 秒 → 「淡入 3 秒」那枚选中（只选一枚）', fR3.length === 4 && fR3[3].props['aria-checked'] === true && fR3.filter((r) => r.props['aria-checked']).length === 1);
+  const wasFade = svc.player.source.getSnapshot().crossfade;
+  fR[2].props.onClick();
+  check('§3.9 设置页：点「淡入 2 秒」→ player.setCrossfade(2)，偏好落盘', svc.player.source.getSnapshot().crossfade === 2 && prefsNow().crossfade === 2);
+  svc.player.setCrossfade(wasFade);
+  check('locale: §3.9 setFade* 四个 key 中英各一份、非空', ['setFadeLabel', 'setFadeHint', 'setFadeOff', 'setFadeSecs'].every((k) => (src.match(new RegExp('\\b' + k + ": '[^']+'", 'g')) || []).length === 2));
   /* 复原 */
   if (prefsKeep == null) localStorage.removeItem('dsh-music.prefs'); else localStorage.setItem('dsh-music.prefs', prefsKeep);
   if (loudKeep == null) localStorage.removeItem('dsh-music.loudness'); else localStorage.setItem('dsh-music.loudness', loudKeep);

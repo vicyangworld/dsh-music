@@ -35,8 +35,25 @@ test('队列整份 queueFull：库里的是 id 字符串，没入库的在线条
   const st = playback.get()
   assert.deepEqual(st.queueFull, ['aaaaaaaa', { id: ONLINE.id, title: ONLINE.title, artist: ONLINE.artist, audioUrl: ONLINE.audioUrl, coverUrl: 'https://p1.example/cover.jpg', duration: 30, preview: true }])
   assert.equal(st.queueIndex, 1)
-  /* 队列（只认库里 id）与整份互不影响 */
+  /* 队列只认「库里的」或「整份里有行内条目的」id，与整份互不影响 */
   assert.deepEqual(st.queue, ['aaaaaaaa'])
+})
+
+test('队列 id：库里的必须在曲库（S1-003）；没入库的在线 / 试听条目在 queueFull 里有行内条目才收——下一首照队列原顺序点（本地歌放完先播紧挨着的在线那首，不再跳过 / 原地重播）', () => {
+  const playback = createPlayback({ validateTrack: (id) => id === 'aaaaaaaa' || id === 'bbbbbbbb' })
+  playback.report({ trackId: 'aaaaaaaa', queue: ['aaaaaaaa', ONLINE.id, 'bbbbbbbb'], queueFull: ['aaaaaaaa', ONLINE, 'bbbbbbbb'], queueIndex: 0 })
+  assert.deepEqual(playback.get().queue, ['aaaaaaaa', ONLINE.id, 'bbbbbbbb'])
+  assert.equal(playback.nextTrack('aaaaaaaa').trackId, ONLINE.id, '本地歌放完 → 先播紧挨着的在线那首')
+  assert.equal(playback.nextTrack(ONLINE.id).trackId, 'bbbbbbbb')
+  assert.equal(playback.nextTrack('bbbbbbbb').trackId, 'aaaaaaaa', '到队尾回头')
+  /* 整份里没有它的行内条目 → 既不在曲库也没法放，整份不收、状态不动 */
+  const before = JSON.stringify(playback.get())
+  assert.throws(() => playback.report({ queue: ['aaaaaaaa', 'like:netease:1'], queueFull: ['aaaaaaaa'] }), (err) => err.message === 'queue 含不存在于曲库的 trackId')
+  assert.equal(JSON.stringify(playback.get()), before)
+  /* 没带队列的上报不动它；没带 queueFull 的队列上报按状态里已有的整份来认 */
+  playback.report({ status: 'paused' })
+  playback.report({ queue: ['aaaaaaaa', ONLINE.id] })
+  assert.deepEqual(playback.get().queue, ['aaaaaaaa', ONLINE.id])
 })
 
 test('queueFull 校验：不是数组 / 超长 / 条目既不是 id 也不是带 id 的对象 / 下标为负，都报中文错误且不改状态', () => {

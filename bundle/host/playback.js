@@ -1,6 +1,7 @@
 /** 播放状态服务：由 Client 播放器上报；S3 收听历史据此落盘。
  * 不驱动播放（播放由 Client HTMLAudioElement 单例负责），只持有/校验状态。
- * S1-003：注入 validateTrack 后，trackId 与 queue 元素必须存在于曲库索引。
+ * S1-003：注入 validateTrack 后，trackId 与 queue 元素必须存在于曲库索引；
+ * 例外只有 queueFull 里带行内条目的在线 / 试听 id（没入库但知道怎么放），这样「下一首」才点得准（§3.9）。
  * 二期批1：mode 三态（single/sequential/shuffle）+ nextTrack 下一曲决策。
  * §3.2 重启续播：注入 persist 后状态落 <dataDir>/playback.json（原子写 + .bak），启动时读回来
  * （ready() 等恢复做完）；另收一份「队列整份」queueFull——库里的记 id，没入库的在线 / 试听条目记行内对象，
@@ -222,7 +223,11 @@ export function createPlayback({ validateTrack, persist, debounceMs = 1500 } = {
       if (!Array.isArray(patch.queue) || patch.queue.some((x) => typeof x !== 'string')) {
         throw new Error('queue 必须是曲目 id 字符串数组')
       }
-      if (validateTrack && patch.queue.some((id) => !validateTrack(id))) {
+      /* 库里的 id 必须在曲库（S1-003）；没入库的在线 / 试听条目只要整份队列里有它的行内条目（带怎么放）就收——
+       * 队列混着在线歌时，「下一首」才点得准（§3.9）。这次没带整份就按状态里已有的那份来认。 */
+      const full = 'queueFull' in patch ? patch.queueFull : state.queueFull
+      const described = new Set((Array.isArray(full) ? full : []).filter((x) => x && typeof x === 'object' && typeof x.id === 'string').map((x) => x.id))
+      if (validateTrack && patch.queue.some((id) => !described.has(id) && !validateTrack(id))) {
         throw new Error('queue 含不存在于曲库的 trackId')
       }
       next.queue = [...patch.queue]
