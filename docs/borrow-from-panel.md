@@ -204,6 +204,12 @@
 
 `bundle/host/data-map.js`：`HOST_PATHS`（31 条落盘点）、`CLIENT_STORAGE` / `CLIENT_SESSION_KEYS`（浏览器里的键）、`NEVER_TOUCH`（刻意不动的）三张表；`createDataMap(stores)` 给出 `map()`（每类的大小和文件数）和 `clear(category)`（回执：清了什么、跳过了什么、要清的浏览器键）；`registerDataMapRoutes` 挂 `GET /dsh-music/api/data/map`、`POST /dsh-music/api/data/clear`。各 store 各加一个只清内存的 `forget()`。和对方 `data-clear.js` 的三处不同：① 对方只管主机里的文件，这里多一层——浏览器里的两个键由客户端照主机回执自己删；② 在用的不清是硬规矩（下载 / 试听 / 首启曲 / 同步在跑直接 409，并说明谁在忙），对方那张表没有这层；③ 「清缓存」后自动重扫重建曲库索引，「清首启设置」时把欢迎页挂上去的自选目录从曲库摘掉，对方是纯删。界面在设置页「清空插件数据」一节。`tests/data-map.test.mjs` 29 项 + 冒烟 §4.2 段 36 项。
 
+### 31. 起真插件的集成测试（§4.5）— ✅ 已落地（2026-12-11，`1ac4e47`）
+
+> 借鉴清单 §4.5。只借思路：「起真的 `apply`，临时 home + 假 `webServer` 驱动路由，最接近运行时、不依赖应用」。对方的 `test/integration/runtime.test.mjs` 是 AGPL，代码自写，没有搬对方的行。
+
+`tests/runtime-boot.test.mjs`：临时数据目录 + 临时曲库目录，假 `webServer` 把路由收进表，真调入口的 `apply`；九条用例覆盖路由表、自动重扫、十来条请求、重启续播、清「缓存」、两个工具、停用清场、断网下的新版本检查。和对方的两处不同：① 对方真实网络的用例靠环境变量门控（`DSH_MUSIC_UPSTREAM=1`），这里不出网——全局 `fetch` 换成记账替身，并且把「零外部请求」本身当成一条断言；② 停用之后查三样——路由表清空、工具注销、`fs.watch` 句柄和定时器一个不留，对方只查 `dispose` 不抛错。
+
 ## 三、UI 层面（可选，按需）
 
 ### 7. Folia 歌词舞台与封面取色

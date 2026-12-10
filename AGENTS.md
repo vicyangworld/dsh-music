@@ -8,7 +8,8 @@
 - **发版要明示**：用户说「发版」才动版本号（`bundle/package.json` 的 `version`）、打 tag、发 npm / GitHub Release；平时只提交代码。
 - **改哪类文件补哪类测试**：
   - `bundle/host/**` → 新增或扩 `tests/*.test.mjs`（node:test 风格）；
-  - `bundle/client/index.js` → `scripts/client-render-smoke.mjs` 加场景（该脚本 6000+ 行、961 项，是客户端行为的唯一真凭据）；
+  - `bundle/host/main.js` 的装配 / 接线、新增路由或工具 → `tests/runtime-boot.test.mjs`（最小宿主里真调 `apply`：路由表、请求、停用清场；全程不出网）；
+  - `bundle/client/index.js` → `scripts/client-render-smoke.mjs` 加场景（该脚本 9700+ 行、1478 项，是客户端行为的唯一真凭据）；
   - `bundle/package.json` 的 `files` / `locale` / `docs/DETAIL.md` → `tests/packaging-check.mjs`；
   - 持久化存储加新文件 → 「清空插件数据」的地图（`bundle/host/data-map.js` 的 `HOST_PATHS` / `CLIENT_STORAGE` / `CLIENT_SESSION_KEYS`）+ 给对应 store 加只清内存的 `forget()`；漏了 `tests/data-map.test.mjs` 就红。
 - **许可证红线**：`dsh-music-panel/`（本地克隆）与其上游 Folia 是 AGPL-3.0-only，本插件 MIT——**只借思路、行为规格、常数、接口形状，代码自己写**；能照搬的唯一例外是登记过的镜像 / 适配层（见 `docs/borrow-from-panel.md`）。
@@ -33,7 +34,7 @@ bundle/            npm 包根（@vicyangorg/dsh-music，MIT，"type": "module"�
   package.json     版本号、files 白名单、engines.dsh
   index.js         Host 入口（Cordis 插件 name="music"）
   host/            Host：Node 侧——曲库扫描、标签、歌词、在线源、下载、诊断、HTTP 路由
-  client/index.js  Client：浏览器侧（单文件，12000+ 行；面板 / 播放器 / 歌词 / 设置）
+  client/index.js  Client：浏览器侧（单文件，16000+ 行；面板 / 播放器 / 歌词 / 设置）
   locale/*.json    八语插件元数据（meta.title/description/detail）
   docs/            随包的 DETAIL.md + 截图
 scripts/           构建与验证脚本（verify-all.mjs 是唯一验证入口；其余是被它的步骤）
