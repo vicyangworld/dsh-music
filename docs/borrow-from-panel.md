@@ -192,6 +192,12 @@
 
 `scripts/build-pinyin-table.mjs` → `bundle/host/pinyin-table.js`（20,902 字 + 1952 条多音字）；`bundle/host/pinyin.js` 里 `/* pinyin-core:start */ … /* pinyin-core:end */` 之间那一块被原样抄进 `bundle/client/index.js` 的 `/* … pinyin-table:start */ … /* pinyin-table:end */`。主机 `localSearch`、客户端歌曲 / 专辑 /「我喜欢」页签和「添加歌曲」弹窗四处共用 `queryMatcher`。要重算表（比如以后想加全拼）就在装了 `pinyin-pro` 的地方跑一次不带参数的脚本；`--check` 不需要 `pinyin-pro`，验的是「仓库里的表 = 磁盘上这两份」。测试 `tests/pinyin.test.mjs`。
 
+### 29. 环境自检（§4.4）— ✅ 已落地（2026-12-11，`cf16432`）
+
+> 借鉴清单 §4.4。只借思路：「一次探针把环境事实写进日志，模型读日志就能判断是不是环境问题，不用猜」。对方探的是歌词舞台的环境（主题来源 / 封面能不能加载 / Tailwind 生效 / 字体 / 尺寸），这里探的是播放链路的环境；代码自写，没有对应可搬。
+
+`bundle/host/env-probe.js`：`createEnvProbe({ storage, config, library, accounts, webServer, binResolver })` → `probe({ countFiles })` 回一张 `{ k, s, t }` 列表（一项一行，固定顺序，任何一项查崩只坏那一行）；`recordProbe()` 把它记进诊断日志（一行汇总 + 每个问题各一行，过打码）。`bundle/host/diagnostics.js` 的 `music_diagnostics` 多一个 `probe` 动作（`summary` / `query` / `probe`），现查现记、逐行回给模型；`bundle/host/main.js` 在启动首扫完自动跑一次。媒体路由自测是「自己当一回浏览器」：对本机一首本地歌发 `GET /dsh-music/audio/<id>`，带 `Range: bytes=0-1` 和 `Origin`，只看状态码和跨源头，不下载正文。测试 `tests/env-probe.test.mjs`。
+
 ## 三、UI 层面（可选，按需）
 
 ### 7. Folia 歌词舞台与封面取色
