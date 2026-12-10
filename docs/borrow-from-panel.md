@@ -107,11 +107,12 @@
 - **在线歌直接播**：✅ 落地（存档点 `4f8effc`）。`playLiked` 改序——无本地音频的喜欢行先 `warm.streamFirst` 问平台要流（主机 `POST /library/play-source` 搜出平台 id 并写回 `sources` → `GET /stream-info` 拿 30s 试听地址），拿到就开播 `preview:` 轨（`preview:true`、`clipStartMs`），播放栏歌名旁挂「试听」小标，到点（30s 或 `clipStartMs+30s`）自动切下一首；平台无流才回既有 match/download 流程（`playLikedFallback`），入库入口（行尾「入库」、页头「入库 N 首」、♥）不动。主机侧 `platform-verify.js` 加 `findSource`（有 id 直用、无 id 搜索并写回）、`likes.js` 加 `playSource` + `POST /library/play-source` 路由、`stream.js` 透传 `clipStartMs`。测试：client-render-smoke +9 断言（970/970）、import-smoke 41/41。
 - **收藏的歌单**：网易云的接口其实把收藏的歌单一起返回来了，现在只留了「喜欢的音乐」一张；按能力位逐家打开，只读。
 
-### 13. 播放失败策略（延迟跳曲、连续失败停住、文案说人话）— ✅ 已落地（2026-12-10）
+### 13. 播放失败策略（延迟跳曲、连续失败停住、文案说人话）— ✅ 已落地（2026-12-10，尾巴已补 `c897429`）
 
 > 借鉴清单 §3.1。现状、做法、验收写在 [dsh-music-panel-借鉴清单.md](dsh-music-panel-借鉴清单.md) §3.1，这里只留落地形态。
 
 - ✅ 落地（存档点 `8d6ac06`）。`bundle/client/index.js` `createPlayer` 内：`failPlayback` 收口所有「放不出来」（元素 error、play() 拒绝），`failCase` 按音源分类（`/dsh-music/stream` → platform、本地 → missing、无 track → other），四类各一句人话（`audioFailMissing/Platform/Network/Unsupported`，旧 `audioError` 一句「文件可能已移动或损坏」删除）；`afterFailure` 纯函数裁决 hold/skip（`SKIP_DELAY_MS=3000`、`MAX_CONSECUTIVE_SKIPS=2`，与 Folia 常量一致），skip 挂 3 秒定时器后 `advance(true)`；手动播/停 `clearSkip()` 作废挂起的跳并归零 streak；诊断 `playback.failed` 带 `{case, detail, track}`。设置→播放加「放不出来时自动跳下一首」开关（默认开，`autoSkip` 偏好落盘，与响度均衡同形态 wchip）。测试：client-render-smoke +9（978/978）。落地中修掉一个真 bug：判据 `streak+1>=2` 让第一次失败就 hold，应为 `streak>=2`。
+- **尾巴**（`c897429`）：判类不再只看音源路径——元素报错后先对音源探一次（`Range: bytes=0-1`，600ms 超时），`classifyFailure` 按 HTTP 状态 + `mediaCode` 定性；「文件不在了」的错误行里多一颗「重新扫描」钮（`PlayError` 原子，四处共用）；自动播放被拦单独一句；连续失败计数在真放出来时归零，单曲循环也照跳。client-render-smoke §3.1 段重写，978 → 1007。
 
 ## 三、UI 层面（可选，按需）
 
@@ -132,11 +133,19 @@
 
 **本项目做法**：没有另写「上报」——主机直接聚合收听历史（`bundle/host/history.js:176-181`，`GET /dsh-music/api/history/stats` 给 `topSongs` / `topArtists` 各 10 个），数据来源只有 `history.jsonl` 一份；历史页把它做成「常听歌曲 / 常听歌手」两栏，前三名带奖牌名次。
 
-### 14. 对话输入框里的播放控制按钮 — 已落地（2026-12-10）
+### 14. 对话输入框里的播放控制按钮 — 已落地（2026-12-10，`7bfd944`；边界与接线修复 `c897429`）
 
 > 2026-12-10 点名加的。细节在 [dsh-music-panel-借鉴清单.md](dsh-music-panel-借鉴清单.md) §3.7，这里只留一句。
 
 panel 在 `conversation.input.right`（发送键左边）只放了一颗队列键，暂停 / 继续在侧边栏走带上。本项目没有侧边栏走带，所以这里放 ⏮ ▶ / ⏸ ⏭ 三颗，设置里可开，默认关；打开后悬浮迷你条让位。本机这版 DSH 的槽位契约已经查过（见 §3.7 的小表）。
+
+尾巴（`c897429`）：`ComposerRoot` 外包真错误边界 `ComposerBoundary`（出错上报 `kind:'boundary'` 并渲染 `null`），三颗钮的点击包 `safeCall`；同时修掉一个真 bug——组件从 `props.hooks.player`（store）取播放器、把 store 当 hook 用，真机上三颗钮恒为 `null`。测试改成从 inject 结果按壳层规矩（`hooks.X` → prop `useX`）展开，1007 → 1012。
+
+### 15. 落盘统一走「原子写 + .bak」 — ✅ 已落地（2026-12-10，`a5ddcf1`；收尾 `f86aed7`）
+
+> 借鉴清单 §4.1。只借思路与常数（Windows 重试 40ms），代码自写。
+
+`bundle/host/storage.js`：`writeJsonAtomic`（tmp → fsync → rename，替换前留 `.bak`，Windows `EPERM` / `EBUSY` / `EEXIST` 重试一次）、`withLock`（同路径串行）、`readJsonWithBackup`（主文件坏了读 `.bak`）、`writeFileAtomic`（封面这类可再生的二进制：原子但不留 `.bak`）。主机里所有状态与缓存的落盘都走它；`f86aed7` 之后不再有手抄的 tmp + rename。测试 `tests/storage.test.mjs`（7 项）。
 
 ## 四、不建议借的
 
@@ -165,3 +174,5 @@ panel 在 `conversation.input.right`（发送键左边）只放了一颗队列�
 | 取流不落盘 / 听完才存（#12） | `dsh-music-panel/src/host/http/routes/online/streaming.js:38-320`、`routes/online/cache.js:38-80`、`src/host/services/media/cache-writer.js` |
 | 我的歌单（#12） | `dsh-music-panel/src/host/http/routes/online/library.js:173-285`、`src/host/providers/sources/folia-bridge/capabilities.js:34` |
 | 输入框槽位（#14） | `dsh-music-panel/src/client/app/plugin.js:218-262`、`src/client/components/ui/composer/cluster.js` |
+| 播放失败策略（#13） | `dsh-music-panel/src/client/services/player/engine/online-failure.js`（`afterFailure`；常数 `SKIP_DELAY_MS=3000`、`MAX_UNAVAILABLE_AUTO_SKIP_COUNT=2` 来自 Folia） |
+| 落盘（#15） | `dsh-music-panel/src/host/stores/json-store.js`（`writeJsonAtomic` / `withJsonLock` / `readJsonWithBackup`，只借思路） |
