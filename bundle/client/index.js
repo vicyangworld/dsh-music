@@ -78,6 +78,8 @@ window.__ModuleLoader__.load({
       setPathHint: '留空则沿用已扫描的曲库。',
       /* 设置页「播放」：响度均衡（记录只在本机浏览器里；诊断只报「有没有生效」，不带测量值） */
       setPlayTitle: '播放',
+      setPlayAutoSkipLabel: '放不出来时自动跳下一首',
+      setPlayAutoSkipHint: '一首歌放不出来就停住并说明原因；队列里还有歌时等 3 秒自动跳下一首，连着放坏两首就停住。',
       setLoudnessLabel: '响度均衡',
       setLoudnessOn: '开',
       setLoudnessOff: '关',
@@ -313,7 +315,10 @@ window.__ModuleLoader__.load({
       playTrack: '播放这首歌',
       scanFailedHint: '请确认 Host 半已安装并启用（/dsh-music/api/library）。',
       networkError: '无法连接音乐服务，请确认插件 Host 半已启用。',
-      audioError: '音频加载失败，文件可能已移动或损坏。',
+      audioFailMissing: '文件不在了或读不出来（可能已移动或删除），可点「重新扫描」试试。',
+      audioFailPlatform: '这个平台暂时没有这首歌的音频，稍后再试或换一首。',
+      audioFailNetwork: '网络没连上，取不到音频，联网后再试。',
+      audioFailUnsupported: '这个格式放不出来，换一首试试。',
       lyricsTitle: '歌词',
       lyricsNone: '暂无歌词，仅播放',
       lyricsLoading: '歌词加载中…',
@@ -841,6 +846,8 @@ window.__ModuleLoader__.load({
       setLibStarterShort: 'Starter library',
       setPathHint: 'Leave empty to keep the library already scanned.',
       setPlayTitle: 'Playback',
+      setPlayAutoSkipLabel: 'Skip ahead when a track fails',
+      setPlayAutoSkipHint: 'A track that will not play stops with a reason; with more songs queued it waits 3 seconds and moves on — two failures in a row stop it.',
       setLoudnessLabel: 'Loudness equalisation',
       setLoudnessOn: 'On',
       setLoudnessOff: 'Off',
@@ -1073,7 +1080,10 @@ window.__ModuleLoader__.load({
       playTrack: 'Play this track',
       scanFailedHint: 'Make sure the Host half is installed and enabled (/dsh-music/api/library).',
       networkError: 'Cannot reach the music service. Is the plugin Host half enabled?',
-      audioError: 'Audio failed to load; the file may have moved or is corrupt.',
+      audioFailMissing: 'The file is gone or unreadable (it may have moved or been deleted) — try “Rescan”.',
+      audioFailPlatform: 'This platform has no audio for the song right now — try again later or pick another.',
+      audioFailNetwork: 'The network is down; audio could not be fetched — try again once you are online.',
+      audioFailUnsupported: 'This format cannot be played — try another track.',
       lyricsTitle: 'Lyrics',
       lyricsNone: 'No lyrics — just play',
       lyricsLoading: 'Loading lyrics…',
@@ -5606,6 +5616,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         shuffle: !!prefs.shuffle,
         repeat: prefs.repeat === 'all' || prefs.repeat === 'one' ? prefs.repeat : 'off',
         error: null,
+        autoSkip: prefs.autoSkip !== false, /* §3.1 放不出来时自动跳下一首（设置里可关） */
         /* 响度均衡：开关存在偏好里（loudness），状态给设置页显示（idle 没接管 / waiting 等页面被点一下 / active 正在补 / unavailable 这个环境用不了） */
         loudnessEnabled: prefs.loudness !== false,
         loudness: { state: 'idle', measuredDb: null, gainDb: 0, peakDb: null, saved: Object.keys(loudRecs.recs).length },
@@ -5785,6 +5796,41 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const heardOn = new Set();      // 带着 crossorigin 出过声的路由前缀 → 之后的静音是内容本身
       const probes = new Map();       // 进行中的探测（同一路由只探一次）
       const note = (event, detail) => { try { if (diag) diag({ event, detail }); } catch { /* 诊断不能反过来弄坏播放 */ } };
+      /* §3.1 播放失败策略：一首放不出来 → 停住并把原因说成人话，队列里还有歌就稍等 3 秒自动跳下一首；
+       *  连着放坏 2 首就停住（多半不是某一首的问题，是网络或文件本身）。开关在设置里（autoSkip）。
+       *  规则集中在这一个纯函数里，界面与诊断只消费它的结论。 */
+      const SKIP_DELAY_MS = 3000;
+      const MAX_CONSECUTIVE_SKIPS = 2;
+      function afterFailure({ autoSkip, streak, queueLength }) {
+        if (!autoSkip || queueLength < 2 || streak >= MAX_CONSECUTIVE_SKIPS) return 'hold';
+        return 'skip';
+      }
+      let skipTimer = null;
+      let failStreak = 0;
+      const clearSkipTimer = () => { if (skipTimer) { clearTimeout(skipTimer); skipTimer = null; } };
+      /* 任何手动动作（播 / 停 / 换歌 / 选歌）都作废这次自动跳，streak 也归零；
+       * loadTrack 只作废挂起的跳、不清 streak——失败链里 advance → loadTrack 不能把计数抹掉。 */
+      function clearSkip() { clearSkipTimer(); failStreak = 0; }
+      /* 失败原因 → 人话文案（诊断里带机器用的 case，界面只说用户要听的那句） */
+      const failCase = (track) => (!track ? 'other'
+        : String(track.audioUrl || '').includes('/dsh-music/stream') ? 'platform'
+          : 'missing');
+      const failText = (kase) => t(kase === 'platform' ? 'audioFailPlatform'
+        : kase === 'network' ? 'audioFailNetwork'
+          : kase === 'unsupported' ? 'audioFailUnsupported'
+            : 'audioFailMissing');
+      /* 所有「放不出来」的收口：记一条诊断、摆上文案，再按 afterFailure 决定跳不跳。 */
+      function failPlayback(detail) {
+        const track = snap().track;
+        const kase = failCase(track);
+        note('playback.failed', { case: kase, detail: detail || null, track: track ? track.id : null });
+        failStreak += 1;
+        const action = afterFailure({ autoSkip: snap().autoSkip, streak: failStreak, queueLength: (snap().queue || []).length });
+        set({ playing: false, loading: false, error: t(failText(kase)) });
+        if (action === 'skip') {
+          skipTimer = setTimeout(() => { skipTimer = null; advance(true); }, SKIP_DELAY_MS);
+        }
+      }
       const loudOn = () => snap().loudnessEnabled;
       const withCorsParam = (url) => url + (url.includes('?') ? '&' : '?') + 'cors=1';
       const isCorsSrc = (url) => /[?&]cors=1(&|$)/.test(url);
@@ -6077,6 +6123,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       function loadTrack(track, autoplay, opts) {
         if (!audio) return;
         flushLoudness();
+        clearSkipTimer(); /* 只作废挂起的自动跳；streak 由 clearSkip 管（advance 链里不能抹掉） */
         const seq = ++loadSeq;
         set({ track, error: null, loading: true, position: 0, duration: track.duration || 0 });
         artwork = [];
@@ -6114,7 +6161,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             if (p && p.catch) p.catch((err) => {
               if (err && err.name === 'AbortError') return; // superseded by a newer load
               if (seq !== loadSeq || gen !== revertGen) return; // 已被更新的加载顶掉 / 已因跨源失败退回重载
-              set({ playing: false, loading: false, error: t('audioError') });
+              failPlayback(err && err.name);
             });
           }
         };
@@ -6287,12 +6334,13 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 
       function toggle() {
         if (!audio || !snap().track) return;
+        clearSkip();
         if (snap().playing) audio.pause();
         else {
           const p = audio.play();
           if (p && p.catch) p.catch((err) => {
             if (err && err.name === 'AbortError') return;
-            set({ error: t('audioError'), playing: false });
+            failPlayback(err && err.name);
           });
         }
       }
@@ -6338,6 +6386,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 
       function stop() {
         flushLoudness();
+        clearSkip();
         if (audio) { audio.pause(); audio.removeAttribute('src'); audio.load(); }
         set({ track: null, playing: false, loading: false, position: 0, duration: 0, queue: [], queueIndex: -1, source: null, error: null });
         card = null;
@@ -6375,7 +6424,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           if (el !== audio) return; // 早已换掉的旧元素
           if (!snap().track) return; // stop() clears src; ignore that teardown
           if (revertCors(el)) return; // 响度均衡的跨源加载失败：已退回不带 crossorigin 重载
-          set({ playing: false, loading: false, error: t('audioError') });
+          failPlayback(el.error && el.error.code);
         });
       }
       if (audio) bindAudio(audio);
@@ -6420,6 +6469,13 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         setMode,
         cycleMode,
         setLoudness,
+        setAutoSkip(on) {
+          const autoSkip = !!on;
+          if (autoSkip === snap().autoSkip) return;
+          set({ autoSkip });
+          writePrefs({ autoSkip });
+          if (!autoSkip) clearSkip();
+        },
         stop,
         dispose,
       };
@@ -7167,9 +7223,21 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         className: cx('dshm-wchip', loudOn === value && 'dshm-wchip-on'),
         onClick: () => { player.setLoudness(value); },
       }, label);
+      /* §3.1 播放失败策略的开关（与响度均衡同一套 wchip 形态） */
+      const autoSkip = usePlayer((s) => s.autoSkip);
+      const autoSkipChip = (value, label) => h('button', {
+        key: String(value), type: 'button', role: 'radio', 'aria-checked': autoSkip === value,
+        className: cx('dshm-wchip', autoSkip === value && 'dshm-wchip-on'),
+        onClick: () => { player.setAutoSkip(value); },
+      }, label);
       const playSection = !firstRun ? h('section', { className: 'dshm-set-section', 'aria-label': t('setPlayTitle') },
         sectionHead('dshm-set-play', t('setPlayTitle')),
         h('div', { className: 'dshm-set-body' },
+          h('div', { className: 'dshm-wgroup' },
+            h('div', { className: 'dshm-wlabel', id: 'dshm-set-autoskip-label' }, t('setPlayAutoSkipLabel')),
+            h('div', { className: 'dshm-wchips', role: 'radiogroup', 'aria-labelledby': 'dshm-set-autoskip-label' },
+              autoSkipChip(true, t('setLoudnessOn')), autoSkipChip(false, t('setLoudnessOff')))),
+          h('p', { className: 'dshm-whint' }, t('setPlayAutoSkipHint')),
           h('div', { className: 'dshm-wgroup' },
             h('div', { className: 'dshm-wlabel', id: 'dshm-set-loudness-label' }, t('setLoudnessLabel')),
             h('div', { className: 'dshm-wchips', role: 'radiogroup', 'aria-labelledby': 'dshm-set-loudness-label' },
@@ -12535,7 +12603,7 @@ const DRAG_THRESHOLD = 4;
       /* 响度均衡的诊断出口：同一个事件（同一条路由）一次会话只报一次，不然每首歌都刷一行 */
       const loudSeen = new Set();
       const loudDiag = ({ event, detail }) => {
-        const key = `${event}@${(detail && detail.route) || ''}`;
+        const key = `${event}@${(detail && detail.route) || (detail && detail.track) || (detail && detail.case) || ''}`;
         if (loudSeen.has(key)) return;
         loudSeen.add(key);
         report({ kind: 'loudness', event, detail });

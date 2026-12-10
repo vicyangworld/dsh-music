@@ -1652,6 +1652,9 @@ function localeBlock(marker) {
 }
 const zhBlock = localeBlock('    const zh = {');
 const enBlock = localeBlock('    const en = {');
+/* §3.1：5z6 真·player 引擎的失败文案走真 i18n —— 从源码 zh 块解析出字典（key → 中文） */
+const zhDict = {};
+for (const m of zhBlock.text.matchAll(/^      (\w+): '(.*)',$/gm)) zhDict[m[1]] = m[2];
 check('zh locale has no duplicate keys (no shadowing)', !!zhBlock.text && zhBlock.dup.length === 0, 'dups=' + JSON.stringify(zhBlock.dup));
 check('en locale has no duplicate keys (no shadowing)', !!enBlock.text && enBlock.dup.length === 0, 'dups=' + JSON.stringify(enBlock.dup));
 check('no stale "stage 3" copy in zh/en', !/阶段 ?3|stage ?3/i.test(zhBlock.text) && !/阶段 ?3|stage ?3/i.test(enBlock.text));
@@ -5987,9 +5990,11 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   const liveEl = () => { for (let i = audioInstances.length - 1; i >= 0; i -= 1) { const e = audioInstances[i]; if (e._ls && e._ls.play && e._ls.play.length) return e; } return null; };
   const lastCtx = () => ctxs[ctxs.length - 1];
   const co = (el) => el.crossOrigin || ''; /* 真 <audio> 的默认值是 ''，mock 上是 undefined */
-  const open = () => { /* 开一扇窗口（同 5z5）：返回它的 player 与关窗函数 */
+  const open = () => { /* 开一扇窗口（同 5z5）：返回它的 player 与关窗函数。
+   * locale.bind 给真 i18n（§3.1 的失败文案按 key 查 zh/en 块）——bind 返回的 t 与界面共用同一份字典。 */
     const svc = {}; const disposers = [];
     mod.apply({ ...ctx,
+      locale: { register: noop, bind: (ns) => (k) => (zhDict[k] != null ? zhDict[k] : k) },
       effect: (fn) => { const r = fn(); if (typeof r === 'function') disposers.push(r); return r; },
       slots: { inject: ctx.slots.inject, register: (def) => { if (def.inject) svc[def.id || def.key || def.name] = def.inject(); return { dispose: noop }; } } });
     const player = svc.music.player;
@@ -6362,7 +6367,46 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   feed(cs, meterSince(intervalCalls.length - 1), 45, 0, elZ);
   check('响度均衡：同源的歌全是零样本 → 是歌本身（静音的前奏），不逃生',
     okZ && audioInstances.length === inst14 && liveEl() === elZ && !elZ.paused && loud(s.player).state === 'active');
-  s.close();
+  /* ── §3.1 播放失败策略：真·player 引擎，单首歌 → hold（error 立即可见，不跳） ── */
+  const repF = fetchBodies.length;
+  s.player.playTracks([track('F0')], 0);
+  await settle();
+  const elF = liveEl(); const snapF = s.player.source.getSnapshot();
+  elF._emit('error');
+  const snapFe = s.player.source.getSnapshot();
+  check('§3.1：单首歌放不出来 → 停住（不跳），报「文件不在了」那句人话，并记一条带 case=missing 的诊断',
+    snapFe.error === '文件不在了或读不出来（可能已移动或删除），可点「重新扫描」试试。' && !snapFe.playing && snapFe.loading === false
+    && snapFe.queueIndex === 0 && diag(repF).some((x) => x.event === 'playback.failed' && x.detail.case === 'missing' && x.detail.track === 'F0'),
+    JSON.stringify({ error: snapFe.error, diags: diag(repF).filter((x) => x.event === 'playback.failed') }));
+  /* 平台流歌 → case=platform，文案是「平台暂时没有这首歌」 */
+  const repP = fetchBodies.length;
+  s.player.playTracks([{ id: 'F1', title: 'F1', artist: '甲', duration: 100, audioUrl: '/dsh-music/stream?provider=netease&id=1' }], 0);
+  await settle();
+  liveEl()._emit('error');
+  check('§3.1：平台流放不出来 → case=platform，文案说「平台暂时没有这首歌的音频」',
+    s.player.source.getSnapshot().error === '这个平台暂时没有这首歌的音频，稍后再试或换一首。'
+    && diag(repP).some((x) => x.event === 'playback.failed' && x.detail.case === 'platform' && x.detail.track === 'F1'),
+    JSON.stringify(diag(repP).filter((x) => x.event === 'playback.failed')));
+  /* 手动动作（toggle / stop）作废挂起的自动跳、streak 归零 —— 新窗口（streak 从 0 起），两首歌队列验证 */
+  const g = open();
+  const repM = fetchBodies.length;
+  g.player.playTracks([track('M1'), track('M2')], 0);
+  await settle();
+  liveEl()._emit('error'); /* 队列 2 首、streak 1 → skip（3 秒后 advance） */
+  const snapMs = g.player.source.getSnapshot();
+  check('§3.1：队列里还有歌 → 失败后挂起 3 秒自动跳（此刻还停在原曲、error 已摆上）',
+    snapMs.error === '文件不在了或读不出来（可能已移动或删除），可点「重新扫描」试试。' && snapMs.queueIndex === 0, JSON.stringify(snapMs.queueIndex));
+  g.player.toggle(); /* 手动播/停 → 作废自动跳、streak 归零（play 事件把 error 清掉） */
+  await new Promise((r) => setTimeout(r, 10));
+  const snapMt = g.player.source.getSnapshot();
+  check('§3.1：挂起的自动跳被手动动作作废（3 秒过后仍停在原曲，error 被播放清掉）',
+    snapMt.queueIndex === 0 && snapMt.error === null, JSON.stringify({ queueIndex: snapMt.queueIndex, error: snapMt.error }));
+  /* 等过 3 秒的 skip 计时也真会跳：再失败一次（streak 1）→ 挂起 → 不动它，等真计时器 */
+  liveEl()._emit('error');
+  await new Promise((r) => setTimeout(r, 3200));
+  const snapSk = g.player.source.getSnapshot();
+  check('§3.1：放着不管，3 秒后自动跳到下一首', snapSk.queueIndex === 1, JSON.stringify({ queueIndex: snapSk.queueIndex, error: snapSk.error, playing: snapSk.playing, track: snapSk.track && snapSk.track.id, repeat: snapSk.repeat, shuffle: snapSk.shuffle, autoSkip: snapSk.autoSkip, queueLen: (snapSk.queue || []).length }));
+  g.close();
   /* 偏好里记着「关」：新窗口默认就是关的，放了也不接管 */
   localStorage.setItem('dsh-music.prefs', JSON.stringify({ ...prefsNow(), loudness: false }));
   const nCtxF = ctxs.length; const markF = intervalCalls.length;
@@ -6384,25 +6428,27 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   /* ── D. 设置页「播放」区 ── */
   sandbox.fetch = realFetch6;
   const zh = { setPlayTitle: '播放', setLoudnessLabel: '响度均衡', setLoudnessOn: '开', setLoudnessOff: '关',
+    setPlayAutoSkipLabel: '放不出来时自动跳下一首', setPlayAutoSkipHint: '一首歌放不出来就停住并说明原因；队列里还有歌时等 3 秒自动跳下一首，连着放坏两首就停住。',
     setLoudnessHint: '边放边量，把每首歌往同一个响度水位上补：过响的压低、过轻的抬高（头一遍听的歌只压不抬）。记录只留在本机，关掉就恢复原样输出。',
     setLoudnessActive: '已测得 {db} dBFS，补偿 {gain} dB', setLoudnessMeasuring: '正在测这首歌的响度…',
     setLoudnessWaiting: '点一下页面任意处后开始（浏览器要求先有一次操作才允许处理声音）', setLoudnessUnavailable: '当前这首歌用不了响度均衡，播放不受影响' };
   const idleL = { state: 'idle', measuredDb: null, gainDb: 0, peakDb: null, saved: 0 };
   const setView = (loudState, enabled = true, useOnboarding = hooks.useOnboarding) => {
     uiStore.set({ view: 'settings', settingsSection: null });
-    return expand(music({ ...realProps, t: (k) => zh[k] || k, useOnboarding, usePlayer: (sel) => sel({ ...playerState, loudnessEnabled: enabled, loudness: loudState }) }));
+    return expand(music({ ...realProps, t: (k) => zh[k] || k, useOnboarding, usePlayer: (sel) => sel({ ...playerState, autoSkip: true, loudnessEnabled: enabled, loudness: loudState }) }));
   };
   const playSec = (tree) => walk(tree).find((nd) => cls(nd) === 'dshm-set-section' && (nd.props || {})['aria-label'] === '播放');
   const radios = (sec) => walk(sec).filter((nd) => (nd.props || {}).role === 'radio');
   const statusOf = (sec) => walk(sec).find((nd) => (nd.props || {}).role === 'status');
   const sec1 = playSec(setView(idleL));
-  const r1d = radios(sec1); const grp1 = walk(sec1).find((nd) => (nd.props || {}).role === 'radiogroup');
+  const r1d = radios(sec1).slice(2); const grp1 = walk(sec1).find((nd) => (nd.props || {}).role === 'radiogroup' && (nd.props || {})['aria-labelledby'] === 'dshm-set-loudness-label');
   check('设置页「播放」区：有「响度均衡」一行（标签 + 开 / 关 两个单选，默认选中「开」）和一句说明；没在播时没有状态行',
     !!sec1 && textOf(walk(sec1).find((nd) => nd.props && nd.props.id === 'dshm-set-loudness-label')) === '响度均衡'
     && r1d.length === 2 && textOf(r1d[0]) === '开' && textOf(r1d[1]) === '关' && r1d[0].props['aria-checked'] === true && r1d[1].props['aria-checked'] === false
     && r1d[0].props.className.includes('dshm-wchip-on') && !r1d[1].props.className.includes('dshm-wchip-on')
     && !!grp1 && grp1.props['aria-labelledby'] === 'dshm-set-loudness-label' && !statusOf(sec1), textOf(sec1).slice(0, 200));
-  check('设置页「播放」区：说明写清开着会怎样、记录只留在本机', textOf(walk(sec1).find((nd) => cls(nd) === 'dshm-whint')) === zh.setLoudnessHint);
+  const hints1 = walk(sec1).filter((nd) => cls(nd) === 'dshm-whint');
+  check('设置页「播放」区：说明写清开着会怎样、记录只留在本机', hints1.length === 2 && textOf(hints1[0]) === zh.setPlayAutoSkipHint && textOf(hints1[1]) === zh.setLoudnessHint);
   const st = (loudState, name, want) => {
     const sec = playSec(setView(loudState)); const s2 = statusOf(sec);
     check(name, !!s2 && textOf(s2) === want, s2 ? textOf(s2) : '(无状态行)');
@@ -6413,15 +6459,31 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   st({ state: 'waiting', measuredDb: null, gainDb: 0, peakDb: null, saved: 0 }, '设置页状态行：等用户点页面 → 说清在等什么', zh.setLoudnessWaiting);
   st({ state: 'unavailable', measuredDb: null, gainDb: 0, peakDb: null, saved: 0 }, '设置页状态行：这首歌用不了 → 说明不影响播放', zh.setLoudnessUnavailable);
   const offSec = playSec(setView({ state: 'unavailable', measuredDb: null, gainDb: 0, peakDb: null, saved: 0 }, false));
-  check('设置页：关着的时候选中「关」，也没有状态行', radios(offSec)[1].props['aria-checked'] === true && radios(offSec)[0].props['aria-checked'] === false && !statusOf(offSec));
+  const offR = radios(offSec).slice(2);
+  check('设置页：关着的时候选中「关」，也没有状态行', offR[1].props['aria-checked'] === true && offR[0].props['aria-checked'] === false && !statusOf(offSec));
   check('设置页：首次引导（选曲库 / 选 starter）时没有「播放」区',
     !playSec(setView(idleL, true, (sel) => sel({ status: 'ready', completed: false }))));
   const wasOn = svc.player.source.getSnapshot().loudnessEnabled;
-  radios(offSec)[0].props.onClick();
+  offR[0].props.onClick();
   check('设置页：点「开」→ 调 player.setLoudness(true)，偏好落盘', svc.player.source.getSnapshot().loudnessEnabled === true && prefsNow().loudness === true);
-  radios(offSec)[1].props.onClick();
+  offR[1].props.onClick();
   check('设置页：点「关」→ 调 player.setLoudness(false)，偏好落盘', svc.player.source.getSnapshot().loudnessEnabled === false && prefsNow().loudness === false);
   svc.player.setLoudness(wasOn);
+  /* §3.1 自动跳开关：默认「开」，点「关」→ setAutoSkip(false) + 偏好落盘。
+   * 单选按 radiogroup 找（两组 radios 顺序不靠猜）。 */
+  const asGrp = walk(sec1).find((nd) => (nd.props || {}).role === 'radiogroup' && (nd.props || {})['aria-labelledby'] === 'dshm-set-autoskip-label');
+  const asR = asGrp ? walk(asGrp).filter((nd) => (nd.props || {}).role === 'radio') : [];
+  check('§3.1 设置页：「放不出来时自动跳下一首」一行在响度均衡之上，默认选中「开」',
+    !!asGrp && asR.length === 2 && textOf(walk(sec1).find((nd) => nd.props && nd.props.id === 'dshm-set-autoskip-label')) === '放不出来时自动跳下一首'
+    && asR[0].props['aria-checked'] === true && asR[1].props['aria-checked'] === false
+    && asR[0].props.className.includes('dshm-wchip-on'), textOf(sec1).slice(0, 120));
+  const wasSkip = svc.player.source.getSnapshot().autoSkip;
+  asR[1].props.onClick();
+  check('§3.1 设置页：点「关」→ 调 player.setAutoSkip(false)，偏好落盘',
+    svc.player.source.getSnapshot().autoSkip === false && prefsNow().autoSkip === false);
+  asR[0].props.onClick();
+  check('§3.1 设置页：点「开」恢复', svc.player.source.getSnapshot().autoSkip === true && prefsNow().autoSkip === true);
+  svc.player.setAutoSkip(wasSkip);
   /* 复原 */
   if (prefsKeep == null) localStorage.removeItem('dsh-music.prefs'); else localStorage.setItem('dsh-music.prefs', prefsKeep);
   if (loudKeep == null) localStorage.removeItem('dsh-music.loudness'); else localStorage.setItem('dsh-music.loudness', loudKeep);
