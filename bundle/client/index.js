@@ -449,6 +449,8 @@ window.__ModuleLoader__.load({
       previewQueued: '排队中',
       previewRowLoading: '试听准备中…',
       previewFloatHint: '试听缓存不入库，点 ♥ 才会下载',
+      preview30s: '试听',
+      preview30sTitle: '平台只提供 30 秒试听，播完自动切下一首',
       modeHintOne: '单曲循环：反复播放当前这首',
       modeHintOrder: '顺序播放：按队列依次播放',
       modeCycleHint: '点击切换播放模式',
@@ -1204,6 +1206,8 @@ window.__ModuleLoader__.load({
       previewQueued: 'Queued',
       previewRowLoading: 'Preparing…',
       previewFloatHint: 'Preview cache never enters your library; tap ♥ to download',
+      preview30s: 'Preview',
+      preview30sTitle: 'The platform only streams a 30-second preview — it moves on automatically',
       modeHintOne: 'Repeat one: loop the current song',
       modeHintOrder: 'Play in order through the queue',
       modeCycleHint: 'Click to switch play mode',
@@ -2493,6 +2497,10 @@ window.__ModuleLoader__.load({
 .dshm-playbar-text{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;}
 .dshm-playbar-title,.dshm-playbar-artist{appearance:none;border:0;background:transparent;padding:0;margin:0;font:inherit;text-align:left;cursor:pointer;max-width:100%;border-radius:4px;}
 .dshm-playbar-title{display:block;font-size:13px;line-height:16px;font-weight:600;color:var(--dsw-alias-label-primary);}
+/* §3.16 平台 30s 试听：标题旁的小标，和行尾来源 chip 同一套观感 */
+.dshm-playbar-titlerow{display:flex;align-items:center;gap:6px;min-width:0;}
+.dshm-playbar-titlerow .dshm-playbar-title{min-width:0;}
+.dshm-playbar-badge{flex:none;font-size:10px;line-height:1;border:1px solid var(--dsw-alias-border-l1);border-radius:99px;padding:2px 6px;color:var(--dsw-alias-label-tertiary);background:var(--dsw-alias-bg-layer-2);}
 .dshm-playbar-artist{display:block;font-size:12px;line-height:16px;color:var(--dsw-alias-label-tertiary);}
 .dshm-playbar-title:hover,.dshm-playbar-artist:hover:not(.dshm-playbar-artist-static){color:var(--dsw-alias-brand-text);text-decoration:underline;}
 .dshm-playbar-title:focus-visible,.dshm-playbar-artist:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;}
@@ -3808,6 +3816,10 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         streamInfo: (provider, id, quality) => request('/dsh-music/stream-info?provider=' + encodeURIComponent(provider || '') + '&id=' + encodeURIComponent(id || '') + (quality ? '&quality=' + encodeURIComponent(quality) : '')).catch((err) => {
           if (err && err.message === 'HTTP 404') return null;
           throw err;
+        }),
+        /* §3.16 在线歌直接播：喜欢条目没有平台 id 时，主机按歌手 + 歌名到平台搜出播放 id */
+        playSource: (key) => request('/dsh-music/api/library/play-source', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key }),
         }),
       };
     }
@@ -5283,16 +5295,23 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       /* 0.8.29 取流对齐：有平台导入 id 的条目（喜欢列表）→ 先问平台要临时播放地址
        * （主机 stream.js，4 分钟缓存）；平台给得出地址就直接走宿主代理开播，
        * 不下载、不占试听管线；平台给不出（NO_STREAM）→ null，回到既有下载 / 试听流程。
-       * 平台顺序与主机 platformIds 同序：netease → qq → qishui（第一个可用者胜出）。 */
+       * 平台顺序与主机 platformIds 同序：netease → qq → qishui（第一个可用者胜出）。
+       * §3.16 在线歌直接播：连平台 id 都没有 → api.playSource（主机按歌手 + 歌名搜，
+       * 命中写回 sources）再取流；主机也搜不到 → null，回试听 / 入库。 */
       const STREAM_PROVIDERS = ['netease', 'qq', 'qishui'];
       async function streamFirst(item) {
-        if (!item || !item.sources || typeof item.sources !== 'object') return null;
+        if (!item || !item.title || !api || typeof api.streamInfo !== 'function') return null;
         const ids = [];
+        const sources = item.sources && typeof item.sources === 'object' ? item.sources : {};
         for (const p of STREAM_PROVIDERS) {
-          const src = item.sources[p];
+          const src = sources[p];
           if (src && src.id != null && String(src.id).trim()) ids.push({ platform: p, id: String(src.id).trim() });
         }
-        if (!ids.length || !api || typeof api.streamInfo !== 'function') return null;
+        if (!ids.length && typeof api.playSource === 'function') {
+          const hit = await api.playSource(likeKey(item)).catch(() => null);
+          if (hit && hit.platform && hit.id != null) ids.push({ platform: hit.platform, id: String(hit.id) });
+        }
+        if (!ids.length) return null;
         for (const { platform, id } of ids) {
           try {
             const info = await api.streamInfo(platform, id);
@@ -5300,6 +5319,9 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
               return {
                 provider: platform, id,
                 audioUrl: '/dsh-music/stream?provider=' + encodeURIComponent(platform) + '&id=' + encodeURIComponent(id),
+                /* §3.16 平台只给 30s 试听（freeTrialInfo）：到点自动切下一首 */
+                preview: !!info.preview,
+                clipStartMs: info.clipStartMs == null ? null : info.clipStartMs,
               };
             }
           } catch { /* 平台接口失败 → 试下一平台 */ }
@@ -5349,11 +5371,14 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         }
         store.set({ pending: next });
       }
-      function trackOf(item, audioUrl) {
+      /* §3.16 stream → track：带上 preview / clipStartMs（平台只给 30s 试听时到点自动切歌） */
+      function trackOf(item, audioUrl, stream) {
         return {
           id: 'preview:' + likeKey(item),
           title: item.title, artist: item.artist, album: item.album,
           coverUrl: item.coverUrl || null, audioUrl, duration: null,
+          preview: !!(stream && stream.preview),
+          clipStartMs: stream && stream.clipStartMs != null ? stream.clipStartMs : null,
         };
       }
       function warmOne(item) {
@@ -5401,11 +5426,11 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
              * 平台无流 → 回到既有串行预热下载。 */
             const stream = await streamFirst(it).catch(() => null);
             if (stream) {
-              const tr = trackOf(it, stream.audioUrl);
-              if (!started) { player.playTracks([tr], 0); started = true; }
+              const tr = trackOf(it, stream.audioUrl, stream);
+              if (!started) { player.playTracks([tr], 0, { source: { kind: 'likes' } }); started = true; }
               else player.appendTrack(tr);
               mark([it], false);
-              rowDone(it, 'ready', { audioUrl: stream.audioUrl });
+              rowDone(it, 'ready', { audioUrl: stream.audioUrl, preview: stream.preview });
               continue;
             }
             const res = await warmOne(it);
@@ -5434,10 +5459,10 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           /* 0.8.29 取流对齐：单行点播也先问平台要临时地址；无流 → 既有预热。 */
           const stream = await streamFirst(item).catch(() => null);
           if (stream) {
-            const tr = trackOf(item, stream.audioUrl);
+            const tr = trackOf(item, stream.audioUrl, stream);
             player.playTracks([tr], 0);
             mark([item], false);
-            rowDone(item, 'ready', { audioUrl: stream.audioUrl });
+            rowDone(item, 'ready', { audioUrl: stream.audioUrl, preview: stream.preview });
             return null;
           }
           const res = await warmOne(item);
@@ -6103,6 +6128,11 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         }
       }
 
+      /* §3.16 平台试听片段截止秒：clipStartMs 已知（网易云 freeTrialInfo 带 startMs）→
+       * clipStartMs/1000 + 30s；否则整段就是 30s 试听。 */
+      const PREVIEW_MS = 30;
+      const previewEnd = (tr) => (tr.clipStartMs != null ? tr.clipStartMs / 1000 + PREVIEW_MS : PREVIEW_MS);
+
       function hostMode() {
         const s = snap();
         return s.shuffle ? 'shuffle' : s.repeat === 'one' ? 'single' : 'sequential';
@@ -6325,6 +6355,9 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           const patch = { position: audio.currentTime };
           if (isFinite(audio.duration) && audio.duration > 0 && audio.duration !== snap().duration) patch.duration = audio.duration;
           set(patch);
+          /* §3.16 平台试听：只给 30s（或平台标了 clipStartMs 的片段）→ 到点自动切下一首 */
+          const tr = snap().track;
+          if (tr && tr.preview && audio.currentTime >= previewEnd(tr)) advance(true);
         });
         for (const name of ['loadedmetadata', 'durationchange']) {
           listen(el, name, () => {
@@ -8820,32 +8853,30 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const knownHit = (item) => (item && item.source && item.source.status === 'found' && item.source.hit ? item.source.hit : null);
       function playLiked(track) {
         if (!track.audioUrl) {
-          /* 0.8.29 取流对齐：有平台导入 id → 先问平台要临时播放地址直接开播；
-           * 平台无流 → 走下面既有的入库 / 试听流程（回退本地）。
-           * 有入库能力（download）时先入库（老语义，同 tick 浮层可见）；
-           * 没入库能力才先取流——取流也失败再报「无法播放」。 */
-          if (track.inLibrary === false && download) {
-            playLikedFallback(track);
-            return;
-          }
-          if (warm && typeof warm.streamFirst === 'function') {
-            const p = warm.streamFirst(track);
-            p.then((stream) => {
+          /* §3.16 在线歌直接播（先取流后入库）：有条目 / 搜得到就开播平台流（30s 试听，到点自动切），
+           * 取不到再回既有入库 / 提示流程；inLibrary 为 true 的照旧直接播。 */
+          if (warm && typeof warm.streamFirst === 'function' && track.inLibrary !== true) {
+            setPlayNotice('');
+            warm.streamFirst(track).then((stream) => {
               if (stream) {
                 setPlayNotice('');
                 player.playTracks([{
                   id: 'preview:' + likeKey(track),
                   title: track.title, artist: track.artist, album: track.album,
                   coverUrl: track.coverUrl || null, audioUrl: stream.audioUrl, duration: null,
-                }], 0);
+                  preview: !!stream.preview,
+                  clipStartMs: stream.clipStartMs == null ? null : stream.clipStartMs,
+                }], 0, { source: { kind: 'likes' } });
               } else {
-                setPlayNotice(t('topUnplayable'));
+                playLikedFallback(track);
               }
-            }).catch(() => setPlayNotice(t('topUnplayable')));
+            }).catch(() => playLikedFallback(track));
             return;
           }
-          playLikedFallback(track);
-          return;
+          if (track.inLibrary === false && download) {
+            playLikedFallback(track);
+            return;
+          }
         }
         setPlayNotice('');
         const idx = likedPlayable.indexOf(track);
@@ -11740,10 +11771,13 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         h('div', { className: 'dshm-playbar-info' },
           h(Cover, { track, size: 40 }),
           h('div', { className: 'dshm-playbar-text' },
-            h('button', {
-              type: 'button', className: 'dshm-playbar-title dshm-ellipsis',
-              title: t('openNow'), 'aria-label': t('openNow'), onClick: openNow,
-            }, titleText),
+            h('span', { className: 'dshm-playbar-titlerow' },
+              h('button', {
+                type: 'button', className: 'dshm-playbar-title dshm-ellipsis',
+                title: t('openNow'), 'aria-label': t('openNow'), onClick: openNow,
+              }, titleText),
+              /* §3.16 平台 30s 试听：标出来，别让人以为整首都在放 */
+              track.preview ? h('span', { className: 'dshm-playbar-badge', title: t('preview30sTitle') }, t('preview30s')) : null),
             error
               ? h('span', { className: 'dshm-playbar-artist dshm-playbar-artist-static dshm-playbar-error dshm-ellipsis', role: 'alert' }, error)
               : artist

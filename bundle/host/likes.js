@@ -53,7 +53,7 @@ function withIsrc(entry, isrc) {
   return isrc ? { ...entry, isrc } : entry
 }
 
-export function createLikes({ storage, library, download, logger, history }) {
+export function createLikes({ storage, library, download, logger, history, platform }) {
   const warn = (msg) => logger?.warn?.(msg)
   const file = () => `${storage.dataDir}/likes.json`
   let cache = null // { items, dislikes, removed }
@@ -399,6 +399,28 @@ export function createLikes({ storage, library, download, logger, history }) {
     return Object.keys(data.items).filter((key) => !findForEntry(data.items[key]))
   }
 
+  /** §3.16 在线歌直接播：要这首歌的平台播放 id。有条目就查（没有就按歌手 + 歌名到平台搜），
+   * 搜到就写回该条目的 sources（下次不用再搜）。命中 → { platform, id }；没有 → null。 */
+  async function playSource(key) {
+    if (!platform || typeof platform.findSource !== 'function') return null
+    const data = await load()
+    /* 客户端传的 key 已是 likeKey 形态（normalizeZh 后的「歌手::歌名」）；
+     * 条目缺失（只在取消喜欢名单里、或键写法有出入）时按 key 尾段的歌名直接搜平台。 */
+    const parts = String(key).split('::')
+    const fallback = { artist: parts.length === 2 ? parts[0] : null, title: parts[parts.length - 1] || '' }
+    const hit = await platform.findSource(data.items[key] || fallback)
+    if (!hit || !hit.platform || hit.id == null) return null
+    const entry = data.items[key]
+    if (entry) {
+      const src = entry.sources && entry.sources[hit.platform]
+      if (!(src && src.id != null && String(src.id).trim())) {
+        entry.sources = { ...(entry.sources || {}), [hit.platform]: { id: String(hit.id), likedAt: entry.likedAt || Date.now() } }
+        await persist()
+      }
+    }
+    return hit
+  }
+
   /** 某 key 是否已在曲库（宽松匹配同 decorate）。 */
   async function inLibrary(key) {
     await library.ensureScanned()
@@ -489,7 +511,7 @@ export function createLikes({ storage, library, download, logger, history }) {
     }
   }
 
-  return { set, setDislike, importItems, removeSource, list, listDislikes, listRemoved, forgetRemoved, summary, statusOf, tasteOf, file, get, setSource, missingKeys, inLibrary }
+  return { set, setDislike, importItems, removeSource, list, listDislikes, listRemoved, forgetRemoved, summary, statusOf, tasteOf, file, get, setSource, missingKeys, inLibrary, playSource }
 }
 
 export function registerLikesRoutes(webServer, { likes, logger, scan }) {
@@ -591,6 +613,21 @@ export function registerLikesRoutes(webServer, { likes, logger, scan }) {
       const body = await readJsonBody(req, res)
       if (!body) return
       return handle(res, () => likes.forgetRemoved(body), '取消喜欢名单')
+    },
+  }))
+  disposers.push(webServer.register({
+    kind: 'exact',
+    path: '/dsh-music/api/library/play-source',
+    handler: async (req, res) => {
+      if (req.method !== 'POST') return sendJson(res, 405, { error: '方法不允许' })
+      const body = await readJsonBody(req, res)
+      if (!body) return
+      const key = String(body.key ?? '')
+      if (!key) return sendJson(res, 400, { error: '缺少 key' })
+      return handle(res, async () => {
+        const hit = await likes.playSource(key)
+        return hit ? { ...hit } : { found: false }
+      }, '播放音源')
     },
   }))
   disposers.push(webServer.register({

@@ -167,6 +167,7 @@ const intervalCalls = [];
 const rafCalls = []; /* requestAnimationFrame 桩：只记录回调、不执行（沙箱里不让滚动 / 动画真的跑） */
 let qqConnected = false; /* 5w：新用户先未连接（三步引导），粘贴后变已连接 */
 let matchMode = 'hit'; /* 十七期：/library/match mock 的返回形态：hit | candidates | none */
+let matchGate = null; /* §3.16：下一次 /library/match 先算好回包再等这个闸门（模拟「平台匹配慢、队列先动」）；{ promise } */
 /* 十八期：一键入库任务 mock——POST 返回 { ...status, accepted }，GET status 返回同一份；测试按需改字段 */
 let ingestMock = { running: false, runId: null, total: 0, done: 0, found: 0, none: 0, failed: 0, skipped: 0, queued: 0, pending: 0, items: [], error: null, startedAt: null, finishedAt: null, cancelled: false };
 let ingestPosts = 0;
@@ -177,6 +178,9 @@ let dislikeMockCleared = false; /* 二十五期 test hook：/library/dislike moc
 let applePlaylistsMock = { syncedAt: 1, playlists: [] }; /* Apple Music test hook：/apple-music/playlists 回包 */
 let featureOff = { liked: false, apple: false }; /* 主机关着的功能（config likedSync / appleMusic = false）：客户端一个多余请求都不发 */
 let previewMock = null; /* 二十七期 test hook：/library/preview 回包覆盖（{status:409,error} 模拟管线锁被占 → 试听失败行） */
+/* §3.16 test hook：按「歌手::歌名」控制 /library/play-source 的命中与 /stream-info 的回包形态。
+   null = 全都不命中（老测试的默认行为：点行先核实入库）；非 null 时 { found, platform, id, stream }。 */
+let playSourceMock = null;
 /* 二十八期 test hook：有状态的 ♥/👎 主机模型（和 bundle/host/likes.js 同口径：♥ 与 👎 互斥、👎 掉已 ♥ 的歌回 clearedLike 并进名单）。
    非空时接管 /library/likes、/library/dislikes、POST /library/like、POST /library/dislike 四条路由；为 null 时走原来各自的静态 mock。 */
 let tasteMock = null; /* { items:{}, dislikes:{}, removed:{} } */
@@ -284,17 +288,22 @@ const fetchMock = async (url, init) => {
             : url.includes('/dsh-music/api/liked/ingest')
               ? (() => { const isPost = init && init.method === 'POST'; if (isPost) { ingestPosts++; ingestMock = { ...ingestMock, running: true, startedAt: 1, finishedAt: null, cancelled: false }; } return { ...ingestMock, ...(isPost ? { accepted: 1 } : {}) }; })()
             : url.includes('/library/match')
-              /* 十七期：主机匹配接口 mock —— hit（自动命中）/ candidates（让用户选）/ none；带 pick 则返回所选候选 */
+              /* 十七期：主机匹配接口 mock —— hit（自动命中）/ candidates（让用户选）/ none；带 pick 则返回所选候选。
+                 §3.16：matchGate 非空时把回包压在闸门后再给（模拟「平台匹配慢、队列先动」）；{ promise } */
               ? (() => {
-                const req = init && init.body ? JSON.parse(String(init.body)) : {};
-                const ver = (id) => ({ source: 'MusicBrainz', url: 'https://musicbrainz.org/recording/' + id, verifiedAt: Date.now(), note: 'match fields: q' });
-                if (req.pick) return { hit: { kind: 'song', id: req.pick, artist: '甲', title: '乙', album: null, durationMs: 1000, source: 'musicbrainz', verification: ver(req.pick) }, candidates: [], level: 'pick', query: 'q', searched: [] };
-                if (matchMode === 'none') return { hit: null, candidates: [], level: 'fields', query: 'q', searched: ['fields'] };
-                if (matchMode === 'candidates') return { hit: null, level: 'fields+dur', query: 'q', searched: ['fields+dur', 'fields'], candidates: [
-                  { kind: 'song', id: 'c1', artist: '别人', title: '乙', album: '某专辑', durationMs: 1000, source: 'musicbrainz', verification: ver('c1'), score: 20, artistOk: false, reasons: ['artist-mismatch'], firstReleaseDate: '2001-05-01', releases: 3, official: 1, live: false },
-                  { kind: 'song', id: 'c2', artist: '甲', title: '乙 (Live)', album: null, durationMs: 99000, source: 'musicbrainz', verification: ver('c2'), score: 4, artistOk: true, reasons: ['version:live'], firstReleaseDate: '2009', releases: 1, official: 0, live: true },
-                ] };
-                return { hit: { kind: 'song', id: 'r1', artist: '甲', title: '乙', album: null, durationMs: 1000, source: 'musicbrainz', verification: ver('r1') }, candidates: [], level: 'fields', query: 'q', searched: ['fields'] };
+                const body = (() => {
+                  const req = init && init.body ? JSON.parse(String(init.body)) : {};
+                  const ver = (id) => ({ source: 'MusicBrainz', url: 'https://musicbrainz.org/recording/' + id, verifiedAt: Date.now(), note: 'match fields: q' });
+                  if (req.pick) return { hit: { kind: 'song', id: req.pick, artist: '甲', title: '乙', album: null, durationMs: 1000, source: 'musicbrainz', verification: ver(req.pick) }, candidates: [], level: 'pick', query: 'q', searched: [] };
+                  if (matchMode === 'none') return { hit: null, candidates: [], level: 'fields', query: 'q', searched: ['fields'] };
+                  if (matchMode === 'candidates') return { hit: null, level: 'fields+dur', query: 'q', searched: ['fields+dur', 'fields'], candidates: [
+                    { kind: 'song', id: 'c1', artist: '别人', title: '乙', album: '某专辑', durationMs: 1000, source: 'musicbrainz', verification: ver('c1'), score: 20, artistOk: false, reasons: ['artist-mismatch'], firstReleaseDate: '2001-05-01', releases: 3, official: 1, live: false },
+                    { kind: 'song', id: 'c2', artist: '甲', title: '乙 (Live)', album: null, durationMs: 99000, source: 'musicbrainz', verification: ver('c2'), score: 4, artistOk: true, reasons: ['version:live'], firstReleaseDate: '2009', releases: 1, official: 0, live: true },
+                  ] };
+                  return { hit: { kind: 'song', id: 'r1', artist: '甲', title: '乙', album: null, durationMs: 1000, source: 'musicbrainz', verification: ver('r1') }, candidates: [], level: 'fields', query: 'q', searched: ['fields'] };
+                })();
+                const g = matchGate; matchGate = null;
+                return g ? g.promise.then(() => body) : body;
               })()
             : url.includes('/library/search')
               ? { local: [], remote: [{ title: '乙', artist: '甲', album: null, verification: { source: 'MusicBrainz', url: 'https://musicbrainz.org/release/x', verifiedAt: Date.now() } }] }
@@ -377,6 +386,19 @@ const fetchMock = async (url, init) => {
     return { ok: false, status: 500, json: async () => ({ error: '喜欢服务内部错误' }) };
   }
   if (previewMock && url.includes('/library/preview')) return { ok: false, status: previewMock.status || 409, json: async () => ({ error: previewMock.error }) };
+  /* §3.16 在线歌直接播：POST /library/play-source（按 key 问平台搜音源）+ GET /stream-info（平台临时播放地址） */
+  if (url.includes('/dsh-music/api/library/play-source')) {
+    const req = init && init.body ? JSON.parse(String(init.body)) : {};
+    const hit = playSourceMock ? playSourceMock(req) : null;
+    return { ok: true, json: async () => hit || { found: false } };
+  }
+  if (url.includes('/dsh-music/stream-info')) {
+    const qs = String(url).replace(/^.*\?/, '');
+    const q = Object.fromEntries(new URLSearchParams(qs));
+    const info = playSourceMock ? playSourceMock({ platform: q.provider || 'netease', id: q.id || '' }) : null;
+    const st = info && info.stream;
+    return { ok: true, json: async () => (st || { ok: false, error: 'NO_STREAM' }) };
+  }
   /* 0.8.23 歌词反馈与修正：五个主机路由 */
   if (url.includes('/dsh-music/api/lyrics/candidates')) return { ok: true, json: async () => lyricsCandsMock };
   if (url.includes('/dsh-music/api/lyrics/pick')) return { ok: true, json: async () => lyricsFixMock.pick };
@@ -2480,11 +2502,18 @@ if (addBtn) {
   check('a muted imported row is rendered (likes tab)', !!mutedRow && typeof mutedRow.props.onClick === 'function');
   const b = fetchCalls.length;
   const dlStore = services['music'].download.source;
+  /* §3.16 改序：点行先问平台要流（异步），流拿不到才当场核实——「核实中」行要等探测落空才出现，
+   * 且它会在 match 命中、转下载队列后消失（matchEnd 'queued' 会删行）。用 matchGate 把 match
+   * 压在闸门后，正好观察中间态：探测已落空、match 还没回 → matching 里应是 front 的「核实音源中」行。
+   * 闸门要**先**架好（fetch 在 onClick 同步路径里就发出去了），再点行。 */
+  let release; matchGate = { promise: new Promise((r) => { release = r; }) };
   if (mutedRow) mutedRow.props.onClick({ stopPropagation: noop });
+  await tick();
   const matchingNow = (dlStore.getSnapshot().matching || []).slice();
-  check('the very same tick: a 「核实音源中」 row for this song (front=true) is already in the download store → the float can show it instantly',
+  check('after the stream probe misses, a 「核实音源中」 row (front=true) is in the download store → the float can show it instantly',
     matchingNow.length === 1 && matchingNow[0].status === 'checking' && matchingNow[0].front === true && matchingNow[0].title === '乙',
     JSON.stringify(matchingNow));
+  release(); matchGate = null;
   await tick();
   const slice1 = fetchCalls.slice(b).filter((u) => u.includes('/library/match') || u.includes('/dsh-music/api/download') && !u.includes('/status'));
   check('clicking an imported row without audio matches on the host + queues a verified download (not just “unplayable”)',
@@ -2542,6 +2571,78 @@ if (addBtn) {
     ingestMock = { ...ingestMock, running: false, finishedAt: 2, done: 1, found: 1, queued: 1, pending: 0 };
     await services['music'].ingest.refresh();
   }
+}
+/* §3.16 在线歌直接播（平台 30s 试听）：① 点没有本地音频的喜欢行 → 先问平台要流（play-source
+ * 搜到 + stream-info 给地址）→ 直接开播 preview 流（id=preview:歌手::歌名，带 preview:true），
+ * 不再走 match/download；② 播放栏给标题挂「试听」小标；③ preview 到点（30s 或 clipStartMs+30s）
+ * → 自动切下一首；④ 平台无流 → 回既有 match/download 流程（上面 withSources 块已验）。 */
+{
+  const likes316 = (sel) => sel({
+    keys: {}, dislikes: {}, loaded: true, error: null,
+    items: [
+      { key: 'k9', artist: '甲', title: '乙', trackId: null, audioUrl: null, inLibrary: false, durationMs: 1000, sources: {} },
+    ] });
+  libTabDefault = 'likes';
+  const tree316 = expand(music({ ...realProps, useUi: (sel) => sel({ ...uiStore.getSnapshot(), view: 'library' }), useLikes: likes316 }));
+  libTabDefault = 'library';
+  const row = walk(tree316).find((n) => cls(n) === 'dshm-row dshm-row-off');
+  check('§3.16: a likes row with no local audio renders muted', !!row && typeof row.props.onClick === 'function');
+  playerSvc.playTracks = realPlayTracks; /* 4b 装的桩只记录不写 store；这段要看真链，先还原 */
+  playSourceMock = (req) => (req && req.key
+    ? { found: true, platform: 'netease', id: '123' } /* play-source：按歌手 + 歌名搜出平台 id */
+    : { stream: { ok: true, url: 'https://cdn.example/x.mp3', preview: true } }); /* stream-info：给 30s 试听地址 */
+  const store316 = playerSvc.source;
+  store316.set({ queue: [], queueIndex: 0, track: null });
+  const b = fetchCalls.length;
+  if (row) row.props.onClick({ stopPropagation: noop });
+  await tick(); await tick();
+  const probe = fetchCalls.slice(b).filter((u) => u.includes('/library/play-source') || u.includes('/stream-info') || u.includes('/library/match'));
+  check('§3.16: clicking the row asks the host for a stream first (play-source → stream-info), before any match/download',
+    probe.some((u) => u.includes('/library/play-source')) && probe.some((u) => u.includes('/stream-info')) && !probe.some((u) => u.includes('/library/match')),
+    JSON.stringify(probe));
+  const s316 = store316.getSnapshot();
+  check('§3.16: the platform stream starts playing directly as a preview track (no library match, no download POST)',
+    !!s316.track && s316.track.id === 'preview:甲::乙' && s316.track.preview === true && s316.track.clipStartMs == null
+    && String(s316.track.audioUrl).includes('/dsh-music/stream?provider=netease&id=123')
+    && !fetchBodies.slice(b).some((x) => x.url.includes('/library/match') || x.url.includes('/dsh-music/api/download')),
+    JSON.stringify({ track: s316.track && { id: s316.track.id, preview: s316.track.preview, audioUrl: s316.track.audioUrl } }));
+  playSourceMock = null;
+}
+/* §3.16 播放栏「试听」小标：preview 轨 → dshm-playbar-badge（zh/en 文案 + tooltip）；普通轨没有 */
+{
+  const barProps = { ...baseProps, usePlayer: (sel) => sel({ ...playerState, track: { ...playerState.track, preview: true } }) };
+  const barTree = expand(music(barProps));
+  const badge = walk(barTree).find((n) => cls(n) === 'dshm-playbar-badge');
+  check('§3.16: the docked play bar marks a preview track with the 「试听」 badge (title + zh/en labels)',
+    !!badge && badge.props.title === 'preview30sTitle' && (badge.children || []).includes('preview30s')
+    && /preview30s: '试听'/.test(src) && /preview30s: 'Preview'/.test(src));
+  const plainBadge = walk(expand(music({ ...baseProps, usePlayer: (sel) => sel(playerState) }))).find((n) => cls(n) === 'dshm-playbar-badge');
+  check('§3.16: a plain track shows no badge', !plainBadge);
+}
+/* §3.16 试听片段到点自动切歌：preview 轨播到 30s（或 clipStartMs+30s）→ advance → 队列下一首。 */
+{
+  const store = playerSvc.source;
+  const audio = audioInstances[0];
+  playerSvc.source.set({ shuffle: false, repeat: 'all' });
+  const pv = (id, extra) => ({ id, title: id, artist: '甲', audioUrl: '/pv/' + id, preview: true, duration: null, ...extra });
+  realPlayTracks([pv('p1'), pv('p2', { clipStartMs: 5000 }), pv('p3')], 0, { source: { kind: 'likes' } });
+  audio.currentTime = 30; /* p1 无 clipStartMs → 30s 到点 */
+  const s1 = store.getSnapshot();
+  check('§3.16: a preview track moves on automatically at 30s (no clipStartMs)',
+    s1.queueIndex === 1 && s1.track.id === 'p2', JSON.stringify({ queueIndex: s1.queueIndex, track: s1.track && s1.track.id }));
+  audio.currentTime = 35; /* p2 clipStartMs=5000 → 截止 35s */
+  const s2 = store.getSnapshot();
+  check('§3.16: with clipStartMs the cutoff is clipStartMs + 30s',
+    s2.queueIndex === 2 && s2.track.id === 'p3', JSON.stringify({ queueIndex: s2.queueIndex, track: s2.track && s2.track.id }));
+  audio.currentTime = 36; /* p3 preview 但已到 30s+ → 到点应再切（repeat all 回 0） */
+  const s3 = store.getSnapshot();
+  check('§3.16: the last preview track loops back in repeat-all instead of stopping',
+    s3.queueIndex === 0 && s3.track.id === 'p1', JSON.stringify({ queueIndex: s3.queueIndex, track: s3.track && s3.track.id }));
+  store.set({ repeat: 'one' });
+  audio.currentTime = 31;
+  check('§3.16: repeat-one keeps replaying the preview instead of advancing',
+    store.getSnapshot().queueIndex === 0 && store.getSnapshot().track.id === 'p1', JSON.stringify(store.getSnapshot().track && store.getSnapshot().track.id));
+  playerSvc.source.set({ repeat: 'all', queue: [], queueIndex: 0 });
 }
 /* 十三期：后台音源扫描 → 实心圆图标钮（found）/ 淡色虚线（none）/ 普通（未扫描），三态同宽、行尾各列垂直对齐；命中条目不联网直接进下载队列；扫描进度 chip */
 {

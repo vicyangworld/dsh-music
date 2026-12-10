@@ -31,7 +31,7 @@ export function titleMatches(want, got) {
   return short.length >= 2 && long.includes(short)
 }
 
-/** 条目能走平台核实的平台列表（有导入 id 的）。 */
+/** 条目能走平台核实的平台列表（有导入 id 的）；取流顺序（streamFirst）同此序：netease → qq → qishui。 */
 export function platformIds(item) {
   const out = []
   const sources = item && item.sources && typeof item.sources === 'object' ? item.sources : {}
@@ -40,6 +40,14 @@ export function platformIds(item) {
     if (id != null && String(id).trim()) out.push({ platform, id: String(id).trim() })
   }
   return out
+}
+
+/** 条目自己的歌手 + 歌名（拆多人歌手串）：平台搜索兜底的入参。 */
+export function searchItem(item) {
+  const title = String((item && item.title) || '').trim()
+  if (!title) return null
+  const artist = String((item && item.artist) || '').trim()
+  return { artists: artist && !isUnknownArtist(artist) ? splitArtists(artist) : [], title }
 }
 
 /** 把"歌手裹在标题里"的导入标题拆成歌手 + 歌名："027.陈奕迅、王菲-因为爱情" → { artists: ['陈奕迅', '王菲'], title: '因为爱情' }。
@@ -175,6 +183,17 @@ export function createPlatformVerifier(opts = {}) {
     verify,
     canVerify: (item) => platformIds(item).length > 0
       || (canSearch && (!item?.artist || isUnknownArtist(item.artist)) && parseEmbeddedArtist(item?.title) !== null),
+    /** §3.16 在线歌直接播：拿条目的平台 id（没有就搜索）；命中顺手带规范曲名。 */
+    findSource: (item) => {
+      const ids = platformIds(item)
+      if (ids.length) return { platform: ids[0].platform, id: ids[0].id }
+      const s = searchItem(item)
+      if (!s) return null
+      return searchFallback(s, item).then((r) => {
+        const e = r.hit && r.hit.verification && r.hit.verification.evidence
+        return e ? { platform: e.platform, id: e.platformId, title: r.hit.title, artist: r.hit.artist } : null
+      })
+    },
   }
 }
 
