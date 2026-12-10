@@ -96,6 +96,12 @@ window.__ModuleLoader__.load({
       setLoudnessUnavailable: '当前这首歌用不了响度均衡，播放不受影响',
       setLoudnessActive: '已测得 {db} dBFS，补偿 {gain} dB',
       setLoudnessTag: '按文件里的 ReplayGain 标签：{db} dBFS，补偿 {gain} dB',
+      setEqLabel: '均衡器',
+      setEqHint: '十段（31 Hz – 16 kHz）：按口味挑一套预设，或自己拧。默认平曲、不动声音；抬起来的部分会先让出同样的余量，所以不削波、只会略轻一点。',
+      setEqPresetLabel: '预设', setEqPresetFlat: '平曲', setEqPresetPop: '流行', setEqPresetClassical: '古典', setEqPresetRock: '摇滚', setEqPresetVocal: '人声', setEqPresetBass: '低音增强', setEqCustom: '自定义',
+      setEqHeadroom: '整体让出 {db} dB 余量：抬起来的部分先压回去，不削波',
+      setEqBandsLabel: '各段增益', setEqBandAria: '{hz} 这一段的增益',
+      setEqBypassed: '均衡器现在用不了（这个环境，或这首歌浏览器没让插件处理声音），原样输出，播放不受影响',
       settingsFinishHint: '完成后随时能从右上角「设置」回来修改',
       welcomeSkip: '先随便看看',
       welcomePoint1: '播放本地曲库，歌词与歌手资料齐全',
@@ -911,6 +917,12 @@ window.__ModuleLoader__.load({
       setLoudnessUnavailable: 'Loudness equalisation is unavailable for this track; playback is unaffected',
       setLoudnessActive: 'Measured {db} dBFS, adjusting by {gain} dB',
       setLoudnessTag: 'From the ReplayGain tag in the file: {db} dBFS, adjusting by {gain} dB',
+      setEqLabel: 'Equaliser',
+      setEqHint: 'Ten bands from 31 Hz to 16 kHz: pick a preset or drag the faders. Flat by default, so the sound is untouched; boosted ranges give up the same headroom first, so nothing clips — it just gets slightly quieter.',
+      setEqPresetLabel: 'Preset', setEqPresetFlat: 'Flat', setEqPresetPop: 'Pop', setEqPresetClassical: 'Classical', setEqPresetRock: 'Rock', setEqPresetVocal: 'Vocal', setEqPresetBass: 'Bass boost', setEqCustom: 'Custom',
+      setEqHeadroom: 'Headroom: {db} dB. Boosted ranges are scaled back first, so nothing clips',
+      setEqBandsLabel: 'Band gains', setEqBandAria: '{hz} band gain',
+      setEqBypassed: 'The equaliser is unavailable here (this environment, or the browser will not let the plugin process this track); playback is unaffected',
       settingsFinishHint: 'You can come back any time via “Settings” in the top-right corner',
       welcomeSkip: 'Just browse',
       welcomePoint1: 'Play your local library with lyrics and artist profiles',
@@ -2298,6 +2310,20 @@ window.__ModuleLoader__.load({
 .dshm-winput:focus{border-color:var(--dsw-alias-brand-primary);}
 .dshm-winput::placeholder{color:var(--dsw-alias-label-secondary);}
 .dshm-whint-err{color:var(--dsw-alias-state-error-primary);}
+.dshm-eq{margin:14px 0 0;}
+.dshm-eq-curve{display:block;width:100%;height:64px;border-radius:10px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);}
+.dshm-eq-grid{stroke:var(--dsw-alias-border-l2);stroke-width:1;}
+.dshm-eq-mid{stroke:var(--dsw-alias-border-l3);stroke-width:1;}
+.dshm-eq-line{fill:none;stroke:var(--dsw-alias-brand-primary);stroke-width:1.5;stroke-linejoin:round;}
+.dshm-eq-headroom{margin:4px 0 0;font-size:11px;color:var(--dsw-alias-label-secondary);}
+.dshm-eq-bands{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;margin-top:10px;}
+.dshm-eq-fader{display:flex;flex-direction:column;align-items:center;gap:6px;padding:2px 0;border-radius:8px;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;outline:none;}
+.dshm-eq-fader:focus-visible{box-shadow:0 0 0 2px var(--dsw-alias-brand-primary) inset;}
+.dshm-eq-fader-track{position:relative;width:8px;height:120px;border-radius:999px;background:var(--dsw-alias-bg-layer-2);}
+.dshm-eq-fader-zero{position:absolute;left:-5px;right:-5px;top:50%;height:1px;background:var(--dsw-alias-border-l3);}
+.dshm-eq-fader-fill{position:absolute;left:0;right:0;border-radius:999px;background:var(--dsw-alias-brand-primary);opacity:.3;}
+.dshm-eq-fader-thumb{position:absolute;left:50%;width:16px;height:10px;border-radius:4px;background:var(--dsw-alias-brand-primary);transform:translate(-50%,50%);box-shadow:0 1px 3px var(--dsw-alias-bg-mask-2);}
+.dshm-eq-hz{font-size:10px;color:var(--dsw-alias-label-secondary);white-space:nowrap;}
 .dshm-wdots{display:flex;gap:6px;justify-content:center;margin-top:22px;}
 .dshm-wdot{width:6px;height:6px;border-radius:50%;background:var(--dsw-alias-border-l2);transition:all .2s;}
 .dshm-wdot-on{background:var(--dsw-alias-brand-primary);width:18px;border-radius:3px;}
@@ -6051,6 +6077,93 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
     const LOUD_BLOCK_SEC = 0.4;          // 一块 0.4 秒：比这短的瞬时不左右整体响度
     const dbToGain = (db) => Math.pow(10, db / 20);
 
+    /* ── §3.10 均衡器（十段，31 Hz – 16 kHz）——只借 dsh-music-panel 的形状（频点、±12 dB、预设品类），代码自己写 ──
+     * 频点照倍频程排：第一段低搁架、最后一段高搁架、中间 peaking（RBJ cookbook 的系数，Web Audio 的 BiquadFilterNode 就是它；
+     * 搁架斜率 S = 1，与那个节点的默认值一致，所以这里的频响公式算出来 = 节点实际做的）。
+     * 余量：抬了多少就先让出多少（看整条频响的最高点）——只有衰减、没有限幅，不变味、不削波，代价是整体略轻一点。 */
+    const EQ_FREQS = Object.freeze([31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000]);
+    const EQ_MAX_DB = 12;
+    const EQ_Q = 1.4;        /* peaking 段的 Q（约一个倍频程宽） */
+    const EQ_PRESETS = Object.freeze({
+      flat: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      pop: [-2, 0, 2, 4, 3, 1, -1, -1, 0, -1],
+      classical: [3, 2, 1, 0, 0, 0, -1, 0, 2, 3],
+      rock: [5, 4, 2, -1, -2, -1, 1, 3, 4, 5],
+      vocal: [-3, -2, -1, 1, 3, 4, 3, 2, 0, -1],
+      bass: [6, 5, 4, 2, 0, 0, 0, 0, 0, 0],
+    });
+    const EQ_PRESET_LABEL_KEY = (id) => 'setEqPreset' + id.charAt(0).toUpperCase() + id.slice(1);
+    const eqRound = (db) => Math.round(db * 10) / 10;
+    /* 偏好里读出来的曲线先消毒：夹到 ±12、取整到 0.1 dB、不是数当 0、不够十段补 0、多了截掉 */
+    function eqNormalizeBands(list) {
+      const src = Array.isArray(list) ? list : [];
+      const out = [];
+      for (let i = 0; i < EQ_FREQS.length; i += 1) {
+        const v = src[i];
+        out.push(typeof v === 'number' && isFinite(v) ? eqRound(Math.max(-EQ_MAX_DB, Math.min(EQ_MAX_DB, v))) : 0);
+      }
+      return out;
+    }
+    const eqIsFlat = (bands) => bands.every((db) => Math.abs(db) < 0.05);
+    /* 这套曲线是哪一套：等于某一套预设就是它，动过一段就是「自定义」 */
+    function eqPresetFor(bands) {
+      const hit = Object.keys(EQ_PRESETS).find((id) => EQ_PRESETS[id].every((db, i) => db === bands[i]));
+      return hit || 'custom';
+    }
+    function eqStateFrom(saved) {
+      const p = saved && typeof saved === 'object' ? saved : {};
+      const bands = eqNormalizeBands(p.bands);
+      return { on: p.on === true, bands, preset: eqPresetFor(bands) };
+    }
+    const eqKindOf = (i) => (i === 0 ? 'lowshelf' : i === EQ_FREQS.length - 1 ? 'highshelf' : 'peaking');
+    /* 一段的系数（a0 归一）：[b0, b1, b2, a1, a2] */
+    function eqCoefficients(kind, freq, db, sampleRate) {
+      const A = Math.pow(10, db / 40);
+      const w0 = 2 * Math.PI * Math.min(freq, sampleRate * 0.499) / sampleRate;
+      const cos = Math.cos(w0);
+      const sq = 2 * Math.sqrt(A) * (Math.sin(w0) / 2);
+      let b0; let b1; let b2; let a0; let a1; let a2;
+      if (kind === 'peaking') {
+        const alpha = Math.sin(w0) / (2 * EQ_Q);
+        b0 = 1 + alpha * A; b1 = -2 * cos; b2 = 1 - alpha * A;
+        a0 = 1 + alpha / A; a1 = -2 * cos; a2 = 1 - alpha / A;
+      } else if (kind === 'lowshelf') {
+        b0 = A * ((A + 1) - (A - 1) * cos + sq); b1 = 2 * A * ((A - 1) - (A + 1) * cos); b2 = A * ((A + 1) - (A - 1) * cos - sq);
+        a0 = (A + 1) + (A - 1) * cos + sq; a1 = -2 * ((A - 1) + (A + 1) * cos); a2 = (A + 1) + (A - 1) * cos - sq;
+      } else {
+        b0 = A * ((A + 1) + (A - 1) * cos + sq); b1 = -2 * A * ((A - 1) + (A + 1) * cos); b2 = A * ((A + 1) + (A - 1) * cos - sq);
+        a0 = (A + 1) - (A - 1) * cos + sq; a1 = 2 * ((A - 1) - (A + 1) * cos); a2 = (A + 1) - (A - 1) * cos - sq;
+      }
+      return [b0 / a0, b1 / a0, b2 / a0, a1 / a0, a2 / a0];
+    }
+    /* 一段在某个频点的幅度（dB）：H(e^jw) = (b0 + b1·z⁻¹ + b2·z⁻²) / (1 + a1·z⁻¹ + a2·z⁻²) */
+    function eqSectionDb(kind, freq, db, sampleRate, at) {
+      const [b0, b1, b2, a1, a2] = eqCoefficients(kind, freq, db, sampleRate);
+      const w = 2 * Math.PI * at / sampleRate;
+      const c1 = Math.cos(w); const s1 = Math.sin(w); const c2 = Math.cos(2 * w); const s2 = Math.sin(2 * w);
+      const nr = b0 + b1 * c1 + b2 * c2; const ni = -(b1 * s1 + b2 * s2);
+      const dr = 1 + a1 * c1 + a2 * c2; const di = -(a1 * s1 + a2 * s2);
+      const ratio = Math.sqrt((nr * nr + ni * ni) / (dr * dr + di * di));
+      return 20 * Math.log10(ratio || 1e-12);
+    }
+    /* 整条曲线在某个频点的幅度：各段串在一起，幅度相乘 = 分贝相加 */
+    function eqResponseDb(bands, freq, sampleRate) {
+      const rate = sampleRate > 0 ? sampleRate : 48000;
+      let db = 0;
+      for (let i = 0; i < EQ_FREQS.length; i += 1) { if (bands[i]) db += eqSectionDb(eqKindOf(i), EQ_FREQS[i], bands[i], rate, freq); }
+      return db;
+    }
+    /* 曲线图与余量共用的细网格：20 Hz – 20 kHz，每个倍频程 24 个点 */
+    const EQ_CURVE_HZ = Object.freeze(Array.from({ length: 241 }, (_, i) => 20 * Math.pow(1000, i / 240)));
+    /* 余量（dB，≤ 0）：整条频响的最高点让到 0；平曲线、只有衰减的曲线不用让 */
+    function eqHeadroomDb(bands, sampleRate) {
+      if (eqIsFlat(bands)) return 0;
+      const rate = sampleRate > 0 ? sampleRate : 48000;
+      let top = 0;
+      for (let i = 0; i < EQ_CURVE_HZ.length; i += 1) top = Math.max(top, eqResponseDb(bands, EQ_CURVE_HZ[i], rate));
+      return top > 0 ? -top : 0;
+    }
+
     /** 响度表：add(samples, vol) 喂时间域样本（样本是元素音量 vol 之后的，内部除回去），
      *  read() 出 null（量得还不够）或 { db, sec, gatedSec, peakDb }。
      *  db：过门块的平均功率 → dBFS；sec：累计喂入的秒数；gatedSec：过绝对门的秒数；
@@ -6232,6 +6345,10 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         /* §3.2 重开之后摆回来的那一首（队列、歌名、位置都在，还没出声）：按播放 = 从原位置接着放；一装歌就清掉 */
         resumable: false,
         autoSkip: prefs.autoSkip !== false, /* §3.1 放不出来时自动跳下一首（设置里可关） */
+        /* §3.10 均衡器：开关和十段曲线存偏好（eq: { on, bands }），preset 由曲线推出来不存；
+         * eqBypassed = 这首歌 / 这个环境用不了（跨源探不通、上下文卡死、内核没有 Web Audio），原样输出、照常放 */
+        eq: eqStateFrom(prefs.eq),
+        eqBypassed: false,
         /* §3.3 睡眠定时器：sleepAt 截止时间戳（墙钟；过期的不再恢复）、sleepMinutes 选的档（非档位的自定值记 0）、
          * sleepAfter「播完这首停」、sleepLeftMs 倒计时（每秒更新，给界面显示）。前两样存偏好，重开之后对得上。 */
         sleepAt: typeof prefs.sleepAt === 'number' && prefs.sleepAt > Date.now() ? prefs.sleepAt : null,
@@ -6444,6 +6561,9 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       let source = null;       // createMediaElementSource 的节点：非空 = 当前元素已被接管
       let analyser = null;
       let trim = null;         // 增益节点
+      let eqChain = null;      // §3.10 均衡器那一串（余量增益 + 10 个滤波器）；非空 = 接在分析器与补偿增益之间
+      let eqBandsLive = null;  // §3.10 那一串现在用的曲线（拧的时候只动变了的那几段）
+      let eqBypassed = false;  // §3.10 均衡器现在使不上劲（与状态里的 eqBypassed 同步）
       let wave = null;         // 分析节点的时间域样本
       let since = 0;           // 上次取样本时上下文走到第几秒
       let stuck = 0;           // 上下文不是 running 的累计秒数
@@ -6623,6 +6743,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         else set({ rescanning: false, error: t('audioFailGone'), errorCase: 'gone' });
       }
       const loudOn = () => snap().loudnessEnabled;
+      const eqActive = () => { const e = snap().eq; return !!(e && e.on && !eqIsFlat(e.bands)); };   // §3.10：开着且不平才接滤波器
+      const graphWanted = () => loudOn() || eqActive();
       const withCorsParam = (url) => url + (url.includes('?') ? '&' : '?') + 'cors=1';
       const isCorsSrc = (url) => /[?&]cors=1(&|$)/.test(url);
 
@@ -6655,7 +6777,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       /* 加载某地址时该不该带 crossorigin：''（不带）、'anonymous'、或者一个.resolve 成这两者之一的 Promise（要现探）。
        *  响度均衡关着 / 这个页面救不回来 / 本来就同源 / 这条路已知不能带 → 一律 ''，与从前逐字节相同。 */
       function loudCrossOriginFor(url) {
-        if (!loudOn() || loudDead || !AudioCtor || !isCrossOriginUrl(url)) return '';
+        if (!graphWanted() || loudDead || !AudioCtor || !isCrossOriginUrl(url)) return '';
         const prefix = mediaRoutePrefix(url);
         if (prefix && noCorsFor.has(prefix)) return '';
         const known = prefix ? corsMemo.get(prefix) : undefined;
@@ -6812,14 +6934,19 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       }
       function detachGraph() {
         stopMeter();
-        source = analyser = trim = wave = null;
+        source = analyser = trim = wave = eqChain = eqBandsLive = null;
       }
 
-      /* 播放 / 上下文跑起来时调：把当前元素接进 Web Audio（只接一次）。 */
+      /* 播放 / 上下文跑起来时调：把当前元素接进 Web Audio（只接一次）。响度均衡、均衡器（开着且不平）谁要用就接。 */
       function loudOnPlay() {
-        if (!loudOn() || loudDead || source || !AudioCtor || !audio || !snap().track) return;
+        if (!graphWanted() || loudDead || source || !AudioCtor || !audio || !snap().track) return;
         const el = audio;
-        if (isCrossOriginUrl(el.currentSrc || el.src) && el.crossOrigin !== 'anonymous') { setLoud({ state: 'unavailable' }); return; }
+        if (isCrossOriginUrl(el.currentSrc || el.src) && el.crossOrigin !== 'anonymous') {
+          /* 没按跨源准备：响度均衡管不着；均衡器也只能旁路（照常放） */
+          if (loudOn()) setLoud({ state: 'unavailable' });
+          if (eqActive()) setEqBypass(true, 'no-cors');
+          return;
+        }
         try {
           if (!actx) {
             actx = new AudioCtor({ latencyHint: 'playback' });
@@ -6828,34 +6955,41 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           if (actx.state !== 'running') {
             const p = actx.resume && actx.resume();
             if (p && p.catch) p.catch(() => {});
-            if (snap().loudness.state !== 'waiting') setLoud({ state: 'waiting' });
+            if (loudOn() && snap().loudness.state !== 'waiting') setLoud({ state: 'waiting' });
             return;
           }
-          /* 先把图里不挨着元素的部分接好，最后才接元素：中途出错也不会把元素变成哑的 */
+          /* 先把图里不挨着元素的部分接好，最后才接元素：中途出错也不会把元素变成哑的。
+           * 分析器在均衡器之前（响度量表的是原信号），补偿增益在均衡器之后（量到多少补多少）——两张互不干扰 */
           const an = actx.createAnalyser();
           an.fftSize = 8192;
           an.smoothingTimeConstant = 0;
+          const chain = eqActive() && eqSupported() ? buildEqChain(snap().eq.bands) : null;
           const g = actx.createGain();
-          an.connect(g);
+          if (chain) chain.tail.connect(g); else an.connect(g);
           g.connect(actx.destination);
           const src = actx.createMediaElementSource(el);
           src.connect(an);
+          if (chain) an.connect(chain.head);
           source = src;
           analyser = an;
           trim = g;
+          eqChain = chain;
           wave = new Float32Array(an.fftSize);
           beginTrack();
           startMeter();
+          setEqBypass(false);
+          if (eqActive() && !chain) setEqBypass(true, 'unsupported');   /* 内核没有双二阶滤波器：响度照旧，均衡器旁路 */
         } catch (err) {
           note('loudness.capture-failed', { message: String((err && err.message) || err) });
           detachGraph();
-          setLoud({ state: 'unavailable' });
+          if (loudOn()) setLoud({ state: 'unavailable' });
+          if (eqActive()) setEqBypass(true, 'capture-failed');
         }
       }
 
       /* 每 100 毫秒：取上次之后新到的样本，喂给响度表，按测量调补偿。 */
       function tick() {
-        if (!actx || !analyser || !trim || !audio || !loudOn()) return;
+        if (!actx || !analyser || !trim || !audio || !graphWanted()) return;
         const el = audio;
         if (!snap().track || el.paused) return;
         const now = actx.currentTime;
@@ -6945,6 +7079,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         const prefix = mediaRoutePrefix(url);
         if (reason === 'context-lost' || !isCrossOriginUrl(url)) loudDead = true;
         else if (prefix) { corsMemo.set(prefix, false); noCorsFor.add(prefix); }
+        if (eqActive()) setEqBypass(true, reason, prefix);
         flushLoudness();
         swapElement(url, !el.paused, el.currentTime);
         setLoud({ state: 'unavailable', measuredDb: null, gainDb: 0, peakDb: null, from: null });
@@ -6960,6 +7095,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         revertGen += 1;
         if (prefix) { corsMemo.set(prefix, false); noCorsFor.add(prefix); }
         note('loudness.reverted', { route: prefix });
+        if (eqActive()) setEqBypass(true, 'load-failed', prefix);
         setLoud({ state: 'unavailable', measuredDb: null, gainDb: 0, peakDb: null, from: null });
         set({ loading: true, error: null });
         /* 元素已被接管：去掉 crossorigin 重载照样是哑的，只能换一个干净元素接着放 */
@@ -6982,9 +7118,10 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         if (!enabled) {
           jobGen += 1; /* §3.8：正在后台量的那一遍作废 */
           flushLoudness();
-          stopMeter();
+          if (!eqActive()) stopMeter();
           applyTrim(0, 0.3);   // 图还留着（元素接管后回不去），只是不再补
           setLoud({ state: 'idle', gainDb: 0, from: null });
+          applyEqChange();
           return;
         }
         if (!audio || !snap().track) { setLoud({ state: 'idle', from: null }); return; }
@@ -6994,6 +7131,112 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         if (isCrossOriginUrl(url) && audio.crossOrigin !== 'anonymous') loadTrack(snap().track, !audio.paused, { resumeAt: audio.currentTime });
         else if (!audio.paused) loudOnPlay();
         else setLoud({ state: 'idle', from: null });   // 暂停中：按播放时再接管
+      }
+
+      /* ── §3.10 均衡器：一串 = 余量增益 + 10 个双二阶滤波器，接在分析器与补偿增益之间。
+       *    要接管不了（见 loudOnPlay / escape / revertCors）就旁路：照常放、状态里说一声。 ── */
+      const eqSupported = () => !!actx && typeof actx.createBiquadFilter === 'function';
+      /* 插进分析器与补偿增益之间：先断开原来那条，两头都接好才算接上；没接上就把直连接回去（宁可不过均衡器，也不能哑） */
+      function insertEqChain(chain) {
+        try { analyser.disconnect(trim); } catch (err) { return false; }
+        try { chain.tail.connect(trim); analyser.connect(chain.head); }
+        catch (err) { try { analyser.connect(trim); } catch (e) { /* 接不回去：后面按接管失败处理 */ } return false; }
+        return true;
+      }
+      function buildEqChain(bands) {
+        const pre = actx.createGain();   /* 余量：抬了多少先让出多少（接上去之前就定好，不过一瞬间的满增益） */
+        pre.gain.value = dbToGain(eqHeadroomDb(bands, actx.sampleRate));
+        const filters = EQ_FREQS.map((hz, i) => {
+          const f = actx.createBiquadFilter();
+          f.type = eqKindOf(i);
+          f.frequency.value = hz;
+          f.Q.value = EQ_Q;
+          f.gain.value = bands[i];
+          return f;
+        });
+        pre.connect(filters[0]);
+        for (let i = 0; i < filters.length - 1; i += 1) filters[i].connect(filters[i + 1]);
+        eqBandsLive = bands.slice();
+        return { filters, head: pre, tail: filters[filters.length - 1] };
+      }
+      /* 拧曲线：只动变了的那几段（50 ms 滑过去，不出咔哒声），余量跟着重设 */
+      function tuneEqChain(chain, bands) {
+        if (eqBandsLive && bands.every((db, i) => db === eqBandsLive[i])) return;
+        const now = actx.currentTime;
+        chain.filters.forEach((f, i) => { if (!eqBandsLive || bands[i] !== eqBandsLive[i]) f.gain.setTargetAtTime(bands[i], now, 0.05); });
+        chain.head.gain.setTargetAtTime(dbToGain(eqHeadroomDb(bands, actx.sampleRate)), now, 0.05);
+        eqBandsLive = bands.slice();
+      }
+      /* 把那一串从图里摘掉，分析器重新直连补偿增益（= 从前那张图） */
+      function dropEqChain() {
+        const chain = eqChain;
+        eqChain = null;
+        eqBandsLive = null;
+        if (!chain || !analyser || !trim) return;
+        try { analyser.disconnect(chain.head); } catch { /* 本来就没接 */ }
+        try { chain.tail.disconnect(trim); } catch { /* 同上 */ }
+        /* 那一串内部的接线也拆掉：不留悬着的节点 */
+        chain.filters.forEach((f) => { try { f.disconnect(); } catch (e) { /* 同上 */ } });
+        try { chain.head.disconnect(); } catch (e) { /* 同上 */ }
+        analyser.connect(trim);
+      }
+      /* 均衡器的状态变了 / 图刚立起来：按「现在该不该有这一串」接上、调一下或摘掉 */
+      function applyEqChange() {
+        if (eqBypassed && !eqActive()) setEqBypass(false);
+        if (!analyser || !trim || !actx) return;
+        const active = eqActive();
+        if (!active) { if (eqChain) dropEqChain(); return; }
+        if (!eqSupported()) { setEqBypass(true, 'unsupported'); return; }
+        if (!eqChain) {
+          try {
+            const chain = buildEqChain(snap().eq.bands);
+            if (insertEqChain(chain)) { eqChain = chain; setEqBypass(false); }
+            else { dropEqChain(); setEqBypass(true, 'capture-failed'); }
+          } catch (err) {
+            note('loudness.capture-failed', { message: 'eq: ' + String((err && err.message) || err) });
+            dropEqChain();
+            setEqBypass(true, 'capture-failed');
+          }
+        } else tuneEqChain(eqChain, snap().eq.bands);
+        if (eqChain && !timer) startMeter();   /* 上下文卡死 / 跨源被掐的看门狗，均衡器自己也要 */
+      }
+      const eqRoute = () => (audio ? mediaRoutePrefix(audio.currentSrc || audio.src) : null);
+      function setEqBypass(on, reason, route) {
+        if (eqBypassed === on) return;
+        eqBypassed = on;
+        set({ eqBypassed: on });
+        if (on) note('eq.bypassed', { reason, route: route !== undefined ? route : eqRoute() });
+      }
+      /* 现在就该有图：立起来（或已在放就立刻接管），已经接管了就按需插那一串 */
+      function ensureGraph() {
+        if (!eqActive()) return;
+        if (!AudioCtor || loudDead) { setEqBypass(true, loudDead ? 'stalled' : 'no-web-audio'); return; }
+        if (!audio || !snap().track) return;   /* 还没放歌：放的时候再说 */
+        if (source) { applyEqChange(); return; }
+        if (!audio.paused) loudOnPlay();
+      }
+      function commitEq() {
+        if (eqActive()) ensureGraph();
+        else applyEqChange();
+        if (!graphWanted()) stopMeter();
+      }
+      function setEqOn(on) {
+        const next = !!on;
+        if (next === snap().eq.on) return;
+        set({ eq: { on: next, bands: snap().eq.bands, preset: snap().eq.preset } });
+        writePrefs({ eq: { on: next, bands: snap().eq.bands } });
+        commitEq();
+      }
+      function setEqBands(bands) {
+        const next = eqNormalizeBands(bands);
+        const on = snap().eq.on;
+        set({ eq: { on, bands: next, preset: eqPresetFor(next) } });
+        writePrefs({ eq: { on, bands: next } });
+        commitEq();
+      }
+      function setEqPreset(id) {
+        if (!EQ_PRESETS[id]) return;
+        setEqBands(EQ_PRESETS[id]);
       }
 
       function loadTrack(track, autoplay, opts) {
@@ -7012,6 +7255,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           if (source && cross !== 'anonymous' && isCrossOriginUrl(url)) {
             swapElement(null);
             setLoud({ state: loudOn() ? 'unavailable' : 'idle', measuredDb: null, gainDb: 0, peakDb: null });
+            if (eqActive()) setEqBypass(true, 'no-cors', mediaRoutePrefix(url));
             if (!audio) return;
           }
           const el = audio;
@@ -7719,6 +7963,9 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         setMode,
         cycleMode,
         setLoudness,
+        setEqOn,
+        setEqBands,
+        setEqPreset,
         setAutoSkip(on) {
           const autoSkip = !!on;
           if (autoSkip === snap().autoSkip) return;
@@ -7744,7 +7991,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         /* §3.8：曲库到了登记事实（常驻宿主订阅曲库时调）；页面可见性 / 面板开关变化时踢一脚 */
         noteTracks,
         kickLoudnessJob,
-        rules: Object.freeze({ loudSourceFor, tagToSource, RG_REF_DB, PREMEASURE_MAX_BYTES, afterFailure, classifyFailure, hasNextTrack, SKIP_DELAY_MS, MAX_CONSECUTIVE_SKIPS, queueInsertAfter, queueMove, queueRemove, resumeEntry, resumeView, resumeTrack, RESUME_MAX, PROGRESS_MS }),
+        rules: Object.freeze({ loudSourceFor, tagToSource, RG_REF_DB, PREMEASURE_MAX_BYTES, afterFailure, classifyFailure, hasNextTrack, SKIP_DELAY_MS, MAX_CONSECUTIVE_SKIPS, queueInsertAfter, queueMove, queueRemove, resumeEntry, resumeView, resumeTrack, RESUME_MAX, PROGRESS_MS,
+          EQ_FREQS, EQ_MAX_DB, EQ_PRESETS, EQ_CURVE_HZ, eqNormalizeBands, eqIsFlat, eqPresetFor, eqCoefficients, eqResponseDb, eqHeadroomDb }),
         stop,
         dispose,
       };
@@ -8635,6 +8883,22 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         className: cx('dshm-wchip', loudOn === value && 'dshm-wchip-on'),
         onClick: () => { player.setLoudness(value); },
       }, label);
+      /* §3.10 均衡器：开关 + 十段曲线存偏好（eq: { on, bands }），预设是从曲线推出来的（custom = 自己拧过）。
+       * 选择器防守：老状态对象里可能还没有 eq。这首歌 / 这个环境接管不了（eqBypassed）→ 下面说一声。 */
+      const eqOn = usePlayer((s) => !!(s.eq && s.eq.on));
+      const eqBands = usePlayer((s) => (s.eq && Array.isArray(s.eq.bands) ? s.eq.bands : EQ_PRESETS.flat));
+      const eqPreset = usePlayer((s) => (s.eq && s.eq.preset) || eqPresetFor(s.eq && Array.isArray(s.eq.bands) ? s.eq.bands : EQ_PRESETS.flat));
+      const eqBypassed = usePlayer((s) => !!(s.eq && s.eq.on && s.eqBypassed));
+      const eqChip = (value, label) => h('button', {
+        key: 'eq' + String(value), type: 'button', role: 'radio', 'aria-checked': eqOn === value,
+        className: cx('dshm-wchip', eqOn === value && 'dshm-wchip-on'),
+        onClick: () => { player.setEqOn(value); },
+      }, label);
+      const eqPresetChip = (id, label) => h('button', {
+        key: 'eqp' + id, type: 'button', role: 'radio', 'aria-checked': eqPreset === id,
+        className: cx('dshm-wchip', eqPreset === id && 'dshm-wchip-on'),
+        onClick: () => { player.setEqPreset(id); },
+      }, label);
       /* §3.1 播放失败策略的开关（与响度均衡同一套 wchip 形态） */
       const autoSkip = usePlayer((s) => s.autoSkip);
       const autoSkipChip = (value, label) => h('button', {
@@ -8669,6 +8933,18 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
               loudChip(true, t('setLoudnessOn')), loudChip(false, t('setLoudnessOff')))),
           h('p', { className: 'dshm-whint' }, t('setLoudnessHint')),
           loudStatus ? h('p', { className: 'dshm-whint', role: 'status' }, loudStatus) : null,
+          h('div', { className: 'dshm-wgroup' },
+            h('div', { className: 'dshm-wlabel', id: 'dshm-set-eq-label' }, t('setEqLabel')),
+            h('div', { className: 'dshm-wchips', role: 'radiogroup', 'aria-labelledby': 'dshm-set-eq-label' },
+              eqChip(true, t('setLoudnessOn')), eqChip(false, t('setLoudnessOff')))),
+          h('p', { className: 'dshm-whint' }, t('setEqHint')),
+          eqOn ? h('div', { className: 'dshm-eq' },
+            h('div', { className: 'dshm-wlabel', id: 'dshm-set-eqpreset-label' }, t('setEqPresetLabel')),
+            h('div', { className: 'dshm-wchips', role: 'radiogroup', 'aria-labelledby': 'dshm-set-eqpreset-label' },
+              Object.keys(EQ_PRESETS).map((id) => eqPresetChip(id, t(EQ_PRESET_LABEL_KEY(id)))),
+              eqPreset === 'custom' ? eqPresetChip('custom', t('setEqCustom')) : null),
+            h(EqEditor, { t, bands: eqBands, onChange: (bands) => { player.setEqBands(bands); } }),
+            eqBypassed ? h('p', { className: 'dshm-whint', role: 'status' }, t('setEqBypassed')) : null) : null,
           composerControls !== undefined ? h('div', { className: 'dshm-wgroup' },
             h('div', { className: 'dshm-wlabel', id: 'dshm-set-composer-label' }, t('setComposerLabel')),
             h('div', { className: 'dshm-wchips', role: 'radiogroup', 'aria-labelledby': 'dshm-set-composer-label' },
@@ -8977,6 +9253,72 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           h('div', { className: 'dshm-modal-actions' },
             h('button', { type: 'button', className: 'dshm-wbtn', onClick: onClose }, t('closeBtn'))))),
         confirmDialog);
+    }
+
+    /* ── §3.10 均衡器的三个小件 ── */
+    /* 曲线：画十段合起来的频响（固定 ±12 dB 的窗口，中线上方是抬、下方是挖）——所以某一段的曲线正好过它的滑条 */
+    function EqCurve({ bands }) {
+      const W = 240; const H = 64; const half = (H - 4) / 2;
+      const yOf = (db) => H / 2 - db * half / EQ_MAX_DB;
+      const pts = EQ_CURVE_HZ.map((hz, i) => [(i / (EQ_CURVE_HZ.length - 1)) * W, yOf(eqResponseDb(bands, hz))]);
+      return h('svg', { className: 'dshm-eq-curve', viewBox: '0 0 ' + W + ' ' + H, 'aria-hidden': true, focusable: false },
+        [-EQ_MAX_DB, -6, 0, 6, EQ_MAX_DB].map((db) => h('line', { key: 'g' + db, className: db === 0 ? 'dshm-eq-mid' : 'dshm-eq-grid', x1: 0, x2: W, y1: yOf(db), y2: yOf(db) })),
+        h('polyline', { className: 'dshm-eq-line', points: pts.map((p) => p[0].toFixed(1) + ',' + p[1].toFixed(2)).join(' ') }));
+    }
+    /* 一段：竖向滑条——按住拖，或键盘（上下 1 dB、PageUp / PageDown 3 dB、Home / End 到头） */
+    function EqFader({ hz, value, label, onChange }) {
+      const ref = useRef(null);
+      const dragging = useRef(false);
+      const fromEvent = (e) => {
+        const el = ref.current;
+        if (!el || typeof el.getBoundingClientRect !== 'function') return null;
+        const r = el.getBoundingClientRect();
+        const bottom = r.bottom != null ? r.bottom : r.top + r.height;
+        return bottom > r.top ? Math.min(1, Math.max(0, (bottom - e.clientY) / (bottom - r.top))) : null;
+      };
+      const put = (f) => { if (f != null) onChange(Math.round(f * EQ_MAX_DB * 2 - EQ_MAX_DB)); };
+      const step = (d) => onChange(Math.max(-EQ_MAX_DB, Math.min(EQ_MAX_DB, value + d)));
+      return h('div', {
+        ref, className: 'dshm-eq-fader', role: 'slider', tabIndex: 0, 'aria-label': label,
+        'aria-orientation': 'vertical', 'aria-valuemin': -EQ_MAX_DB, 'aria-valuemax': EQ_MAX_DB,
+        'aria-valuenow': value, 'aria-valuetext': (value > 0 ? '+' : '') + value + ' dB',
+        onPointerDown: (e) => {
+          if (e.button != null && e.button !== 0) return;
+          e.preventDefault();
+          dragging.current = true;
+          try { e.currentTarget.setPointerCapture(e.pointerId); } catch { if (typeof window !== 'undefined') window.addEventListener('pointerup', () => { dragging.current = false; }, { once: true }); }
+          put(fromEvent(e));
+        },
+        onPointerMove: (e) => { if (dragging.current) put(fromEvent(e)); },
+        onPointerUp: () => { dragging.current = false; },
+        onPointerCancel: () => { dragging.current = false; },
+        onKeyDown: (e) => {
+          if (e.key === 'ArrowUp' || e.key === 'ArrowRight') { step(1); e.preventDefault(); }
+          else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') { step(-1); e.preventDefault(); }
+          else if (e.key === 'PageUp') { step(3); e.preventDefault(); }
+          else if (e.key === 'PageDown') { step(-3); e.preventDefault(); }
+          else if (e.key === 'Home') { onChange(-EQ_MAX_DB); e.preventDefault(); }
+          else if (e.key === 'End') { onChange(EQ_MAX_DB); e.preventDefault(); }
+        },
+      },
+      h('div', { className: 'dshm-eq-fader-track', 'aria-hidden': true },
+        h('span', { className: 'dshm-eq-fader-zero' }),
+        h('span', { className: 'dshm-eq-fader-fill', style: value >= 0 ? { bottom: '50%', height: (value / EQ_MAX_DB * 50) + '%' } : { top: '50%', height: (-value / EQ_MAX_DB * 50) + '%' } }),
+        h('span', { className: 'dshm-eq-fader-thumb', style: { bottom: ((value + EQ_MAX_DB) / (EQ_MAX_DB * 2) * 100) + '%' } })),
+      h('span', { className: 'dshm-eq-hz', 'aria-hidden': true }, hz >= 1000 ? (hz / 1000) + 'k' : String(hz)));
+    }
+    /* 编辑区：曲线 + 一句让了多少余量 + 十段 */
+    function EqEditor({ t, bands, onChange }) {
+      const hzText = (hz) => (hz >= 1000 ? (hz / 1000) + ' kHz' : hz + ' Hz');
+      const head = eqHeadroomDb(bands);
+      return h('div', { className: 'dshm-eq-editor' },
+        h(EqCurve, { bands }),
+        head < 0 ? h('p', { className: 'dshm-eq-headroom' }, fmt(t('setEqHeadroom'), { db: Math.round(-head * 10) / 10 })) : null,
+        h('div', { className: 'dshm-eq-bands', role: 'group', 'aria-label': t('setEqBandsLabel') },
+          EQ_FREQS.map((hz, i) => h(EqFader, {
+            key: hz, hz, value: bands[i], label: fmt(t('setEqBandAria'), { hz: hzText(hz) }),
+            onChange: (db) => { const next = bands.slice(); next[i] = db; onChange(next); },
+          }))));
     }
 
     function Slider({ value, onChange, label, disabled, className }) {
