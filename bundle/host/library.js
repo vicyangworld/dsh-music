@@ -92,7 +92,8 @@ export function createLibrary({ storage, config = {}, logger, onScanned }) {
     const id = trackId(source, relative(root, file.path))
     const cached = cache.entries[file.path]
     let meta
-    if (cached && cached.mtimeMs === st.mtimeMs && cached.size === st.size) {
+    /* §3.8：老版本写的缓存条目没有 replayGain 这一项 → 文件没动过也重新探测一次，补上它 */
+    if (cached && cached.mtimeMs === st.mtimeMs && cached.size === st.size && Object.hasOwn(cached, 'replayGain')) {
       meta = cached
     } else {
       let probed
@@ -100,7 +101,7 @@ export function createLibrary({ storage, config = {}, logger, onScanned }) {
         probed = await reader.probe(file.path)
       } catch (err) {
         warn(`dsh-music: 读取标签失败 ${file.path}: ${err.message}`)
-        probed = { title: null, artist: null, album: null, duration: null, hasCover: false, coverCodec: null }
+        probed = { title: null, artist: null, album: null, duration: null, hasCover: false, coverCodec: null, replayGain: null }
       }
       const fallback = parseFileName(basename(file.path, extname(file.path)))
       meta = {
@@ -112,6 +113,7 @@ export function createLibrary({ storage, config = {}, logger, onScanned }) {
         duration: probed.duration,
         hasCover: probed.hasCover,
         coverCodec: probed.coverCodec,
+        replayGain: probed.replayGain || null,
       }
       cache.entries[file.path] = meta
     }
@@ -166,6 +168,9 @@ export function createLibrary({ storage, config = {}, logger, onScanned }) {
         format: r.format,
         source: r.source,
         audioUrl: `/dsh-music/audio/${r.id}`,
+        /* §3.8：文件里的 ReplayGain（有才带）与文件大小（后台预量据此跳过太大的） */
+        ...(r.meta.replayGain ? { replayGain: r.meta.replayGain } : {}),
+        size: r.meta.size,
         coverUrl: r.meta.hasCover ? `/dsh-music/cover/${r.id}` : null,
       }))
       scannedAt = Date.now()

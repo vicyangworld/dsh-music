@@ -6792,6 +6792,220 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     !liveEl().paused && fw.player.source.getSnapshot().loudnessEnabled === false && ctxs.length === nCtxF && !meterSince(markF));
   fw.close();
   localStorage.setItem('dsh-music.prefs', JSON.stringify({ ...prefsNow(), loudness: true }));
+  /* ── 5z6b) §3.8 ReplayGain + 后台预量（思路来自 dsh-music-panel，代码自写）：文件里带标签的歌第一次听就按标签补；
+   *    没标签的本地歌在面板开着、没放歌时拉下来解码、整首量一遍存起来（和现场量同一套量法）。
+   *    这首按哪个数补：整首量过的记录 > 文件标签 > 现场量的零碎记录。假的 OfflineAudioContext 按文件代号交出一段合成波形。 ── */
+  {
+    const prefsKeep8 = localStorage.getItem('dsh-music.prefs'); const loudKeep8 = localStorage.getItem('dsh-music.loudness');
+    const realFetch8 = sandbox.fetch; const transport8 = sandbox.__DSH_TRANSPORT__; const ac8 = sandbox.AudioContext;
+    const hold8 = FakeAudioContext.HOLD; const fails8 = FakeAudioContext.TAP_FAILS; const vis8 = sandbox.document.visibilityState;
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const until = async (cond, max = 6000) => { const t0 = Date.now(); while (!cond() && Date.now() - t0 < max) await sleep(25); return cond(); };
+    const LOUD_DB = (amp) => -14 - DB(amp); /* 目标响度 −14 dBFS 减去量到的，就是该补的增益 */
+    try {
+      FakeAudioContext.HOLD = false; FakeAudioContext.TAP_FAILS = false;
+      sandbox.AudioContext = FakeAudioContext;
+      delete sandbox.__DSH_TRANSPORT__;
+      localStorage.setItem('dsh-music.prefs', JSON.stringify({ ...prefsNow(), loudness: true }));
+      localStorage.removeItem('dsh-music.loudness');
+
+      /* ── A. 规则（纯函数） ── */
+      const r8 = open(); const rules = r8.player.rules; r8.close();
+      const tagA = { gainDb: -7.89, peakDb: -0.49 };
+      const tagSrc = rules.tagToSource(tagA);
+      check('§3.8 规则：标签换算——增益 −7.89 dB → 参考水位 −18 − (−7.89) = −10.11 dBFS，峰值照收',
+        tagSrc.kind === 'tag' && near(tagSrc.l, -10.11, 1e-9) && near(tagSrc.p, -0.49, 1e-9), JSON.stringify(tagSrc));
+      check('§3.8 规则：标签残缺（没有增益 / 不是数）→ 当没有标签；有增益没峰值 → 峰值按未知',
+        rules.tagToSource(null) === null && rules.tagToSource({ peakDb: -1 }) === null && rules.tagToSource({ gainDb: NaN }) === null && rules.tagToSource({ gainDb: 'x' }) === null
+        && rules.tagToSource({ gainDb: 3 }).p === null);
+      const whole = { l: -30, p: -9, t: 180, at: 5, w: 1 }; const part = { l: -20, p: -2, t: 12, at: 5 };
+      check('§3.8 规则：这首按哪个数补——整首量过的记录 > 文件标签 > 现场量的零碎记录；标签残缺时零碎记录照用',
+        rules.loudSourceFor(whole, tagA).kind === 'record' && rules.loudSourceFor(part, tagA).kind === 'tag'
+        && rules.loudSourceFor(part, null).kind === 'record' && rules.loudSourceFor(undefined, tagA).kind === 'tag' && rules.loudSourceFor(undefined, null) === null
+        && rules.loudSourceFor(part, { peakDb: -1 }).kind === 'record');
+      check('§3.8 规则：常数——参考水位 −18 dBFS、后台只量 50 MB 以内的文件', rules.RG_REF_DB === -18 && rules.PREMEASURE_MAX_BYTES === 50 * 1024 * 1024);
+
+      /* ── B. 播放：按标签补 ── */
+      const p8 = open(); const elP = liveEl(); const nP = ctxs.length; const markP = intervalCalls.length;
+      p8.player.noteTracks([{ id: 'T1', audioUrl: '/dsh-music/audio/T1', size: 1000, replayGain: { gainDb: -3, peakDb: -2 } }]);
+      p8.player.playTracks([track('T1')], 0);
+      const cP = ctxs[nP]; cP._run();
+      const lP = loud(p8.player);
+      check('§3.8 播放：文件里有 ReplayGain 标签的歌，第一次听就按标签补（−3 dB → −15 dBFS → 抬 1 dB；峰值 −2 只让抬到 +0.5），来源 = tag',
+        cP.tapped.length === 1 && lP.state === 'active' && lP.from === 'tag' && near(lP.measuredDb, -15) && near(lP.gainDb, 0.5)
+        && callsOf(cP).slice(-1)[0][0] === 'target' && near(callsOf(cP).slice(-1)[0][1], Math.pow(10, 0.5 / 20), 1e-6) && callsOf(cP).slice(-1)[0][3] === 0.05, JSON.stringify(lP));
+      elP._emit('playing'); elP._emit('play');
+      feed(cP, meterSince(markP), 250, 0.5);
+      const lP2 = loud(p8.player);
+      check('§3.8 播放：现场量出来和标签差得远（合成信号 −6 dBFS vs 标签说的 −15）→ 只在标签补偿 ±3 dB 内修正（+0.5 → −2.5），来源仍是标签',
+        near(lP2.gainDb, -2.5) && lP2.from === 'tag' && near(lP2.measuredDb, -15), JSON.stringify(lP2));
+      check('§3.8 播放：现场量的零碎记录照样存档（换台设备 / 没登记事实时还有个底）', !!recs().T1 && near(recs().T1.l, DB(0.5)) && recs().T1.w === undefined, JSON.stringify(recs().T1));
+      p8.player.stop();
+      p8.player.playTracks([track('T1')], 0);
+      const lP3 = loud(p8.player);
+      check('§3.8 播放：零碎记录压不过标签——重新放这首还是按标签起（−15 dBFS、+0.5 dB）', lP3.from === 'tag' && near(lP3.measuredDb, -15) && near(lP3.gainDb, 0.5), JSON.stringify(lP3));
+      p8.player.stop();
+      p8.player.playTracks([{ ...track('T4'), replayGain: { gainDb: 2, peakDb: null } }], 0);
+      const lP4 = loud(p8.player);
+      check('§3.8 播放：没登记事实，但队列里的曲目对象自己带着标签 → 照按标签（+2 dB → −20 dBFS → 抬满 6 dB）', lP4.from === 'tag' && near(lP4.measuredDb, -20) && near(lP4.gainDb, 6), JSON.stringify(lP4));
+      p8.close();
+
+      /* ── C. 记录压过标签 ── */
+      localStorage.setItem('dsh-music.loudness', JSON.stringify({ v: 1, recs: { T2: whole, T3: { l: -30, p: -9, t: 12, at: 5 } } }));
+      const q = open(); const nQ = ctxs.length;
+      q.player.noteTracks([{ id: 'T2', audioUrl: '/dsh-music/audio/T2', size: 1000, replayGain: { gainDb: -3, peakDb: -2 } }, { id: 'T3', audioUrl: '/dsh-music/audio/T3', size: 1000, replayGain: { gainDb: -3, peakDb: -2 } }]);
+      q.player.playTracks([track('T2')], 0); ctxs[nQ]._run();
+      const lQ2 = loud(q.player);
+      check('§3.8 播放：自己整首量过的记录压过标签（记录 −30 dBFS → 抬满 6 dB，不是标签的 −15）', lQ2.from === 'record' && near(lQ2.measuredDb, -30) && near(lQ2.gainDb, 6), JSON.stringify(lQ2));
+      q.player.playTracks([track('T3')], 0);
+      const lQ3 = loud(q.player);
+      check('§3.8 播放：只有零碎记录的歌 → 标签作数', lQ3.from === 'tag' && near(lQ3.measuredDb, -15) && near(lQ3.gainDb, 0.5), JSON.stringify(lQ3));
+      q.close();
+
+      /* ── D. 后台预量 ── */
+      localStorage.setItem('dsh-music.loudness', JSON.stringify({ v: 1, recs: { P4: { l: -40, p: -3, t: 12, at: 1 } } })); /* P4 只有零碎记录：也要量 */
+      const decodes = []; const pulls = [];
+      const buffs = [() => fakeBuf(0.5, 12, 8000, 2), () => fakeBuf(0.25, 40, 8000, 1), () => fakeBuf(0.5, 3, 8000, 1), () => fakeBuf(0.5, 600, 8000, 1)];
+      const files = { P1: { size: 3000, buf: 0 }, P2: { size: 4000, buf: 0 }, P3: { size: 2000, buf: 0 }, P4: { size: 1500, buf: 1 }, P5: { size: 900, buf: 3 }, P6: { size: 700, buf: 0 }, P7: { size: 600, buf: 0 },
+        G1: { size: 1000, buf: 0, replayGain: { gainDb: -1, peakDb: null } }, B1: { size: 60 * 1024 * 1024, buf: 0 }, C1: { size: 1000, len: 60 * 1024 * 1024, buf: 0 },
+        R1: { size: 1000, buf: 0 }, N1: {}, D1: { size: 500, buf: 0 }, D2: { size: 500, status: 404 }, S1: { size: 500, buf: 2 }, Z1: { size: 500, buf: 3 } };
+      const fakeBuf = (amp, sec, rate, chans) => {
+        const len = Math.round(sec * rate); const data = [];
+        for (let c = 0; c < chans; c += 1) { const a = new Float32Array(len); for (let i = 0; i < len; i += 1) a[i] = (i % 2 ? amp : -amp); data.push(a); }
+        return { numberOfChannels: chans, length: len, duration: sec, sampleRate: rate, getChannelData: (c) => data[c] };
+      };
+      let decodeFail = false;
+      class FakeOffline {
+        constructor(ch, len, rate) { this.opts = [ch, len, rate]; }
+        decodeAudioData(bytes, ok, fail) { /* Promise 式与回调式都接（按 Web Audio 的老规矩两样都调） */
+          decodes.push(new Uint8Array(bytes)[0]);
+          const p = new Promise((resolve, reject) => setTimeout(() => { if (decodeFail) reject(new Error('Unable to decode audio data')); else resolve(buffs[new Uint8Array(bytes)[0]]()); }, 0));
+          p.then(ok, fail); return p;
+        }
+      }
+      sandbox.OfflineAudioContext = FakeOffline;
+      sandbox.fetch = (url, init) => {
+        const m = /\/dsh-music\/audio\/([A-Z]\d+)$/.exec(String(url));
+        if (!m) return realFetch8(url, init);
+        const f = files[m[1]]; pulls.push(m[1]);
+        if (!f || f.status) return Promise.resolve({ ok: false, status: (f && f.status) || 404, headers: { get: () => null }, arrayBuffer: async () => new ArrayBuffer(0) });
+        return Promise.resolve({ ok: true, status: 200, headers: { get: (k) => (k === 'content-length' ? String(f.len || f.size) : null) }, arrayBuffer: async () => new Uint8Array([f.buf]).buffer });
+      };
+      const jobDiag = (mark) => diag(mark).filter((d) => d.event === 'loudness.premeasure');
+      const lib8 = (...ids) => ids.map((id) => ({ id, title: id, audioUrl: id === 'R1' ? '/dsh-music/r/R1' : '/dsh-music/audio/' + id, size: (files[id] || {}).size, replayGain: (files[id] || {}).replayGain || null }));
+      const markJ = fetchBodies.length;
+      const j = open(); const uiJ = j.svc.music.ui;
+      await sleep(60); /* 等这个窗口自己的曲库首读落定（它也会登记一次） */
+      j.svc.music.library.adopt({ tracks: lib8('P1', 'P2'), scannedAt: 1 }); /* 真机上的来路：曲库到了 → 常驻宿主把每首歌的事实登记给播放器 */
+      await sleep(450);
+      check('§3.8 后台预量：面板没开着 → 不拉、不量', pulls.length === 0 && decodes.length === 0, JSON.stringify({ pulls, decodes }));
+      uiJ.set({ panelActive: true });
+      delete sandbox.OfflineAudioContext;
+      await sleep(450);
+      check('§3.8 后台预量：面板开着，但内核没有 OfflineAudioContext（解不了码）→ 不拉文件', pulls.length === 0, JSON.stringify(pulls));
+      sandbox.OfflineAudioContext = FakeOffline;
+      j.player.kickLoudnessJob(0); /* 真机上：页面从后台回到前台 / 面板打开，都会这样踢一脚 */
+      const got12 = await until(() => recs().P2 && recs().P2.w === 1);
+      check('§3.8 后台预量：面板开着、没放歌 → 把没标签的本地歌一首首拉下来解码、整首量一遍存起来（和现场量同一套量法：−6 dBFS、峰值 −6、过门 12 秒、w = 1）',
+        got12 && pulls.join() === 'P1,P2' && near(recs().P1.l, DB(0.5)) && near(recs().P1.p, DB(0.5)) && recs().P1.t === 12 && recs().P1.w === 1
+        && typeof recs().P1.at === 'number' && loud(j.player).saved === 3 && decodes.length === 2, JSON.stringify({ pulls, decodes, recs: recs() }));
+      check('§3.8 后台预量：每量完一首记一条诊断（曲库 id、量到的响度、过门秒数）', jobDiag(markJ).filter((d) => d.detail.track === 'P1' && d.detail.ok === true && near(d.detail.db, DB(0.5)) && d.detail.sec === 12).length === 1, JSON.stringify(jobDiag(markJ)));
+      /* 量过的歌：第一次听就是对的补偿 */
+      const nJ = ctxs.length; const markJ2 = intervalCalls.length;
+      j.player.playTracks([track('P1')], 0); ctxs[nJ]._run();
+      const lJ1 = loud(j.player);
+      check('§3.8 后台预量：量过的歌第一次听就是对的补偿（−6 dBFS → 压 7.98 dB，不再是「头一遍只压不抬」），来源 = record',
+        lJ1.from === 'record' && near(lJ1.measuredDb, DB(0.5)) && near(lJ1.gainDb, LOUD_DB(0.5)), JSON.stringify(lJ1));
+      liveEl()._emit('playing'); liveEl()._emit('play');
+      feed(ctxs[nJ], meterSince(markJ2), 120, 0.5);
+      check('§3.8 后台预量：量过之后再听，记录还是「整首量过」的那一份（w 还在；够长的曲子连数字都不会被一小段现场读数换掉——见下面 P4）', recs().P1.w === 1 && near(recs().P1.l, DB(0.5)), JSON.stringify(recs().P1));
+      j.player.stop();
+      /* 只有零碎记录的也量；量完之后的现场读数（40 秒以内）换不掉整首量过的数字 */
+      j.player.noteTracks(lib8('P4'));
+      const got4 = await until(() => recs().P4 && recs().P4.w === 1);
+      check('§3.8 后台预量：只有零碎记录的歌也量，整首的换掉零碎的（−12 dBFS、40 秒）', got4 && near(recs().P4.l, DB(0.25)) && recs().P4.t === 40, JSON.stringify(recs().P4));
+      await sleep(150);
+      j.player.playTracks([track('P4')], 0); /* 同一个窗口：上下文、图、取样的表都还在（停不拆），只是换了一首重新起量 */
+      const cJ4 = lastCtx();
+      liveEl()._emit('playing'); liveEl()._emit('play');
+      feed(cJ4, meterSince(markJ2), 150, 0.5); /* 现场是 −6 dBFS，和整首量的 −12 差得远 */
+      check('§3.8 后台预量：整首量过的数字不会被之后一小段现场读数换掉（40 秒 > 现场的 15 秒 × 1.5 的门槛之内按整首的算）',
+        recs().P4.w === 1 && near(recs().P4.l, DB(0.25)) && recs().P4.t === 40, JSON.stringify(recs().P4));
+      j.player.stop();
+      await sleep(1200); /* 停下来之后那一脚（800 毫秒）没用：没得量了 */
+      const pulls4 = pulls.length;
+      j.player.noteTracks(lib8('G1', 'B1', 'N1', 'R1', 'P3'));
+      const got3 = await until(() => recs().P3 && recs().P3.w === 1);
+      check('§3.8 后台预量：有标签的、太大的（50 MB 以上）、不知道大小的、在线试听地址的都不量——只量该量的',
+        got3 && pulls.slice(pulls4).join() === 'P3', JSON.stringify(pulls.slice(pulls4)));
+      /* 量到一半按了播放：停手、这一首不存；停下来的下一脚再量 */
+      await sleep(500);
+      const dec5 = decodes.length;
+      j.player.noteTracks(lib8('P5'));
+      await until(() => decodes.length === dec5 + 1, 3000); await sleep(80);
+      j.player.playTracks([track('X8')], 0);
+      await sleep(400);
+      check('§3.8 后台预量：量到一半放歌了 → 立刻停手，这一首不存（半截的响度不算数）', decodes.length === dec5 + 1 && !recs().P5, JSON.stringify({ decodes: decodes.length, rec: recs().P5 }));
+      files.P5.buf = 0;
+      j.player.stop();
+      const got5 = await until(() => recs().P5 && recs().P5.w === 1, 5000);
+      check('§3.8 后台预量：停下来（放完 / 暂停 / 停）之后接着量刚才没量完的那首', got5 && pulls.filter((x) => x === 'P5').length === 2, JSON.stringify({ rec: recs().P5, pulls }));
+      /* 均衡关着不量；打开之后量 */
+      j.player.setLoudness(false);
+      const pulls6 = pulls.length;
+      j.player.noteTracks(lib8('P6'));
+      await sleep(500);
+      const none6 = pulls.length === pulls6;
+      j.player.setLoudness(true);
+      const got6 = await until(() => recs().P6 && recs().P6.w === 1, 8000);
+      check('§3.8 后台预量：均衡关着不量；打开之后（等 2 秒）接着量', none6 && got6, JSON.stringify({ none6, got6, pulls }));
+      /* 页面在后台不量；回到前台再量 */
+      const pulls7 = pulls.length;
+      sandbox.document.visibilityState = 'hidden';
+      j.player.noteTracks(lib8('P7'));
+      await sleep(500);
+      const none7 = pulls.length === pulls7;
+      sandbox.document.visibilityState = 'visible';
+      j.player.kickLoudnessJob(0);
+      const got7 = await until(() => recs().P7 && recs().P7.w === 1);
+      check('§3.8 后台预量：页面切到后台不量（省电、不抢 CPU）；回到前台再量', none7 && got7, JSON.stringify({ none7, got7 }));
+      /* 拉不到 / 解不开：不存、记一条诊断、这一轮不再试 */
+      const markF = fetchBodies.length; const decF = decodes.length;
+      decodeFail = true;
+      j.player.noteTracks(lib8('D1', 'D2'));
+      await until(() => jobDiag(markF).length >= 2, 5000);
+      const pullsF = pulls.length;
+      j.player.kickLoudnessJob(0); await sleep(500);
+      decodeFail = false;
+      check('§3.8 后台预量：解不开（D1）/ 文件拉不到（D2）→ 不存、各记一条诊断、这一轮不再反复试',
+        !recs().D1 && !recs().D2 && jobDiag(markF).length === 2 && jobDiag(markF).every((d) => d.detail.ok === false && typeof d.detail.reason === 'string') && jobDiag(markF).some((d) => d.detail.track === 'D2' && d.detail.reason === 'HTTP 404')
+        && pulls.length === pullsF && decodes.length === decF + 1, JSON.stringify({ diags: jobDiag(markF), pulls: pulls.slice(-4) }));
+      /* 太短（过门不到 10 秒）不存；响应头说文件太大：不译就放弃 */
+      const markS = fetchBodies.length; const decS = decodes.length;
+      j.player.noteTracks(lib8('S1', 'C1'));
+      await until(() => jobDiag(markS).length >= 2, 5000);
+      check('§3.8 后台预量：整首不到 10 秒的不存（只记一条诊断）；响应头说文件超过 50 MB → 不解码就放弃',
+        !recs().S1 && !recs().C1 && decodes.length === decS + 1 && jobDiag(markS).some((d) => d.detail.track === 'S1' && d.detail.ok === true && d.detail.sec >= 2.5)
+        && jobDiag(markS).some((d) => d.detail.track === 'C1' && d.detail.ok === false && /too big/.test(d.detail.reason)), JSON.stringify({ decodes: decodes.length, diags: jobDiag(markS) }));
+      j.close();
+      /* 插件停用（关窗）：量到一半的那一遍作废、不再存 */
+      const k = open(); k.svc.music.ui.set({ panelActive: true });
+      await sleep(60);
+      const decZ = decodes.length;
+      k.player.noteTracks(lib8('Z1'));
+      await until(() => decodes.length === decZ + 1, 3000); await sleep(80);
+      k.close();
+      await sleep(400);
+      check('§3.8 后台预量：插件停用（关窗）时正在量的那一遍作废，不存', decodes.length === decZ + 1 && !recs().Z1, JSON.stringify({ decodes: decodes.length, rec: recs().Z1 }));
+    } finally {
+      sandbox.fetch = realFetch8; delete sandbox.OfflineAudioContext;
+      if (transport8 === undefined) delete sandbox.__DSH_TRANSPORT__; else sandbox.__DSH_TRANSPORT__ = transport8;
+      if (ac8 === undefined) delete sandbox.AudioContext; else sandbox.AudioContext = ac8;
+      FakeAudioContext.HOLD = hold8; FakeAudioContext.TAP_FAILS = fails8; sandbox.document.visibilityState = vis8;
+      if (prefsKeep8 === null) localStorage.removeItem('dsh-music.prefs'); else localStorage.setItem('dsh-music.prefs', prefsKeep8);
+      if (loudKeep8 === null) localStorage.removeItem('dsh-music.loudness'); else localStorage.setItem('dsh-music.loudness', loudKeep8);
+    }
+  }
   /* 没有 AudioContext 的内核：播放照常，均衡一直是 idle */
   const nCtxN = ctxs.length; const markN = intervalCalls.length;
   delete sandbox.AudioContext;
@@ -8398,7 +8612,8 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     setComposerLyricsHint: '聊天框正上方出一行当前歌词（音符 + 歌词，配色跟封面走），点一下进「正在播放」；没在放歌时不占位置。',
     setLoudnessHint: '边放边量，把每首歌往同一个响度水位上补：过响的压低、过轻的抬高（头一遍听的歌只压不抬）。记录只留在本机，关掉就恢复原样输出。',
     setLoudnessActive: '已测得 {db} dBFS，补偿 {gain} dB', setLoudnessMeasuring: '正在测这首歌的响度…',
-    setLoudnessWaiting: '点一下页面任意处后开始（浏览器要求先有一次操作才允许处理声音）', setLoudnessUnavailable: '当前这首歌用不了响度均衡，播放不受影响' };
+    setLoudnessWaiting: '点一下页面任意处后开始（浏览器要求先有一次操作才允许处理声音）', setLoudnessUnavailable: '当前这首歌用不了响度均衡，播放不受影响',
+    setLoudnessTag: '按文件里的 ReplayGain 标签：{db} dBFS，补偿 {gain} dB' };
   /* locale 断言（照抄既有 keyCount 模式）：setComposer* 两个 key 必须 zh / en 各有一份。 */
   check('locale: setComposer* 两个 key 中英各一份、非空',
     ['setComposerLabel', 'setComposerHint'].every((k) => (src.match(new RegExp("\\b" + k + ": '[^']+'", 'g')) || []).length === 2));
@@ -8428,6 +8643,9 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   st({ state: 'active', measuredDb: null, gainDb: 0, peakDb: null, saved: 0 }, '设置页状态行：还在量 → 「正在测」', zh.setLoudnessMeasuring);
   st({ state: 'waiting', measuredDb: null, gainDb: 0, peakDb: null, saved: 0 }, '设置页状态行：等用户点页面 → 说清在等什么', zh.setLoudnessWaiting);
   st({ state: 'unavailable', measuredDb: null, gainDb: 0, peakDb: null, saved: 0 }, '设置页状态行：这首歌用不了 → 说明不影响播放', zh.setLoudnessUnavailable);
+  st({ state: 'active', measuredDb: -15, gainDb: 0.5, peakDb: -2, saved: 0, from: 'tag' }, '§3.8 设置页状态行：按文件里的 ReplayGain 标签补的 → 说清来源', zh.setLoudnessTag.replace('{db}', '-15').replace('{gain}', '+0.5'));
+  st({ state: 'active', measuredDb: -15, gainDb: 0.5, peakDb: -2, saved: 1, from: 'record' }, '§3.8 设置页状态行：自己量的记录 → 还是「已测得」', '已测得 -15 dBFS，补偿 +0.5 dB');
+  check('locale: §3.8 setLoudnessTag 中英各一份、非空', (src.match(/\bsetLoudnessTag: '[^']+'/g) || []).length === 2);
   const offSec = playSec(setView({ state: 'unavailable', measuredDb: null, gainDb: 0, peakDb: null, saved: 0 }, false));
   const offR = radios(offSec).slice(2, 4);
   check('设置页：关着的时候选中「关」，也没有状态行', offR[1].props['aria-checked'] === true && offR[0].props['aria-checked'] === false && !statusOf(offSec));

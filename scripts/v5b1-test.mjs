@@ -36,10 +36,12 @@ try {
 
   // ---- 手工构造历史：A×3（含1跳过）+ B×2（含1跳过）+ 10天前 C + 坏行 ----
   const now = Date.now()
+  /* 「今天」的几笔按今天 0 点往后错开，不写「1 / 2 小时前」——半夜 0 点一过，1 小时前已经落到昨天，「今天 5 次」就假红 */
+  const dayStart = new Date(new Date().setHours(0, 0, 0, 0)).getTime()
   const lines = [
     { trackId: 'tA', artist: '测试歌手', title: '测试歌曲', timestamp: now, completion: 1, skipped: false, durationSeconds: 120 },
-    { trackId: 'tA', artist: '测试歌手', title: '测试歌曲', timestamp: now - 3600000, completion: 0.5, skipped: false, durationSeconds: 120 },
-    { trackId: 'tA', artist: '测试歌手', title: '测试歌曲', timestamp: now - 7200000, completion: 0.1, skipped: true, durationSeconds: 120 },
+    { trackId: 'tA', artist: '测试歌手', title: '测试歌曲', timestamp: dayStart + 60000, completion: 0.5, skipped: false, durationSeconds: 120 },
+    { trackId: 'tA', artist: '测试歌手', title: '测试歌曲', timestamp: dayStart + 120000, completion: 0.1, skipped: true, durationSeconds: 120 },
     { trackId: 'tB', artist: '另一歌手', title: '另一首歌', timestamp: now - 1000, completion: 0.8, skipped: false, durationSeconds: 60 },
     { trackId: 'tB', artist: '另一歌手', title: '另一首歌', timestamp: now - 2000, completion: 0, skipped: true, durationSeconds: 60 },
     { trackId: 'tC', artist: '老歌手', title: '旧歌', timestamp: now - 10 * 86400000, completion: 1, skipped: false, durationSeconds: 200 },

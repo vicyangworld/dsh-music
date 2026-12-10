@@ -90,11 +90,12 @@ window.__ModuleLoader__.load({
       setLoudnessLabel: '响度均衡',
       setLoudnessOn: '开',
       setLoudnessOff: '关',
-      setLoudnessHint: '边放边量，把每首歌往同一个响度水位上补：过响的压低、过轻的抬高（头一遍听的歌只压不抬）。记录只留在本机，关掉就恢复原样输出。',
+      setLoudnessHint: '把每首歌往同一个响度水位上补：过响的压低、过轻的抬高。文件里带 ReplayGain 标签的直接按标签补；没标签的歌在面板开着、没放歌时后台量一遍（量过之前头一遍只压不抬）。记录只留在本机，关掉就恢复原样输出。',
       setLoudnessMeasuring: '正在测这首歌的响度…',
       setLoudnessWaiting: '点一下页面任意处后开始（浏览器要求先有一次操作才允许处理声音）',
       setLoudnessUnavailable: '当前这首歌用不了响度均衡，播放不受影响',
       setLoudnessActive: '已测得 {db} dBFS，补偿 {gain} dB',
+      setLoudnessTag: '按文件里的 ReplayGain 标签：{db} dBFS，补偿 {gain} dB',
       settingsFinishHint: '完成后随时能从右上角「设置」回来修改',
       welcomeSkip: '先随便看看',
       welcomePoint1: '播放本地曲库，歌词与歌手资料齐全',
@@ -904,11 +905,12 @@ window.__ModuleLoader__.load({
       setLoudnessLabel: 'Loudness equalisation',
       setLoudnessOn: 'On',
       setLoudnessOff: 'Off',
-      setLoudnessHint: 'Measures each track as it plays and nudges it towards one loudness level: loud masters down, quiet ones up (a track heard for the first time is only ever turned down). Readings stay on this device; turn off for untouched output.',
+      setLoudnessHint: 'Nudges every track towards one loudness level: loud masters down, quiet ones up. Tracks with a ReplayGain tag in the file follow the tag; untagged ones are measured in the background while the panel is open and nothing is playing (until then a first listen is only ever turned down). Readings stay on this device; turn off for untouched output.',
       setLoudnessMeasuring: 'Measuring this track…',
       setLoudnessWaiting: 'Starts after you click somewhere on the page (browsers require a gesture before processing audio)',
       setLoudnessUnavailable: 'Loudness equalisation is unavailable for this track; playback is unaffected',
       setLoudnessActive: 'Measured {db} dBFS, adjusting by {gain} dB',
+      setLoudnessTag: 'From the ReplayGain tag in the file: {db} dBFS, adjusting by {gain} dB',
       settingsFinishHint: 'You can come back any time via “Settings” in the top-right corner',
       welcomeSkip: 'Just browse',
       welcomePoint1: 'Play your local library with lyrics and artist profiles',
@@ -6040,7 +6042,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
      *     relative) like EBU R128's integrated loudness, minus the K-weighting.
      * ================================================================ */
     const LOUDNESS_STORE = 'dsh-music.loudness';
-    const LOUDNESS_LIMIT = 500;          // 记录最多留这么多首歌（按最近更新淘汰）
+    const LOUDNESS_LIMIT = 1200;         // 记录最多留这么多首歌（按最近更新淘汰；§3.8 起后台也量，放宽到 1200）
     const LOUD_TARGET_DB = -14;          // 目标响度（常见流媒体的水位）
     const LOUD_MAX_CUT_DB = -8;          // 最多压 8 dB，再狠动态就没了
     const LOUD_MAX_BOOST_DB = 6;         // 最多抬 6 dB
@@ -6056,7 +6058,6 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
     function createLoudnessMeter(sampleRate) {
       const rate = sampleRate > 0 ? sampleRate : 48000;
       const block = Math.max(1, Math.round(rate * LOUD_BLOCK_SEC));
-      const gate = Math.pow(10, LOUD_GATE_DB / 10);
       const powers = [];               // 每块的平均功率（音量 1 下）
       let sum = 0;                     // 还没攒满的一块：平方和
       let n = 0;
@@ -6075,24 +6076,55 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           }
           sec += samples.length / rate;
         },
-        read() {
-          if (powers.length < 2) return null;
-          let absSum = 0;
-          let absN = 0;
-          for (const p of powers) { if (p > gate) { absSum += p; absN += 1; } }
-          if (absN === 0) return null;
-          const rel = (absSum / absN) * 0.1; // 相对门：比「过绝对门的平均」再低 10 dB 的块不算
-          let sum2 = 0;
-          let n2 = 0;
-          for (const p of powers) { if (p > gate && p > rel) { sum2 += p; n2 += 1; } }
-          const mean = n2 > 0 ? sum2 / n2 : absSum / absN;
-          return {
-            db: 10 * Math.log10(Math.max(mean, 1e-12)),
-            sec,
-            gatedSec: absN * LOUD_BLOCK_SEC,
-            peakDb: peakSq > 0 ? 10 * Math.log10(peakSq) : null,
-          };
+        read() { return readBlocks(powers, peakSq, sec); },
+      };
+    }
+
+    /* 过门读数：现场量（边放边量）和离线整首量（§3.8）共用这一段——块不够两块 → null */
+    function readBlocks(powers, peakSq, sec) {
+      if (powers.length < 2) return null;
+      const gate = Math.pow(10, LOUD_GATE_DB / 10);
+      let absSum = 0;
+      let absN = 0;
+      for (const p of powers) { if (p > gate) { absSum += p; absN += 1; } }
+      if (absN === 0) return null;
+      const rel = (absSum / absN) * 0.1; // 相对门：比「过绝对门的平均」再低 10 dB 的块不算
+      let sum2 = 0;
+      let n2 = 0;
+      for (const p of powers) { if (p > gate && p > rel) { sum2 += p; n2 += 1; } }
+      const mean = n2 > 0 ? sum2 / n2 : absSum / absN;
+      return {
+        db: 10 * Math.log10(Math.max(mean, 1e-12)),
+        sec,
+        gatedSec: absN * LOUD_BLOCK_SEC,
+        peakDb: peakSq > 0 ? 10 * Math.log10(peakSq) : null,
+      };
+    }
+
+    /* §3.8 离线整首量（思路来自 dsh-music-panel 的「空闲时后台分析」，代码自写）：和现场量同一套量法，
+     * 只是喂的是解码后的整段样本（各声道功率取平均，不分左右权重）。分块喂 add(channels, from, to)、不堵界面，喂完 read()。 */
+    function createOfflineLoudness(sampleRate) {
+      const rate = sampleRate > 0 ? sampleRate : 48000;
+      const block = Math.max(1, Math.round(rate * LOUD_BLOCK_SEC));
+      const powers = [];               // 每块的平均功率
+      let sum = 0;                     // 还没攒满的一块：功率和
+      let n = 0;
+      let peakRun = 0;                 // 还没攒满的一块里的最大功率（= 最大样本的平方）
+      let peakSq = 0;
+      let total = 0;                   // 喂进来的帧数
+      return {
+        add(channels, from, to) {
+          const chans = channels.length || 1;
+          for (let i = from; i < to; i += 1) {
+            let acc = 0;
+            for (let c = 0; c < channels.length; c += 1) { const x = channels[c][i]; const sq = x * x; acc += sq; if (sq > peakRun) peakRun = sq; }
+            sum += acc / chans;
+            n += 1;
+            if (n === block) { powers.push(sum / n); if (peakRun > peakSq) peakSq = peakRun; sum = 0; n = 0; peakRun = 0; }
+          }
+          total += to - from;
         },
+        read() { return readBlocks(powers, peakSq, total / rate); },
       };
     }
 
@@ -6118,9 +6150,31 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
     function mergeLoudnessRecord(old, rec) {
       const peaks = [old && old.p, rec && rec.p].filter((v) => typeof v === 'number' && isFinite(v));
       const p = peaks.length ? Math.max(...peaks) : null;
+      if (rec.w === 1) return { ...rec, p }; // §3.8：整首量过的直接作数
+      const whole = old && old.w === 1;      // 这首歌整首量过：之后的现场读数只换数字，「整首量过」这个身份留着
       if (old && typeof old.l === 'number' && old.t >= 30 && rec.t < old.t * 1.5) return { ...old, p, at: rec.at };
-      return { ...rec, p };
+      return whole ? { ...rec, p, w: 1 } : { ...rec, p };
     }
+
+    /* ── §3.8 ReplayGain（思路来自 dsh-music-panel：先信文件里的标签，没标签的空闲时后台量）。
+     * 标签里的增益是相对 89 dB 参考水位的 dB 数：+2 = 这首比参考轻 2 dB。换算成记录用的「dBFS」：
+     * l = RG_REF_DB − 增益（参考水位 ≈ −18 dBFS），峰值用标签里的 peak（dBFS）。 ── */
+    const RG_REF_DB = -18;
+    function tagToSource(tag) {
+      if (!tag || typeof tag.gainDb !== 'number' || !isFinite(tag.gainDb)) return null;
+      return { kind: 'tag', l: RG_REF_DB - tag.gainDb, p: typeof tag.peakDb === 'number' && isFinite(tag.peakDb) ? tag.peakDb : null };
+    }
+    /* 这首歌按哪个数补：自己整首量过的记录 > 文件里的标签 > 现场量的零碎记录；都没有 → null */
+    function loudSourceFor(rec, tag) {
+      const usable = rec && typeof rec.l === 'number' && isFinite(rec.l);
+      if (usable && (rec.w === 1 || !tag || typeof tag.gainDb !== 'number')) return { kind: 'record', l: rec.l, p: rec.p };
+      return tagToSource(tag) || (usable ? { kind: 'record', l: rec.l, p: rec.p } : null);
+    }
+    /* 后台预量的限度：超过这个大小的文件不拉不译（解码开来的内存是它的好几倍）；一次喂几秒；过门时长不够就不存 */
+    const PREMEASURE_MAX_BYTES = 50 * 1024 * 1024;
+    const PREMEASURE_CHUNK_SEC = 2;
+    const PREMEASURE_MIN_SEC = 10;
+    const JOB_ABORT = { abort: true };
 
     /* 记录落在 localStorage：{ v: 1, recs: { key: { l: 响度 dB, p: 峰值 dB, t: 量过的秒数, at: 毫秒时间戳 } } } */
     function readLoudness() {
@@ -6148,6 +6202,13 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
     function createPlayer(t, api, onHistoryEvent, diag, hooks) {
       const prefs = readPrefs();
       const loudRecs = readLoudness();
+      /* §3.8：曲库里每首歌的事实（ReplayGain 标签 / 文件大小 / 地址），曲库列表一到就登记；后台预量的簿子 */
+      const loudFacts = new Map();
+      const jobTried = new Set();      // 这一轮里量过 / 量砸了的（砸了的这轮不再试，免得空转）
+      let jobBusy = false;            // 正在量一首
+      let jobTimer = null;
+      let jobGen = 0;                 // 作废号：一放歌 / 关均衡 / 停用就 +1，跑着的那一遍自己退出
+      let disposed = false;
       const store = createStore({
         track: null,
         playing: false,
@@ -6179,7 +6240,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         sleepLeftMs: 0,
         /* 响度均衡：开关存在偏好里（loudness），状态给设置页显示（idle 没接管 / waiting 等页面被点一下 / active 正在补 / unavailable 这个环境用不了） */
         loudnessEnabled: prefs.loudness !== false,
-        loudness: { state: 'idle', measuredDb: null, gainDb: 0, peakDb: null, saved: Object.keys(loudRecs.recs).length },
+        loudness: { state: 'idle', measuredDb: null, gainDb: 0, peakDb: null, saved: Object.keys(loudRecs.recs).length, from: null }, /* from：这个数从哪来（record 自己量的 / tag 文件标签 / null 现场量的） */
       });
 
       const hasAudio = typeof Audio !== 'undefined';
@@ -6238,6 +6299,9 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 
       const set = (patch) => store.set(patch);
       const snap = () => store.getSnapshot();
+      /* §3.8：放完了 / 暂停了 / 停了 → 歇一会儿看看有没有能后台量的歌 */
+      let wasPlaying = false;
+      store.subscribe(() => { const p = snap().playing; if (wasPlaying && !p) kickLoudnessJob(800); wasPlaying = p; });
       const setLoud = (patch) => set({ loudness: { ...snap().loudness, ...patch } });
 
       /* S3 listening history: fire-and-forget report on natural track end
@@ -6631,12 +6695,11 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         const tr = snap().track;
         if (!tr || !trim || !actx || !audio || !loudOn()) return; // 均衡关着：图还在，但不再按记录补（关掉 = 原样输出）
         const key = loudKeyOf(tr, audio.src || '');
-        const rec = loudRecs.recs[key];
-        const known = rec && typeof rec.l === 'number';
-        const base = known ? loudnessGainDb({ measuredDb: rec.l, peakDb: rec.p, allowBoost: true }) : 0;
+        const known = loudSourceFor(loudRecs.recs[key], tagOf(tr)); // §3.8：整首量过的记录 > 文件标签 > 零碎记录
+        const base = known ? loudnessGainDb({ measuredDb: known.l, peakDb: known.p, allowBoost: true }) : 0;
         applyTrim(base, 0.05);
-        live = { key, meter: createLoudnessMeter(actx.sampleRate), base, applied: base, savedDb: known ? rec.l : null, lastWrite: -1e9 };
-        setLoud({ state: 'active', measuredDb: known ? rec.l : null, peakDb: known && typeof rec.p === 'number' ? rec.p : null, gainDb: base });
+        live = { key, meter: createLoudnessMeter(actx.sampleRate), base, applied: base, savedDb: known ? known.l : null, lastWrite: -1e9 };
+        setLoud({ state: 'active', measuredDb: known ? known.l : null, peakDb: known && typeof known.p === 'number' ? known.p : null, gainDb: base, from: known ? known.kind : null });
       }
 
       function saveRecord(key, reading) {
@@ -6650,6 +6713,90 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         if (!live || !live.meter) return;
         const reading = live.meter.read();
         if (reading && reading.gatedSec >= 10) saveRecord(live.key, reading);
+      }
+
+      /* ── §3.8 后台预量：面板开着、没在放歌的时候，把没标签、没记录的本地歌拉下来解码，整首量一遍存起来——
+       *    第一次听就是对的补偿（不然头 8 秒只压不抬）。条件一破（放歌 / 关均衡 / 切到后台 / 收起面板）就停手、这一首不存；
+       *    一次只量一首，量完歇 300 毫秒再挑下一首。 ── */
+      function tagOf(track) {
+        const fact = loudFacts.get(String(track.id));
+        return (fact && fact.replayGain) || (track && track.replayGain) || null;
+      }
+      const pageVisible = () => typeof document === 'undefined' || document.visibilityState !== 'hidden';
+      const panelActive = () => !hooks || typeof hooks.panelActive !== 'function' || !!hooks.panelActive();
+      const jobCanRun = () => !disposed && loudOn() && !snap().playing && pageVisible() && panelActive();
+      function nextCandidate() {
+        if (!jobCanRun() || typeof OfflineAudioContext === 'undefined' || typeof fetch !== 'function') return null;
+        for (const [id, fact] of loudFacts) {
+          const rec = loudRecs.recs[id];
+          if (jobTried.has(id) || (rec && rec.w === 1) || fact.replayGain) continue; // 量过的（整首）、有标签的不量；只有零碎记录的也量
+          if (!(fact.size > 0) || fact.size > PREMEASURE_MAX_BYTES) continue;
+          if (typeof fact.audioUrl !== 'string' || !fact.audioUrl.startsWith('/dsh-music/audio/')) continue; // 只量本地文件
+          return { id, fact };
+        }
+        return null;
+      }
+      function kickLoudnessJob(delay = 0) {
+        if (disposed || jobBusy || jobTimer) return;
+        jobTimer = setTimeout(() => { jobTimer = null; runLoudnessJob(); }, delay);
+      }
+      function saveWholeRecord(key, reading) {
+        loudRecs.recs[key] = mergeLoudnessRecord(loudRecs.recs[key], { l: reading.db, p: reading.peakDb, t: Math.round(reading.gatedSec), at: Date.now(), w: 1 });
+        saveLoudness(loudRecs);
+        setLoud({ saved: Object.keys(loudRecs.recs).length });
+      }
+      async function runLoudnessJob() {
+        const pick = nextCandidate();
+        if (!pick) return;
+        jobBusy = true;
+        const gen = ++jobGen;
+        const ok = () => gen === jobGen && jobCanRun();
+        let outcome = 'abort';
+        try {
+          jobTried.add(pick.id);
+          const res = await fetch(resolveMediaUrl(pick.fact.audioUrl));
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const len = Number(res.headers && typeof res.headers.get === 'function' ? res.headers.get('content-length') : NaN);
+          if (isFinite(len) && len > PREMEASURE_MAX_BYTES) throw new Error('too big: ' + len);
+          const bytes = await res.arrayBuffer();
+          if (!ok()) throw JOB_ABORT;
+          /* 解码：Safari 老版本是回调式，Promise 式与回调式都接住 */
+          const Off = OfflineAudioContext;
+          const buf = await new Promise((resolve, reject) => {
+            const ctxOff = new Off(1, 1, 44100);
+            const back = ctxOff.decodeAudioData(bytes, resolve, reject);
+            if (back && typeof back.then === 'function') back.then(resolve, reject);
+          });
+          if (!ok()) throw JOB_ABORT;
+          const chans = [];
+          for (let c = 0; c < buf.numberOfChannels; c += 1) chans.push(buf.getChannelData(c));
+          const off = createOfflineLoudness(buf.sampleRate);
+          const step = Math.max(1, Math.round(buf.sampleRate * PREMEASURE_CHUNK_SEC));
+          for (let from = 0; from < buf.length; from += step) {
+            if (!ok()) throw JOB_ABORT;
+            off.add(chans, from, Math.min(from + step, buf.length));
+            await new Promise((r) => setTimeout(r, 0)); // 让出主线程
+          }
+          const reading = off.read();
+          if (reading && reading.gatedSec >= PREMEASURE_MIN_SEC) { saveWholeRecord(pick.id, reading); outcome = 'saved'; } else outcome = 'short';
+          note('loudness.premeasure', { track: pick.id, ok: true, db: reading && reading.db, sec: reading && reading.gatedSec });
+        } catch (err) {
+          if (err === JOB_ABORT) { jobTried.delete(pick.id); outcome = 'abort'; } // 没量完不算数，下次空闲再量
+          else { outcome = 'failed'; note('loudness.premeasure', { track: pick.id, ok: false, reason: String((err && err.message) || err) }); }
+        } finally {
+          jobBusy = false;
+          if (outcome !== 'abort' && !disposed) kickLoudnessJob(300);
+        }
+      }
+      /* 曲库列表到了：登记每首歌的事实，顺手看有没有能量的 */
+      function noteTracks(list) {
+        if (!Array.isArray(list)) return;
+        loudFacts.clear();
+        for (const tr of list) {
+          if (!tr || tr.id == null) continue;
+          loudFacts.set(String(tr.id), { replayGain: tr.replayGain || null, size: tr.size, duration: tr.duration, audioUrl: tr.audioUrl });
+        }
+        kickLoudnessJob(300);
       }
 
       function startMeter() {
@@ -6800,7 +6947,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         else if (prefix) { corsMemo.set(prefix, false); noCorsFor.add(prefix); }
         flushLoudness();
         swapElement(url, !el.paused, el.currentTime);
-        setLoud({ state: 'unavailable', measuredDb: null, gainDb: 0, peakDb: null });
+        setLoud({ state: 'unavailable', measuredDb: null, gainDb: 0, peakDb: null, from: null });
         note('loudness.escape', { reason, route: prefix });
       }
 
@@ -6813,7 +6960,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         revertGen += 1;
         if (prefix) { corsMemo.set(prefix, false); noCorsFor.add(prefix); }
         note('loudness.reverted', { route: prefix });
-        setLoud({ state: 'unavailable', measuredDb: null, gainDb: 0, peakDb: null });
+        setLoud({ state: 'unavailable', measuredDb: null, gainDb: 0, peakDb: null, from: null });
         set({ loading: true, error: null });
         /* 元素已被接管：去掉 crossorigin 重载照样是哑的，只能换一个干净元素接着放 */
         if (source) { swapElement(src, wantPlay, 0); return true; }
@@ -6831,24 +6978,27 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         if (enabled === snap().loudnessEnabled) return;
         set({ loudnessEnabled: enabled });
         writePrefs({ loudness: enabled });
+        if (enabled) kickLoudnessJob(2000);
         if (!enabled) {
+          jobGen += 1; /* §3.8：正在后台量的那一遍作废 */
           flushLoudness();
           stopMeter();
           applyTrim(0, 0.3);   // 图还留着（元素接管后回不去），只是不再补
-          setLoud({ state: 'idle', gainDb: 0 });
+          setLoud({ state: 'idle', gainDb: 0, from: null });
           return;
         }
-        if (!audio || !snap().track) { setLoud({ state: 'idle' }); return; }
+        if (!audio || !snap().track) { setLoud({ state: 'idle', from: null }); return; }
         if (source) { beginTrack(); startMeter(); return; }
         const url = audio.currentSrc || audio.src;
         /* 这首正放着，但当初没按跨源准备：原地重载（保留进度），这次带上 crossorigin */
         if (isCrossOriginUrl(url) && audio.crossOrigin !== 'anonymous') loadTrack(snap().track, !audio.paused, { resumeAt: audio.currentTime });
         else if (!audio.paused) loudOnPlay();
-        else setLoud({ state: 'idle' });   // 暂停中：按播放时再接管
+        else setLoud({ state: 'idle', from: null });   // 暂停中：按播放时再接管
       }
 
       function loadTrack(track, autoplay, opts) {
         if (!audio) return;
+        jobGen += 1; /* §3.8：要放歌了，后台量着的那一遍作废（结果不存，那首下次空闲再量） */
         flushLoudness();
         clearSkipTimer(); /* 只作废挂起的自动跳；streak 由 clearSkip 管（advance 链里不能抹掉） */
         const seq = ++loadSeq;
@@ -7531,6 +7681,11 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       }
 
       function dispose() {
+        disposed = true;
+        jobGen += 1;
+        if (jobTimer) { clearTimeout(jobTimer); jobTimer = null; }
+        loudFacts.clear();
+        jobTried.clear();
         flushLoudness();
         reportProgress(snap().playing ? 'playing' : 'paused', { keepalive: true }); /* §3.2：插件停用 / 重载前的最后一报 */
         stopProgress();
@@ -7586,7 +7741,10 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         setHostDuck,
         audioFocus: Object.freeze({ begin: beginDuck, end: endDuck, status: duckState }),
         /* §3.1 的规则表与常数（纯函数，给测试钉住） */
-        rules: Object.freeze({ afterFailure, classifyFailure, hasNextTrack, SKIP_DELAY_MS, MAX_CONSECUTIVE_SKIPS, queueInsertAfter, queueMove, queueRemove, resumeEntry, resumeView, resumeTrack, RESUME_MAX, PROGRESS_MS }),
+        /* §3.8：曲库到了登记事实（常驻宿主订阅曲库时调）；页面可见性 / 面板开关变化时踢一脚 */
+        noteTracks,
+        kickLoudnessJob,
+        rules: Object.freeze({ loudSourceFor, tagToSource, RG_REF_DB, PREMEASURE_MAX_BYTES, afterFailure, classifyFailure, hasNextTrack, SKIP_DELAY_MS, MAX_CONSECUTIVE_SKIPS, queueInsertAfter, queueMove, queueRemove, resumeEntry, resumeView, resumeTrack, RESUME_MAX, PROGRESS_MS }),
         stop,
         dispose,
       };
@@ -8464,7 +8622,9 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const loudState = usePlayer((s) => s.loudness.state);
       const loudDb = usePlayer((s) => (s.loudness.measuredDb == null ? null : Math.round(s.loudness.measuredDb)));
       const loudGain = usePlayer((s) => { const g = Math.round(s.loudness.gainDb * 10) / 10; return (g > 0 ? '+' : '') + g; });
+      const loudFrom = usePlayer((s) => s.loudness.from);
       const loudStatus = !loudOn ? null
+        : loudState === 'active' && loudFrom === 'tag' && loudDb != null ? fmt(t('setLoudnessTag'), { db: loudDb, gain: loudGain })
         : loudState === 'active' && loudDb != null ? fmt(t('setLoudnessActive'), { db: loudDb, gain: loudGain })
           : loudState === 'active' ? t('setLoudnessMeasuring')
             : loudState === 'waiting' ? t('setLoudnessWaiting')
@@ -14218,6 +14378,8 @@ const DRAG_THRESHOLD = 4;
         }),
         /* §3.4 队列改动的轻提示（「下一首播放：××」）走面板那条 toast */
         toast: (text) => ui.set({ toast: { kind: 'queue', text, at: Date.now() } }),
+        /* §3.8：面板开着（没被收起）后台才去量歌 */
+        panelActive: () => !!ui.getSnapshot().panelActive,
       });
       const previewService = createPreviewService(api);
       const warmService = createWarmService(previewService, player, api, t);
@@ -14356,6 +14518,18 @@ const DRAG_THRESHOLD = 4;
       };
 
       ctx.effect(() => () => player.dispose(), 'dsh-music: player engine');
+      /* §3.8 ReplayGain：曲库列表到了 → 播放器登记每首歌的标签 / 大小，面板开着又没在放歌时后台把没标签的量一遍；
+       * 面板开关、页面可见性变了也踢一脚（插件停用就退订） */
+      ctx.effect(() => {
+        const note = () => { const st = library.source.getSnapshot(); player.noteTracks(st.status === 'ready' ? st.tracks : []); };
+        const offLib = library.source.subscribe(note);
+        note();
+        const kick = () => player.kickLoudnessJob(300);
+        const offUi = ui.subscribe(kick);
+        const hasDoc = typeof document !== 'undefined' && typeof document.addEventListener === 'function';
+        if (hasDoc) document.addEventListener('visibilitychange', kick);
+        return () => { offLib(); offUi(); if (hasDoc) document.removeEventListener('visibilitychange', kick); };
+      }, 'dsh-music: 响度事实与后台预量');
       /* §3.6：同窗口 API——别的插件（朗读、语音助手）在自己要出声的前后调 window.__dshMusicAudioFocus.begin('tts') / .end('tts')，
        * 音乐压下去、再回来。接口形状和 dsh-music-panel 一致；插件停用就收走 */
       ctx.effect(() => {
