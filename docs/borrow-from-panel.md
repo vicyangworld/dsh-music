@@ -162,6 +162,12 @@
 
 `bundle/host/replaygain.js`（解析）+ `bundle/host/tags.js`、`library.js`（扫描时顺手读、随曲库条目下发）；客户端 `createPlayer`：`tagToSource` / `loudSourceFor` 两个纯规则、后台预量（一次一首、每秒分块让出主线程、条件一破就作废）、记录合并时保住整首量过的数字。测试：`tests/replaygain.test.mjs`、client-render-smoke §3.8 段。
 
+### 24. 均衡器（§3.10）— ✅ 已落地（2026-12-11，`905cea4`）
+
+> 借鉴清单 §3.10。只借思路：十段图示的频点（31 Hz – 16 kHz，一个倍频程一段）、每段 ±12 dB、六套预设的品类（平曲 / 流行 / 古典 / 摇滚 / 人声 / 低音增强）、「余量增益放在滤波器前面」这个防削波的做法。代码自写：滤波器系数按 RBJ（Robert Biquad） cookbook 的公式自己算（搁架斜率 S = 1，和 `BiquadFilterNode` 的默认值一致，所以算出来的频响 = 节点实际做的），没有搬对方的 `effects/eq/{curves,presets}.js`；六套预设的数值也是自己定的。和对方的三处不同：① 余量是**按建模响应算出来**的（看整条曲线的最高点），不是给一个固定值——抬了多少就先衰减多少，只有衰减、没有限幅，不变味、不削波，代价是整体略轻，界面直说「整体让出 N dB 余量」；② 均衡器串在响度均衡那张图的中间（分析器之后、补偿增益之前），两个功能共用一次接管，哪个开关都不影响另一个；③ 旁路是自动的：跨源探不通、装不上、被掐成静音、上下文卡死、内核没有滤波器节点，都把那一串摘掉回到原样输出，设置里说明原因，诊断记 `eq.bypassed`。没做 AutoEQ（耳机补偿曲线）和设备浏览器。
+
+`bundle/client/index.js`：`EQ_FREQS` / `EQ_PRESETS` / `eqCoefficients` / `eqResponseDb` / `eqHeadroomDb`（纯函数，进了 `player.rules`）；`buildEqChain` / `insertEqChain` / `tuneEqChain`（只动变了的那几段，50 毫秒滑过去）/ `dropEqChain`；设置 → 播放里的开关、预设、频响曲线和十根滑杆（`EqEditor` / `EqFader`）；偏好 `dsh-music.prefs` 的 `eq: { on, bands }`。测试：client-render-smoke §3.10 段（85 条，1279 → 1364）。
+
 ## 三、UI 层面（可选，按需）
 
 ### 7. Folia 歌词舞台与封面取色
