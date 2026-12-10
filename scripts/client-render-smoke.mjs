@@ -50,6 +50,7 @@ let plNewTitle = null; /* 三十四期 test hook：预置新建歌单弹窗里�
 let plFalseSeen = 0;
 let albumOpenDefault = null; /* 三十二期⑥ test hook：曲库「专辑」视图里直接打开某张专辑（key = 专辑名小写） */
 let queryDefault = null; /* 三十二期⑥ test hook：LibraryView 的第一个 useState('') 是搜索词（consume-once） */
+let plAddQueryDefault = null; /* §3.12 test hook：PlaylistAddDialog 的第一个 useState('') 是搜索词（consume-once） */
 /* test hook: force the mini-bar ··· menu open so its items render (useState setter is a noop here) */
 let miniMenuDefault = false;
 /* 0.8.9 test hook: when set, the mini-bar root box reports this `top` (top < 180 ⇒ ··· menu opens downward) */
@@ -84,6 +85,7 @@ const React = {
     /* 三十二期⑥ test hook：曲库专辑页（useState({ album: null }) 初值换成指定专辑） */
     if (v && typeof v === 'object' && v.album === null && albumOpenDefault) v = { album: albumOpenDefault };
     if (v === '' && queryDefault !== null && /LibraryView/.test(new Error().stack || '')) { v = queryDefault; queryDefault = null; }
+    if (v === '' && plAddQueryDefault !== null && /PlaylistAddDialog/.test(new Error().stack || '')) { v = plAddQueryDefault; plAddQueryDefault = null; }
     /* test hook: open the mini-bar ··· menu */
     if (v === false && miniMenuDefault) v = true;
     /* 0.8.23 test hooks (consume-once; only meaningful when the panel / dialog is rendered in isolation) */
@@ -9138,6 +9140,83 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
           worst.map((w) => w.theme + ' 次' + r3(w.miniS) + ' 辅' + r3(w.miniT)).join(' / '));
       } else check('§3.13 样式算式：四条规则都读得到', false);
     } else check('§3.13 接线：取色器有 pick / peek / setSampler', false);
+  }
+  /* ── §3.12 拼音首字母搜索（主机 + 客户端同一张表、同一段核心）：歌曲 / 专辑 / 我喜欢 / 加歌弹窗四处过滤 ── */
+  {
+    const libKeep = libState; const tabKeep = libTabDefault; const plKeep = { open: playlistsOpenDefault, add: playlistsAddDefault };
+    const prefsKeep312 = localStorage.getItem('dsh-music.prefs');
+    const store = playerSvc.source;
+    const Z = { id: 'p1', title: '七里香', artist: '周杰伦', album: '七里香', duration: 200, audioUrl: '/dsh-music/audio/p1', source: 'dsh-music' };
+    const Y = { id: 'p2', title: '夜曲', artist: '周杰伦', album: '十一月的萧邦', duration: 200, audioUrl: '/dsh-music/audio/p2', source: 'dsh-music' };
+    const C = { id: 'p3', title: '山城', artist: '某某', album: '重庆', duration: 200, audioUrl: '/dsh-music/audio/p3', source: 'dsh-music' };
+    const M = { id: 'p4', title: 'Billie Jean', artist: 'Michael Jackson', album: 'Thriller', duration: 200, audioUrl: '/dsh-music/audio/p4', source: 'dsh-music' };
+    const D = { id: 'p5', title: '稻香', artist: '周杰伦', album: '魔杰座', duration: 200, audioUrl: '/dsh-music/audio/p5', source: 'dsh-music' };
+    libState = { status: 'ready', tracks: [Z, Y, C, M, D], error: null };
+    store.set({ track: null, queue: [], queueIndex: -1, position: 0, duration: 0, playing: false });
+    const likedHook = (sel) => sel({ keys: {}, dislikes: {}, loaded: true, error: null, items: [
+      { key: 'a::b', title: '七里香', artist: '周杰伦', trackId: 'p1', audioUrl: null, coverUrl: null, inLibrary: true },
+      { key: 'c::d', title: 'Billie Jean', artist: 'Michael Jackson', trackId: 'p4', audioUrl: null, coverUrl: null, inLibrary: true },
+    ] });
+    /* 三十六期起页签 / 搜索词 / 打开的歌单都由导航层「愿望」下发（libTabWish / libQueryWish / playlistOpenId），这里直接写进 ui 快照 */
+    const render = (tab, q, hook = likedHook, extra = {}) => expand(music({ ...baseProps, useUi: (sel) => sel({ ...uiStore.getSnapshot(), view: 'library', libTabWish: tab, libQueryWish: q || null, libAlbumWish: null, playlistOpenId: null, ...extra }), usePlayer: (sel) => sel(store.getSnapshot()), useLikes: hook }));
+    const listTitles = (tree) => walk(tree).filter((n) => /\bdshm-(?:row|srow)-title\b/.test(cls(n))).map(textOf);
+    const albTiles = (tree) => walk(tree).filter((n) => cls(n).split(' ').includes('dshm-albtile'));
+    const albNames = (tree) => albTiles(tree).map((tl) => { const n = walk(tl).find((x) => /\bdshm-srow-title\b/.test(cls(x))); return n ? textOf(n) : ''; }).sort();
+    const same = (got, want) => JSON.stringify([...(got || [])].sort()) === JSON.stringify([...want].sort()) && Array.isArray(got);
+    const plain = '[]';
+    localStorage.setItem('dsh-music.prefs', '{}');
+    /* 1) 歌曲页签：zjl 找到周杰伦（歌手一路）、cq 找到重庆（专辑名一路）、mj 同时命中英文歌手的词首字母和专辑「魔杰座」 */
+    const byZjl = listTitles(render('library', 'zjl'));
+    const byCq = listTitles(render('library', 'cq'));
+    const byMj = listTitles(render('library', 'mj'));
+    check('§3.12 歌曲页签：zjl → 周杰伦的歌（歌手首字母）、cq →《重庆》那张里的歌（专辑名首字母）、mj → Michael Jackson +《魔杰座》（英文按词首字母）',
+      same(byZjl, ['七里香', '夜曲', '稻香']) && same(byCq, ['山城']) && same(byMj, ['Billie Jean', '稻香']), JSON.stringify({ byZjl, byCq, byMj }));
+    /* 2) 改动前的口径不变：汉字 / 子串照旧；单个字母只走子串（不做首字母）；不做全拼 */
+    const byHan = listTitles(render('library', '周杰伦'));
+    const byOne = listTitles(render('library', 'j'));
+    const byFull = listTitles(render('library', 'zhoujielun'));
+    const byNone = listTitles(render('library', 'zzzz'));
+    const all = listTitles(render('library', ''));
+    check('§3.12 歌曲页签：汉字搜索词照旧；单个字母只走子串（j 只留 Billie Jean，不会把周杰伦的歌也带出来）；不做全拼；不中就是空；空搜索词列全部',
+      same(byHan, ['七里香', '夜曲', '稻香']) && same(byOne, ['Billie Jean']) && JSON.stringify(byFull) === plain && JSON.stringify(byNone) === plain && all.length === 5,
+      JSON.stringify({ byHan, byOne, byFull, byNone, all: all.length }));
+    const byUpper = listTitles(render('library', 'ZJL'));
+    check('§3.12 歌曲页签：搜索词不分大小写（ZJL = zjl）', same(byUpper, ['七里香', '夜曲', '稻香']), JSON.stringify(byUpper));
+    /* 3) 专辑页签：专辑里有一首命中就留下；专辑名自己也能被首字母命中 */
+    const albZjl = albNames(render('albums', 'zjl'));
+    const albCq = albNames(render('albums', 'cq'));
+    const albMj = albNames(render('albums', 'mj'));
+    const albNone = albNames(render('albums', 'yq'));
+    const albNo = albNames(render('albums', 'zzzz'));
+    check('§3.12 专辑页签：zjl → 周杰伦的三张专辑、cq →《重庆》（专辑名）、mj →《Thriller》+《魔杰座》；yq 靠专辑里那首《夜曲》的歌名首字母留下；不中就是空',
+      same(albZjl, ['七里香', '十一月的萧邦', '魔杰座']) && same(albCq, ['重庆']) && same(albMj, ['Thriller', '魔杰座']) && same(albNone, ['十一月的萧邦']),
+      JSON.stringify(albNo) === plain && JSON.stringify({ albZjl, albCq, albMj, albNone, albNo }));
+    /* 4) 我喜欢：不在曲库里的也认（按条目自己的标题 / 歌手算） */
+    const likedHook2 = (sel) => sel({ keys: {}, dislikes: {}, loaded: true, error: null, items: [
+      { key: 'a::b', title: '七里香', artist: '周杰伦', trackId: 'p1', audioUrl: null, coverUrl: null, inLibrary: true },
+      { key: 'e::f', title: '遇见', artist: '孙燕姿', trackId: null, audioUrl: '/dsh-music/audio/x', coverUrl: null, inLibrary: false },
+    ] });
+    const renderLikes = (q, hook) => render('likes', q, hook);
+    const lkZjl = listTitles(renderLikes('zjl', likedHook2));
+    const lkSyz = listTitles(renderLikes('syz', likedHook2));
+    const lkYj = listTitles(renderLikes('yj', likedHook2));
+    const lkBj = listTitles(renderLikes('bj', likedHook2));
+    check('§3.12 我喜欢：zjl → 七里香；syz → 遇见（不在曲库里的条目按歌手「孙燕姿」首字母命中）；yj（歌名首字母）也认；bj（Billie Jean 的 b / j 不是前两位）不中',
+      same(lkZjl, ['七里香']) && same(lkSyz, ['遇见']) && same(lkYj, ['遇见']) && JSON.stringify(lkBj) === plain, JSON.stringify({ lkZjl, lkSyz, lkYj, lkBj }));
+    check('§3.12 我喜欢：都不中就是空列表', JSON.stringify(listTitles(renderLikes('zzzz', likedHook2))) === plain);
+    /* 5) 添加歌曲弹窗：同一套口径 */
+    playlistsMock.list.push({ id: 'plpy', title: '拼音单', desc: '', source: 'manual', items: [], createdAt: 1, updatedAt: 1 });
+    const dlgRows = (q) => { plAddQueryDefault = q; playlistsOpenDefault = { id: 'plpy', data: playlistsMock.list.find((x) => x.id === 'plpy') }; playlistsAddDefault = true; const tree = render('playlists', null, likedHook, { playlistOpenId: 'plpy' }); const dlg = walk(tree).find((n) => cls(n) === 'dshm-modal dshm-pladd'); return dlg ? walk(dlg).filter((n) => n.props.role === 'checkbox').map((r) => libState.tracks.find((t) => has(r, (x) => Array.isArray(x.children) && x.children.includes(t.title)))?.id) : null; };
+    const dgAll = dlgRows(''); const dgZjl = dlgRows('zjl'); const dgCq = dlgRows('cq'); const dgNone = dlgRows('zzzz');
+    check('§3.12 添加歌曲弹窗：空搜索词列全部；zjl → 周杰伦的三首（弹窗只按歌名 / 歌手，cq 不中）；不中就是空',
+      Array.isArray(dgAll) && same(dgAll, ['p1', 'p2', 'p3', 'p4', 'p5']) && same(dgZjl, ['p1', 'p2', 'p5']) && Array.isArray(dgCq) && dgCq.length === 0 && Array.isArray(dgNone) && dgNone.length === 0,
+      JSON.stringify({ dgAll, dgZjl, dgCq, dgNone }));
+    playlistsMock.list = playlistsMock.list.filter((x) => x.id !== 'plpy');
+    playlistsOpenDefault = plKeep.open; playlistsAddDefault = plKeep.add;
+    localStorage.setItem('dsh-music.prefs', '{}');
+    libState = libKeep; libTabDefault = tabKeep; queryDefault = null; plAddQueryDefault = null;
+    if (prefsKeep312 === null) localStorage.removeItem('dsh-music.prefs'); else localStorage.setItem('dsh-music.prefs', prefsKeep312); /* 原样放回（别再套一层 JSON） */
+    store.set({ track: null, queue: [], queueIndex: -1, position: 0, duration: 0, playing: false });
   }
   /* ── D. 设置页「播放」区 ── */
   sandbox.fetch = realFetch6;

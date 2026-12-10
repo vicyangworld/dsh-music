@@ -1,8 +1,9 @@
-/** 批3 歌曲/歌手搜索：曲库模糊过滤（简繁归一）+ MusicBrainz 联网补全。
+/** 批3 歌曲/歌手搜索：曲库模糊过滤（简繁归一；§3.12 起纯字母搜索词再多匹配一路汉字首字母）+ MusicBrainz 联网补全。
  * 复用 reco/mb.js 的全局限速退避（只读引用，不修改）；T2S 映射与客户端一致。
  * remote 项自带 verification（MB 搜索命中即联网核实）并写留档（三期 D1：核实须可交叉比对）。 */
 import { mbJson, mbUrl } from './reco/mb.js'
 import { normalizeZh } from './t2s.js'
+import { queryMatcher } from './pinyin.js'
 import { archiveVerificationFile } from './media-core.js'
 
 const TYPES = new Set(['song', 'artist'])
@@ -10,16 +11,14 @@ const TYPES = new Set(['song', 'artist'])
 export function createSearch({ library, storage, logger } = {}) {
   const warn = (msg) => logger?.warn?.(msg)
 
-  /** 曲库本地过滤：song=歌名/歌手/专辑模糊匹配；artist=仅歌手。返回完整 track 对象（可直接播）。 */
+  /** 曲库本地过滤：song=歌名/歌手/专辑模糊匹配；artist=仅歌手。返回完整 track 对象（可直接播）。
+   * 口径与客户端四处曲库过滤同一个 queryMatcher（归一子串，或纯字母 ≥ 2 位时首字母：zjl → 周杰伦）。 */
   function localSearch(query, type) {
-    const nq = normalizeZh(query).trim()
-    if (!nq) return []
+    const m = queryMatcher(query)
+    if (!m.nq) return []
     const tracks = library.snapshot().tracks
-    return tracks.filter((t) => {
-      const artist = normalizeZh(t.artist)
-      if (type === 'artist') return artist.includes(nq)
-      return normalizeZh(t.title).includes(nq) || artist.includes(nq) || normalizeZh(t.album || '').includes(nq)
-    })
+    if (type === 'artist') return tracks.filter((t) => m.hit(t.artist))
+    return tracks.filter((t) => m.hit(t.title, t.artist, t.album))
   }
 
   /** MusicBrainz 补全：song→recording（带核实记录），artist→artist 条目。 */

@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { createStorage } from '../bundle/host/storage.js'
 import { createLibrary } from '../bundle/host/library.js'
 import { createSearch } from '../bundle/host/search.js'
+import { queryMatcher } from '../bundle/host/pinyin.js'
 import { normalizeZh } from '../bundle/host/t2s.js'
 
 let failures = 0
@@ -35,7 +36,8 @@ try {
   assert(r1.local.every((t) => t.audioUrl && t.id), 'local 项为完整 track（可直接播）')
 
   const r2 = await search.search('beyond', 'song')
-  assert(r2.local.length > 0 && r2.local.every((t) => normalizeZh(t.artist).includes('beyond') || normalizeZh(t.title).includes('beyond')), '大小写不敏感匹配 Beyond')
+  /* §3.12 起：匹配口径 = 归一后的子串，或（纯字母搜索词）汉字首字母——用同一个 queryMatcher 验，别再手写子串 */
+  assert(r2.local.length > 0 && r2.local.every((t) => queryMatcher('beyond').hit(t.title, t.artist)), '大小写不敏感匹配 Beyond')
 
   const r3 = await search.search('伍佰', 'artist')
   assert(r3.local.length > 0 && r3.local.every((t) => t.artist.includes('伍佰')), 'type=artist 仅按歌手过滤')
