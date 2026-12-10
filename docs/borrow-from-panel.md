@@ -100,12 +100,12 @@
 
 **注意**：panel 是 AGPL，这一条只对齐思路与几个常数，没有抄代码。冒烟见 `scripts/client-render-smoke.mjs` 的「5z6) 响度均衡」段。
 
-### 12. 在线歌直接播、不下载 + 各平台收藏的歌单 — 在线歌直接播 ✅ 已落地（2026-12-10；第 4 步 `a734b1a`）
+### 12. 在线歌直接播、不下载 + 各平台收藏的歌单 — ✅ 都已落地（2026-12-10；第 4 步 `a734b1a`，歌单 `01325dd`）
 
 > 2026-12-10 点名加的两条。现状、做法、验收写在 [dsh-music-panel-借鉴清单.md](dsh-music-panel-借鉴清单.md) §3.16 和 §3.17，这里只留一句。
 
 - **在线歌直接播**：✅ 落地（存档点 `4f8effc`）。`playLiked` 改序——无本地音频的喜欢行先 `warm.streamFirst` 问平台要流（主机 `POST /library/play-source` 搜出平台 id 并写回 `sources` → `GET /stream-info` 拿 30s 试听地址），拿到就开播 `preview:` 轨（`preview:true`、`clipStartMs`），播放栏歌名旁挂「试听」小标，到点（30s 或 `clipStartMs+30s`）自动切下一首；平台无流才回既有 match/download 流程（`playLikedFallback`），入库入口（行尾「入库」、页头「入库 N 首」、♥）不动。主机侧 `platform-verify.js` 加 `findSource`（有 id 直用、无 id 搜索并写回）、`likes.js` 加 `playSource` + `POST /library/play-source` 路由、`stream.js` 透传 `clipStartMs`。测试：client-render-smoke +9 断言（970/970）、import-smoke 41/41。第 4 步（`a734b1a`）：主机 `stream.js` 上游 403 / 404 / 408 / 429 / 5xx 或传到一半断了 → 带位置重签（带 Range 只换地址不换音质，整首请求第二次重签降一档，一条响应最多 2 次）；网易云 / QQ 拿不到地址时回原因（`region-restricted` / `need-vip` / `need-login` / `no-audio`）；客户端 `streamWhyText` 把原因翻成人话，播放栏报错、推荐页回退预热的行与提示、「我喜欢」页回退入库 / 放不了的提示都接上。测试：`tests/stream-providers.test.mjs` 15 条、stream-test 67 条、client-render-smoke +19（1033/1033）。
-- **收藏的歌单**：网易云的接口其实把收藏的歌单一起返回来了，现在只留了「喜欢的音乐」一张；按能力位逐家打开，只读。
+- **收藏的歌单**：✅ 落地（存档点 `01325dd`）。只借 panel 的三条只读接口形状（列歌单 / 某平台挂了只坏它那一组 / 一页 100 首滚动加载）和 `kind: 'own' | 'collect'` 的分法，代码自写。主机 `bundle/host/online-playlists.js` + 能力位 `caps.userPlaylists` / `caps.playlistKinds`，两条路由挂在 `/dsh-music/api/liked-sync/` 下（和喜欢导入同一套登录态）；网易云两组，QQ 和汽水实测只读得到自建的一组。客户端「我喜欢」页的「在线歌单」一块 + 歌单详情，取流直接播、不入库。测试：`tests/online-playlists.test.mjs` 17 项、client-render-smoke +42（1207/1207）。没借的：把听歌排行当歌单插在最前面（本项目已有「听歌排行」）。
 
 ### 13. 播放失败策略（延迟跳曲、连续失败停住、文案说人话）— ✅ 已落地（2026-12-10，尾巴已补 `c897429`）
 
