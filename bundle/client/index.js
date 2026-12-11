@@ -568,7 +568,9 @@ window.__ModuleLoader__.load({
       sleepCancel: '取消定时',
       /* §3.4 队列三件套 */
       addedNext: '下一首播放：{title}',
+      addedEnd: '已加入播放列表末尾：{title}',
       queuePlayNext: '下一首播放',
+      queueAddEnd: '加入播放列表末尾',
       queueMoveEnd: '移到末尾',
       queueRemove: '从队列移除',
       sleepHint: '到点自动暂停。折起面板、切到别处都照走，重开之后剩的时间照算',
@@ -664,7 +666,7 @@ window.__ModuleLoader__.load({
       onlinePlLoading: '正在读取歌单…',
       onlinePlFail: '{platform}的歌单没拿到',
       onlinePlNone: '在{platform}还没有歌单',
-      onlinePlBack: '返回我喜欢',
+      onlinePlBack: '返回歌单',
       onlinePlLoadMore: '加载更多',
       onlinePlLoadingMore: '正在加载…',
       onlinePlEmpty: '这张歌单里还没有歌',
@@ -1451,7 +1453,9 @@ window.__ModuleLoader__.load({
       sleepLeft: '{time} left',
       sleepCancel: 'Cancel timer',
       addedNext: 'Playing up next: {title}',
+      addedEnd: 'Added to end of queue: {title}',
       queuePlayNext: 'Play next',
+      queueAddEnd: 'Add to end of queue',
       queueMoveEnd: 'Move to end',
       queueRemove: 'Remove from queue',
       sleepHint: 'Pauses when the time is up. It keeps counting with the panel folded or switched away, and the remaining time survives a reload',
@@ -1546,7 +1550,7 @@ window.__ModuleLoader__.load({
       onlinePlLoading: 'Loading playlists…',
       onlinePlFail: 'Could not load {platform} playlists',
       onlinePlNone: 'No playlists on {platform} yet',
-      onlinePlBack: 'Back to Liked',
+      onlinePlBack: 'Back to playlists',
       onlinePlLoadMore: 'Load more',
       onlinePlLoadingMore: 'Loading…',
       onlinePlEmpty: 'This playlist is empty',
@@ -2643,6 +2647,7 @@ window.__ModuleLoader__.load({
     const IconChevronDown = makeIcon([['path', { d: 'M6 9.5l6 6 6-6' }]]);
     const IconChevronUp = makeIcon([['path', { d: 'M6 14.5l6-6 6 6' }]]);
     const IconChevronLeft = makeIcon([['path', { d: 'M14.5 6l-6 6 6 6' }]]);
+    const IconChevronRight = makeIcon([['path', { d: 'M9.5 6l6 6-6 6' }]]);
     const IconGrip = makeIcon([
       ['path', { d: 'M9 7.2h.1M15 7.2h.1M9 12h.1M15 12h.1M9 16.8h.1M15 16.8h.1', strokeWidth: 2.6 }],
     ]);
@@ -2875,6 +2880,10 @@ window.__ModuleLoader__.load({
 /* 行内「试听」：无边框幽灵按钮，hover 才浮出来（让位给歌名） */
 .dshm-chipbtn-ghost{border-color:transparent;background:transparent;padding:6px;opacity:0;}
 .dshm-row:hover .dshm-chipbtn-ghost,.dshm-row:focus-within .dshm-chipbtn-ghost{opacity:1;}
+/* 在线搜索结果行尾的「下一首播放 / 加入播放列表末尾」：同幽灵钮一样悬停才显（.dshm-row-remote-tail 把它们和播放键摆成一行） */
+.dshm-row-remote-tail{display:flex;align-items:center;flex:none;}
+.dshm-row-remote-q{opacity:0;}
+.dshm-row:hover .dshm-row-remote-q,.dshm-row:focus-within .dshm-row-remote-q{opacity:1;}
 .dshm-chipbtn-ghost:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);}
 .dshm-chipbtn-primary{background:var(--dsw-alias-button-primary-fill);border-color:transparent;color:var(--dsw-alias-label-primary-inverted);}
 .dshm-chipbtn-primary:hover:not(:disabled){background:var(--dsw-alias-button-primary-hover);color:var(--dsw-alias-label-primary-inverted);}
@@ -3015,17 +3024,18 @@ window.__ModuleLoader__.load({
 /* §3.1 播放出错的一行：文案 + 「文件不在了」时的「重新扫描」小钮（播放栏 / 迷你条 / 唱片抽屉 / 正在播放页共用） */
 .dshm-playerror-row{display:inline-flex;align-items:center;gap:8px;min-width:0;max-width:100%;}
 .dshm-playerror-row>.dshm-ellipsis{min-width:0;}
-/* §3.17 在线歌单：「我喜欢」页里按平台分组的一排歌单 + 点开的歌单详情 */
-.dshm-onpl{display:flex;flex-direction:column;gap:6px;min-width:0;margin:6px 0 2px;padding:0 2px;}
-.dshm-onpl-head{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--dsw-alias-label-secondary);}
-.dshm-onpl-row,.dshm-onpl-line{display:flex;align-items:center;gap:8px;min-width:0;font-size:12px;}
+/* §3.17 在线歌单：「歌单」页里按平台分组的一块，一张歌单一张卡（曲目单形态）/ 一块 tile（封面墙形态），与本地的歌单同一套外形；点开的歌单详情在下面 */
+.dshm-onpl{--dshm-onpl-pad:var(--dshm-pad);display:flex;flex-direction:column;gap:8px;min-width:0;margin:0 0 4px;}
+.dshm-onpl-head{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--dsw-alias-label-secondary);padding:0 var(--dshm-onpl-pad);}
+.dshm-onpl-group{display:flex;flex-direction:column;gap:6px;min-width:0;}
+.dshm-onpl-row,.dshm-onpl-line{display:flex;align-items:center;gap:8px;min-width:0;font-size:12px;padding:0 var(--dshm-onpl-pad);box-sizing:border-box;}
 .dshm-onpl-src{flex:none;color:var(--dsw-alias-label-secondary);}
 .dshm-onpl-line.dshm-onpl-bad{color:var(--dsw-alias-state-error-primary);}
-.dshm-onpl-chips{display:flex;align-items:center;gap:6px;min-width:0;overflow-x:auto;padding-bottom:2px;scrollbar-width:thin;}
-.dshm-onpl-chip{display:inline-flex;align-items:center;gap:6px;flex:none;max-width:240px;min-width:0;padding:3px 10px 3px 3px;border-radius:99px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);color:inherit;font:inherit;cursor:pointer;}
-.dshm-onpl-chip:hover{background:var(--dsw-alias-interactive-bg-hover);}
-.dshm-onpl-cover{flex:none;width:26px;height:26px;border-radius:50%;object-fit:cover;background:var(--dsw-alias-bg-layer-3);}
-.dshm-onpl-count{flex:none;font-size:11px;color:var(--dsw-alias-label-tertiary);}
+.dshm-onpl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;min-width:0;padding:0 var(--dshm-onpl-pad);box-sizing:border-box;}
+.dshm-onpl-wall{padding:0 var(--dshm-onpl-pad);box-sizing:border-box;}
+.dshm-list-wall .dshm-onpl{--dshm-onpl-pad:6px;}
+.dshm-plgrid .dshm-onpl{--dshm-onpl-pad:2px;grid-column:1/-1;}
+.dshm-onpl-card .dshm-tile{width:100%;height:100%;border-radius:0;}
 .dshm-onpl-view{display:flex;flex-direction:column;gap:8px;min-width:0;}
 .dshm-onpl-view-head{display:flex;align-items:center;gap:12px;min-width:0;padding:4px 0;}
 .dshm-onpl-view-cover{flex:none;width:72px;height:72px;border-radius:12px;object-fit:cover;background:var(--dsw-alias-bg-layer-3);}
@@ -3685,6 +3695,9 @@ window.__ModuleLoader__.load({
 .dshm-song-acts{position:absolute;right:6px;top:6px;z-index:2;display:flex;gap:4px;padding:3px;border-radius:99px;background:rgba(15,17,21,.66);opacity:0;transform:translateY(-4px);transition:opacity .15s,transform .15s;}
 .dshm-song:hover .dshm-song-acts,.dshm-song:focus-within .dshm-song-acts,.dshm-song-acts:has(.dshm-like-btn-on),.dshm-song-acts:has(.dshm-dislike-btn-on){opacity:1;transform:translateY(0);}
 .dshm-song-acts .dshm-like-btn,.dshm-song-acts .dshm-dislike-btn{width:26px;height:26px;color:#fff;}
+/* 封面墙右上角的「下一首播放 / 加入播放列表末尾」（同 ♥ / 👎 一套底色；没有 ♥ 的墙也照浮） */
+.dshm-song-acts .dshm-song-queue{width:26px;height:26px;color:#fff;}
+.dshm-song-acts .dshm-song-queue:hover{background:rgba(255,255,255,.18);}
 .dshm-song-acts .dshm-like-btn:hover,.dshm-song-acts .dshm-dislike-btn:hover{background:rgba(255,255,255,.18);}
 .dshm-song-acts .dshm-like-btn-on{color:#ff6b81;}
 .dshm-song-text{display:flex;flex-direction:column;gap:2px;min-width:0;cursor:pointer;}
@@ -6764,7 +6777,44 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         }
         return err ? { error: err } : null;
       }
-      return { source: store, isPending, playList, playOne, streamFirst };
+      /* 「下一首播放 / 加入播放列表末尾」（未入库的歌）：同 playOne 一样先取流，就绪后不抢播——
+       * next = 插到正在放的那首后面（没在放 = 直接播它），end = 排到队尾。取流期间当前歌播完了，
+       * 就落在新的当前歌后面 / 队尾，不另外抢位。 */
+      async function queueOne(item, where) {
+        if (store.getSnapshot().running) {
+          return isPending(item) ? null : { busy: true };
+        }
+        mark([item], true);
+        rowStatus(item, 'loading');
+        store.set({ running: true });
+        let err = null;
+        try {
+          let why = '';
+          const stream = await streamFirst(item, (r) => { why = t ? streamWhyText(t, r) : ''; }).catch(() => null);
+          let tr = stream ? trackOf(item, stream.audioUrl, stream) : null;
+          if (!tr) {
+            const res = await warmOne(item);
+            if (res && res.error) err = res.error;
+            if (res && res.audioUrl) tr = trackOf(item, res.audioUrl);
+            else if (why && !err) err = why;
+          }
+          if (tr) {
+            if (where === 'end') player.queueEnd(tr);
+            else player.playNext(tr);
+            mark([item], false);
+            rowDone(item, 'ready', { audioUrl: tr.audioUrl, preview: !!tr.preview });
+            return null;
+          }
+          mark([item], false);
+          const note = joinNotes(why, (err || ''));
+          rowDone(item, 'error', { note: note || '试听失败' });
+        } finally {
+          mark([item], false);
+          store.set({ running: false });
+        }
+        return err ? { error: err } : null;
+      }
+      return { source: store, isPending, playList, playOne, queueOne, streamFirst };
     }
 
     /* ================================================================
@@ -8389,8 +8439,15 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       }
       /* 带队列的上报都从这里拿 id（下标按这次上报的那份算，默认当前下标） */
       const queueIds = (queue, index) => hostQueueIds(queue, resumeView(queue, index === undefined ? snap().queueIndex : index));
-      function noticeAdded(track) {
-        if (hooks && typeof hooks.toast === 'function') hooks.toast(fmt(t('addedNext'), { title: (track && track.title) || t('untitled') }));
+      function noticeAdded(track, key) {
+        if (hooks && typeof hooks.toast === 'function') hooks.toast(fmt(t(key || 'addedNext'), { title: (track && track.title) || t('untitled') }));
+      }
+      /* 「加入播放列表末尾」（任意页面的歌都可排到队尾）：没在放的歌就等于直接播它 */
+      function queueEnd(track) {
+        if (!track || !track.audioUrl) return false;
+        appendTrack(track);
+        noticeAdded(track, 'addedEnd');
+        return true;
       }
       /* 队列外的一首：插到当前歌后面。没在放的歌就等于直接播它 */
       function playNext(track) {
@@ -8978,6 +9035,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         playTracks,
         appendTrack,
         playNext,
+        queueEnd,
         playQueueNext,
         moveInQueue,
         removeFromQueue,
@@ -10731,41 +10789,69 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 
     /* 行的点击规则（与推荐页 SongRow 一致）：当前行 = 暂停 / 继续（onToggle 由父组件传入 player.toggle），
      * 其它行 = 从这首开始播。行尾 ▶ 对当前行常显并换成 ⏸ / ▶，这样不用 hover 整行也能一眼找到「正在播放的是哪首」。 */
-    /* §3.17「在线歌单」：「我喜欢」页里按平台分组的一排歌单（只读）。哪个平台有这个能力、登没登录都按主机的声明出来；
-     * 某个平台失败只坏它自己那一组（一句人话 + 重试），别的照常。点一张 → 整页换成这张歌单的曲目（OnlinePlaylistView）。 */
-    function OnlinePlaylistsSection({ t, online, useOnline, onOpen }) {
+    /* §3.17「在线歌单」：「歌单」页里按平台分组的一块（只读），放在本地歌单后面。哪个平台有这个能力、登没登录都按主机的声明出来；
+     * 某个平台失败只坏它自己那一组（一句人话 + 重试），别的照常。一张歌单一张卡（封面墙形态 = tile），与本地歌单同一套外形；
+     * 点一张 → 整页换成这张歌单的曲目（OnlinePlaylistView）。 */
+    function OnlinePlaylistItem({ t, pl, provider, kindLabel, wall, onOpen }) {
+      const openLabel = t('playlistOpen') + ' · ' + pl.name;
+      const sub = [provider, kindLabel, fmt(t('onlinePlCount'), { n: pl.trackCount || 0 })].filter(Boolean).join(' · ');
+      const coverStyle = { width: '100%', height: '100%', borderRadius: 0, border: 0, background: 'transparent' };
+      const cover = pl.coverUrl
+        ? h(Thumb, { src: pl.coverUrl, size: wall ? 120 : 88, glyph: IconQueue, style: coverStyle })
+        : (wall ? h('span', { className: 'dshm-pltile-cover', 'aria-hidden': true }, h(IconQueue, { size: 28 })) : h(IconQueue, { size: 20 }));
+      if (wall) {
+        const open = (e) => { flashRow(e); onOpen(); };
+        return h('div', { className: cx('dshm-song', 'dshm-pltile', 'dshm-onpl-card'), role: 'listitem' },
+          h('div', {
+            className: 'dshm-song-cover', role: 'button', tabIndex: 0, 'aria-label': openLabel, title: openLabel + ' · ' + sub,
+            onClick: open, onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(e); } },
+          }, cover),
+          h('div', { className: 'dshm-song-text', role: 'group', 'aria-label': pl.name, onClick: open },
+            h('span', { className: 'dshm-srow-title dshm-ellipsis' }, pl.name),
+            h('span', { className: 'dshm-srow-sub dshm-ellipsis' }, sub)));
+      }
+      return h('div', { className: cx('dshm-plcard', 'dshm-onpl-card'), role: 'listitem' },
+        h('button', { type: 'button', className: 'dshm-plcard-main', onClick: onOpen, title: openLabel },
+          h('span', { className: 'dshm-plcard-cover', 'aria-hidden': true }, cover),
+          h('span', { className: 'dshm-plcard-text' },
+            h('span', { className: 'dshm-plcard-title dshm-ellipsis' }, pl.name),
+            h('span', { className: 'dshm-plcard-meta dshm-ellipsis' }, sub))),
+        h('div', { className: 'dshm-plcard-acts' },
+          h(IconButton, { label: openLabel, title: openLabel, onClick: onOpen }, h(IconChevronRight, { size: 15 }))));
+    }
+    function OnlinePlaylistsSection({ t, online, useOnline, wall, onOpen }) {
       const providers = (useOnline((s) => s.providers)) || {};
       const on = Object.keys(providers).sort();
       if (!on.length) return null;
+      const body = on.map((p) => {
+        const st = providers[p] || {};
+        const name = platformName(t, p);
+        if (st.state === 'idle' || st.state === 'loading') {
+          return h('div', { key: p, className: 'dshm-onpl-line' }, h('span', { className: 'dshm-onpl-src' }, name), t('onlinePlLoading'));
+        }
+        if (st.state === 'error') {
+          return h('div', { key: p, className: 'dshm-onpl-line dshm-onpl-bad', role: 'alert' },
+            h('span', { className: 'dshm-onpl-src' }, name),
+            h('span', { className: 'dshm-ellipsis' }, fmt(t('onlinePlFail'), { platform: name }) + (st.error ? '：' + st.error : '')),
+            h('button', { type: 'button', className: 'dshm-chipbtn', onClick: () => online.load(p) }, t('retry')));
+        }
+        const groups = Array.isArray(st.groups) ? st.groups : [];
+        if (!groups.reduce((a, g) => a + (g.items ? g.items.length : 0), 0)) {
+          return h('div', { key: p, className: 'dshm-onpl-line' }, h('span', { className: 'dshm-onpl-src' }, name), fmt(t('onlinePlNone'), { platform: name }));
+        }
+        return groups.map((g) => h('div', { key: p + ':' + g.kind, className: 'dshm-onpl-group' },
+          h('div', { className: 'dshm-onpl-row' },
+            h('span', { className: 'dshm-onpl-src' }, name, groups.length > 1 ? ' · ' + t(g.kind === 'collect' ? 'onlinePlCollect' : 'onlinePlOwn') : '')),
+          h('div', { className: wall ? 'dshm-wall dshm-plwall dshm-onpl-wall' : 'dshm-onpl-grid', role: 'list' },
+            (g.items || []).map((pl) => h(OnlinePlaylistItem, {
+              key: pl.id, t, pl, provider: name, wall,
+              kindLabel: groups.length > 1 ? t(g.kind === 'collect' ? 'onlinePlCollect' : 'onlinePlOwn') : '',
+              onOpen: () => onOpen(Object.assign({}, pl, { provider: p })),
+            })))));
+      });
       return h('div', { className: 'dshm-onpl', role: 'region', 'aria-label': t('onlinePlTitle') },
         h('div', { className: 'dshm-onpl-head' }, h(IconQueue, { size: 13 }), h('span', null, t('onlinePlTitle'))),
-        on.map((p) => {
-          const st = providers[p] || {};
-          const name = platformName(t, p);
-          if (st.state === 'idle' || st.state === 'loading') {
-            return h('div', { key: p, className: 'dshm-onpl-line' }, h('span', { className: 'dshm-onpl-src' }, name), t('onlinePlLoading'));
-          }
-          if (st.state === 'error') {
-            return h('div', { key: p, className: 'dshm-onpl-line dshm-onpl-bad', role: 'alert' },
-              h('span', { className: 'dshm-onpl-src' }, name),
-              h('span', { className: 'dshm-ellipsis' }, fmt(t('onlinePlFail'), { platform: name }) + (st.error ? '：' + st.error : '')),
-              h('button', { type: 'button', className: 'dshm-chipbtn', onClick: () => online.load(p) }, t('retry')));
-          }
-          const groups = Array.isArray(st.groups) ? st.groups : [];
-          if (!groups.reduce((a, g) => a + (g.items ? g.items.length : 0), 0)) {
-            return h('div', { key: p, className: 'dshm-onpl-line' }, h('span', { className: 'dshm-onpl-src' }, name), fmt(t('onlinePlNone'), { platform: name }));
-          }
-          return groups.map((g) => h('div', { key: p + ':' + g.kind, className: 'dshm-onpl-row' },
-            h('span', { className: 'dshm-onpl-src' }, name, groups.length > 1 ? ' · ' + t(g.kind === 'collect' ? 'onlinePlCollect' : 'onlinePlOwn') : ''),
-            h('div', { className: 'dshm-onpl-chips' },
-              (g.items || []).map((pl) => h('button', {
-                key: pl.id, type: 'button', className: 'dshm-onpl-chip', title: pl.name, 'aria-label': pl.name,
-                onClick: () => onOpen(Object.assign({}, pl, { provider: p })),
-              },
-                pl.coverUrl ? h('img', { className: 'dshm-onpl-cover', src: imgUrl(pl.coverUrl), alt: '', loading: 'lazy' }) : h('span', { className: 'dshm-onpl-cover' }),
-                h('span', { className: 'dshm-onpl-name dshm-ellipsis' }, pl.name),
-                h('span', { className: 'dshm-onpl-count' }, fmt(t('onlinePlCount'), { n: pl.trackCount || 0 })))))));
-        }));
+        body);
     }
     /* §3.17 在线歌单详情：封面 + 名字 + 播放全部（正在播这张歌单 → 暂停 / 继续）；下面是曲目行，点一行从这行起播、
      * 取流直接播（不在曲库里、不入库、不进主机队列）。一页 100 首，滚到底再取下一页。 */
@@ -10802,13 +10888,16 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                   o.tracks.map((tr, i) => h(TrackRow, {
                     key: String(tr.platformId), track: list[i], index: i,
                     isCurrent: currentId === list[i].id, playing,
-                    onPlay: () => playFrom(i), onToggle: player.toggle, likes, useLikes, t }))),
+                    onPlay: () => playFrom(i), onToggle: player.toggle, likes, useLikes, t,
+                    onPlayNext: (tr) => player.playNext(tr),
+                    onQueueEnd: (tr) => player.queueEnd(tr),
+                  }))),
         o.busy ? h('div', { className: 'dshm-onpl-foot' }, t(o.tracks.length ? 'onlinePlLoadingMore' : 'onlinePlLoading'))
           : o.more ? h('div', { className: 'dshm-onpl-foot' },
               h('button', { type: 'button', className: 'dshm-chipbtn', onClick: () => online.loadMore() }, t('onlinePlLoadMore'))) : null);
     }
 
-    function TrackRow({ track, index, isCurrent, playing, onPlay, onToggle, onReveal, onOpenArtist, likes, useLikes, t, muted, pending, onAdd, addSlot, add, onRemove, onPlayNext, queueCtl, coverSize = 40 }) {
+    function TrackRow({ track, index, isCurrent, playing, onPlay, onToggle, onReveal, onOpenArtist, likes, useLikes, t, muted, pending, onAdd, addSlot, add, onRemove, onPlayNext, onQueueEnd, queueCtl, coverSize = 40 }) {
       const curCtl = isCurrent && onToggle && !pending;
       const playCur = () => { if (curCtl) onToggle(); else onPlay(track, index); };
       return h('div', {
@@ -10900,10 +10989,11 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
               queueCtl.onNext ? h(IconButton, { key: 'next', label: t('queuePlayNext'), title: t('queuePlayNext'), onClick: (e) => { e.stopPropagation(); queueCtl.onNext(track, index); } }, h(IconPlayNext, { size: 15 })) : null,
               queueCtl.onEnd ? h(IconButton, { key: 'end', label: t('queueMoveEnd'), title: t('queueMoveEnd'), onClick: (e) => { e.stopPropagation(); queueCtl.onEnd(track, index); } }, h(IconMoveEnd, { size: 15 })) : null,
               queueCtl.onRemove ? h(IconButton, { key: 'rm', label: t('queueRemove'), title: t('queueRemove'), onClick: (e) => { e.stopPropagation(); queueCtl.onRemove(track, index); } }, h(IconClose, { size: 14 })) : null)
-          : (onPlayNext && track.audioUrl
+          : (onPlayNext || onQueueEnd) && track.audioUrl
             ? h('span', { className: 'dshm-row-actions dshm-row-queuectl', onClick: (e) => e.stopPropagation() },
-                h(IconButton, { label: t('queuePlayNext'), title: t('queuePlayNext'), onClick: (e) => { e.stopPropagation(); onPlayNext(track); } }, h(IconPlayNext, { size: 15 })))
-            : null),
+                onPlayNext ? h(IconButton, { key: 'next', label: t('queuePlayNext'), title: t('queuePlayNext'), onClick: (e) => { e.stopPropagation(); onPlayNext(track); } }, h(IconPlayNext, { size: 15 })) : null,
+                onQueueEnd ? h(IconButton, { key: 'end', label: t('queueAddEnd'), title: t('queueAddEnd'), onClick: (e) => { e.stopPropagation(); onQueueEnd(track); } }, h(IconMoveEnd, { size: 15 })) : null)
+            : null,
         onReveal ? h('span', { className: 'dshm-row-actions', onClick: (e) => e.stopPropagation() },
           h(IconButton, { label: t('revealTrack'), onClick: (e) => { e.stopPropagation(); onReveal(track); } }, h(IconFolder, { size: 15 }))) : null,
         /* 三十四期：歌单详情行（未封卷）的「从歌单移除」——和「定位文件」一样悬停才显，不占常驻宽度 */
@@ -11257,7 +11347,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 
     /* 歌单区：列表 ⇄ 详情；详情里的行 = 曲库行（trackId 回查曲库拿 audioUrl，文件没了的行置灰）+ 每行一句「为什么是它」
      * 播放用 playTracks(…, { shuffle:false })：歌单的价值就在编排顺序，不跟随随机模式 */
-    function PlaylistsSection({ t, playlists, usePlaylists, player, usePlayer, tracks, likes, useLikes, openArtistPage, genWish, onGenWishDone, listMode, openWish, onOpenWishDone, onOpenIdChange }) {
+    function PlaylistsSection({ t, playlists, usePlaylists, player, usePlayer, tracks, likes, useLikes, openArtistPage, genWish, onGenWishDone, listMode, openWish, onOpenWishDone, onOpenIdChange, online, useOnline, onOpenOnline }) {
       const status = usePlaylists((s) => s.status);
       const list = usePlaylists((s) => s.playlists);
       const loadError = usePlaylists((s) => s.error);
@@ -11407,13 +11497,15 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                   off: !!r.muted, offTitle: t('playlistNonePlayable'),
                   isCurrent: currentId === r.id, playing,
                   onPlay: () => start(rows, r, d), onToggle: player.toggle, onOpenArtist: openArtistPage,
+                  onQueue: r.audioUrl && !r.muted ? (r2, where) => (where === 'end' ? player.queueEnd(r2) : player.playNext(r2)) : null,
                 })))
             : h('div', { role: 'list' },
                 rows.map((r, i) => h(TrackRow, {
                   key: r.id, track: r, index: i, t, isCurrent: currentId === r.id, playing, muted: r.muted,
                   onPlay: (tr) => start(rows, tr, d), onToggle: player.toggle, onOpenArtist: openArtistPage, likes, useLikes,
-                  /* §3.4：整表都能直接播才给「下一首播放」——每行都多一格，行尾各列才对得齐 */
+                  /* §3.4：整表都能直接播才给「下一首播放 / 加入播放列表末尾」——每行都多一格，行尾各列才对得齐 */
                   onPlayNext: rows.every((r) => !!r.audioUrl) ? (tr) => player.playNext(tr) : null,
+                  onQueueEnd: rows.every((r) => !!r.audioUrl) ? (tr) => player.queueEnd(tr) : null,
                   onRemove: canEdit && !String(r.id).startsWith('pl::') ? removeRow : undefined,
                 }))))
           : h(EmptyState, {
@@ -11502,6 +11594,10 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             },
           }))
         : null;
+      /* §3.17：在线歌单（各平台「我的歌单」，只读）排在本地歌单后面——一张歌单一张卡；没登录 / 没这能力时整块不出 */
+      const onlineNode = online && useOnline
+        ? h(OnlinePlaylistsSection, { t, online, useOnline, wall: listMode === 'wall', onOpen: (pl) => online.openPlaylist(pl) })
+        : null;
       let content;
       if (status === 'loading') {
         content = h('div', { className: 'dshm-list' }, h(SkeletonRows));
@@ -11514,7 +11610,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             h('button', { type: 'button', className: 'dshm-chipbtn dshm-chipbtn-primary', disabled: tracks.length === 0, onClick: () => setGen(true) },
               h(IconSparkles, { size: 14 }), t('playlistGen'))));
       } else if (!list.length) {
-        content = h(EmptyState, {
+        content = h(React.Fragment, null,
+          h(EmptyState, {
           icon: h(IconSparkles, { size: 28 }),
           title: t('playlistsEmptyTitle'), body: t('playlistsEmptyBody'),
         }, h('div', { className: 'dshm-state-actions' },
@@ -11526,7 +11623,9 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             h('button', { type: 'button', className: 'dshm-chipbtn', onClick: () => setCreating(true) }, h(IconPlus, { size: 14 }), t('playlistNew')),
             tracks.length === 0 ? h('button', {
               type: 'button', className: 'dshm-chipbtn', onClick: () => playlists.load(),
-            }, h(IconRefresh, { size: 14 }), t('retry')) : null));
+            }, h(IconRefresh, { size: 14 }), t('retry')) : null)),
+          /* 本地一张歌单都没有时，在线歌单照样摆出来（下面这一块不进滚动容器，跟着空态一起滚） */
+          onlineNode);
       } else if (listMode === 'wall') {
         /* 封面墙：一张歌单一块 tile（封面 = 第一首有封面的歌，没有就用歌单纹样），点封面播、点文字进详情。
          * 横幅必须放在墙外面（与歌曲 / 专辑 / 我喜欢 tab 同一结构：.dshm-list-wall > .dshm-tabhero + .dshm-wall）——
@@ -11537,15 +11636,17 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             list.map((p) => h(PlaylistTile, {
               key: p.id, t, p, isCurrent: !!(playSource && playSource.id === p.id), playing,
               onPlay: () => playPlaylist(p.id), onToggle: player.toggle, onOpen: () => openDetail(p.id),
-            }))));
+            }))),
+          onlineNode);
       } else {
-        /* 曲目单：一行一张卡 */
+        /* 曲目单：一行一张卡；在线歌单那一块占满一整行，排在本地歌单后面（同一个滚动容器） */
         content = h('div', { className: 'dshm-list dshm-plgrid dshm-plgrid-list', role: 'list' },
           plHero,
           list.map((p) => h(PlaylistCard, {
             key: p.id, t, p, curIn: !!(playSource && playSource.id === p.id), playing, onToggle: player.toggle,
             onOpen: () => openDetail(p.id), onPlay: () => playPlaylist(p.id), onDelete: () => remove(p),
-          })));
+          })),
+          onlineNode);
       }
       return h(React.Fragment, null,
         rowError ? h('div', { className: 'dshm-errorline', style: { margin: '8px 24px 0' }, role: 'alert' }, rowError) : null,
@@ -11929,6 +12030,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         if (!m.nq) return likedTracks;
         return likedTracks.filter((tr) => m.hit(tr.title, tr.artist, tr.album));
       }, [likedTracks, query]);
+      /* 喜欢列表的「下一首播放 / 加入播放列表末尾」：整表都能直接播才给（行尾各列才对得齐） */
+      const likesQueueable = useMemo(() => likedFiltered.length > 0 && likedFiltered.every((tr) => !!tr.audioUrl), [likedFiltered]);
       const searching = !!query.trim();
       const shownList = searching && searchState.status === 'ready' ? searchState.local : filtered;
       /* 「正在播的那首在这个列表里吗」——页头 / 工具栏 / 首页的播放按钮据此变成 暂停 / 继续，而不是从头重播。
@@ -11992,9 +12095,9 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         entryPending.current = false;
         locateRow(false);
       }, [libTab, curInList, likedFiltered, shownList, locateRow]);
-      /* §3.17：进了「我喜欢」就对一次登录态——哪些平台要出「在线歌单」入口跟着变；已经拿过的平台不重拉 */
+      /* §3.17：进了「歌单」就对一次登录态——哪些平台要出「在线歌单」那一块跟着变；已经拿过的平台不重拉 */
       useEffect(() => {
-        if (libTab === 'likes' && online && typeof online.sync === 'function') online.sync();
+        if (libTab === 'playlists' && online && typeof online.sync === 'function') online.sync();
       }, [libTab, online]);
       /* 胶囊显隐：当前行是否完整在列表可视区内（IntersectionObserver 以列表为 root；顶部扣掉吸顶分组头的高度） */
       useEffect(() => {
@@ -12195,11 +12298,13 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         isCurrent: currentId === tr.id, playing,
         onPlay: playFromFiltered, onToggle: player.toggle, onReveal, onOpenArtist: openArtistPage, likes, useLikes, t,
         onPlayNext: (tr) => player.playNext(tr), /* §3.4 */
+        onQueueEnd: (tr) => player.queueEnd(tr),
       });
       /* 三十二期：封面墙形态——同一份 shownList / 分组，tile 点一下 = 从这首起播整个筛选结果 */
       const wallTracks = (list, onPlay) => h(SongWall, {
         items: list, isCurrent: (tr) => currentId === tr.id, playing, t, likes, useLikes,
         onPlay, onToggle: player.toggle, onOpenArtist: openArtistPage,
+        onQueue: (tr, where) => (where === 'end' ? player.queueEnd(tr) : player.playNext(tr)),
       });
 
       function RemoteRow(item, i) {
@@ -12227,11 +12332,13 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                     item.album ? ' · ' + item.album : ''))),
           isArtist
             ? h('span', { className: 'dshm-row-tail dshm-row-chev', 'aria-hidden': true }, h(IconChevronUp, { size: 14, style: { transform: 'rotate(90deg)' } }))
-            : h('button', {
+            : h('div', { className: 'dshm-row-remote-tail' },
+              ...queueButtons(t, (it, where) => queueSong(it, where, player, tracks, warm, setPlayNotice, t), item, warm ? warm.isPending(item) : false, 14, 'dshm-row-remote-q'),
+              h('button', {
                 type: 'button', className: 'dshm-chipbtn dshm-chipbtn-ghost',
                 onClick: () => playRemote(item),
                 title: t('previewLabel'), 'aria-label': t('previewLabel'),
-              }, h(IconPlay, { size: 13 })));
+              }, h(IconPlay, { size: 13 }))));
         return isArtist
           ? h('div', {
               className: 'dshm-row dshm-row-click', key: 'r' + i, role: 'button', tabIndex: 0,
@@ -12259,6 +12366,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                   ? h(TrackRow, {
                       key: tr.id || index, t, track: tr, index, isCurrent: currentId === tr.id, playing, muted: tr.muted,
                       onPlay: tr.audioUrl ? playLiked : () => openDetails('likes'), onToggle: player.toggle, onOpenArtist: openArtistPage, likes, useLikes,
+                      onPlayNext: tr.audioUrl ? (tr2) => player.playNext(tr2) : null,
+                      onQueueEnd: tr.audioUrl ? (tr2) => player.queueEnd(tr2) : null,
                     })
                   : renderRow(tr, index)) })
             : h('p', { className: 'dshm-record-muted', role: 'status' }, empty),
@@ -12302,9 +12411,16 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       }, icon ? h(icon, { size: 12 }) : null, label);
       const coverStyle = { width: '100%', height: '100%', borderRadius: 0, border: 0, background: 'transparent' };
       if (libTab === 'playlists') {
-        /* 三十三期：歌单子页（列表 ⇄ 详情都在 PlaylistsSection 内部）；三十六期：详情开合回报给曲库（导航层据此记住 / 退出这一层） */
-        content = h(PlaylistsSection, { t, playlists, usePlaylists, player, usePlayer, tracks, likes, useLikes, openArtistPage, genWish, onGenWishDone, listMode, openWish, onOpenWishDone,
-          onOpenIdChange: (id) => { playlistIdRef.current = id || null; reportLoc(); } });
+        /* 三十三期：歌单子页（列表 ⇄ 详情都在 PlaylistsSection 内部）；三十六期：详情开合回报给曲库（导航层据此记住 / 退出这一层）
+         * §3.17：点开一张在线歌单 → 整页换成它的曲目（滚到底自动取下一页），返回钮回到歌单列表 */
+        content = onlineOpen
+          ? h('div', { className: 'dshm-list', ref: listRef, onScroll: (e) => {
+              const el = (e && e.currentTarget) || null;
+              if (el && online && typeof online.loadMore === 'function' && el.scrollTop + el.clientHeight >= el.scrollHeight - 240) online.loadMore();
+            } }, h(OnlinePlaylistView, { t, online, useOnline, player, usePlayer, likes, useLikes }))
+          : h(PlaylistsSection, { t, playlists, usePlaylists, player, usePlayer, tracks, likes, useLikes, openArtistPage, genWish, onGenWishDone, listMode, openWish, onOpenWishDone,
+            online, useOnline,
+            onOpenIdChange: (id) => { playlistIdRef.current = id || null; reportLoc(); } });
       } else if (libTab === 'likes') {
         /* 三十三期④：「我喜欢」是第四个 tab——封面横幅 + 完整喜欢列表（曲目单 / 封面墙跟随形态键）。
          * 首数放工具条计数位（含后台找音源的旋转标），「入库 N 首」在横幅副标题里；搜索时只留结果列表。
@@ -12315,15 +12431,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             sub: fmt(t('likesHeroSub'), { n: likedTracks.length }),
             play: { active: curInLikes, playing, scope: t('tabHeroScopeLikes'), onPlay: () => player.playAll(likedPlayable, { source: { kind: 'likes' } }), onToggle: player.toggle },
           }));
-        /* §3.17：在线歌单——点开一张，整页换成这张歌单的曲目（滚到底自动取下一页）；
-         * 没点开时在横幅下面给一排入口（搜索时不出现） */
-        const onpl = searching || !online ? null : h(OnlinePlaylistsSection, { t, online, useOnline, onOpen: (pl) => online.openPlaylist(pl) });
-        if (onlineOpen) {
-          content = h('div', { className: 'dshm-list', ref: listRef, onScroll: (e) => {
-            const el = (e && e.currentTarget) || null;
-            if (el && online && typeof online.loadMore === 'function' && el.scrollTop + el.clientHeight >= el.scrollHeight - 240) online.loadMore();
-          } }, h(OnlinePlaylistView, { t, online, useOnline, player, usePlayer, likes, useLikes }));
-        } else content = likeItems.length === 0
+        content = likeItems.length === 0
           ? h(EmptyState, {
               icon: h(IconHeart, { size: 28 }),
               title: t('likesEmptyTitle'), body: t('likesEmptyBody'),
@@ -12343,16 +12451,17 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
               })
             : listMode === 'wall'
               ? h('div', { className: 'dshm-list dshm-list-wall', ref: listRef },
-                  favsHead, onpl,
+                  favsHead,
                   h('div', { className: 'dshm-wall', role: 'list' },
                     likedFiltered.map((tr, i) => h(SongTile, {
                       key: tr.id || ('liked' + i), t, item: tr, likes, useLikes, noActs: true, heart: true,
                       off: !!tr.muted, offTitle: tr.muted ? t('favsCardMuted') : '',
                       isCurrent: currentId === tr.id, playing, onPlay: () => playLiked(tr), onToggle: player.toggle,
+                      onQueue: tr.audioUrl ? (t2, where) => (where === 'end' ? player.queueEnd(t2) : player.playNext(t2)) : null,
                     }))),
                   locatePill)
             : h('div', { className: 'dshm-list', ref: listRef },
-                favsHead, onpl,
+                favsHead,
                 likedFiltered.map((tr, i) => h(TrackRow, {
                   key: tr.id || ('liked' + i), track: tr, index: i,
                   isCurrent: currentId === tr.id, playing, muted: tr.muted,
@@ -12362,6 +12471,9 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                   addSlot: true,
                   add: tr.key ? addMap.get(tr.key) : null,
                   onAdd: download && !tr.inLibrary && !tr.audioUrl ? (tr2) => addMissing(tr2, { front: true }) : null,
+                  /* 「下一首播放 / 加入播放列表末尾」：整表都能直接播才给（行尾各列才对得齐，同歌单详情） */
+                  onPlayNext: likesQueueable ? (tr2) => player.playNext(tr2) : null,
+                  onQueueEnd: likesQueueable ? (tr2) => player.queueEnd(tr2) : null,
                 })),
                 locatePill);
       } else if (status === 'loading' && tracks.length === 0) {
@@ -12717,6 +12829,26 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
     /* ================================================================
      * 11. Recommendations view (S3 live): batch cards + download queue
      * ================================================================ */
+    /* 「下一首播放 / 加入播放列表末尾」的未入库版（where = 'next' | 'end'）：曲库里有的直接插队；
+     * 没有的走 warm.queueOne（先取流，就绪后入队，行上转圈）。忙 / 失败的提示同 playSong。 */
+    function queueSong(item, where, player, tracks, warm, setNotice, t) {
+      const local = (item.trackId && tracks.find((tr) => tr.id === item.trackId))
+        || tracks.find((tr) =>
+          normalizeZh(tr.artist) === normalizeZh(item.artist) &&
+          normalizeZh(tr.title) === normalizeZh(item.title));
+      if (local) {
+        setNotice('');
+        if (where === 'end') player.queueEnd(local);
+        else player.playNext(local);
+        return;
+      }
+      if (!warm) { setNotice(t('previewNoVerify')); return; }
+      warm.queueOne(item, where).then((res) => {
+        if (res && res.busy) setNotice(t('previewBusy'));
+        else if (res && res.error) setNotice(previewNotice(t, res.error));
+      });
+    }
+
     /* V3 helpers: shared play-or-preview flow (preview never enters the
      * library; only ♥-like downloads it — the Host handles that on like). */
     function playSong(item, player, tracks, preview, setNotice, t, warm) {
@@ -12816,10 +12948,12 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       return { key, pending, failed, pendingLabel, failLabel, statusText };
     }
 
-    function SongRow({ t, item, likes, useLikes, onPlay, onToggle, onOpenArtist, isCurrent, playing, showReason, warm, useWarm }) {
+    function SongRow({ t, item, likes, useLikes, onPlay, onToggle, onOpenArtist, isCurrent, playing, showReason, warm, useWarm, onQueue }) {
       const liked = useLikes((st) => !!st.keys[likeKey(item)]);
       /* 十期② / 三十期：这一行的缓存状态（转圈、排队、失败提示）来自 warm store，见 useWarmState。 */
       const { pending, failed, pendingLabel, failLabel, statusText } = useWarmState(item, warm, useWarm, t);
+      /* 「下一首播放 / 加入播放列表末尾」：行尾 ♥ 前两颗，悬停才显；缓存中禁用 */
+      const queueBtns = onQueue ? queueButtons(t, onQueue, item, !!pending) : null;
       const playLabel = pending ? pendingLabel : failed ? failLabel : (isCurrent && playing ? t('pause') : t('previewLabel'));
       /* 二十八期：点歌除了原来的提示，被点的这一行也要闪一下（见 flashRow）；连点同一行会重播。 */
       const handleRowPlay = (e) => {
@@ -12866,6 +13000,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                 statusText ? h('span', { className: 'dshm-srow-status', title: statusText }, statusText) : null)
             : null),
         h('span', { className: 'dshm-srow-tail' },
+          queueBtns,
           h('button', {
             type: 'button',
             className: cx('dshm-like-btn', liked && 'dshm-like-btn-on'),
@@ -12877,10 +13012,25 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           likes ? h(DislikeButton, { t, item, likes, useLikes }) : null));
     }
 
+    /* 「下一首播放 / 加入播放列表末尾」两颗（未入库的歌：推荐页行 / 封面墙 / 在线搜索结果共用）：
+     * 调用方给 onQueue(item, 'next' | 'end')；缓存中（pending）禁用，免得同一首重复取流 */
+    function queueButtons(t, onQueue, item, disabled, size = 15, className) {
+      return [
+        h(IconButton, {
+          key: 'qnext', className, label: t('queuePlayNext'), title: t('queuePlayNext'), disabled,
+          onClick: (e) => { e.stopPropagation(); onQueue(item, 'next'); },
+        }, h(IconPlayNext, { size })),
+        h(IconButton, {
+          key: 'qend', className, label: t('queueAddEnd'), title: t('queueAddEnd'), disabled,
+          onClick: (e) => { e.stopPropagation(); onQueue(item, 'end'); },
+        }, h(IconMoveEnd, { size })),
+      ];
+    }
+
     /* 三十二期：封面墙的 tile——推荐页 / 搜风格结果 / 歌手页歌曲共用。
      * 封面即按钮（点 = 从这首起播整列；缓存中转圈、失败 ⚠ 可重试），下面一行歌名 + 歌手；
      * ♥ / 👎 悬停浮在封面右上，正在播放 = 品牌色环 + 左下角均衡器；探索类推荐在左上角挂场景标签。 */
-    function SongTile({ t, item, likes, useLikes, onPlay, onToggle, onOpenArtist, isCurrent, playing, warm, useWarm, tag, noActs, heart, off, offTitle }) {
+    function SongTile({ t, item, likes, useLikes, onPlay, onToggle, onOpenArtist, isCurrent, playing, warm, useWarm, tag, noActs, heart, off, offTitle, onQueue }) {
       const liked = useLikes((st) => !!st.keys[likeKey(item)]);
       const { pending, failed, pendingLabel, failLabel, statusText } = useWarmState(item, warm, useWarm, t);
       const playLabel = pending ? pendingLabel : failed ? failLabel : (isCurrent && playing ? t('pause') : t('previewLabel'));
@@ -12919,11 +13069,16 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                 }, item.artist)
               : (item.artist || t('unknownArtist'))),
           statusText ? h('span', { className: 'dshm-song-status', title: statusText }, statusText) : null),
-        /* noActs：曲库首页「我喜欢」墙不放 ♥/👎（整面都是已喜欢），只在右上角挂一枚小红心 */
-        noActs
+        /* noActs：曲库首页「我喜欢」墙不放 ♥/👎（整面都是已喜欢），只在右上角挂一枚小红心；
+         * 给了 onQueue 的墙（有可播地址的，或未入库走取流）右上角另浮「下一首播放 / 加入末尾」两颗 */
+        noActs && !onQueue
           ? (heart ? h('span', { className: 'dshm-song-heart', 'aria-hidden': true }, h(IconHeart, { size: 12, style: { fill: 'currentColor' } })) : null)
-          : h('span', { className: 'dshm-song-acts' },
-          h('button', {
+          : h(React.Fragment, null,
+          /* 小红心仍在（测试：heart 墙每张有 dshm-song-heart），只是让到左上角，右上角浮两颗队列钮 */
+          noActs && heart ? h('span', { key: 'heart', className: 'dshm-song-heart', 'aria-hidden': true, style: { right: 'auto', left: 6 } }, h(IconHeart, { size: 12, style: { fill: 'currentColor' } })) : null,
+          h('span', { key: 'acts', className: 'dshm-song-acts' },
+          onQueue ? queueButtons(t, onQueue, item, !!pending, 14, 'dshm-song-queue') : null,
+          noActs ? null : h('button', {
             type: 'button',
             className: cx('dshm-like-btn', liked && 'dshm-like-btn-on'),
             'aria-label': liked ? t('unlikeBtn') : t('likeBtn'),
@@ -12931,7 +13086,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             title: liked ? t('likedBtn') : t('likeBtn'),
             onClick: (e) => { e.stopPropagation(); likes.toggle(item, !liked); },
           }, h(IconHeart, { size: 14, style: liked ? { fill: 'currentColor' } : undefined })),
-          likes ? h(DislikeButton, { t, item, likes, useLikes, size: 14 }) : null));
+          noActs || !likes ? null : h(DislikeButton, { t, item, likes, useLikes, size: 14 }))));
     }
 
     /* 一面墙：role=list 的网格，tagOf 给探索类推荐挂场景标签；isCurrent 可传函数（按 item 判断当前播放）。 */
@@ -13093,6 +13248,9 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       function onPlay(item) {
         playSong(item, player, tracks, preview, setNotice, t, warm);
       }
+      function onQueueSong(item, where) {
+        queueSong(item, where, player, tracks, warm, setNotice, t);
+      }
       /* Clicking a row queues the whole visible list (deduped local matches)
        * and jumps straight to the clicked song; preview-only items fall back
        * to the single-song preview flow. */
@@ -13149,7 +13307,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           onPlay: (it) => playListFrom(queue, it),
           onToggle: () => player.toggle(),
           onOpenArtist: openArtistPage, showReason,
-          isCurrent: isCur(item), playing, warm, useWarm,
+          isCurrent: isCur(item), playing, warm, useWarm, onQueue: onQueueSong,
         }));
       }
       /* 十期：每栏各自的「重新推荐」——只重算本栏，刷新中仅该栏转圈。 */
@@ -13179,7 +13337,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           onPlay: (it) => playListFrom(queue, it),
           onToggle: () => player.toggle(),
           onOpenArtist: openArtistPage,
-          isCurrent: (it) => isCur(it), playing, warm, useWarm,
+          isCurrent: (it) => isCur(it), playing, warm, useWarm, onQueue: onQueueSong,
         });
       }
       function playAllBtn(list, extra) {
@@ -13456,6 +13614,9 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         /* 二十七期：走 warm → 右下角浮层里有「试听缓存」行（与推荐页同一套反馈） */
         playSong(item, player, tracks, preview, setNotice, t, warm);
       }
+      function onQueueSong(item, where) {
+        queueSong(item, where, player, tracks, warm, setNotice, t);
+      }
       function isCur(item) {
         const lc = (item.trackId && tracks.find((tr) => tr.id === item.trackId))
           || tracks.find((tr) => normalizeZh(tr.artist) === normalizeZh(item.artist) && normalizeZh(tr.title) === normalizeZh(item.title));
@@ -13536,6 +13697,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                       onPlay: (it) => playListFrom(songs, it),
                       onToggle: () => player.toggle(),
                       onOpenArtist: openArtistPage,
+                      onQueue: onQueueSong,
                     }))));
     }
 
@@ -14808,9 +14970,9 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         if (!src) return;
         if (src.kind === 'playlist' && src.id) openPlaylist(src.id);
         else if (src.kind === 'likes') openView('library', { libTabWish: 'likes' });
-        /* §3.17：在线歌单——回「我喜欢」并直接打开那张歌单（已经退出登录的话，sync 会把开着的详情关掉） */
+        /* §3.17：在线歌单——回「歌单」并直接打开那张歌单（已经退出登录的话，sync 会把开着的详情关掉） */
         else if (src.kind === 'online' && src.provider && src.id != null && online && typeof online.openPlaylist === 'function') {
-          openView('library', { libTabWish: 'likes' });
+          openView('library', { libTabWish: 'playlists' });
           online.openPlaylist({ provider: src.provider, id: src.id, name: src.title || '' });
         }
       };

@@ -8220,18 +8220,64 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     /* 界面：别的列表里有可播地址的行给一颗「下一首播放」；没有可播地址的行不给 */
     const pn = [];
     const libRows = [track('L1'), { ...track('L2'), audioUrl: null }];
-    const libTree = expand(music({ ...baseProps, player: { ...svc.player, playNext: (tr) => pn.push(tr.id) || true },
+    const libTree = expand(music({ ...baseProps, player: { ...svc.player, playNext: (tr) => pn.push('next:' + tr.id) || true, queueEnd: (tr) => pn.push('end:' + tr.id) || true },
       usePlayer: (sel) => sel({ ...playerState, track: null, queue: [] }),
       useLibrary: (sel) => sel({ status: 'ready', tracks: libRows, error: null }),
       useUi: (sel) => sel({ ...uiStore.getSnapshot(), view: 'library' }) }));
     const libCtl = walk(libTree).filter((n) => cls(n) === 'dshm-row-actions dshm-row-queuectl');
-    check('§3.4 界面：曲库 / 搜索列表每行一颗「下一首播放」（在库里 = 有可播地址才给）', libCtl.length === 1 && libCtl[0].children.length === 1 && libCtl[0].children[0].props['aria-label'] === 'queuePlayNext');
-    libCtl[0].children[0].props.onClick(ev);
-    check('§3.4 界面：点它 → player.playNext(这一行)', JSON.stringify(pn) === JSON.stringify(['L1']));
-    check('§3.4 接线：曲库 / 搜索行、歌单详情行（整表都能直接播才给）；「我喜欢」在库 / 不在库混排，不加这一格',
-      (src.match(/onPlayNext: \(tr\) => player\.playNext\(tr\)/g) || []).length === 1 && /onPlayNext: rows\.every\(\(r\) => !!r\.audioUrl\) \? \(tr\) => player\.playNext\(tr\) : null/.test(src)
+    check('§3.4 界面：曲库 / 搜索列表每行两颗「下一首播放 / 加入播放列表末尾」（在库里 = 有可播地址才给）', libCtl.length === 1 && libCtl[0].children.length === 2
+      && libCtl[0].children.map((b) => b.props['aria-label']).join(',') === 'queuePlayNext,queueAddEnd', libCtl.map((c) => c.children.map((b) => b.props['aria-label']).join(',')));
+    libCtl[0].children[0].props.onClick(ev); libCtl[0].children[1].props.onClick(ev);
+    check('§3.4 界面：点它们 → player.playNext / player.queueEnd(这一行)', JSON.stringify(pn) === JSON.stringify(['next:L1', 'end:L1']));
+    check('§3.4 接线：曲库 / 搜索行、歌单详情行、「我喜欢」列表（整表都能直接播才给）都给两颗；封面墙 / 推荐页 / 歌手页 / 在线歌单走 queueSong(…, where)（未入库的先取流）',
+      /onPlayNext: \(tr\) => player\.playNext\(tr\),\s*onQueueEnd: \(tr\) => player\.queueEnd\(tr\),/.test(src)
+      && /onPlayNext: rows\.every\(\(r\) => !!r\.audioUrl\) \? \(tr\) => player\.playNext\(tr\) : null,\s*onQueueEnd: rows\.every\(\(r\) => !!r\.audioUrl\) \? \(tr\) => player\.queueEnd\(tr\) : null,/.test(src)
+      && /const likesQueueable = useMemo\(\(\) => likedFiltered\.length > 0 && likedFiltered\.every\(\(tr\) => !!tr\.audioUrl\), \[likedFiltered\]\);/.test(src)
+      && /onPlayNext: likesQueueable \? \(tr2\) => player\.playNext\(tr2\) : null,\s*onQueueEnd: likesQueueable \? \(tr2\) => player\.queueEnd\(tr2\) : null,/.test(src)
+      && /function queueSong\(item, where, player, tracks, warm, setNotice, t\)/.test(src) && (src.match(/onQueue: onQueueSong,/g) || []).length === 3 /* 推荐页行 / 推荐页墙 / 歌手页墙 */
+      && /onQueue: \(tr, where\) => \(where === 'end' \? player\.queueEnd\(tr\) : player\.playNext\(tr\)\)/.test(src)
+      && /where === 'end' \? player\.queueEnd\(tr\) : player\.playNext\(tr\)/.test(src)
       && /toast: \(text\) => ui\.set\(\{ toast: \{ kind: 'queue', text, at: Date\.now\(\) \} \}\),/.test(src));
-    check('locale: §3.4 文案 key 中英各一份、非空', ['addedNext', 'queuePlayNext', 'queueMoveEnd', 'queueRemove'].every((k) => (src.match(new RegExp('\\b' + k + ": '[^']+'", 'g')) || []).length === 2));
+    check('locale: §3.4 文案 key 中英各一份、非空', ['addedNext', 'addedEnd', 'queuePlayNext', 'queueAddEnd', 'queueMoveEnd', 'queueRemove'].every((k) => (src.match(new RegExp('\\b' + k + ": '[^']+'", 'g')) || []).length === 2));
+    /* 「加入播放列表末尾」本身：没有可播地址的歌不进队列也不提示；有地址的追加到队尾（正在放的不动）并给一条提示 */
+    const realP = svc.player;
+    const qBefore = realP.source.getSnapshot().queue.length;
+    const noUrl = { ...(realP.source.getSnapshot().track || track('X')), id: 'N1', audioUrl: null };
+    uiStore.set({ toast: null });
+    check('queueEnd: a track without audioUrl is refused (no queue change, no toast)', realP.queueEnd(noUrl) === false && realP.source.getSnapshot().queue.length === qBefore && !uiStore.getSnapshot().toast, JSON.stringify(uiStore.getSnapshot().toast));
+    const endTr = { id: 'E1', title: 'E1', artist: 'a', album: 'b', durationMs: 1000, audioUrl: '/dsh-music/audio/E1' };
+    const curBefore = realP.source.getSnapshot().track;
+    realP.queueEnd(endTr); await wait();
+    const qAfter = realP.source.getSnapshot();
+    const endToast = uiStore.getSnapshot().toast;
+    /* 正在放着的：追加到队尾、当前曲不动；什么都没放：沿用 appendTrack 的老规矩——直接从这首放起 */
+    const appended = qAfter.queue.length === qBefore + 1 && qAfter.queue[qAfter.queue.length - 1].id === 'E1' && qAfter.track === curBefore;
+    const started = !curBefore && qAfter.track && qAfter.track.id === 'E1' && qAfter.queue.length === 1;
+    check('queueEnd: appends to the end of the queue (current track untouched; with nothing playing it starts this one, like the old append), and toasts「已加入播放列表末尾」',
+      (appended || started) && !!endToast && endToast.kind === 'queue' && /addedEnd/.test(String(endToast.text)),
+      JSON.stringify({ queue: qAfter.queue.map((x) => x.id), track: qAfter.track && qAfter.track.id, toast: endToast }));
+    uiStore.set({ toast: null });
+    /* 推荐页：行上两颗 → queueSong：不在库里 → 交给 warm.queueOne(item, where)；没取流服务 → 只提一句「没有已核实的试听」 */
+    uiStore.set({ view: 'reco', theme: 'classic' });
+    const warmCalls = [];
+    const fakeWarm = { isPending: () => false, queueOne: async (it, where) => { warmCalls.push([it.title, where]); return { track: endTr }; } };
+    const recoTreeQ = expand(music({ ...realProps, useLikes: useLikesReal, warm: fakeWarm, player: { ...realP, playNext: (tr) => warmCalls.push(['playNext', tr.id]) || true, queueEnd: (tr) => warmCalls.push(['queueEnd', tr.id]) || true } }));
+    const recoBtns = walk(recoTreeQ).filter((n) => n.type === 'button' && (n.props['aria-label'] === 'queuePlayNext' || n.props['aria-label'] === 'queueAddEnd'));
+    check('reco page: every song row / tile carries both「下一首播放 / 加入播放列表末尾」(ghost buttons)', recoBtns.length >= 2 && recoBtns.filter((b) => b.props['aria-label'] === 'queuePlayNext').length === recoBtns.filter((b) => b.props['aria-label'] === 'queueAddEnd').length
+      && recoBtns.every((b) => /dshm-chipbtn-ghost|dshm-song-queue/.test(cls(b)) && b.props.title === b.props['aria-label']), JSON.stringify(recoBtns.map((b) => cls(b))));
+    let qStop = 0; const qev = { stopPropagation: () => { qStop += 1; } };
+    recoBtns.find((b) => b.props['aria-label'] === 'queuePlayNext').props.onClick(qev);
+    recoBtns.find((b) => b.props['aria-label'] === 'queueAddEnd').props.onClick(qev);
+    await wait(); await wait();
+    check('…clicking them → warm.queueOne(item, "next" | "end") for a song that is not in the library; the click does not reach「播放这一行」', warmCalls.length === 2 && warmCalls[0][1] === 'next' && warmCalls[1][1] === 'end' && qStop === 2, JSON.stringify(warmCalls));
+    const pnNo = [];
+    const noWarmProps = { ...realProps, useLikes: useLikesReal, warm: undefined, player: { ...realP, playNext: (tr) => pnNo.push(tr.id) || true, queueEnd: (tr) => pnNo.push('end:' + tr.id) || true } };
+    const recoBtns2 = walk(expand(music(noWarmProps))).filter((n) => n.type === 'button' && n.props['aria-label'] === 'queuePlayNext');
+    const setNoBefore = setCalls.length;
+    recoBtns2[0].props.onClick(qev);
+    await wait(); await wait();
+    check('…without the warm service a song that is not in the library only raises previewNoVerify (nothing queued)', pnNo.length === 0 && setCalls.length === setNoBefore + 1 && setCalls[setCalls.length - 1] === 'previewNoVerify', JSON.stringify({ pnNo, tail: setCalls.slice(setNoBefore) }));
+    uiStore.set({ view: 'now' });
   }
   /* ── §3.2 重启续播：窗口一开读回上次的队列 + 位置（不出声），按一下播放从原位置接着放 ── */
   {
@@ -8720,7 +8766,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     sandbox.fetch = realFetch11;
     sandbox.AbortController = keepCtl; sandbox.TextDecoder = keepDec;
   }
-  /* ── §3.17 在线歌单（只读）：各平台「我的歌单」在「我喜欢」页里按平台分组，点开能直接播 ── */
+  /* ── §3.17 在线歌单（只读）：各平台「我的歌单」在「歌单」页里按平台分组摆成卡片，点开能直接播 ── */
   {
     const realFetch17 = sandbox.fetch;
     const param = (u, k) => { const m = new RegExp('[?&]' + k + '=([^&]*)').exec(u); return m ? decodeURIComponent(m[1]) : null; };
@@ -8849,21 +8895,26 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     await on.sync();
     check('§3.17 全部退出 → 一组都不出', JSON.stringify(snap().providers) === '{}' && snap().loaded === true, JSON.stringify(snap()));
 
-    /* ——— 界面：「我喜欢」页的入口一排 ——— */
+    /* ——— 界面：「歌单」页里按平台分组的一块，一张歌单一张卡（排在本地歌单后面）——— */
     const zh17 = { onlinePlTitle: '在线歌单', onlinePlOwn: '我建的', onlinePlCollect: '我收藏的', onlinePlLoading: '正在读取歌单…', onlinePlFail: '{platform}的歌单没拿到',
-      onlinePlNone: '在{platform}还没有歌单', onlinePlBack: '返回我喜欢', onlinePlLoadMore: '加载更多', onlinePlLoadingMore: '正在加载…', onlinePlEmpty: '这张歌单里还没有歌',
-      onlinePlFailTracks: '歌单里的歌没拿到', onlinePlCount: '{n} 首', retry: '重试', playAll: '播放全部', play: '播放', pause: '暂停', untitled: '未命名',
+      onlinePlNone: '在{platform}还没有歌单', onlinePlBack: '返回歌单', onlinePlLoadMore: '加载更多', onlinePlLoadingMore: '正在加载…', onlinePlEmpty: '这张歌单里还没有歌',
+      onlinePlFailTracks: '歌单里的歌没拿到', onlinePlCount: '{n} 首', retry: '重试', playAll: '播放全部', play: '播放', pause: '暂停', untitled: '未命名', playlistOpen: '打开',
       nowFromPlaylist: '来自歌单「{title}」',
       srcNetease: '网易云', srcQq: 'QQ 音乐', srcQishui: '汽水音乐' };
     const useOnline17 = (sel) => sel(on.source.getSnapshot());
     const withLikes17 = (sel) => sel({ keys: {}, dislikes: {}, loaded: true, error: null,
       items: [{ key: 'k17', artist: '甲', title: '乙', trackId: null, audioUrl: null, coverUrl: null, inLibrary: false, durationMs: 1000 }] });
     const tabSaved17 = libTabDefault;
-    libTabDefault = 'likes';
+    const prefsSaved17 = localStorage.getItem('dsh-music.prefs');
+    const setMode17 = (mode) => localStorage.setItem('dsh-music.prefs', JSON.stringify({ ...(JSON.parse(prefsSaved17 || '{}')), listMode: mode }));
+    setMode17('list');
+    libTabDefault = 'playlists';
     const lib17 = (extra) => expand(music({ ...realProps, t: (k) => zh17[k] || k, online: on, useOnline: useOnline17,
       useUi: (sel) => sel({ ...uiStore.getSnapshot(), view: 'library' }), useLikes: withLikes17, ...extra }));
     const secOf = (tree) => walk(tree).find((nd) => cls(nd) === 'dshm-onpl');
-    const chipsOf = (tree) => walk(tree).filter((nd) => cls(nd) === 'dshm-onpl-chip');
+    const cardsOf = (tree) => walk(tree).filter((nd) => cls(nd).split(' ').includes('dshm-onpl-card') && !cls(nd).split(' ').includes('dshm-pltile'));
+    const tilesOf = (tree) => walk(tree).filter((nd) => cls(nd).split(' ').includes('dshm-onpl-card') && cls(nd).split(' ').includes('dshm-pltile'));
+    const mainOf = (card) => walk(card).find((nd) => cls(nd) === 'dshm-plcard-main');
     const viewOf = (tree) => walk(tree).find((nd) => cls(nd) === 'dshm-onpl-view');
     const rowsOf = (tree) => walk(tree).filter((nd) => cls(nd).split(' ').includes('dshm-row'));
     check('§3.17 没登录（一组都没有）→ 不摆「在线歌单」这一块', !secOf(lib17({})));
@@ -8871,25 +8922,34 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     h17.lists = { netease: [{ id: 1, name: '夜跑', trackCount: 3, coverUrl: 'http://img/a.jpg' }, { id: 2, name: '收藏的民谣', trackCount: 2, kind: 'collect', coverUrl: 'http://img/b.jpg' }], qq: [{ id: 'qq9', name: '通勤', trackCount: 5 }] };
     await on.sync(); await settle(); await settle();
     const t17a = lib17({});
-    const c17a = chipsOf(t17a);
-    check('§3.17 「我喜欢」页：「在线歌单」一块，按平台分组（网易云两组 / QQ 一组）；每张歌单一枚胶囊：封面 + 名字 + 首数',
-      !!secOf(t17a) && secOf(t17a).props['aria-label'] === '在线歌单' && c17a.map((c) => textOf(c)).join('|') === '夜跑3 首|收藏的民谣2 首|通勤5 首'
-      && c17a[0].props.title === '夜跑' && c17a[0].props['aria-label'] === '夜跑' && walk(c17a[0]).some((nd) => nd.type === 'img' && nd.props.src === 'http://img/a.jpg') && walk(c17a[1]).some((nd) => nd.type === 'img' && nd.props.src === 'http://img/b.jpg'),
-      c17a.map((c) => textOf(c)).join('|'));
+    const c17a = cardsOf(t17a);
+    const texts17 = c17a.map((c) => textOf(c));
+    const grid17 = secOf(t17a);
+    check('§3.17 「歌单」页：「在线歌单」一块，按平台分组（网易云两组 / QQ 一组）；每张歌单一张卡：封面 + 名字 + 平台 · 组名 · 首数，摆在本地歌单的同一个滚动容器里',
+      !!secOf(t17a) && secOf(t17a).props['aria-label'] === '在线歌单' && c17a.length === 3 && texts17[0].includes('夜跑') && texts17[0].includes('网易云 · 我建的 · 3 首')
+      && texts17[1].includes('收藏的民谣') && texts17[1].includes('网易云 · 我收藏的 · 2 首') && texts17[2].includes('通勤') && texts17[2].includes('QQ 音乐 · 5 首')
+      && walk(c17a[0]).some((nd) => nd.type === 'img' && nd.props.src === 'http://img/a.jpg') && walk(c17a[1]).some((nd) => nd.type === 'img' && nd.props.src === 'http://img/b.jpg')
+      && !walk(c17a[2]).some((nd) => nd.type === 'img')
+      && !!grid17,
+      JSON.stringify(texts17));
     const srcLabels = walk(t17a).filter((nd) => cls(nd) === 'dshm-onpl-src').map(textOf);
     check('§3.17 一个平台有两组以上时带组名（我建的 / 我收藏的），只有一组的只写平台名', srcLabels.join('|') === '网易云 · 我建的|网易云 · 我收藏的|QQ 音乐', JSON.stringify(srcLabels));
     const openSpy = [];
-    chipsOf(lib17({ online: { ...on, openPlaylist: (pl) => openSpy.push(pl) } }))[1].props.onClick();
-    check('§3.17 点一枚歌单胶囊 → 打开这张（带上是哪家的）', openSpy.length === 1 && openSpy[0].id === 2 && openSpy[0].name === '收藏的民谣' && openSpy[0].trackCount === 2 && openSpy[0].kind === 'collect'
+    mainOf(cardsOf(lib17({ online: { ...on, openPlaylist: (pl) => openSpy.push(pl) } }))[1]).props.onClick();
+    check('§3.17 点一张歌单卡 → 打开这张（带上是哪家的）', openSpy.length === 1 && openSpy[0].id === 2 && openSpy[0].name === '收藏的民谣' && openSpy[0].trackCount === 2 && openSpy[0].kind === 'collect'
       && openSpy[0].provider === 'netease' && openSpy[0].coverUrl === 'http://img/b.jpg', JSON.stringify(openSpy));
+    /* 「我喜欢」页不再摆这一块（在线歌单归「歌单」） */
+    libTabDefault = 'likes';
+    check('§3.17 「我喜欢」页不再出「在线歌单」（归「歌单」页）', !secOf(lib17({})));
+    libTabDefault = 'playlists';
     /* 某一家失败：只坏它那一组——一句人话 + 重试；别家照常 */
     h17.lists = { ...h17.lists, qq: new Error('x') };
     await on.load('qq');
     const loadSpy = [];
     const t17bad = lib17({ online: { ...on, load: (p) => loadSpy.push(p) } });
     const alert17 = walk(t17bad).find((nd) => (nd.props || {}).role === 'alert');
-    check('§3.17 某一家失败：那一行是一句人话 + 重试；别家的胶囊照常',
-      !!alert17 && textOf(alert17).includes('QQ 音乐的歌单没拿到：HTTP 500') && chipsOf(t17bad).length === 2
+    check('§3.17 某一家失败：那一行是一句人话 + 重试；别家的卡照常',
+      !!alert17 && textOf(alert17).includes('QQ 音乐的歌单没拿到：HTTP 500') && cardsOf(t17bad).length === 2
       && walk(alert17).some((nd) => nd.type === 'button' && textOf(nd) === '重试'), alert17 ? textOf(alert17) : '(没有提示)');
     walk(alert17).find((nd) => nd.type === 'button').props.onClick();
     check('§3.17 点「重试」→ 只重拉失败的那一家', JSON.stringify(loadSpy) === '["qq"]');
@@ -8898,6 +8958,21 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     check('§3.17 正在读的那一家：平台名 + 「正在读取歌单…」', line17().includes('网易云正在读取歌单…'), line17());
     on.source.set({ providers: { ...snap().providers, netease: { state: 'ready', groups: [{ kind: 'own', items: [] }], error: '' } } });
     check('§3.17 读到了但一张都没有：平台名 + 「还没有歌单」', line17().includes('网易云还没有歌单'), line17());
+    /* 封面墙形态：一张歌单一块 tile（与本地歌单 tile 同一套外形），点封面进详情 */
+    h17.lists = { ...h17.lists, qq: [{ id: 'qq9', name: '通勤', trackCount: 5 }] };
+    await on.load('netease'); await on.load('qq');
+    setMode17('wall');
+    const openSpyW = [];
+    const t17w = lib17({ online: { ...on, openPlaylist: (pl) => openSpyW.push(pl) } });
+    const tiles17 = tilesOf(t17w);
+    const tileCover17 = tiles17.length ? walk(tiles17[0]).find((nd) => cls(nd) === 'dshm-song-cover') : null;
+    check('§3.17 封面墙：在线歌单也摆成 tile（封面 + 名字 + 平台 · 首数），摆在墙的滚动容器里',
+      tiles17.length === 3 && textOf(tiles17[0]).includes('夜跑') && textOf(tiles17[0]).includes('网易云 · 我建的 · 3 首') && !!tileCover17 && tileCover17.props['aria-label'] === '打开 · 夜跑'
+      && cardsOf(t17w).length === 0,
+      JSON.stringify(tiles17.map((x) => textOf(x))));
+    tileCover17.props.onClick({});
+    check('§3.17 封面墙：点 tile 的封面 → 打开这张', openSpyW.length === 1 && openSpyW[0].id === 1 && openSpyW[0].provider === 'netease', JSON.stringify(openSpyW));
+    setMode17('list');
 
     /* 点开的歌单：返回钮 + 封面 + 名字 + 播放全部 + 曲目行 */
     h17.tracks = async () => ({ ok: true, status: 200, json: async () => ({ tracks: rows17(0, 2), more: true }) });
@@ -8907,8 +8982,8 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     const t17c = lib17({ player: { ...r17.player, playTracks: (...a) => playSpy.push(a), toggle: () => playSpy.push('toggle') } });
     const v17 = viewOf(t17c);
     const btn17 = (tree, text) => walk(tree).find((nd) => nd.type === 'button' && textOf(nd) === text);
-    check('§3.17 点开的歌单：返回钮 + 封面 + 名字 + 平台与首数 + 「播放全部」+ 曲目行（不再出那一排入口）',
-      !!v17 && !secOf(t17c) && walk(v17).some((nd) => nd.type === 'button' && nd.props['aria-label'] === '返回我喜欢')
+    check('§3.17 点开的歌单：返回钮 + 封面 + 名字 + 平台与首数 + 「播放全部」+ 曲目行（不再出那一块卡）',
+      !!v17 && !secOf(t17c) && walk(v17).some((nd) => nd.type === 'button' && nd.props['aria-label'] === '返回歌单')
       && textOf(walk(v17).find((nd) => cls(nd).includes('dshm-onpl-view-title'))) === '夜跑'
       && textOf(walk(v17).find((nd) => cls(nd).includes('dshm-onpl-view-sub'))) === '网易云 · 3 首'
       && !!btn17(v17, '播放全部') && rowsOf(v17).length === 2 && textOf(rowsOf(v17)[1]).includes('歌1') && textOf(rowsOf(v17)[1]).includes('网易云'),
@@ -8933,8 +9008,8 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     check('§3.17 列表滚到底（240 像素以内）→ 取下一页；没到底不取；底下还有「加载更多」', moreSpy.length === 1 && !!btn17(viewOf(t17e), '加载更多'), String(moreSpy.length));
     btn17(viewOf(t17e), '加载更多').props.onClick();
     check('§3.17 「加载更多」按钮也能取下一页', moreSpy.length === 2);
-    walk(viewOf(t17e)).find((nd) => nd.type === 'button' && nd.props['aria-label'] === '返回我喜欢').props.onClick();
-    check('§3.17 返回钮 → 回到「我喜欢」列表', snap().open === null && !!secOf(lib17({})));
+    walk(viewOf(t17e)).find((nd) => nd.type === 'button' && nd.props['aria-label'] === '返回歌单').props.onClick();
+    check('§3.17 返回钮 → 回到歌单列表（在线歌单那一块又出来）', snap().open === null && !!secOf(lib17({})));
     /* 第一页没拿到 / 空歌单：各有一句说明 + 重试 */
     h17.tracks = async () => ({ ok: false, status: 503, json: async () => ({}) });
     on.openPlaylist({ provider: 'netease', id: 2, name: '收藏的民谣' });
@@ -8945,19 +9020,20 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     check('§3.17 空歌单：一句话，没有「播放全部」', textOf(viewOf(lib17({}))).includes('这张歌单里还没有歌') && !btn17(viewOf(lib17({})), '播放全部'));
     on.close();
 
-    /* 正在播放页的「来自」胶囊：在线歌单 → 回「我喜欢」并直接打开那张歌单 */
+    /* 正在播放页的「来自」胶囊：在线歌单 → 回「歌单」并直接打开那张歌单 */
     const from17 = { ...playerState, track: { ...on.trackOf('netease', { platformId: '9', title: '在线歌', artist: '人' }) },
       source: { kind: 'online', provider: 'netease', id: '1', title: '夜跑' } };
     const now17 = expand(music({ ...realProps, t: (k) => zh17[k] || k, online: on, useOnline: useOnline17,
       useUi: (sel) => sel({ ...uiStore.getSnapshot(), view: 'now' }), usePlayer: (sel) => sel(from17) }));
     const chip17 = walk(now17).find((nd) => nd.type === 'button' && cls(nd).includes('dshm-source-chip-from'));
-    check('§3.17 正在播在线歌单里的歌：「来自歌单「夜跑」」胶囊（可点）+ 平台标「网易云」', !!chip17 && textOf(chip17) === '来自歌单「夜跑」' && chip17.props['aria-label'] === 'playlistOpen · 夜跑'
+    check('§3.17 正在播在线歌单里的歌：「来自歌单「夜跑」」胶囊（可点）+ 平台标「网易云」', !!chip17 && textOf(chip17) === '来自歌单「夜跑」' && chip17.props['aria-label'] === '打开 · 夜跑'
       && walk(now17).some((nd) => nd.type === 'span' && cls(nd) === 'dshm-source-chip' && textOf(nd) === '网易云'),
       JSON.stringify({ aria: chip17 && chip17.props['aria-label'], chips: walk(now17).filter((nd) => cls(nd).includes('dshm-source-chip')).map((nd) => [nd.type, textOf(nd)]) }));
     chip17.props.onClick();
-    check('§3.17 点胶囊 → 回「我喜欢」并直接打开那张歌单', uiStore.getSnapshot().view === 'library' && uiStore.getSnapshot().libTabWish === 'likes'
+    check('§3.17 点胶囊 → 回「歌单」并直接打开那张歌单', uiStore.getSnapshot().view === 'library' && uiStore.getSnapshot().libTabWish === 'playlists'
       && !!snap().open && snap().open.provider === 'netease' && snap().open.id === '1' && snap().open.name === '夜跑', JSON.stringify({ view: uiStore.getSnapshot().view, open: snap().open && snap().open.name }));
     on.close();
+    if (prefsSaved17 === null) localStorage.removeItem('dsh-music.prefs'); else localStorage.setItem('dsh-music.prefs', prefsSaved17);
     check('locale: §3.17 文案 key 中英各一份、非空', ['onlinePlTitle', 'onlinePlOwn', 'onlinePlCollect', 'onlinePlLoading', 'onlinePlFail', 'onlinePlNone', 'onlinePlBack', 'onlinePlLoadMore', 'onlinePlLoadingMore', 'onlinePlEmpty', 'onlinePlFailTracks', 'onlinePlCount']
       .every((k) => (src.match(new RegExp('\\b' + k + ": '[^']+'", 'g')) || []).length === 2));
     const wiring17 = [
@@ -8968,11 +9044,12 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       /const updateService = createUpdateService\(api\);/, /hostSettings: settingsService, hostUpdate: updateService, coverAccent,/, /update: updateService\.source,/,
       /liked-sync\/playlists\?provider=/, /liked-sync\/playlist-tracks\?provider=/,
       /!\/\^\(liked::\|preview:\|online:\)\//,
-      /if \(libTab === 'likes' && online && typeof online\.sync === 'function'\) online\.sync\(\);/,
+      /if \(libTab === 'playlists' && online && typeof online\.sync === 'function'\) online\.sync\(\);/,
       /ids\.filter\(\(id\) => isLibraryId\(id\) \|\| full\.some\(\(e\) => e && e\.id === id\)\)/,
       /else if \(src\.kind === 'online' && src\.provider && src\.id != null && online && typeof online\.openPlaylist === 'function'\) \{/,
-      /\.dshm-onpl-chip\{/, /\.dshm-onpl-view\{/];
-    check('§3.17 接线：服务挂在 liked-sync 的登录态上、进了面板与 hooks；主机只认曲库 id（trackId 不报 online:、不按 trackId 点 ♥）',
+      /openView\('library', \{ libTabWish: 'playlists' \}\);\s*online\.openPlaylist/,
+      /\.dshm-onpl-grid\{/, /\.dshm-onpl-view\{/];
+    check('§3.17 接线：服务挂在 liked-sync 的登录态上、进了面板与 hooks；在线歌单归「歌单」页；主机只认曲库 id（trackId 不报 online:、不按 trackId 点 ♥）',
       wiring17.every((re) => re.test(src)), wiring17.map((re) => (re.test(src) ? 1 : 0)).join(''));
     r17.close();
     sandbox.fetch = realFetch17;
