@@ -7371,36 +7371,36 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       boxBtns.map((b) => b.props.title).join(','));
     const withCover = ctlRender(withOn, { ...playerState, track: { ...playerState.track, coverUrl: '/dsh-music/cover/t1.jpg' } });
     const ciCover = ciOf(withCover);
-    const ciImg = ciCover ? walk(ciCover).find((nd) => nd.type === 'img') : null;
-    const badgeOf = (nd) => (nd ? walk(nd).find((x) => cls(x) === 'dshm-ci-badge') : null);
-    check('§3.7 改版：图标 = 封面缩略图（复用 Cover：有图放图、加载失败自己回退音符）；没封面是音符色块（data-cover=off，样式换成实心底 + 反白音符）',
-      !!ciImg && typeof ciImg.props.src === 'string' && ciImg.props.src.includes('t1.jpg') && ciCover.props['data-cover'] === 'on'
-      && boxBtns[0].props['data-cover'] === 'off' && !!walk(boxBtns[0]).find((nd) => cls(nd) === 'dshm-cover-fallback'),
-      ciImg ? ciImg.props.src : 'no img');
+    const barsOf = (nd) => (nd ? walk(nd).filter((x) => cls(x).split(' ').includes('dshm-eq')) : []); /* 图标是 EqBars：class dshm-eq，播放中再加 dshm-eq-on */
+    check('§3.7 改版（二）：图标里只有三根柱（EqBars）——不放封面（有没有封面图都一样：没有 img、没有 Cover、没有角标、没有 data-cover）',
+      barsOf(boxBtns[0]).length === 1 && barsOf(ciCover).length === 1 && barsOf(boxBtns[0])[0].children.length === 3
+      && !walk(ciCover).some((nd) => nd.type === 'img' || /dshm-cover|dshm-ci-badge/.test(cls(nd))) && boxBtns[0].props['data-cover'] === undefined,
+      'bars=' + barsOf(ciCover).length + ' imgs=' + walk(ciCover).filter((nd) => nd.type === 'img').length);
     const pausedPs = { ...playerState, playing: false };
     const ciPaused = ciOf(ctlRender(withOn, pausedPs));
-    check('§3.7 改版：角标报播放态——播放中是跳动的 EQ（dshm-eq-on），暂停是播放三角',
-      !!walk(badgeOf(boxBtns[0])).some((nd) => cls(nd) === 'dshm-eq dshm-eq-on')
-      && !!badgeOf(ciPaused) && !walk(badgeOf(ciPaused)).some((nd) => /dshm-eq/.test(cls(nd))) && !!walk(badgeOf(ciPaused)).some((nd) => nd.type === 'svg'));
+    check('§3.7 改版（二）：柱子报播放态——播放中是跳动的 EQ（dshm-eq-on）且 data-playing=on，暂停是静止的三根柱（没有 dshm-eq-on）且 data-playing=off',
+      cls(barsOf(boxBtns[0])[0]) === 'dshm-eq dshm-eq-on' && boxBtns[0].props['data-playing'] === 'on'
+      && cls(barsOf(ciPaused)[0]) === 'dshm-eq' && barsOf(ciPaused)[0].children.length === 3 && ciPaused.props['data-playing'] === 'off',
+      cls(barsOf(boxBtns[0])[0]) + ' / ' + cls(barsOf(ciPaused)[0]));
     check('§3.7 没歌时不出现（输入框照旧）', ctlRender(withOn, { ...playerState, track: null }) === null);
     check('§3.7 改版：没点开时没有迷你页（树里没有 role=dialog / tablist）', !dlgOf(closed) && tabOf(closed).length === 0);
 
     /* 点图标 → 打开：位置在点的那一刻量出来定下来（composerAnchor 给图标一个几何） */
-    composerAnchor = { left: 1000, top: 700, right: 1034, bottom: 734 };
+    composerAnchor = { left: 1000, top: 700, right: 1028, bottom: 728 }; /* 图标 28×28 */
     const ciA = ciOf(ctlRender(withOn, playerState)); /* 图标得在 composerAnchor 设好之后渲染，它闭包里的 ref 才是带几何的替身 */
     const clickCi = () => { const m = setCalls.length; ciA.props.onClick({}); return { styles: setCalls.slice(m).filter((v) => v && v.style).map((v) => v.style), vals: setCalls.slice(m) }; };
     const c1 = clickCi();
-    check('§3.7 改版：点图标 → 打开；迷你页 position:fixed 贴着图标上方（底边离图标 8px）、右缘对齐、宽 340、最高 420、层级 1200（模态遮罩 1300 之下）',
+    check('§3.7 改版：点图标（28×28）→ 打开；迷你页 position:fixed 贴着图标上方（底边离图标 8px）、右缘对齐、宽 340、最高 420、层级 1200（模态遮罩 1300 之下）',
       c1.vals.includes(true) && c1.styles.length === 1 && c1.styles[0].position === 'fixed' && c1.styles[0].width === 340 && c1.styles[0].zIndex === 1200
-      && c1.styles[0].bottom === 900 - 700 + 8 && c1.styles[0].left === 1034 - 340 && c1.styles[0].maxHeight === 420 && c1.styles[0].top === undefined,
+      && c1.styles[0].bottom === 900 - 700 + 8 && c1.styles[0].left === 1028 - 340 && c1.styles[0].maxHeight === 420 && c1.styles[0].top === undefined,
       JSON.stringify(c1.styles[0]));
-    composerAnchor = { left: 1000, top: 100, right: 1034, bottom: 134 };
+    composerAnchor = { left: 1000, top: 100, right: 1028, bottom: 128 };
     const c2 = clickCi();
-    composerAnchor = { left: 10, top: 240, right: 44, bottom: 274 };
+    composerAnchor = { left: 10, top: 240, right: 38, bottom: 268 };
     const c3 = clickCi();
     composerAnchor = null;
     check('§3.7 改版：图标贴近顶部（上方不足 220px）→ 页翻到图标下方；上方只剩一点 → 页高按剩余空间封顶；左缘夹进视口（不出界）',
-      c2.styles[0].top === 134 + 8 && c2.styles[0].bottom === undefined && c2.styles[0].maxHeight === 420
+      c2.styles[0].top === 128 + 8 && c2.styles[0].bottom === undefined && c2.styles[0].maxHeight === 420
       && c3.styles[0].bottom === 900 - 240 + 8 && c3.styles[0].maxHeight === 224 && c3.styles[0].left === 8,
       JSON.stringify([c2.styles[0], c3.styles[0]]));
 
@@ -7429,13 +7429,29 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       !!panel && walk(panel).some((nd) => cls(nd) === 'dshm-lyrics') && walk(panel).filter((nd) => cls(nd).split(' ').includes('dshm-lyric-line')).length === 4
       && walk(panel).filter((nd) => cls(nd).split(' ').includes('dshm-lyric-line')).every((nd) => typeof nd.props.onClick === 'function'),
       'lines=' + walk(panel).filter((nd) => cls(nd).split(' ').includes('dshm-lyric-line')).length);
-    check('§3.7 改版：页头（封面 / 歌名 → 正在播放，歌手 → 歌手页）+ 走带一行（播放模式 / 上一首 / 播放暂停圆钮 / 下一首 / 静音）+ 进度条 + 音量条 + ♥',
+    check('§3.7 改版：页头（封面 / 歌名 → 正在播放，歌手 → 歌手页）+ 走带（播放模式 / 上一首 / 播放暂停圆钮 / 下一首 / 静音）+ 进度条 + 音量条 + ♥ 都在页里',
       btn('modeOne').length === 1 && btn('prev').length === 1 && btn('pause').length === 1 && btn('next').length === 1 && btn('mute').length === 1
       && btn('openNow').length === 1 && cls(btn('pause')[0]).split(' ').includes('dshm-pop-play')
       && textOf(dlgAll.find((nd) => cls(nd) === 'dshm-pop-title')) === '测试歌曲' && textOf(dlgAll.find((nd) => cls(nd) === 'dshm-mini-artist')) === '测试歌手'
       && dlgAll.some((nd) => cls(nd) === 'dshm-like-btn') && dlgAll.some((nd) => nd.props && nd.props['aria-haspopup'] === 'menu')
       && dlgAll.some((nd) => nd.props && nd.props.role === 'alert') === false,
       dlgAll.filter((nd) => nd.type === 'button').map((b) => b.props['aria-label']).join(','));
+    const sections = ((dlg.children || []).map((nd) => cls(nd)));
+    const treeS = ctlRender(withOn, playerState, null, ['Slider']);
+    const dS = dlgOf(treeS);
+    const barS = dS ? walk(dS).find((nd) => cls(nd) === 'dshm-pop-bar') : null;
+    const mainS = dS ? walk(dS).find((nd) => cls(nd) === 'dshm-pop-main') : null;
+    const seekRow = barS ? barS.children.find((nd) => cls(nd) === 'dshm-pop-seek') : null;
+    check('§3.7 改版（二）：走带条贴在页底——页从上到下四段：页头 / 页签 / 内容 / 走带条（.dshm-pop-bar 是最后一段）；进度条 + 走带全在走带条里（上进度、下走带），页头里没有滑杆',
+      sections.join('>') === 'dshm-pop-main>dshm-pop-tabs dshm-now-tabs>dshm-pop-body>dshm-pop-bar'
+      && !!barS && !!seekRow && cls((barS.children || [])[1]) === 'dshm-pop-transport'
+      && (barS.children || []).length === 2 && slidersOf(barS).length === 2 && slidersOf(mainS).length === 0
+      && !!seekRow.children.find((nd) => nd.type && nd.type.name === 'Slider') && cls(seekRow.children[0]) === 'dshm-time' && cls(seekRow.children[2]) === 'dshm-time dshm-time-end',
+      sections.join('>'));
+    const firstIcon = (node) => walk(node).find((nd) => nd.type === 'svg'); /* 图标都是 makeIcon 出来的 function Icon → 展开后是 svg，宽高 = size */
+    const sizes = ['modeOne', 'prev', 'pause', 'next', 'mute'].map((k) => { const ic = firstIcon(btn(k)[0]); return ic ? ic.props.width : null; });
+    check('§3.7 改版（二）：钮里的图标收紧一档——播放模式 15 / 上一首·下一首 16 / 播放暂停 16 / 静音 14',
+      JSON.stringify(sizes) === JSON.stringify([15, 16, 16, 16, 14]), JSON.stringify(sizes));
     const sl = slidersOf(ctlRender(withOn, playerState, null, ['Slider']));
     check('§3.7 改版：进度条读 position / duration（42/200 → 21%），音量条读 volume（0.8）；两根都有名字',
       sl.length === 2 && sl[0].props.label === 'seekLabel' && Math.round(sl[0].props.value * 100) === 21 && sl[1].props.label === 'volume' && sl[1].props.value === 0.8
@@ -7574,10 +7590,12 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     check('§3.7 关回来：迷你条恢复', walk(expand(mini(miniProps))).some((nd) => cls(nd) === 'dshm-mini'));
     check('locale: §3.7 keys exist in both zh and en', ['setComposerLabel', 'setComposerHint', 'composerOpen', 'composerOpenAria'].every((k) => (src.match(new RegExp('\\b' + k + ':', 'g')) || []).length === 2),
       JSON.stringify(['setComposerLabel', 'setComposerHint', 'composerOpen', 'composerOpenAria'].map((k) => [k, (src.match(new RegExp('\\b' + k + ':', 'g')) || []).length])));
-    check('§3.7 改版 样式：图标 / 迷你页的类都在样式表里；页 portal 在 .dshm-panel 之外所以自带焦点环与 --dshm 变量；进了减弱动效名单',
-      /\.dshm-composer \.dshm-ci\{[^}]*width:34px;height:34px/.test(src) && /\.dshm-pop\{--dshm-love:#[0-9a-f]+;/.test(src)
-      && /\.dshm-pop :is\(button,\[role="button"\],\[role="slider"\],\[tabindex\]\):focus-visible\{/.test(src)
-      && src.includes('.dshm-ci,.dshm-pop{animation:none;transition:none;}') && /\.dshm-ci\[data-cover="off"\] \.dshm-cover\{background:var\(--dsw-alias-button-primary-fill\);\}/.test(src));
+    check('§3.7 改版（二） 样式：图标 28×28（同宿主模型选择器的高）只装三根柱（.dshm-eq 的上边距归零）；走带条贴底（.dshm-pop-bar 不伸缩、带上分隔线）、钮 28 / 播放 34；旧的封面 / 角标样式清干净；页 portal 在 .dshm-panel 之外所以自带焦点环；进了减弱动效名单',
+      /\.dshm-composer \.dshm-ci\{[^}]*width:28px;height:28px/.test(src) && /\.dshm-ci \.dshm-eq\{margin:0;height:12px;gap:2px;\}/.test(src)
+      && /\.dshm-pop-bar\{flex:none;[^}]*border-top:1px solid var\(--dsw-alias-border-l1\);\}/.test(src)
+      && /\.dshm-pop-transport \.dshm-iconbtn\{width:28px;height:28px;\}/.test(src) && /\.dshm-pop-play\.dshm-playbtn\{width:34px;height:34px;/.test(src)
+      && /\.dshm-pop\{--dshm-love:#[0-9a-f]+;/.test(src) && /\.dshm-pop :is\(button,\[role="button"\],\[role="slider"\],\[tabindex\]\):focus-visible\{/.test(src)
+      && src.includes('.dshm-ci,.dshm-pop{animation:none;transition:none;}') && !/\.dshm-ci-badge|\.dshm-ci\[data-cover/.test(src));
     const ctlReg = registrations.find((r) => r.def && r.def.id === 'dsh-music.composer-controls');
     check('§3.7 注册在 conversation.input.right，组件带错误边界（抛错只吞自己）',
       !!ctlReg && ctlReg.def.name === 'conversation.input.right' && typeof ctlComp === 'function' && ctlRender(withOn, playerState) != null);
