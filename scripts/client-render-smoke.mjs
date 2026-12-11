@@ -7390,9 +7390,9 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     const ciA = ciOf(ctlRender(withOn, playerState)); /* 图标得在 composerAnchor 设好之后渲染，它闭包里的 ref 才是带几何的替身 */
     const clickCi = () => { const m = setCalls.length; ciA.props.onClick({}); return { styles: setCalls.slice(m).filter((v) => v && v.style).map((v) => v.style), vals: setCalls.slice(m) }; };
     const c1 = clickCi();
-    check('§3.7 改版：点图标（28×28）→ 打开；迷你页 position:fixed 贴着图标上方（底边离图标 8px）、右缘对齐、宽 320、最高 360、层级 1200（模态遮罩 1300 之下）',
+    check('§3.7 改版：点图标（28×28）→ 打开；迷你页 position:fixed 贴着图标上方（底边离图标 8px）、右缘对齐、宽 320、最高 390、层级 1200（模态遮罩 1300 之下）',
       c1.vals.includes(true) && c1.styles.length === 1 && c1.styles[0].position === 'fixed' && c1.styles[0].width === 320 && c1.styles[0].zIndex === 1200
-      && c1.styles[0].bottom === 900 - 700 + 8 && c1.styles[0].left === 1028 - 320 && c1.styles[0].maxHeight === 360 && c1.styles[0].top === undefined,
+      && c1.styles[0].bottom === 900 - 700 + 8 && c1.styles[0].left === 1028 - 320 && c1.styles[0].maxHeight === 390 && c1.styles[0].top === undefined,
       JSON.stringify(c1.styles[0]));
     composerAnchor = { left: 1000, top: 100, right: 1028, bottom: 128 };
     const c2 = clickCi();
@@ -7400,7 +7400,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     const c3 = clickCi();
     composerAnchor = null;
     check('§3.7 改版：图标贴近顶部（上方不足 220px）→ 页翻到图标下方；上方只剩一点 → 页高按剩余空间封顶；左缘夹进视口（不出界）',
-      c2.styles[0].top === 128 + 8 && c2.styles[0].bottom === undefined && c2.styles[0].maxHeight === 360
+      c2.styles[0].top === 128 + 8 && c2.styles[0].bottom === undefined && c2.styles[0].maxHeight === 390
       && c3.styles[0].bottom === 900 - 240 + 8 && c3.styles[0].maxHeight === 224 && c3.styles[0].left === 8,
       JSON.stringify([c2.styles[0], c3.styles[0]]));
 
@@ -7442,10 +7442,10 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     const barS = dS ? walk(dS).find((nd) => cls(nd) === 'dshm-pop-bar') : null;
     const mainS = dS ? walk(dS).find((nd) => cls(nd) === 'dshm-pop-main') : null;
     const seekRow = barS ? barS.children.find((nd) => cls(nd) === 'dshm-pop-seek') : null;
-    check('§3.7 改版（二）：走带条贴在页底——页从上到下四段：页头 / 页签 / 内容 / 走带条（.dshm-pop-bar 是最后一段）；进度条 + 走带全在走带条里（上进度、下走带），页头里没有滑杆',
+    check('§3.7 改版（二）：走带条贴在页底——页从上到下四段：页头 / 页签 / 内容 / 走带条（.dshm-pop-bar 是最后一段）；进度条 + 工具行 + 走带行全在走带条里（上进度、中工具、下走带），页头里没有滑杆',
       sections.join('>') === 'dshm-pop-main>dshm-pop-tabs dshm-now-tabs>dshm-pop-body>dshm-pop-bar'
-      && !!barS && !!seekRow && cls((barS.children || [])[1]) === 'dshm-pop-transport'
-      && (barS.children || []).length === 2 && slidersOf(barS).length === 2 && slidersOf(mainS).length === 0
+      && !!barS && !!seekRow && cls((barS.children || [])[1]) === 'dshm-pop-tools' && cls((barS.children || [])[2]) === 'dshm-pop-transport'
+      && (barS.children || []).length === 3 && slidersOf(barS).length === 2 && slidersOf(mainS).length === 0
       && !!seekRow.children.find((nd) => nd.type && nd.type.name === 'Slider') && cls(seekRow.children[0]) === 'dshm-time' && cls(seekRow.children[2]) === 'dshm-time dshm-time-end',
       sections.join('>'));
     const firstIcon = (node) => walk(node).find((nd) => nd.type === 'svg'); /* 图标都是 makeIcon 出来的 function Icon → 展开后是 svg，宽高 = size */
@@ -7458,9 +7458,9 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       const tabIcon = firstIcon(tabs[0]);
       const likeEl = dlgAll.find((nd) => cls(nd) === 'dshm-like-btn');
       const moreEl = dlgAll.find((nd) => nd.type === 'button' && nd.props['aria-haspopup'] === 'menu');
-      check('§3.7 改版（三）：整页收紧——页头封面 32×32（Cover 内联宽高）、页签图标 11、♥ / ··· 里的图标 14',
+      check('§3.7 改版（三）：整页收紧——页头封面 32×32（Cover 内联宽高）、页签图标 11、♥ 15 / ··· 15（四次调整：♥ 搬到页底工具行，跟不喜欢 / 定位 / 定时同一档）',
         !!coverIn && coverIn.props.style.width === 32 && coverIn.props.style.height === 32 && !!tabIcon && tabIcon.props.width === 11
-        && !!likeEl && !!firstIcon(likeEl) && firstIcon(likeEl).props.width === 14 && !!moreEl && !!firstIcon(moreEl) && firstIcon(moreEl).props.width === 14,
+        && !!likeEl && !!firstIcon(likeEl) && firstIcon(likeEl).props.width === 15 && !!moreEl && !!firstIcon(moreEl) && firstIcon(moreEl).props.width === 15,
         JSON.stringify({ cover: coverIn ? [coverIn.props.style.width, coverIn.props.style.height] : null, tab: tabIcon ? tabIcon.props.width : null }));
     }
     const sl = slidersOf(ctlRender(withOn, playerState, null, ['Slider']));
@@ -7526,15 +7526,59 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       const items = menu ? walk(menu).filter((nd) => nd.props && /^menuitem/.test(nd.props.role || '')) : [];
       const texts = items.map((x) => textOf(x));
       const clickItem = (txt) => { const it = items.find((x) => textOf(x) === txt); const m = setCalls.length; if (it) it.props.onClick({}); return setCalls.slice(m); };
-      const a = clickItem('openNow'); const b = clickItem('dislikeBtn'); const c = clickItem('lyricsFixOpen');
-      check('§3.7 改版：··· 菜单向下展开（dshm-mini-menu-down、role=menu、aria-expanded）：打开正在播放 / 不喜欢 / 歌词不对 / 定时停止一组（与迷你条同一套）',
-        !!menu && cls(menu).split(' ').includes('dshm-mini-menu-down') && menu.props.role === 'menu'
-        && ['openNow', 'dislikeBtn', 'lyricsFixOpen', 'sleepAfterTrack', 'sleepCancel'].every((x) => texts.includes(x))
+      const a = clickItem('openNow'); const c = clickItem('lyricsFixOpen');
+      check('§3.7 改版：··· 菜单向上展开（四次调整：··· 搬到走带行右端，不再带 dshm-mini-menu-down；role=menu、aria-expanded）：打开正在播放 / 歌词不对 / 定时停止一组（与迷你条同一套）；「不喜欢」已升成页底的钮，菜单里不再重复',
+        !!menu && cls(menu) === 'dshm-mini-menu' && menu.props.role === 'menu'
+        && ['openNow', 'lyricsFixOpen', 'sleepAfterTrack', 'sleepCancel'].every((x) => texts.includes(x)) && !texts.includes('dislikeBtn')
         && walk(menu).some((nd) => cls(nd) === 'dshm-mini-menugroup') && walk(menuTree).some((nd) => nd.type === 'button' && nd.props['aria-haspopup'] === 'menu' && nd.props['aria-expanded'] === true),
         texts.join(' | '));
-      check('§3.7 改版：菜单项点下去——三项都先收页（onClose），再去正在播放 / 标记不喜欢(这首歌, true) / 开歌词修正',
-        now.n === 1 && fix.n === 1 && dis.length === 1 && dis[0][0] === 't1' && dis[0][1] === true && a.includes(false) && b.includes(false) && c.includes(false),
-        JSON.stringify({ now: now.n, fix: fix.n, dis }));
+      check('§3.7 改版：菜单项点下去——先收页（onClose），再去正在播放 / 开歌词修正',
+        now.n === 1 && fix.n === 1 && a.includes(false) && c.includes(false),
+        JSON.stringify({ now: now.n, fix: fix.n }));
+    }
+    { /* 四次调整：喜欢 / 不喜欢 / 定位 / 定时 都摆到页底控制区——页头只剩封面 / 歌名 / 歌手；··· 搬到走带行右端 */
+      const dlgS4 = dlgOf(treeS);
+      const head4 = walk(dlgS4).find((nd) => cls(nd) === 'dshm-pop-head');
+      const tools4 = walk(dlgS4).find((nd) => cls(nd) === 'dshm-pop-tools');
+      const tr4 = walk(dlgS4).find((nd) => cls(nd) === 'dshm-pop-transport');
+      const labels4 = (node) => (node ? walk(node).filter((nd) => nd.type === 'button').map((b) => b.props['aria-label'] || ('[' + cls(b) + ']')) : []);
+      const toolsKids = (tools4 ? tools4.children : []).map((nd) => cls(nd));
+      const end4 = tools4 ? walk(tools4).find((nd) => cls(nd) === 'dshm-pop-tools-end') : null;
+      check('§3.7 改版（四）：页头只剩封面 / 歌名 / 歌手（没有 ♥ ···）；页底工具行从左到右 = 喜欢 · 不喜欢 · 在播放列表中定位 · 定时停止，右端 = 静音 + 音量条；··· 在走带行右端（走带行里没有滑杆）',
+        !!head4 && labels4(head4).join(',') === 'openNow,[dshm-pop-title],[dshm-mini-artist]'
+        && labels4(tools4).join(',') === 'likeBtn,dislikeBtn,composerLocate,sleepTitle,mute'
+        && toolsKids.length === 5 && toolsKids.slice(0, 4).every((c) => /^(dshm-like-btn|dshm-iconbtn)\b/.test(c)) && toolsKids[4] === 'dshm-pop-tools-end'
+        && !!end4 && walk(end4).some((nd) => nd.type && nd.type.name === 'Slider') && labels4(end4).join(',') === 'mute'
+        && !!tr4 && walk(tr4).some((nd) => nd.type === 'button' && nd.props['aria-haspopup'] === 'menu') && !walk(tr4).some((nd) => nd.type && nd.type.name === 'Slider')
+        && labels4(tr4).join(',') === 'modeOne,prev,pause,next,miniMore',
+        JSON.stringify({ head: labels4(head4), tools: labels4(tools4), kids: toolsKids, transport: labels4(tr4) }));
+      { const hit4 = { like: [], dis: [], cycle: 0 };
+        const sp4 = ctlRender(withOn, playerState, { likes: { toggle: (tr, v) => hit4.like.push([tr.id, v]), setDislike: (tr, v) => hit4.dis.push([tr.id, v]) }, player: { cycleSleep: () => { hit4.cycle += 1; } } });
+        const byLabel = (l) => walk(sp4).find((nd) => nd.type === 'button' && nd.props['aria-label'] === l);
+        const ev4 = { stopPropagation() {} };
+        ['likeBtn', 'dislikeBtn', 'sleepTitle'].forEach((l) => { const b = byLabel(l); if (b) b.props.onClick(ev4); }); /* 缺钮就少记一次，下面按次数判 */
+        const m4 = setCalls.length;
+        byLabel('composerLocate').props.onClick({});
+        tabOf(sp4)[0].props.onClick({}); /* 复位：模块级「上次页签」回到歌词 */
+        check('§3.7 改版（四）：页底的 喜欢 / 不喜欢 → likes.toggle(这首歌, true) / likes.setDislike(这首歌, true)；定时 → player.cycleSleep() 一次；停在歌词页签时点「定位」→ 切到播放列表页签',
+          hit4.like.length === 1 && hit4.like[0][0] === 't1' && hit4.like[0][1] === true && hit4.dis.length === 1 && hit4.dis[0][0] === 't1' && hit4.dis[0][1] === true
+          && hit4.cycle === 1 && setCalls.slice(m4).includes('queue'),
+          JSON.stringify({ ...hit4, calls: setCalls.slice(m4).filter((v) => typeof v !== 'function' && v !== null).length })); }
+      { composerTabQueue = true;
+        const rootQ = ctlComp({ ...ctlBase, usePlayer: (sel) => sel(playerState), useUi: (sel) => sel(withOn) });
+        const popQ = findComp(rootQ, 'ComposerPopover');
+        const list4 = { scrollTop: 0, getBoundingClientRect: () => ({ top: 0, height: 100, bottom: 100 }) };
+        const row4 = { getBoundingClientRect: () => ({ top: 300, height: 40, bottom: 340 }) };
+        const popRef4 = { current: { querySelector: (sel) => (sel === '.dshm-queue-list' ? list4 : sel === '.dshm-row-current' ? row4 : null) } };
+        const wl4 = windowListeners.length;
+        const treeQ = expand(popQ.type({ ...popQ.props, anchor: { left: 1000, top: 700 }, onClose: () => {}, popRef: popRef4, btnRef: { current: null } }));
+        composerTabQueue = false;
+        const scrolledOnShow = list4.scrollTop; /* 切到播放列表页签 → 当前行自动滚到眼前 */
+        list4.scrollTop = 0;
+        walk(treeQ).find((nd) => nd.type === 'button' && nd.props['aria-label'] === 'composerLocate').props.onClick({});
+        windowListeners.splice(wl4);
+        check('§3.7 改版（四）：停在播放列表页签 → 正在放的那行滚到列表中间（只动列表自己的 scrollTop：行顶 300、列表高 100 → 270）；已经在播放列表页签时再点「定位」→ 再滚一次',
+          scrolledOnShow === 270 && list4.scrollTop === 270, JSON.stringify({ scrolledOnShow, again: list4.scrollTop })); }
     }
     { /* 关：Esc 分层 / 点外面 / 图标挪位。直接渲染 ComposerPopover（从打开态的树里取它没展开的元素），换上自己的 onClose / ref */
       composerPopDefault = true;
@@ -7603,22 +7647,33 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     state.composerControls = false;
     state.panelActive = false; state.miniHidden = false; state.miniCollapsed = false;
     check('§3.7 关回来：迷你条恢复', walk(expand(mini(miniProps))).some((nd) => cls(nd) === 'dshm-mini'));
-    check('locale: §3.7 keys exist in both zh and en', ['setComposerLabel', 'setComposerHint', 'composerOpen', 'composerOpenAria'].every((k) => (src.match(new RegExp('\\b' + k + ':', 'g')) || []).length === 2),
-      JSON.stringify(['setComposerLabel', 'setComposerHint', 'composerOpen', 'composerOpenAria'].map((k) => [k, (src.match(new RegExp('\\b' + k + ':', 'g')) || []).length])));
+    check('locale: §3.7 keys exist in both zh and en', ['setComposerLabel', 'setComposerHint', 'composerOpen', 'composerOpenAria', 'composerLocate'].every((k) => (src.match(new RegExp('\\b' + k + ':', 'g')) || []).length === 2),
+      JSON.stringify(['setComposerLabel', 'setComposerHint', 'composerOpen', 'composerOpenAria', 'composerLocate'].map((k) => [k, (src.match(new RegExp('\\b' + k + ':', 'g')) || []).length])));
     check('§3.7 改版（二） 样式：图标 28×28（同宿主模型选择器的高）只装三根柱（.dshm-eq 的上边距归零）；走带条贴底（.dshm-pop-bar 不伸缩、带上分隔线）、钮 26 / 播放 32；旧的封面 / 角标样式清干净；页 portal 在 .dshm-panel 之外所以自带焦点环；进了减弱动效名单',
       /\.dshm-composer \.dshm-ci\{[^}]*width:28px;height:28px/.test(src) && /\.dshm-ci \.dshm-eq\{margin:0;height:12px;gap:2px;\}/.test(src)
       && /\.dshm-pop-bar\{flex:none;[^}]*border-top:1px solid var\(--dsw-alias-border-l1\);\}/.test(src)
-      && /\.dshm-pop-transport \.dshm-iconbtn\{width:26px;height:26px;\}/.test(src) && /\.dshm-pop-play\.dshm-playbtn\{width:32px;height:32px;box-shadow:none;\}/.test(src)
+      && /\.dshm-pop-bar :is\(\.dshm-iconbtn,\.dshm-like-btn\)\{width:26px;height:26px;\}/.test(src) && /\.dshm-pop-play\.dshm-playbtn\{width:32px;height:32px;box-shadow:none;\}/.test(src)
       && /\.dshm-pop\{--dshm-love:#[0-9a-f]+;/.test(src) && /\.dshm-pop :is\(button,\[role="button"\],\[role="slider"\],\[tabindex\]\):focus-visible\{/.test(src)
       && src.includes('.dshm-ci,.dshm-pop{animation:none;transition:none;}') && !/\.dshm-ci-badge|\.dshm-ci\[data-cover/.test(src));
-    check('§3.7 改版（三） 样式：整页 320×360（不够高按剩余空间压）；页头 32 封面 + 8px 内边距、♥ ··· 24；页签 11.5px；歌词行 13px·1.45·上下 3px、当前句 15；播放列表行 4px 6px；走带钮 26 / 播放 32 / 音量条 52',
-      /\.dshm-pop\{[^}]*height:360px;/.test(src) && /\.dshm-pop-main\{[^}]*padding:8px 8px 2px 10px;/.test(src)
-      && /\.dshm-pop-cover\{[^}]*width:32px;height:32px;/.test(src) && /\.dshm-pop-tools \.dshm-iconbtn,\.dshm-pop-tools \.dshm-like-btn\{width:24px;height:24px;\}/.test(src)
+    check('§3.7 改版（三） 样式：整页 320×390（不够高按剩余空间压；四次调整加了工具行后从 360 提到 390，内容区不缩水）；页头 32 封面 + 8px 内边距；页签 11.5px；歌词行 13px·1.45·上下 3px、当前句 15；播放列表行 4px 6px；走带钮 26 / 播放 32 / 音量条 52',
+      /\.dshm-pop\{[^}]*height:390px;/.test(src) && /\.dshm-pop-main\{[^}]*padding:8px 8px 2px 10px;/.test(src)
+      && /\.dshm-pop-cover\{[^}]*width:32px;height:32px;/.test(src) && /\.dshm-pop-tools\{display:flex;align-items:center;gap:0;min-width:0;\}/.test(src)
       && /\.dshm-pop-tabs\{flex:none;margin:0 10px 4px;padding:2px;\}/.test(src) && /\.dshm-pop-tabs \.dshm-now-tab\{padding:2px 9px;font-size:11\.5px;gap:4px;border-radius:6px;\}/.test(src)
       && /\.dshm-pop \.dshm-lyric-line\{padding:3px 8px;border-radius:6px;font-size:13px;line-height:1\.45;\}/.test(src) && /\.dshm-pop \.dshm-lyric-line-active\{font-size:15px;\}/.test(src)
       && /\.dshm-pop \.dshm-lyrics-scroll\{padding:4px 0;gap:0;/.test(src) && /\.dshm-pop \.dshm-row\{padding:4px 6px;gap:8px;border-radius:8px;\}/.test(src)
       && /\.dshm-pop \.dshm-row-actions \.dshm-iconbtn\{width:24px;height:24px;\}/.test(src) && /\.dshm-pop-vol\{flex:0 1 52px;min-width:32px;\}/.test(src)
       && /\.dshm-pop-seek\{[^}]*grid-template-columns:30px minmax\(40px,1fr\) 30px;/.test(src));
+    { const pop = src.slice(src.indexOf('function ComposerPopover('), src.indexOf('function ComposerControls('));
+      const hints = (src.match(/setComposerHint: '([^']*)'/g) || []).map((x) => x.slice("setComposerHint: '".length, -1));
+      check('§3.7 改版（四） 源码：准星图标 IconLocate；SleepButton 的图标尺寸可传（默认 16）；定位 = scrollQueueCurrent（复用曲库的 scrollRowIntoView）+ 切到播放列表页签自动滚一次；菜单向上展开、页里不再自己读「不喜欢」；设置提示写明页底控制区；样式：工具行 / 右端组 / 页底圆钮一律 26（旧的 24 规则删掉）',
+        /const IconLocate = makeIcon\(\[\n\s+\['circle', \{ cx: 12, cy: 12, r: 5\.5 \}\],/.test(src)
+        && /function SleepButton\(\{ t, player, usePlayer, size = 16 \}\) \{/.test(src) && (src.match(/\}, h\(IconMoon, \{ size \}\)\);/g) || []).length === 1
+        && /function scrollQueueCurrent\(popRef\) \{[\s\S]*?scrollRowIntoView\(box\.querySelector\('\.dshm-queue-list'\), box\.querySelector\('\.dshm-row-current'\), true\);/.test(src)
+        && pop.includes("useEffect(() => { if (tab === 'queue') scrollQueueCurrent(popRef); }, [tab]);") && !pop.includes('dshm-mini-menu-down') && !pop.includes('dislikedNow')
+        && hints.length === 2 && hints[0].includes('在播放列表中定位') && hints[0].includes('定时停止') && hints[1].toLowerCase().includes('locate in up next')
+        && /\.dshm-pop-tools\{display:flex;align-items:center;gap:0;min-width:0;\}/.test(src) && /\.dshm-pop-tools-end\{flex:1;min-width:0;display:flex;align-items:center;justify-content:flex-end;gap:0;\}/.test(src)
+        && !/\.dshm-pop-tools \.dshm-iconbtn/.test(src) && /\.dshm-pop-bar\{flex:none;display:flex;flex-direction:column;gap:2px;padding:5px 10px 7px;/.test(src),
+        JSON.stringify({ hints: hints.map((x) => [x.includes('在播放列表中定位'), x.toLowerCase().includes('locate in up next')]) })); }
     const ctlReg = registrations.find((r) => r.def && r.def.id === 'dsh-music.composer-controls');
     check('§3.7 注册在 conversation.input.right，组件带错误边界（抛错只吞自己）',
       !!ctlReg && ctlReg.def.name === 'conversation.input.right' && typeof ctlComp === 'function' && ctlRender(withOn, playerState) != null);
