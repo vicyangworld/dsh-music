@@ -153,7 +153,7 @@ window.__ModuleLoader__.load({
       composerOpenAria: '播放控制：{title}',
       setComposerLabel: '在聊天输入框显示播放控制',
       composerLocate: '在播放列表中定位',
-      setComposerHint: '聊天框旁只放一枚小图标（跳动的音量柱），点开是一张迷你播放页：页头是歌名、歌手，「歌词 / 播放列表」两个页签，页底控制区一应俱全（进度、喜欢 / 不喜欢 / 在播放列表中定位 / 定时停止、静音 / 音量、播放模式 / 上一首 / 播放暂停 / 下一首、更多）；播放时右下角的悬浮迷你条让位。',
+      setComposerHint: '聊天框旁只放一枚小图标（跳动的音量柱），点开是一张迷你播放页：页头是歌名、歌手和「更多」菜单，「歌词 / 播放列表」两个页签，页底控制区一应俱全（进度；一行摆满：喜欢 / 不喜欢 / 在播放列表中定位 / 定时停止 · 上一首 / 播放暂停 / 下一首 · 播放模式 / 静音 / 音量）；播放时右下角的悬浮迷你条让位。',
       setComposerLyricsLabel: '在聊天输入框上方显示歌词条',
       setComposerLyricsHint: '聊天框正上方出一行当前歌词（音符 + 歌词，配色跟封面走），点一下进「正在播放」；没在放歌时不占位置。',
       setLoudnessLabel: '响度均衡',
@@ -1047,7 +1047,7 @@ window.__ModuleLoader__.load({
       composerOpenAria: 'Playback controls: {title}',
       setComposerLabel: 'Show playback controls in the chat input',
       composerLocate: 'Locate in up next',
-      setComposerHint: 'Puts one small icon (dancing volume bars) next to the chat input; clicking it opens a mini player: a header (title, artist), Lyrics / Up next tabs, and a full control area pinned to the bottom (seek, like / dislike / locate in up next / sleep timer, mute / volume, play mode / previous / play/pause / next, more); the floating mini player gives way while a track plays.',
+      setComposerHint: 'Puts one small icon (dancing volume bars) next to the chat input; clicking it opens a mini player: a header (title, artist, more menu), Lyrics / Up next tabs, and a full control area pinned to the bottom (seek, then one row: like / dislike / locate in up next / sleep timer · previous / play/pause / next · play mode / mute / volume); the floating mini player gives way while a track plays.',
       setComposerLyricsLabel: 'Show a lyric strip above the chat input',
       setComposerLyricsHint: 'Puts the current lyric line right above the chat input (note icon + lyric, tinted by the cover); click it to open Now Playing. It takes no space while nothing plays.',
       setLoudnessLabel: 'Loudness equalisation',
@@ -3077,16 +3077,17 @@ window.__ModuleLoader__.load({
 .dshm-ci .dshm-eq i:nth-child(3){height:68%;}
 .dshm-ci .dshm-eq.dshm-eq-on{color:var(--dsw-alias-brand-primary);}
 /* 迷你播放页（同 §3.7）：portal 到 body 的 fixed 浮层，贴着输入框里的小图标上方——不在 .dshm-panel 里，
- * 所以焦点环、--dshm-* 变量、字号、行高都自己带一份；宽 min(320, 视口 - 16)、高 390（不够高时按剩余空间压）。
+ * 所以焦点环、--dshm-* 变量、字号、行高都自己带一份；宽 min(320, 视口 - 16)、高 360（不够高时按剩余空间压）。
  * 从上到下：页头 →「歌词 / 播放列表」页签 + 内容（页内滚）→ 走带条贴底。整页按「紧凑」排（当天三次调整：第一版 340×420 显得稀疏）：
  * 留白一律 2–8px、圆钮 26、播放键 32、音量条 52、字号 10.5–12.5；歌词行 / 播放列表行仍是面板里那两套组件
  * （LyricsPanel / TrackRow），用 .dshm-pop 作用域把行高、内边距、字号各收一档。 */
-.dshm-pop{--dshm-love:#e5485b;--dshm-brand:#1a5bf6;position:fixed;z-index:1200;display:flex;flex-direction:column;height:390px;min-height:0;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);border-radius:12px;box-shadow:0 14px 40px var(--dsw-alias-bg-mask-2);color:var(--dsw-alias-label-primary);font-size:13px;line-height:1.45;animation:dshm-pop .18s ease-out;}
+.dshm-pop{--dshm-love:#e5485b;--dshm-brand:#1a5bf6;position:fixed;z-index:1200;display:flex;flex-direction:column;height:360px;min-height:0;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);border-radius:12px;box-shadow:0 14px 40px var(--dsw-alias-bg-mask-2);color:var(--dsw-alias-label-primary);font-size:13px;line-height:1.45;animation:dshm-pop .18s ease-out;}
 .dshm-pop:focus{outline:none;}
 .dshm-pop :is(button,[role="button"],[role="slider"],[tabindex]):focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;}
 /* 页头：32 像素封面 + 歌名 / 歌手两行（12.5 / 11.5）——控制都在页底控制区 */
 .dshm-pop-main{display:flex;flex-direction:column;gap:3px;padding:8px 8px 2px 10px;flex:none;min-height:0;}
 .dshm-pop-head{display:flex;align-items:center;gap:8px;min-width:0;}
+.dshm-pop-head .dshm-iconbtn{width:26px;height:26px;}
 .dshm-pop-cover{flex:none;width:32px;height:32px;padding:0;border:0;border-radius:7px;overflow:hidden;cursor:pointer;background:transparent;}
 .dshm-pop-meta{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:0;}
 .dshm-pop-title{max-width:100%;border:0;background:transparent;padding:0;font:inherit;font-size:12.5px;font-weight:600;line-height:16px;color:var(--dsw-alias-label-primary);text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;}
@@ -3120,20 +3121,20 @@ window.__ModuleLoader__.load({
 .dshm-pop .dshm-row-sub{font-size:11.5px;margin-top:0;}
 .dshm-pop .dshm-row-dur{font-size:11px;}
 .dshm-pop .dshm-row-current{box-shadow:inset 2px 0 0 var(--dsw-alias-brand-primary);}
-/* 页底控制区，三行——进度（两端时刻）→ 工具行（左 喜欢 · 不喜欢 · 定位 · 定时停止，右 静音 + 音量）
- * → 走带行（左 播放模式 · 中 上一首 / 播放暂停 / 下一首 · 右 ···）。圆钮一律 26（.dshm-iconbtn / .dshm-like-btn 在这页里都 26），播放键 32 */
-.dshm-pop-bar{flex:none;display:flex;flex-direction:column;gap:2px;padding:5px 10px 7px;border-top:1px solid var(--dsw-alias-border-l1);}
+/* 页底控制区，两行（五次调整：工具行与走带行并成一行）——进度（两端时刻）→ 一行摆满全部的钮：
+ * 左 喜欢 · 不喜欢 · 在播放列表中定位 · 定时停止 | 中 上一首 / 播放暂停 / 下一首 | 右 播放模式 · 静音 + 音量。
+ * 钮一律 26（.dshm-iconbtn / .dshm-like-btn / 播放键同一个尺寸，图标一律 15）；三组 space-between——左右各 104px，走带正好居中；
+ * 页窄时先压音量条（最短 32）。··· 回到页头右端（打开正在播放 / 歌词不对 / 定时停止一组，向下展开）。 */
+.dshm-pop-bar{flex:none;display:flex;flex-direction:column;gap:2px;padding:5px 8px 7px;border-top:1px solid var(--dsw-alias-border-l1);}
 .dshm-pop-seek{display:grid;grid-template-columns:30px minmax(40px,1fr) 30px;align-items:center;gap:8px;}
 .dshm-pop-seek .dshm-time{font-size:10.5px;}
 .dshm-pop-seek .dshm-slider{height:14px;}
-.dshm-pop-tools{display:flex;align-items:center;gap:0;min-width:0;}
-.dshm-pop-tools-end{flex:1;min-width:0;display:flex;align-items:center;justify-content:flex-end;gap:0;}
-.dshm-pop-transport{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px;}
-.dshm-pop-side{display:flex;align-items:center;gap:0;min-width:0;}
-.dshm-pop-side-end{justify-content:flex-end;}
+.dshm-pop-row{display:flex;align-items:center;justify-content:space-between;gap:2px;min-width:0;}
+.dshm-pop-group{display:flex;align-items:center;gap:0;min-width:0;}
+.dshm-pop-group-end{justify-content:flex-end;}
 .dshm-pop-bar :is(.dshm-iconbtn,.dshm-like-btn){width:26px;height:26px;}
 .dshm-pop-ctl{display:flex;align-items:center;gap:2px;}
-.dshm-pop-play.dshm-playbtn{width:32px;height:32px;box-shadow:none;}
+.dshm-pop-play.dshm-playbtn{width:26px;height:26px;box-shadow:none;}
 .dshm-pop-vol{flex:0 1 52px;min-width:32px;}
 /* 借鉴清单 §3.7 第 5 步：输入框上方的歌词条（conversation.input.dock）——聊天框正上方的一行：音符 + EQ + 当前句；
    整行是一颗按钮，点进「正在播放」。强调色默认跟主题品牌色，封面取到了颜色（createCoverAccent）就用 --dshm-cl-accent 盖上。 */
@@ -16298,9 +16299,9 @@ const DRAG_THRESHOLD = 4;
 
       /* 借鉴清单 §3.7（2026-12-11 改版）：对话输入框里的播放控制（conversation.input.right，模型选择器左边）。
        * 输入框这一格只放一枚小图标（三根 EQ 柱，28px 高、与模型选择器同尺寸），点开一张迷你播放页：portal 到 body、固定定位贴着图标上方——
-       * 页头（封面 / 歌名 / 歌手）、「歌词 / 播放列表」两个页签 + 内容、
-       * 贴底的页底控制区（当天四次调整摆满）：进度 → 喜欢 / 不喜欢 / 在播放列表中定位 / 定时停止 · 静音 / 音量
-       * → 播放模式 / 上一首 / 播放暂停 / 下一首 · ··· 菜单（打开正在播放 / 歌词不对 / 定时停止一组）：
+       * 页头（封面 / 歌名 / 歌手 + 右端的 ··· 菜单：打开正在播放 / 歌词不对 / 定时停止一组）、「歌词 / 播放列表」两个页签 + 内容、
+       * 贴底的页底控制区（当天五次调整：工具行与走带行并成一行，钮一律 26、图标一律 15）：
+       * 进度 → 喜欢 / 不喜欢 / 在播放列表中定位 / 定时停止 | 上一首 / 播放暂停 / 下一首 | 播放模式 · 静音 + 音量：
        * 迷你播放条有的它都有，输入框里不再挤三颗钮。
        * 开关与浮层的做法同面板参照 composer/cluster.js + queue.js：图标是带 aria-expanded 的开关、Esc 关闭、浮层 position:fixed；
        * 这里再 portal 到 body——脱离输入框卡片的层叠上下文，免得被它的 overflow / transform 裁掉。
@@ -16317,7 +16318,7 @@ const DRAG_THRESHOLD = 4;
       let composerPopSeq = 0;
       let composerPopTab = 'lyrics'; /* 记住上次停在哪个页签，下次点开还停在那儿 */
       /* 迷你页贴着图标摆：默认开在图标上方、右缘对齐图标右缘（往左铺，不出视口）；上面不足 220px 且下面更宽裕才翻到下面。
-       * 宽 min(320, 视口 - 16)；maxHeight = 那一侧的剩余空间（最高 390：四次调整页底控制区多了一行工具，页高跟着加 30，歌词区不缩水）——页内「歌词 / 播放列表」区自己滚。 */
+       * 宽 min(320, 视口 - 16)；maxHeight = 那一侧的剩余空间（最高 360：五次调整把控制区并成两行，页高回到 360，内容区不缩水）——页内「歌词 / 播放列表」区自己滚。 */
       function composerPopStyle(rect, vw, vh) {
         const width = Math.min(320, Math.max(180, vw - 16));
         const margin = 8;
@@ -16328,7 +16329,7 @@ const DRAG_THRESHOLD = 4;
         const up = roomAbove >= 220 || roomAbove >= roomBelow;
         return Object.assign({
           position: 'fixed', left, width, zIndex: 1200,
-          maxHeight: Math.max(160, Math.min(390, up ? roomAbove : roomBelow)),
+          maxHeight: Math.max(160, Math.min(360, up ? roomAbove : roomBelow)),
         }, up ? { bottom: vh - rect.top + gap } : { top: rect.bottom + gap });
       }
       /* 「在播放列表中定位」：把正在放的那一行滚到列表中间——复用曲库定位的那套滚动（只动列表自己的 scrollTop，不碰外层页面）。
@@ -16441,7 +16442,7 @@ const DRAG_THRESHOLD = 4;
         return portalToBody(h('div', {
           id, className: 'dshm-pop', role: 'dialog', 'aria-label': t('composerOpenAria', { title }), tabIndex: -1, ref: popRef, style,
         },
-          /* 页头只有封面 + 歌名 / 歌手——控制全在页底控制区 */
+          /* 页头 = 封面 + 歌名 / 歌手 + 右端的 ···（打开正在播放 / 歌词不对 / 定时停止一组，向下展开） */
           h('div', { className: 'dshm-pop-main' },
             h('div', { className: 'dshm-pop-head' },
               h('button', { type: 'button', className: 'dshm-pop-cover', title: t('openNow'), 'aria-label': t('openNow'), onClick: go(openNow) },
@@ -16450,6 +16451,24 @@ const DRAG_THRESHOLD = 4;
                 h('button', { type: 'button', className: 'dshm-pop-title', title, onClick: go(openNow) }, title),
                 track.artist
                   ? h('button', { type: 'button', className: 'dshm-mini-artist', title: track.artist, onClick: go(() => openArtistPage(track.artist)) }, track.artist)
+                  : null),
+              h('div', { className: 'dshm-mini-more', ref: menuRef },
+                h(IconButton, {
+                  label: t('miniMore'), 'aria-haspopup': 'menu', 'aria-expanded': menuOpen,
+                  onClick: () => setMenuOpen((v) => !v),
+                }, h(IconMore, { size: 15 })),
+                menuOpen
+                  ? h('div', { className: 'dshm-mini-menu dshm-mini-menu-down', role: 'menu', 'aria-label': t('miniMore') },
+                    h('button', {
+                      type: 'button', role: 'menuitem', className: 'dshm-mini-menuitem', onClick: go(openNow),
+                    }, h(IconQueue, { size: 14 }), h('span', null, t('openNow'))),
+                    track && openLyricsFix
+                      ? h('button', {
+                        type: 'button', role: 'menuitem', className: 'dshm-mini-menuitem dshm-mini-menuitem-fix', title: t('lyricsFixOpen'),
+                        onClick: go(openLyricsFix),
+                      }, h(IconLyricFix, { size: 14 }), h('span', null, t('lyricsFixOpen')))
+                      : null,
+                    h(SleepMenuItems, { t, player, usePlayer, onPick: () => setMenuOpen(false) }))
                   : null)),
             h(PlayError, { t, player, usePlayer, className: 'dshm-pop-error' })),
           h('div', { className: 'dshm-pop-tabs dshm-now-tabs', role: 'tablist', 'aria-label': t('composerOpen') },
@@ -16458,32 +16477,23 @@ const DRAG_THRESHOLD = 4;
           h('div', {
             className: 'dshm-pop-body', role: 'tabpanel', id: id + '-panel', 'aria-labelledby': id + '-tab-' + tab, tabIndex: -1,
           }, tab === 'queue' ? queueBody : lyricsBody),
-          /* 页底控制区（尺寸按这页收紧：圆钮 26 / 播放 32），三行——
-           * 进度（两端时刻）→ 工具行：左 喜欢 · 不喜欢 · 在播放列表中定位 · 定时停止，右 静音 + 音量
-           * → 走带行：左 播放模式 · 中 上一首 / 播放暂停 / 下一首 · 右 ···（菜单向上展开：打开正在播放 / 歌词不对 / 定时停止一组） */
+          /* 页底控制区（五次调整：工具行与走带行并成一行），两行——
+           * 进度（两端时刻）→ 一行摆满：左 喜欢 · 不喜欢 · 在播放列表中定位 · 定时停止 | 中 上一首 / 播放暂停 / 下一首 | 右 播放模式 · 静音 + 音量。
+           * 钮一律 26、图标一律 15（左右两组各 104px，走带正好居中） */
           h('div', { className: 'dshm-pop-bar' },
             h('div', { className: 'dshm-pop-seek' },
               h('span', { className: 'dshm-time' }, formatTime(position)),
               h(Slider, { value: frac, label: t('seekLabel'), disabled: !(duration > 0), onChange: (f) => player.seek(f * duration) }),
               h('span', { className: 'dshm-time dshm-time-end' }, formatTime(duration))),
-            h('div', { className: 'dshm-pop-tools' },
-              likes && useLikes ? h(LikeButton, { t, item: track, likes, useLikes, size: 15 }) : null,
-              likes && useLikes ? h(DislikeButton, { t, item: track, likes, useLikes, size: 15 }) : null,
-              h(IconButton, {
-                label: t('composerLocate'),
-                onClick: () => { if (tab === 'queue') scrollQueueCurrent(popRef); else pickTab('queue'); },
-              }, h(IconLocate, { size: 15 })),
-              h(SleepButton, { t, player, usePlayer, size: 15 }),
-              h('div', { className: 'dshm-pop-tools-end' },
-                h(IconButton, { label: muted ? t('unmute') : t('mute'), onClick: safeCall(() => player.toggleMute()) },
-                  h(muted || !volume ? IconMute : IconVolume, { size: 13 })),
-                h(Slider, { value: muted ? 0 : volume, label: t('volume'), className: 'dshm-pop-vol', onChange: (v) => player.setVolume(v) }))),
-            h('div', { className: 'dshm-pop-transport' },
-              h('div', { className: 'dshm-pop-side' },
+            h('div', { className: 'dshm-pop-row' },
+              h('div', { className: 'dshm-pop-group' },
+                likes && useLikes ? h(LikeButton, { t, item: track, likes, useLikes, size: 15 }) : null,
+                likes && useLikes ? h(DislikeButton, { t, item: track, likes, useLikes, size: 15 }) : null,
                 h(IconButton, {
-                  label: mode.label, title: mode.hint + ' · ' + t('modeCycleHint'), active: shuffle || repeat === 'one',
-                  onClick: safeCall(() => player.cycleMode()),
-                }, h(mode.icon, { size: 14 }))),
+                  label: t('composerLocate'),
+                  onClick: () => { if (tab === 'queue') scrollQueueCurrent(popRef); else pickTab('queue'); },
+                }, h(IconLocate, { size: 15 })),
+                h(SleepButton, { t, player, usePlayer, size: 15 })),
               h('div', { className: 'dshm-pop-ctl' },
                 h(IconButton, { label: t('prev'), onClick: safeCall(() => player.prev()) }, h(IconPrev, { size: 15 })),
                 h('button', {
@@ -16492,25 +16502,14 @@ const DRAG_THRESHOLD = 4;
                   onClick: safeCall(() => player.toggle()),
                 }, h(playing ? IconPause : IconPlay, { size: 15 })),
                 h(IconButton, { label: t('next'), onClick: safeCall(() => player.next()) }, h(IconNext, { size: 15 }))),
-              h('div', { className: 'dshm-pop-side dshm-pop-side-end' },
-                h('div', { className: 'dshm-mini-more', ref: menuRef },
-                  h(IconButton, {
-                    label: t('miniMore'), 'aria-haspopup': 'menu', 'aria-expanded': menuOpen,
-                    onClick: () => setMenuOpen((v) => !v),
-                  }, h(IconMore, { size: 15 })),
-                  menuOpen
-                    ? h('div', { className: 'dshm-mini-menu', role: 'menu', 'aria-label': t('miniMore') },
-                      h('button', {
-                        type: 'button', role: 'menuitem', className: 'dshm-mini-menuitem', onClick: go(openNow),
-                      }, h(IconQueue, { size: 14 }), h('span', null, t('openNow'))),
-                      track && openLyricsFix
-                        ? h('button', {
-                          type: 'button', role: 'menuitem', className: 'dshm-mini-menuitem dshm-mini-menuitem-fix', title: t('lyricsFixOpen'),
-                          onClick: go(openLyricsFix),
-                        }, h(IconLyricFix, { size: 14 }), h('span', null, t('lyricsFixOpen')))
-                        : null,
-                      h(SleepMenuItems, { t, player, usePlayer, onPick: () => setMenuOpen(false) }))
-                    : null))))));
+              h('div', { className: 'dshm-pop-group dshm-pop-group-end' },
+                h(IconButton, {
+                  label: mode.label, title: mode.hint + ' · ' + t('modeCycleHint'), active: shuffle || repeat === 'one',
+                  onClick: safeCall(() => player.cycleMode()),
+                }, h(mode.icon, { size: 15 })),
+                h(IconButton, { label: muted ? t('unmute') : t('mute'), onClick: safeCall(() => player.toggleMute()) },
+                  h(muted || !volume ? IconMute : IconVolume, { size: 15 })),
+                h(Slider, { value: muted ? 0 : volume, label: t('volume'), className: 'dshm-pop-vol', onChange: (v) => player.setVolume(v) }))))));
       }
       function ComposerControls({ t, player, ui, usePlayer, useUi, lyrics, likes, useLyrics, useLikes, openNow, openLyricsFix, openArtistPage }) {
         const on = useUi((s) => s.composerControls);
