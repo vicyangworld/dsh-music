@@ -53,6 +53,16 @@ let queryDefault = null; /* 三十二期⑥ test hook：LibraryView 的第一个
 let plAddQueryDefault = null; /* §3.12 test hook：PlaylistAddDialog 的第一个 useState('') 是搜索词（consume-once） */
 /* test hook: force the mini-bar ··· menu open so its items render (useState setter is a noop here) */
 let miniMenuDefault = false;
+/* §3.7 改版 test hooks（按调用栈认组件）：输入框迷你播放页直接打开（ComposerControls 的 useState(false) = open）、
+ * 页里 ··· 菜单打开（ComposerPopover 的 useState(false) = menuOpen）、默认停在「播放列表」页签（useState('lyrics')）、
+ * 以及给图标一个几何 composerAnchor（ComposerControls 里的 ref 带上 getBoundingClientRect / contains）。
+ * 认组件看的是栈里紧挨着 hook 的那一帧（同 useConfirm / SettingsView 那个写法）——不能用「栈里出现过 ComposerControls」，
+ * 否则图标里 Cover 的 useState(false)（failed）也会被翻掉。 */
+let composerPopDefault = false;
+let composerMenuDefault = false;
+let composerTabQueue = false;
+let composerAnchor = null;
+const hookCallerIs = (hook, name) => new RegExp('at (?:Object\\.)?' + hook + ' \\([^\\n]*\\n\\s*at (?:Object\\.)?' + name + '\\b').test(new Error().stack || ''); /* 这个 hook 是不是直接在某个组件里调的：看栈里紧挨着 hook 那一帧。帧的两种写法都要认（at useRef ( / at Object.useState (；组件那帧可能是 at Object.ComposerControls [as type] (） */
 /* 0.8.9 test hook: when set, the mini-bar root box reports this `top` (top < 180 ⇒ ··· menu opens downward) */
 let miniBoxTop = null;
 let playBarLyricFrame = null;
@@ -88,6 +98,9 @@ const React = {
     if (v === '' && plAddQueryDefault !== null && /PlaylistAddDialog/.test(new Error().stack || '')) { v = plAddQueryDefault; plAddQueryDefault = null; }
     /* test hook: open the mini-bar ··· menu */
     if (v === false && miniMenuDefault) v = true;
+    if (v === false && composerPopDefault && hookCallerIs('useState', 'ComposerControls')) v = true;
+    if (v === false && composerMenuDefault && hookCallerIs('useState', 'ComposerPopover')) v = true;
+    if (v === 'lyrics' && composerTabQueue && hookCallerIs('useState', 'ComposerPopover')) v = 'queue';
     /* 0.8.23 test hooks (consume-once; only meaningful when the panel / dialog is rendered in isolation) */
     if (v === false && lyricsFixOpen) { lyricsFixOpen = false; v = true; }
     if (v && typeof v === 'object' && v.status === 'loading' && Array.isArray(v.list) && v.meta === null && lyricsFixCands) { v = lyricsFixCands; lyricsFixCands = null; }
@@ -128,6 +141,9 @@ const React = {
     if (refStore) { const i = refSlot++; if (!refStore[i]) refStore[i] = { current: init === undefined ? null : init }; return refStore[i]; }
     /* 0.8.9 test hook: give the mini-bar root box a geometry (top < 180 ⇒ ··· menu opens downward).
      * boxRef starts as null; only that ref is null at creation, the others (dragRef etc.) start undefined. */
+    if (init === null && composerAnchor && hookCallerIs('useRef', 'ComposerControls')) {
+      return { current: { getBoundingClientRect: () => composerAnchor, contains: (target) => target === composerAnchor.inside } };
+    }
     if (init === null && miniBoxTop != null) {
       return { current: { getBoundingClientRect: () => ({ left: 100, top: miniBoxTop, width: 380, height: 96 }) } };
     }
@@ -7298,53 +7314,10 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     !liveEl().paused && ctxs.length === nCtxN && !meterSince(markN) && loud(n.player).state === 'idle');
   n.close();
 
-  /* ── D2. §3.7 对话输入框里的播放控制（conversation.input.right）──
-   * 形态照抄面板参照 plugin.js 的 mountSilent：组件自己从 ctx.hooks.player / ctx.hooks.ui 取状态；
-   * 开关关着（默认）→ 什么都不出现，迷你条照旧；开 + 有歌 → 三颗钮，且迷你条整体让位。 */
-  const ctl = comps['dsh-music.composer-controls'];
-  const ctlSvc = services['dsh-music.composer-controls'] || {};
-  const ctlComp = ctl;
-  const ctlUsePlayer = ctlSvc.hooks && ctlSvc.hooks.player;
-  const ctlUseUi = ctlSvc.hooks && ctlSvc.hooks.ui;
-  const ctlRender = (uiState, ps) => {
-    const uiSel = (sel) => sel(uiState);
-    const pSel = (sel) => sel(ps);
-    return expand(ctlComp({ t: (k) => k, player: ctlSvc.player, usePlayer: pSel, useUi: uiSel })); /* player 是服务（同壳层传法）；状态走替身 */
-  };
-  const ctlOff = ctlRender(state, playerState); /* 默认：composerControls 未置 → 关 */
-  check('§3.7 默认关：聊天框里不出现任何按钮（输入框逐像素不变）', ctlOff === null);
-  const withOn = { ...state, composerControls: true };
-  const ctlOn = ctlRender(withOn, playerState);
-  const ctlBox = walk(ctlOn).find((nd) => cls(nd) === 'dshm-composer');
-  const ctlBtns = ctlBox ? walk(ctlBox).filter((nd) => nd.type === 'button' || (nd.props && nd.props.type === 'button')) : [];
-  check('§3.7 开 + 有歌：三颗钮（上一首 / 播放暂停 / 下一首）都在，中钮是播放栏圆钮形态、标签随播放态翻',
-    !!ctlBox && ctlBtns.length === 3
-    && ctlBtns[0].props['aria-label'] === 'prev' && ctlBtns[1].props['aria-label'] === 'pause'
-    && ctlBtns[2].props['aria-label'] === 'next'
-    && cls(ctlBtns[1]).split(' ').includes('dshm-playbar-play'),
-    ctlBtns.map((b) => b.props['aria-label']).join(','));
-  const ctlPaused = ctlRender(withOn, { ...playerState, playing: false });
-  check('§3.7 中钮在暂停态显示「播放」', walk(ctlPaused).find((nd) => nd.props && nd.props['aria-label'] === 'play') != null);
-  const ctlNoTrack = ctlRender(withOn, { ...playerState, track: null });
-  check('§3.7 没歌时不出现（输入框照旧）', ctlNoTrack === null);
-  const ctlYield = mini(miniProps) === null; /* 当前 state 还没开 → 迷你条在 */
-  state.composerControls = true;
-  check('§3.7 开 + 有歌：迷你条整体让位（含悬浮球与矩形发布）', mini(miniProps) === null && uiStore.getSnapshot().miniRect === null,
-    'miniRect=' + JSON.stringify(uiStore.getSnapshot().miniRect));
-  state.composerControls = false;
-  state.panelActive = false; state.miniHidden = false; state.miniCollapsed = false;
-  check('§3.7 关回来：迷你条恢复', walk(expand(mini(miniProps))).some((nd) => cls(nd) === 'dshm-mini'));
-  check('locale: §3.7 keys exist in both zh and en', ['setComposerLabel', 'setComposerHint'].every((k) => (src.match(new RegExp('\\b' + k + ':', 'g')) || []).length === 2),
-    JSON.stringify(['setComposerLabel', 'setComposerHint'].map((k) => [k, (src.match(new RegExp('\\b' + k + ':', 'g')) || []).length])));
-  const ctlReg = registrations.find((r) => r.def && r.def.id === 'dsh-music.composer-controls');
-  check('§3.7 注册在 conversation.input.right（order 10），组件带错误边界（抛错只吞自己）',
-    !!ctlReg && ctlReg.def.name === 'conversation.input.right' && typeof ctlComp === 'function'
-    && ctlRender(withOn, playerState) != null);
-
-  /* §3.7 真接线（壳层怎么传就怎么测）：inject() 的结果原样当 props，hooks.X 按壳层规矩（ui-slots 的 PropsHooks：
-   * use + 首字母大写）变成 useX selector hook。旧实现从 props.hooks 上取 player（那是 store，按钮点了没反应）、
-   * inject 里给了 ui.source（store 没有 .source → useUi 恒 undefined）→ 真机上三颗钮永远不出现；
-   * 上面 ctlRender 自己造 hooks / usePlayer prop，把这处接线错盖住了（同 docs/verification-v12.md 的遮蔽教训）。 */
+  /* ── D2. §3.7 对话输入框里的播放控制（conversation.input.right）—— 2026-12-11 改版：一枚图标 + 点开的迷你播放页 ──
+   * 挂法同面板参照 plugin.js:260（外面一层边界包住 composer 组件，自己出错自己咽）；状态按壳层规矩从 usePlayer / useUi 取；
+   * 开关关着（默认）→ 什么都不出现，迷你条照旧；开 + 有歌 → 输入框里只有一枚小图标（封面 / 音符色块 + 角标），
+   * 点开才出迷你页（走带 / 进度 / 音量 / 喜欢 / ··· 菜单 + 歌词 / 播放列表两个页签），且迷你条整体让位。 */
   const shellProps = (svc) => {
     const p = { ...svc }; delete p.hooks;
     for (const [k, v] of Object.entries(svc.hooks || {})) {
@@ -7353,69 +7326,319 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     }
     return p;
   };
-  const wired = shellProps(ctlSvc);
-  const snapW = ctlSvc.player.source.getSnapshot();
-  const keepW = { track: snapW.track, playing: snapW.playing };
-  ctlSvc.player.source.set({ track: track('W1'), playing: false });
-  const realUi = (ctlSvc.hooks && ctlSvc.hooks.ui) || uiStore; /* 真接线读的是真 store，不是上面的替身 state */
-  const keepUiOn = realUi.getSnapshot().composerControls;
-  realUi.set({ composerControls: true });
-  const wiredBtns = () => walk(expand(ctlComp({ t: (k) => k, ...wired }))).filter((nd) => nd.type === 'button');
-  check('§3.7 真接线：inject() 的 hooks 键齐（player / ui 各是一个 store），照壳层规矩拆成 usePlayer / useUi 后三颗钮渲染出来',
-    !!ctlSvc.hooks && !!ctlSvc.hooks.player && typeof ctlSvc.hooks.player.getSnapshot === 'function'
-    && !!ctlSvc.hooks.ui && typeof ctlSvc.hooks.ui.getSnapshot === 'function'
-    && wiredBtns().map((b) => b.props['aria-label']).join(',') === 'prev,play,next',
-    'hooks=' + Object.keys(ctlSvc.hooks || {}).join(',') + ' buttons=' + wiredBtns().map((b) => b.props['aria-label']).join(','));
-  { /* 点下去真的走到播放器服务（不是 store）上的 prev / toggle / next */
-    const hit = { prev: 0, toggle: 0, next: 0 };
-    const spy = { prev: () => { hit.prev += 1; }, toggle: () => { hit.toggle += 1; }, next: () => { hit.next += 1; } };
-    const spyBtns = walk(expand(ctlComp({ t: (k) => k, ...wired, player: spy }))).filter((nd) => nd.type === 'button');
-    spyBtns.forEach((b) => b.props.onClick({}));
-    check('§3.7 真接线：三颗钮点下去各走到播放器服务上的 prev / toggle / next（不碰真播放器：换成替身，各记到一次）',
-      hit.prev === 1 && hit.toggle === 1 && hit.next === 1, JSON.stringify(hit));
-  }
-  { /* 点击处理里抛错：就地咽掉（React 的错误边界接不到事件处理里的异常），记一条 boundary 诊断，不冒出去 */
-    const markC = fetchBodies.length; const fetchKeepC = sandbox.fetch; sandbox.fetch = fetchMock;
-    const boom = () => { throw new Error('toggle-boom'); };
-    const badBtns = walk(expand(ctlComp({ t: (k) => k, ...wired, player: { prev: boom, toggle: boom, next: boom } }))).filter((nd) => nd.type === 'button');
-    let threw = null;
-    try { badBtns.forEach((b) => b.props.onClick({})); } catch (e) { threw = e; }
-    const repC = fetchBodies.slice(markC).filter((r) => r.url.includes('/dsh-music/api/client-report'))
-      .map((r) => { try { return JSON.parse(r.body); } catch { return null; } }).filter((b) => b && b.kind === 'boundary');
-    sandbox.fetch = fetchKeepC;
-    check('§3.7 点击保险：prev / toggle / next 抛错也不冒到壳层，每颗钮各记一条 boundary 诊断（带槽位名与错误文案）',
-      threw === null && badBtns.length === 3 && repC.length === 3
-      && repC.every((b) => b.slot === 'conversation.input.right' && b.message === 'toggle-boom'),
-      (threw && threw.message) + ' ' + JSON.stringify(repC.map((b) => [b.slot, b.message])));
-  }
-  realUi.set({ composerControls: keepUiOn });
-  ctlSvc.player.source.set(keepW);
-
-  /* §3.7 真错误边界：要 React.Component 才走类组件那条路——垫片里没有，这里临时给一个最小实现，另起一份模块
-   * （同 5z5 的二次 apply），看入口外面那层类：子树渲染抛错 → 这一格返回 null（座位空着，输入框不受牵连），并记一条诊断。 */
+  /* §3.7 真错误边界要 React.Component 才走类组件那条路——垫片里没有，这里给一个最小实现，另起一份模块（同 5z5 的二次 apply） */
   class MiniComponent { constructor(p) { this.props = p || {}; } setState(part) { this.state = { ...this.state, ...part }; } }
   const modB = captured.factory((id) => (id === 'react' ? { ...React, Component: MiniComponent } : requireMock(id)));
   const compsB = {};
   modB.apply({ ...ctx, slots: { inject: (name, fn) => fn(), register: (def, comp) => { compsB[def.id || def.key || def.name] = comp; return { dispose: noop }; } } });
-  const rootB = compsB['dsh-music.composer-controls'];
-  const markBnd = fetchBodies.length; const fetchKeepB = sandbox.fetch; sandbox.fetch = fetchMock;
-  const treeB = rootB({ t: (k) => k, ...wired });
-  const BoundaryB = treeB && treeB.type;
-  const isClassB = typeof BoundaryB === 'function' && !!BoundaryB.prototype && typeof BoundaryB.prototype.render === 'function';
-  const instB = isClassB ? new BoundaryB({ children: 'kid' }) : null;
-  const boundaryReports = () => fetchBodies.slice(markBnd).filter((r) => r.url.includes('/dsh-music/api/client-report'))
-    .map((r) => { try { return JSON.parse(r.body); } catch { return null; } }).filter((b) => b && b.kind === 'boundary');
-  check('§3.7 真错误边界：入口外面是一层类组件边界（getDerivedStateFromError），抛错后这一格返回 null，子树是 ComposerControls',
-    !!instB && instB.render() === 'kid' && typeof BoundaryB.getDerivedStateFromError === 'function'
-    && BoundaryB.getDerivedStateFromError(new Error('boom')).failed === true
-    && (instB.state = BoundaryB.getDerivedStateFromError(new Error('boom')), instB.render() === null)
-    && treeB.props.children.type.name === 'ComposerControls');
-  if (instB) instB.componentDidCatch(new Error('boom'), { componentStack: 'ComposerRoot > ComposerControls' });
-  const repB = boundaryReports()[0];
-  check('§3.7 真错误边界：componentDidCatch 记一条 boundary 诊断（带槽位名与组件栈），不再冒到聊天输入框的槽位',
-    !!repB && repB.slot === 'conversation.input.right' && repB.message === 'boom' && repB.componentStack === 'ComposerRoot > ComposerControls',
-    JSON.stringify(repB || null));
-  sandbox.fetch = fetchKeepB;
+  {
+    const wlD2 = windowListeners.length; const ivD2 = intervalCalls.length;
+    const ctl = comps['dsh-music.composer-controls'];
+    const ctlSvc = services['dsh-music.composer-controls'] || {};
+    const ctlComp = ctl;
+    const miniSvc = services['dsh-music.mini-player'] || {}; /* 歌词 / 喜欢用真服务（LyricsPanel 的 effect 会调 lyrics.load），状态仍走替身 */
+    const ctlBase = { t: (k) => k, player: ctlSvc.player, useLyrics, useLikes, lyrics: miniSvc.lyrics || {}, likes: miniSvc.likes || {}, openNow: noop, openLyricsFix: noop, openArtistPage: noop };
+    const ctlRender = (uiState, ps, extra, stop) => {
+      const uiSel = (sel) => sel(uiState);
+      const pSel = (sel) => sel(ps);
+      const root = ctlComp({ ...ctlBase, usePlayer: pSel, useUi: uiSel, ...(extra || {}) }); /* player 是服务（同壳层传法）；状态走替身 */
+      return stop ? expandBut(root, stop) : expand(root);
+    };
+    const ciOf = (tree) => walk(tree).find((nd) => cls(nd).split(' ').includes('dshm-ci'));
+    const dlgOf = (tree) => walk(tree).find((nd) => nd.props && nd.props.role === 'dialog');
+    const tabOf = (tree) => walk(tree).filter((nd) => nd.props && nd.props.role === 'tab');
+    const panelOf = (tree) => walk(tree).find((nd) => nd.props && nd.props.role === 'tabpanel');
+    /* 展开到 Slider 为止（要看它没展开元素上的 onChange / label） */
+    const expandBut = (node, names) => {
+      if (!node || typeof node !== 'object') return null;
+      if (Array.isArray(node)) return node.map((c) => expandBut(c, names)).flat(Infinity).filter((c) => c != null);
+      if (typeof node.type === 'function') return names.includes(node.type.name) ? node : expandBut(node.type(node.props), names);
+      if (node.type === 'Fragment') return expandBut(node.children, names);
+      return { ...node, children: (node.children || []).map((c) => expandBut(c, names)).flat(Infinity).filter((c) => c != null) };
+    };
+    const slidersOf = (tree) => walk(tree).filter((nd) => nd.type && typeof nd.type === 'function' && nd.type.name === 'Slider');
+    const ctlOff = ctlRender(state, playerState); /* 默认：composerControls 未置 → 关 */
+    check('§3.7 默认关：聊天框里不出现任何东西（输入框逐像素不变）', ctlOff === null);
+    const withOn = { ...state, composerControls: true };
+    const closed = ctlRender(withOn, playerState);
+    const box = walk(closed).find((nd) => cls(nd) === 'dshm-composer');
+    const boxBtns = box ? walk(box).filter((nd) => nd.type === 'button') : [];
+    check('§3.7 改版：开 + 有歌，输入框里只有一枚图标（不再挤三颗钮）——type=button、aria-haspopup=dialog、aria-expanded=false、title / aria-label 说得清',
+      !!box && boxBtns.length === 1 && cls(boxBtns[0]).split(' ').includes('dshm-ci') && boxBtns[0].props.type === 'button'
+      && boxBtns[0].props['aria-haspopup'] === 'dialog' && boxBtns[0].props['aria-expanded'] === false
+      && boxBtns[0].props.title === 'composerOpen' && boxBtns[0].props['aria-label'] === 'composerOpenAria'
+      && !walk(closed).some((nd) => nd.type === 'button' && ['prev', 'next', 'pause', 'play'].includes(nd.props['aria-label'])),
+      boxBtns.map((b) => b.props.title).join(','));
+    const withCover = ctlRender(withOn, { ...playerState, track: { ...playerState.track, coverUrl: '/dsh-music/cover/t1.jpg' } });
+    const ciCover = ciOf(withCover);
+    const ciImg = ciCover ? walk(ciCover).find((nd) => nd.type === 'img') : null;
+    const badgeOf = (nd) => (nd ? walk(nd).find((x) => cls(x) === 'dshm-ci-badge') : null);
+    check('§3.7 改版：图标 = 封面缩略图（复用 Cover：有图放图、加载失败自己回退音符）；没封面是音符色块（data-cover=off，样式换成实心底 + 反白音符）',
+      !!ciImg && typeof ciImg.props.src === 'string' && ciImg.props.src.includes('t1.jpg') && ciCover.props['data-cover'] === 'on'
+      && boxBtns[0].props['data-cover'] === 'off' && !!walk(boxBtns[0]).find((nd) => cls(nd) === 'dshm-cover-fallback'),
+      ciImg ? ciImg.props.src : 'no img');
+    const pausedPs = { ...playerState, playing: false };
+    const ciPaused = ciOf(ctlRender(withOn, pausedPs));
+    check('§3.7 改版：角标报播放态——播放中是跳动的 EQ（dshm-eq-on），暂停是播放三角',
+      !!walk(badgeOf(boxBtns[0])).some((nd) => cls(nd) === 'dshm-eq dshm-eq-on')
+      && !!badgeOf(ciPaused) && !walk(badgeOf(ciPaused)).some((nd) => /dshm-eq/.test(cls(nd))) && !!walk(badgeOf(ciPaused)).some((nd) => nd.type === 'svg'));
+    check('§3.7 没歌时不出现（输入框照旧）', ctlRender(withOn, { ...playerState, track: null }) === null);
+    check('§3.7 改版：没点开时没有迷你页（树里没有 role=dialog / tablist）', !dlgOf(closed) && tabOf(closed).length === 0);
+
+    /* 点图标 → 打开：位置在点的那一刻量出来定下来（composerAnchor 给图标一个几何） */
+    composerAnchor = { left: 1000, top: 700, right: 1034, bottom: 734 };
+    const ciA = ciOf(ctlRender(withOn, playerState)); /* 图标得在 composerAnchor 设好之后渲染，它闭包里的 ref 才是带几何的替身 */
+    const clickCi = () => { const m = setCalls.length; ciA.props.onClick({}); return { styles: setCalls.slice(m).filter((v) => v && v.style).map((v) => v.style), vals: setCalls.slice(m) }; };
+    const c1 = clickCi();
+    check('§3.7 改版：点图标 → 打开；迷你页 position:fixed 贴着图标上方（底边离图标 8px）、右缘对齐、宽 340、最高 420、层级 1200（模态遮罩 1300 之下）',
+      c1.vals.includes(true) && c1.styles.length === 1 && c1.styles[0].position === 'fixed' && c1.styles[0].width === 340 && c1.styles[0].zIndex === 1200
+      && c1.styles[0].bottom === 900 - 700 + 8 && c1.styles[0].left === 1034 - 340 && c1.styles[0].maxHeight === 420 && c1.styles[0].top === undefined,
+      JSON.stringify(c1.styles[0]));
+    composerAnchor = { left: 1000, top: 100, right: 1034, bottom: 134 };
+    const c2 = clickCi();
+    composerAnchor = { left: 10, top: 240, right: 44, bottom: 274 };
+    const c3 = clickCi();
+    composerAnchor = null;
+    check('§3.7 改版：图标贴近顶部（上方不足 220px）→ 页翻到图标下方；上方只剩一点 → 页高按剩余空间封顶；左缘夹进视口（不出界）',
+      c2.styles[0].top === 134 + 8 && c2.styles[0].bottom === undefined && c2.styles[0].maxHeight === 420
+      && c3.styles[0].bottom === 900 - 240 + 8 && c3.styles[0].maxHeight === 224 && c3.styles[0].left === 8,
+      JSON.stringify([c2.styles[0], c3.styles[0]]));
+
+    /* 打开态（test hook 直接置 open）：再点图标收起；页 = 对话框 + 两个页签，默认停在「歌词」 */
+    composerPopDefault = true;
+    const opened = ctlRender(withOn, playerState);
+    const openCi = ciOf(opened);
+    const mT = setCalls.length;
+    openCi.props.onClick({});
+    check('§3.7 改版：开着时再点图标 → 收起；图标 aria-expanded=true、aria-controls 指向页的 id',
+      setCalls.slice(mT).includes(false) && !setCalls.slice(mT).includes(true) && openCi.props['aria-expanded'] === true && cls(openCi).split(' ').includes('dshm-ci-open')
+      && typeof openCi.props['aria-controls'] === 'string' && openCi.props['aria-controls'].startsWith('dshm-pop-'), JSON.stringify(setCalls.slice(mT)));
+    const dlg = dlgOf(opened);
+    const dlgAll = dlg ? walk(dlg) : [];
+    const btn = (label) => dlgAll.filter((nd) => nd.type === 'button' && nd.props['aria-label'] === label);
+    const tabs = tabOf(opened);
+    const panel = panelOf(opened);
+    check('§3.7 改版：迷你页 = role=dialog（aria-label 带曲名位、tabIndex -1 接焦点、class dshm-pop）；两个页签 歌词 / 播放列表（带队列首数），默认歌词；id 互指',
+      !!dlg && cls(dlg) === 'dshm-pop' && dlg.props['aria-label'] === 'composerOpenAria' && dlg.props.tabIndex === -1 && dlg.props.id === openCi.props['aria-controls']
+      && tabs.length === 2 && tabs[0].props['aria-selected'] === true && textOf(tabs[0]).includes('lyricsTitle')
+      && tabs[1].props['aria-selected'] === false && textOf(tabs[1]).includes('tabNowQueue1')
+      && !!panel && panel.props['aria-labelledby'] === tabs[0].props.id && tabs[0].props['aria-controls'] === panel.props.id
+      && dlgAll.filter((nd) => nd.props && nd.props.role === 'tablist').length === 1,
+      tabs.map((x) => textOf(x)).join(' | '));
+    check('§3.7 改版：歌词页签 = 同一个 LyricsPanel（点击跳播 / 修正入口都在）：出逐行歌词',
+      !!panel && walk(panel).some((nd) => cls(nd) === 'dshm-lyrics') && walk(panel).filter((nd) => cls(nd).split(' ').includes('dshm-lyric-line')).length === 4
+      && walk(panel).filter((nd) => cls(nd).split(' ').includes('dshm-lyric-line')).every((nd) => typeof nd.props.onClick === 'function'),
+      'lines=' + walk(panel).filter((nd) => cls(nd).split(' ').includes('dshm-lyric-line')).length);
+    check('§3.7 改版：页头（封面 / 歌名 → 正在播放，歌手 → 歌手页）+ 走带一行（播放模式 / 上一首 / 播放暂停圆钮 / 下一首 / 静音）+ 进度条 + 音量条 + ♥',
+      btn('modeOne').length === 1 && btn('prev').length === 1 && btn('pause').length === 1 && btn('next').length === 1 && btn('mute').length === 1
+      && btn('openNow').length === 1 && cls(btn('pause')[0]).split(' ').includes('dshm-pop-play')
+      && textOf(dlgAll.find((nd) => cls(nd) === 'dshm-pop-title')) === '测试歌曲' && textOf(dlgAll.find((nd) => cls(nd) === 'dshm-mini-artist')) === '测试歌手'
+      && dlgAll.some((nd) => cls(nd) === 'dshm-like-btn') && dlgAll.some((nd) => nd.props && nd.props['aria-haspopup'] === 'menu')
+      && dlgAll.some((nd) => nd.props && nd.props.role === 'alert') === false,
+      dlgAll.filter((nd) => nd.type === 'button').map((b) => b.props['aria-label']).join(','));
+    const sl = slidersOf(ctlRender(withOn, playerState, null, ['Slider']));
+    check('§3.7 改版：进度条读 position / duration（42/200 → 21%），音量条读 volume（0.8）；两根都有名字',
+      sl.length === 2 && sl[0].props.label === 'seekLabel' && Math.round(sl[0].props.value * 100) === 21 && sl[1].props.label === 'volume' && sl[1].props.value === 0.8
+      && /^[\d:.]+$/.test(textOf(dlgAll.find((nd) => cls(nd) === 'dshm-time dshm-time-end'))) && /^[\d:.]+$/.test(textOf(dlgAll.find((nd) => cls(nd) === 'dshm-time'))),
+      JSON.stringify(sl.map((x) => [x.props.label, x.props.value])));
+    const pausedDlg = dlgOf(ctlRender(withOn, { ...pausedPs, resumable: true }));
+    const pausedBtns = pausedDlg ? walk(pausedDlg).filter((nd) => nd.type === 'button' && nd.props['aria-label']) : [];
+    check('§3.7 改版：暂停时播放键叫「播放」，摆回来的那一首叫「继续播放」（与播放栏同一套语义）；静音键随 muted 翻',
+      pausedBtns.some((b) => b.props['aria-label'] === 'resumePlay') && !pausedBtns.some((b) => ['pause', 'play'].includes(b.props['aria-label']))
+      && walk(dlgOf(ctlRender(withOn, { ...playerState, muted: true }))).some((nd) => nd.type === 'button' && nd.props['aria-label'] === 'unmute'),
+      pausedBtns.map((b) => b.props['aria-label']).join(','));
+    { /* 页里的钮点下去真的走到播放器服务（不是 store） */
+      const hit = { prev: 0, toggle: 0, next: 0, cycleMode: 0, toggleMute: 0, seek: [], setVolume: [] };
+      const spy = { prev: () => { hit.prev += 1; }, toggle: () => { hit.toggle += 1; }, next: () => { hit.next += 1; }, cycleMode: () => { hit.cycleMode += 1; },
+        toggleMute: () => { hit.toggleMute += 1; }, seek: (v) => hit.seek.push(v), setVolume: (v) => hit.setVolume.push(v) };
+      const sp = ctlRender(withOn, playerState, { player: spy });
+      ['modeOne', 'prev', 'pause', 'next', 'mute'].forEach((label) => { const b = walk(sp).find((nd) => nd.type === 'button' && nd.props['aria-label'] === label); if (b) b.props.onClick({}); });
+      const sls = slidersOf(ctlRender(withOn, playerState, { player: spy }, ['Slider']));
+      sls.forEach((s) => s.props.onChange(0.5));
+      check('§3.7 改版：走带钮点下去各走到播放器服务一次（cycleMode / prev / toggle / next / toggleMute）；进度条 → seek(秒)，音量条 → setVolume(0~1)',
+        hit.prev === 1 && hit.toggle === 1 && hit.next === 1 && hit.cycleMode === 1 && hit.toggleMute === 1 && hit.seek.length === 1 && hit.seek[0] === 100 && hit.setVolume[0] === 0.5,
+        JSON.stringify(hit));
+    }
+    { /* 页签切换：点「播放列表」→ 记到 queue（并记住，下次点开还停在这儿） */
+      const t3 = ctlRender(withOn, playerState);
+      const qTab = tabOf(t3)[1];
+      const m = setCalls.length;
+      qTab.props.onClick({});
+      tabOf(t3)[0].props.onClick({}); /* 复位：模块级「上次页签」回到歌词 */
+      check('§3.7 改版：点「播放列表」页签 → 切到队列（tabIndex 跟着走：选中 0、未选 -1）', setCalls.slice(m).includes('queue') && qTab.props.tabIndex === -1 && tabOf(t3)[0].props.tabIndex === 0);
+    }
+    { /* 停在「播放列表」页签时：队列行与「正在播放」右栏同一套（点行跳播 / 当前行切换播放暂停） */
+      composerTabQueue = true;
+      const qPs = { ...playerState, queue: [{ id: 't1', title: '测试歌曲', artist: '测试歌手' }, { id: 't2', title: '另一首', artist: '别的歌手' }], queueIndex: 1 };
+      const queued = ctlRender(withOn, qPs);
+      const hit = { jump: [], toggle: 0 };
+      const queued2 = ctlRender(withOn, qPs, { player: { jumpTo: (i) => hit.jump.push(i), toggle: () => { hit.toggle += 1; } } });
+      const empty = ctlRender(withOn, { ...playerState, queue: [], queueIndex: -1 });
+      composerTabQueue = false;
+      tabOf(queued)[0].props.onClick({}); /* 复位模块级「上次页签」回到歌词 */
+      const qp = panelOf(queued);
+      const rows = qp ? walk(qp).filter((nd) => cls(nd).split(' ').includes('dshm-row')) : [];
+      const rows2 = panelOf(queued2) ? walk(panelOf(queued2)).filter((nd) => cls(nd).split(' ').includes('dshm-row')) : [];
+      rows2.forEach((r) => r.props.onClick({}));
+      const ctlBtns = qp ? walk(qp).filter((nd) => nd.type === 'button' && ['queuePlayNext', 'queueMoveEnd', 'queueRemove'].includes(nd.props.title)) : [];
+      check('§3.7 改版：播放列表页签 = 队列行（当前行带 dshm-row-current；行尾 下一首播放 / 移到末尾 / 移除，当前行没有「下一首播放」、末行没有「移到末尾」，同 §3.4）；点普通行 → jumpTo(行号)，点当前行 → toggle',
+        rows.length === 2 && rows[1].props.className === 'dshm-row dshm-row-current' && ctlBtns.length === 4 && rows2.length === 2 && hit.jump.join() === '0' && hit.toggle === 1,
+        'rows=' + rows.length + ' ctl=' + ctlBtns.length + ' ' + JSON.stringify(hit));
+      check('§3.7 改版：队列空 → 一句空状态，不出列表', !!panelOf(empty) && textOf(panelOf(empty)).includes('queueEmpty') && !walk(empty).some((nd) => cls(nd) === 'dshm-queue-list'));
+    }
+    { /* ··· 菜单：向下展开；打开正在播放 / 不喜欢 / 歌词不对 都先收页再去整页 */
+      composerMenuDefault = true;
+      const now = { n: 0 }; const fix = { n: 0 }; const dis = [];
+      const menuTree = ctlRender(withOn, playerState, { openNow: () => { now.n += 1; }, openLyricsFix: () => { fix.n += 1; }, likes: { setDislike: (tr, v) => dis.push([tr.id, v]) } });
+      composerMenuDefault = false;
+      const menu = walk(menuTree).find((nd) => cls(nd).split(' ').includes('dshm-mini-menu'));
+      const items = menu ? walk(menu).filter((nd) => nd.props && /^menuitem/.test(nd.props.role || '')) : [];
+      const texts = items.map((x) => textOf(x));
+      const clickItem = (txt) => { const it = items.find((x) => textOf(x) === txt); const m = setCalls.length; if (it) it.props.onClick({}); return setCalls.slice(m); };
+      const a = clickItem('openNow'); const b = clickItem('dislikeBtn'); const c = clickItem('lyricsFixOpen');
+      check('§3.7 改版：··· 菜单向下展开（dshm-mini-menu-down、role=menu、aria-expanded）：打开正在播放 / 不喜欢 / 歌词不对 / 定时停止一组（与迷你条同一套）',
+        !!menu && cls(menu).split(' ').includes('dshm-mini-menu-down') && menu.props.role === 'menu'
+        && ['openNow', 'dislikeBtn', 'lyricsFixOpen', 'sleepAfterTrack', 'sleepCancel'].every((x) => texts.includes(x))
+        && walk(menu).some((nd) => cls(nd) === 'dshm-mini-menugroup') && walk(menuTree).some((nd) => nd.type === 'button' && nd.props['aria-haspopup'] === 'menu' && nd.props['aria-expanded'] === true),
+        texts.join(' | '));
+      check('§3.7 改版：菜单项点下去——三项都先收页（onClose），再去正在播放 / 标记不喜欢(这首歌, true) / 开歌词修正',
+        now.n === 1 && fix.n === 1 && dis.length === 1 && dis[0][0] === 't1' && dis[0][1] === true && a.includes(false) && b.includes(false) && c.includes(false),
+        JSON.stringify({ now: now.n, fix: fix.n, dis }));
+    }
+    { /* 关：Esc 分层 / 点外面 / 图标挪位。直接渲染 ComposerPopover（从打开态的树里取它没展开的元素），换上自己的 onClose / ref */
+      composerPopDefault = true;
+      const rootEl = ctlComp({ ...ctlBase, usePlayer: (sel) => sel(playerState), useUi: (sel) => sel(withOn) });
+      const popEl = findComp(rootEl, 'ComposerPopover');
+      composerPopDefault = false;
+      let closedN = 0; let focused = 0; let stopped = 0;
+      const inside = { tag: 'IN' }; const outside = { tag: 'OUT' }; const btnEl = { tag: 'BTN' };
+      const popRef = { current: { contains: (t) => t === inside, focus: () => { focused += 1; } } };
+      const btnRef = { current: { contains: (t) => t === btnEl, focus: () => { focused += 100; }, getBoundingClientRect: () => ({ left: 1000, top: 700, width: 34 }) } };
+      const own = { ...popEl.props, anchor: { left: 1000, top: 700 }, onClose: () => { closedN += 1; }, popRef, btnRef };
+      const wl0 = windowListeners.length;
+      expand(popEl.type(own));
+      const ls = windowListeners.slice(wl0);
+      const down = ls.find((l) => l.type === 'pointerdown' && l.capture === true);
+      const key = ls.find((l) => l.type === 'keydown' && l.capture === true);
+      const resize = ls.find((l) => l.type === 'resize');
+      const esc = () => key.fn({ key: 'Escape', stopPropagation: () => { stopped += 1; }, preventDefault: noop });
+      down.fn({ target: inside }); /* 页里：不关 */
+      down.fn({ target: btnEl }); /* 图标自己：不关（交给它的 click 切换） */
+      down.fn({ target: outside }); /* 外面：关 */
+      key.fn({ key: 'Enter' });
+      esc();
+      resize.fn();
+      check('§3.7 改版：点外面 / Esc / 视口 resize 关页；点页里或图标自己不关；监听挂 window 捕获阶段（Esc 停在捕获，不漏给聊天输入框的快捷键），关后焦点还回图标',
+        !!down && !!key && !!resize && closedN === 3 && stopped === 1 && focused === 101, JSON.stringify({ closedN, stopped, focused, n: ls.length }));
+      const qKeep = sandbox.document.querySelector; sandbox.document.querySelector = (sel) => (sel === '.dshm-modal-mask' ? {} : null);
+      esc();
+      sandbox.document.querySelector = qKeep;
+      check('§3.7 改版：Esc 分层——面板里有模态弹窗（歌词修正等）开着时，这一枪归弹窗，页不收', closedN === 3 && stopped === 1);
+      composerMenuDefault = true;
+      const wl1 = windowListeners.length;
+      expand(popEl.type(own));
+      composerMenuDefault = false;
+      const key1 = windowListeners.slice(wl1).find((l) => l.type === 'keydown' && l.capture === true);
+      const m1 = setCalls.length;
+      key1.fn({ key: 'Escape', stopPropagation: noop, preventDefault: noop });
+      check('§3.7 改版：Esc 分层——··· 菜单开着时第一枪只收菜单，页不动', closedN === 3 && setCalls.slice(m1).includes(false) && setCalls.slice(m1).filter((v) => v === false).length === 1, JSON.stringify(setCalls.slice(m1)));
+      const ivs = intervalCalls.slice(ivD2).filter((c) => c.ms === 400 && c.fn);
+      btnRef.current = { getBoundingClientRect: () => ({ left: 1005, top: 700, width: 34 }) };
+      if (ivs.length) ivs[ivs.length - 1].fn();
+      btnRef.current = { getBoundingClientRect: () => ({ left: 1000, top: 700, width: 0 }) };
+      if (ivs.length) ivs[ivs.length - 1].fn();
+      check('§3.7 改版：图标挪位 / 被藏起来（活动面板展开那一行整行 display:none）→ 页自己收（400ms 量一次图标位置）', ivs.length > 0 && closedN === 5, 'n=' + ivs.length + ' closed=' + closedN);
+    }
+    { /* 点击处理里抛错：就地咽掉（React 的错误边界接不到事件处理里的异常），记一条 boundary 诊断，不冒出去 */
+      const markC = fetchBodies.length; const fetchKeepC = sandbox.fetch; sandbox.fetch = fetchMock;
+      const boom = () => { throw new Error('toggle-boom'); };
+      composerPopDefault = true;
+      const bad = ctlRender(withOn, playerState, { player: { toggle: boom } });
+      composerPopDefault = false;
+      const playBtn = walk(bad).find((nd) => nd.type === 'button' && nd.props['aria-label'] === 'pause');
+      let threw = null;
+      try { playBtn.props.onClick({}); } catch (e) { threw = e; }
+      const repC = fetchBodies.slice(markC).filter((r) => r.url.includes('/dsh-music/api/client-report'))
+        .map((r) => { try { return JSON.parse(r.body); } catch { return null; } }).filter((b) => b && b.kind === 'boundary');
+      sandbox.fetch = fetchKeepC;
+      check('§3.7 改版 点击保险：页里的钮抛错也不冒到壳层，记一条 boundary 诊断（带槽位名与错误文案）',
+        threw === null && repC.length === 1 && repC[0].slot === 'conversation.input.right' && repC[0].message === 'toggle-boom',
+        (threw && threw.message) + ' ' + JSON.stringify(repC.map((b) => [b.slot, b.message])));
+    }
+    const ctlYield = mini(miniProps) === null; /* 当前 state 还没开 → 迷你条在 */
+    state.composerControls = true;
+    check('§3.7 开 + 有歌：迷你条整体让位（含悬浮球与矩形发布）', ctlYield && mini(miniProps) === null && uiStore.getSnapshot().miniRect === null,
+      'miniRect=' + JSON.stringify(uiStore.getSnapshot().miniRect));
+    state.composerControls = false;
+    state.panelActive = false; state.miniHidden = false; state.miniCollapsed = false;
+    check('§3.7 关回来：迷你条恢复', walk(expand(mini(miniProps))).some((nd) => cls(nd) === 'dshm-mini'));
+    check('locale: §3.7 keys exist in both zh and en', ['setComposerLabel', 'setComposerHint', 'composerOpen', 'composerOpenAria'].every((k) => (src.match(new RegExp('\\b' + k + ':', 'g')) || []).length === 2),
+      JSON.stringify(['setComposerLabel', 'setComposerHint', 'composerOpen', 'composerOpenAria'].map((k) => [k, (src.match(new RegExp('\\b' + k + ':', 'g')) || []).length])));
+    check('§3.7 改版 样式：图标 / 迷你页的类都在样式表里；页 portal 在 .dshm-panel 之外所以自带焦点环与 --dshm 变量；进了减弱动效名单',
+      /\.dshm-composer \.dshm-ci\{[^}]*width:34px;height:34px/.test(src) && /\.dshm-pop\{--dshm-love:#[0-9a-f]+;/.test(src)
+      && /\.dshm-pop :is\(button,\[role="button"\],\[role="slider"\],\[tabindex\]\):focus-visible\{/.test(src)
+      && src.includes('.dshm-ci,.dshm-pop{animation:none;transition:none;}') && /\.dshm-ci\[data-cover="off"\] \.dshm-cover\{background:var\(--dsw-alias-button-primary-fill\);\}/.test(src));
+    const ctlReg = registrations.find((r) => r.def && r.def.id === 'dsh-music.composer-controls');
+    check('§3.7 注册在 conversation.input.right，组件带错误边界（抛错只吞自己）',
+      !!ctlReg && ctlReg.def.name === 'conversation.input.right' && typeof ctlComp === 'function' && ctlRender(withOn, playerState) != null);
+
+  /* §3.7 真接线（壳层怎么传就怎么测）：inject() 的结果原样当 props，hooks.X 按壳层规矩（ui-slots 的 PropsHooks：
+   * use + 首字母大写）变成 useX selector hook。旧实现从 props.hooks 上取 player（那是 store，按钮点了没反应）、
+   * inject 里给了 ui.source（store 没有 .source → useUi 恒 undefined）→ 真机上永远不出现；
+   * 上面 ctlRender 自己造 hooks / usePlayer prop，把这处接线错盖住了（同 docs/verification-v12.md 的遮蔽教训）。 */
+    const wired = shellProps(ctlSvc);
+    const snapW = ctlSvc.player.source.getSnapshot();
+    const keepW = { track: snapW.track, playing: snapW.playing };
+    ctlSvc.player.source.set({ track: track('W1'), playing: false });
+    const realUi = (ctlSvc.hooks && ctlSvc.hooks.ui) || uiStore; /* 真接线读的是真 store，不是上面的替身 state */
+    const keepUiOn = realUi.getSnapshot().composerControls;
+    realUi.set({ composerControls: true });
+    const wiredTree = (extra) => expand(ctlComp({ t: (k) => k, ...wired, ...(extra || {}) }));
+    check('§3.7 真接线：inject() 的 hooks 键齐（player / ui / lyrics / likes 各是一个 store）+ 三个去整页的入口，照壳层规矩拆成 useX 后图标渲染出来（页没点开不出现）',
+      ['player', 'ui', 'lyrics', 'likes'].every((k) => !!(ctlSvc.hooks && ctlSvc.hooks[k] && typeof ctlSvc.hooks[k].getSnapshot === 'function'))
+      && ['openNow', 'openLyricsFix'].every((k) => typeof ctlSvc[k] === 'function') && typeof ctlSvc.openArtistPage === 'function'
+      && !!ciOf(wiredTree()) && !dlgOf(wiredTree()) && !walk(wiredTree()).some((nd) => nd.props && nd.props.role === 'tab'),
+      'hooks=' + Object.keys(ctlSvc.hooks || {}).join(','));
+    { /* 点开：页在真 store 上也立得住（歌词区是 LyricsPanel 或加载占位，不是一片空白）；走带钮点下去走到播放器服务 */
+      composerPopDefault = true;
+      const wp = wiredTree();
+      const wPanel = panelOf(wp);
+      const bodyOk = !!wPanel && walk(wPanel).some((nd) => cls(nd) === 'dshm-lyrics' || cls(nd) === 'dshm-pop-hint');
+      const hit = { prev: 0, toggle: 0, next: 0 };
+      const spy = { prev: () => { hit.prev += 1; }, toggle: () => { hit.toggle += 1; }, next: () => { hit.next += 1; } };
+      const sp = walk(wiredTree({ player: spy }));
+      ['prev', 'play|resumePlay', 'next'].forEach((labels) => { const b = sp.find((nd) => nd.type === 'button' && labels.split('|').includes(nd.props['aria-label'])); if (b) b.props.onClick({}); });
+      composerPopDefault = false;
+      check('§3.7 真接线：点开后的迷你页在真 store 上立得住（歌词区有内容），三颗走带钮各走到播放器服务上的 prev / toggle / next（不是 store）',
+        bodyOk && hit.prev === 1 && hit.toggle === 1 && hit.next === 1, JSON.stringify({ bodyOk, ...hit }));
+    }
+    realUi.set({ composerControls: keepUiOn });
+    ctlSvc.player.source.set(keepW);
+
+    /* §3.7 真错误边界：要 React.Component 才走类组件那条路——垫片里没有，这里临时给一个最小实现，另起一份模块
+     * （同 5z5 的二次 apply），看入口外面那层类：子树渲染抛错 → 这一格返回 null（座位空着，输入框不受牵连），并记一条诊断。 */
+    const rootB = compsB['dsh-music.composer-controls'];
+    const markBnd = fetchBodies.length; const fetchKeepB = sandbox.fetch; sandbox.fetch = fetchMock;
+    const treeB = rootB({ t: (k) => k, ...wired });
+    const BoundaryB = treeB && treeB.type;
+    const isClassB = typeof BoundaryB === 'function' && !!BoundaryB.prototype && typeof BoundaryB.prototype.render === 'function';
+    const instB = isClassB ? new BoundaryB({ children: 'kid' }) : null;
+    const boundaryReports = () => fetchBodies.slice(markBnd).filter((r) => r.url.includes('/dsh-music/api/client-report'))
+      .map((r) => { try { return JSON.parse(r.body); } catch { return null; } }).filter((b) => b && b.kind === 'boundary');
+    check('§3.7 真错误边界：入口外面是一层类组件边界（getDerivedStateFromError），抛错后这一格返回 null，子树是 ComposerControls',
+      !!instB && instB.render() === 'kid' && typeof BoundaryB.getDerivedStateFromError === 'function'
+      && BoundaryB.getDerivedStateFromError(new Error('boom')).failed === true
+      && (instB.state = BoundaryB.getDerivedStateFromError(new Error('boom')), instB.render() === null)
+      && treeB.props.children.type.name === 'ComposerControls');
+    if (instB) instB.componentDidCatch(new Error('boom'), { componentStack: 'ComposerRoot > ComposerControls' });
+    const repB = boundaryReports()[0];
+    check('§3.7 真错误边界：componentDidCatch 记一条 boundary 诊断（带槽位名与组件栈），不再冒到聊天输入框的槽位',
+      !!repB && repB.slot === 'conversation.input.right' && repB.message === 'boom' && repB.componentStack === 'ComposerRoot > ComposerControls',
+      JSON.stringify(repB || null));
+    sandbox.fetch = fetchKeepB;
+    /* 本段渲染打开过的迷你页在 window 上挂了监听（垫片里 effect 不清理）——摘掉，别影响后面的段 */
+    windowListeners.splice(wlD2);
+}
 
   /* ── D3. §3.7 第 5 步：输入框上方的歌词条（conversation.input.dock）──
    * 面板参照 composer/lyrics.js 只借思路：一行 = 音符 + EQ + 当前句，强调色跟封面走；单独开关、默认关；
