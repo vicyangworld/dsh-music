@@ -413,5 +413,33 @@ export function createQQMusic({ fetchImpl, timeoutMs = 15000 } = {}) {
     return null
   }
 
-  return { probe, likedTracks, songDetails, stream, userPlaylists, playlistTracks, parseCookie: parseQQCookie }
+  /** 公开搜索（匿名可达，不用账号 cookie；2026-12 实测）：musicu music.search.SearchCgiService.DoSearchForQQMusicDesktop。
+   *  keyword → [{ id, title, artist, album, durationMs, paid }]，按相关度；title 带版本词、paid = 要付费才能听（pay.pay_play === 1），查不到不给。 */
+  async function search(keyword, { limit = 10 } = {}) {
+    const query = String(keyword || '').trim()
+    if (!query) return []
+    const payload = {
+      comm: { g_tk: 5381, uin: 0, format: 'json', inCharset: 'utf-8', outCharset: 'utf-8', notice: 0, platform: 'yqq.json', needNewCode: 0 },
+      req_0: {
+        module: 'music.search.SearchCgiService',
+        method: 'DoSearchForQQMusicDesktop',
+        param: { query, search_type: 0, num_per_page: limit, page_num: 1, highlight: 0, nqc_flag: 0, page_id: 1, grp: 1 },
+      },
+    }
+    const j = await get(MUSICU + '?format=json&data=' + encodeURIComponent(JSON.stringify(payload)))
+    const body = j && j.req_0 && j.req_0.data && j.req_0.data.body
+    const list = body && body.song && Array.isArray(body.song.list) ? body.song.list : []
+    return list
+      .filter((s) => s && s.mid)
+      .map((s) => ({
+        id: String(s.mid),
+        title: String(s.title || s.name || ''), /* title 带版本词（"El Dorado (Dubstep Remix)"），name 是去掉版本的主标题 */
+        artist: (Array.isArray(s.singer) ? s.singer : []).map((x) => x && x.name).filter(Boolean).join(' / '),
+        album: (s.album && s.album.name) || '',
+        durationMs: Number(s.interval) * 1000 || 0,
+        paid: s.pay ? Number(s.pay.pay_play) === 1 : undefined,
+      }))
+  }
+
+  return { probe, likedTracks, songDetails, search, stream, userPlaylists, playlistTracks, parseCookie: parseQQCookie }
 }

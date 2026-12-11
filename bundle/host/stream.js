@@ -208,6 +208,7 @@ export function createStreamService(opts = {}) {
  */
 export function registerStreamRoutes(webServer, opts = {}) {
   const stream = opts.stream
+  const finder = opts.finder || null // stream-find.js：跨平台找整首（可选）
   const logger = opts.logger || null
   const fetchImpl = opts.fetchImpl || globalThis.fetch
   const headerTimeoutMs = typeof opts.timeoutMs === 'number' ? opts.timeoutMs : 15000 // 等上游响应头的上限
@@ -544,6 +545,24 @@ export function registerStreamRoutes(webServer, opts = {}) {
         return sendJson(res, info.code === 'BAD_REQUEST' ? 400 : 404, info)
       }
       return sendJson(res, 200, info)
+    },
+  }))
+
+  /** GET /dsh-music/stream-find?title=&artist=&duration=&skip=netease:1,qq:2：原平台只给试听 / 放不了 → 到别的平台找同一个录音的整首
+   *  （stream-find.js；不绕过限制，对方不给整首就是没有）。没配 finder 的宿主回 ok:false, reason:'unsupported'。 */
+  disposers.push(webServer.register({
+    kind: 'exact',
+    path: '/dsh-music/stream-find',
+    handler: async (req, res) => {
+      const q = query(req)
+      const title = String(q.get('title') || '').trim()
+      if (!title) return sendJson(res, 400, { ok: false, reason: 'bad-request', message: 'title 必填' })
+      if (!finder || typeof finder.findFullTrack !== 'function') return sendJson(res, 200, { ok: false, reason: 'unsupported', searched: [] })
+      const skip = String(q.get('skip') || '').split(',').map((x) => x.trim()).filter(Boolean)
+      /* 客户端发 durationMs；老式写法 duration 也认（曲线兼容，不另开一条路由） */
+      const durationMs = Number(q.get('durationMs') || q.get('duration')) || 0
+      const out = await finder.findFullTrack({ title, artist: String(q.get('artist') || '').trim(), durationMs, skip })
+      return sendJson(res, 200, out)
     },
   }))
 

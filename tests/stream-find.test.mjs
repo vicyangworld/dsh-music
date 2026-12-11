@@ -1,0 +1,83 @@
+/* 跨平台找整首（bundle/host/stream-find.js）：原平台只给试听 / 放不了 → 到别的平台搜同一个录音、再问它要整首。
+ * 不联网：假的 providers.search / stream.resolveStreamInfo。
+ * 运行：node --test tests/stream-find.test.mjs */
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { createStreamFinder, pickMatch, DURATION_TOLERANCE_MS } from '../bundle/host/stream-find.js'
+
+const TARGET = { title: 'El Dorado (Dubstep Remix)', artist: 'Two Steps From Hell', durationMs: 186000 }
+
+test('pickMatch：只认同一个录音——标题全等（或主标题 + 版本词都对）、歌手有人对上、时长差在容差内；第一位歌手对上的排前', () => {
+  const out = pickMatch([
+    { provider: 'qq', id: 'orig', title: 'El Dorado', artist: 'Two Steps From Hell', durationMs: 261000 }, // 原版：不是同一首
+    { provider: 'qq', id: 'live', title: 'El Dorado (Dubstep Remix) (Live)', artist: 'Two Steps From Hell', durationMs: 186000 }, // 多了版本词
+    { provider: 'qq', id: 'other', title: 'El Dorado (Dubstep Remix)', artist: '别人', durationMs: 186000 }, // 歌手对不上
+    { provider: 'qq', id: 'short', title: 'El Dorado (Dubstep Remix)', artist: 'Two Steps From Hell', durationMs: 31000 }, // 试听片段的时长
+    { provider: 'netease', id: 'n1', title: 'El Dorado (Dubstep Remix)', artist: 'Two Steps From Hell', durationMs: 186000 },
+    { provider: 'qq', id: 'q2', title: 'El Dorado Dubstep Remix', artist: 'Two Steps From Hell / 某人', durationMs: 185000 }, // 没括号也对；第一位歌手对上
+    { provider: 'qq', id: 'q3', title: 'El Dorado (Dubstep Remix)', artist: '某人 / Two Steps From Hell', durationMs: 186000 }, // 第二位才是 → 排在后面
+  ], TARGET)
+  assert.deepEqual(out.map((c) => c.id), ['n1', 'q2', 'q3'])
+  /* 目标没给时长 → 时长不设限，有版本的照常比 */
+  assert.deepEqual(pickMatch([{ provider: 'qq', id: 'x', title: 'El Dorado (Dubstep Remix)', artist: 'Two Steps From Hell', durationMs: 0 }], { ...TARGET, durationMs: 0 }).map((c) => c.id), ['x'])
+  /* 歌词版 / 翻唱：标题不相等就不认 */
+  assert.equal(pickMatch([{ provider: 'qq', id: 'l', title: 'El Dorado (Dubstep Remix) [Lyrics]', artist: 'Two Steps From Hell', durationMs: 186000 }], TARGET).length, 0)
+  assert.ok(DURATION_TOLERANCE_MS >= 5000 && DURATION_TOLERANCE_MS < 20000, '容差：容得下平台标时长的出入，容不下 30 秒片段')
+})
+
+function fakeProviders({ netease, qq }) {
+  const asked = []
+  const providers = {
+    netease: { search: async (q) => { asked.push(['search', 'netease', q]); return netease.search(q) }, stream() {} },
+    qq: { search: async (q) => { asked.push(['search', 'qq', q]); return qq.search(q) }, stream() {} },
+  }
+  const resolves = []
+  const stream = { resolveStreamInfo: async (p, id) => { resolves.push(p + ':' + id); return (p === 'netease' ? netease : qq).resolve(id) } }
+  return { providers, stream, asked, resolves }
+}
+
+test('findFullTrack：原平台（skip 掉的那一条）只给试听 → 别的平台有同名录音且肯给整首 → 换过去', async () => {
+  const f = fakeProviders({
+    netease: { search: async () => [{ id: '190321', title: 'El Dorado (Dubstep Remix)', artist: 'Two Steps From Hell', durationMs: 186000 }], resolve: async () => ({ ok: true, preview: true, url: 'https://p/30s.mp3' }) },
+    qq: { search: async () => [{ id: '003a', title: 'El Dorado (Dubstep Remix)', artist: 'Two Steps From Hell', durationMs: 186000 }], resolve: async () => ({ ok: true, preview: false, url: 'https://q/full.mp3', quality: 'high' }) },
+  })
+  const finder = createStreamFinder({ ...f, now: () => 1000 })
+  const out = await finder.findFullTrack({ ...TARGET, skip: ['netease:190321'] })
+  assert.deepEqual(out, { ok: true, provider: 'qq', id: '003a', title: 'El Dorado (Dubstep Remix)', artist: 'Two Steps From Hell', durationMs: 186000, quality: 'high' })
+  assert.deepEqual(f.asked.map((a) => a.slice(0, 2)), [['search', 'netease'], ['search', 'qq']], '有搜索的平台都搜了')
+  assert.ok(f.asked.every((a) => a[2] === 'Two Steps From Hell El Dorado (Dubstep Remix)'), '查询词 = 第一位歌手 + 完整歌名（版本词留着，不然搜成原版）')
+  assert.deepEqual(f.resolves, ['qq:003a'], '原平台那一条不再问')
+})
+
+test('findFullTrack：搜到的同名录音都只给试听 / 放不了 → all-restricted，带上各家的原因（不绕过限制）', async () => {
+  const f = fakeProviders({
+    netease: { search: async () => [{ id: '1', title: 'El Dorado (Dubstep Remix)', artist: 'Two Steps From Hell', durationMs: 186000 }], resolve: async () => ({ ok: false, code: 'NO_STREAM', case: 'need-vip' }) },
+    qq: { search: async () => [{ id: '2', title: 'El Dorado (Dubstep Remix)', artist: 'Two Steps From Hell', durationMs: 186000 }], resolve: async () => ({ ok: true, preview: true, url: 'https://q/30s.mp3' }) },
+  })
+  const finder = createStreamFinder(f)
+  const out = await finder.findFullTrack({ ...TARGET, skip: ['netease:1'] })
+  assert.deepEqual(out, { ok: false, reason: 'all-restricted', searched: ['netease', 'qq'], cases: [{ provider: 'qq', case: 'preview' }] })
+})
+
+test('findFullTrack：搜了没有同名录音 → no-match；一家搜索挂了不连坐；结果留 10 分钟缓存', async () => {
+  let clock = 5000
+  const f = fakeProviders({
+    netease: { search: async () => { throw new Error('风控') }, resolve: async () => null },
+    qq: { search: async () => [{ id: 'o', title: 'El Dorado', artist: 'Two Steps From Hell', durationMs: 261000 }], resolve: async () => ({ ok: true, preview: false }) },
+  })
+  const warns = []
+  const finder = createStreamFinder({ ...f, now: () => clock, logger: { warn: (m) => warns.push(m) } })
+  const out = await finder.findFullTrack(TARGET)
+  assert.deepEqual(out, { ok: false, reason: 'no-match', searched: ['qq'] })
+  assert.equal(warns.length, 1, '搜索失败记一条警告')
+  await finder.findFullTrack(TARGET)
+  assert.equal(f.asked.length, 2, '第二次走缓存，不再搜')
+  clock += 600001
+  await finder.findFullTrack(TARGET)
+  assert.equal(f.asked.length, 4, '过了 10 分钟缓存失效，重新搜')
+  /* 目标时长变了 = 另一条缓存键 */
+  await finder.findFullTrack({ ...TARGET, durationMs: 200000 })
+  assert.equal(f.asked.length, 6)
+  /* 没有能搜的平台 */
+  assert.deepEqual(await createStreamFinder({ providers: {}, stream: f.stream }).findFullTrack(TARGET), { ok: false, reason: 'no-source', searched: [] })
+})

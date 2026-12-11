@@ -218,6 +218,9 @@ let previewMock = null; /* 二十七期 test hook：/library/preview 回包覆�
 /* §3.16 test hook：按「歌手::歌名」控制 /library/play-source 的命中与 /stream-info 的回包形态。
    null = 全都不命中（老测试的默认行为：点行先核实入库）；非 null 时 { found, platform, id, stream }。 */
 let playSourceMock = null;
+/* 三十四期 test hook：GET /dsh-music/stream-find 的回包（按歌名 + 时长到别的平台找同名整首）。
+   null = 一律没有；返回对象 = 命中（{ ok:true, provider, id, title, artist, durationMs, quality }）。 */
+let streamFindMock = null;
 /* 二十八期 test hook：有状态的 ♥/👎 主机模型（和 bundle/host/likes.js 同口径：♥ 与 👎 互斥、👎 掉已 ♥ 的歌回 clearedLike 并进名单）。
    非空时接管 /library/likes、/library/dislikes、POST /library/like、POST /library/dislike 四条路由；为 null 时走原来各自的静态 mock。 */
 let tasteMock = null; /* { items:{}, dislikes:{}, removed:{} } */
@@ -449,6 +452,13 @@ const fetchMock = async (url, init) => {
     /* §3.16 第 4 步：stream 带 status → 像真主机那样回非 2xx（404 带 NO_STREAM + case；5xx 可以没有错误体） */
     if (st && st.status) return { ok: false, status: st.status, json: async () => (st.body || { ok: false, code: 'NO_STREAM', case: 'no-audio' }) };
     return { ok: true, json: async () => (st || { ok: false, error: 'NO_STREAM' }) };
+  }
+  /* 三十四期 在线歌整首替换：GET /dsh-music/stream-find（按歌名 + 时长到别的平台找同名整首） */
+  if (url.includes('/dsh-music/stream-find')) {
+    const qs = String(url).replace(/^.*\?/, '');
+    const q = Object.fromEntries(new URLSearchParams(qs));
+    const hit = streamFindMock ? streamFindMock(q) : null;
+    return { ok: true, json: async () => hit || { ok: false, reason: 'no-match', searched: ['qq', 'qishui'] } };
   }
   /* 0.8.23 歌词反馈与修正：五个主机路由 */
   if (url.includes('/dsh-music/api/lyrics/candidates')) return { ok: true, json: async () => lyricsCandsMock };
@@ -2692,6 +2702,78 @@ if (addBtn) {
   const plainBadge = walk(expand(music({ ...baseProps, usePlayer: (sel) => sel(playerState) }))).find((n) => cls(n) === 'dshm-playbar-badge');
   check('§3.16: a plain track shows no badge', !plainBadge);
 }
+/* 三十四期：在线歌单里的 VIP / 试听条目 → 装之前先确认，换成别的平台的整首；换不到就如实说「只有试听」。
+ * 现场那首「El Dorado (Dubstep Remix)」：网易云只给 30 秒、QQ 要 VIP。这里把「网易云只给试听 + QQ 有同名整首」喂给播放链：
+ * ① 装这首之前先问 stream-info，是试听 → 再问 stream-find（带 skip，别回头再问同一首）；
+ * ② 换成 QQ 的取流地址播，preview=false，播放条挂「整首 · QQ 音乐」；
+ * ③ toast 说清从哪儿换的（不静默换源）；④ 再放一次同一首 → 命中会话缓存，不再请求主机；
+ * ⑤ 换不到整首 → 照常放试听，toast 说「只有 30 秒试听……可能得开会员或买专辑」，播放条挂「试听」。 */
+{
+  playerSvc.playTracks = realPlayTracks;
+  playerSvc.source.set({ queue: [], queueIndex: 0, track: null, playing: false });
+  playSourceMock = () => ({ stream: { ok: true, url: 'https://cdn.example/preview.mp3', preview: true } });
+  streamFindMock = (q) => (q && q.title === 'El Dorado (Dubstep Remix)'
+    ? { ok: true, provider: 'qq', id: '000O75fp2iuRV8', title: 'El Dorado (Dubstep Remix)', artist: 'Two Steps From Hell', durationMs: 185000, quality: 'standard' }
+    : null);
+  const el34 = (id = '27406244') => ({
+    id: 'online:netease:' + id, platformId: id, provider: 'netease', title: 'El Dorado (Dubstep Remix)', artist: 'Two Steps From Hell',
+    album: 'Burn', duration: 186, durationMs: 185744,
+    audioUrl: '/dsh-music/stream?provider=netease&id=' + id,
+    sources: { netease: { id } },
+    onlineSource: { provider: 'netease', id },
+  });
+  /* 冒烟里的 Date 被钉在 2023（日期断言用），而面板会按 Date.now() 把 10 秒前的 toast 清掉 →
+   * 真 toast 在这套假时钟里活不过一帧；所以记下每条 toast 的写入，再对文字（源码里的真文案 + 占位符替换）。 */
+  const toastLog = [];
+  const realSet34 = uiStore.set.bind(uiStore);
+  uiStore.set = (patch) => { if (patch && 'toast' in patch) toastLog.push(patch.toast); return realSet34(patch); };
+  const fillZh = (key, map) => String(zhDict[key] || key).split('{title}').join(map.title || '').split('{from}').join(map.from || '').split('{to}').join(map.to || '').split('{why}').join(map.why || '');
+  const b34 = fetchCalls.length;
+  realPlayTracks([el34()], 0);
+  for (let i = 0; i < 30 && !((playerSvc.source.getSnapshot().track || {}).fullFrom); i += 1) await tick();
+  const t34 = playerSvc.source.getSnapshot().track;
+  const probe34 = fetchCalls.slice(b34).filter((u) => u.includes('/dsh-music/stream-info') || u.includes('/dsh-music/stream-find'));
+  check('§3.34: 装带平台地址的在线歌之前先问 stream-info（是试听）→ 再问 stream-find 找别的平台的整首',
+    probe34.length >= 2 && probe34[0].includes('/dsh-music/stream-info') && probe34[1].includes('/dsh-music/stream-find'), JSON.stringify(probe34));
+  check('§3.34: stream-find 带歌名 / 歌手 / 时长，并用 skip 把刚问过的条目挡掉（别回头再问同一首）',
+    probe34.some((u) => { const q = new URLSearchParams(String(u).replace(/^.*\?/, '')); return q.get('title') === 'El Dorado (Dubstep Remix)' && q.get('artist') === 'Two Steps From Hell' && q.get('durationMs') === '185744' && q.get('skip') === 'netease:27406244'; }),
+    JSON.stringify(probe34));
+  check('§3.34: 找到整首 → 换成那边平台的取流地址播（preview 清掉、记下从哪儿换的、别标成试听）',
+    !!t34 && t34.audioUrl === '/dsh-music/stream?provider=qq&id=000O75fp2iuRV8' && t34.preview === false && !!t34.fullFrom && t34.fullFrom.provider === 'qq' && t34.fullFrom.id === '000O75fp2iuRV8', JSON.stringify(t34));
+  const swapZh = fillZh('fullSwapToast', { title: 'El Dorado (Dubstep Remix)', from: zhDict.srcNetease, to: zhDict.srcQq });
+  check('§3.34: 换源不静默——toast 说清「在网易云只有试听，已换成QQ 音乐的整首」（中文真文案）',
+    swapZh === '「El Dorado (Dubstep Remix)」在网易云只有试听，已换成QQ 音乐的整首'
+    && toastLog.some((x) => x && x.text === 'fullSwapToast')
+    && /fullSwapToast: '“\{title\}” is preview-only on \{from\}; switched to the full track on \{to\}'/.test(enBlock.text), JSON.stringify(toastLog));
+  const bar34 = walk(expand(music({ ...baseProps, usePlayer: (sel) => sel({ ...playerState, track: t34 }) }))).find((n) => String(cls(n)).includes('dshm-playbar-fullbadge'));
+  check('§3.34: 播放条给换来的整首挂「整首 · QQ 音乐」小标（tooltip + 中英文案）',
+    !!bar34 && bar34.props.title === 'fullSwapBadgeTitle' && (bar34.children || []).includes('fullSwapBadge')
+    && /fullSwapBadge: '整首 · \{to\}'/.test(src) && /fullSwapBadge: 'Full · \{to\}'/.test(src));
+  /* 再放一次同一首：会话缓存命中，不再问主机 */
+  const b34b = fetchCalls.length;
+  realPlayTracks([el34()], 0);
+  for (let i = 0; i < 30 && !((playerSvc.source.getSnapshot().track || {}).fullFrom); i += 1) await tick();
+  const probe34b = fetchCalls.slice(b34b).filter((u) => u.includes('/dsh-music/stream-info') || u.includes('/dsh-music/stream-find'));
+  check('§3.34: 同一首再放一次 → 会话缓存命中，一次主机请求都不发，直接装换来的整首',
+    probe34b.length === 0 && playerSvc.source.getSnapshot().track.audioUrl === '/dsh-music/stream?provider=qq&id=000O75fp2iuRV8', JSON.stringify(probe34b));
+  /* 换不到整首：照常放试听，说「可能得开会员或买专辑」 */
+  streamFindMock = null;
+  const b34c = fetchCalls.length;
+  realPlayTracks([{ ...el34('999'), id: 'online:netease:999', title: '会员曲', platformId: '999', onlineSource: { provider: 'netease', id: '999' } }], 0);
+  for (let i = 0; i < 30 && !(playerSvc.source.getSnapshot().track && playerSvc.source.getSnapshot().track.preview); i += 1) await tick();
+  const t34c = playerSvc.source.getSnapshot().track;
+  const askedC = fetchCalls.slice(b34c).filter((u) => u.includes('/dsh-music/stream-find'));
+  const noneZh = fillZh('fullNonePreviewToast', { title: '会员曲', from: zhDict.srcNetease });
+  check('§3.34: 换不到整首 → 仍装网易云的试听地址（标成试听），toast 说「只有 30 秒试听……可能得开会员或买专辑」',
+    !!t34c && t34c.preview === true && String(t34c.audioUrl).includes('id=999') && askedC.length === 1
+    && noneZh === '「会员曲」在网易云只有 30 秒试听，也没找到别的整首——可能得开会员或买专辑'
+    && toastLog.some((x) => x && x.text === 'fullNonePreviewToast'),
+    JSON.stringify({ t34c, toastLog, noneZh, askedC }));
+  uiStore.set = realSet34;
+  playSourceMock = null;
+  streamFindMock = null;
+  playerSvc.source.set({ queue: [], queueIndex: 0, track: null, playing: false });
+}
 /* §3.16 第 4 步：平台给不出整首的原因要说人话。主机在 stream-info / stream 的 404 里带 case
  * （region-restricted 地区没有 / need-vip 要 VIP / need-login 要登录 / no-audio 平台没给），客户端：
  * ① request 把状态码和错误体捎在 Error 上，streamInfo 只把 404 归成 NO_STREAM（带主机的 case），其他错误照抛；
@@ -2728,8 +2810,9 @@ if (addBtn) {
   check('…两个平台都没给 → 都试完才说一次，说的是最后一个平台的原因（qq / need-login）',
     out === null && seen.length === 1 && seen[0].platform === 'qq' && seen[0].case === 'need-login', JSON.stringify(seen));
   out = await ask(both, (req) => (req.platform === 'netease' ? { ok: true, url: 'https://cdn.example/v.mp3', preview: true, clipStartMs: 4000 } : { ok: false }));
-  check('…第一个平台给得出地址 → 直接开播（preview / clipStartMs 原样带上），不报原因',
-    !!out && out.provider === 'netease' && out.preview === true && out.clipStartMs === 4000 && String(out.audioUrl).includes('provider=netease') && seen.length === 0, JSON.stringify({ out, seen }));
+  check('…第一个平台只给试听 → 不当命中，继续试后面的平台找整首；别的平台也没有 → 用试听地址开播（preview / clipStartMs 原样带上，原因照实报）',
+    !!out && out.provider === 'netease' && out.preview === true && out.clipStartMs === 4000 && out.resolved === true && String(out.audioUrl).includes('provider=netease')
+    && seen.length === 1 && seen[0].platform === 'qq', JSON.stringify({ out, seen }));
 
   /* ③ 喜欢页：回退入库 / 提示前先说平台为什么给不出整首 */
   const zhT = (k) => zhDict[k] || k;
@@ -8463,7 +8546,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     check('locale: §3.2 文案 key 中英各一份、非空', ['resumePlay', 'resumeAt', 'resumeAtTitle'].every((k) => (src.match(new RegExp('\\b' + k + ": '[^']+'", 'g')) || []).length === 2));
     check('§3.2 接线：窗口一开（曲库加载之后）恢复一次；pagehide 监听登记进 cleanups（不随换 audio 元素被摘掉）；装歌 / 按停都清「摆回来的」标记',
       /library\.load\(\);\n\s+player\.restoreSession\(\);/.test(src) && /window\.addEventListener\('pagehide', onHide\);\n\s+cleanups\.push\(\(\) => window\.removeEventListener\('pagehide', onHide\)\);/.test(src)
-      && (src.match(/resumable: false/g) || []).length === 3);
+      && (src.match(/resumable: false/g) || []).length === 4); /* 3 处 + 三十四期 loadTrack 换源前置里那次（装歌前就清） */
   }
   /* ── §3.11 自动重扫：曲库事件流（fetch 流式读，曲库变了自己重拉）、连不上退回轮询、设置页「自动重扫」开关 ── */
   {
@@ -8843,6 +8926,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     /* 直接播：装的是取流地址；这种曲目不往主机队列里报 */
     const bodiesBefore = h17.bodies.length;
     r17.player.playTracks(list17, 1, { source: { kind: 'online', provider: 'netease', id: '1', title: '夜跑' } });
+    await settle(); await settle(); /* 三十四期：在线歌起播前会先确认一次整首（这里没命中 → 照旧装原地址） */
     const ps17 = r17.player.source.getSnapshot();
     check('§3.17 从歌单里起播：装的是取流地址、队列是这张歌单、来源记成这张歌单',
       String(liveEl().src).endsWith('/dsh-music/stream?provider=netease&id=1') && !!ps17.track && ps17.track.id === 'online:netease:1' && ps17.queue.length === 4

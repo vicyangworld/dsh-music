@@ -64,6 +64,7 @@ export const HOST_PATHS = Object.freeze([
   entry('tmp', 'cache', '下载 / 试听 / 首启曲的工作目录'),
   entry('cache/lyrics', 'lyrics', '歌词缓存：逐首 + 线上歌词 + 歌词反馈'),
   entry('trash', 'trash', '回收站'),
+  entry('mismatch', 'trash', '下载下来但时长对不上的文件（可能是另一个版本，没有入库）'),
   entry('logs', 'logs', '主机诊断日志'),
   entry('client-report.log', 'logs', '面板上报的异常'),
   entry('accounts.json', 'accounts', '网易云 / QQ / 汽水的登录凭据'),

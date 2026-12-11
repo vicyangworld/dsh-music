@@ -47,7 +47,7 @@ const MUST_HAVE = [
   // 下载 / 试听 / 入库 / 流代理
   ['exact', '/dsh-music/api/download'], ['exact', '/dsh-music/api/download/status'], ['exact', '/dsh-music/api/download/cancel'],
   ['exact', '/dsh-music/api/library/preview'], ['prefix', '/dsh-music/preview'], ['exact', '/dsh-music/api/liked/ingest'],
-  ['prefix', '/dsh-music/stream'], ['exact', '/dsh-music/stream-info'],
+  ['prefix', '/dsh-music/stream'], ['exact', '/dsh-music/stream-info'], ['exact', '/dsh-music/stream-find'],
   // 推荐 / 首启 / 登录 / 同步
   ['exact', '/dsh-music/api/reco'], ['exact', '/dsh-music/api/reco/sections'], ['exact', '/dsh-music/api/onboarding/state'],
   ['exact', '/dsh-music/api/onboarding/complete'], ['exact', '/dsh-music/api/liked-sync/status'],
@@ -261,7 +261,7 @@ function boot(config = {}, { withTools = true } = {}) {
     return cleaned
   }
 
-  return { root, dataDir, music, live, tools, logs, call, json, addTrack, waitTracks, stop, shutdown }
+  return { root, dataDir, music, live, tools, logs, call, json, addTrack, waitTracks, stop, shutdown, fetched: () => fetched.slice() }
 }
 
 test('§4.5 入口：inject 只要 webServer，apply 就是 host/main.js 的那一个', () => {
@@ -392,6 +392,24 @@ test('§4.5 请求走得通：曲库、音频流、数据地图、设置、登�
   if (HAS_FFPROBE) assert.deepEqual(app.logs.filter(([level]) => level !== 'info'), [], '启动到停用不该报警告')
   assert.deepEqual(after.externalFetches, [], '全程一个外部请求都不该发')
   assert.equal(after.timersLeft, 0, '停用后不该留定时器')
+})
+
+test('§4.5 跨平台找整首：GET /dsh-music/stream-find —— 缺 title 回 400；带歌名 → 到能搜的平台搜（不出网：外部请求被记下、回 503）→ 回 no-match', async (t) => {
+  const app = boot()
+  t.after(() => app.shutdown())
+  const bad = await app.call('GET', '/dsh-music/stream-find?artist=Two%20Steps%20From%20Hell')
+  assert.equal(bad.status, 400)
+  assert.equal(bad.body.reason, 'bad-request')
+  const out = await app.call('GET', '/dsh-music/stream-find?title=El%20Dorado%20(Dubstep%20Remix)&artist=Two%20Steps%20From%20Hell&durationMs=186000&skip=netease:190321')
+  assert.equal(out.status, 200)
+  assert.deepEqual({ ok: out.body.ok, reason: out.body.reason }, { ok: false, reason: 'no-match' })
+  const asked = app.fetched().map(String)
+  assert.ok(asked.some((u) => u.includes('music.163.com') && u.includes('/api/search/get/web')), '网易云搜索被问到')
+  assert.ok(asked.some((u) => u.includes('u.y.qq.com') && u.includes('DoSearchForQQMusicDesktop')), 'QQ 搜索被问到')
+  /* 同一次查询有 10 分钟缓存：再问一次不多发请求 */
+  const n = app.fetched().length
+  await app.call('GET', '/dsh-music/stream-find?title=El%20Dorado%20(Dubstep%20Remix)&artist=Two%20Steps%20From%20Hell&durationMs=186000&skip=netease:190321')
+  assert.equal(app.fetched().length, n, '命中缓存，不再搜')
 })
 
 test('§4.5 重启续播端到端：上报 → 停用落盘 → 同一份数据再起 → 接着上次', async (t) => {

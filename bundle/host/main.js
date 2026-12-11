@@ -34,6 +34,7 @@ import { createAppleImportWatcher } from './providers/apple-import-watcher.js'
 import { createProviders } from './providers/index.js'
 import { createQishuiSigner, DEVICE_FILE as QISHUI_DEVICE_FILE } from './providers/qishui-signer.js'
 import { createStreamService, registerStreamRoutes } from './stream.js'
+import { createStreamFinder } from './stream-find.js'
 import { createDiagnostics, createDiagnosticsTool, playbackChange } from './diagnostics.js'
 import { createEvents, registerEventRoutes } from './events.js'
 import { createSettings, registerSettingsRoutes } from './settings.js'
@@ -138,6 +139,8 @@ export function apply(ctx, config = {}) {
   const accounts = createAccounts({ storage, logger })
   // 0.8.29 取流：客户端向平台要临时播放地址（面板同款；4 分钟地址缓存），拿不到回退本地音频
   const stream = createStreamService({ providers: providerInstances, accounts, logger })
+  // 跨平台找整首：原平台只给 30 秒试听 / 放不了时，到别的平台搜同一个录音再问它要整首（不绕过限制）
+  const streamFind = createStreamFinder({ stream, providers: providerInstances, accounts, logger })
   const likedSync = config.likedSync === false ? null : createLikedSync({
     likes, accounts, storage, logger,
     providers: providerInstances,
@@ -195,7 +198,7 @@ export function apply(ctx, config = {}) {
       ...registerOnlinePlaylistRoutes(ctx.webServer, { onlinePlaylists, logger }),
       ...registerControlRoutes(ctx.webServer, { control, logger }),
       ...registerAudioFocusRoutes(ctx.webServer, { audioFocus, diagnostics }),
-      ...registerStreamRoutes(ctx.webServer, { stream, logger }),
+      ...registerStreamRoutes(ctx.webServer, { stream, finder: streamFind, logger }),
       ...registerEventRoutes(ctx.webServer, { events, logger }),
       ...registerSettingsRoutes(ctx.webServer, { settings, logger }),
       ...registerUpdateCheckRoutes(ctx.webServer, { updateCheck }),

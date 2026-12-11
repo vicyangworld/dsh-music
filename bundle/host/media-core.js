@@ -54,11 +54,16 @@ export async function archiveVerificationFile(dataDir, item) {
 /* YouTube 候选打分（纯函数，便于测试）。yt-dlp --flat-playlist 的条目：{ id, title, duration, channel, uploader, track, view_count }。
  * 规则：
  *  - 排除：标题含 cover / karaoke / remix / lyrics / instrumental / parody / mashup / reaction / sped up / slowed / nightcore / 翻唱 / 伴奏 / 歌词 …
- *    （目标标题自己带这个词时不排除——歌名本来就叫 "Live Forever" 之类）；目标不带 live 时也排除 live / 现场 / 演唱会；
+ *    （目标标题自己带这个版本词时不排除——歌名本来就叫 "El Dorado (Dubstep Remix)"：命中词 remix 目标也有 → 不排除；
+ *     目标没有的版本词，比如同一行的 Instrumental / Cover → 照旧排除）；目标不带 live 时也排除 live / 现场 / 演唱会；
  *  - 加分：标题含歌名（归一比较）+10；频道是歌手本人或歌手的官方 "- Topic" 频道 +6/+4；带 track 元数据（官方音乐上传）+2；播放量 ≥10 万 +1；
  *  - 时长：以平台给的时长为准（±2s +8，±5s +5，±10s +2，>20s −8）；全被排除时退回按时长最接近（旧行为）。
  * 返回 { best, ranked: [{ entry, score, reasons }] } 或 null（没有条目）。 */
-const YT_BAD = /\b(covers?|covered|covering|karaoke|remix|re-?mixed|lyrics?|lyric video|instrumental|inst\b|parody|mashup|reaction|reacts?|sped up|slowed|slow ed|nightcore|8d audio|8d|tribute|in the style of|evolution of music|best of|top tracks|full album|playlist|megamix|medley|chipmunk)\b|翻唱|伴奏|纯音乐|歌词|卡拉ok|ktv|中文字幕/i
+const YT_BAD = /\b(covers?|covered|covering|karaoke|remix|re-?mixed|lyrics?|lyric video|instrumental|inst\b|parody|mashup|reaction|reacts?|sped up|slowed|slow ed|nightcore|8d audio|8d|tribute|in the style of|evolution of music|best of|top tracks|full album|playlist|megamix|medley|chipmunk)\b|翻唱|伴奏|纯音乐|歌词|卡拉ok|ktv|中文字幕/gi
+/* YT_BAD 里的版本词 → 版本标记名（versionMarkers 的口径）：目标标题带同一个标记时，这个命中词不算排除理由 */
+const YT_BAD_MARK = Object.freeze({ cover: 'cover', covers: 'cover', covered: 'cover', covering: 'cover', karaoke: 'karaoke', remix: 'remix', 're-mixed': 'remix', remixed: 'remix',
+  instrumental: 'instrumental', inst: 'instrumental', parody: 'parody', tribute: 'tribute', 'sped up': 'sped up', slowed: 'slowed', 'slow ed': 'slowed',
+  nightcore: 'nightcore', '8d': '8d', '8d audio': '8d', 翻唱: '翻唱', 伴奏: '伴奏', 纯音乐: '纯音乐' })
 const YT_LIVE = /\blive\b|现场|演唱会|\(live\)|- live/i
 const YT_TOPIC = /\s[-–—]\s*topic\s*$/i
 export function scoreYtEntries(entries, { title, artist, targetS } = {}) {
@@ -74,8 +79,10 @@ export function scoreYtEntries(entries, { title, artist, targetS } = {}) {
     const channel = String(e.channel || e.uploader || '')
     const reasons = []
     let s = 0
-    const bad = YT_BAD.exec(name)
-    if (bad) { reasons.push('bad:' + bad[0].toLowerCase()); return { entry: e, score: -100, reasons } }
+    /* 命中词说的是目标自己带的版本（歌名本来就叫 "El Dorado (Dubstep Remix)"）→ 不排除；
+     * 只要有一个命中词是目标没有的（标题 remix、候选 "Instrumental Remix"）→ 照旧排除 */
+    const bad = [...name.matchAll(YT_BAD)].map((m) => m[0]).find((w) => !wantHas(YT_BAD_MARK[w.toLowerCase()] || ''))
+    if (bad) { reasons.push('bad:' + bad.toLowerCase()); return { entry: e, score: -100, reasons } }
     if (!wantLive && YT_LIVE.test(name)) { reasons.push('bad:live'); return { entry: e, score: -100, reasons } }
     const nt = normText(name)
     if (wantT && nt.includes(wantT)) s += 10

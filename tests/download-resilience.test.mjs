@@ -92,6 +92,33 @@ test('enqueue while running dedupes by key (pending / downloading / ok / skip / 
   await waitDone(download)
 })
 
+test('mismatch（时长差 20 秒以上，多半是另一个版本）：不悄悄入库——文件挪到 数据目录/mismatch/，行上说明原因和去处；同名不覆盖', async (t) => {
+  const h = await harness(t)
+  const rescanFiles = []
+  const { createDownload } = await import('../bundle/host/download.js')
+  const dl = createDownload({ storage: h.storage, library: { rescan: async () => {}, findByFile: (f) => { rescanFiles.push(f); return null } },
+    config: { pipelineLockPath: join(h.tmp, 'q.lock'), outDirOverride: join(h.tmp, 'out') }, logger: h.logger })
+  t.after(() => dl.dispose())
+  dl.core.processItem = async (it) => {
+    const file = join(h.tmp, `${it.title}.mp3`)
+    await writeFile(file, 'audio')
+    return { status: 'mismatch', note: 'dur=261s target=186s（候选 1）', file }
+  }
+  /* 两首同名（key 不同）：第二份文件落到 mismatch/「名字 (2).mp3」，不覆盖第一份 */
+  dl.enqueue([item('时长不符', 'km1'), item('时长不符', 'km2')])
+  for (let i = 0; i < 100 && !dl.status().items.every((it) => it.status === 'mismatch' || it.status === 'fail'); i++) await tick(10)
+  const items = dl.status().items
+  for (const it of items) {
+    assert.equal(it.status, 'mismatch', JSON.stringify(items))
+    assert.equal(it.file, undefined, '没有 file → 不会被重扫认领、不会出现在曲库里')
+    assert.ok(it.note.startsWith('dur=261s target=186s（候选 1）；时长和平台记录差 20 秒以上，可能是另一个版本：没有入库，文件留在 ~/.dsh/dsh-music/mismatch/'), it.note)
+  }
+  assert.equal(rescanFiles.length, 0, 'mismatch 不触发入库重扫')
+  const dir = join(h.storage.dataDir, 'mismatch')
+  assert.equal(await readFile(join(dir, '时长不符.mp3'), 'utf8'), 'audio', '文件留着，没删')
+  assert.equal(await readFile(join(dir, '时长不符 (2).mp3'), 'utf8'), 'audio', '同名不覆盖，第二份加 (2)')
+})
+
 test('dispose with pending items → they become cancelled "插件重载，重启后自动继续", keys land in ingest-resume.json; readResumeKeys dedupes, expires, clearResume removes', async (t) => {
   const { storage, download, gates, gate, outcomes } = await harness(t)
   for (const n of ['A', 'B', 'C']) await download.archiveVerification(item(n, `k${n}`))

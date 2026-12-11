@@ -556,6 +556,12 @@ window.__ModuleLoader__.load({
       previewFloatHint: '试听缓存不入库，点 ♥ 才会下载',
       preview30s: '试听',
       preview30sTitle: '平台只提供 30 秒试听，播完自动切下一首',
+      /* 三十四期：平台只给试听 / 要会员时，主机到别的平台找同名整首（stream-find） */
+      fullSwapToast: '「{title}」在{from}只有试听，已换成{to}的整首',
+      fullSwapBadge: '整首 · {to}',
+      fullSwapBadgeTitle: '平台只给试听，这首是从{to}换来的整首',
+      fullNonePreviewToast: '「{title}」在{from}只有 30 秒试听，也没找到别的整首——可能得开会员或买专辑',
+      fullNoneToast: '「{title}」在{from}拿不到整首（{why}），也没找到别的整首——可能得开会员或买专辑',
       modeHintOne: '单曲循环：反复播放当前这首',
       modeHintOrder: '顺序播放：按队列依次播放',
       modeCycleHint: '点击切换播放模式',
@@ -1442,6 +1448,12 @@ window.__ModuleLoader__.load({
       previewFloatHint: 'Preview cache never enters your library; tap ♥ to download',
       preview30s: 'Preview',
       preview30sTitle: 'The platform only streams a 30-second preview — it moves on automatically',
+      /* Board 34: preview / membership-only sources are swapped for a full track found elsewhere (stream-find) */
+      fullSwapToast: '“{title}” is preview-only on {from}; switched to the full track on {to}',
+      fullSwapBadge: 'Full · {to}',
+      fullSwapBadgeTitle: 'The platform only offered a preview; this full version comes from {to}',
+      fullNonePreviewToast: '“{title}” is preview-only on {from}, and no other full version was found — a membership or album may be required',
+      fullNoneToast: '“{title}” could not be played in full on {from} ({why}), and no other full version was found — a membership or album may be required',
       modeHintOne: 'Repeat one: loop the current song',
       modeHintOrder: 'Play in order through the queue',
       modeCycleHint: 'Click to switch play mode',
@@ -4666,6 +4678,17 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         playSource: (key) => request('/dsh-music/api/library/play-source', {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key }),
         }),
+        /* 三十四期 在线歌整首替换：原平台只给试听 / 要会员 / 地区没有时，主机到别的平台按歌名 + 时长
+         * 找同名整首（bundle/host/stream-find.js）。skip = 已经问过、不要再问的「平台:id」。
+         * 回 { ok: true, provider, id, title, artist, durationMs, quality } 或
+         * { ok: false, reason: 'no-match' | 'all-restricted' | 'no-source' | 'unsupported', searched, cases }。 */
+        streamFind: (q) => {
+          const Q = q || {};
+          let qs = 'title=' + encodeURIComponent(Q.title || '') + '&artist=' + encodeURIComponent(Q.artist || '');
+          if (Number(Q.durationMs) > 0) qs += '&durationMs=' + Math.round(Number(Q.durationMs));
+          if (Array.isArray(Q.skip) && Q.skip.length) qs += '&skip=' + encodeURIComponent(Q.skip.join(','));
+          return request('/dsh-music/stream-find?' + qs);
+        },
       };
     }
 
@@ -6561,8 +6584,11 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           id: 'online:' + provider + ':' + pid, platformId: pid, provider,
           title: tr.title || '', artist: tr.artist || '', album: tr.album || '',
           coverUrl: tr.coverUrl || null, duration: tr.durationMs ? Math.round(tr.durationMs / 1000) : null,
+          durationMs: tr.durationMs || null,
           audioUrl: '/dsh-music/stream?provider=' + encodeURIComponent(provider) + '&id=' + encodeURIComponent(pid),
           sources,
+          /* 三十四期：播放器装它之前先问主机「原平台给不给整首」，只给试听就换源（见 createFullTrackResolver） */
+          onlineSource: { provider, id: pid },
         };
       }
       function tracksOf(open) { return ((open && open.tracks) || []).map((tr) => trackOf(open.provider, tr)); }
@@ -6600,6 +6626,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         }
         if (!ids.length) return null;
         let last = null; // 最后一个平台为什么给不出整首
+        let fallback = null; // 只给 30 秒试听的候选：别的平台也没有整首时用它（总比不能播强）
         for (const { platform, id } of ids) {
           let info = null;
           try {
@@ -6609,15 +6636,41 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             continue;
           }
           if (info && info.ok && info.url) {
-            return {
+            const cand = {
               provider: platform, id,
               audioUrl: '/dsh-music/stream?provider=' + encodeURIComponent(platform) + '&id=' + encodeURIComponent(id),
               /* §3.16 平台只给 30s 试听（freeTrialInfo）：到点自动切下一首 */
               preview: !!info.preview,
               clipStartMs: info.clipStartMs == null ? null : info.clipStartMs,
+              resolved: true, // 已经问过平台：播放器别再为它多查一次整首
             };
+            /* 三十四期：整首优先——试听不当命中，继续问别的平台 / 下面再找别的上传 */
+            if (!cand.preview) return cand;
+            fallback = fallback || cand;
+            last = { platform, case: 'preview', message: '' };
+            continue;
           }
           last = { platform, case: (info && info.case) || 'no-audio', message: (info && info.message) || '' };
+        }
+        /* 原平台都没有整首：主机到别的平台按歌名 + 时长找同名录音（stream-find，整首才收） */
+        if (typeof api.streamFind === 'function' && item.title) {
+          const hit = await api.streamFind({
+            title: item.title || '', artist: item.artist || '',
+            durationMs: Number(item.durationMs) || 0,
+            skip: ids.map((x) => x.platform + ':' + String(x.id)),
+          }).catch(() => null);
+          if (hit && hit.ok && hit.provider && hit.id != null) {
+            return {
+              provider: hit.provider, id: String(hit.id),
+              audioUrl: '/dsh-music/stream?provider=' + encodeURIComponent(hit.provider) + '&id=' + encodeURIComponent(hit.id),
+              preview: false, clipStartMs: null, resolved: true, fullFrom: hit,
+            };
+          }
+        }
+        if (fallback) {
+          /* 只剩试听：原因照旧告诉调用方（行上那些说明用它），试听候选照样返回 */
+          if (last && typeof onNoStream === 'function') { try { onNoStream(last); } catch { /* 只是提示 */ } }
+          return fallback;
         }
         if (last && typeof onNoStream === 'function') {
           try { onNoStream(last); } catch { /* 只是提示：调用方出错不影响回退 */ }
@@ -6675,6 +6728,9 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           coverUrl: item.coverUrl || null, audioUrl, duration: null,
           preview: !!(stream && stream.preview),
           clipStartMs: stream && stream.clipStartMs != null ? stream.clipStartMs : null,
+          /* 三十四期：这个地址已经由 streamFirst 问过平台（含换源），播放器不用再查一遍 */
+          fullChecked: !!(stream && stream.resolved),
+          fullFrom: (stream && stream.fullFrom) || null,
         };
       }
       function warmOne(item) {
@@ -6815,6 +6871,80 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         return err ? { error: err } : null;
       }
       return { source: store, isPending, playList, playOne, queueOne, streamFirst };
+    }
+
+    /* ================================================================
+     * 6b-bis. 在线歌整首替换（三十四期 / host stream-find）
+     * 在线歌单里的歌是「平台 id 直接取流」：平台的 VIP 条目会悄悄只给 30 秒试听，
+     * 以前照样播、播到 30 秒就没了。现在开播前先问主机 stream-info：
+     *   ① 原平台就是整首 → 照常播（不打扰）；
+     *   ② 只给试听 / 要会员 / 地区没有 → 主机按歌名 + 时长到别的平台找同名整首；
+     *   ③ 找到 → 换成那个平台的取流地址播，播放条挂「整首 · QQ 音乐」，toast 说清从哪儿换的；
+     *   ④ 没找到 → 照旧播（试听仍按 30 秒标出来），toast 说明为什么没有整首（会员 / 买专辑）。
+     * 每个「平台:id」只查一次（按会话缓存），来回切歌不重复等；主机没装这个接口时原样播。
+     * ================================================================ */
+    function createFullTrackResolver({ api, t, toast }) {
+      const cache = new Map(); // 平台:id → { found, preview, why, told }
+      const keyOf = (src) => src.provider + ':' + String(src.id);
+      function onlineSourceOf(track) {
+        if (track && track.onlineSource && track.onlineSource.provider && track.onlineSource.id != null) return track.onlineSource;
+        const m = track && typeof track.audioUrl === 'string' ? /^\/dsh-music\/stream\?provider=([^&]+)&id=([^&]+)/.exec(track.audioUrl) : null;
+        if (!m) return null;
+        try { return { provider: decodeURIComponent(m[1]), id: decodeURIComponent(m[2]) }; } catch { return null; }
+      }
+      function streamUrl(provider, id) {
+        return '/dsh-music/stream?provider=' + encodeURIComponent(provider) + '&id=' + encodeURIComponent(id);
+      }
+      async function resolve(track) {
+        if (!track || typeof track !== 'object') return track;
+        track.fullChecked = true; // 只查一次：resolve 回来的那份也带着它
+        const src = onlineSourceOf(track);
+        if (!src || !api) return track;
+        const key = keyOf(src);
+        let hit = cache.get(key);
+        if (!hit) {
+          hit = { found: null, preview: false, why: '', told: false };
+          let info = null;
+          try { info = await api.streamInfo(src.provider, String(src.id)); } catch { info = null; }
+          if (info && info.ok && info.url && !info.preview) {
+            cache.set(key, hit);
+            return track; // 原平台就是整首：原样播，不多说
+          }
+          hit.preview = !!(info && info.preview);
+          hit.why = (info && info.case) || (info && info.message) || '';
+          if (typeof api.streamFind === 'function' && track.title) {
+            const found = await api.streamFind({
+              title: track.title || '', artist: track.artist || '',
+              durationMs: Number(track.durationMs) || (Number(track.duration) ? Math.round(Number(track.duration) * 1000) : 0),
+              skip: [key],
+            }).catch(() => null);
+            if (found && found.ok && found.provider && found.id != null) hit.found = found;
+          }
+          cache.set(key, hit);
+        }
+        const from = platformName(t, src.provider);
+        if (hit.found) {
+          const to = platformName(t, hit.found.provider);
+          const tr = Object.assign({}, track, {
+            audioUrl: streamUrl(hit.found.provider, hit.found.id),
+            durationMs: hit.found.durationMs || track.durationMs || null,
+            duration: hit.found.durationMs ? Math.round(hit.found.durationMs / 1000) : track.duration,
+            preview: false, clipStartMs: null, fullChecked: true,
+            fullFrom: { provider: hit.found.provider, id: String(hit.found.id), title: hit.found.title || track.title || '' },
+          });
+          if (toast) toast(fmt(t('fullSwapToast'), { title: track.title || '', from, to }));
+          return tr;
+        }
+        /* 没换成：照旧播。是试听就把试听标出来；原因只说一次（切来切去不刷屏） */
+        if (hit.preview) { track.preview = true; track.clipStartMs = null; }
+        if (toast && !hit.told && (hit.preview || hit.why)) {
+          hit.told = true;
+          const why = hit.preview ? '' : streamWhyText(t, { platform: src.provider, case: hit.why });
+          toast(fmt(t(why ? 'fullNoneToast' : 'fullNonePreviewToast'), { title: track.title || '', from, why }));
+        }
+        return track;
+      }
+      return { resolve, onlineSourceOf };
     }
 
     /* ================================================================
@@ -8249,6 +8379,18 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 
       function loadTrack(track, autoplay, opts) {
         if (!audio) return;
+        /* 三十四期 在线歌整首替换：带平台取流地址、还没确认过整首的歌，先让主机确认 / 换源再装。
+         * 查完（或查不到）再走正常加载，最多多等一次本地请求；查的时候已经切歌了（seq 变了）就作废。
+         * 已经确认过的（streamFirst 走过的、换回来的那份）fullChecked 为 true，直接装。 */
+        if (track && track.onlineSource && !track.fullChecked && hooks && typeof hooks.resolveFullTrack === 'function') {
+          const seq = ++loadSeq;
+          set({ track, error: null, errorCase: null, loading: true, position: 0, duration: track.duration || 0, resumable: false });
+          hooks.resolveFullTrack(track).then((tr) => {
+            if (seq !== loadSeq) return;
+            loadTrack(tr && tr.audioUrl ? tr : track, autoplay, opts);
+          }, () => { if (seq === loadSeq) loadTrack(track, autoplay, opts); });
+          return;
+        }
         deckFailed.delete(track.id); /* §3.9：预装时的失败不算数，轮到它当主角时走正常流程 */
         jobGen += 1; /* §3.8：要放歌了，后台量着的那一遍作废（结果不存，那首下次空闲再量） */
         flushLoudness();
@@ -15251,6 +15393,11 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
               }, titleText),
               /* §3.16 平台 30s 试听：标出来，别让人以为整首都在放 */
               track.preview ? h('span', { className: 'dshm-playbar-badge', title: t('preview30sTitle') }, t('preview30s')) : null,
+              /* 三十四期 整首换源：标出这首的整首来自哪个平台（原平台只给试听） */
+              track.fullFrom ? h('span', {
+                className: 'dshm-playbar-badge dshm-playbar-fullbadge',
+                title: fmt(t('fullSwapBadgeTitle'), { to: platformName(t, track.fullFrom.provider) }),
+              }, fmt(t('fullSwapBadge'), { to: platformName(t, track.fullFrom.provider) })) : null,
               /* §3.3 睡眠定时器：倒计时（或「播完这首停」）挂在歌名旁 */
               sleepText ? h('span', { className: 'dshm-playbar-badge dshm-playbar-sleepbadge', title: t('sleepTitle') }, sleepText) : null,
               resumeText ? h('span', { className: 'dshm-playbar-badge dshm-playbar-resumebadge', title: t('resumeAtTitle') }, resumeText) : null),
@@ -16167,9 +16314,15 @@ const DRAG_THRESHOLD = 4;
         report({ kind: 'loudness', event, detail });
       };
 
+      /* 三十四期：在线歌整首替换（平台只给试听 → 别的平台同名整首）。提示统一走面板那条 toast */
+      const fullTrackResolver = createFullTrackResolver({
+        api, t, toast: (text) => ui.set({ toast: { kind: 'queue', text, at: Date.now() } }),
+      });
       /* 播放事件落库 → 即时刷新历史统计/排行（无需切页）；响度均衡的关键节点经 loudDiag 落盘；
        * 播放器「重新扫描」扫完 → 曲库列表直接采用回包 */
       const player = createPlayer(t, api, () => historyService.refreshSoon(), loudDiag, {
+        /* 三十四期：loadTrack 装入带平台地址的歌之前，先确认 / 换成整首 */
+        resolveFullTrack: (tr) => fullTrackResolver.resolve(tr),
         onRescanned: (data) => { if (!library.adopt(data)) library.load(); },
         /* §3.2：等曲库列表到了（首扫没完就等它完；出错 / 等太久给 null）再恢复队列 */
         libraryTracks: () => new Promise((resolve) => {

@@ -7,7 +7,7 @@ import { mkdtemp, readFile, writeFile, rm, stat, mkdir } from "node:fs/promises"
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { createMediaCore } from '../bundle/host/media-core.js'
+import { createMediaCore, scoreYtEntries } from '../bundle/host/media-core.js'
 
 const tick = (ms = 5) => new Promise((r) => setTimeout(r, ms))
 
@@ -85,4 +85,26 @@ test('buildQueries：缺歌手或歌名时只有一条查询，不会出现 " - 
   assert.deepEqual(core.buildQueries('歌手', ''), ['歌手 - '])
   assert.deepEqual(core.buildQueries(' ', '歌'), [' - 歌'])
   assert.deepEqual(core.buildQueries('', ' '), [])
+})
+
+/* 「El Dorado (Dubstep Remix)」：歌名自带 remix —— 以前只要标题带 remix 就一律排除，结果选成了 261 秒的原版（时长差 75 秒 → mismatch）。
+ * 现在：命中的版本词目标自己也有 → 不排除；目标没有的版本词（Instrumental）照旧排除。不联网，直接喂打分。 */
+test('scoreYtEntries：歌名自带 remix → 标题带 remix 的候选不再被排除，按时长选中 remix 版而不是原版', () => {
+  const out = scoreYtEntries([
+    { id: 'orig', title: 'Two Steps From Hell - El Dorado', channel: 'Two Steps From Hell', duration: 261, view_count: 5000000 },
+    { id: 'remix', title: 'Two Steps From Hell - El Dorado (Dubstep Remix)', channel: ' Remixes', duration: 186, view_count: 120000 },
+    { id: 'inst', title: 'Two Steps From Hell - El Dorado (Instrumental Remix)', channel: ' Remixes', duration: 186 },
+    { id: 'cover', title: 'Two Steps From Hell - El Dorado Dubstep Remix (Cover)', channel: ' Covers', duration: 186 },
+  ], { artist: 'Two Steps From Hell', title: 'El Dorado (Dubstep Remix)', targetS: 186 })
+  assert.equal(out.ranked[0].entry.id, 'remix', JSON.stringify(out.ranked.map((r) => [r.entry.id, r.score, r.reasons])))
+  assert.ok(out.ranked[0].score >= 15, 'remix 版：歌名 +10、时长对上 +8，够有把握')
+  assert.equal(out.ranked.find((r) => r.entry.id === 'inst').score, -100, '目标没有的 Instrumental 照旧排除')
+  assert.equal(out.ranked.find((r) => r.entry.id === 'cover').score, -100, '目标没有的 Cover 照旧排除')
+  /* 目标不带 remix：remix 候选还是排除（旧规则不变） */
+  const plain = scoreYtEntries([
+    { id: 'orig', title: 'Two Steps From Hell - El Dorado', channel: 'Two Steps From Hell', duration: 261 },
+    { id: 'remix', title: 'Two Steps From Hell - El Dorado (Dubstep Remix)', channel: ' Remixes', duration: 186 },
+  ], { artist: 'Two Steps From Hell', title: 'El Dorado', targetS: 261 })
+  assert.equal(plain.ranked[0].entry.id, 'orig')
+  assert.deepEqual(plain.ranked[1].reasons, ['bad:remix'])
 })

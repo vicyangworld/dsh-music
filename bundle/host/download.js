@@ -12,9 +12,9 @@
  *  - 取锁也可能抛错（~/.config/spotify-sync 不存在时的 ENOENT）→ 放进 try，条目标 fail 并写明原因，不再无声悬成 pending；
  *  - 运行中并入时按 key 去重（重复点「一键入库」不再把同一首塞进去几十次）；
  *  - 插件重载 / 停用打断批次时，没下完的 key 落盘到 ingest-resume.json，下次启动交给入库任务自动续跑。 */
-import { mkdir, readFile, rm } from 'node:fs/promises'
+import { copyFile, mkdir, readFile, rename, rm, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { join, relative } from 'node:path'
+import { basename, join, relative } from 'node:path'
 import { createPipelineLock } from './lock.js'
 import { createMediaCore, sanitize } from './media-core.js'
 
@@ -50,6 +50,24 @@ export function createDownload({ storage, library, config = {}, logger }) {
   const aborted = new WeakSet() // 被用户停止的「正在下载」条目：processItem 返回后按 cancelled 收尾而不是 fail
   const interrupted = new Set() // dispose 之后才失败的那首（yt-dlp 被 kill）：key 也要进续跑清单
   const CANCEL_NOTE = '已停止'
+  /** 时长和平台记录差了 20 秒以上（media-core 的 mismatch）：多半是抓到了另一个版本（原版 / 现场 / 混音版）。
+   *  不悄悄入库——文件挪到数据目录的 mismatch/ 留着（不删，用户可以自己听一下再决定），行上说明原因和去处。 */
+  const MISMATCH_DIR = join(storage.dataDir, 'mismatch')
+  const MISMATCH_NOTE = '时长和平台记录差 20 秒以上，可能是另一个版本：没有入库，文件留在 ~/.dsh/dsh-music/mismatch/'
+  async function parkMismatch(file) {
+    await mkdir(MISMATCH_DIR, { recursive: true })
+    const base = basename(file)
+    let dest = join(MISMATCH_DIR, base)
+    for (let n = 2; ; n++) {
+      try { await stat(dest) } catch { break } // 这个名字还没被占
+      dest = join(MISMATCH_DIR, base.replace(/(\.[^.]+)?$/, (ext) => ` (${n})${ext || ''}`))
+    }
+    try { await rename(file, dest) } catch (err) {
+      if (err && err.code !== 'EXDEV') throw err
+      await copyFile(file, dest); await rm(file, { force: true }) // 音乐目录和数据目录不在同一个卷
+    }
+    return dest
+  }
 
   async function persistRun(summary) {
     const file = join(storage.dataDir, 'downloads.json')
@@ -143,8 +161,19 @@ export function createDownload({ storage, library, config = {}, logger }) {
               snapshot.done++
               continue
             }
+            /* 先挪文件（要 await），再一次性写回 status / note：不然轮询会先看到 mismatch、note 还没带上去处 */
+            let note = result.note
+            if (result.status === 'mismatch' && result.file) {
+              try {
+                await parkMismatch(result.file)
+                result.file = null // 不进曲库、兜底重扫也扫不到
+                note = `${result.note || ''}；${MISMATCH_NOTE}`
+              } catch (err) {
+                warn(`dsh-music: 时长不符的文件没挪成，照旧留在音乐目录: ${err.message}`)
+              }
+            }
             it.status = result.status
-            it.note = result.note
+            it.note = note
             it.stage = null
             if (disposed && result.status === 'fail' && it.key) interrupted.add(it.key)
             if (result.file) {

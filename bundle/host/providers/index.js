@@ -6,7 +6,7 @@
  *   - likedTracks(account)：拉「喜欢 / 我收藏的」→ `{ playlist?, dir?, tracks, unavailable? }`，tracks 统一 `{ platformId, title, artist, album, durationMs }`。
  *   - account(cookie)：登录态校验 → `{ uid, nickname }`（网易云 / 汽水原生；QQ 用 probe 映射）。
  *   - verifyDetail(id)：公开歌曲页详情（不带登录态）→ `{ title, artist, album, durationMs }`（平台核实层用）。
- *   - search(keyword)：公开搜索（仅网易云有）。
+ *   - search(keyword)：公开搜索（网易云、QQ 有；汽水没有）。
  *   - newReleases()：新歌榜（仅网易云有）。
  *   - stream(account, quality)：播放地址（0.8.29 取流）→ `{ url, quality, preview, replayGain?, clipStartMs? }` 或 null。
  *   - userPlaylists(account)：我的歌单（清单 §3.17）→ `[{ id, name, coverUrl, trackCount, kind, creator, specialType }]`，
@@ -46,7 +46,7 @@ export const SPECS = [
   {
     id: 'qq',
     label: 'QQ 音乐',
-    caps: { cookie: true, likedTracks: true, account: true, verifyDetail: true, stream: true, userPlaylists: true, playlistKinds: ['own'] },
+    caps: { cookie: true, likedTracks: true, account: true, verifyDetail: true, search: true, stream: true, userPlaylists: true, playlistKinds: ['own'] },
     create: () => createQQMusic({}),
     /* QQ 的登录态就是 Cookie 本体：probe 既校验也探测「我喜欢」歌单 */
     /* 第三参是落盘账号对象：有 account 方法的平台（fake/未来平台）直接用它刷新，没有才走 probe */

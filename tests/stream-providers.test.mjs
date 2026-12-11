@@ -177,3 +177,30 @@ test('QQ 取流：空 mid → null，不发请求', async () => {
   for (const bad of ['', '  ', null, undefined]) assert.equal(await qq.stream('', bad, 'high'), null)
   assert.equal(calls.length, 0)
 })
+
+/* ── QQ 搜索（跨平台找整首用） ── */
+
+test('QQ 搜索：musicu DoSearchForQQMusicDesktop，匿名（不带 cookie），回包归一成 { id, title, artist, album, durationMs, paid }', async () => {
+  const calls = []
+  const qq = createQQMusic({
+    fetchImpl: async (url, init) => {
+      calls.push({ url, cookie: init.headers.Cookie })
+      return reply({ req_0: { code: 0, data: { body: { song: { list: [
+        { mid: '003a', name: 'El Dorado', title: 'El Dorado (Dubstep Remix)', singer: [{ name: 'Two Steps From Hell' }], album: { name: 'Burn' }, interval: 185, pay: { pay_play: 1 } },
+        { mid: '003b', title: 'El Dorado', singer: [], interval: 261 },
+        { mid: '', name: '坏的' },
+      ] } } } } })
+    },
+  })
+  const out = await qq.search('Two Steps From Hell El Dorado (Dubstep Remix)', { limit: 10 })
+  assert.equal(calls.length, 1)
+  assert.ok(calls[0].url.startsWith('https://u.y.qq.com/cgi-bin/musicu.fcg?format=json&data='))
+  assert.equal(calls[0].cookie, undefined, '搜索是公开接口，不带账号 cookie')
+  const payload = JSON.parse(new URL(calls[0].url).searchParams.get('data'))
+  assert.deepEqual([payload.req_0.module, payload.req_0.method, payload.req_0.param.query, payload.req_0.param.num_per_page], ['music.search.SearchCgiService', 'DoSearchForQQMusicDesktop', 'Two Steps From Hell El Dorado (Dubstep Remix)', 10])
+  assert.deepEqual(out, [
+    { id: '003a', title: 'El Dorado (Dubstep Remix)', artist: 'Two Steps From Hell', album: 'Burn', durationMs: 185000, paid: true },
+    { id: '003b', title: 'El Dorado', artist: '', album: '', durationMs: 261000, paid: undefined },
+  ])
+  assert.deepEqual(await qq.search('   '), [])
+})
