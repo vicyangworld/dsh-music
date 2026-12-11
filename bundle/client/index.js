@@ -3909,6 +3909,10 @@ window.__ModuleLoader__.load({
 .dshm-lyric-line:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px;}
 .dshm-lyric-line-past{color:var(--dsw-alias-label-secondary);}
 .dshm-lyric-line-active{color:var(--dsw-alias-label-primary);font-weight:600;font-size:17px;background:transparent;opacity:1;transform:translateX(2px);}
+/* §3.15 逐字高亮：只在带词级时间的当前句里出现。底字 = 还没唱到的颜色；盖在上面的一份同文字的「已唱」层跟当前句的颜色走，按进度从左往右露出 */
+.dshm-word{position:relative;display:inline-block;}
+.dshm-lyric-line-active .dshm-word{color:var(--dsw-alias-label-tertiary);}
+.dshm-word-fill{position:absolute;inset:0;color:inherit;pointer-events:none;user-select:none;transition:clip-path 80ms linear;}
 .dshm-plain-lyrics{white-space:pre-wrap;color:var(--dsw-alias-label-secondary);line-height:1.8;padding:6px 10px;font-size:13px;}
 .dshm-lyrics-tip{color:var(--dsw-alias-label-tertiary);font-size:12px;padding:6px 10px;}
 .dshm-drawer-mask{position:absolute;inset:0;background:var(--dsw-alias-bg-mask-1);z-index:5;}
@@ -4105,6 +4109,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
   .dshm-song-cover,.dshm-song-ico,.dshm-song-acts,.dshm-ava-btn,.dshm-alb-hero-play,.dshm-alb-hero-play::after{transition:none;}
   .dshm-song-flash{animation:none;}
   .dshm-lyric-line{transform:none;}
+  .dshm-word-fill{transition:none;}
 }
 /* 面板级错误卡（PanelErrorBoundary 兜底页）。只用主题 token。 */
 .dshm-crash{position:relative;z-index:1;flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;width:100%;max-width:var(--dshm-axis);margin:0 auto;padding:32px var(--dshm-pad);text-align:center;color:var(--dsw-alias-label-secondary);}
@@ -8939,7 +8944,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         /* §3.8：曲库到了登记事实（常驻宿主订阅曲库时调）；页面可见性 / 面板开关变化时踢一脚 */
         noteTracks,
         kickLoudnessJob,
-        rules: Object.freeze({ loudSourceFor, tagToSource, RG_REF_DB, PREMEASURE_MAX_BYTES, afterFailure, classifyFailure, hasNextTrack, SKIP_DELAY_MS, MAX_CONSECUTIVE_SKIPS, queueInsertAfter, queueMove, queueRemove, resumeEntry, resumeView, resumeTrack, RESUME_MAX, PROGRESS_MS,
+        rules: Object.freeze({ loudSourceFor, tagToSource, RG_REF_DB, PREMEASURE_MAX_BYTES, afterFailure, classifyFailure, hasNextTrack, SKIP_DELAY_MS, wordFill, FINE_CLOCK_MS, MAX_CONSECUTIVE_SKIPS, queueInsertAfter, queueMove, queueRemove, resumeEntry, resumeView, resumeTrack, RESUME_MAX, PROGRESS_MS,
           EQ_FREQS, EQ_MAX_DB, EQ_PRESETS, EQ_CURVE_HZ, eqNormalizeBands, eqIsFlat, eqPresetFor, eqCoefficients, eqResponseDb, eqHeadroomDb,
           FADE_CHOICES, FADE_STEP_MS, canPreload, predictNextIndex }),
         stop,
@@ -14193,6 +14198,48 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
     }
 
     /* ================================================================
+     * 11b-1. 逐字高亮（§3.15）：句子带词级时间（words: [{ t, d, text }]，来自 AMLL 那一路）时，当前句按词从左往右亮。
+     * ================================================================ */
+    /* 一个词唱了几成。纯规则单独拿出来，测试好钉。d = 0 表示这个词没有时长——到了时刻就整词亮。 */
+    function wordFill(word, pos) {
+      if (!word || !(pos >= word.t)) return 0;
+      return word.d > 0 ? Math.min(1, (pos - word.t) / word.d) : 1;
+    }
+    /* 播放位置约 250ms 才更新一次，逐字填充要比这细：两次更新之间按墙钟外推，60ms 一步。
+     * 只有「播放中 + 当前句带词级时间」才起定时器（need），其余时候不占资源。 */
+    const FINE_CLOCK_MS = 60;
+    function useFinePosition(position, playing, need) {
+      const now = Date.now();
+      const anchor = useRef(null);
+      const prev = anchor.current;
+      if (!prev || prev.position !== position || prev.playing !== playing) anchor.current = { position, playing, at: now };
+      const [, setTick] = useState(0);
+      useEffect(() => {
+        if (!playing || !need) return undefined;
+        const timer = setInterval(() => setTick((n) => (n + 1) % 1e9), FINE_CLOCK_MS);
+        return () => clearInterval(timer);
+      }, [playing, need]);
+      const base = anchor.current;
+      return playing ? base.position + (now - base.at) / 1000 : base.position;
+    }
+    /* 一个词 = 底字（还没唱到的颜色）+ 盖在上面的一份同文字的「已唱」层，用 clip-path 按进度从左往右露出来。
+     * 不用 background-clip:text 做渐变：系统开了「强制高对比度」时那种做法会让整句消失。
+     * 盖层对读屏隐藏（文字只读一份）、不可选中（复制歌词不会出现两遍）。词前面的空格放在外面，高亮只盖得住字。 */
+    function LyricWords({ words, pos }) {
+      return h(React.Fragment, null, words.flatMap((word) => {
+        const lead = /^\s+/.exec(word.text || '');
+        const text = lead ? word.text.slice(lead[0].length) : (word.text || '');
+        const fill = wordFill(word, pos);
+        const el = h('span', { className: 'dshm-word' }, text,
+          fill > 0 ? h('span', {
+            className: 'dshm-word-fill', 'aria-hidden': true,
+            style: fill >= 1 ? undefined : { clipPath: `inset(0 ${Math.round((1 - fill) * 1000) / 10}% 0 0)` },
+          }, text) : null);
+        return lead ? [lead[0], el] : [el];
+      }));
+    }
+
+    /* ================================================================
      * 11b-2. 歌词修正弹窗（0.8.23）：选原因 → 换一版 / 贴一版 / 标纯音乐 / 恢复自动匹配 / 只反馈。
      * 原因和说明跟着任何一个动作一起留档（feedback.jsonl，只在本机）。
      * ================================================================ */
@@ -14328,6 +14375,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const track = usePlayer((s) => s.track);
       const position = usePlayer((s) => s.position);
       const duration = usePlayer((s) => s.duration);
+      const playing = usePlayer((s) => s.playing);
       const trackId = track ? track.id : null;
       const snap = useLyrics((s) => (s.trackId === trackId ? s : null));
       const [fixOpen, setFixOpen] = useState(false);
@@ -14359,6 +14407,10 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           });
         }
       }, [activeIdx]);
+
+      /* §3.15：当前句带词级时间才需要细时钟（位置更新之间的外推） */
+      const activeWords = lines && activeIdx >= 0 ? lines[activeIdx].words : null;
+      const fine = useFinePosition(position, playing, Array.isArray(activeWords) && activeWords.length > 0);
 
       if (!track || !snap) return null;
 
@@ -14405,7 +14457,9 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             'aria-current': i === activeIdx ? 'true' : undefined,
             disabled: line.time == null,
             onClick: () => seekTo(line),
-          }, line.text || '♪')));
+          }, i === activeIdx && Array.isArray(line.words) && line.words.length
+            ? h(LyricWords, { words: line.words, pos: fine })
+            : (line.text || '♪'))));
       } else if (snap.data && snap.data.plain) {
         body = h('div', { className: 'dshm-plain-lyrics' }, snap.data.plain);
       } else {

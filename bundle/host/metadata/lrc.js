@@ -52,8 +52,9 @@ export function plainToLines(plain) {
   return plain.split(/\r?\n/).map((text) => ({ time: null, text: text.trim() }))
 }
 
-/** 去掉制作人员 / 平台标题行 / 纯音乐占位，压缩连续空行。返回是否看起来像纯音乐。 */
-function cleanLines(lines) {
+/** 去掉制作人员 / 平台标题行 / 纯音乐占位，压缩连续空行。返回是否看起来像纯音乐。
+ * 行上多出来的字段（如 §3.15 的 words）原样带着。 */
+export function cleanLines(lines) {
   const out = []
   let instrumental = false
   let seen = 0
@@ -75,6 +76,20 @@ function cleanLines(lines) {
   return { lines: out, instrumental }
 }
 
+/** 清理 + 定型：清完一句不剩 → 看着像纯音乐才算纯音乐，否则这个渠道算没货（null）。 */
+export function shapeLyrics(parsed, { hasTime, plain }) {
+  if (!parsed) return null
+  const { lines, instrumental } = cleanLines(parsed)
+  const words = lines.filter((line) => line.text).length
+  if (words === 0) return instrumental ? { synced: false, lines: [], plain: null, instrumental: true } : null
+  return {
+    synced: hasTime && lines.some((line) => line.time != null),
+    lines,
+    plain: hasTime ? null : plain,
+    instrumental,
+  }
+}
+
 /**
  * 把任意渠道拿到的歌词文本解析成统一结构。
  * @param {string} text LRC 或纯文本
@@ -84,16 +99,7 @@ function cleanLines(lines) {
 export function parseLyricsText(text, meta = {}) {
   if (typeof text !== 'string' || text.trim() === '') return null
   const hasTime = /\[\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?\]/.test(text)
-  const parsed = hasTime ? parseLrc(text) : plainToLines(text)
-  const { lines, instrumental } = cleanLines(parsed)
-  const words = lines.filter((line) => line.text).length
-  if (words === 0) return instrumental ? { synced: false, lines: [], plain: null, instrumental: true } : null
-  return {
-    synced: hasTime && lines.some((line) => line.time != null),
-    lines,
-    plain: hasTime ? null : text.trim(),
-    instrumental,
-  }
+  return shapeLyrics(hasTime ? parseLrc(text) : plainToLines(text), { hasTime, plain: text.trim() })
 }
 
 /** 从 LRCLIB 记录构造统一歌词载荷。instrumental 视为无词。 */

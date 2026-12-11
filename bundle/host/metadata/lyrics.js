@@ -24,6 +24,8 @@ import { createSidecarLyrics } from './sidecar.js'
 import { slugify } from './cache.js'
 
 const NONE_TTL = 6 * 3600 * 1000
+/** AMLL 结果的缓存带这个标记 = 解析时已经会留词级时间。0.8.29 之前存的 AMLL 缓存没有它（只有行级）→ 视为过期，重查一次。 */
+export const WORDS_FORMAT = 1
 const INSTRUMENTAL_TTL = 30 * 24 * 3600 * 1000
 const NONE_MESSAGE = '暂时没有找到歌词'
 const CJK_RE = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\u3040-\u30ff]/
@@ -106,7 +108,8 @@ export function mergeLyricsCandidates(target, groups, current = null) {
 /** AMLL 渠道：按平台歌曲 id 查 TTML 歌词；cand.source 指明平台（'netease' / 'qq'）。 */
 function amllFetch(target, cand) {
   return fetchAmllLyric(cand.source, cand.id).then((got) => {
-    const data = got ? parseLyricsText(got.text, target) : null
+    /* parsed 直接带逐字时间（§3.15）；万一没解析出来，再按 LRC 文本兜一次 */
+    const data = got ? (got.parsed || parseLyricsText(got.text, target)) : null
     return data && data.lines.length ? { data } : null
   })
 }
@@ -170,6 +173,7 @@ export function createLyricsPipeline({ library, cache, embedded, sidecar, logger
         fetchedAt: Date.now(),
         picked: !!extra.picked,
         cand: extra.cand ?? null,
+        wordsFormat: source === 'amll' ? WORDS_FORMAT : null,
       })
     } catch (err) {
       warn(`dsh-music: 写歌词缓存失败 ${id}: ${err.message}`)
@@ -411,7 +415,11 @@ export function createLyricsPipeline({ library, cache, embedded, sidecar, logger
         } else if (hit.data) {
           /* 0.8.22 及更早的 LRCLIB 结果不带 cand：那时「歌手对不上、只有时长碰巧接近」的搜索命中也会直接采用并挡住网易云 / QQ。
            * 这类旧缓存视为过期，按新管线重查一次（结果会带着 cand 重新落盘，之后正常命中）。 */
-          if (hit.cand !== undefined || hit.source !== 'lrclib') {
+          if (hit.source === 'amll' && hit.wordsFormat !== WORDS_FORMAT) {
+            /* 0.8.29 之前存的 AMLL 缓存只有行级（那时解析就把词级时间丢了）：同样视为过期，重查一次拿到带词级时间的版本重新落盘。
+             * 新缓存带 wordsFormat 标记——解析不出词级时间的也带，所以不会每次播放都重查。 */
+            attempts.push('cache:stale')
+          } else if (hit.cand !== undefined || hit.source !== 'lrclib') {
             return payload(id, hit.source, hit.data, true, hit.fetchedAt, null, { attempts: hit.attempts, cand: hit.cand ?? null })
           }
           attempts.push('cache:stale')

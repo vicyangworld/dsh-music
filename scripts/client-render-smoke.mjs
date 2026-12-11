@@ -124,6 +124,8 @@ const React = {
   useEffect: (fn) => { try { fn(); } catch (e) { throw e; } },
   useMemo: (fn) => fn(),
   useRef: (init) => {
+    /* §3.15 test hook：模拟「同一实例渲染多次」——按调用序号记住 ref（默认关；每次渲染前把 refSlot 归零） */
+    if (refStore) { const i = refSlot++; if (!refStore[i]) refStore[i] = { current: init === undefined ? null : init }; return refStore[i]; }
     /* 0.8.9 test hook: give the mini-bar root box a geometry (top < 180 ⇒ ··· menu opens downward).
      * boxRef starts as null; only that ref is null at creation, the others (dragRef etc.) start undefined. */
     if (init === null && miniBoxTop != null) {
@@ -172,6 +174,8 @@ const histAppendMock = (ev) => {
 };
 /* HistoryView 驻留轮询用 setInterval 登记（mock useEffect 不跑 cleanup，记录即可断言） */
 const intervalCalls = [];
+let refStore = null; /* §3.15 test hook：非 null 时 useRef 按调用序号持久 */
+let refSlot = 0;
 const rafCalls = []; /* requestAnimationFrame 桩：只记录回调、不执行（沙箱里不让滚动 / 动画真的跑） */
 let qqConnected = false; /* 5w：新用户先未连接（三步引导），粘贴后变已连接 */
 let matchMode = 'hit'; /* 十七期：/library/match mock 的返回形态：hit | candidates | none */
@@ -9240,6 +9244,109 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     libState = libKeep; libTabDefault = tabKeep; queryDefault = null; plAddQueryDefault = null;
     if (prefsKeep312 === null) localStorage.removeItem('dsh-music.prefs'); else localStorage.setItem('dsh-music.prefs', prefsKeep312); /* 原样放回（别再套一层 JSON） */
     store.set({ track: null, queue: [], queueIndex: -1, position: 0, duration: 0, playing: false });
+  }
+  /* ── §3.15 逐字歌词：当前句按词高亮（只有带词级时间的句子；LRC 句子照旧） ── */
+  {
+    const WORDS = [{ t: 10, d: 0.5, text: '故事' }, { t: 10.5, d: 0.5, text: '的' }, { t: 11, d: 0, text: ' 小黄' }, { t: 11, d: 1, text: '花' }];
+    const snapWords = { trackId: 't1', status: 'ready', error: null, data: { source: 'amll', synced: true, picked: false, lines: [
+      { time: 10, text: '故事的 小黄花', words: WORDS },
+      { time: 12, text: '第二句', words: [{ t: 12, d: 1, text: '第二句' }] },
+      { time: 14, text: '没有词级时间' },
+    ] } };
+    const track315 = { id: 't1', title: '测试歌曲', artist: '测试歌手', album: '测试专辑', duration: 200, audioUrl: '/dsh-music/audio/t1', source: 'dsh-music' };
+    const lyricsStub = { load() {}, fix: async () => ({}) };
+    /* 只渲染 LyricsPanel 自己（不经过面板树）：定时器与 ref 的账才算得清 */
+    const viewKeep315 = state.view; state.view = 'now';
+    const LyricsPanel = findComp(music({ ...baseProps, useLyrics: (sel) => sel({ trackId: null, status: 'idle', data: null, error: null }) }), 'LyricsPanel');
+    state.view = viewKeep315;
+    if (!LyricsPanel) throw new Error('§3.15：没找到 LyricsPanel');
+    let mark315 = intervalCalls.length;
+    const renderAt = (position, playing, snap = snapWords, useLyrics) => {
+      mark315 = intervalCalls.length;
+      const props = { t: (k) => k, lyrics: lyricsStub, useLyrics: useLyrics || ((sel) => sel(snap)), usePlayer: (sel) => sel({ track: track315, position, playing, duration: 200 }) };
+      return LyricsPanel.type(props);
+    };
+    const fineTimers = () => intervalCalls.slice(mark315).filter((c) => c.ms === 60).length;
+    const linesOf = (tree) => walk(tree).filter((n) => cls(n).split(' ').includes('dshm-lyric-line'));
+    const wordsOf = (line) => { const w = line ? walk(line).find((n) => n.type && n.type.name === 'LyricWords') : null; return w ? w.type(w.props) : null; };
+    const wordSpans = (wordsTree) => walk(wordsTree).filter((n) => cls(n) === 'dshm-word');
+    const fillOf = (span) => { const f = walk(span).filter((n) => cls(n) === 'dshm-word-fill'); return f.length ? (f[0].props.style ? f[0].props.style.clipPath : 'full') : 'none'; };
+    const fillsOf = (line) => { const w = wordsOf(line); return w ? wordSpans(w).map(fillOf) : null; };
+    const activeIs = (tree, i) => { const l = linesOf(tree); return l.length === 3 && cls(l[i]).includes('dshm-lyric-line-active') && !cls(l[(i + 1) % 3]).includes('dshm-lyric-line-active') && !cls(l[(i + 2) % 3]).includes('dshm-lyric-line-active'); };
+
+    let lines = linesOf(renderAt(10.3, true));
+    check('§3.15 当前句带词级时间：只有这一句按词渲染，其余句子照旧是整句文字',
+      activeIs({ children: lines }, 0) && !!wordsOf(lines[0]) && wordsOf(lines[1]) === null && wordsOf(lines[2]) === null && textOf(lines[1]) === '第二句' && textOf(lines[2]) === '没有词级时间',
+      JSON.stringify(lines.map((l) => textOf(l))));
+    let spans = wordSpans(wordsOf(lines[0]));
+    const fw315 = wordsOf(lines[0]);
+    check('§3.15 四个词各一个底字；词前的空格单独放，不进高亮',
+      spans.length === 4 && spans.map((s) => s.children[0]).join('|') === '故事|的|小黄|花' && fw315.type === 'Fragment' && fw315.children.map((c) => (typeof c === 'string' ? c : c.children[0])).join('') === '故事的 小黄花',
+      JSON.stringify(spans.map((s) => s.children)));
+    check('§3.15 位置 10.3：第一个词唱到六成（右边裁掉 40%），后面的词还没亮',
+      spans.map(fillOf).join('|') === 'inset(0 40% 0 0)|none|none|none', JSON.stringify(spans.map(fillOf)));
+
+    lines = linesOf(renderAt(11, true));
+    spans = wordSpans(wordsOf(lines[0]));
+    const f4 = walk(spans[3] || null).filter((n) => cls(n) === 'dshm-word-fill');
+    check('§3.15 位置 11.0：前三个词整词亮（没时长的到了就亮满），第四个还没亮；盖层与底字同文、读屏忽略',
+      activeIs({ children: lines }, 0) && spans.map(fillOf).join('|') === 'full|full|full|none'
+      && walk(spans[0]).some((n) => cls(n) === 'dshm-word-fill' && n.props['aria-hidden'] === true && textOf(n) === '故事') && f4.length === 0,
+      JSON.stringify(spans.map(fillOf)));
+
+    lines = linesOf(renderAt(11.5, true));
+    const f115 = fillsOf(lines[0]);
+    check('§3.15 位置 11.5：第四个词亮到一半', !!f115 && f115.join('|') === 'full|full|full|inset(0 50% 0 0)', JSON.stringify(f115));
+
+    lines = linesOf(renderAt(13, true));
+    const f13 = fillsOf(lines[1]);
+    check('§3.15 位置 13：轮到第二句按词亮；上一句回到整句文字', activeIs({ children: lines }, 1) && !!f13 && f13.join('|') === 'full' && wordsOf(lines[0]) === null && textOf(lines[0]) === '故事的 小黄花',
+      JSON.stringify(lines.map((l) => [cls(l), textOf(l)])));
+
+    renderAt(14.5, true);
+    lines = linesOf(renderAt(14.5, true));
+    check('§3.15 位置 14.5：第三句没有词级时间 → 整句亮、不拆词、不起定时器', activeIs({ children: lines }, 2) && wordsOf(lines[2]) === null && textOf(lines[2]) === '没有词级时间' && fineTimers() === 0,
+      JSON.stringify({ text: textOf(lines[2]), timers: fineTimers() }));
+
+    renderAt(10.3, true); const tPlay315 = fineTimers();
+    renderAt(10.3, false); const tPause315 = fineTimers();
+    check('§3.15 细时钟：只在「播放中 + 当前句带词」起一个 60ms 定时器；暂停时不起', tPlay315 === 1 && tPause315 === 0, JSON.stringify({ tPlay315, tPause315 }));
+
+    /* 外推：harness 的 useRef 每次渲染都给新对象，这里打开「按调用序号持久」的 test hook，才能模拟「同一实例渲染两次」 */
+    let first315, later315, paused315;
+    try {
+      refStore = []; refSlot = 0; first315 = fillsOf(linesOf(renderAt(10, true))[0]);
+      await new Promise((r) => setTimeout(r, 140));
+      refSlot = 0; later315 = fillsOf(linesOf(renderAt(10, true))[0]);
+      refSlot = 0; paused315 = fillsOf(linesOf(renderAt(10, false))[0]);
+      const m315 = later315 && /^inset\(0 (\d+(?:\.\d+)?)% 0 0\)$/.exec(later315[0]);
+      check('§3.15 两次进度更新之间按墙钟外推：位置停在 10 不动，过约 0.14 秒第一个词亮出两三成；暂停时不外推',
+        first315 && first315.join('|') === 'none|none|none|none' && !!m315 && Number(m315[1]) >= 60 && Number(m315[1]) <= 80 && paused315 && paused315.join('|') === 'none|none|none|none',
+        JSON.stringify({ first315, later315, paused315 }));
+    } finally { refStore = null; }
+
+    const wf315 = (playerSvc.rules || {}).wordFill;
+    check('§3.15 纯规则：没到的不亮；按比例；没时长的到了就全亮；过了不超过一',
+      typeof wf315 === 'function' && wf315({ t: 10, d: 0.5 }, 9.9) === 0 && wf315({ t: 10, d: 0.5 }, 10.25) === 0.5 && wf315({ t: 10, d: 0 }, 10) === 1 && wf315({ t: 10, d: 0.5 }, 12) === 1,
+      typeof wf315 === 'function' ? [wf315({ t: 10, d: 0.5 }, 9.9), wf315({ t: 10, d: 0.5 }, 10.25), wf315({ t: 10, d: 0 }, 10), wf315({ t: 10, d: 0.5 }, 12)].join('|') : 'player.rules.wordFill 不存在');
+    check('§3.15 样式：盖层绝对定位盖在底字上、不吃点击；没唱到的字用没唱的颜色；减弱动效时不要过渡',
+      /\.dshm-word\{position:relative;display:inline-block;\}/.test(src) && /\.dshm-lyric-line-active \.dshm-word\{color:var\(--dsw-alias-label-tertiary\);\}/.test(src)
+      && /\.dshm-word-fill\{position:absolute;inset:0;color:inherit;pointer-events:none;user-select:none;transition:clip-path 80ms linear;\}/.test(src) && /\.dshm-word-fill\{transition:none;\}/.test(src));
+
+    /* 真链路：主机回包里的词级时间原样进歌词 store */
+    const keepMock315 = lyricsGetMock; const keepFetch315 = sandbox.fetch;
+    try {
+      lyricsGetMock = { trackId: 't1', source: 'amll', synced: true, instrumental: false, picked: false, cand: null, fetchedAt: 1,
+        lines: [{ time: 10, text: '故事的 小黄花', words: WORDS }], plain: '故事的 小黄花' };
+      sandbox.fetch = fetchMock;
+      const lyricsSvc315 = services['music'].lyrics;
+      await lyricsSvc315.load('t1', { force: true });
+      const got315 = lyricsSvc315.source.getSnapshot();
+      const live315 = linesOf(renderAt(10.75, true, null, (sel) => sel(lyricsSvc315.source.getSnapshot())));
+      check('§3.15 真链路：主机回包里的词级时间原样进歌词 store，面板照着亮',
+        JSON.stringify(got315.data && got315.data.lines[0].words) === JSON.stringify(WORDS) && live315.length === 1 && cls(live315[0]).includes('dshm-lyric-line-active') && fillsOf(live315[0]).join('|') === 'full|inset(0 50% 0 0)|none|none',
+        JSON.stringify({ words: got315.data && got315.data.lines[0].words, fills: fillsOf(live315[0]) }));
+    } finally { lyricsGetMock = keepMock315; sandbox.fetch = keepFetch315; }
   }
   /* ── D. 设置页「播放」区 ── */
   sandbox.fetch = realFetch6;
