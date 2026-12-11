@@ -1,0 +1,27 @@
+/** 借鉴清单 §4.6 的第一颗哨兵：客户端入口体积预算。
+ *
+ * 客户端是一个没有构建、没有分包的单文件（bundle/client/index.js），整份都在启动路径上——体积只会涨不会掉。
+ * panel 用 test/client/client-chunks.test.mjs 把「入口不超过预算」钉成断言防回弹；这里同样只钉一个上限：
+ * 超了要么减代码，要么有意识地调高预算（在提交说明里写清为什么）。
+ * 第二颗哨兵（播放状态单一事实源）按清单的结论是「不预先重构」，所以没有对应的测试。 */
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { statSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const repo = join(dirname(fileURLToPath(import.meta.url)), '..')
+const entry = join(repo, 'bundle', 'client', 'index.js')
+
+/** 预算 1.25 MiB。2026-12-11 落地借鉴清单那 23 条之后实测 1,144,133 字节（约 1,117 KB），留约 15% 余量。 */
+const BUDGET_BYTES = 1310720
+const kb = (n) => `${Math.round(n / 1024)} KB`
+
+test('客户端入口体积在预算内（§4.6 哨兵）', (t) => {
+  const size = statSync(entry).size
+  t.diagnostic(`bundle/client/index.js ${kb(size)} / 预算 ${kb(BUDGET_BYTES)}（已用 ${Math.round((size / BUDGET_BYTES) * 100)}%）`)
+  assert.ok(
+    size <= BUDGET_BYTES,
+    `客户端入口 ${kb(size)} 超过预算 ${kb(BUDGET_BYTES)}：减代码，或者有意识地调高 tests/client-size-budget.test.mjs 里的 BUDGET_BYTES 并在提交说明里写清原因`,
+  )
+})

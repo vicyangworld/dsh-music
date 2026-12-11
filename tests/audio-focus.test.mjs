@@ -10,6 +10,14 @@ import {
 } from '../bundle/host/audio-focus.js'
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+/** 等到条件成立再往下（最多 maxMs）。到期靠真定时器：机器忙的时候定时器会晚几十毫秒，睡固定时长会假红。 */
+async function until(cond, maxMs = 3000) {
+  const t0 = Date.now()
+  while (!cond()) {
+    if (Date.now() - t0 > maxMs) throw new Error(`等了 ${maxMs}ms 条件还没成立`)
+    await sleep(5)
+  }
+}
 
 /* ── 登记簿 ── */
 
@@ -92,21 +100,48 @@ test('onChange：开始、结束、到期各通知一次；松开时带「按谁
   seen.length = 0
   af.end('tts')
   assert.deepEqual(seen, [{ active: true, level: 0.6, fadeMs: 900, reasons: ['meeting'] }])
-  await sleep(70)
   assert.deepEqual(seen.at(-1), { active: true, level: 0.6, fadeMs: 900, reasons: ['meeting'] }, '到期的不是最狠的那份：只少一个理由')
   af.begin({ reason: 'short', level: 0.1, fadeMs: 77, ttlMs: 30 })
-  seen.length = 0
-  await sleep(70)
-  assert.deepEqual(seen, [{ active: true, level: 0.6, fadeMs: 900, reasons: ['meeting'] }], '最狠的到期：退到次狠的')
+  const before = seen.length
+  await until(() => seen.length > before)
+  assert.deepEqual(seen.slice(before), [{ active: true, level: 0.6, fadeMs: 900, reasons: ['meeting'] }], '最狠的到期：退到次狠的')
   seen.length = 0
   af.end('meeting')
   assert.deepEqual(seen, [{ active: false, level: 1, fadeMs: 900, reasons: [] }])
   const lone = []
   const af2 = createAudioFocus({ onChange: (s) => lone.push(s) })
   af2.begin({ reason: 'only', level: 0.3, fadeMs: 55, ttlMs: 30 })
-  await sleep(80)
+  await until(() => lone.at(-1)?.active === false)
   assert.deepEqual(lone.at(-1), { active: false, level: 1, fadeMs: 55, reasons: [] }, '唯一一份到期：不活跃了，但带着它的 fadeMs 好淡回来')
   af2.dispose()
+  af.dispose()
+})
+
+test('两份同时在压：先到期的那份到点之后，后到期的那份到点照样通知（定时器不被前一份带走）', async () => {
+  const seen = []
+  const af = createAudioFocus({ onChange: (s) => seen.push(s) })
+  af.begin({ reason: 'early', level: 0.2, fadeMs: 50, ttlMs: 30 })
+  af.begin({ reason: 'late', level: 0.5, fadeMs: 60, ttlMs: 150 })
+  seen.length = 0
+  await until(() => seen.length > 0)
+  assert.deepEqual(seen[0], { active: true, level: 0.5, fadeMs: 60, reasons: ['late'] }, '先到期的那份到点：退到后到期的那份')
+  await until(() => seen.length > 1)
+  assert.deepEqual(seen[1], { active: false, level: 1, fadeMs: 60, reasons: [] }, '后到期的那份到点也通知：不活跃了，带着它的 fadeMs 淡回来')
+  af.dispose()
+})
+
+test('定时器到早了（它的钟比 Date.now() 快一两毫秒）：什么都没清掉就不白发通知，等到了点再通知', async () => {
+  let clock = 1000
+  const seen = []
+  const af = createAudioFocus({ now: () => clock, onChange: (s) => seen.push(s) })
+  af.begin({ reason: 'early', level: 0.25, fadeMs: 70, ttlMs: 30 }) // 定时器 30ms 后到点，但「钟」没走
+  seen.length = 0
+  await sleep(80)
+  assert.deepEqual(seen, [], '到点了钟却没到：什么都没清掉，不通知（也不空转报错）')
+  clock = 1030
+  await until(() => seen.length > 0)
+  assert.deepEqual(seen, [{ active: false, level: 1, fadeMs: 70, reasons: [] }], '钟走到了：这才通知，带它的 fadeMs 淡回来')
+  af.dispose()
 })
 
 /* ── 路由 ── */

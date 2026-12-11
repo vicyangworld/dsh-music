@@ -58,14 +58,24 @@ export function createAudioFocus({ now = Date.now, onChange = null } = {}) {
     if (typeof onChange === 'function') onChange(next)
   }
 
-  /** 盯着最早到期的那一份：到点清掉、通知出去。 */
-  function arm() {
+  /** 盯着最早到期的那一份：到点清掉、通知出去，再接着盯剩下的里最早到期的那一份。
+   *  只盯最早的一个就完了是不够的：两份同时在压、先到期的那份到点之后，后到期的那份就没有定时器了，
+   *  它的到期只在下一次有人调 begin / end / 查状态时才顺带清掉——调用方要是已经崩了，播放器就一直被压着。 */
+  // 定时器到点时偶尔比 Date.now() 早一两毫秒（两个钟不一样）：这时什么都没清掉，别白发一次一样的状态，至少等 1ms 再看。
+  const EARLY_FIRE_RETRY_MS = 1
+
+  function arm(minDelayMs = 0) {
     clearTimeout(timer)
     timer = null
     let first = 0
     for (const entry of ducks.values()) if (entry.expiresAt > 0 && (!first || entry.expiresAt < first)) first = entry.expiresAt
     if (!first) return
-    timer = setTimeout(() => { timer = null; const gone = prune(now()); emit(gone ? gone.fadeMs : 0) }, Math.max(0, first - now()))
+    timer = setTimeout(() => {
+      timer = null
+      const gone = prune(now())
+      if (gone) emit(gone.fadeMs)
+      arm(gone ? 0 : EARLY_FIRE_RETRY_MS)
+    }, Math.max(minDelayMs, first - now()))
   }
 
   /** 听众的两项偏好：之后不带货（没给 level / fadeMs）的调用方按这个来。 */
