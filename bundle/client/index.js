@@ -2940,9 +2940,11 @@ window.__ModuleLoader__.load({
 .dshm-row-sub{font-size:12px;color:var(--dsw-alias-label-tertiary);margin-top:2px;}
 .dshm-row-dur{font-size:12px;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums;flex:none;}
 .dshm-row-tail{display:flex;align-items:center;gap:2px;margin-left:auto;flex:none;}
-/* 三十二期：精简曲目单——没点过 ♥ / 👎 的行平时只留歌名与时长，♥ / 👎 悬停、键盘聚焦、正在播放时才浮出；
- * 已喜欢 / 已不喜欢的心常驻（是信息）；「入库」状态键与播放键各自的原有规则不变。 */
-.dshm-row:not(:hover):not(:focus-within):not(.dshm-row-current) .dshm-like-btn:not(.dshm-like-btn-on),.dshm-row:not(:hover):not(:focus-within):not(.dshm-row-current) .dshm-dislike-btn:not(.dshm-dislike-btn-on){opacity:0;transition:opacity .15s;}
+/* 三十七期：行尾 ♥ / 👎 只在悬停 / 键盘聚焦时浮出（未表态时），与卡片上的操作钮同一手感；
+ * 已喜欢 / 已不喜欢的心常驻（是信息）。唱片页左翼的曲目行是另一张卡（.dshm-record-arc-row），豁免。 */
+.dshm-row-tail .dshm-like-btn:not(.dshm-like-btn-on),.dshm-row-tail .dshm-dislike-btn:not(.dshm-dislike-btn-on){opacity:0;transition:opacity .15s;}
+.dshm-row:hover .dshm-row-tail :is(.dshm-like-btn,.dshm-dislike-btn):not(.dshm-like-btn-on):not(.dshm-dislike-btn-on),.dshm-row:focus-within .dshm-row-tail :is(.dshm-like-btn,.dshm-dislike-btn):not(.dshm-like-btn-on):not(.dshm-dislike-btn-on){opacity:1;}
+.dshm-record-arc-row :is(.dshm-row-tail,.dshm-srow-tail) :is(.dshm-like-btn,.dshm-dislike-btn){opacity:1;}
 /* 搜索结果里的歌手行：整行可点，右侧一枚安静 › */
 .dshm-row-chev{color:var(--dsw-alias-label-tertiary);opacity:.6;transition:opacity .15s,transform .15s;}
 .dshm-row:hover .dshm-row-chev{opacity:1;transform:translateX(2px);}
@@ -4130,9 +4132,12 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 /* 曲目单形态：一行一张卡；封面墙形态复用 .dshm-wall + .dshm-song tile 外形，无封面时用歌单纹样 */
 .dshm-list.dshm-plgrid-list{grid-template-columns:1fr;}
 .dshm-pltile-cover{display:flex;align-items:center;justify-content:center;width:100%;height:100%;background:linear-gradient(135deg,var(--dsw-alias-brand-primary),var(--dsw-alias-button-primary-fill));color:var(--dsw-alias-label-primary-inverted);}
-/* 容器 tile（歌单 / 专辑）：封面 / 文字点开详情，封面正中的键常显且可点（.dshm-song-ico 默认 pointer-events:none，只做装饰） */
+/* 容器 tile（歌单 / 专辑）：封面 / 文字点开详情，封面正中的键可点（.dshm-song-ico 默认 pointer-events:none，只做装饰）；
+ * 三十七期：键悬停才显（与卡片上的操作钮同一手感）——封面本身可点、可聚焦（键盘 Tab 落上去就浮出），
+ * 正在播的那张常驻（不然看不见暂停 / 均衡器的归属）。 */
 .dshm-pltile .dshm-song-cover{cursor:pointer;}
-.dshm-pltile-play.dshm-song-ico{opacity:1;transform:scale(1);border:0;padding:0;cursor:pointer;appearance:none;pointer-events:auto;}
+.dshm-pltile-play.dshm-song-ico{opacity:0;transform:scale(.86);border:0;padding:0;cursor:pointer;appearance:none;pointer-events:auto;transition:opacity .18s,transform .18s;}
+.dshm-pltile:hover .dshm-pltile-play.dshm-song-ico,.dshm-pltile:focus-within .dshm-pltile-play.dshm-song-ico,.dshm-song-current .dshm-pltile-play.dshm-song-ico{opacity:1;transform:scale(1);}
 .dshm-pltile-play.dshm-song-ico:hover{background:#fff;transform:scale(1.06);}
 /* 三十五期：歌曲 tile 的封面本身就是那枚键（一个控件、一个焦点位，中心图标只做装饰）；指针压在封面上时图标提亮，和容器 tile 的键同一手感。
  * :where() 把 hover 的权重归零，失败 tile 的红色 ⚠（.dshm-song-fail .dshm-song-ico）仍然压过它 */
@@ -4143,7 +4148,10 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 .dshm-plcard-title{font-size:13.5px;font-weight:650;color:var(--dsw-alias-label-primary);}
 .dshm-plcard-meta{font-size:12px;color:var(--dsw-alias-label-tertiary);}
 .dshm-plcard-desc{font-size:12px;color:var(--dsw-alias-label-secondary);}
-.dshm-plcard-acts{display:flex;gap:2px;flex:none;}
+/* 三十七期：歌单卡的右侧操作簇（播放全部 / 暂停继续 + 删除，在线歌单卡还有一枚 › 打开）悬停才显——
+ * 与卡片上的其他操作钮同一手感；卡片本体可点可聚焦（键盘 Tab 落上去就浮出）。 */
+.dshm-plcard-acts{display:flex;gap:2px;flex:none;opacity:0;transition:opacity .15s;}
+.dshm-plcard:hover .dshm-plcard-acts,.dshm-plcard:focus-within .dshm-plcard-acts{opacity:1;}
 .dshm-pldetail{padding:12px var(--dshm-pad) 4px;width:100%;max-width:var(--dshm-axis);margin:0 auto;box-sizing:border-box;flex:none;}
 .dshm-pldetail-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
 .dshm-pldetail-text{flex:1;min-width:200px;display:flex;flex-direction:column;gap:3px;}
@@ -4215,7 +4223,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 .dshm-group-head,.dshm-set-foot{background:color-mix(in srgb,var(--dsw-alias-bg-base) 82%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);}
 @media (prefers-reduced-motion:reduce){
   .dshm-eq-on i,.dshm-tab-dot,.dshm-skel-box,.dshm-spin,.dshm-state-spin,.dshm-mini,.dshm-mini-fab,.dshm-playbar,.dshm-drawer,.dshm-welcome-fish,.dshm-settings,.dshm-logo,.dshm-toast,.dshm-dl-float,.dshm-dl-pill,.dshm-modal,.dshm-modal-mask,.dshm-row-flash,.dshm-srow-flash{animation:none;}
-  .dshm-row,.dshm-iconbtn,.dshm-chipbtn,.dshm-playbtn,.dshm-playbar-play,.dshm-slider-thumb,.dshm-mini-progress>div,.dshm-reco-card,.dshm-dl-bar>div,.dshm-dl-pill-bar>span,.dshm-like-btn,.dshm-playround,.dshm-artcard,.dshm-mode-btn,.dshm-prv,.dshm-prv-icon,.dshm-lyric-line,.dshm-row-actions,.dshm-srow-tail,.dshm-playcover::after,.dshm-playcover-ico,.dshm-locate-pill,.dshm-now-tint{transition:none;}
+  .dshm-row,.dshm-iconbtn,.dshm-chipbtn,.dshm-playbtn,.dshm-playbar-play,.dshm-slider-thumb,.dshm-mini-progress>div,.dshm-reco-card,.dshm-dl-bar>div,.dshm-dl-pill-bar>span,.dshm-like-btn,.dshm-playround,.dshm-artcard,.dshm-mode-btn,.dshm-prv,.dshm-prv-icon,.dshm-lyric-line,.dshm-row-actions,.dshm-srow-tail,.dshm-playcover::after,.dshm-playcover-ico,.dshm-locate-pill,.dshm-now-tint,.dshm-plcard-acts{transition:none;}
   /* §3.7 改版：输入框那枚图标的按压回弹、迷你播放页的进场，同归零（页里复用的钮 / 条 / 歌词行已在上面的名单里） */
   .dshm-ci,.dshm-pop{animation:none;transition:none;}
   .dshm-song-cover,.dshm-song-ico,.dshm-song-acts,.dshm-ava-btn,.dshm-alb-hero-play,.dshm-alb-hero-play::after{transition:none;}
@@ -11022,8 +11030,10 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         body);
     }
     /* §3.17 在线歌单详情：封面 + 名字 + 播放全部（正在播这张歌单 → 暂停 / 继续）；下面是曲目行，点一行从这行起播、
-     * 取流直接播（不在曲库里、不入库、不进主机队列）。一页 100 首，滚到底再取下一页。 */
-    function OnlinePlaylistView({ t, online, useOnline, player, usePlayer, likes, useLikes }) {
+     * 取流直接播（不在曲库里、不入库、不进主机队列）。一页 100 首，滚到底再取下一页。
+     * 三十七期：曲目形态跟随 ListBar 的形态键（listMode）——曲目单 = 行，封面墙 = tile（与本地歌单详情同一套：
+     * 墙里不放 ♥/👎，右上角浮「下一首播放 / 加入末尾」；在线曲目都有取流地址，永远可排队）。 */
+    function OnlinePlaylistView({ t, online, useOnline, player, usePlayer, likes, useLikes, listMode, openArtistPage }) {
       const o = useOnline((s) => s.open);
       const currentId = usePlayer((s) => (s.track ? s.track.id : null));
       const playing = usePlayer((s) => s.playing);
@@ -11052,14 +11062,24 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                 h('button', { type: 'button', className: 'dshm-chipbtn', onClick: () => online.loadMore() }, t('retry')))
             : o.state === 'empty'
               ? h(EmptyState, { icon: h(IconQueue, { size: 28 }), title: t('onlinePlEmpty') })
-              : h('div', { role: 'list' },
-                  o.tracks.map((tr, i) => h(TrackRow, {
-                    key: String(tr.platformId), track: list[i], index: i,
-                    isCurrent: currentId === list[i].id, playing,
-                    onPlay: () => playFrom(i), onToggle: player.toggle, likes, useLikes, t,
-                    onPlayNext: (tr) => player.playNext(tr),
-                    onQueueEnd: (tr) => player.queueEnd(tr),
-                  }))),
+              : listMode === 'wall'
+                ? /* 封面墙形态：与本地歌单详情同一套 tile（noActs + 右上角浮两颗队列钮）。
+                     在线曲目都有取流地址 → 每张卡永远可排队；♥/👎 墙里不放（与本地墙一致）。 */
+                  h('div', { className: 'dshm-wall', role: 'list' },
+                    o.tracks.map((tr, i) => h(SongTile, {
+                      key: String(tr.platformId), t, item: list[i], likes, useLikes, noActs: true,
+                      isCurrent: currentId === list[i].id, playing,
+                      onPlay: () => playFrom(i), onToggle: player.toggle, onOpenArtist: openArtistPage,
+                      onQueue: (t2, where) => (where === 'end' ? player.queueEnd(t2) : player.playNext(t2)),
+                    })))
+                : h('div', { role: 'list' },
+                    o.tracks.map((tr, i) => h(TrackRow, {
+                      key: String(tr.platformId), track: list[i], index: i,
+                      isCurrent: currentId === list[i].id, playing,
+                      onPlay: () => playFrom(i), onToggle: player.toggle, likes, useLikes, t,
+                      onPlayNext: (tr) => player.playNext(tr),
+                      onQueueEnd: (tr) => player.queueEnd(tr),
+                    }))),
         o.busy ? h('div', { className: 'dshm-onpl-foot' }, t(o.tracks.length ? 'onlinePlLoadingMore' : 'onlinePlLoading'))
           : o.more ? h('div', { className: 'dshm-onpl-foot' },
               h('button', { type: 'button', className: 'dshm-chipbtn', onClick: () => online.loadMore() }, t('onlinePlLoadMore'))) : null);
@@ -11459,7 +11479,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 
     /* 歌单 tile（封面墙形态）：与歌曲 tile 同一套外形（方形封面 / 播放键 / 在播品牌色环 + 均衡器）。
      * 三十三期③：歌单是「容器」，点封面或文字 = 进详情（用户反馈：点了歌单进不了列表）；
-     * 封面正中那枚键才是 播放全部 / 暂停 / 继续（常显，不靠 hover——触屏也能点） */
+     * 封面正中那枚键才是 播放全部 / 暂停 / 继续（三十七期：悬停才显，与卡片操作钮同一手感；封面可聚焦，键盘 Tab 落上去也浮出） */
     function PlaylistTile({ t, p, isCurrent, playing, onPlay, onToggle, onOpen }) {
       const mins = p.durationMs ? Math.round(p.durationMs / 60000) : 0;
       const sub = fmt(t('playlistGenSongs'), { n: p.count || 0 }) + (mins ? ' · ' + fmt(t('playlistGenMinutes'), { n: mins }) : '');
@@ -11488,7 +11508,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
     }
 
     /* 三十五期：专辑墙 tile——与歌单 tile 同一形态（三十三期③）：专辑是「容器」，点封面或文字 = 进专辑页；
-     * 封面正中那枚键才是 播放专辑 / 暂停 / 继续（常显，不靠 hover——触屏也能点）。
+     * 封面正中那枚键才是 播放专辑 / 暂停 / 继续（三十七期：悬停才显，与卡片操作钮同一手感；封面可聚焦，键盘 Tab 落上去也浮出）。
      * 在播判据 = 队列来源（player.source.kind === 'album' && key 相同），与歌单 tile 一致：从别处播到这张专辑里的歌，键不会误显示成暂停。 */
     function AlbumTile({ t, a, label, sub, isCurrent, playing, onPlay, onToggle, onOpen }) {
       const playLabel = isCurrent ? (playing ? t('pause') : t('resume')) : t('playAlbum');
@@ -12585,7 +12605,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           ? h('div', { className: 'dshm-list', ref: listRef, onScroll: (e) => {
               const el = (e && e.currentTarget) || null;
               if (el && online && typeof online.loadMore === 'function' && el.scrollTop + el.clientHeight >= el.scrollHeight - 240) online.loadMore();
-            } }, h(OnlinePlaylistView, { t, online, useOnline, player, usePlayer, likes, useLikes }))
+            } }, h(OnlinePlaylistView, { t, online, useOnline, player, usePlayer, likes, useLikes, listMode, openArtistPage }))
           : h(PlaylistsSection, { t, playlists, usePlaylists, player, usePlayer, tracks, likes, useLikes, openArtistPage, genWish, onGenWishDone, listMode, openWish, onOpenWishDone,
             online, useOnline,
             onOpenIdChange: (id) => { playlistIdRef.current = id || null; reportLoc(); } });

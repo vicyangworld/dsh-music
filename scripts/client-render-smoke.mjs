@@ -3676,7 +3676,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     libState = { status: 'ready', tracks: [T1, T2, T3, T4], error: null };
     const seg = (tree) => walk(tree).find((n) => cls(n) === 'dshm-seg');
     const segBtns = (tree) => walk(seg(tree)).filter((n) => /\bdshm-seg-btn\b/.test(cls(n)));
-    /* 三十五期：专辑 tile = 歌曲 / 歌单 tile 骨架（.dshm-albtile）：封面 div[role=button] 进专辑页，封面正中常显键 = 播放专辑 / 暂停 / 继续 */
+    /* 三十五期：专辑 tile = 歌曲 / 歌单 tile 骨架（.dshm-albtile）：封面 div[role=button] 进专辑页，封面正中的键 = 播放专辑 / 暂停 / 继续（三十七期：悬停才显） */
     const albTiles = (tree) => walk(tree).filter((n) => cls(n).split(' ').includes('dshm-albtile'));
     const albTileCover = (tl) => walk(tl).find((n) => cls(n) === 'dshm-song-cover');
     const albTilePlay = (tl) => walk(tl).find((n) => cls(n) === 'dshm-song-ico dshm-pltile-play');
@@ -3733,7 +3733,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     }
     check('三十五期: the album tile\'s centre key plays the album straight from the wall (queue from track 1 + album source mark) and stops propagation so the page does not open',
       keyStopped && keyPlays0 === JSON.stringify({ q: ['t1', 't4'], idx: 0, src: { kind: 'album', key: '测试专辑', name: '测试专辑', artists: ['测试歌手'], count: 2 } }), keyPlays0);
-    check('三十五期: clicking a tile cover opens the album page: back chip · big cover = play key (常显, aria 播放专辑, no text chip) · artist / album name / N 首 · a wall with exactly that album\'s tracks (artist chip opens the artist page)',
+    check('三十五期: clicking a tile cover opens the album page: back chip · big cover = play key (aria 播放专辑, no text chip) · artist / album name / N 首 · a wall with exactly that album\'s tracks (artist chip opens the artist page)',
       !!page && !!playAlbumBtn && playAlbumBtn.type === 'button' && playAlbumBtn.props['aria-label'] === 'playAlbum' && playAlbumBtn.props.disabled === false
       && /\bdshm-song-current\b/.test(cls(playAlbumBtn)) === false
       && has(playAlbumBtn, (n) => cls(n) === 'dshm-song-ico') && !walk(page).some((n) => n.type === 'button' && (n.children || []).includes('playAlbum'))
@@ -5204,7 +5204,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   const npToggles0 = []; const realTg0 = playerSvc.toggle; playerSvc.toggle = () => npToggles0.push(1);
   playlistsOpenDefault = { id: 'pl9', data: playlistsMock.list[0] };
   const plDetailOn = expand(music({ ...realProps, useLibrary: withAudio, usePlayer: fromPlPlayer })); /* 重渲一次，让 onClick 捕获 mock 的 toggle */
-  /* 三十五期：播放入口挪到大封面上（中心键常显）——队列来自这张歌单 → 在播：色环 + 均衡器 + 暂停键（click = toggle），没有 播放全部 */
+  /* 三十五期：播放入口挪到大封面上（中心键悬停才显——三十七期）——队列来自这张歌单 → 在播：色环 + 均衡器 + 暂停键（click = toggle），没有 播放全部 */
   const plHero = (tree) => walk(tree).find((n) => /\bdshm-alb-hero-play\b/.test(cls(n)));
   const npChip = plHero(plDetailOn);
   if (npChip) npChip.props.onClick();
@@ -9174,6 +9174,34 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     check('§3.17 空歌单：一句话，没有「播放全部」', textOf(viewOf(lib17({}))).includes('这张歌单里还没有歌') && !btn17(viewOf(lib17({})), '播放全部'));
     on.close();
 
+    /* 三十七期：点开的歌单也跟随形态键——封面墙形态 = tile（与本地歌单详情同一套：noActs、♥/👎 不摆、右上两颗队列钮） */
+    h17.tracks = async () => ({ ok: true, status: 200, json: async () => ({ tracks: rows17(0, 2), more: true }) });
+    on.openPlaylist({ provider: 'netease', id: 1, name: '夜跑', coverUrl: 'http://img/c.jpg', trackCount: 3 });
+    await settle(); await settle();
+    setMode17('wall');
+    const queueSpy = [];
+    const playSpy2 = [];
+    const t17w2 = lib17({ player: { ...r17.player, playTracks: (...a) => playSpy2.push(a), toggle: noop,
+      playNext: (tr) => queueSpy.push('next:' + tr.id) || true, queueEnd: (tr) => queueSpy.push('end:' + tr.id) || true } });
+    const v17w = viewOf(t17w2);
+    const tiles2 = v17w ? walk(v17w).filter((nd) => cls(nd).split(' ').includes('dshm-song')) : [];
+    const tileQBtns = (tile) => { const q = tile && walk(tile).find((nd) => cls(nd) === 'dshm-song-acts'); return q ? q.children : []; };
+    const coverBtn = (tile) => walk(tile).find((nd) => nd.type === 'button' && cls(nd).split(' ').includes('dshm-song-cover'));
+    check('§3.17 封面墙形态的详情：曲目摆成 tile（封面 + 歌名 / 歌手）、不放 ♥/👎、右上角浮「下一首播放 / 加入播放列表末尾」，不再有曲目行',
+      tiles2.length === 2 && !!coverBtn(tiles2[1]) && !walk(tiles2[1]).some((nd) => /\bdshm-like-btn\b/.test(cls(nd)) || /\bdshm-dislike-btn\b/.test(cls(nd)))
+      && tileQBtns(tiles2[0]).map((b) => b.props['aria-label']).join(',') === 'queuePlayNext,queueAddEnd'
+      && tileQBtns(tiles2[0]).every((b) => cls(b) === 'dshm-iconbtn dshm-song-queue') && rowsOf(v17w).length === 0,
+      JSON.stringify({ tiles: tiles2.length, rows: v17w ? rowsOf(v17w).length : -1 }));
+    coverBtn(tiles2[1]).props.onClick({});
+    tileQBtns(tiles2[0])[0].props.onClick({ stopPropagation: noop });
+    tileQBtns(tiles2[0])[1].props.onClick({ stopPropagation: noop });
+    check('§3.17 封面墙：点 tile 封面 = 从这首起播；两颗队列钮 = player.playNext / queueEnd（那首歌）',
+      playSpy2.length === 1 && playSpy2[0][1] === 1 && playSpy2[0][0].length === 2
+      && JSON.stringify(queueSpy) === JSON.stringify(['next:online:netease:0', 'end:online:netease:0']),
+      JSON.stringify({ play: playSpy2.length, q: queueSpy }));
+    setMode17('list');
+    on.close();
+
     /* 正在播放页的「来自」胶囊：在线歌单 → 回「歌单」并直接打开那张歌单 */
     const from17 = { ...playerState, track: { ...on.trackOf('netease', { platformId: '9', title: '在线歌', artist: '人' }) },
       source: { kind: 'online', provider: 'netease', id: '1', title: '夜跑' } };
@@ -9205,6 +9233,16 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       /\.dshm-onpl-grid\{/, /\.dshm-onpl-view\{/];
     check('§3.17 接线：服务挂在 liked-sync 的登录态上、进了面板与 hooks；在线歌单归「歌单」页；主机只认曲库 id（trackId 不报 online:、不按 trackId 点 ♥）',
       wiring17.every((re) => re.test(src)), wiring17.map((re) => (re.test(src) ? 1 : 0)).join(''));
+    /* 三十七期：卡片操作统一——悬停 / 键盘聚焦才浮出（已表态的心常驻）；容器 tile 的中心键同款；reduced-motion 归零 */
+    check('§3.17 卡片操作统一（CSS 契约）：行尾 ♥/👎、歌单卡右侧操作簇、容器 tile 中心键都是「悬停 / 聚焦才显」，唱片页左翼豁免，reduced-motion 名单带上 .dshm-plcard-acts',
+      /\.dshm-row-tail \.dshm-like-btn:not\(\.dshm-like-btn-on\),\.dshm-row-tail \.dshm-dislike-btn:not\(\.dshm-dislike-btn-on\)\{opacity:0;transition:opacity \.15s;\}/.test(src)
+      && /\.dshm-row:hover \.dshm-row-tail :is\(\.dshm-like-btn,\.dshm-dislike-btn\):not\(\.dshm-like-btn-on\):not\(\.dshm-dislike-btn-on\),\.dshm-row:focus-within \.dshm-row-tail :is\(\.dshm-like-btn,\.dshm-dislike-btn\):not\(\.dshm-like-btn-on\):not\(\.dshm-dislike-btn-on\)\{opacity:1;\}/.test(src)
+      && /\.dshm-record-arc-row :is\(\.dshm-row-tail,\.dshm-srow-tail\) :is\(\.dshm-like-btn,\.dshm-dislike-btn\)\{opacity:1;\}/.test(src)
+      && /\.dshm-plcard-acts\{display:flex;gap:2px;flex:none;opacity:0;transition:opacity \.15s;\}/.test(src)
+      && /\.dshm-plcard:hover \.dshm-plcard-acts,\.dshm-plcard:focus-within \.dshm-plcard-acts\{opacity:1;\}/.test(src)
+      && /\.dshm-pltile-play\.dshm-song-ico\{opacity:0;transform:scale\(\.86\);/.test(src)
+      && /\.dshm-pltile:hover \.dshm-pltile-play\.dshm-song-ico,\.dshm-pltile:focus-within \.dshm-pltile-play\.dshm-song-ico,\.dshm-song-current \.dshm-pltile-play\.dshm-song-ico\{opacity:1;transform:scale\(1\);\}/.test(src)
+      && /\.dshm-now-tint,\.dshm-plcard-acts\{transition:none;\}/.test(src));
     r17.close();
     sandbox.fetch = realFetch17;
     libTabDefault = tabSaved17;
@@ -9692,9 +9730,9 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
         && !!tintRule && !!fillNow && !!fillMini && !!brandMini
         && (src.match(/\.dshm-now\[data-dshm-ac="on"\]/g) || []).length === 3 && (src.match(/\.dshm-mini\[data-dshm-ac="on"\]/g) || []).length === 3,
         [!!tintRule, !!fillNow, !!fillMini, !!brandMini].join(','));
-      check('§3.13 样式：不改 DSH 的品牌变量（别处的按钮 / 链接不受影响）、播放键不染色；「减少动态效果」下染色层不做渐入',
+      check('§3.13 样式：不改 DSH 的品牌变量（别处的按钮 / 链接不受影响）、播放键不染色；「减少动态效果」下染色层 / 悬停显隐都不做渐入',
         !/--dsw-alias-brand-primary\s*:[^;}]*dshm-ac/.test(src) && !/\.dshm-(?:now|mini)\[data-dshm-ac="on"\] [^{]*(?:play|toggle)[^{]*\{/.test(src)
-        && /\.dshm-locate-pill,\.dshm-now-tint\{transition:none;\}/.test(src));
+        && /\.dshm-locate-pill,\.dshm-now-tint,\.dshm-plcard-acts\{transition:none;\}/.test(src));
       if (tintRule && fillNow && fillMini && brandMini) {
         const toBase = Number(tintRule[1]) / 100; const alpha = Number(tintRule[2]) / 100;
         const mix = (a, b, t) => a.map((v, i) => Math.round(v * (1 - t) + b[i] * t)); /* color-mix(in srgb, a, b t) */
