@@ -9,7 +9,7 @@
 - **改哪类文件补哪类测试**：
   - `bundle/host/**` → 新增或扩 `tests/*.test.mjs`（node:test 风格）；
   - `bundle/host/main.js` 的装配 / 接线、新增路由或工具 → `tests/runtime-boot.test.mjs`（最小宿主里真调 `apply`：路由表、请求、停用清场；全程不出网）；
-  - `bundle/client/index.js` → `scripts/client-render-smoke.mjs` 加场景（该脚本 9700+ 行、1478 项，是客户端行为的唯一真凭据）；
+  - `bundle/client/index.js` → `scripts/client-render-smoke.mjs` 加场景（该脚本 9800+ 行、1490 项，是客户端行为的唯一真凭据）；
   - `bundle/package.json` 的 `files` / `locale` / `docs/DETAIL.md` → `tests/packaging-check.mjs`；
   - 持久化存储加新文件 → 「清空插件数据」的地图（`bundle/host/data-map.js` 的 `HOST_PATHS` / `CLIENT_STORAGE` / `CLIENT_SESSION_KEYS`）+ 给对应 store 加只清内存的 `forget()`；漏了 `tests/data-map.test.mjs` 就红。
 - **许可证红线**：`dsh-music-panel/`（本地克隆）与其上游 Folia 是 AGPL-3.0-only，本插件 MIT——**只借思路、行为规格、常数、接口形状，代码自己写**；能照搬的唯一例外是登记过的镜像 / 适配层（见 `docs/borrow-from-panel.md`）。

@@ -50,11 +50,11 @@
 ### 4. AMLL 逐字歌词库 ⭐ 一行配置级增强 — ✅ 已落地
 
 > `bundle/host/metadata/amll.js`：按平台 id（netease/qq）查 api.amll.dev 取歌词并转成本项目 `{lines,synced,source}` 形状，
-> 接在平台渠道都 miss 之后（弱命中跨渠道兜底也用它）。测试在 scripts/lyrics-pipeline-test.mjs。
+> 接在平台渠道都 miss 之后（弱命中跨渠道兜底也用它）。测试在 scripts/lyrics-pipeline-test.mjs。2026-12-11 起解析保留词级时间（`words`），见第 32 条。
 
 **panel 怎么做**：`src/host/services/lyrics/amll.js` 接 `https://api.amll.dev`，按网易云/QQ 歌曲 id 存 TTML 逐字歌词——「是歌词源，但不是平台」，自带 TTML 解析（`parseTtmlTime`）。
 
-**本项目现状**：歌词管线五渠道（本地 .lrc → 内嵌 → LRCLIB → 网易云 → QQ → 联网缓存），无逐字歌词。
+**本项目现状**：歌词管线五渠道（本地 .lrc → 内嵌 → LRCLIB → 网易云 → QQ → 联网缓存），无逐字歌词。（这一条是落地前写的；逐字高亮落地后的状态见第 32 条。）
 
 **建议**：在 LRCLIB 之后、网易云之前插一环 AMLL 查询（中文歌命中率有帮助）；解析器可参考 amll.js 现成实现。
 
@@ -209,6 +209,24 @@
 > 借鉴清单 §4.5。只借思路：「起真的 `apply`，临时 home + 假 `webServer` 驱动路由，最接近运行时、不依赖应用」。对方的 `test/integration/runtime.test.mjs` 是 AGPL，代码自写，没有搬对方的行。
 
 `tests/runtime-boot.test.mjs`：临时数据目录 + 临时曲库目录，假 `webServer` 把路由收进表，真调入口的 `apply`；九条用例覆盖路由表、自动重扫、十来条请求、重启续播、清「缓存」、两个工具、停用清场、断网下的新版本检查。和对方的两处不同：① 对方真实网络的用例靠环境变量门控（`DSH_MUSIC_UPSTREAM=1`），这里不出网——全局 `fetch` 换成记账替身，并且把「零外部请求」本身当成一条断言；② 停用之后查三样——路由表清空、工具注销、`fs.watch` 句柄和定时器一个不留，对方只查 `dispose` 不抛错。
+
+### 32. 逐字歌词高亮（§3.15）— ✅ 已落地（2026-12-11，`fd9afbf`）
+
+> 借鉴清单 §3.15。只借思路：「句子数据里保留词级时间，当前句按词亮」。对方的逐字解析（`src/client/utils/lyrics/**`）和歌词舞台来自 Folia（AGPL-3.0-only），一行没搬——TTML 解析和高亮都是自己写的。
+
+`bundle/host/metadata/amll.js` 把 TTML 解析成句子 + 词：每个带时间的 span 一个词 `{ t, d, text }`，和声容器不占词、翻译整段跟在前一个词后面、没时间的字借用外层的时间；句子文字与从前一致。`bundle/client/index.js` 里 `wordFill`（一个词唱了几成，纯规则，进 `player.rules`）、`useFinePosition`（播放位置两次更新之间按墙钟外推，60ms 一步，只在播放中且当前句带词时起定时器）、`LyricWords`（底字 + 盖在上面的「已唱」层，`clip-path` 按进度露出）。和对方的三处不同：① 对方有 17 种歌词舞台和用户可调的歌词偏移，这里只做面板 / 唱片主题里的逐字高亮；② 对方解析 YRC / QRC / TTML / KRC 四种格式，这里只有 AMLL 的 TTML 一种；③ 对方的扫词和行高亮共用一个偏移时钟，这里没有偏移这一层，词的进度直接由播放位置外推。
+
+### 33. 一键验证 + AGENTS.md（§4.3）— ✅ 已落地（2026-12-10，`68c426a`）
+
+> 借鉴清单 §4.3。只借做法：把「怎么验证」「什么时候打存档点」「发版要明示」直接写进仓库根的 AGENTS.md，并收成一条命令。
+
+`scripts/verify-all.mjs` 是唯一验证入口（默认全量 / `--quick` / `--all` 三档，任何一步失败就非零退出），根目录 `AGENTS.md` 写工作纪律。对方是 `npm run check`（17 项）+ `npm test`（165 个测试文件）；这里没有 package.json 脚本，直接 `node scripts/verify-all.mjs`。这一条做得最早，后面 22 条都是靠它收口的。
+
+### 34. 入口体积预算哨兵（§4.6）— ✅ 已落地（2026-12-11，`228ac47`）
+
+> 借鉴清单 §4.6 的第一颗哨兵。只借思路：「入口不超过预算」钉成一条断言，防止单文件客户端悄悄变大。
+
+对方是 `test/client/client-chunks.test.mjs`（分包之后守 3.4 MB 的预算）；这里没有分包，`tests/client-size-budget.test.mjs` 只钉一个上限 1.25 MiB，超了测试红。第二颗哨兵（播放状态单一事实源）按清单的结论不预先重构，没有动代码。
 
 ## 三、UI 层面（可选，按需）
 
