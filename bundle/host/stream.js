@@ -55,6 +55,7 @@ const ONLINE_REFERERS = {
   netease: 'https://music.163.com/',
   qq: 'https://y.qq.com/',
   qishui: 'https://music.douyin.com/',
+  youtube: 'https://www.youtube.com/',
 }
 
 /** content-type 嗅探（照面板 sniffAudioMime）：前几个字节定容器。 */

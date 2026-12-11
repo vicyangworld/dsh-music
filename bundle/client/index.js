@@ -831,6 +831,7 @@ window.__ModuleLoader__.load({
       srcNetease: '网易云',
       srcQq: 'QQ 音乐',
       srcQishui: '汽水音乐',
+      srcYoutube: 'YouTube',
       tabHistory: '历史',
       historyTitle: '收听历史',
       historyEmpty: '还没有播放记录，去曲库放几首歌吧。',
@@ -1718,6 +1719,7 @@ window.__ModuleLoader__.load({
       srcNetease: 'NetEase',
       srcQq: 'QQ Music',
       srcQishui: 'Qishui',
+      srcYoutube: 'YouTube',
       tabHistory: 'History',
       historyTitle: 'Listening history',
       historyEmpty: 'No plays yet — go play something from the library.',
@@ -1896,7 +1898,7 @@ window.__ModuleLoader__.load({
      *  no-audio 和不认识的 → ''（调用方用回默认文案，不乱说）。 */
     const STREAM_CASE_KEYS = Object.freeze({ 'region-restricted': 'streamWhyRegion', 'need-vip': 'streamWhyVip', 'need-login': 'streamWhyLogin' });
     function platformName(t, provider) {
-      return provider === 'netease' ? t('srcNetease') : provider === 'qq' ? t('srcQq') : provider === 'qishui' ? t('srcQishui') : (provider || t('audioFailPlatformAny'));
+      return provider === 'netease' ? t('srcNetease') : provider === 'qq' ? t('srcQq') : provider === 'qishui' ? t('srcQishui') : provider === 'youtube' ? t('srcYoutube') : (provider || t('audioFailPlatformAny'));
     }
     function streamWhyText(t, failure) {
       const kase = failure && failure.case;

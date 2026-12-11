@@ -78,6 +78,51 @@ test('findFullTrack：搜了没有同名录音 → no-match；一家搜索挂了
   /* 目标时长变了 = 另一条缓存键 */
   await finder.findFullTrack({ ...TARGET, durationMs: 200000 })
   assert.equal(f.asked.length, 6)
-  /* 没有能搜的平台 */
+  /* 一家都没搜到、也没有兜底来源 → 还是 no-source */
   assert.deepEqual(await createStreamFinder({ providers: {}, stream: f.stream }).findFullTrack(TARGET), { ok: false, reason: 'no-source', searched: [] })
+  /* 没配 finder 时：平台都搜了没有同名录音 → 照旧 no-match（兜底不改变旧行为） */
+  assert.deepEqual(await createStreamFinder(f).findFullTrack({ ...TARGET, durationMs: 999000 }), { ok: false, reason: 'no-match', searched: ['qq'] })
+})
+
+/* 三十五期：平台循环搜不到 / 都只给试听时，注入的兜底来源（YouTube）接住。finder 自己负责「是同一个录音」
+ * （YouTube 标题形如 "A - B (Official Audio)"，平台循环的标题全等 pickMatch 塞不进去，所以走独立注入点）。 */
+test('findFullTrack：平台搜不到同名录音 → 兜底来源命中 → 换过去（和平台换源同形的回包）', async () => {
+  const asked = []
+  const f = fakeProviders({
+    netease: { search: async () => [], resolve: async () => null },
+    qq: { search: async () => [{ id: 'o', title: 'El Dorado', artist: 'Two Steps From Hell', durationMs: 261000 }], resolve: async () => ({ ok: true, preview: false }) },
+  })
+  const finder = createStreamFinder({
+    ...f,
+    finder: async (input) => {
+      asked.push(input)
+      if (input.title !== TARGET.title || input.artist !== TARGET.artist) return null
+      return { provider: 'youtube', id: 'dQw4w9WgXcQ', durationMs: 186000, quality: 'high' }
+    },
+  })
+  const out = await finder.findFullTrack({ ...TARGET, skip: ['netease:1'] })
+  assert.deepEqual(out, { ok: true, provider: 'youtube', id: 'dQw4w9WgXcQ', title: TARGET.title, artist: TARGET.artist, durationMs: 186000, quality: 'high' })
+  assert.equal(asked.length, 1, '兜底只被问一次')
+  assert.deepEqual(asked[0].skip, ['netease:1'], 'skip 原样传给兜底（别回头再问同一首）')
+})
+
+test('findFullTrack：同名录音都有、但都只给试听 → 兜底来源命中 → 换过去；兜底回 null → 照旧 all-restricted', async () => {
+  const f = fakeProviders({
+    netease: { search: async () => [{ id: '1', title: 'El Dorado (Dubstep Remix)', artist: 'Two Steps From Hell', durationMs: 186000 }], resolve: async () => ({ ok: false, code: 'NO_STREAM', case: 'need-vip' }) },
+    qq: { search: async () => [{ id: '2', title: 'El Dorado (Dubstep Remix)', artist: 'Two Steps From Hell', durationMs: 186000 }], resolve: async () => ({ ok: true, preview: true, url: 'https://q/30s.mp3' }) },
+  })
+  const hit = createStreamFinder({ ...f, finder: async () => ({ provider: 'youtube', id: 'yt1', durationMs: 186000 }) })
+  const out = await hit.findFullTrack({ ...TARGET, skip: ['netease:1'] })
+  assert.equal(out.ok, true)
+  assert.equal(out.provider, 'youtube')
+  assert.equal(out.id, 'yt1')
+  /* 兜底没有 / 没命中：照旧 all-restricted，各家的原因都在 */
+  const miss = createStreamFinder({ ...f, finder: async () => null })
+  assert.deepEqual(await miss.findFullTrack({ ...TARGET, skip: ['netease:1'] }),
+    { ok: false, reason: 'all-restricted', searched: ['netease', 'qq'], cases: [{ provider: 'qq', case: 'preview' }] })
+  /* 兜底抛错不连坐：吞掉警告，照旧 all-restricted */
+  const warns = []
+  const boom = createStreamFinder({ ...f, finder: async () => { throw new Error('yt-dlp 没装') }, logger: { warn: (m) => warns.push(m) } })
+  assert.equal((await boom.findFullTrack({ ...TARGET, skip: ['netease:1'] })).reason, 'all-restricted')
+  assert.equal(warns.length, 1, '兜底抛错记一条警告')
 })

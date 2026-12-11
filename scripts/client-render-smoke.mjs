@@ -2774,6 +2774,47 @@ if (addBtn) {
   streamFindMock = null;
   playerSvc.source.set({ queue: [], queueIndex: 0, track: null, playing: false });
 }
+/* 三十五期：换到 YouTube 的整首。stream-find 回 provider:'youtube'（主机 finder 用 yt-dlp 兜底搜到的）→
+ * 客户端和换到 QQ / 网易云一样：换成 /dsh-music/stream?provider=youtube&id=… 播、preview 清掉、
+ * 播放条挂「整首 · YouTube」、toast 说清从 YouTube 换的。① 换源地址 + 徽标 + toast（zh/en 真文案）；
+ * ② platformName('youtube') 出 srcYoutube（不再显示成裸 'youtube'）。 */
+{
+  playerSvc.playTracks = realPlayTracks;
+  playerSvc.source.set({ queue: [], queueIndex: 0, track: null, playing: false });
+  playSourceMock = () => ({ stream: { ok: true, url: 'https://cdn.example/preview.mp3', preview: true } });
+  streamFindMock = (q) => (q && q.title === 'El Dorado (Dubstep Remix)'
+    ? { ok: true, provider: 'youtube', id: 'ytVid00001', title: 'El Dorado (Dubstep Remix)', artist: 'Two Steps From Hell', durationMs: 185744, quality: 'high' }
+    : null);
+  const el35 = () => ({
+    id: 'online:netease:9999', platformId: '9999', provider: 'netease', title: 'El Dorado (Dubstep Remix)', artist: 'Two Steps From Hell',
+    album: 'Burn', duration: 186, durationMs: 185744,
+    audioUrl: '/dsh-music/stream?provider=netease&id=9999',
+    sources: { netease: { id: '9999' } },
+    onlineSource: { provider: 'netease', id: '9999' },
+  });
+  const toastLog = [];
+  const realSet35 = uiStore.set.bind(uiStore);
+  uiStore.set = (patch) => { if (patch && 'toast' in patch) toastLog.push(patch.toast); return realSet35(patch); };
+  realPlayTracks([el35()], 0);
+  for (let i = 0; i < 30 && !((playerSvc.source.getSnapshot().track || {}).fullFrom); i += 1) await tick();
+  const t35 = playerSvc.source.getSnapshot().track;
+  check('§3.35: stream-find 回 provider youtube → 换成 YouTube 的取流地址播（preview 清掉、fullFrom.provider=youtube）',
+    !!t35 && t35.audioUrl === '/dsh-music/stream?provider=youtube&id=ytVid00001' && t35.preview === false
+    && !!t35.fullFrom && t35.fullFrom.provider === 'youtube', JSON.stringify(t35));
+  const swapZh = String(zhDict.fullSwapToast || '').split('{title}').join('El Dorado (Dubstep Remix)').split('{from}').join(zhDict.srcNetease).split('{to}').join('YouTube');
+  check('§3.35: 换源不静默——toast 说清「在网易云只有试听，已换成 YouTube 的整首」',
+    swapZh === '「El Dorado (Dubstep Remix)」在网易云只有试听，已换成YouTube的整首'
+    && toastLog.some((x) => x && x.text === 'fullSwapToast'), JSON.stringify(toastLog));
+  const bar35 = walk(expand(music({ ...baseProps, usePlayer: (sel) => sel({ ...playerState, track: t35 }) }))).find((n) => String(cls(n)).includes('dshm-playbar-fullbadge'));
+  check('§3.35: 播放条给换来的整首挂「整首 · YouTube」小标（platformName 认 youtube → srcYoutube，zh/en 都有）',
+    !!bar35 && (bar35.children || []).includes('fullSwapBadge')
+    && /srcYoutube: 'YouTube'/.test(zhBlock.text) && /srcYoutube: 'YouTube'/.test(enBlock.text)
+    && /provider === 'youtube' \? t\('srcYoutube'\)/.test(src));
+  uiStore.set = realSet35;
+  playSourceMock = null;
+  streamFindMock = null;
+  playerSvc.source.set({ queue: [], queueIndex: 0, track: null, playing: false });
+}
 /* §3.16 第 4 步：平台给不出整首的原因要说人话。主机在 stream-info / stream 的 404 里带 case
  * （region-restricted 地区没有 / need-vip 要 VIP / need-login 要登录 / no-audio 平台没给），客户端：
  * ① request 把状态码和错误体捎在 Error 上，streamInfo 只把 404 归成 NO_STREAM（带主机的 case），其他错误照抛；

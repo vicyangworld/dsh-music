@@ -87,6 +87,29 @@ test('buildQueries：缺歌手或歌名时只有一条查询，不会出现 " - 
   assert.deepEqual(core.buildQueries('', ' '), [])
 })
 
+/* 三十五期：resolveAudioUrl——按视频 id 要音频直链（yt-dlp -g，不下载）；没装 / 会员专享 / id 不像 → null。 */
+test('resolveAudioUrl：-g 取直链；没装 yt-dlp 或会员专享 → null；id 校验挡掉乱七八糟的输入', async (t) => {
+  const f = await fakeTools(t, 'a')
+  const core = createMediaCore({ config: f.paths, logger: null })
+  const url = await core.resolveAudioUrl('good1')
+  assert.ok(url && /^https?:\/\//.test(url), '假 yt-dlp 给的直链')
+  assert.match(url, /id=good1/)
+  const calls = await f.calls()
+  assert.ok(calls.some((c) => c === 'resolve good1'), '真的问了 yt-dlp（-g 分支）')
+  /* 会员专享下不动 → null（不抛错） */
+  const f2 = await fakeTools(t, 'd')
+  const core2 = createMediaCore({ config: f2.paths, logger: null })
+  assert.equal(await core2.resolveAudioUrl('good1'), null)
+  /* 没装 yt-dlp（路径不存在 → ENOENT 引导错）→ null */
+  const core3 = createMediaCore({ config: { ytdlpPath: '/nonexistent/yt-dlp', ffmpegPath: '/nonexistent/ffmpeg', ffprobePath: '/nonexistent/ffprobe' }, logger: null })
+  const pathHas = (await import('node:child_process')).spawnSync('yt-dlp', ['--version'], { stdio: 'ignore' }).status === 0
+  assert.equal(await core3.resolveAudioUrl('good1'), pathHas ? null : null, '没装也是 null（PATH 上有就当它给得出，不较真）')
+  /* id 校验：空 / 带怪字符 → 不打 yt-dlp */
+  assert.equal(await core.resolveAudioUrl(''), null)
+  assert.equal(await core.resolveAudioUrl('has space'), null)
+  assert.equal(await core.resolveAudioUrl('a/b'), null)
+})
+
 /* 「El Dorado (Dubstep Remix)」：歌名自带 remix —— 以前只要标题带 remix 就一律排除，结果选成了 261 秒的原版（时长差 75 秒 → mismatch）。
  * 现在：命中的版本词目标自己也有 → 不排除；目标没有的版本词（Instrumental）照旧排除。不联网，直接喂打分。 */
 test('scoreYtEntries：歌名自带 remix → 标题带 remix 的候选不再被排除，按时长选中 remix 版而不是原版', () => {

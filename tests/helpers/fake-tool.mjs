@@ -25,6 +25,16 @@ if (self === 'yt-dlp' && args.includes('-J')) {
     process.exit(1)
   }
   process.stdout.write(JSON.stringify({ entries }))
+} else if (self === 'yt-dlp' && args.includes('-g')) {
+  /* 三十五期：取音频直链（resolveAudioUrl）。场景 d：good1 是会员专享 → 无直链（null） */
+  const url = args[args.length - 1]
+  const id = (url.split('v=')[1] || '').split('&')[0]
+  log('resolve ' + id)
+  if (sc === 'd' && id === 'good1') {
+    process.stderr.write('ERROR: Join this channel to get access to members-only content\n')
+    process.exit(1)
+  }
+  process.stdout.write('https://rr---sn-abc.googlevideo.com/videoplayback?mime=m4a&id=' + id + '\n')
 } else if (self === 'yt-dlp') {
   /* 下载：按 -o 模板写一个假音频文件；good1 是"会员专享"下不动；场景 b 第一次下 only1 瞬时失败 */
   const url = args[args.length - 1]

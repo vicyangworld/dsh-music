@@ -35,6 +35,7 @@ import { createProviders } from './providers/index.js'
 import { createQishuiSigner, DEVICE_FILE as QISHUI_DEVICE_FILE } from './providers/qishui-signer.js'
 import { createStreamService, registerStreamRoutes } from './stream.js'
 import { createStreamFinder } from './stream-find.js'
+import { createMediaCore } from './media-core.js'
 import { createDiagnostics, createDiagnosticsTool, playbackChange } from './diagnostics.js'
 import { createEvents, registerEventRoutes } from './events.js'
 import { createSettings, registerSettingsRoutes } from './settings.js'
@@ -139,8 +140,31 @@ export function apply(ctx, config = {}) {
   const accounts = createAccounts({ storage, logger })
   // 0.8.29 取流：客户端向平台要临时播放地址（面板同款；4 分钟地址缓存），拿不到回退本地音频
   const stream = createStreamService({ providers: providerInstances, accounts, logger })
+  /* 三十五期：YouTube 整首兜底——平台只给 30 秒试听 / 都要会员时，到 YouTube 搜同一个录音要音频直链
+   * （media-core 的 ytsearch 打分择优 + resolveAudioUrl；不下载、不绕限制，浏览器直接拉流）。
+   * 注册成 stream-find 的 finder：平台循环搜不到同名录音、或都只给试听时才会问到它。 */
+  const ytCore = createMediaCore({ storage, config, logger })
+  const ytFinder = async ({ title, artist, durationMs }) => {
+    const targetS = Number(durationMs) > 0 ? Number(durationMs) / 1000 : null
+    const { ranked } = await ytCore.searchCandidates({ artist, title, targetS })
+    const best = ranked[0]
+    if (!best || !best.entry || !best.entry.id) return null
+    const url = await ytCore.resolveAudioUrl(best.entry.id)
+    if (!url) return null
+    return { provider: 'youtube', id: best.entry.id, title: title || '', artist: artist || '', durationMs: Math.round((Number(best.entry.duration) || 0) * 1000), quality: 'high' }
+  }
+  /* YouTube 直链平台：注册进 stream 的平台表，让 /dsh-music/stream?provider=youtube&id=<videoId> 真能播——
+   * stream 按 provider 调 providers[p].stream(cookie, id) 拿地址，yt-dlp 给的就是整首（不下载、不绕限制）。
+   * search 留空：finder 已经用 media-core 搜过了，这里不再重复搜索。 */
+  const youtubeStream = {
+    stream: async (cookie, id) => {
+      const url = await ytCore.resolveAudioUrl(id)
+      return url ? { url, quality: 'high' } : { url: '', case: 'no-audio' }
+    },
+    search: async () => [],
+  }
   // 跨平台找整首：原平台只给 30 秒试听 / 放不了时，到别的平台搜同一个录音再问它要整首（不绕过限制）
-  const streamFind = createStreamFinder({ stream, providers: providerInstances, accounts, logger })
+  const streamFind = createStreamFinder({ stream, providers: { ...providerInstances, youtube: youtubeStream }, accounts, logger, finder: ytFinder })
   const likedSync = config.likedSync === false ? null : createLikedSync({
     likes, accounts, storage, logger,
     providers: providerInstances,
@@ -222,6 +246,7 @@ export function apply(ctx, config = {}) {
       updateCheck.dispose()
       starter.dispose()
       preview.dispose()
+      ytCore.killAll()
       download.dispose()
       sync.dispose()
       library.dispose()

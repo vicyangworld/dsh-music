@@ -159,6 +159,24 @@ export function createMediaCore({ storage, config = {}, logger } = {}) {
     return { ranked, error }
   }
 
+  /** 三十五期：按 YouTube 视频 id 要「音频直链」——试听 30 秒到点时兜底用的整首来源。
+   *  格式选择与下载管线一致（140 m4a → 251 opus → best）；只出链接不下载，浏览器 / 代理直接拉流。
+   *  失败（没装 yt-dlp / 地区限制 / 会员专享 / 没音频轨）返回 null，调用方自己退回试听。 */
+  async function resolveAudioUrl(id) {
+    const key = String(id || '').trim()
+    if (!/^[A-Za-z0-9_-]{1,24}$/.test(key)) return null
+    try {
+      const stdout = await run('yt-dlp', ['-g', '--no-playlist', '--no-warnings',
+        '-f', '140/bestaudio[ext=m4a]/251/bestaudio/best',
+        `https://www.youtube.com/watch?v=${key}`], { timeout: 60000 })
+      const lines = String(stdout).split('\n').map((s) => s.trim()).filter(Boolean)
+      const url = lines[lines.length - 1]
+      return url && /^https?:\/\//.test(url) ? url : null
+    } catch {
+      return null
+    }
+  }
+
   /** 泛化 pick_candidate（保留旧签名）：ytsearch + scoreYtEntries 打分择优（时长接近 + 歌名/频道对得上 + 排除翻唱/歌词/卡拉OK/加速版）。 */
   async function pickCandidate(query, targetS, meta = {}) {
     const { ranked, error } = await searchCandidates({ artist: meta.artist ?? query, title: meta.title ?? query, targetS })
@@ -354,7 +372,7 @@ export function createMediaCore({ storage, config = {}, logger } = {}) {
     tools.killAll()
   }
 
-  return { run, buildQueries, searchCandidates, pickCandidate, probeDuration, fetchCover, checkVerification, archiveHasMatch, archiveVerification, processItem, killAll }
+  return { run, buildQueries, searchCandidates, pickCandidate, resolveAudioUrl, probeDuration, fetchCover, checkVerification, archiveHasMatch, archiveVerification, processItem, killAll }
 }
 
 /** Range 流式服务（曲库音频与试听共用）：200/206/416 + HEAD，Accept-Ranges。

@@ -4,13 +4,17 @@
  * 不绕过任何限制：搜到以后照样走 stream.resolveStreamInfo，对方只给试听 / 要会员 / 地区没有 → 就是没有。
  * 所以这里只会「换一个本来就能整首播的平台」，不会把试听拼成整首，也不碰没登录的会员曲。
  *
- * createStreamFinder({ stream, providers, accounts, logger, now, ttlMs }).findFullTrack({ title, artist, durationMs, skip }) →
+ * createStreamFinder({ stream, providers, accounts, logger, now, ttlMs, finder }).findFullTrack({ title, artist, durationMs, skip }) →
  *   { ok: true, provider, id, title, artist, durationMs, quality }                      换到了
  *   { ok: false, reason: 'no-source', searched: [] }                                     没有能搜的平台
  *   { ok: false, reason: 'no-match', searched: ['netease', 'qq'] }                       搜了，没有同名录音
  *   { ok: false, reason: 'all-restricted', searched, cases: [{ provider, case }] }       有同名录音，但都不给整首
  * skip = ['netease:123', …] 不再考虑的 平台:id（原平台那一条）。
- * 结果在内存里留 ttlMs（默认 10 分钟）：同一首歌连着切回来不用再搜。 */
+ * 结果在内存里留 ttlMs（默认 10 分钟）：同一首歌连着切回来不用再搜。
+ *
+ * finder（三十五期，可选）：平台循环搜不到同名录音、或搜到的都只给试听时，调一次 finder 兜底
+ * （main.js 注入 YouTube / yt-dlp）。finder({ title, artist, durationMs, skip }) →
+ *   { provider, id, title?, artist?, durationMs?, quality? } 命中；null 没有。 */
 import { artistsOf, normText, primaryArtist } from './match-text.js'
 
 /** 两段时长差多少算同一个录音（平台标的时长有 1–2 秒出入，现场 / 混音版通常差好几秒以上） */
@@ -57,9 +61,14 @@ export function createStreamFinder(opts = {}) {
   const logger = opts.logger || null
   const now = typeof opts.now === 'function' ? opts.now : Date.now
   const ttlMs = typeof opts.ttlMs === 'number' ? opts.ttlMs : 600000
+  /* 三十五期：平台全搜完 / 都只给试听时，还可以注入一个「兜底来源」（YouTube 等）。
+   * finder(input) → 命中回 { provider, id, title?, artist?, durationMs?, quality? }，没有回 null。
+   * 兜底自己负责「是同一个录音」（平台循环的 pickMatch 标题全等对 YouTube 标题太严，塞不进去）。 */
+  const finder = typeof opts.finder === 'function' ? opts.finder : null
   const memo = new Map() // key → { at, value }
 
-  /** 能搜的平台：注册了 search、也能取流。只找「本来就能整首播」的来源，所以不在这里要登录；账号有没有由取流那一步说了算。 */
+  /** 能搜的平台：注册了 search、也能取流。只找「本来就能整首播」的来源，所以不在这里要登录；账号有没有由取流那一步说了算。
+   *  兜底来源（youtube）自己注册 search：finder 已经搜过了，这里 search 返回空数组 → 下面 continue，不会把它记成 searched。 */
   function searchable() {
     return Object.keys(providers).filter((p) => providers[p] && typeof providers[p].search === 'function' && typeof providers[p].stream === 'function').sort()
   }
@@ -80,7 +89,8 @@ export function createStreamFinder(opts = {}) {
 
   async function run(title, artist, durationMs, skip) {
     const platforms = searchable()
-    if (!platforms.length || !title) return { ok: false, reason: 'no-source', searched: [] }
+    if (!platforms.length && !finder) return { ok: false, reason: 'no-source', searched: [] }
+    if (!title) return { ok: false, reason: 'no-source', searched: [] }
     const query = [primaryArtist(artist) || artist, title].filter(Boolean).join(' ')
     const searched = []
     const candidates = []
@@ -96,7 +106,12 @@ export function createStreamFinder(opts = {}) {
       for (const c of list) if (!skip.has(`${platform}:${c.id}`)) candidates.push({ ...c, provider: platform })
     }
     const ranked = pickMatch(candidates, { title, artist, durationMs })
-    if (!ranked.length) return { ok: false, reason: 'no-match', searched }
+    if (!ranked.length) {
+      /* 平台都搜了没有同名录音（或一家都没搜到）→ 兜底来源（YouTube）再找一次 */
+      const hit = await fallback({ title, artist, durationMs, skip, reason: 'no-match' })
+      if (hit) return hit
+      return { ok: false, reason: 'no-match', searched }
+    }
 
     const cases = []
     for (const c of ranked.slice(0, MAX_CANDIDATES)) {
@@ -111,7 +126,31 @@ export function createStreamFinder(opts = {}) {
       }
       cases.push({ provider: c.provider, case: (info && (info.case || info.code)) || (info && info.preview ? 'preview' : 'no-audio') })
     }
+    /* 同名录音都有、但都只给试听 / 要会员 → 兜底来源再找一次 */
+    const hit = await fallback({ title, artist, durationMs, skip, reason: 'all-restricted', cases })
+    if (hit) return hit
     return { ok: false, reason: 'all-restricted', searched, cases }
+  }
+
+  /** 兜底来源（可选注入，见 createStreamFinder）：命中就包成和平台换源同形的成功回包。 */
+  async function fallback({ title, artist, durationMs, skip, reason, cases }) {
+    if (!finder) return null
+    let got = null
+    try {
+      got = await finder({ title, artist, durationMs, skip: [...skip] })
+    } catch (err) {
+      if (logger) logger.warn(`dsh-music: 找整首，兜底来源失败「${title}」: ${err && err.message ? err.message : String(err)}`)
+    }
+    if (!got || !got.provider || got.id == null || !String(got.id).trim()) return null
+    return {
+      ok: true,
+      provider: String(got.provider),
+      id: String(got.id),
+      title: got.title || title,
+      artist: got.artist || artist,
+      durationMs: Number(got.durationMs) > 0 ? Number(got.durationMs) : durationMs,
+      quality: got.quality || '',
+    }
   }
 
   return { findFullTrack, pickMatch, searchable }
