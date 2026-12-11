@@ -3049,8 +3049,8 @@ if (addBtn) {
     JSON.stringify(bar ? walk(bar).filter((n) => n.type === 'button').map((c) => cls(c) + ':' + JSON.stringify(c.children).slice(0, 40)) : null));
   check('…the count sits in the toolbar count slot as plain text (the title / count are no longer jump buttons)', has(shelfTree, (n) => cls(n).split(' ').includes('dshm-listbar-count') && textOf(n) === '1 tracksUnit')
     && !has(shelfTree, (n) => /dshm-favs-jump/.test(cls(n) || '')));
-  check('muted 我喜欢 tiles are clickable and say so (tooltip = 入库 hint, not “unplayable”; cursor pointer)',
-    src.includes(".dshm-favcard-off{opacity:.55;cursor:pointer;}") && src.includes("off: !!tr.muted, offTitle: tr.muted ? t('favsCardMuted') : ''")
+  check('muted 我喜欢 tiles are clickable and say so (tooltip = 入库 hint, not “unplayable”): 三十八期 tile 没有单独的 muted 外形，只在提示里讲清',
+    src.includes("hintOf: (tr) => (tr.audioUrl ? '' : t('favsCardMuted'))") && src.includes("title: (hint ? hint + ' · ' : '') + playLabel + ' · ' + fullName")
     && src.includes("favsCardMuted: '还没入库 · 点击会先联网核实音源再下载，完成后播放'"));
   check('the dead shelf CSS is gone (only the tile dim rule survives)', !/\.dshm-favs-head\{|\.dshm-favcard\{|\.dshm-favcard-more\{|\.dshm-favs-rail\{/.test(src));
   const noMissing = (sel) => sel({ keys: {}, dislikes: {}, error: null, loaded: true, items: [
@@ -3831,12 +3831,12 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     && !walk(b).some((n) => n.type === 'select' || n.props['aria-label'] === 'favsBack' || cls(n) === 'dshm-listbar-title')
     && btns.length === 2 && isListMode(btns[0]) && isMode(btns[1]) && noSkip(btns) && !walk(b).some((n) => /\bdshm-listbar-play\b/.test(cls(n))),
     JSON.stringify(btns.map((x) => cls(x))));
-  /* 「我喜欢」页的封面墙：tile 带小红心、无 ♥/👎 钮、不在库的（muted）压暗并带「入库」提示 */
+  /* 「我喜欢」页的封面墙（三十八期）：与曲库同一面 SongWall——每张卡右上角同一条操作条（队列两颗；这里不放 ♥/👎），没有小红心角标 */
   btns[0].props.onClick(); /* 形态键 → 封面墙 */
   const likesWall = render('likes');
   const likedTiles = walk(likesWall).filter((n) => cls(n).split(' ').includes('dshm-song'));
-  check('likes page wall: every liked track is a heart tile (no act buttons) inside .dshm-list-wall', has(likesWall, (n) => cls(n) === 'dshm-list dshm-list-wall') && likedTiles.length === 2
-    && likedTiles.every((tl) => has(tl, (x) => cls(x) === 'dshm-song-heart') && !has(tl, (x) => /dshm-like-btn|dshm-dislike-btn/.test(cls(x)))), JSON.stringify(likedTiles.map((tl) => cls(tl))));
+  check('likes page wall: every liked track is the unified SongTile (queue buttons on every card, no ♥/👎, no heart badge) inside .dshm-list-wall', has(likesWall, (n) => cls(n) === 'dshm-list dshm-list-wall') && likedTiles.length === 2
+    && likedTiles.every((tl) => has(tl, (x) => cls(x) === 'dshm-song-acts') && walk(tl).filter((x) => /\bdshm-song-queue\b/.test(cls(x))).length === 2 && !has(tl, (x) => /dshm-like-btn|dshm-dislike-btn|dshm-song-heart/.test(cls(x)))), JSON.stringify(likedTiles.map((tl) => cls(tl))));
   barBtns(likesWall)[0].props.onClick(); /* 形态键 → 回列表 */
   /* 3) 重新扫描且曲库为空：两页的计数位都显示 rescanning（同一插槽、同一文案） */
   libState = { status: 'loading', tracks: [], error: null };
@@ -4880,7 +4880,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     /function useWarmState\(item, warm, useWarm, t\) \{\s*const key = item \? likeKey\(item\) : '';[\s\S]{0,420}if \(st\.pending && st\.pending\[key\]\) return row && row\.status === 'queued' \? 'queued' : 'loading';\s*return row \? row\.status : null;/.test(src)
     && /const failLabel = previewNotice\(t, failNote\);/.test(src)
     && /className: cx\('dshm-srow', isCurrent && 'dshm-row-current', pending && 'dshm-srow-busy', failed && 'dshm-srow-fail'\)/.test(src)
-    && /className: cx\('dshm-song', isCurrent && 'dshm-song-current', pending && 'dshm-song-busy', failed && 'dshm-song-fail', off && 'dshm-favcard-off'\)/.test(src)
+    && /className: cx\('dshm-song', isCurrent && 'dshm-song-current', pending && 'dshm-song-busy', failed && 'dshm-song-fail'\)/.test(src)
     && /function SongRow\([\s\S]{0,400}useWarmState\(item, warm, useWarm, t\)/.test(src) && /function SongTile\([\s\S]{0,400}useWarmState\(item, warm, useWarm, t\)/.test(src)
     && /h\(failed \? IconAlert : isCurrent && playing \? IconPause : IconPlay, \{ size: 18 \}\)/.test(src));
   /* 实机（1073px 宽的 GUI）量到：行里文字列只有 99px，「试听准备中，请稍候…」要 118px 会被截成「试听准备中，请…」。
@@ -7722,6 +7722,34 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
           hit4.like.length === 1 && hit4.like[0][0] === 't1' && hit4.like[0][1] === true && hit4.dis.length === 1 && hit4.dis[0][0] === 't1' && hit4.dis[0][1] === true
           && hit4.cycle === 1 && setCalls.slice(m4).includes('queue'),
           JSON.stringify({ ...hit4, calls: setCalls.slice(m4).filter((v) => typeof v !== 'function' && v !== null).length })); }
+      { /* 定时月亮钮：页里给得出页内反馈——点了轮换（页不收起），倒计时中钮高亮 + 提示带剩余时间，「播完这首停」提示写它；页底只此一枚。
+         * 打开态沿用上面 7561 起的 composerPopDefault=true（本段不翻回去：后面「定位滚列表」那段还指着它） */
+        const tzS = (k, v) => String(zhDict[k] || k).replace('{time}', v ? v.time : '').replace('{m}', v ? v.m : '');
+        const moonAt = (sleep) => walk(ctlRender(withOn, { ...playerState, sleepAfter: false, sleepLeftMs: 0, sleepMinutes: 0, ...sleep }, { t: tzS }, ['Slider'])).find((nd) => nd.type === 'button' && cls(nd).split(' ').includes('dshm-playbar-sleep'));
+        const sleepSpy = { cycle: 0 };
+        const treeOff = ctlRender(withOn, playerState, { t: tzS, player: { cycleSleep: () => { sleepSpy.cycle += 1; } } });
+        const moonOff = walk(treeOff).find((nd) => nd.type === 'button' && cls(nd).split(' ').includes('dshm-playbar-sleep'));
+        const moonIcon = moonOff ? walk(moonOff).find((nd) => nd.type === 'svg') : null;
+        const mMoon = setCalls.length;
+        moonOff.props.onClick({});
+        check('§3.7 改版（五）· 定时月亮钮：页底左组就一枚（aria-label=sleepTitle、图标 15）；没设定时不高亮、提示讲清到点会停；点下去调 player.cycleSleep 一次，页不收起（不吐 onClose 的 false）',
+          !!moonOff && moonOff.props['aria-label'] === zhDict.sleepTitle && !!moonIcon && moonIcon.props.width === 15
+          && !cls(moonOff).includes('dshm-iconbtn-active') && moonOff.props.title === zhDict.sleepHint
+          && walk(treeOff).filter((nd) => nd.type === 'button' && nd.props['aria-label'] === zhDict.sleepTitle).length === 1
+          && sleepSpy.cycle === 1 && !setCalls.slice(mMoon).includes(false),
+          'cycle=' + sleepSpy.cycle + ' sets=' + JSON.stringify(setCalls.slice(mMoon)));
+        const moonRun = moonAt({ sleepLeftMs: 14 * 60 * 1000 + 9000, sleepMinutes: 15 });
+        const moonAfter = moonAt({ sleepAfter: true });
+        const left14 = zhDict.sleepLeft.replace('{time}', '14:09');
+        check('§3.7 改版（五）· 定时月亮钮：倒计时中钮高亮（dshm-iconbtn-active）、提示带「剩 14:09」与轮换说明；「播完这首停」提示写「播完这首停」——点完看得见换到了哪一档',
+          !!moonRun && cls(moonRun).includes('dshm-iconbtn-active') && moonRun.props.title === zhDict.sleepTitle + ' · ' + left14 + ' · ' + zhDict.sleepCycleHint
+          && !!moonAfter && cls(moonAfter).includes('dshm-iconbtn-active') && moonAfter.props.title === zhDict.sleepTitle + ' · ' + zhDict.sleepAfterShort + ' · ' + zhDict.sleepCycleHint,
+          JSON.stringify([moonRun && moonRun.props.title, moonAfter && moonAfter.props.title]));
+        const moonGone = moonAt({ sleepLeftMs: 0, sleepMinutes: 0 });
+        check('§3.7 改版（五）· 定时月亮钮：定时到点清掉 → 钮回到不高亮、提示回 sleepHint',
+          !!moonGone && !cls(moonGone).includes('dshm-iconbtn-active') && moonGone.props.title === zhDict.sleepHint,
+          moonGone ? moonGone.props.title : '(没有钮)');
+      }
       { composerTabQueue = true;
         const rootQ = ctlComp({ ...ctlBase, usePlayer: (sel) => sel(playerState), useUi: (sel) => sel(withOn) });
         const popQ = findComp(rootQ, 'ComposerPopover');
@@ -8167,15 +8195,16 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   }
   /* 界面：播放栏右端一枚「定时停止」键（条面上不放菜单：点一下换一档）+ 歌名旁的倒计时小标；迷你条 ··· 里一组五项 */
   {
-    let cyc = 0; const picks = [];
-    const sleepPlayer = { ...svc.player, sleepChoices: [15, 30, 60], cycleSleep: () => { cyc += 1; }, setSleep: (m) => { picks.push('min' + m); }, setSleepAfter: (v) => { picks.push('after' + v); }, clearSleep: () => { picks.push('clear'); } };
-    const barAt = (sleep) => expand(music({ ...baseProps, player: sleepPlayer, usePlayer: (sel) => sel({ ...playerState, track: track('S1'), playing: true, sleepAfter: false, sleepLeftMs: 0, sleepMinutes: 0, ...sleep }) }));
+    let cyc = 0; const picks = []; const sleepChoices = [15, 30, 60];
+    const sleepPlayer = { ...svc.player, sleepChoices, cycleSleep: () => { cyc += 1; }, setSleep: (m) => { picks.push('min' + m); }, setSleepAfter: (v) => { picks.push('after' + v); }, clearSleep: () => { picks.push('clear'); } };
+    const sleepPs = (sleep) => ({ ...playerState, track: track('S1'), playing: true, sleepAfter: false, sleepLeftMs: 0, sleepMinutes: 0, ...sleep });
+    const barAt = (sleep) => expand(music({ ...baseProps, player: sleepPlayer, usePlayer: (sel) => sel(sleepPs(sleep)) }));
     const sleepBtn = (tree) => walk(tree).find((n) => cls(n).split(' ').includes('dshm-playbar-sleep'));
     const sleepBadge = (tree) => walk(tree).find((n) => cls(n).split(' ').includes('dshm-playbar-sleepbadge'));
     /* 带参的文案要真 t：按 zhDict 填 {time} / {m}（baseProps 的 t 只回 key） */
     const tz = (k, v) => String(zhDict[k] || k).replace('{time}', v ? v.time : '').replace('{m}', v ? v.m : '');
     const leftText = zhDict.sleepLeft.replace('{time}', '14:09');
-    const barTz = (sleep) => expand(music({ ...baseProps, t: tz, player: sleepPlayer, usePlayer: (sel) => sel({ ...playerState, track: track('S1'), playing: true, sleepAfter: false, sleepLeftMs: 0, sleepMinutes: 0, ...sleep }) }));
+    const barTz = (sleep) => expand(music({ ...baseProps, t: tz, player: sleepPlayer, usePlayer: (sel) => sel(sleepPs(sleep)) }));
     const offTree = barAt({}); const b0 = sleepBtn(offTree);
     check('§3.3 界面：播放栏右端有「定时停止」键（月牙钮、标签「定时停止」、提示讲清到点会停）；没设定时歌名旁不出小标',
       !!b0 && b0.type === 'button' && b0.props['aria-label'] === 'sleepTitle' && b0.props.title === 'sleepHint' && !cls(b0).includes('dshm-iconbtn-active') && !sleepBadge(offTree) && b0.props['aria-haspopup'] === undefined,
