@@ -1,12 +1,15 @@
 /** metadata 路由注册（拾词写范围）。由磐石在 host/main.js 接线：
  *   import { registerMetadataRoutes } from './metadata/index.js'
  *   const metaDisposers = registerMetadataRoutes(ctx.webServer, { library, storage, logger, config })
- * 路由：GET exact /dsh-music/api/lyrics?track=<id>；GET exact /dsh-music/api/artist?name=<歌手>；
- *   GET  /dsh-music/api/lyrics/candidates?track=<id>  修正弹窗的候选清单（LRCLIB + 网易云 + QQ）
+ * 路由：GET exact /dsh-music/api/lyrics?track=<id>[&artist=&title=]；GET exact /dsh-music/api/artist?name=<歌手>；
+ *   GET  /dsh-music/api/lyrics/candidates?track=<id>[&artist=&title=]  修正弹窗的候选清单（LRCLIB + 网易云 + QQ）
  *   POST /dsh-music/api/lyrics/pick     { track, candidate, reason, note }   选一版歌词
  *   POST /dsh-music/api/lyrics/edit     { track, text | instrumental, reason, note }   手动粘贴 / 标纯音乐
  *   POST /dsh-music/api/lyrics/reset    { track, reason, note }   恢复自动匹配
  *   POST /dsh-music/api/lyrics/feedback { track, reason, note }   只反馈不改
+ * track 可以是客户端的合成 id（liked::… / preview:… / online:… / pl::…，未入库 / 在线 / 歌单条目）：
+ * 带 artist + title 时管线按「歌手 + 歌名」在曲库里找回那条曲目（精确 → 宽松），
+ * 找回即共用那条记录的歌词缓存；对不上 → 404。真实 16 位 id 行为不变。
  * 错误自捕写中文 JSON；降级走 200 + source:none，绝不 5xx。零外部依赖（node22 全局 fetch）。 */
 import { createMetadataCache } from './cache.js'
 import { createEmbeddedLyrics } from './embedded.js'
@@ -68,6 +71,7 @@ async function readJsonBody(req) {
 function sendFixResult(res, result) {
   if (!result || !result.error) return sendJson(res, 200, result)
   if (result.error === 'notfound') return fail(res, 404, '曲目不存在或尚未扫描，请先重新扫描')
+  if (result.error === 'unmatched') return fail(res, 404, '这首没能在曲库里对上（歌手 + 歌名），先试试「重新扫描」')
   return sendJson(res, 400, { error: result.error, message: result.message ?? '请求不完整' })
 }
 
@@ -89,12 +93,16 @@ export function registerMetadataRoutes(webServer, { library, storage, logger, co
         try {
           const url = new URL(req.url ?? '/', 'http://dsh-music.local')
           const id = url.searchParams.get('track') ?? ''
-          if (!ID_RE.test(id)) return fail(res, 404, '无效的曲目 id')
+          const artist = nameOf(url.searchParams.get('artist'))
+          const title = nameOf(url.searchParams.get('title'))
+          /* 合成 id 的曲目也带歌手 / 歌名，主机按它到曲库里找回那条记录 */
+          if (!ID_RE.test(id) && !artist && !title) return fail(res, 404, '无效的曲目 id')
           /* refresh=1：用户在「正在播放」里点「重新查找」，跳过 none 缓存再走一遍所有渠道 */
           const refresh = url.searchParams.get('refresh') === '1'
           await library.ensureScanned()
-          const result = await lyrics.get(id, { refresh })
+          const result = await lyrics.get(id, { refresh, artist, title })
           if (result?.error === 'notfound') return fail(res, 404, '曲目不存在或尚未扫描，请先重新扫描')
+          if (result?.error === 'unmatched') return fail(res, 404, '这首没能在曲库里对上（歌手 + 歌名），先试试「重新扫描」')
           return sendJson(res, 200, result)
         } catch (err) {
           warn(`dsh-music: 歌词服务错误: ${err.message}`)
@@ -126,6 +134,8 @@ export function registerMetadataRoutes(webServer, { library, storage, logger, co
 
   /* ---- 歌词反馈与修正（0.8.23）：候选清单 / 选一版 / 手动粘贴 / 恢复自动 / 只反馈 ---- */
   const trackOf = (raw) => (typeof raw === 'string' ? raw.trim() : '')
+  /* 合成 id 也带歌手 / 歌名（查询参数 / body 字段）：管线按它到曲库里找回那条曲目 */
+  const nameOf = (raw) => { const s = typeof raw === 'string' ? raw.trim() : ''; return s || null }
 
   disposers.push(
     webServer.register({
@@ -136,9 +146,11 @@ export function registerMetadataRoutes(webServer, { library, storage, logger, co
         try {
           const url = new URL(req.url ?? '/', 'http://dsh-music.local')
           const id = url.searchParams.get('track') ?? ''
-          if (!ID_RE.test(id)) return fail(res, 404, '无效的曲目 id')
+          const artist = nameOf(url.searchParams.get('artist'))
+          const title = nameOf(url.searchParams.get('title'))
+          if (!ID_RE.test(id) && !artist && !title) return fail(res, 404, '无效的曲目 id')
           await library.ensureScanned()
-          return sendFixResult(res, await lyrics.candidates(id))
+          return sendFixResult(res, await lyrics.candidates(id, artist, title))
         } catch (err) {
           warn(`dsh-music: 歌词候选服务错误: ${err.message}`)
           return fail(res, 500, '歌词候选服务内部错误')
@@ -156,9 +168,11 @@ export function registerMetadataRoutes(webServer, { library, storage, logger, co
         try {
           const body = await readJsonBody(req)
           const id = trackOf(body.track)
-          if (!ID_RE.test(id)) return fail(res, 404, '无效的曲目 id')
+          const artist = nameOf(body.artist)
+          const title = nameOf(body.title)
+          if (!ID_RE.test(id) && !artist && !title) return fail(res, 404, '无效的曲目 id')
           await library.ensureScanned()
-          return sendFixResult(res, await lyrics.pick(id, body.candidate, { reason: body.reason, note: body.note }))
+          return sendFixResult(res, await lyrics.pick(id, body.candidate, { reason: body.reason, note: body.note }, artist, title))
         } catch (err) {
           warn(`dsh-music: 选歌词版本错误: ${err.message}`)
           return fail(res, err.status ?? 500, err.status ? err.message : '歌词服务内部错误')
@@ -176,9 +190,11 @@ export function registerMetadataRoutes(webServer, { library, storage, logger, co
         try {
           const body = await readJsonBody(req)
           const id = trackOf(body.track)
-          if (!ID_RE.test(id)) return fail(res, 404, '无效的曲目 id')
+          const artist = nameOf(body.artist)
+          const title = nameOf(body.title)
+          if (!ID_RE.test(id) && !artist && !title) return fail(res, 404, '无效的曲目 id')
           await library.ensureScanned()
-          return sendFixResult(res, await lyrics.edit(id, { text: body.text, instrumental: !!body.instrumental, reason: body.reason, note: body.note }))
+          return sendFixResult(res, await lyrics.edit(id, { text: body.text, instrumental: !!body.instrumental, reason: body.reason, note: body.note, artist, title }))
         } catch (err) {
           warn(`dsh-music: 手动修正歌词错误: ${err.message}`)
           return fail(res, err.status ?? 500, err.status ? err.message : '歌词服务内部错误')
@@ -196,9 +212,11 @@ export function registerMetadataRoutes(webServer, { library, storage, logger, co
         try {
           const body = await readJsonBody(req)
           const id = trackOf(body.track)
-          if (!ID_RE.test(id)) return fail(res, 404, '无效的曲目 id')
+          const artist = nameOf(body.artist)
+          const title = nameOf(body.title)
+          if (!ID_RE.test(id) && !artist && !title) return fail(res, 404, '无效的曲目 id')
           await library.ensureScanned()
-          return sendFixResult(res, await lyrics.reset(id, { reason: body.reason, note: body.note }))
+          return sendFixResult(res, await lyrics.reset(id, { reason: body.reason, note: body.note }, artist, title))
         } catch (err) {
           warn(`dsh-music: 恢复歌词自动匹配错误: ${err.message}`)
           return fail(res, err.status ?? 500, err.status ? err.message : '歌词服务内部错误')
@@ -216,9 +234,11 @@ export function registerMetadataRoutes(webServer, { library, storage, logger, co
         try {
           const body = await readJsonBody(req)
           const id = trackOf(body.track)
-          if (!ID_RE.test(id)) return fail(res, 404, '无效的曲目 id')
+          const artist = nameOf(body.artist)
+          const title = nameOf(body.title)
+          if (!ID_RE.test(id) && !artist && !title) return fail(res, 404, '无效的曲目 id')
           await library.ensureScanned()
-          return sendFixResult(res, await lyrics.feedback(id, { reason: body.reason, note: body.note }))
+          return sendFixResult(res, await lyrics.feedback(id, { reason: body.reason, note: body.note, artist, title }))
         } catch (err) {
           warn(`dsh-music: 歌词反馈错误: ${err.message}`)
           return fail(res, err.status ?? 500, err.status ? err.message : '歌词服务内部错误')

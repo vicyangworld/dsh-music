@@ -550,6 +550,54 @@ test('§4.5 工具：挂上 tools 服务就注册两个，能调；没有这个�
   assert.equal(after.tools, 0, '停用后工具要注销')
 })
 
+test('§4.5 歌词合成 id：liked::/pl:: 等客户端合成 id 带歌手+歌名时，主机按它到曲库里找回那条曲目；对不上 → 404 说人话', async (t) => {
+  const app = boot()
+  t.after(() => app.shutdown())
+  await app.addTrack()
+  const library = await app.waitTracks(1)
+  const track = library.tracks[0]
+  assert.equal(track.title, TRACK_TITLE)
+  assert.equal(track.artist, TRACK_ARTIST)
+  const artist = encodeURIComponent(TRACK_ARTIST)
+  const title = encodeURIComponent(TRACK_TITLE)
+  /* GET /dsh-music/api/lyrics：合成 id 本身认不出，靠 artist + title 找回 */
+  const synth = await app.call('GET', `/dsh-music/api/lyrics?track=${encodeURIComponent('liked::' + TRACK_ARTIST + '::' + TRACK_TITLE)}&artist=${artist}&title=${title}`)
+  assert.equal(synth.status, 200, `合成 id 的歌词请求：${synth.status} ${synth.text}`)
+  assert.equal(synth.body.trackId, track.id)
+  /* 同名同歌手但带空白也能对上（宽松匹配） */
+  const loose = await app.call('GET', `/dsh-music/api/lyrics?track=${encodeURIComponent('pl::1')}&artist=${encodeURIComponent(' ' + TRACK_ARTIST + ' ')}&title=${encodeURIComponent(' ' + TRACK_TITLE)}`)
+  assert.equal(loose.status, 200, `宽松匹配的歌词请求：${loose.status} ${loose.text}`)
+  assert.equal(loose.body.trackId, track.id)
+  /* 对不上 → 404 + 中文说明（不是裸「无效的曲目 id」） */
+  const miss = await app.call('GET', `/dsh-music/api/lyrics?track=${encodeURIComponent('online:netease:9')}&artist=${encodeURIComponent('没这人')}&title=${encodeURIComponent('没这歌')}`)
+  assert.equal(miss.status, 404)
+  assert.match(String(miss.body.error), /没能在曲库里对上/, `对不上的提示：${miss.body.error}`)
+  /* 合成 id 但一个名字都没带 → 还是「无效的曲目 id」（没法猜） */
+  const bare = await app.call('GET', `/dsh-music/api/lyrics?track=${encodeURIComponent('liked::')}`)
+  assert.equal(bare.status, 404)
+  assert.match(String(bare.body.error), /无效的曲目 id/, `没带名字的提示：${bare.body.error}`)
+  /* 真实曲库 id 行为不变：不依赖名字 */
+  const real = await app.call('GET', `/dsh-music/api/lyrics?track=${track.id}`)
+  assert.equal(real.status, 200, `真实 id 的歌词请求：${real.status} ${real.text}`)
+  assert.equal(real.body.trackId, track.id)
+  /* 修正接口同样认合成 id：候选清单 GET、选版 / 手动 / 恢复 / 反馈 POST */
+  const cands = await app.call('GET', `/dsh-music/api/lyrics/candidates?track=${encodeURIComponent('pl::2')}&artist=${artist}&title=${title}`)
+  assert.equal(cands.status, 200, `候选清单：${cands.status} ${cands.text}`)
+  assert.equal(cands.body.trackId, track.id)
+  const edit = await app.json('POST', '/dsh-music/api/lyrics/edit', { track: 'pl::2', text: '[00:01.00]手贴的词', artist: TRACK_ARTIST, title: TRACK_TITLE })
+  assert.equal(edit.status, 200, `手动贴词：${edit.status} ${edit.text}`)
+  assert.equal(edit.body.source, 'manual')
+  const reset = await app.json('POST', '/dsh-music/api/lyrics/reset', { track: 'pl::2', artist: TRACK_ARTIST, title: TRACK_TITLE })
+  assert.equal(reset.status, 200, `恢复自动：${reset.status} ${reset.text}`)
+  const fb = await app.json('POST', '/dsh-music/api/lyrics/feedback', { track: 'pl::2', reason: 'Timing', artist: TRACK_ARTIST, title: TRACK_TITLE })
+  assert.equal(fb.status, 200, `只反馈：${fb.status} ${fb.text}`)
+  assert.equal(fb.body.ok, true)
+  /* 对不上的修正请求 → 404 带说明 */
+  const missEdit = await app.json('POST', '/dsh-music/api/lyrics/edit', { track: 'online:qq:7', text: 'x', artist: '没这人', title: '没这歌' })
+  assert.equal(missEdit.status, 404)
+  assert.match(String(missEdit.body.error), /没能在曲库里对上/, `修正对不上的提示：${missEdit.body.error}`)
+})
+
 test('§4.5 停用：路由、工具、监视器、定时器一样不留，临时目录整个清掉', async (t) => {
   const app = boot()
   t.after(() => app.shutdown())

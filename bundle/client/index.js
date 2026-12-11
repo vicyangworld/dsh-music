@@ -4518,13 +4518,18 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         dataMap: () => request('/dsh-music/api/data'),
         dataClear: (category) => request('/dsh-music/api/data/clear', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ category }) }),
         setSettings: (patch) => request('/dsh-music/api/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch || {}) }),
-        lyrics: (trackId, refresh) => request('/dsh-music/api/lyrics?track=' + encodeURIComponent(trackId) + (refresh ? '&refresh=1' : '')),
+        /* 合成 id（liked::… / preview:… / online:… / pl::…）时带上当前播放条目的歌手 / 歌名：
+         * 主机按它到曲库里找回那条曲目，歌词不再报「无效的曲目 id」。 */
+        lyrics: (trackId, refresh, trk) => request('/dsh-music/api/lyrics?track=' + encodeURIComponent(trackId)
+          + (trk ? '&artist=' + encodeURIComponent(trk.artist || '') + '&title=' + encodeURIComponent(trk.title || '') : '')
+          + (refresh ? '&refresh=1' : '')),
         /* 0.8.23 歌词反馈与修正：候选清单 / 选一版 / 手动粘贴 / 恢复自动 / 只反馈 */
-        lyricsCandidates: (trackId) => request('/dsh-music/api/lyrics/candidates?track=' + encodeURIComponent(trackId)),
-        lyricsPick: (trackId, candidate, feedback) => request('/dsh-music/api/lyrics/pick', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ track: trackId, candidate, reason: feedback?.reason, note: feedback?.note }) }),
-        lyricsEdit: (trackId, body) => request('/dsh-music/api/lyrics/edit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ track: trackId, text: body?.text, instrumental: body?.instrumental, reason: body?.reason, note: body?.note }) }),
-        lyricsReset: (trackId, feedback) => request('/dsh-music/api/lyrics/reset', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ track: trackId, reason: feedback?.reason, note: feedback?.note }) }),
-        lyricsFeedback: (trackId, feedback) => request('/dsh-music/api/lyrics/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ track: trackId, reason: feedback?.reason, note: feedback?.note }) }),
+        lyricsCandidates: (trackId, trk) => request('/dsh-music/api/lyrics/candidates?track=' + encodeURIComponent(trackId)
+          + (trk ? '&artist=' + encodeURIComponent(trk.artist || '') + '&title=' + encodeURIComponent(trk.title || '') : '')),
+        lyricsPick: (trackId, candidate, feedback, trk) => request('/dsh-music/api/lyrics/pick', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ track: trackId, candidate, reason: feedback?.reason, note: feedback?.note, artist: trk?.artist || null, title: trk?.title || null }) }),
+        lyricsEdit: (trackId, body, trk) => request('/dsh-music/api/lyrics/edit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ track: trackId, text: body?.text, instrumental: body?.instrumental, reason: body?.reason, note: body?.note, artist: trk?.artist || null, title: trk?.title || null }) }),
+        lyricsReset: (trackId, feedback, trk) => request('/dsh-music/api/lyrics/reset', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ track: trackId, reason: feedback?.reason, note: feedback?.note, artist: trk?.artist || null, title: trk?.title || null }) }),
+        lyricsFeedback: (trackId, feedback, trk) => request('/dsh-music/api/lyrics/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ track: trackId, reason: feedback?.reason, note: feedback?.note, artist: trk?.artist || null, title: trk?.title || null }) }),
         artist: (name) => request('/dsh-music/api/artist?name=' + encodeURIComponent(name)),
         artistImage: (name) => request('/dsh-music/api/reco/artist-image?name=' + encodeURIComponent(name)),
         recoSections: (taste) => request('/dsh-music/api/reco/sections' + tasteQuery(taste)),
@@ -5091,21 +5096,32 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
     /* ================================================================
      * 6b. Lyrics + artist services (S2; contract: host/metadata/CONTRACT.md)
      * ================================================================ */
+    /* 合成 id 前缀（与主机同口径）：喜欢未入库 / 试听 / 在线歌单 / 歌单条目——这些不是曲库 id，
+     * 主机要按歌手 + 歌名到曲库里找回那条曲目，请求得把它俩带上（真实 16 位 id 不用带）。 */
+    function isSyntheticId(trackId) {
+      return /^(liked::|preview:|online:|pl::)/.test(String(trackId ?? ''));
+    }
+
     function createLyricsService(api) {
       const store = createStore({ trackId: null, status: 'idle', data: null, error: null });
       let inflightFor = null;
       async function load(trackId, opts) {
         const force = !!(opts && opts.force);
         if (!trackId || inflightFor === trackId) return;
+        /* 合成 id 必须带上当前播放条目的歌手 / 歌名，否则主机认不出是哪首（「无效的曲目 id」就是这么来的）。
+         * 调用方没传 track 时退回 store 里上一次 load 记下的那份。 */
+        const trk = opts && opts.track ? opts.track : (loadTrackMeta.get(trackId) || null);
+        const withTrk = isSyntheticId(trackId) && trk && (trk.artist || trk.title);
         /* Mini player + now-playing panel both mount for the same track: keep
          * the ready/loading result instead of firing a second request.
          * force=true（「重新查找」）跳过这条短路，带 refresh=1 重走所有渠道。 */
         const cur = store.getSnapshot();
         if (!force && cur.trackId === trackId && (cur.status === 'ready' || cur.status === 'loading')) return;
         inflightFor = trackId;
+        if (withTrk) loadTrackMeta.set(trackId, trk);
         store.set({ trackId, status: 'loading', data: null, error: null });
         try {
-          const data = await api.lyrics(trackId, force);
+          const data = await api.lyrics(trackId, force, withTrk ? trk : null);
           if (store.getSnapshot().trackId !== trackId) return; // user moved on
           store.set({ status: 'ready', data });
         } catch (err) {
@@ -5115,6 +5131,9 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           if (inflightFor === trackId) inflightFor = null;
         }
       }
+      /* 合成 id 的歌手 / 歌名登记（load 时记下）：同轨的第二个组件（Mini player 与正在播放面板同挂）
+       * 晚到也能拿到同一份——不然它发的请求没带名字，主机又不认识这个 id 了。 */
+      const loadTrackMeta = new Map();
       /* 0.8.23 修正：pick / edit / reset 成功后把新载荷直接塞进 store——播放栏和正在播放面板
        * 同时立刻刷新，不用再发一次 GET。trackId 已切走（用户换了歌）就只落盘不刷新。 */
       function apply(trackId, data) {
@@ -5124,17 +5143,22 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         if (cur.trackId !== trackId) return;
         store.set({ status: 'ready', data });
       }
-      async function fix(trackId, kind, body) {
-        const data = kind === 'pick' ? await api.lyricsPick(trackId, body && body.candidate, body)
-          : kind === 'edit' ? await api.lyricsEdit(trackId, body)
-            : kind === 'reset' ? await api.lyricsReset(trackId, body)
-              : await api.lyricsFeedback(trackId, body);
+      async function fix(trackId, kind, body, trk) {
+        const meta = trk || loadTrackMeta.get(trackId) || null;
+        const withTrk = isSyntheticId(trackId) && meta && (meta.artist || meta.title);
+        const data = kind === 'pick' ? await api.lyricsPick(trackId, body && body.candidate, body, withTrk ? meta : null)
+          : kind === 'edit' ? await api.lyricsEdit(trackId, body, withTrk ? meta : null)
+            : kind === 'reset' ? await api.lyricsReset(trackId, body, withTrk ? meta : null)
+              : await api.lyricsFeedback(trackId, body, withTrk ? meta : null);
         /* 主机拒收（400：这一版没取到歌词 / 文本解析不出歌词…）→ 统一抛 message，弹窗原样显示 */
         if (data && data.error) throw new Error(data.message || data.error);
         apply(trackId, data);
         return data;
       }
-      return { source: store, load, candidates: (trackId) => api.lyricsCandidates(trackId), fix };
+      return { source: store, load, candidates: (trackId, trk) => {
+        const meta = trk || loadTrackMeta.get(trackId) || null;
+        return api.lyricsCandidates(trackId, isSyntheticId(trackId) && meta && (meta.artist || meta.title) ? meta : null);
+      }, fix };
     }
 
     function createArtistService(api) {
@@ -12834,7 +12858,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         setFixOpen(true);
         if (onFixWishDone) onFixWishDone();
       }, [fixWish, trackId]);
-      useEffect(() => { if (trackId) lyrics.load(trackId); }, [trackId, lyrics]);
+      useEffect(() => { if (trackId) lyrics.load(trackId, { track }); }, [trackId, lyrics]);
 
       if (!track) {
         return h(EmptyState, {
@@ -14651,7 +14675,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       useEffect(() => {
         let alive = true;
         setCands({ status: 'loading', list: [], meta: null });
-        lyrics.candidates(trackId).then(
+        lyrics.candidates(trackId, track).then(
           (c) => { if (alive) setCands({ status: 'ready', list: (c && c.list) || [], meta: c }); },
           (err) => { if (alive) setCands({ status: 'error', list: [], error: (err && err.message) || String(err) }); },
         );
@@ -14674,7 +14698,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         setBusy(kind);
         setError(null);
         try {
-          const data = await lyrics.fix(trackId, kind, body);
+          const data = await lyrics.fix(trackId, kind, body, track);
           if (data && data.error) throw new Error(data.message || data.error);
           if (after) after(data); else onClose();
         } catch (err) {
@@ -14772,7 +14796,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const [fixOpen, setFixOpen] = useState(false);
       useEffect(() => { setFixOpen(false); }, [trackId]);
 
-      useEffect(() => { if (trackId) lyrics.load(trackId); }, [trackId]);
+      useEffect(() => { if (trackId) lyrics.load(trackId, { track }); }, [trackId]);
 
       const scrollRef = useRef(null);
       const activeRef = useRef(null);
@@ -14881,7 +14905,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           picked ? h('span', { className: 'dshm-source-chip dshm-source-chip-picked', title: t('lyricsFixPickedHint') }, t('lyricsFixPicked')) : null,
           picked ? h('button', {
             type: 'button', className: 'dshm-chipbtn dshm-lyricsfix-open', disabled: snap.status === 'loading',
-            onClick: () => lyrics.fix(trackId, 'reset', {}).catch(() => {}),
+            onClick: () => lyrics.fix(trackId, 'reset', {}, track).catch(() => {}),
           }, t('lyricsFixUndo')) : null,
           synced ? h('span', { className: 'dshm-lyrics-hint' }, t('lyricsClickHint')) : null),
         body,
@@ -15304,7 +15328,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const mode = modeMeta(t, shuffle, repeat);
       const rawLines = snap && snap.data && snap.data.synced ? snap.data.lines : null;
       const lines = useMemo(() => (rawLines || []).filter((line) => Number.isFinite(line?.time)), [rawLines]);
-      useEffect(() => { if (trackId) lyrics.load(trackId); }, [trackId]);
+      useEffect(() => { if (trackId) lyrics.load(trackId, { track }); }, [trackId]);
       /* 冷门歌要跨好几个渠道找，超过 1.5 秒还在 loading 就先给一句「正在找歌词…」，
        * 别让人对着空白以为又没提示。1.5 秒内返回的常见情况仍然不闪。 */
       const [slowLoading, setSlowLoading] = useState(false);
@@ -15563,7 +15587,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         publishRect({ left: r.left, top: r.top, w: r.width, h: r.height, collapsed: !!collapsed });
       }, [pos, fabPos, collapsed, hidden, panelActive, composerCtl, track ? 1 : 0]);
 
-      useEffect(() => { if (trackId) lyrics.load(trackId); }, [trackId]);
+      useEffect(() => { if (trackId) lyrics.load(trackId, { track }); }, [trackId]);
 
       /* Keep dragged positions inside the viewport when the window resizes. */
       useEffect(() => {
@@ -16909,7 +16933,7 @@ const DRAG_THRESHOLD = 4;
         const coverUrl = on && track && track.coverUrl ? resolveUrl(track.coverUrl) : '';
         const accent = useCoverAccent(coverAccent, coverUrl);
         /* 歌词谁用谁取：歌词条常驻在聊天页，面板没开过也要有词 */
-        useEffect(() => { if (on && trackId && lyrics) lyrics.load(trackId); }, [on, trackId, lyrics]);
+        useEffect(() => { if (on && trackId && lyrics) lyrics.load(trackId, { track }); }, [on, trackId, lyrics]);
         if (!on || !track || !player) return null; /* 关着 / 没歌 / 壳层没接上播放器服务 → 这一格什么都不放 */
         const lines = (snap && snap.data && snap.data.synced && Array.isArray(snap.data.lines)) ? snap.data.lines : [];
         let activeIdx = -1;

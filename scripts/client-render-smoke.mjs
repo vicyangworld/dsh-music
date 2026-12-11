@@ -4649,6 +4649,35 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     check('clicking the mask closes the dialog', closes === before + 2);
   }
 
+  /* E. 合成 id（喜欢未入库 / 试听 / 在线歌单 / 歌单条目）：load / candidates / fix 都带上
+   * 当前播放条目的歌手 + 歌名——主机按它到曲库里找回那条曲目，不再报「无效的曲目 id」。 */
+  await lyricsSvc.load('liked::测试歌手::测试歌曲', { track });
+  check('load() with a synthetic id carries artist + title so the host can resolve it in the library',
+    !!lastGet('/dsh-music/api/lyrics?track=' + encodeURIComponent('liked::测试歌手::测试歌曲') + '&artist=' + encodeURIComponent('测试歌手') + '&title=' + encodeURIComponent('测试歌曲')),
+    String(lastGet('/dsh-music/api/lyrics?track=')));
+  const synthTrack = { id: 'pl::3', title: '测试歌曲', artist: '测试歌手', album: '测试专辑', duration: 200, audioUrl: '/dsh-music/audio/t1', source: 'dsh-music', origin: { id: '3', name: '测试歌单' } };
+  await lyricsSvc.load('pl::3', { track: synthTrack });
+  check('…and a second synthetic id (playlist item) resolves the same way',
+    !!lastGet('/dsh-music/api/lyrics?track=' + encodeURIComponent('pl::3') + '&artist=' + encodeURIComponent('测试歌手') + '&title=' + encodeURIComponent('测试歌曲')),
+    String(lastGet('/dsh-music/api/lyrics?track=')));
+  const candUrl = await lyricsSvc.candidates('pl::3', synthTrack);
+  check('candidates() for a synthetic id carries artist + title', !!lastGet('/dsh-music/api/lyrics/candidates?track=' + encodeURIComponent('pl::3') + '&artist=' + encodeURIComponent('测试歌手') + '&title=' + encodeURIComponent('测试歌曲')),
+    String(lastGet('/dsh-music/api/lyrics/candidates')));
+  lyricsFixMock.pick = { trackId: 'abcd1234abcd1234', source: 'qq', picked: true, cand: { source: 'qq', id: 'q1' }, synced: true, lines: [{ time: 0, text: '换到的词' }], plain: '换到的词' };
+  await lyricsSvc.fix('pl::3', 'pick', { candidate: cand }, synthTrack);
+  body = post('pick');
+  check('fix() for a synthetic id POSTs artist + title next to the candidate',
+    !!body && body.track === 'pl::3' && body.artist === '测试歌手' && body.title === '测试歌曲', JSON.stringify(body));
+  await lyricsSvc.fix('pl::3', 'reset', {}, synthTrack);
+  body = post('reset');
+  check('reset() for a synthetic id carries artist + title too', !!body && body.track === 'pl::3' && body.artist === '测试歌手' && body.title === '测试歌曲', JSON.stringify(body));
+  await lyricsSvc.fix('pl::3', 'feedback', { reason: 'Timing', note: '对不上' }, synthTrack);
+  body = post('feedback');
+  check('feedback() for a synthetic id carries artist + title too', !!body && body.track === 'pl::3' && body.artist === '测试歌手' && body.title === '测试歌曲' && body.reason === 'Timing', JSON.stringify(body));
+  /* 真实曲库 id 不带名字（主机 getRecord 直接命中）；合成 id 但没名字也不硬编 */
+  await lyricsSvc.load('0123456789abcdef');
+  check('a real library id keeps the plain URL (no artist/title needed)', !!lastGet('/dsh-music/api/lyrics?track=0123456789abcdef') && !/api\/lyrics\?track=0123456789abcdef&/.test(String(lastGet('/dsh-music/api/lyrics?track='))), String(lastGet('/dsh-music/api/lyrics?track=')));
+
   /* 文案 / 样式 / 隐私：中英成对；入口常显；反馈只落本地 */
   const keyCountFix = (name) => (src.match(new RegExp('\\b' + name + ':', 'g')) || []).length;
   const fixKeys = ['lyricsFixOpen', 'lyricsFixTitle', 'lyricsFixSub', 'lyricsFixReasonWrong', 'lyricsFixReasonTiming', 'lyricsFixReasonText', 'lyricsFixReasonMissing', 'lyricsFixReasonInstrumental', 'lyricsFixReasonTranslation', 'lyricsFixReasonOther', 'lyricsFixCandidates', 'lyricsFixPastePlaceholder', 'lyricsFixSave', 'lyricsFixInstrumental', 'lyricsFixReset', 'lyricsFixSend', 'lyricsFixSendHint', 'lyricsFixPicked', 'lyricsFixPickedHint', 'lyricsFixUndo', 'lyricsFixNotInstrumental', 'lyricsFixManualEntry', 'lyricsSourceManual', 'barNoLyricsHint', 'barInstrumentalHint'];

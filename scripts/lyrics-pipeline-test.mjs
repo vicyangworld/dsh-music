@@ -64,7 +64,11 @@ async function harness({ record, sidecarText = null, fetchImpl }) {
   globalThis.fetch = fetchImpl || (async () => ({ ok: false, text: async () => '' }));
   const cache = createMetadataCache(dir);
   const pipeline = createLyricsPipeline({
-    library: { getRecord: (id) => (id === record.id ? record : null) },
+    library: {
+      getRecord: (id) => (id === record.id ? record : null),
+      /* 合成 id 的歌手 + 歌名匹配走这条（真实曲库 snapshot 的行带顶层 artist/title）。 */
+      snapshot: () => ({ tracks: [{ id: record.id, artist: record.meta?.artist, title: record.meta?.title, album: record.meta?.album, duration: record.meta?.duration }], scannedAt: 1 }),
+    },
     cache,
     embedded: { extract: async () => null },
     sidecar: { find: async () => (sidecarText ? { text: sidecarText, path: record.filePath.replace(/\.[^.]+$/, '.lrc') } : null) },
@@ -542,6 +546,46 @@ check('mergeLyricsCandidates: artist match first, weak/scriptMiss after, dedupe,
       assert.equal(keep.cached, true);
       assert.ok(!keep.attempts.includes('cache:stale'));
     });
+  } finally { await h.cleanup(); }
+}
+
+/* ---------------- synthetic ids (liked:: / preview: / online: / pl::) ---------------- */
+/* 客户端给未入库 / 在线 / 歌单条目造合成 id（不是曲库 id）：主机按歌手 + 歌名到曲库里找回那条曲目。 */
+{
+  const rec = { id: 'abcd1234abcd1234', filePath: '/tmp/fake/海阔天空.mp3', meta: { title: '海阔天空', artist: '黄家驹', album: '乐与怒', duration: 323 } };
+  const h = await harness({
+    record: rec,
+    sidecarText: '[00:01.00]今天我\n[00:02.00]寒夜里看雪飘过',
+    fetchImpl: async () => { throw new Error('network must not be used'); },
+  });
+  try {
+    const getOut = await h.pipeline.get('liked::黄家驹::海阔天空', { artist: '黄家驹', title: '海阔天空' });
+    check('get() resolves a synthetic id to the library record (artist+title)', () => {
+      assert.equal(getOut.trackId, rec.id);
+      assert.equal(getOut.source, 'sidecar');
+    });
+    const loose = await h.pipeline.get('preview:黄家驹::海阔天空', { artist: '黄家驹', title: ' 海阔天空 ' });
+    check('the synthetic lookup trims whitespace around artist / title', () => assert.equal(loose.trackId, rec.id));
+    const candOut = await h.pipeline.candidates('pl::0', '黄家驹', '海阔天空');
+    check('candidates() accepts a synthetic id + artist/title', () => {
+      assert.equal(candOut.trackId, rec.id);
+      assert.equal(candOut.artist, '黄家驹');
+    });
+    const editOut = await h.pipeline.edit('online:netease:123', { text: '[00:01.00]手贴的词', artist: '黄家驹', title: '海阔天空' });
+    check('edit() writes the manual version under the resolved record id', () => {
+      assert.equal(editOut.trackId, rec.id);
+      assert.equal(editOut.source, 'manual');
+    });
+    const resetOut = await h.pipeline.reset('pl::1', {}, '黄家驹', '海阔天空');
+    check('reset() re-runs the pipeline for a synthetic id', () => assert.ok(resetOut.source, String(resetOut.source)));
+    const miss = await h.pipeline.get('liked::谁谁谁::没这首歌', { artist: '谁谁谁', title: '没这首歌' });
+    check('a synthetic id that matches nothing → {error:"unmatched"}', () => assert.equal(miss.error, 'unmatched'));
+    const bare = await h.pipeline.get('liked::黄家驹::海阔天空', {});
+    check('a synthetic id with no artist/title → {error:"unmatched"} (not a crash)', () => assert.equal(bare.error, 'unmatched'));
+    const notfound = await h.pipeline.get('deadbeefdeadbeef');
+    check('an unknown real id still → {error:"notfound"}', () => assert.equal(notfound.error, 'notfound'));
+    const fb = await h.pipeline.feedback('liked::黄家驹::海阔天空', { reason: 'Timing', artist: '黄家驹', title: '海阔天空' });
+    check('feedback() accepts a synthetic id + artist/title', () => assert.equal(fb.ok, true));
   } finally { await h.cleanup(); }
 }
 

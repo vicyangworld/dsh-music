@@ -13,7 +13,11 @@
  *   「候选清单」= 各渠道 search 的合并，「管线」= 按顺序逐个渠道试。
  * - 0.8.23 的行为全部保留：歌手匹配的平台命中立即返回；平台都空手时按分数取各渠道最优候选
  *   （弱 LRCLIB / 平台弱命中 / AMLL）；web 调研缓存兜底；attempts 留痕。
- * - AMLL：平台搜索命中时记下平台歌曲 id，两家都没有时用 id 查 api.amll.dev 的 TTML 逐字歌词。 */
+ * - AMLL：平台搜索命中时记下平台歌曲 id，两家都没有时用 id 查 api.amll.dev 的 TTML 逐字歌词。
+ *
+ * 合成 id（ liked::… / preview:… / online:… / pl::…，客户端按「歌手 + 歌名」或平台 id 播放、未入库 / 不入库）：
+ * 管线按歌手 + 歌名在曲库里找回那条记录（精确 → 宽松），用它的 id 做缓存名；曲库里没有 → {error:'unmatched'}
+ * 合成 id 但连歌手 / 歌名都给不出 → {error:'notfound'}。 */
 import { parseLyricsText, fromLrclibRecord } from './lrc.js'
 import { lrclibGet, lrclibGetById, lrclibSearch } from './lrclib.js'
 import { rankCandidates, titleKey, artistList } from './match.js'
@@ -22,6 +26,7 @@ import { searchQq, fetchQqLyric } from './qq.js'
 import { fetchAmllLyric } from './amll.js'
 import { createSidecarLyrics } from './sidecar.js'
 import { slugify } from './cache.js'
+import { normalizeZh } from '../t2s.js'
 
 const NONE_TTL = 6 * 3600 * 1000
 /** AMLL 结果的缓存带这个标记 = 解析时已经会留词级时间。0.8.29 之前存的 AMLL 缓存没有它（只有行级）→ 视为过期，重查一次。 */
@@ -31,6 +36,16 @@ const NONE_MESSAGE = '暂时没有找到歌词'
 const CJK_RE = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\u3040-\u30ff]/
 const PICK_EMPTY_MESSAGE = '这一版没取到歌词，换一个试试'
 const EDIT_EMPTY_MESSAGE = '没解析出歌词：粘贴带时间轴的 LRC，或逐行文本'
+
+/** 合成 id 前缀（与客户端一致：喜欢未入库 / 试听 / 在线歌单 / 歌单无 trackId 条目）。 */
+const SYNTHETIC_ID_RE = /^(liked::|preview:|online:|pl::)/
+/** 歌手/歌名比对键：简繁归一 + 小写 + 去首尾空白（与 likeKey 同口径）。 */
+const nameKey = (s) => normalizeZh(String(s ?? '')).trim()
+/** 宽松键：再压掉全部空白与常见分隔符（feat./ft./&/,/、/ 前后带不带空格都算同一人）。 */
+const looseNameKey = (s) => normalizeZh(String(s ?? ''))
+  .replace(/\s*(\/|、|，|,|;|；|&|\+|feat\.?|ft\.?)\s*/gi, '/')
+  .replace(/\s+/g, '')
+  .trim()
 
 function lrclibCandidate(rec) {
   return {
@@ -142,6 +157,36 @@ export function createLyricsPipeline({ library, cache, embedded, sidecar, logger
   const warn = (msg) => logger?.warn?.(msg)
   const inflight = new Map()
   const local = sidecar || createSidecarLyrics()
+
+  /** 合成 id → 曲库记录：客户端的 liked::… / preview:… / online:… / pl::… 不是曲库 id，
+   * 但歌手 + 歌名往往能在曲库里找回那条曲目（喜欢未入库、试听、在线歌单都能对上）。
+   * 精确（likeKey 口径）→ 宽松（压掉空白与分隔符），与 likes.js findInLibrary 同序。
+   * 找不到返回 null。真实曲库 id 不走这里（getRecord 直接命中）。 */
+  function resolveSynthetic(trackId, artist, title) {
+    if (!SYNTHETIC_ID_RE.test(String(trackId ?? ''))) return undefined /* 不是合成 id：交给调用方按原逻辑 */
+    if (!artist && !title) return null
+    const tracks = library.snapshot?.()?.tracks ?? []
+    let exact = null
+    let loose = null
+    for (const t of tracks) {
+      const ta = nameKey(t.artist)
+      const tt = nameKey(t.title)
+      if (!exact && ta && tt && ta === nameKey(artist) && tt === nameKey(title)) exact = t
+      if (!loose && ta && tt && looseNameKey(ta) === looseNameKey(artist) && looseNameKey(tt) === looseNameKey(title)) loose = t
+    }
+    const hit = exact || loose
+    return hit ? (library.getRecord?.(hit.id) ?? hit) : null
+  }
+
+  /** 管线统一取记录：真实 id 直查；合成 id 按歌手 + 歌名找回曲库记录；
+   * 曲库里没有 → {error:'unmatched'}（路由回 404，提示说人话）。 */
+  function resolveRecord(trackId, artist, title) {
+    const direct = library.getRecord(trackId)
+    if (direct) return direct
+    const syn = resolveSynthetic(trackId, artist, title)
+    if (syn === undefined) return null /* 真实 id 且查不到：调用方回 notfound（曲目不存在或尚未扫描） */
+    return syn ?? { error: 'unmatched' }
+  }
 
   function payload(trackId, source, data, cached, fetchedAt, message, extra = {}) {
     return {
@@ -508,12 +553,12 @@ export function createLyricsPipeline({ library, cache, embedded, sidecar, logger
     return [...ranked, ...loose]
   }
 
-  async function candidates(trackId) {
-    const record = library.getRecord(trackId)
-    if (!record) return { error: 'notfound' }
+  async function candidates(trackId, artist = null, title = null) {
+    const record = resolveRecord(trackId, artist, title)
+    if (!record || record.error) return { error: record ? record.error : 'notfound' }
     const meta = record.meta ?? {}
     const target = { title: meta.title, artist: meta.artist, duration: meta.duration }
-    const hit = await cache.readJson(cache.lyricsFile(trackId))
+    const hit = await cache.readJson(cache.lyricsFile(record.id))
     const [lr, ne, qq] = await Promise.allSettled([
       lrclibCandidates(target),
       searchNetease(target, { rank: 5 }),
@@ -525,7 +570,7 @@ export function createLyricsPipeline({ library, cache, embedded, sidecar, logger
       qq: qq.status === 'fulfilled' ? qq.value : [],
     }, hit?.cand ?? null)
     return {
-      trackId,
+      trackId: record.id,
       title: meta.title ?? null,
       artist: meta.artist ?? null,
       duration: meta.duration ?? null,
@@ -535,9 +580,9 @@ export function createLyricsPipeline({ library, cache, embedded, sidecar, logger
   }
 
   /* ---------------- 修正弹窗：选一版 / 手动粘贴 / 标纯音乐 / 恢复 / 只反馈 ---------------- */
-  async function pick(trackId, cand, feedback = {}) {
-    const record = library.getRecord(trackId)
-    if (!record) return { error: 'notfound' }
+  async function pick(trackId, cand, feedback = {}, artist = null, title = null) {
+    const record = resolveRecord(trackId, artist, title)
+    if (!record || record.error) return { error: record ? record.error : 'notfound' }
     const meta = record.meta ?? {}
     const target = { title: meta.title, artist: meta.artist, duration: meta.duration }
     const src = cand && sourceOf(cand.source)
@@ -549,50 +594,50 @@ export function createLyricsPipeline({ library, cache, embedded, sidecar, logger
     const info = candInfo(cand.source, cand)
     await recordFeedback(record, { ...feedback, action: 'pick', to: { source: cand.source, cand: info } })
     if (got.instrumental) {
-      await save(trackId, 'instrumental', null, '纯音乐', { instrumental: true, attempts: ['user:pick-instrumental'], picked: true, cand: info })
-      return payload(trackId, 'instrumental', null, false, Date.now(), '纯音乐', { instrumental: true, attempts: ['user:pick-instrumental'], picked: true, cand: info })
+      await save(record.id, 'instrumental', null, '纯音乐', { instrumental: true, attempts: ['user:pick-instrumental'], picked: true, cand: info })
+      return payload(record.id, 'instrumental', null, false, Date.now(), '纯音乐', { instrumental: true, attempts: ['user:pick-instrumental'], picked: true, cand: info })
     }
-    await save(trackId, cand.source, got.data, null, { attempts: ['user:pick'], picked: true, cand: info })
-    return payload(trackId, cand.source, got.data, false, Date.now(), null, { attempts: ['user:pick'], picked: true, cand: info })
+    await save(record.id, cand.source, got.data, null, { attempts: ['user:pick'], picked: true, cand: info })
+    return payload(record.id, cand.source, got.data, false, Date.now(), null, { attempts: ['user:pick'], picked: true, cand: info })
   }
 
-  async function edit(trackId, { text, instrumental, ...feedback } = {}) {
-    const record = library.getRecord(trackId)
-    if (!record) return { error: 'notfound' }
+  async function edit(trackId, { text, instrumental, artist = null, title = null, ...fb } = {}) {
+    const record = resolveRecord(trackId, artist, title)
+    if (!record || record.error) return { error: record ? record.error : 'notfound' }
     const meta = record.meta ?? {}
     const info = { source: 'manual', id: null, title: meta.title ?? '', artists: meta.artist ? [meta.artist] : [], duration: meta.duration ?? null }
     const data = instrumental ? { instrumental: true, lines: [], synced: false, plain: null } : parseLyricsText(String(text ?? ''), meta)
     if (!data || (!data.instrumental && !data.lines.length)) return { error: 'empty', message: EDIT_EMPTY_MESSAGE }
-    await recordFeedback(record, { ...feedback, action: instrumental ? 'mark-instrumental' : 'edit', to: { source: 'manual', cand: info } })
+    await recordFeedback(record, { ...fb, action: instrumental ? 'mark-instrumental' : 'edit', to: { source: 'manual', cand: info } })
     if (data.instrumental) {
-      await save(trackId, 'instrumental', null, '纯音乐', { instrumental: true, attempts: ['user:instrumental'], picked: true, cand: info })
-      return payload(trackId, 'instrumental', null, false, Date.now(), '纯音乐', { instrumental: true, attempts: ['user:instrumental'], picked: true, cand: info })
+      await save(record.id, 'instrumental', null, '纯音乐', { instrumental: true, attempts: ['user:instrumental'], picked: true, cand: info })
+      return payload(record.id, 'instrumental', null, false, Date.now(), '纯音乐', { instrumental: true, attempts: ['user:instrumental'], picked: true, cand: info })
     }
-    await save(trackId, 'manual', data, null, { attempts: ['user:edit'], picked: true, cand: info })
-    return payload(trackId, 'manual', data, false, Date.now(), null, { attempts: ['user:edit'], picked: true, cand: info })
+    await save(record.id, 'manual', data, null, { attempts: ['user:edit'], picked: true, cand: info })
+    return payload(record.id, 'manual', data, false, Date.now(), null, { attempts: ['user:edit'], picked: true, cand: info })
   }
 
-  async function reset(trackId, feedback = {}) {
-    const record = library.getRecord(trackId)
-    if (!record) return { error: 'notfound' }
-    await recordFeedback(record, { ...feedback, action: 'reset' })
+  async function reset(trackId, fb = {}, artist = null, title = null) {
+    const record = resolveRecord(trackId, artist, title)
+    if (!record || record.error) return { error: record ? record.error : 'notfound' }
+    await recordFeedback(record, { ...fb, action: 'reset' })
     return resolve(record, { refresh: true, ignorePick: true })
   }
 
-  async function feedback(trackId, { reason = null, note = null } = {}) {
-    const record = library.getRecord(trackId)
-    if (!record) return { error: 'notfound' }
+  async function feedback(trackId, { reason = null, note = null, artist = null, title = null } = {}) {
+    const record = resolveRecord(trackId, artist, title)
+    if (!record || record.error) return { error: record ? record.error : 'notfound' }
     if (!reason && !note) return { error: 'empty', message: '请选一个原因，或写一句说明' }
     await recordFeedback(record, { action: 'feedback', reason, note })
     return { ok: true }
   }
 
   return {
-    /** @returns 歌词载荷，或 {error:'notfound'}（id 不在曲库）。 */
+    /** @returns 歌词载荷，或 {error:'notfound'|'unmatched'}（id 不在曲库、合成 id 也没对上）。 */
     async get(trackId, opts = {}) {
-      const record = library.getRecord(trackId)
-      if (!record) return { error: 'notfound' }
-      const key = opts.refresh ? `${trackId}:refresh:${Date.now()}` : trackId
+      const record = resolveRecord(trackId, opts.artist ?? null, opts.title ?? null)
+      if (!record || record.error) return { error: record ? record.error : 'notfound' }
+      const key = opts.refresh ? `${record.id}:refresh:${Date.now()}` : record.id
       if (inflight.has(key)) return inflight.get(key)
       const job = resolve(record, opts).finally(() => inflight.delete(key))
       inflight.set(key, job)
