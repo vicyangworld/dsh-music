@@ -601,6 +601,22 @@ const cls = (n) => (n && n.props && n.props.className) || '';
 /* 平台行按整段 class 匹配（dshm-prv-head / -body / -open 不是行本身） */
 const isCard = (n) => cls(n).split(' ').includes('dshm-prv');
 const has = (tree, pred) => walk(tree).some(pred);
+/* 三十九期：卡片操作条（.dshm-song-acts）——compact 墙、墙里的 tile、一张 tile 胶囊里按顺序排的按钮。
+ * 四钮契约 = 下一首播放 | 加入末尾 | ♥ | 👎（aria-label 认键名；♥/👎 各有「未选 / 已选」两个键名）。
+ * 「与收听历史同一种卡」= 封面播放键（.dshm-song-cover）+ 文字 + 同一条四钮操作条。 */
+const compactWalls = (tree) => walk(tree).filter((n) => cls(n) === 'dshm-wall dshm-wall-compact');
+const tilesOf = (node) => walk(node).filter((n) => cls(n).split(' ').includes('dshm-song'));
+const pillBtns = (tile) => { const p = walk(tile).find((x) => cls(x) === 'dshm-song-acts'); return p ? p.children.filter(Boolean) : []; };
+const pillLabels = (tile) => pillBtns(tile).map((b) => b.props['aria-label']).join(',');
+const PILL_4 = /^queuePlayNext,queueAddEnd,(likeBtn|unlikeBtn),(dislikeBtn|undislikeBtn)$/;
+const isHistoryCard = (tl) => has(tl, (x) => cls(x) === 'dshm-song-cover') && has(tl, (x) => cls(x) === 'dshm-song-text') && PILL_4.test(pillLabels(tl));
+const sameWallAsHistory = (tree) => { const tiles = tilesOf(tree); return compactWalls(tree).length >= 1 && tiles.length >= 1 && tiles.every(isHistoryCard); };
+/* 渲染期间临时把 prefs.listMode 换成 wall（与 ListBar 那枚形态键同一个键），fn 跑完原样放回 */
+const withWallMode = (fn) => {
+  const keep = localStorage.getItem('dsh-music.prefs');
+  localStorage.setItem('dsh-music.prefs', JSON.stringify({ ...(JSON.parse(keep || '{}')), listMode: 'wall' }));
+  try { return fn(); } finally { if (keep == null) localStorage.removeItem('dsh-music.prefs'); else localStorage.setItem('dsh-music.prefs', keep); }
+};
 const textOf = (n) => {
   if (n == null || typeof n === 'boolean') return '';
   if (typeof n === 'string' || typeof n === 'number') return String(n);
@@ -686,6 +702,12 @@ check('history row artist clickable', has(hisTree, (n) => /dshm-row-sub-btn/.tes
 /* 历史页必须自己是滚动容器：.dshm-body 不滚动，缺 flex:1;min-height:0;overflow-y:auto 长历史会被裁掉滚不动 */
 check('history page is its own scroll container (flex:1;min-height:0;overflow-y:auto)', /\.dshm-history-page\{flex:1;min-height:0;overflow-y:auto;/.test(src));
 check('history page root rendered with scroll class', has(hisTree, (n) => cls(n) === 'dshm-history-page'));
+/* 三十九期：历史页封面墙是「那面墙」的基准——歌曲 / 我喜欢 / 歌单 / 在线歌单四页的卡片向它看齐（同一密度 dshm-wall-compact、同一条四钮操作条、同一个封面播放键） */
+{
+  const hw = withWallMode(() => expand(music(baseProps)));
+  check('三十九期 baseline: the 收听历史 wall is made of compact walls and every card is SongTile + the 4-button pill (下一首播放 | 加入末尾 | ♥ | 👎) over the play-key cover',
+    sameWallAsHistory(hw) && tilesOf(hw).length >= 2, JSON.stringify({ walls: compactWalls(hw).length, pills: tilesOf(hw).map(pillLabels) }));
+}
 /* 三十二期：历史行精简——完成度是一小段进度条（role=img + aria-label「听完 n%」），只有没听完整的（<80%）才把数字写出来；日期分组头带细线 */
 {
   const rows = walk(hisTree).filter((n) => cls(n).split(' ').includes('dshm-hrow'));
@@ -3647,6 +3669,10 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   check('…toggling to 封面墙 renders every track as a wall tile inside .dshm-list-wall and remembers it in prefs',
     !!listWall && !has(listWall, (n) => /^dshm-row( |$)/.test(cls(n)) && has(n, (x) => cls(x) === 'dshm-row-info'))
     && wallTiles.length === 3 && JSON.parse(prefRaw || '{}').listMode === 'wall', JSON.stringify({ tiles: wallTiles.length, pref: prefRaw }));
+  check('三十九期: the 歌曲 tab wall is the same wall as 收听历史 — compact density (dshm-wall-compact); every card carries the same 4-button pill (下一首播放 | 加入末尾 | ♥ | 👎) over the same play-key cover',
+    compactWalls(listWall).length === 1 && wallTiles.length === 3 && wallTiles.every(isHistoryCard)
+    && pillLabels(wallTiles[0]) === 'queuePlayNext,queueAddEnd,likeBtn,dislikeBtn' && pillBtns(wallTiles[0]).slice(0, 2).every((b) => cls(b) === 'dshm-iconbtn dshm-song-queue'),
+    JSON.stringify({ walls: compactWalls(listWall).length, pills: wallTiles.map(pillLabels) }));
   const tileCover = (title) => walk(wallTiles.find((tl) => has(tl, (x) => (x.children || []).includes(title)))).find((n) => cls(n) === 'dshm-song-cover');
   tileCover('另一首').props.onClick({ stopPropagation: noop, currentTarget: { closest: () => null } });
   const afterClick = store.getSnapshot();
@@ -3718,7 +3744,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     const pageTree = render('library');
     albumOpenDefault = null;
     const page = walk(pageTree).find((n) => cls(n) === 'dshm-albpage');
-    const pageWall = page && walk(page).find((n) => cls(n) === 'dshm-wall');
+    const pageWall = page && walk(page).find((n) => cls(n) === 'dshm-wall dshm-wall-compact');
     /* 三十三期②：没有封面的专辑，hero 封面走 Thumb 的 glyph 兜底——专辑页传的是元素 h(IconDisc)，真 React 下曾整页 #130 */
     const heroTile = page && walk(page).find((n) => cls(n) === 'dshm-tile');
     const heroGlyphSvg = heroTile && walk(heroTile).find((x) => x.type === 'svg');
@@ -3740,6 +3766,8 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       && has(page, (n) => n.type === 'button' && (n.children || []).includes('albumBack'))
       && has(page, (n) => cls(n) === 'dshm-alb-name' && n.children[0] === '测试专辑') && !!pageWall && tilesIn(pageWall).length === 2 && artistChipOk,
       JSON.stringify({ wall: pageWall ? tilesIn(pageWall).length : -1, artistChipOk }));
+    check('三十九期: the album page track wall is the same compact wall as 收听历史 — every tile carries the 4-button pill',
+      !!pageWall && sameWallAsHistory(pageWall) && tilesIn(pageWall).length === 2, JSON.stringify({ wall: pageWall ? cls(pageWall) : null, pills: pageWall ? tilesIn(pageWall).map(pillLabels) : [] }));
     playAlbumBtn.props.onClick();
     let snap = store.getSnapshot();
     check('播放专辑 (big cover key) queues the album\'s tracks from the first one and tags the queue with the album source',
@@ -3831,12 +3859,24 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     && !walk(b).some((n) => n.type === 'select' || n.props['aria-label'] === 'favsBack' || cls(n) === 'dshm-listbar-title')
     && btns.length === 2 && isListMode(btns[0]) && isMode(btns[1]) && noSkip(btns) && !walk(b).some((n) => /\bdshm-listbar-play\b/.test(cls(n))),
     JSON.stringify(btns.map((x) => cls(x))));
-  /* 「我喜欢」页的封面墙（三十八期）：与曲库同一面 SongWall——每张卡右上角同一条操作条（队列两颗；这里不放 ♥/👎），没有小红心角标 */
+  /* 「我喜欢」页的封面墙（三十八期 → 三十九期）：与收听历史同一面墙（compact 密度）——每张卡同一条四钮操作条（队列两颗 | ♥ | 👎）；
+     这里的 ♥ 是「已喜欢」态也不再常驻：与播放键同步，光标悬浮 / 键盘聚焦才浮出（样式表 .dshm-song-acts）；没有小红心角标 */
   btns[0].props.onClick(); /* 形态键 → 封面墙 */
   const likesWall = render('likes');
-  const likedTiles = walk(likesWall).filter((n) => cls(n).split(' ').includes('dshm-song'));
-  check('likes page wall: every liked track is the unified SongTile (queue buttons on every card, no ♥/👎, no heart badge) inside .dshm-list-wall', has(likesWall, (n) => cls(n) === 'dshm-list dshm-list-wall') && likedTiles.length === 2
-    && likedTiles.every((tl) => has(tl, (x) => cls(x) === 'dshm-song-acts') && walk(tl).filter((x) => /\bdshm-song-queue\b/.test(cls(x))).length === 2 && !has(tl, (x) => /dshm-like-btn|dshm-dislike-btn|dshm-song-heart/.test(cls(x)))), JSON.stringify(likedTiles.map((tl) => cls(tl))));
+  const likedTiles = tilesOf(likesWall);
+  check('likes page wall: every liked track is the unified SongTile inside .dshm-list-wall — the same compact wall as 收听历史, the same 4-button pill on every card (queue ×2 | ♥ | 👎), no heart badge',
+    has(likesWall, (n) => cls(n) === 'dshm-list dshm-list-wall') && compactWalls(likesWall).length === 1 && likedTiles.length === 2 && likedTiles.every(isHistoryCard)
+    && !has(likesWall, (x) => /dshm-song-heart/.test(cls(x))), JSON.stringify(likedTiles.map((tl) => cls(tl))));
+  {
+    /* 卡上的 ♥ / 👎 不是摆设：点下去就是 likes.toggle / likes.setDislike（这一页 = 取消喜欢 / 标不喜欢） */
+    const spyCalls = [];
+    const spied = expand(music({ ...baseProps, likes: { toggle: (tr, v) => spyCalls.push(['like', tr.trackId || tr.id, v]), setDislike: (tr, v) => spyCalls.push(['dislike', tr.trackId || tr.id, v]) },
+      useUi: (sel) => sel({ ...uiStore.getSnapshot(), view: 'library' }), usePlayer: (sel) => sel(playerSvc.source.getSnapshot()), useLikes: likedHook }));
+    const pb = tilesOf(spied)[1] ? pillBtns(tilesOf(spied)[1]) : [];
+    if (pb.length === 4) { pb[2].props.onClick({ stopPropagation: noop }); pb[3].props.onClick({ stopPropagation: noop }); }
+    check('三十九期: ♥ / 👎 on a liked card reach likes.toggle / likes.setDislike for that track (un-like / dislike straight from the card)',
+      JSON.stringify(spyCalls) === JSON.stringify([['like', 't2', true], ['dislike', 't2', true]]), JSON.stringify(spyCalls));
+  }
   barBtns(likesWall)[0].props.onClick(); /* 形态键 → 回列表 */
   /* 3) 重新扫描且曲库为空：两页的计数位都显示 rescanning（同一插槽、同一文案） */
   libState = { status: 'loading', tracks: [], error: null };
@@ -4892,16 +4932,37 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     && /@keyframes dshm-srow-flash-busy\{[^@]*100%\{background:color-mix\(in srgb,var\(--dsw-alias-brand-primary\) 10%,transparent\);transform:scale\(1\);\}\}/.test(src)
     && /\.dshm-spin,\.dshm-state-spin[\s\S]{0,400}\.dshm-srow-flash\{animation:none;\}/.test(src) && src.indexOf(':where(.dshm-srow-busy).dshm-srow-flash') < src.indexOf('.dshm-srow-flash{animation:none;}')
     && keyCount('previewRowLoading') === 2 && /previewRowLoading: '试听准备中…',/.test(src) && /previewRowLoading: 'Preparing…',/.test(src));
-  check('tile state CSS: status text 2-line clamp; busy tile flash lands on the busy tint via :where(); cover spinner is its own 22px white ring (not in the 12px ring list); ♥/👎 overlay shows when either is on; fail colours are theme tokens; reduced-motion covers the tile flash',
+  check('tile state CSS: status text 2-line clamp; busy tile flash lands on the busy tint via :where(); cover spinner is its own 22px white ring (not in the 12px ring list); the ♥/👎 pill shows exactly when the play key shows outside 正在播放, and stays put inside 正在播放 when ♥ or 👎 is on; fail colours are theme tokens; reduced-motion covers the tile flash',
     /\.dshm-song-status\{[^}]*-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;\}/.test(src)
     && /:where\(\.dshm-song-busy\)\.dshm-song-flash\{animation-name:dshm-srow-flash-busy;\}/.test(src)
     && /\.dshm-song-cover \.dshm-spin\{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;color:#fff;/.test(src)
-    && /\.dshm-song:hover \.dshm-song-acts,\.dshm-song:focus-within \.dshm-song-acts,\.dshm-song-acts:has\(\.dshm-like-btn-on\),\.dshm-song-acts:has\(\.dshm-dislike-btn-on\)\{opacity:1;transform:translateY\(0\);\}/.test(src)
+    && /\.dshm-song:hover \.dshm-song-acts,\.dshm-song:focus-within \.dshm-song-acts,\.dshm-song-current:not\(\.dshm-now \.dshm-song\) \.dshm-song-acts,\.dshm-song-fail:not\(\.dshm-now \.dshm-song\) \.dshm-song-acts\{opacity:1;transform:translateY\(0\);\}/.test(src)
+    && /\.dshm-now \.dshm-song-acts:has\(\.dshm-like-btn-on\),\.dshm-now \.dshm-song-acts:has\(\.dshm-dislike-btn-on\)\{opacity:1;transform:translateY\(0\);\}/.test(src)
     && /\.dshm-song-fail \.dshm-song-status\{color:var\(--dsw-alias-state-error-primary\);\}/.test(src)
     && /\.dshm-song-fail \.dshm-song-ico\{background:var\(--dsw-alias-state-error-primary\);color:#fff;\}/.test(src)
     && /\.dshm-song-current \.dshm-song-cover\{box-shadow:0 0 0 2px var\(--dsw-alias-bg-base\),0 0 0 4px var\(--dsw-alias-brand-primary\);\}/.test(src)
     && /\.dshm-song-flash\{animation:none;\}/.test(src) && src.indexOf('.dshm-song-flash{animation:none;}') > src.indexOf(':where(.dshm-song-busy).dshm-song-flash')
     && !/\.dshm-srow \.dshm-playcover \.dshm-spin,\.dshm-song/.test(src));
+  /* 三十九期：操作条与播放键同步浮出 / 隐藏——两条规则的选择器从源码里各切出来，操作条去掉尾巴和「:not(.dshm-now .dshm-song)」排除项后，
+   * 触发条件必须与播放键逐项相同（改了一条没改另一条 → 这里红）；「已喜欢 / 不喜欢常驻」只留在正在播放页（.dshm-now），那一页保持原样 */
+  {
+    const selOf = (re) => { const m = src.match(re); return m ? m[0].slice(0, m[0].indexOf('{')) : ''; };
+    const icoSel = selOf(/\.dshm-song:hover \.dshm-song-ico[^{}]*\{opacity:1;transform:scale\(1\);\}/);
+    const actSel = selOf(/\.dshm-song:hover \.dshm-song-acts[^{}]*\{opacity:1;transform:translateY\(0\);\}/);
+    const norm = (sel, tail) => sel.split(',').map((s) => s.trim().replace(' ' + tail, '').replace(/:not\(\.dshm-now \.dshm-song\)/, ''));
+    const icoOn = norm(icoSel, '.dshm-song-ico');
+    const actOn = norm(actSel, '.dshm-song-acts');
+    const hasRules = src.match(/\.dshm-song-acts:has\([^)]*\)/g) || [];
+    const nowRules = src.match(/\.dshm-now \.dshm-song-acts:has\(\.dshm-(?:like|dislike)-btn-on\)/g) || [];
+    check('三十九期 sync: the card pill (♥/👎 bar) appears and disappears in lockstep with the play key — hover / focus-within / current / fail, item for item (derived from the two CSS rules); 常驻 for liked / disliked exists only inside 正在播放 (.dshm-now); both start hidden',
+      JSON.stringify(icoOn) === JSON.stringify(['.dshm-song:hover', '.dshm-song:focus-within', '.dshm-song-current', '.dshm-song-fail'])
+      && JSON.stringify(actOn) === JSON.stringify(icoOn)
+      && actSel.split(',').filter((s) => /:not\(\.dshm-now \.dshm-song\)/.test(s)).length === 2
+      && hasRules.length === 2 && nowRules.length === hasRules.length
+      && /\.dshm-song-acts\{[^{}]*opacity:0;transform:translateY\(-4px\);transition:opacity \.15s,transform \.15s;\}/.test(src)
+      && /\.dshm-song-ico\{[^{}]*opacity:0;transform:scale\(\.86\);transition:opacity \.18s,transform \.18s;/.test(src),
+      JSON.stringify({ playKey: icoOn, pill: actOn, hasRules }));
+  }
   recoState = savedReco;
   uiStore.set({ view: 'library', downloadFloat: null });
 }
@@ -5236,6 +5297,26 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   const row2 = walk(plDetail2).find((n) => /(^| )dshm-row( |$)/.test(cls(n)) && textOf(n).includes('测试歌曲'));
   row2.props.onClick();
   check('clicking a row starts at that row (index into the playable list)', playsPl.length === 2 && playsPl[1].idx === 0 && playsPl[1].opts.shuffle === false);
+  /* 三十九期：歌单详情的封面墙 = 与收听历史同一面墙（compact 密度 + 四钮操作条，含 ♥/👎）；可播的行两颗队列钮照常接线 */
+  {
+    const qCalls = []; const realPN = playerSvc.playNext; const realQE = playerSvc.queueEnd;
+    playerSvc.playNext = (tr) => qCalls.push('next:' + tr.id); playerSvc.queueEnd = (tr) => qCalls.push('end:' + tr.id);
+    let plTiles = [];
+    let qPl = [];
+    try {
+      /* 渲染和点击都要在桩生效期间做完（onClick 闭包里抓的是当时的 player） */
+      playlistsOpenDefault = { id: 'pl9', data: playlistsMock.list[0] };
+      const plWallTree = withWallMode(() => expand(music({ ...realProps, usePlayer: outsidePlayer, useLibrary: withAudio })));
+      plTiles = tilesOf(plWallTree);
+      const playable = plTiles.find((tl) => has(tl, (x) => (x.children || []).includes('测试歌曲')));
+      const pb = playable ? pillBtns(playable) : [];
+      if (pb.length === 4) { pb[0].props.onClick({ stopPropagation: noop }); pb[1].props.onClick({ stopPropagation: noop }); }
+      qPl = compactWalls(plWallTree).length;
+    } finally { playerSvc.playNext = realPN; playerSvc.queueEnd = realQE; }
+    check('三十九期: the playlist-detail wall is the same compact wall as 收听历史 — every tile carries the 4-button pill (queue ×2 | ♥ | 👎); the queue buttons still reach player.playNext / queueEnd',
+      qPl === 1 && plTiles.length === 2 && plTiles.every(isHistoryCard) && JSON.stringify(qCalls) === JSON.stringify(['next:t1', 'end:t1']),
+      JSON.stringify({ walls: qPl, tiles: plTiles.length, pills: plTiles.map(pillLabels), q: qCalls }));
+  }
   /* 全部不可播 → 行内错误而不是静默 */
   playlistsOpenDefault = { id: 'pl0', data: { id: 'pl0', title: '空壳', source: 'generate', items: [{ trackId: 'zz', artist: 'a', title: 'b', durationMs: 1000, reason: 'r', position: 0 }], durationMs: 1000 } };
   const plDetail3 = expand(music({ ...realProps, usePlayer: outsidePlayer, useLibrary: withAudio }));
@@ -9203,7 +9284,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     check('§3.17 空歌单：一句话，没有「播放全部」', textOf(viewOf(lib17({}))).includes('这张歌单里还没有歌') && !btn17(viewOf(lib17({})), '播放全部'));
     on.close();
 
-    /* 三十七期：点开的歌单也跟随形态键——封面墙形态 = tile（与本地歌单详情同一套：noActs、♥/👎 不摆、右上两颗队列钮） */
+    /* 三十七期：点开的歌单也跟随形态键——封面墙形态 = tile；三十九期：与本地歌单详情、收听历史同一面墙（compact 密度 + 四钮操作条，含 ♥/👎） */
     h17.tracks = async () => ({ ok: true, status: 200, json: async () => ({ tracks: rows17(0, 2), more: true }) });
     on.openPlaylist({ provider: 'netease', id: 1, name: '夜跑', coverUrl: 'http://img/c.jpg', trackCount: 3 });
     await settle(); await settle();
@@ -9216,11 +9297,10 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     const tiles2 = v17w ? walk(v17w).filter((nd) => cls(nd).split(' ').includes('dshm-song')) : [];
     const tileQBtns = (tile) => { const q = tile && walk(tile).find((nd) => cls(nd) === 'dshm-song-acts'); return q ? q.children : []; };
     const coverBtn = (tile) => walk(tile).find((nd) => nd.type === 'button' && cls(nd).split(' ').includes('dshm-song-cover'));
-    check('§3.17 封面墙形态的详情：曲目摆成 tile（封面 + 歌名 / 歌手）、不放 ♥/👎、右上角浮「下一首播放 / 加入播放列表末尾」，不再有曲目行',
-      tiles2.length === 2 && !!coverBtn(tiles2[1]) && !walk(tiles2[1]).some((nd) => /\bdshm-like-btn\b/.test(cls(nd)) || /\bdshm-dislike-btn\b/.test(cls(nd)))
-      && tileQBtns(tiles2[0]).map((b) => b.props['aria-label']).join(',') === 'queuePlayNext,queueAddEnd'
-      && tileQBtns(tiles2[0]).every((b) => cls(b) === 'dshm-iconbtn dshm-song-queue') && rowsOf(v17w).length === 0,
-      JSON.stringify({ tiles: tiles2.length, rows: v17w ? rowsOf(v17w).length : -1 }));
+    check('§3.17 封面墙形态的详情：曲目摆成 tile（封面 + 歌名 / 歌手），同一面 compact 墙、每张卡同一条四钮操作条（下一首播放 | 加入末尾 | ♥ | 👎），不再有曲目行',
+      tiles2.length === 2 && !!coverBtn(tiles2[1]) && sameWallAsHistory(v17w) && pillLabels(tiles2[1]) === 'queuePlayNext,queueAddEnd,likeBtn,dislikeBtn'
+      && tileQBtns(tiles2[0]).slice(0, 2).every((b) => cls(b) === 'dshm-iconbtn dshm-song-queue') && rowsOf(v17w).length === 0,
+      JSON.stringify({ tiles: tiles2.length, walls: v17w ? compactWalls(v17w).length : -1, rows: v17w ? rowsOf(v17w).length : -1, pills: tiles2.map(pillLabels) }));
     coverBtn(tiles2[1]).props.onClick({});
     tileQBtns(tiles2[0])[0].props.onClick({ stopPropagation: noop });
     tileQBtns(tiles2[0])[1].props.onClick({ stopPropagation: noop });

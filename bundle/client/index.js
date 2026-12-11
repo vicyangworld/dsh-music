@@ -3731,9 +3731,14 @@ window.__ModuleLoader__.load({
 .dshm-song-eq .dshm-eq i{background:#fff;}
 .dshm-song-tag{position:absolute;left:6px;top:6px;max-width:calc(100% - 12px);padding:2px 7px;border-radius:99px;background:rgba(15,17,21,.66);color:#fff;font-size:11px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:opacity .15s;}
 /* 三十八期：卡片的统一悬浮操作条——固定右上角，一排「队列 | 喜欢」四钮（每颗 24、间距 3、内边距 3 = 111px），
- * 封面墙最小 124px 容得下；悬停 / 键盘聚焦 / 已喜欢（或已不喜欢）时浮出；悬停时左上角的场景标签让位（淡出），不与操作条打架 */
+ * 封面墙最小 124px 容得下；悬停时左上角的场景标签让位（淡出），不与操作条打架。
+ * 三十九期：操作条与封面正中的播放键是同一盏灯——光标悬浮 / 键盘聚焦一起亮，光标离去一起灭；
+ * 正在播放、播放失败的卡片跟着播放键常驻。触发条件与上面 .dshm-song-ico 那条逐项相同，改一条必须同改另一条。
+ * 正在播放页的队列墙不在此列（保持原样）：那里仍是三十八期的规矩，见下。 */
 .dshm-song-acts{position:absolute;right:6px;top:6px;z-index:2;display:flex;gap:3px;padding:3px;border-radius:99px;background:rgba(15,17,21,.72);backdrop-filter:blur(6px);opacity:0;transform:translateY(-4px);transition:opacity .15s,transform .15s;}
-.dshm-song:hover .dshm-song-acts,.dshm-song:focus-within .dshm-song-acts,.dshm-song-acts:has(.dshm-like-btn-on),.dshm-song-acts:has(.dshm-dislike-btn-on){opacity:1;transform:translateY(0);}
+.dshm-song:hover .dshm-song-acts,.dshm-song:focus-within .dshm-song-acts,.dshm-song-current:not(.dshm-now .dshm-song) .dshm-song-acts,.dshm-song-fail:not(.dshm-now .dshm-song) .dshm-song-acts{opacity:1;transform:translateY(0);}
+/* 正在播放页（.dshm-now 里的队列墙）保持原样：已表态的 ♥ / 👎 让操作条常驻，其余仍只认悬浮 / 聚焦 */
+.dshm-now .dshm-song-acts:has(.dshm-like-btn-on),.dshm-now .dshm-song-acts:has(.dshm-dislike-btn-on){opacity:1;transform:translateY(0);}
 .dshm-song:hover .dshm-song-tag,.dshm-song:focus-within .dshm-song-tag{opacity:0;}
 .dshm-song-acts .dshm-like-btn,.dshm-song-acts .dshm-dislike-btn,.dshm-song-acts .dshm-song-queue{width:24px;height:24px;color:#fff;}
 .dshm-song-acts .dshm-song-queue:hover,.dshm-song-acts .dshm-like-btn:hover,.dshm-song-acts .dshm-dislike-btn:hover{background:rgba(255,255,255,.18);}
@@ -11054,8 +11059,9 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
     }
     /* §3.17 在线歌单详情：封面 + 名字 + 播放全部（正在播这张歌单 → 暂停 / 继续）；下面是曲目行，点一行从这行起播、
      * 取流直接播（不在曲库里、不入库、不进主机队列）。一页 100 首，滚到底再取下一页。
-     * 三十七期：曲目形态跟随 ListBar 的形态键（listMode）——曲目单 = 行，封面墙 = tile（与本地歌单详情同一套：
-     * 墙里不放 ♥/👎，右上角浮「下一首播放 / 加入末尾」；在线曲目都有取流地址，永远可排队）。 */
+     * 三十七期：曲目形态跟随 ListBar 的形态键（listMode）——曲目单 = 行，封面墙 = tile（与本地歌单详情同一面墙：
+     * 三十九期：四页的卡片统一成收听历史那一种——同一密度、同一条四钮操作条「下一首播放 | 加入末尾 | ♥ | 👎」；
+     * 在线曲目都有取流地址，永远可排队）。 */
     function OnlinePlaylistView({ t, online, useOnline, player, usePlayer, likes, useLikes, listMode, openArtistPage }) {
       const o = useOnline((s) => s.open);
       const currentId = usePlayer((s) => (s.track ? s.track.id : null));
@@ -11086,11 +11092,10 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             : o.state === 'empty'
               ? h(EmptyState, { icon: h(IconQueue, { size: 28 }), title: t('onlinePlEmpty') })
               : listMode === 'wall'
-                ? /* 封面墙形态：与曲库同一面 SongWall（同 tile / 同操作条；noActs 只去 ♥/👎，右上角队列钮照浮）。
-                     在线曲目都有取流地址 → 每张卡永远可排队。 */
+                ? /* 封面墙形态：与曲库同一面 SongWall（同 tile / 同操作条）；在线曲目都有取流地址 → 每张卡永远可排队。 */
                   h(SongWall, {
                     className: 'dshm-wall-compact', items: o.tracks.map((_tr, i) => list[i]),
-                    isCurrent: (tr) => currentId === tr.id, playing, t, likes, useLikes, noActs: true,
+                    isCurrent: (tr) => currentId === tr.id, playing, t, likes, useLikes,
                     onOpenArtist: openArtistPage,
                     onPlay: (tr) => playFrom(o.tracks.findIndex((x) => x.platformId === tr.platformId)), onToggle: player.toggle,
                     onQueue: (tr2, where) => (where === 'end' ? player.queueEnd(tr2) : player.playNext(tr2)),
@@ -11709,7 +11714,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         const tracksNode = rows.length
           ? (listMode === 'wall'
             ? h(SongWall, {
-                className: 'dshm-wall-compact', items: rows, t, likes, useLikes, noActs: true,
+                className: 'dshm-wall-compact', items: rows, t, likes, useLikes,
                 isCurrent: (r) => currentId === r.id, playing,
                 onOpenArtist: openArtistPage,
                 onPlay: (r) => start(rows, r, d), onToggle: player.toggle,
@@ -12515,9 +12520,10 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         onPlayNext: (tr) => player.playNext(tr), /* §3.4 */
         onQueueEnd: (tr) => player.queueEnd(tr),
       });
-      /* 三十二期：封面墙形态——同一份 shownList / 分组，tile 点一下 = 从这首起播整个筛选结果 */
+      /* 三十二期：封面墙形态——同一份 shownList / 分组，tile 点一下 = 从这首起播整个筛选结果
+       * 三十九期：与收听历史同一面墙（dshm-wall-compact：同一密度、同一条四钮操作条）；专辑页的曲目墙也走这里 */
       const wallTracks = (list, onPlay) => h(SongWall, {
-        items: list, isCurrent: (tr) => currentId === tr.id, playing, t, likes, useLikes,
+        className: 'dshm-wall-compact', items: list, isCurrent: (tr) => currentId === tr.id, playing, t, likes, useLikes,
         onPlay, onToggle: player.toggle, onOpenArtist: openArtistPage,
         onQueue: (tr, where) => (where === 'end' ? player.queueEnd(tr) : player.playNext(tr)),
       });
@@ -12669,7 +12675,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                   favsHead,
                   h(SongWall, {
                     className: 'dshm-wall-compact', items: likedFiltered,
-                    isCurrent: (tr) => currentId === tr.id, playing, t, likes, useLikes, noActs: true, onOpenArtist: openArtistPage,
+                    isCurrent: (tr) => currentId === tr.id, playing, t, likes, useLikes, onOpenArtist: openArtistPage,
                     onPlay: (tr) => playLiked(tr), onToggle: player.toggle, hintOf: (tr) => (tr.audioUrl ? '' : t('favsCardMuted')),
                     onQueue: (tr, where) => (tr.audioUrl ? (where === 'end' ? player.queueEnd(tr) : player.playNext(tr)) : null),
                   }),
@@ -12808,7 +12814,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                   h(IconSearch, { size: 14 }),
                   h('span', { className: 'dshm-ellipsis' }, t('searchWebTitle')),
                   h('span', { className: 'dshm-group-count' }, remoteList.length + ' ' + t('tracksUnit'))),
-                h(SongWall, { className: 'dshm-wall-remote', items: remoteList.filter((it) => it.kind !== 'artist'), t, likes, useLikes,
+                /* 三十九期：同一页里的两面墙同一密度（本地结果在上、网络结果在下） */
+                h(SongWall, { className: 'dshm-wall-compact dshm-wall-remote', items: remoteList.filter((it) => it.kind !== 'artist'), t, likes, useLikes,
                   onPlay: playRemote, onToggle: player.toggle, onOpenArtist: openArtistPage, warm, useWarm,
                   onQueue: (it, where) => queueSong(it, where, player, tracks, warm, setPlayNotice, t) }),
                 remoteList.filter((it) => it.kind === 'artist').map((item, i) => RemoteRow(item, i)))
@@ -13253,11 +13260,12 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       ];
     }
 
-    /* 三十八期：卡片形态的统一悬浮操作条——每张卡一律「队列两颗 | 喜欢两颗」四钮，同一套深底白字胶囊，悬停 / 键盘聚焦 / 已喜欢时浮出。
-     * likes 不存在（没有喜欢服务的墙）只给队列两颗；noLikes 墙（整面都是已喜欢）跳过 ♥/👎 但仍给队列。 */
-    function SongCardActions({ t, item, likes, useLikes, onQueue, pending, noLikes }) {
+    /* 三十八期：卡片形态的统一悬浮操作条——每张卡一律「队列两颗 | 喜欢两颗」四钮，同一套深底白字胶囊，悬停 / 键盘聚焦时浮出
+     * （三十九期：显隐与播放键同步，见样式表 .dshm-song-acts）。
+     * likes 不存在（没有喜欢服务的墙）只给队列两颗。 */
+    function SongCardActions({ t, item, likes, useLikes, onQueue, pending }) {
       const liked = useLikes ? useLikes((st) => !!st.keys[likeKey(item)]) : false;
-      const canLike = !!likes && !noLikes;
+      const canLike = !!likes;
       return h('span', { className: 'dshm-song-acts' },
         onQueue ? queueButtons(t, onQueue, item, !!pending, 14, 'dshm-song-queue') : null,
         canLike ? h('button', {
@@ -13274,7 +13282,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
      * 封面即按钮（点 = 从这首起播整列；缓存中转圈、失败 ⚠ 可重试），下面一行歌名 + 歌手；
      * 悬停浮出统一操作条（队列 | 喜欢四钮，见 SongCardActions）；正在播放 = 品牌色环 + 左下角均衡器；
      * 探索类推荐在左上角挂场景标签。 */
-    function SongTile({ t, item, likes, useLikes, onPlay, onToggle, onOpenArtist, isCurrent, playing, warm, useWarm, tag, noActs, onQueue, hintOf }) {
+    function SongTile({ t, item, likes, useLikes, onPlay, onToggle, onOpenArtist, isCurrent, playing, warm, useWarm, tag, onQueue, hintOf }) {
       const { pending, failed, pendingLabel, failLabel, statusText } = useWarmState(item, warm, useWarm, t);
       const playLabel = pending ? pendingLabel : failed ? failLabel : (isCurrent && playing ? t('pause') : t('previewLabel'));
       const hint = hintOf ? hintOf(item) : '';
@@ -13313,8 +13321,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                 }, item.artist)
               : (item.artist || t('unknownArtist'))),
           statusText ? h('span', { className: 'dshm-song-status', title: statusText }, statusText) : null),
-        /* noActs = 这面墙不放 ♥/👎（整面都是已喜欢），队列钮照浮 */
-        h(SongCardActions, { t, item, likes, useLikes, onQueue, pending, noLikes: !!noActs }));
+        h(SongCardActions, { t, item, likes, useLikes, onQueue, pending }));
     }
 
     /* 一面墙：role=list 的网格，tagOf 给探索类推荐挂场景标签；isCurrent 可传函数（按 item / 下标判断当前播放）。 */
