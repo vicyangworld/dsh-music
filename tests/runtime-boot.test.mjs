@@ -15,7 +15,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import { readFile, realpath, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { syncBuiltinESMExports } from 'node:module'
@@ -35,6 +35,8 @@ const HAS_FFPROBE = spawnSync('ffprobe', ['-version'], { stdio: 'ignore' }).stat
 /** 本机 PATH / 常见目录上有没有 yt-dlp：三十五期的 YouTube 兜底靠它搜 + 取直链；
  *  有 → stream-find 用例喂假 YouTube 搜索（兜底命中）；没有 → 兜底安静退回，照旧 no-match。 */
 const HAS_YTDLP = spawnSync('yt-dlp', ['--version'], { stdio: 'ignore' }).status === 0
+/** bootFetch 钩子（§4.5b 用）：boot 前塞一个函数，离线桩先问它——「要出网但不出真网」的用例靠它接住透传请求。 */
+let bootFetch = null
 const PKG = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../bundle/package.json', import.meta.url)), 'utf8'))
 
 /** 必须在的路由（kind + 路径）。按清单条目分组——哪条功能该注册什么，这里就是账。 */
@@ -155,9 +157,15 @@ function boot(config = {}, { withTools = true } = {}) {
   const timersBefore = leftTimers()
   const realFetch = globalThis.fetch
   const fetched = []
+  /* bootFetch 钩子（§4.5b 用）：用例在 boot 前塞一个 fetch，离线桩先问它——音频桩这类「要出网但不出真网」
+   * 的用例靠它把透传上游的请求接住，不用改 boot 的返回。 */
   globalThis.fetch = function offlineFetch(...args) {
     const url = String(args[0] instanceof Request ? args[0].url : args[0])
     fetched.push(url)
+    if (typeof bootFetch === 'function') {
+      const hit = bootFetch(url, args)
+      if (hit) return hit
+    }
     if (isLoopback(url)) return realFetch.apply(this, args)
     return Promise.resolve(new Response('offline (test)', { status: 503 }))
   }
@@ -417,6 +425,41 @@ test('§4.5 跨平台找整首：GET /dsh-music/stream-find —— 缺 title 回
   const n = app.fetched().length
   await app.call('GET', '/dsh-music/stream-find?title=El%20Dorado%20(Dubstep%20Remix)&artist=Two%20Steps%20From%20Hell&durationMs=186000&skip=netease:190321')
   assert.equal(app.fetched().length, n, '命中缓存，不再搜')
+})
+
+/* 三十五期 bugfix：stream-find 换到 provider=youtube 后，客户端拿这个地址去 /dsh-music/stream 取流——
+ * 路由不能回「youtube 未启用取流」（extraProviders 要接进 stream 服务）。
+ * 用假 yt-dlp（resolve 分支给直链）：问 stream-info 拿到 ok + 地址；再问 stream 时把「透传上游」那一步的
+ * fetch 换成 200 音频桩（离线桩回 503 会被记成 UPSTREAM_FAILED，看不到透传本身）——200 即认。 */
+test('§4.5b /dsh-music/stream 认 provider=youtube（extraProviders）：stream-info 给地址、stream 透传出音频', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dshm-yt-'))
+  const log = join(dir, 'calls.log')
+  const script = join(import.meta.dirname, 'helpers', 'fake-tool.mjs')
+  const wrap = async (name) => {
+    const p = join(dir, name)
+    await writeFile(p, `#!/bin/sh\nexport FAKE_LOG="${log}" FAKE_SCENARIO="a" FAKE_SELF="${name}"\nexec "${process.execPath}" "${script}" "$@"\n`, { mode: 0o755 })
+    return p
+  }
+  const [ytdlpPath, ffmpegPath, ffprobePath] = await Promise.all([wrap('yt-dlp'), wrap('ffmpeg'), wrap('ffprobe')])
+  /* stream 这条：透传上游的 fetch 换成 200 音频桩，盯的是「地址认得 + 透传链通」，不是真出网。
+   * （registerStreamRoutes 在装配时抓的是当时的 globalThis.fetch——离线桩——所以走 bootFetch 钩子：
+   *   boot 之前把「音频地址回 200、其余照旧」塞进钩子，离线桩会先问它。） */
+  bootFetch = (url) => (/googlevideo|\.mp4|\.m4a|\.webm|youtube/.test(url)
+    ? Promise.resolve(new Response(new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]), { status: 200, headers: { 'content-type': 'audio/mp4', 'content-length': '8' } }))
+    : null)
+  t.after(() => { bootFetch = null })
+  const app = boot({ ytdlpPath, ffmpegPath, ffprobePath })
+  t.after(() => app.shutdown())
+  const info = await app.call('GET', '/dsh-music/stream-info?provider=youtube&id=good1')
+  assert.equal(info.status, 200, 'stream-info 认 youtube：' + JSON.stringify(info.body))
+  assert.equal(info.body.ok, true)
+  assert.match(info.body.url, /^https:\/\//, '给的是音频直链')
+  const st = await app.call('GET', '/dsh-music/stream?provider=youtube&id=good1')
+  assert.ok(st.status === 200 || st.status === 206, 'stream 透传出音频：' + st.status + ' ' + JSON.stringify(st.body).slice(0, 120))
+  /* 不认识的 provider 照旧 404 未启用取流 */
+  const bad = await app.call('GET', '/dsh-music/stream-info?provider=nowhere&id=x')
+  assert.equal(bad.status, 404)
+  assert.equal(bad.body.case, 'no-audio')
 })
 
 test('§4.5 重启续播端到端：上报 → 停用落盘 → 同一份数据再起 → 接着上次', async (t) => {

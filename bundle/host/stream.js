@@ -155,6 +155,7 @@ export function createStreamUrlCache(opts = {}) {
  */
 export function createStreamService(opts = {}) {
   const providers = opts.providers || {}
+  const extraProviders = opts.extraProviders || {} // 三十五期：stream-find 注册的额外平台（如 youtube）；/dsh-music/stream 也认
   const accounts = opts.accounts || null
   const logger = opts.logger || null // 与其他 Host 模块同形：{ warn(msg) }
   const cache = opts.cache || createStreamUrlCache({ now: opts.now })
@@ -168,7 +169,9 @@ export function createStreamService(opts = {}) {
 
   /** 平台实例是否支持取流（注册表 caps.stream）。 */
   function providerHasStream(provider) {
-    const p = providers[provider]
+    /* 三十五期：extraProviders（如 YouTube 的 yt-dlp 直链平台）只挂在 stream-find 上，
+     * /dsh-music/stream 也认——否则客户端换成 provider=youtube 的地址后在这里被挡成「未启用取流」。 */
+    const p = providers[provider] || extraProviders[provider]
     return !!p && typeof p.stream === 'function'
   }
 
@@ -184,7 +187,8 @@ export function createStreamService(opts = {}) {
 
     let value
     try {
-      value = await providers[key].stream(cookieOf(key), trackId, q)
+      const p = providers[key] || extraProviders[key]
+      value = await p.stream(cookieOf(key), trackId, q)
     } catch (err) {
       if (logger) logger.warn(`dsh-music: 取流失败 ${key} ${trackId} ${q}: ${err && err.message ? err.message : String(err)}`)
       return { ok: false, code: 'NO_STREAM', case: 'no-audio', message: '取流失败' }

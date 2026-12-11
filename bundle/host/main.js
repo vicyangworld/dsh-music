@@ -138,8 +138,6 @@ export function apply(ctx, config = {}) {
   const onboarding = createOnboarding({ storage, library, starter, config, logger })
   // QQ 音乐 / 网易云 / 汽水音乐喜欢列表只读导入：默认开启但完全被动（不登录、不同步就不发任何请求）；config.likedSync=false 关闭。
   const accounts = createAccounts({ storage, logger })
-  // 0.8.29 取流：客户端向平台要临时播放地址（面板同款；4 分钟地址缓存），拿不到回退本地音频
-  const stream = createStreamService({ providers: providerInstances, accounts, logger })
   /* 三十五期：YouTube 整首兜底——平台只给 30 秒试听 / 都要会员时，到 YouTube 搜同一个录音要音频直链
    * （media-core 的 ytsearch 打分择优 + resolveAudioUrl；不下载、不绕限制，浏览器直接拉流）。
    * 注册成 stream-find 的 finder：平台循环搜不到同名录音、或都只给试听时才会问到它。 */
@@ -153,9 +151,9 @@ export function apply(ctx, config = {}) {
     if (!url) return null
     return { provider: 'youtube', id: best.entry.id, title: title || '', artist: artist || '', durationMs: Math.round((Number(best.entry.duration) || 0) * 1000), quality: 'high' }
   }
-  /* YouTube 直链平台：注册进 stream 的平台表，让 /dsh-music/stream?provider=youtube&id=<videoId> 真能播——
-   * stream 按 provider 调 providers[p].stream(cookie, id) 拿地址，yt-dlp 给的就是整首（不下载、不绕限制）。
-   * search 留空：finder 已经用 media-core 搜过了，这里不再重复搜索。 */
+  /* YouTube 直链平台：注册进 stream-find 的平台表（跨平台找整首时问它），同时进 stream 的 extraProviders——
+   * 客户端换成 provider=youtube 的地址后，/dsh-music/stream 也认（三十五期 bugfix：stream-find 找到了、
+   * stream 路由却回「未启用取流」）。search 留空：finder 已经用 media-core 搜过了，这里不再重复搜索。 */
   const youtubeStream = {
     stream: async (cookie, id) => {
       const url = await ytCore.resolveAudioUrl(id)
@@ -163,6 +161,8 @@ export function apply(ctx, config = {}) {
     },
     search: async () => [],
   }
+  // 0.8.29 取流：客户端向平台要临时播放地址（面板同款；4 分钟地址缓存），拿不到回退本地音频
+  const stream = createStreamService({ providers: providerInstances, extraProviders: { youtube: youtubeStream }, accounts, logger })
   // 跨平台找整首：原平台只给 30 秒试听 / 放不了时，到别的平台搜同一个录音再问它要整首（不绕过限制）
   const streamFind = createStreamFinder({ stream, providers: { ...providerInstances, youtube: youtubeStream }, accounts, logger, finder: ytFinder })
   const likedSync = config.likedSync === false ? null : createLikedSync({
