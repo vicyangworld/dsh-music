@@ -7390,9 +7390,9 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     const ciA = ciOf(ctlRender(withOn, playerState)); /* 图标得在 composerAnchor 设好之后渲染，它闭包里的 ref 才是带几何的替身 */
     const clickCi = () => { const m = setCalls.length; ciA.props.onClick({}); return { styles: setCalls.slice(m).filter((v) => v && v.style).map((v) => v.style), vals: setCalls.slice(m) }; };
     const c1 = clickCi();
-    check('§3.7 改版：点图标（28×28）→ 打开；迷你页 position:fixed 贴着图标上方（底边离图标 8px）、右缘对齐、宽 340、最高 420、层级 1200（模态遮罩 1300 之下）',
-      c1.vals.includes(true) && c1.styles.length === 1 && c1.styles[0].position === 'fixed' && c1.styles[0].width === 340 && c1.styles[0].zIndex === 1200
-      && c1.styles[0].bottom === 900 - 700 + 8 && c1.styles[0].left === 1028 - 340 && c1.styles[0].maxHeight === 420 && c1.styles[0].top === undefined,
+    check('§3.7 改版：点图标（28×28）→ 打开；迷你页 position:fixed 贴着图标上方（底边离图标 8px）、右缘对齐、宽 320、最高 360、层级 1200（模态遮罩 1300 之下）',
+      c1.vals.includes(true) && c1.styles.length === 1 && c1.styles[0].position === 'fixed' && c1.styles[0].width === 320 && c1.styles[0].zIndex === 1200
+      && c1.styles[0].bottom === 900 - 700 + 8 && c1.styles[0].left === 1028 - 320 && c1.styles[0].maxHeight === 360 && c1.styles[0].top === undefined,
       JSON.stringify(c1.styles[0]));
     composerAnchor = { left: 1000, top: 100, right: 1028, bottom: 128 };
     const c2 = clickCi();
@@ -7400,7 +7400,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     const c3 = clickCi();
     composerAnchor = null;
     check('§3.7 改版：图标贴近顶部（上方不足 220px）→ 页翻到图标下方；上方只剩一点 → 页高按剩余空间封顶；左缘夹进视口（不出界）',
-      c2.styles[0].top === 128 + 8 && c2.styles[0].bottom === undefined && c2.styles[0].maxHeight === 420
+      c2.styles[0].top === 128 + 8 && c2.styles[0].bottom === undefined && c2.styles[0].maxHeight === 360
       && c3.styles[0].bottom === 900 - 240 + 8 && c3.styles[0].maxHeight === 224 && c3.styles[0].left === 8,
       JSON.stringify([c2.styles[0], c3.styles[0]]));
 
@@ -7450,8 +7450,19 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       sections.join('>'));
     const firstIcon = (node) => walk(node).find((nd) => nd.type === 'svg'); /* 图标都是 makeIcon 出来的 function Icon → 展开后是 svg，宽高 = size */
     const sizes = ['modeOne', 'prev', 'pause', 'next', 'mute'].map((k) => { const ic = firstIcon(btn(k)[0]); return ic ? ic.props.width : null; });
-    check('§3.7 改版（二）：钮里的图标收紧一档——播放模式 15 / 上一首·下一首 16 / 播放暂停 16 / 静音 14',
-      JSON.stringify(sizes) === JSON.stringify([15, 16, 16, 16, 14]), JSON.stringify(sizes));
+    check('§3.7 改版（二）：钮里的图标收紧一档——播放模式 14 / 上一首·下一首 15 / 播放暂停 15 / 静音 13',
+      JSON.stringify(sizes) === JSON.stringify([14, 15, 15, 15, 13]), JSON.stringify(sizes));
+    { /* 三次调整：整页收紧——页头封面 / 页签图标 / ♥ ··· 都各小一号（样式里的字号、内边距在下面的 CSS 断言里对） */
+      const coverBox = dlgAll.find((nd) => cls(nd).split(' ').includes('dshm-pop-cover'));
+      const coverIn = coverBox ? walk(coverBox).find((nd) => cls(nd).split(' ').includes('dshm-cover')) : null;
+      const tabIcon = firstIcon(tabs[0]);
+      const likeEl = dlgAll.find((nd) => cls(nd) === 'dshm-like-btn');
+      const moreEl = dlgAll.find((nd) => nd.type === 'button' && nd.props['aria-haspopup'] === 'menu');
+      check('§3.7 改版（三）：整页收紧——页头封面 32×32（Cover 内联宽高）、页签图标 11、♥ / ··· 里的图标 14',
+        !!coverIn && coverIn.props.style.width === 32 && coverIn.props.style.height === 32 && !!tabIcon && tabIcon.props.width === 11
+        && !!likeEl && !!firstIcon(likeEl) && firstIcon(likeEl).props.width === 14 && !!moreEl && !!firstIcon(moreEl) && firstIcon(moreEl).props.width === 14,
+        JSON.stringify({ cover: coverIn ? [coverIn.props.style.width, coverIn.props.style.height] : null, tab: tabIcon ? tabIcon.props.width : null }));
+    }
     const sl = slidersOf(ctlRender(withOn, playerState, null, ['Slider']));
     check('§3.7 改版：进度条读 position / duration（42/200 → 21%），音量条读 volume（0.8）；两根都有名字',
       sl.length === 2 && sl[0].props.label === 'seekLabel' && Math.round(sl[0].props.value * 100) === 21 && sl[1].props.label === 'volume' && sl[1].props.value === 0.8
@@ -7498,8 +7509,12 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       rows2.forEach((r) => r.props.onClick({}));
       const ctlBtns = qp ? walk(qp).filter((nd) => nd.type === 'button' && ['queuePlayNext', 'queueMoveEnd', 'queueRemove'].includes(nd.props.title)) : [];
       check('§3.7 改版：播放列表页签 = 队列行（当前行带 dshm-row-current；行尾 下一首播放 / 移到末尾 / 移除，当前行没有「下一首播放」、末行没有「移到末尾」，同 §3.4）；点普通行 → jumpTo(行号)，点当前行 → toggle',
-        rows.length === 2 && rows[1].props.className === 'dshm-row dshm-row-current' && ctlBtns.length === 4 && rows2.length === 2 && hit.jump.join() === '0' && hit.toggle === 1,
+        rows.length === 2 && rows[1].props.className === 'dshm-row dshm-row-current' && ctlBtns.length === 4 && rows2.length === 2 && hit.jump.join() === '0' && hit.toggle === 1
+        && rows.every((r) => walk(r).some((nd) => cls(nd).split(' ').includes('dshm-cover') && nd.props.style && nd.props.style.width === 32)),
         'rows=' + rows.length + ' ctl=' + ctlBtns.length + ' ' + JSON.stringify(hit));
+      check('§3.7 改版（三）：TrackRow 的封面尺寸是可选的（coverSize，默认 40）——迷你页里传 32，别处不传还是 40',
+        /function TrackRow\([^)]*coverSize = 40 \}\) \{/.test(src) && (src.match(/h\(Cover, \{ track, size: coverSize \}\)/g) || []).length === 1,
+        'TrackRow 签名里的 coverSize / Cover 用 coverSize');
       check('§3.7 改版：队列空 → 一句空状态，不出列表', !!panelOf(empty) && textOf(panelOf(empty)).includes('queueEmpty') && !walk(empty).some((nd) => cls(nd) === 'dshm-queue-list'));
     }
     { /* ··· 菜单：向下展开；打开正在播放 / 不喜欢 / 歌词不对 都先收页再去整页 */
@@ -7590,12 +7605,20 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     check('§3.7 关回来：迷你条恢复', walk(expand(mini(miniProps))).some((nd) => cls(nd) === 'dshm-mini'));
     check('locale: §3.7 keys exist in both zh and en', ['setComposerLabel', 'setComposerHint', 'composerOpen', 'composerOpenAria'].every((k) => (src.match(new RegExp('\\b' + k + ':', 'g')) || []).length === 2),
       JSON.stringify(['setComposerLabel', 'setComposerHint', 'composerOpen', 'composerOpenAria'].map((k) => [k, (src.match(new RegExp('\\b' + k + ':', 'g')) || []).length])));
-    check('§3.7 改版（二） 样式：图标 28×28（同宿主模型选择器的高）只装三根柱（.dshm-eq 的上边距归零）；走带条贴底（.dshm-pop-bar 不伸缩、带上分隔线）、钮 28 / 播放 34；旧的封面 / 角标样式清干净；页 portal 在 .dshm-panel 之外所以自带焦点环；进了减弱动效名单',
+    check('§3.7 改版（二） 样式：图标 28×28（同宿主模型选择器的高）只装三根柱（.dshm-eq 的上边距归零）；走带条贴底（.dshm-pop-bar 不伸缩、带上分隔线）、钮 26 / 播放 32；旧的封面 / 角标样式清干净；页 portal 在 .dshm-panel 之外所以自带焦点环；进了减弱动效名单',
       /\.dshm-composer \.dshm-ci\{[^}]*width:28px;height:28px/.test(src) && /\.dshm-ci \.dshm-eq\{margin:0;height:12px;gap:2px;\}/.test(src)
       && /\.dshm-pop-bar\{flex:none;[^}]*border-top:1px solid var\(--dsw-alias-border-l1\);\}/.test(src)
-      && /\.dshm-pop-transport \.dshm-iconbtn\{width:28px;height:28px;\}/.test(src) && /\.dshm-pop-play\.dshm-playbtn\{width:34px;height:34px;/.test(src)
+      && /\.dshm-pop-transport \.dshm-iconbtn\{width:26px;height:26px;\}/.test(src) && /\.dshm-pop-play\.dshm-playbtn\{width:32px;height:32px;box-shadow:none;\}/.test(src)
       && /\.dshm-pop\{--dshm-love:#[0-9a-f]+;/.test(src) && /\.dshm-pop :is\(button,\[role="button"\],\[role="slider"\],\[tabindex\]\):focus-visible\{/.test(src)
       && src.includes('.dshm-ci,.dshm-pop{animation:none;transition:none;}') && !/\.dshm-ci-badge|\.dshm-ci\[data-cover/.test(src));
+    check('§3.7 改版（三） 样式：整页 320×360（不够高按剩余空间压）；页头 32 封面 + 8px 内边距、♥ ··· 24；页签 11.5px；歌词行 13px·1.45·上下 3px、当前句 15；播放列表行 4px 6px；走带钮 26 / 播放 32 / 音量条 52',
+      /\.dshm-pop\{[^}]*height:360px;/.test(src) && /\.dshm-pop-main\{[^}]*padding:8px 8px 2px 10px;/.test(src)
+      && /\.dshm-pop-cover\{[^}]*width:32px;height:32px;/.test(src) && /\.dshm-pop-tools \.dshm-iconbtn,\.dshm-pop-tools \.dshm-like-btn\{width:24px;height:24px;\}/.test(src)
+      && /\.dshm-pop-tabs\{flex:none;margin:0 10px 4px;padding:2px;\}/.test(src) && /\.dshm-pop-tabs \.dshm-now-tab\{padding:2px 9px;font-size:11\.5px;gap:4px;border-radius:6px;\}/.test(src)
+      && /\.dshm-pop \.dshm-lyric-line\{padding:3px 8px;border-radius:6px;font-size:13px;line-height:1\.45;\}/.test(src) && /\.dshm-pop \.dshm-lyric-line-active\{font-size:15px;\}/.test(src)
+      && /\.dshm-pop \.dshm-lyrics-scroll\{padding:4px 0;gap:0;/.test(src) && /\.dshm-pop \.dshm-row\{padding:4px 6px;gap:8px;border-radius:8px;\}/.test(src)
+      && /\.dshm-pop \.dshm-row-actions \.dshm-iconbtn\{width:24px;height:24px;\}/.test(src) && /\.dshm-pop-vol\{flex:0 1 52px;min-width:32px;\}/.test(src)
+      && /\.dshm-pop-seek\{[^}]*grid-template-columns:30px minmax\(40px,1fr\) 30px;/.test(src));
     const ctlReg = registrations.find((r) => r.def && r.def.id === 'dsh-music.composer-controls');
     check('§3.7 注册在 conversation.input.right，组件带错误边界（抛错只吞自己）',
       !!ctlReg && ctlReg.def.name === 'conversation.input.right' && typeof ctlComp === 'function' && ctlRender(withOn, playerState) != null);
