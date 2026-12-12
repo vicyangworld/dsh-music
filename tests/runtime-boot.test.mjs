@@ -462,6 +462,39 @@ test('§4.5b /dsh-music/stream 认 provider=youtube（extraProviders）：stream
   assert.equal(bad.body.case, 'no-audio')
 })
 
+/* 下载最后兜底：YouTube 兜底（stream-find 的 finder）找的时候就解出了直链。以前这个直链被丢掉——客户端紧接着播
+ * /dsh-music/stream 时主机又跑一次 yt-dlp -g，第二次要是失败，整首就放不了（诊断日志里的「无播放地址 youtube … no-audio」）。
+ * 现在直链跟着 finder 回来、由取流服务先记进地址缓存：紧接着的取流不再解第二次（假 yt-dlp 的调用记录里 resolve 只有一条），
+ * 照样透传出音频；stream-find 的回包里只有 provider + id，直链不外传。 */
+test('§4.5b YouTube 直链只解一次：stream-find 兜底命中后，紧接着的 /dsh-music/stream 直接用已解出的地址，不再跑 yt-dlp', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dshm-yt-once-'))
+  const log = join(dir, 'calls.log')
+  const script = join(import.meta.dirname, 'helpers', 'fake-tool.mjs')
+  const wrap = async (name) => {
+    const p = join(dir, name)
+    await writeFile(p, `#!/bin/sh\nexport FAKE_LOG="${log}" FAKE_SCENARIO="a" FAKE_SELF="${name}"\nexec "${process.execPath}" "${script}" "$@"\n`, { mode: 0o755 })
+    return p
+  }
+  const [ytdlpPath, ffmpegPath, ffprobePath] = await Promise.all([wrap('yt-dlp'), wrap('ffmpeg'), wrap('ffprobe')])
+  bootFetch = (url) => (/googlevideo|\.mp4|\.m4a|\.webm|youtube/.test(url)
+    ? Promise.resolve(new Response(new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]), { status: 200, headers: { 'content-type': 'audio/mp4', 'content-length': '8' } }))
+    : null)
+  t.after(() => { bootFetch = null; return rm(dir, { recursive: true, force: true, maxRetries: 40, retryDelay: 50 }) })
+  const app = boot({ ytdlpPath, ffmpegPath, ffprobePath })
+  t.after(() => app.shutdown())
+  /* 假 yt-dlp 场景 a：原查询全是歌词版 / 现场，变体「歌名 歌手 topic」给出 good1（够好）；平台搜索不出网（回 503）→ 走到兜底 */
+  const found = await app.call('GET', '/dsh-music/stream-find?title=' + encodeURIComponent('一') + '&artist=' + encodeURIComponent('甲') + '&durationMs=200000')
+  assert.equal(found.status, 200, JSON.stringify(found.body))
+  assert.equal(found.body.ok, true, '兜底命中：' + JSON.stringify(found.body))
+  assert.equal(found.body.provider, 'youtube')
+  assert.equal(found.body.id, 'good1')
+  assert.equal(Object.hasOwn(found.body, 'url'), false, '直链不随 stream-find 外传：' + JSON.stringify(found.body))
+  const st = await app.call('GET', '/dsh-music/stream?provider=youtube&id=good1')
+  assert.ok(st.status === 200 || st.status === 206, 'stream 透传出音频：' + st.status + ' ' + JSON.stringify(st.body).slice(0, 120))
+  const lines = (await readFile(log, 'utf8')).split('\n').filter(Boolean)
+  assert.deepEqual(lines.filter((l) => l.startsWith('resolve ')), ['resolve good1'], '直链只解一次（找的时候那一次）：' + lines.join(' | '))
+})
+
 test('§4.5 重启续播端到端：上报 → 停用落盘 → 同一份数据再起 → 接着上次', async (t) => {
   const first = boot()
   t.after(() => first.shutdown())

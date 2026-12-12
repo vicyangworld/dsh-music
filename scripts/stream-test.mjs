@@ -200,6 +200,19 @@ async function main() {
     assertOk(info.ok === false && info.code === 'BAD_REQUEST', '缺 provider → BAD_REQUEST')
   }
 
+  /* ---------- 服务层：别处解好的地址先记下（stream-find 的 YouTube 兜底） ---------- */
+  {
+    let calls = 0
+    const streamProvider = { stream: async () => { calls++; return { url: 'http://x/again.mp3' } } }
+    const { stream } = makeEnv(streamProvider)
+    assertOk(stream.offer('netease', '9', { url: 'http://x/once.mp3', quality: 'high' }) === true, 'offer 收下地址')
+    assertOk(stream.offer('netease', '8', null) === false && stream.offer('netease', '7', { url: '' }) === false, 'offer 空地址不收')
+    let info = await stream.resolveStreamInfo('netease', '9')
+    assertOk(info.ok === true && info.url === 'http://x/once.mp3' && calls === 0, '紧接着取流（不带音质 = 默认档）：用的是先记下的地址，不打平台')
+    info = await stream.resolveStreamInfo('netease', '9', 'lossless')
+    assertOk(info.ok === true && info.url === 'http://x/again.mp3' && calls === 1, '别的音质档不算这条：照常打平台')
+  }
+
   {
     // 平台抛错 → 也归 NO_STREAM（客户端回退本地）
     const streamProvider = { stream: async () => { throw new Error('风控') } }

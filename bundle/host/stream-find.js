@@ -14,7 +14,8 @@
  *
  * finder（三十五期，可选）：平台循环搜不到同名录音、或搜到的都只给试听时，调一次 finder 兜底
  * （main.js 注入 YouTube / yt-dlp）。finder({ title, artist, durationMs, skip }) →
- *   { provider, id, title?, artist?, durationMs?, quality? } 命中；null 没有。 */
+ *   { provider, id, title?, artist?, durationMs?, quality?, url? } 命中；null 没有。
+ * 带 url = 直链已经解好：交给取流服务记进地址缓存（stream.offer），紧接着的 /dsh-music/stream 不再解第二次。 */
 import { artistsOf, normText, primaryArtist } from './match-text.js'
 
 /** 两段时长差多少算同一个录音（平台标的时长有 1–2 秒出入，现场 / 混音版通常差好几秒以上） */
@@ -142,6 +143,11 @@ export function createStreamFinder(opts = {}) {
       if (logger) logger.warn(`dsh-music: 找整首，兜底来源失败「${title}」: ${err && err.message ? err.message : String(err)}`)
     }
     if (!got || !got.provider || got.id == null || !String(got.id).trim()) return null
+    /* 兜底顺手解出了直链的（YouTube）：先交给取流服务记着——客户端紧接着播 /dsh-music/stream 时直接用，
+     * 不再解第二次。回包里照旧只有 provider + id，直链不外传。 */
+    if (got.url && stream && typeof stream.offer === 'function') {
+      stream.offer(String(got.provider), String(got.id), { url: String(got.url), quality: got.quality }, got.quality)
+    }
     return {
       ok: true,
       provider: String(got.provider),

@@ -147,9 +147,10 @@ export function apply(ctx, config = {}) {
     const { ranked } = await ytCore.searchCandidates({ artist, title, targetS })
     const best = ranked[0]
     if (!best || !best.entry || !best.entry.id) return null
-    const url = await ytCore.resolveAudioUrl(best.entry.id)
-    if (!url) return null
-    return { provider: 'youtube', id: best.entry.id, title: title || '', artist: artist || '', durationMs: Math.round((Number(best.entry.duration) || 0) * 1000), quality: 'high' }
+      const url = await ytCore.resolveAudioUrl(best.entry.id)
+      if (!url) return null
+      /* url 一起带回去：stream-find 把它交给取流服务记下，客户端紧接着播 /dsh-music/stream 时不必再解一次 */
+      return { provider: 'youtube', id: best.entry.id, url, title: title || '', artist: artist || '', durationMs: Math.round((Number(best.entry.duration) || 0) * 1000), quality: 'high' }
   }
   /* YouTube 直链平台：注册进 stream-find 的平台表（跨平台找整首时问它），同时进 stream 的 extraProviders——
    * 客户端换成 provider=youtube 的地址后，/dsh-music/stream 也认（三十五期 bugfix：stream-find 找到了、

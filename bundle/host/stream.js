@@ -202,7 +202,20 @@ export function createStreamService(opts = {}) {
     return { ok: true, ...value }
   }
 
-  return { resolveStreamInfo, cache, cookieOf }
+  /** 别处已经解出来的播放地址先记进地址缓存（stream-find 的 YouTube 兜底：找的时候就解了直链）——
+   *  客户端紧接着要 /dsh-music/stream 时直接用，不再解第二次（第二次要是失败，整首就放不了）。
+   *  quality 不说 = 默认档（客户端的取流地址平时不带音质参数）。空地址、缺 provider 或 id → 不收，回 false。 */
+  function offer(provider, id, value, quality) {
+    if (!value || typeof value.url !== 'string' || !value.url) return false
+    const key = String(provider || '').trim()
+    const trackId = String(id == null ? '' : id).trim()
+    if (!key || !trackId) return false
+    const q = QUALITIES.includes(String(quality)) ? String(quality) : DEFAULT_QUALITY
+    cache.remember(key, trackId, q, { ...value, quality: q })
+    return true
+  }
+
+  return { resolveStreamInfo, offer, cache, cookieOf }
 }
 
 /**

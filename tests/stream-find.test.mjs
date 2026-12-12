@@ -126,3 +126,28 @@ test('findFullTrack：同名录音都有、但都只给试听 → 兜底来源�
   assert.equal((await boom.findFullTrack({ ...TARGET, skip: ['netease:1'] })).reason, 'all-restricted')
   assert.equal(warns.length, 1, '兜底抛错记一条警告')
 })
+
+/* 下载最后兜底：兜底来源（YouTube）找的时候就顺手把直链解出来了。以前这个直链被丢掉，客户端紧接着播
+ * /dsh-music/stream 时主机又解一次——第二次失败整首就放不了。现在 finder 把 url 带回来，
+ * findFullTrack 交给取流服务先记着（stream.offer）；回包里照旧只有 provider + id，直链不外传。 */
+test('findFullTrack：兜底来源带回直链 url → 交给取流服务记下（offer，按它说的音质档）；回包不带 url；没带 url 的兜底 / 没有 offer 的取流服务照旧', async () => {
+  const f = fakeProviders({
+    netease: { search: async () => [], resolve: async () => null },
+    qq: { search: async () => [], resolve: async () => null },
+  })
+  const offered = []
+  const stream = { ...f.stream, offer: (provider, id, value, quality) => { offered.push([provider, id, value, quality]); return true } }
+  const url = 'https://rr---sn-abc.googlevideo.com/videoplayback?mime=m4a&id=yt1'
+  const out = await createStreamFinder({ ...f, stream, finder: async () => ({ provider: 'youtube', id: 'yt1', url, durationMs: 186000, quality: 'high' }) })
+    .findFullTrack(TARGET)
+  assert.deepEqual(out, { ok: true, provider: 'youtube', id: 'yt1', title: TARGET.title, artist: TARGET.artist, durationMs: 186000, quality: 'high' }, '回包形状不变（不带 url）')
+  assert.deepEqual(offered, [['youtube', 'yt1', { url, quality: 'high' }, 'high']], '直链交给取流服务记下')
+  /* 没带 url 的兜底（老形状）：没什么可记的 */
+  offered.length = 0
+  await createStreamFinder({ ...f, stream, finder: async () => ({ provider: 'youtube', id: 'yt2', durationMs: 186000 }) }).findFullTrack({ ...TARGET, durationMs: 999000 })
+  assert.deepEqual(offered, [], '兜底没带 url → 不记')
+  /* 取流服务没有 offer（老形状）：兜底照常命中，不连坐 */
+  const plain = await createStreamFinder({ ...f, finder: async () => ({ provider: 'youtube', id: 'yt3', url, durationMs: 186000 }) }).findFullTrack({ ...TARGET, durationMs: 888000 })
+  assert.equal(plain.ok, true)
+  assert.equal(plain.id, 'yt3')
+})
