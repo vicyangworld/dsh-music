@@ -10774,6 +10774,258 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   if (prefsKeep == null) localStorage.removeItem('dsh-music.prefs'); else localStorage.setItem('dsh-music.prefs', prefsKeep);
   if (loudKeep == null) localStorage.removeItem('dsh-music.loudness'); else localStorage.setItem('dsh-music.loudness', loudKeep);
 }
+/* ── 像素动效：正在播放页背景的动效模式（静态照旧并当默认；像素风是第一种皮肤）。
+   场景的推进与作画是不碰 DOM 的纯函数（pixelScene），沙箱里用记录调用的假上下文 / 假画布直接验。 ── */
+{
+  const uiKeep = uiStore.getSnapshot();
+  const prefsKeepM = localStorage.getItem('dsh-music.prefs');
+  const fetchKeepM = sandbox.fetch;
+  const scene = services['music'] ? services['music'].pixelScene : null;
+  const hasScene = !!scene && ['id', 'size', 'create', 'step', 'draw', 'start'].every((k) => typeof scene[k] === 'function');
+  const P = '像素动效：';
+  const show = (view, extra) => { uiStore.set({ view, navStack: [], settingsSection: null, firstRun: false, theme: 'classic', settingsFromTheme: 'classic', bg: 'logo', ...(extra || {}) }); return expand(music(realProps)); };
+  const layerOf = (tree) => walk(tree).find((n) => cls(n) === 'dshm-now-motion') || null;
+  const logoIn = (tree) => has(tree, (n) => cls(n) === 'dshm-bg-logo');
+  const segOf = (tree) => walk(tree).find((n) => cls(n) === 'dshm-set-seg' && (n.props || {})['aria-label'] === 'nowMotionTitle') || null;
+  const radiosOf = (tree) => { const seg = segOf(tree); return seg ? walk(seg).filter((n) => (n.props || {}).role === 'radio') : []; };
+  const statesOf = (tree) => radiosOf(tree).map((n) => textOf(n) + ':' + n.props['aria-checked']).join('|');
+  const prefsNowM = () => JSON.parse(localStorage.getItem('dsh-music.prefs') || '{}');
+  /* 纯函数用例：没实现 / 抛了 → 回一句原因（check 把字符串当失败） */
+  const pure = (name, fn) => {
+    let r;
+    try { r = hasScene ? fn() : 'pixelScene 还没暴露（要 id / size / create / step / draw / start）'; }
+    catch (e) { r = '抛了：' + (e && e.message); }
+    check(P + name, r, typeof r === 'string' ? r : undefined);
+  };
+  const W = 158, H = 92; /* 1100×640 的面板在沙箱里（devicePixelRatio 取不到 → 按 1 算）量出来的逻辑格数 */
+  const inside = (x, y, w, h) => x >= 0 && y >= 0 && x + w <= W && y + h <= H;
+  /* 整条鱼的占地：朝左 = 身体从 x 起、尾巴往右伸；朝右 = 尾巴在左（主角伸出 8 格 / 小鱼 5 格） */
+  const heroBox = (f) => [f.x - (f.dir > 0 ? 8 : 0), f.y, 44, 27];
+  const mateBox = (m) => [m.x - (m.dir > 0 ? 5 : 0), m.y, 15, 7];
+  const boxed = (b) => inside(b[0], b[1], b[2], b[3]);
+  const run = (s, seconds, playing, dt = 0.05) => { for (let left = seconds; left > 1e-9; left -= dt) scene.step(s, Math.min(dt, left), playing); };
+  const PAL_COLORS = ['#1b5ffd', '#0f46e0', '#04228a', '#03103f', '#6f9bff', '#eef3ff', '#b9ccff'];
+  const mkCtx = () => { const c = { clears: [], rects: [], fillStyle: '' }; c.clearRect = (...a) => c.clears.push(a); c.fillRect = (x, y, w, h) => c.rects.push([c.fillStyle, x, y, w, h]); return c; };
+  const mkCanvas = () => {
+    const c = { width: 0, height: 0, style: {}, clears: 0, rects: 0, ctx: null };
+    c.parentElement = { getBoundingClientRect: () => ({ width: 1100, height: 640 }) };
+    c.getContext = () => (c.ctx || (c.ctx = { fillStyle: '', clearRect: () => { c.clears++; }, fillRect: () => { c.rects++; } }));
+    return c;
+  };
+  try {
+    check(P + '没存过偏好 → 动效默认 static', uiKeep.nowMotion === 'static', 'nowMotion=' + uiKeep.nowMotion);
+    /* 1 设置项 */
+    const appTab = show('settings', { settingsSection: 'appearance', nowMotion: 'static' });
+    check(P + '设置 → 外观多一组「正在播放动效」：分段控件 静态 | 像素风（radio），默认勾静态；背景预设那组还在',
+      radiosOf(appTab).length === 2 && statesOf(appTab) === 'nowMotionStatic:true|nowMotionPixel:false'
+      && has(appTab, (n) => (n.props || {})['aria-label'] === 'bgTitle') && has(appTab, (n) => cls(n) === 'dshm-set-row-desc dshm-whint' && (n.children || []).includes('nowMotionHint')),
+      statesOf(appTab) || '(没有这一组)');
+    const pxBtn = radiosOf(appTab)[1];
+    if (pxBtn) pxBtn.props.onClick();
+    const appTab2 = show('settings', { settingsSection: 'appearance' });
+    check(P + '点「像素风」→ 立刻写 ui store + 偏好键，勾跳过去', uiStore.getSnapshot().nowMotion === 'pixel' && prefsNowM().nowMotion === 'pixel'
+      && statesOf(appTab2) === 'nowMotionStatic:false|nowMotionPixel:true', statesOf(appTab2) + ' prefs=' + JSON.stringify(prefsNowM()));
+    const stBtn = radiosOf(appTab2)[0];
+    if (stBtn) stBtn.props.onClick();
+    check(P + '点回「静态」→ 写回 static', uiStore.getSnapshot().nowMotion === 'static' && prefsNowM().nowMotion === 'static',
+      uiStore.getSnapshot().nowMotion + ' prefs=' + prefsNowM().nowMotion);
+    /* 2 面板接线 */
+    const nowStatic = show('now', { nowMotion: 'static' });
+    const nowPixel = show('now', { nowMotion: 'pixel' });
+    /* 面板根是 .dshm-panel（外层 Fragment 展开后可能带别的兄弟节点，按 class 找，不按下标） */
+    const panelOf = (tree) => walk(tree).find((n) => cls(n) === 'dshm-panel') || null;
+    const rootP = panelOf(nowPixel);
+    const kidsP = rootP ? (rootP.children || []).filter((k) => k && typeof k === 'object') : [];
+    const layerP = layerOf(nowPixel);
+    check(P + '静态：正在播放页没有动效层，右下角小蓝鱼水印照旧（现状一个像素不改）',
+      !layerOf(nowStatic) && logoIn(nowStatic) && !(panelOf(nowStatic) || {}).props?.['data-dshm-now-motion'], 'layer=' + !!layerOf(nowStatic) + ' logo=' + logoIn(nowStatic));
+    check(P + '像素风：动效层铺在面板根上——排在背景预设之后、页头之前；里面一块 aria-hidden 的 canvas',
+      !!rootP && !!layerP && kidsP.length >= 3 && cls(kidsP[0]) === 'dshm-bg' && kidsP[1] === layerP && cls(kidsP[2]) === 'dshm-header'
+      && rootP.props['data-dshm-now-motion'] === 'pixel' && layerP.props['aria-hidden'] === true
+      && walk(layerP).filter((n) => n.type === 'canvas').length === 1,
+      'kids=' + kidsP.map((k) => cls(k)).join('|'));
+    check(P + '像素风：静态水印让位（同屏不出两条鱼），背景预设的渐变底还在',
+      !!layerP && !logoIn(nowPixel) && has(nowPixel, (n) => cls(n) === 'dshm-bg' && (n.props || {})['data-dshm-bg'] === 'logo' && (n.props || {})['data-dshm-bg-kind'] === 'panel'),
+      'logo=' + logoIn(nowPixel));
+    const libPixel = show('library', { nowMotion: 'pixel' });
+    const setPixel = show('settings', { nowMotion: 'pixel' });
+    check(P + '只管正在播放页：曲库 / 设置页不铺动效层，水印照旧', !layerOf(libPixel) && logoIn(libPixel) && !layerOf(setPixel) && logoIn(setPixel));
+    const recPixel = show('now', { nowMotion: 'pixel', theme: 'record' });
+    const recTab = show('settings', { nowMotion: 'pixel', theme: 'record', settingsFromTheme: 'record', settingsSection: 'appearance' });
+    check(P + '唱片舞台主题不铺动效层（这一期只做经典面板），它的设置页也不出这一组',
+      !layerOf(recPixel) && !segOf(recTab), 'layer=' + !!layerOf(recPixel) + ' seg=' + !!segOf(recTab));
+    uiStore.set({ theme: 'classic' });
+    /* 3 纯场景 */
+    pure('偏好值归一：认得的原样回，没存过 / 不认得的一律 static', () => (scene.id(undefined) === 'static' && scene.id('pixel') === 'pixel'
+      && scene.id('neon') === 'static' && scene.id('') === 'static') ? true : [undefined, 'pixel', 'neon', ''].map((v) => scene.id(v)).join(','));
+    pure('画布尺寸：逻辑像素 5–7 CSS px（随面板宽窄取），按设备像素取整后最近邻放大，铺满不露边（多出不到一格）', () => {
+      const a = scene.size(1100, 640, 2), b = scene.size(1100, 640, 1), c = scene.size(600, 500, 2), d = scene.size(300, 200, 3);
+      const covers = (f, w, h, dpr) => Number.isInteger(f.scale) && f.w * f.scale === f.cssW * dpr && f.h * f.scale === f.cssH * dpr
+        && f.cssW >= w && f.cssH >= h && f.cssW - w < 8 && f.cssH - h < 8 && f.scale / dpr >= 5 && f.scale / dpr <= 7;
+      return a.w === 170 && a.h === 99 && a.cssW === 1105 && a.cssH === 643.5 && b.w === 158 && b.h === 92 && b.cssW === 1106 && b.cssH === 644
+        && c.w === 120 && c.h === 100 && c.cssW === 600 && c.cssH === 500 && d.w === 60 && d.h === 40 && d.cssW === 300 && d.cssH === 200
+        && covers(a, 1100, 640, 2) && covers(b, 1100, 640, 1) && covers(c, 600, 500, 2) && covers(d, 300, 200, 3)
+        ? true : JSON.stringify({ a, b, c, d });
+    });
+    pure('开局：主角 44×27 在场内偏左下，三条小鱼各停在它身后的位置上，没有气泡', () => {
+      const s = scene.create(W, H, 7);
+      return boxed(heroBox(s.hero)) && s.hero.x < W / 2 && Array.isArray(s.mates) && s.mates.length === 3
+        && s.mates.every((m) => boxed(mateBox(m))) && Array.isArray(s.bubbles) && s.bubbles.length === 0 && s.t === 0 ? true : JSON.stringify(s);
+    });
+    pure('播放：主角朝面向的方向游，均速 3–11 逻辑像素/秒', () => {
+      const s = scene.create(W, H, 7); const d0 = s.hero.dir; const x0 = s.hero.x;
+      run(s, 4, true);
+      const went = (s.hero.x - x0) * d0;
+      return s.hero.dir === d0 && went >= 12 && went <= 44 ? true : JSON.stringify({ went, dir: s.hero.dir, d0 });
+    });
+    pure('游到边就掉头：一分钟内主角和小鱼始终在场内，至少掉头两次，上下留白不被压线', () => {
+      const s = scene.create(W, H, 7); let turns = 0; let ok = true; let last = s.hero.dir; let maxY = 0; let minY = 1e9;
+      for (let i = 0; i < 1200; i++) {
+        scene.step(s, 0.05, true);
+        if (s.hero.dir !== last) { turns++; last = s.hero.dir; }
+        if (!boxed(heroBox(s.hero)) || s.hero.y < 6 || s.hero.y > H - 27 - 8) ok = false;
+        for (const m of s.mates) if (!boxed(mateBox(m))) ok = false;
+        maxY = Math.max(maxY, s.hero.y); minY = Math.min(minY, s.hero.y);
+      }
+      return ok && turns >= 2 && maxY - minY >= 10 ? true : JSON.stringify({ ok, turns, minY, maxY });
+    });
+    pure('纵向不窜：主角上下最多 6 格 / 秒（刚换目标高度那几拍也不快过横向的游速）', () => {
+      const worst = [3, 7, 11].map((seed) => {
+        const s = scene.create(W, H, seed); let maxVy = 0; let y0 = s.hero.y;
+        for (let i = 0; i < 2400; i++) { scene.step(s, 0.05, true); maxVy = Math.max(maxVy, Math.abs(s.hero.y - y0) / 0.05); y0 = s.hero.y; }
+        return maxVy;
+      });
+      return worst.every((v) => v <= 6.01) ? true : '各颗种子的最大纵向速度=' + worst.map((v) => v.toFixed(1)).join(' / ');
+    });
+    pure('小鱼不叠成一堆：任意时刻任意两条，要么横向错开 ≥ 12 格、要么纵向错开 ≥ 6 格', () => {
+      const worst = [3, 7, 11].map((seed) => {
+        const s = scene.create(W, H, seed); let bad = 0;
+        for (let i = 0; i < 2400; i++) {
+          scene.step(s, 0.05, true);
+          const [a, b, c] = s.mates;
+          if ([[a, b], [a, c], [b, c]].some(([p, q]) => Math.abs(p.x - q.x) < 11.9 && Math.abs(p.y - q.y) < 5.9)) bad++;
+        }
+        return bad;
+      });
+      return worst.every((n) => n === 0) ? true : '各颗种子里挤在一起的拍数=' + worst.join(' / ');
+    });
+    pure('暂停：滑行一小段后停在原地（不再位移），也不再冒新气泡', () => {
+      const s = scene.create(W, H, 7); run(s, 3, true); run(s, 8, false); const x1 = s.hero.x; run(s, 2, false);
+      return Math.abs(s.hero.x - x1) < 0.01 && s.bubbles.length === 0 ? true : JSON.stringify({ dx: s.hero.x - x1, bubbles: s.bubbles.length });
+    });
+    pure('气泡：只在游的时候从嘴边冒，一路向上、到顶就破，同一时刻不超过 10 个', () => {
+      const s = scene.create(W, H, 7); let emitted = 0; let prev = 0; let rising = true; let capped = true; let sank = false; let popping = false;
+      const lastY = new Map();
+      for (let i = 0; i < 600; i++) {
+        scene.step(s, 0.05, true);
+        if (s.bubbles.length > prev) emitted += s.bubbles.length - prev;
+        prev = s.bubbles.length;
+        if (s.bubbles.length > 10) capped = false;
+        for (const b of s.bubbles) { if (lastY.has(b) && lastY.get(b) > 3 && b.y > lastY.get(b) + 1e-9) rising = false; if (b.y < 0) sank = true; if (b.pop > 0) popping = true; lastY.set(b, b.y); }
+      }
+      return emitted >= 8 && rising && capped && !sank && popping ? true : JSON.stringify({ emitted, rising, capped, sank, popping });
+    });
+    pure('同一颗种子 → 同一段游法（场景可复现）', () => {
+      const a = scene.create(W, H, 3); const b = scene.create(W, H, 3);
+      for (let i = 0; i < 400; i++) { const dt = 0.02 + (i % 7) * 0.012; scene.step(a, dt, i % 50 > 8); scene.step(b, dt, i % 50 > 8); }
+      return JSON.stringify(a) === JSON.stringify(b) ? true : '两份不一样';
+    });
+    pure('画一帧：先清场，再画整像素的横条（坐标全是整数、不出界、条高恒为 1、颜色只出自小蓝鱼调色板）', () => {
+      const s = scene.create(W, H, 7); run(s, 6, true); const ctx = mkCtx(); scene.draw(ctx, s);
+      const bad = ctx.rects.filter(([c, x, y, w, h]) => !PAL_COLORS.includes(c) || !Number.isInteger(x) || !Number.isInteger(y) || !Number.isInteger(w) || h !== 1 || x < 0 || y < 0 || x + w > W || y + 1 > H);
+      return ctx.clears.length === 1 && ctx.clears[0].join() === '0,0,158,92' && ctx.rects.length > 300 && bad.length === 0
+        ? true : JSON.stringify({ clears: ctx.clears, n: ctx.rects.length, bad: bad.slice(0, 4) });
+    });
+    pure('眨眼：闭眼那几帧画面确实变了', () => {
+      const s = scene.create(W, H, 7);
+      for (let i = 0; i < 400 && !(s.blink > 0); i++) scene.step(s, 0.05, true);
+      if (!(s.blink > 0)) return '跑了 20 秒没眨眼';
+      const open = JSON.parse(JSON.stringify(s)); open.blink = 0;
+      const c1 = mkCtx(); const c2 = mkCtx(); scene.draw(c1, s); scene.draw(c2, open);
+      return JSON.stringify(c1.rects) !== JSON.stringify(c2.rects) ? true : '闭眼前后画面一样';
+    });
+    pure('摆尾：同一位置换几个相位，画出来的尾巴不一样', () => {
+      const s = scene.create(W, H, 7);
+      const shots = [0, 1.2, 2.4, 3.6, 4.8, 6].map((wag) => { const copy = JSON.parse(JSON.stringify(s)); copy.hero.wag = wag; const c = mkCtx(); scene.draw(c, copy); return JSON.stringify(c.rects); });
+      return new Set(shots).size >= 3 ? true : '尾巴帧数=' + new Set(shots).size;
+    });
+    /* 4 起循环（假画布 + 沙箱的 rAF 桩：只记录回调，由用例自己按时间戳驱动） */
+    pure('起循环：量好画布（158×92 格、1106×644px）、先画一帧、排一个动画帧', () => {
+      const c = mkCanvas(); const n0 = rafCalls.length; const stop = scene.start(c, { current: true });
+      const ok = c.width === 158 && c.height === 92 && c.style.width === '1106px' && c.style.height === '644px' && c.clears === 1 && c.rects > 300 && rafCalls.length === n0 + 1 && typeof stop === 'function';
+      stop();
+      return ok ? true : JSON.stringify({ w: c.width, h: c.height, style: c.style, clears: c.clears, rects: c.rects, raf: rafCalls.length - n0 });
+    });
+    pure('循环：一秒 62 次回调只真画 20 帧（封顶约 20 帧/秒，省电）；停掉以后回调再来也不画、不再排', () => {
+      const c = mkCanvas(); const n0 = rafCalls.length; const stop = scene.start(c, { current: true });
+      let fn = rafCalls[rafCalls.length - 1];
+      for (let t = 1016; t <= 2000; t += 16) { fn(t); fn = rafCalls[rafCalls.length - 1]; }
+      const drew = c.clears - 1;
+      stop();
+      const n1 = rafCalls.length; const drew1 = c.clears;
+      fn(3000);
+      return drew === 20 && n1 === n0 + 63 && rafCalls.length === n1 && c.clears === drew1 ? true : JSON.stringify({ drew, raf: n1 - n0, after: rafCalls.length - n1 });
+    });
+    pure('降级：拿不到 2D 上下文（或根本没有画布）→ 不抛、不排动画帧', () => {
+      const n0 = rafCalls.length; const a = scene.start({ getContext: () => null }, { current: true }); const b = scene.start(null, { current: true });
+      return typeof a === 'function' && typeof b === 'function' && rafCalls.length === n0 ? true : 'raf=' + (rafCalls.length - n0);
+    });
+    pure('系统「减少动态效果」：只画一张静止画面，不起循环', () => {
+      windowMock.matchMedia = (q) => ({ matches: true, media: q, addEventListener: noop, removeEventListener: noop });
+      try {
+        const c = mkCanvas(); const n0 = rafCalls.length; const stop = scene.start(c, { current: true });
+        const ok = c.clears === 1 && rafCalls.length === n0;
+        stop();
+        return ok ? true : JSON.stringify({ clears: c.clears, raf: rafCalls.length - n0 });
+      } finally { delete windowMock.matchMedia; }
+    });
+    pure('循环跑着的时候系统打开「减少动态效果」→ 当拍就停（不再作画、不再排）', () => {
+      const c = mkCanvas(); const stop = scene.start(c, { current: true });
+      let fn = rafCalls[rafCalls.length - 1];
+      for (const t of [1000, 1064, 1128]) { fn(t); fn = rafCalls[rafCalls.length - 1]; }
+      const drew = c.clears; const n1 = rafCalls.length;
+      windowMock.matchMedia = (q) => ({ matches: true, media: q, addEventListener: noop, removeEventListener: noop });
+      try {
+        fn(1192);
+        return c.clears === drew && rafCalls.length === n1 ? true : JSON.stringify({ drewMore: c.clears - drew, raf: rafCalls.length - n1 });
+      } finally { stop(); delete windowMock.matchMedia; }
+    });
+    pure('系统关回「允许动态效果」→ 听到设置变化就重新起循环', () => {
+      const listeners = [];
+      windowMock.matchMedia = (q) => ({ matches: true, media: q, addEventListener: (_type, fn) => listeners.push(fn), removeEventListener: noop });
+      try {
+        const c = mkCanvas(); const n0 = rafCalls.length; const stop = scene.start(c, { current: true });
+        const still = c.clears === 1 && rafCalls.length === n0 && listeners.length === 1;
+        windowMock.matchMedia = (q) => ({ matches: false, media: q, addEventListener: noop, removeEventListener: noop });
+        listeners[0]();
+        const running = rafCalls.length === n0 + 1;
+        stop();
+        return still && running ? true : JSON.stringify({ still, running, listeners: listeners.length });
+      } finally { delete windowMock.matchMedia; }
+    });
+    /* 5 清空插件数据 */
+    uiStore.set({ nowMotion: 'pixel', bg: 'dune' });
+    sandbox.fetch = async () => ({ ok: true, json: async () => ({ cleared: true, categories: [], client: ['dsh-music.prefs'], removed: [], skipped: [], rescanning: false, removedDirectory: null }) });
+    let clearThrew = null;
+    try { await services.music.dataMap.clear('settings'); } catch (e) { clearThrew = e; }
+    const uiAfterClear = uiStore.getSnapshot();
+    check(P + '清空插件数据清到偏好键 → 动效回静态（主题 / 背景同样回默认）',
+      !clearThrew && localStorage.getItem('dsh-music.prefs') === null && uiAfterClear.nowMotion === 'static' && uiAfterClear.bg === 'logo',
+      JSON.stringify({ err: String(clearThrew), prefs: localStorage.getItem('dsh-music.prefs'), nowMotion: uiAfterClear.nowMotion, bg: uiAfterClear.bg }));
+    /* 6 文案与样式 */
+    check(P + '文案：5 个 key 中英各一份', ['nowMotionTitle', 'nowMotionLabel', 'nowMotionHint', 'nowMotionStatic', 'nowMotionPixel']
+      .every((k) => (src.match(new RegExp('\\b' + k + ": '[^']+',", 'g')) || []).length === 2));
+    check(P + '样式：动效层铺满面板、不挡点击、压在背景预设之上内容之下；画布按最近邻放大；暗色底整体提亮一档',
+      /\.dshm-now-motion\{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0;opacity:\.22;\}/.test(src)
+      && /\.dshm-now-motion canvas\{display:block;image-rendering:pixelated;\}/.test(src)
+      && /\[data-ds-dark-theme\] \.dshm-now-motion\{opacity:\.34;\}/.test(src));
+  } finally {
+    sandbox.fetch = fetchKeepM;
+    if (prefsKeepM == null) localStorage.removeItem('dsh-music.prefs'); else localStorage.setItem('dsh-music.prefs', prefsKeepM);
+    uiStore.set({ ...uiKeep, theme: 'classic', settingsFromTheme: 'classic' });
+    delete windowMock.matchMedia;
+  }
+}
 /* 6) report */
 const fail = results.filter((r) => !r.ok);
 for (const r of results) console.log((r.ok ? 'PASS' : 'FAIL') + '  ' + r.name + (r.detail ? '  (' + r.detail + ')' : ''));

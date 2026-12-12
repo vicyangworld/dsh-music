@@ -167,6 +167,11 @@ window.__ModuleLoader__.load({
       bgMist: '晨雾',
       bgDune: '暖沙',
       bgVinyl: '唱片',
+      nowMotionTitle: '正在播放动效',
+      nowMotionLabel: '背景动效',
+      nowMotionHint: '静态就是现在的样子；像素风让小蓝鱼带着几条小鱼在「正在播放」页的背景里游起来，暂停时原地歇着。',
+      nowMotionStatic: '静态',
+      nowMotionPixel: '像素风',
       setLibLocalShort: '本地曲库',
       setLibStarterShort: '默认曲库',
       setPathHint: '留空则沿用已扫描的曲库。',
@@ -1098,6 +1103,11 @@ window.__ModuleLoader__.load({
       bgMist: 'Mist',
       bgDune: 'Dune',
       bgVinyl: 'Vinyl',
+      nowMotionTitle: 'Now playing motion',
+      nowMotionLabel: 'Background motion',
+      nowMotionHint: 'Static keeps the current look. Pixel sends the blue fish and a few small fish swimming behind the Now Playing page; they rest in place while paused.',
+      nowMotionStatic: 'Static',
+      nowMotionPixel: 'Pixel',
       setLibLocalShort: 'My music',
       setLibStarterShort: 'Starter library',
       setPathHint: 'Leave empty to keep the library already scanned.',
@@ -3609,6 +3619,12 @@ window.__ModuleLoader__.load({
 .dshm-bg[data-dshm-bg-kind="tile"] .dshm-bg-logo{right:-5px;bottom:-6px;width:36px;height:auto;opacity:.4;}
 /* 三套非 logo 预设全部重做：色彩浓度从 6–20% 提到 40–60%，色块位置从「藏在角外」改成铺进画面，
    暗色（宿主 body[data-ds-dark-theme]）单独再提一档，不然深底会把颜色吸掉。 */
+/* 像素动效层（正在播放页开「像素风」时铺在背景预设之上、内容之下）：画布的逻辑像素按整数个设备像素最近邻放大，不出糊边；
+   整层 22% 透明度——存在感对齐右下角那枚静态水印（18%），歌词压在上面照样看得清 */
+.dshm-now-motion{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0;opacity:.22;}
+.dshm-now-motion canvas{display:block;image-rendering:pixelated;}
+/* 暗色底：像素鱼的描边是深色，深底上只剩主蓝——整层提亮一档，才和亮色底上一样认得出 */
+[data-ds-dark-theme] .dshm-now-motion{opacity:.34;}
 /* 晨雾：三团横向雾带（左上青 / 右中薄荷 / 底部晨曦橘），横向拉长互相叠透 */
 .dshm-bg[data-dshm-bg="mist"]{background-image:radial-gradient(110% 55% at 8% -8%,color-mix(in srgb,#4fb6b0 44%,transparent),transparent 70%),radial-gradient(120% 60% at 96% 38%,color-mix(in srgb,#8fd0c9 48%,transparent),transparent 68%),radial-gradient(130% 55% at 40% 108%,color-mix(in srgb,#f3b98f 42%,transparent),transparent 70%);}
 [data-ds-dark-theme] .dshm-bg[data-dshm-bg="mist"]{background-image:radial-gradient(110% 55% at 8% -8%,color-mix(in srgb,#4fb6b0 56%,transparent),transparent 72%),radial-gradient(120% 60% at 96% 38%,color-mix(in srgb,#8fd0c9 40%,transparent),transparent 70%),radial-gradient(130% 55% at 40% 108%,color-mix(in srgb,#f3b98f 46%,transparent),transparent 72%);}
@@ -10095,16 +10111,383 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 
 
     /* 背景层：绝对定位铺满容器、pointer-events:none，内容在其上（见 CSS z-index 提升）。
-     * kind 决定几何：panel 大鱼右下角 / mini 条内小鱼 / fab 只上底纹 / tile 设置页预览。 */
-    function BgLayer({ bg, kind }) {
+     * kind 决定几何：panel 大鱼右下角 / mini 条内小鱼 / fab 只上底纹 / tile 设置页预览。
+     * plain：只铺底纹、不摆小蓝鱼水印——正在播放页开了动效模式时用（那条鱼游起来了，同屏不再摆第二条）。 */
+    function BgLayer({ bg, kind, plain }) {
       const id = BG_IDS.includes(bg) ? bg : 'logo';
       return h('div', { className: 'dshm-bg', 'data-dshm-bg': id, 'data-dshm-bg-kind': kind || 'panel', 'aria-hidden': true },
-        id === 'logo' && kind !== 'fab'
+        id === 'logo' && kind !== 'fab' && !plain
           ? h('img', {
               className: 'dshm-bg-logo', src: resolveUrl('/dsh-music/icon.png'), alt: '', draggable: false, decoding: 'async',
               onError: (e) => { e.currentTarget.style.display = 'none'; },
             })
           : null);
+    }
+
+    /* ================================================================
+     * 正在播放页的动效层（像素风）。
+     *   - 偏好 ui.nowMotion：static（默认——现状一个像素不改）| pixel（第一种皮肤）。以后加别的风格：NOW_MOTION 添一项、这里再认一个 id。
+     *   - 分两层：场景是纯逻辑（create / step / draw 不碰 DOM，按秒推进、只发整像素的横条），
+     *     DOM 循环只在 startPixelMotion 里（requestAnimationFrame，约 20 帧 / 秒封顶，省电）。
+     *   - 精灵是字符点阵，不引图片资源：身体和尾巴分开画，尾巴按「柔性列」上下错位得到上 / 中 / 下三帧；朝右 = 整幅左右镜像。
+     *   - 配色与形象取自插件图标 bundle/icon.png（戴耳机的小蓝鱼）。
+     * ================================================================ */
+    const NOW_MOTION = [
+      { id: 'static', nameKey: 'nowMotionStatic' },
+      { id: 'pixel', nameKey: 'nowMotionPixel' },
+    ];
+    const nowMotionId = (v) => (NOW_MOTION.some((m) => m.id === v) ? v : 'static');
+    const PIXEL_PAL = { b: '#1b5ffd', s: '#0f46e0', d: '#04228a', k: '#03103f', h: '#6f9bff', w: '#eef3ff', c: '#b9ccff' };
+    /* 主角身体 36×27（. 透明 / k 描边·瞳·嘴·肚皮 / b 主蓝 / s 暗蓝 / d 深蓝·耳机梁 / h 浅蓝高光 / w 白 / c 耳罩底） */
+    const PIXEL_FISH_BODY = [
+      '..............kkkkkkkk..............',
+      '...........kkkdssssssdkkk...........',
+      '.........kkssskkkkkkkkssskk.........',
+      '.......kkssddk........kddsskk.......',
+      '......kdsddhhbkkkkkkkkbbbddsdk......',
+      '.....kdskhhbbbbbbbbbbbbbbbbdsdk.....',
+      '....kdsbbkbbbbbbbbbbbbbbbbbbdsdk....',
+      '...kdshbkbbbbbbbbbbbbbbbbbbbbdsdk...',
+      '..kdsdbbbbbkbbbbbbbbbbbbbbbbbbdsdk..',
+      '..ksdbbbbbwkkbbbbbbkkkbbbbbbbbbdsk..',
+      '.kdddbbbbkkkkbbbbbkwkkbbbbbbddddddk.',
+      '.ksdddbbbbkkkbbbbbkkkkkbbbdddddddsk.',
+      'kdddbddbbbkkbbbbbbkkkkbbbddbbbbbdddk',
+      'kddwbbddbbbbbbbbbbbkkkbbbdbbbbkkbddk',
+      'kdbwbbbdbbbbbbbbbbbbbbbbddbwbbkbbbdk',
+      '.kbwwbbdbbbkhhhhhbbbbbbbdbwbbbkbbbdk',
+      '.kbwbbbdkkkkhhhhhkkkkkkkdbcccckbbbdk',
+      '.kbwbbbdkkkkkhhhkkkkkkkkdccckkkcbbdk',
+      '.kbbbbbdkkkkkkkkkkkkkkkkdccckkccbbk.',
+      '.khhhhddkkkkkkkkkkkkbbbkkcccccccbdk.',
+      '.khhhhdkkkkkkkkkkkbbbbbbbkcccccdkk..',
+      'khhhhhkkkkkkkkkkkbbbbbbbbbkddddk....',
+      '.kkkkkkkkkkkkkkkkbbbbbbbbbkbbkk.....',
+      '.........kkkkkkkkbsssssbbbbbk.......',
+      '..........kkkkkkkbssssssbbkk........',
+      '.............kkkkkssssssbk..........',
+      '..................kkkkkkk...........',
+    ];
+    /* 主角尾巴 10×14：画在身体右侧 (34, 0)；靠柔性列错位出三帧（越靠尾尖的列动得越多，根部不动） */
+    const PIXEL_FISH_TAIL = [
+      '......kkk.',
+      '....kkhhk.',
+      '...khhhhk.',
+      '..kbbhhhk.',
+      '.kbbbbbk..',
+      '.kbbbbk...',
+      '.kbbbbbk..',
+      '.kbbbbbbk.',
+      '.kbbbbbbk.',
+      '.kbbbbbbk.',
+      '.kbbbbbbk.',
+      'kbbkkkkk..',
+      'kkk.......',
+      'k.........',
+    ];
+    const PIXEL_FISH_FLEX = [0, 0, 0, 1, 1, 1, 2, 2, 2, 2];
+    /* 闭眼：盖在两只眼睛上的一小片（画在身体 (9, 9)），中间一行是闭着的两条线 */
+    const PIXEL_FISH_BLINK = [
+      'bbbbbbbbbbbbbbb',
+      'bbbbbbbbbbbbbbb',
+      'bkkkbbbbbbkkkkk',
+      'bbbbbbbbbbbbbbb',
+    ];
+    /* 跟班小鱼：身 10×7 + 尾 7×7（画在身体右侧 (8, 0)） */
+    const PIXEL_MATE_BODY = [
+      '..kkkkkk..',
+      '.kbbbbbkk.',
+      'kbbwkbbbbk',
+      'kbbkkbbbbk',
+      'kssssssssk',
+      '.kssssssk.',
+      '..kkkkkk..',
+    ];
+    const PIXEL_MATE_TAIL = [
+      '...kk..',
+      '..kbbk.',
+      '.kbbbbk',
+      'kbbbbbk',
+      '.kbbbbk',
+      '..kbbk.',
+      '...kk..',
+    ];
+    const PIXEL_MATE_FLEX = [0, 0, 0, 1, 1, 2, 2];
+    /* 气泡：小 4×4 / 大 5×5（空心环 + 一点白高光）/ 破掉那一瞬 5×5 */
+    const PIXEL_BUBBLE_S = [
+      '.bb.',
+      'bwb.',
+      'b..b',
+      '.bb.',
+    ];
+    const PIXEL_BUBBLE_L = [
+      '.bbb.',
+      'bwbb.',
+      'b...b',
+      'b...b',
+      '.bbb.',
+    ];
+    const PIXEL_BUBBLE_POP = [
+      'w...w',
+      '.....',
+      '..b..',
+      '.....',
+      'w...w',
+    ];
+    const PIXEL_FISH = [44, 27]; /* 主角整条（身 + 尾）的占地 */
+    const PIXEL_MATE = [15, 7];
+    const PIXEL_SPEED = 8; /* 主角基础游速（逻辑像素 / 秒） */
+    const PIXEL_FRAME_MS = 46; /* 两次作画的最短间隔：60Hz 下每 3 拍画一次 ≈ 20 帧 / 秒 */
+    const PIXEL_MATE_SLOTS = [[16, -9], [30, 8], [44, -3]]; /* 跟班：各自盯在主人身后多远、上下偏多少 */
+
+    /* 点阵 → 按颜色归组的横条 [x, y, 宽, …]：画一帧每种颜色只设一次 fillStyle */
+    function pixelRuns(rows) {
+      const layers = new Map();
+      rows.forEach((row, y) => {
+        for (let x = 0; x < row.length;) {
+          const color = PIXEL_PAL[row[x]];
+          if (!color) { x += 1; continue; }
+          let end = x + 1;
+          while (end < row.length && row[end] === row[x]) end += 1;
+          if (!layers.has(color)) layers.set(color, []);
+          layers.get(color).push(x, y, end - x);
+          x = end;
+        }
+      });
+      return { w: rows[0].length, h: rows.length, layers: [...layers] };
+    }
+    /* 尾巴帧：柔性列整体上 / 下错 k 格，根部不动（尾巴始终连着身体） */
+    function flexTail(rows, flex, k) {
+      return rows.map((row, y) => row.replace(/./g, (_c, x) => {
+        const from = y - k * flex[x];
+        return from < 0 || from >= rows.length ? '.' : rows[from][x];
+      }));
+    }
+    /* 同一张点阵的两个朝向：l = 原稿（头朝左），r = 左右镜像 */
+    const bothWays = (rows) => ({ l: pixelRuns(rows), r: pixelRuns(rows.map((row) => row.split('').reverse().join(''))) });
+    const PIXEL_SPRITES = (() => {
+      const tail = (k) => bothWays(flexTail(PIXEL_FISH_TAIL, PIXEL_FISH_FLEX, k));
+      const mateTail = (k) => bothWays(flexTail(PIXEL_MATE_TAIL, PIXEL_MATE_FLEX, k));
+      return {
+        body: bothWays(PIXEL_FISH_BODY), blink: bothWays(PIXEL_FISH_BLINK),
+        tail: [tail(-1), tail(0), tail(1)], /* 上 / 中 / 下 */
+        mate: bothWays(PIXEL_MATE_BODY), mateTail: [mateTail(-1), mateTail(1)],
+        bubble: [pixelRuns(PIXEL_BUBBLE_S), pixelRuns(PIXEL_BUBBLE_L)], pop: pixelRuns(PIXEL_BUBBLE_POP),
+      };
+    })();
+    function paintSprite(ctx, spr, x, y) {
+      for (const [color, runs] of spr.layers) {
+        ctx.fillStyle = color;
+        for (let i = 0; i < runs.length; i += 3) ctx.fillRect(x + runs[i], y + runs[i + 1], runs[i + 2], 1);
+      }
+    }
+
+    /* 可复现的随机数（mulberry32）：同一颗种子 = 同一段游法 */
+    function pixelRng(seed) {
+      let a = (seed >>> 0) || 1;
+      return () => {
+        a = (a + 0x6d2b79f5) >>> 0;
+        let t = a;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+    /* 画布尺寸：一个逻辑像素 5–7 CSS 像素（随面板宽窄），再折成整数个设备像素——最近邻放大才不出糊边
+       （所以 @2x 下会是 6.5 这种半格，没关系）；格数向上取整，铺满容器不露边（多出来不到一格，外层 overflow:hidden 裁掉） */
+    function pixelCanvasSize(cssW, cssH, dpr) {
+      const ratio = dpr || 1;
+      const scale = Math.max(1, Math.round(Math.max(5, Math.min(7, (cssW || 0) / 165)) * ratio));
+      const w = Math.max(1, Math.ceil(((cssW || 0) * ratio) / scale));
+      const h = Math.max(1, Math.ceil(((cssH || 0) * ratio) / scale));
+      return { w, h, scale, cssW: (w * scale) / ratio, cssH: (h * scale) / ratio };
+    }
+
+    /* 主角上下留白：顶上 6 格、底下 8 格（别整个藏进底部播放栏后面） */
+    const pixelMaxY = (h) => Math.max(6, h - PIXEL_FISH[1] - 8);
+    /* 小鱼朝左时身体在左、尾巴往右伸出 5 格，朝右时反过来——按朝向各自留边 */
+    function clampMate(scene, m) {
+      const minX = m.dir < 0 ? 1 : 6;
+      m.x = Math.max(minX, Math.min(Math.max(minX, scene.w - PIXEL_MATE[0] + minX - 2), m.x));
+      m.y = Math.max(4, Math.min(Math.max(4, scene.h - PIXEL_MATE[1] - 4), m.y));
+    }
+    /* 小鱼别叠成一堆：横向错开不到 12 格的两条（画面上会压在一起），纵向至少让开 6 格。
+       门槛随横向距离连续变化（12–20 格之间渐变），不会等贴到线那一拍才猛地跳开。
+       让法：按高度排序后从上往下逐对顺推（上面的不动、下面的往下挪），底边挪不动的再从下往上回推 */
+    function separateMates(scene) {
+      const order = scene.mates.slice().sort((p, q) => p.y - q.y);
+      const minY = 4;
+      const maxY = Math.max(minY, scene.h - PIXEL_MATE[1] - 4);
+      const need = (p, q) => 6 * Math.max(0, Math.min(1, (20 - Math.abs(p.x - q.x)) / 8));
+      for (let i = 0; i < order.length - 1; i++) {
+        const p = order[i];
+        const q = order[i + 1];
+        const gap = need(p, q);
+        if (q.y - p.y < gap) q.y = Math.min(maxY, p.y + gap);
+      }
+      for (let i = order.length - 2; i >= 0; i--) {
+        const p = order[i];
+        const q = order[i + 1];
+        const gap = need(p, q);
+        if (q.y - p.y < gap) p.y = Math.max(minY, q.y - gap);
+      }
+      for (const m of scene.mates) clampMate(scene, m);
+    }
+    const within = (v, cap) => Math.max(-cap, Math.min(cap, v));
+    /* 主角身体原点的横向活动范围，按朝向算：朝左时身体占 x..x+35、尾巴伸到 x+43；朝右时尾巴在左（x−8 起）、身体到 x+35 */
+    const heroRange = (dir, w) => (dir < 0 ? [1, Math.max(1, w - PIXEL_FISH[0] - 1)] : [9, Math.max(9, w - 37)]);
+    /* 开局：主角在场内偏左、高度过半，头朝左；三条小鱼各自停在它身后的位置上（不用先游过去集结） */
+    function createPixelScene(w, h, seed) {
+      const rnd = pixelRng(seed);
+      const hero = { x: Math.min(Math.max(1, w * 0.22), Math.max(1, w - PIXEL_FISH[0] - 1)), y: Math.min(h * 0.55, pixelMaxY(h)), ty: 0, v: 0, dir: -1, retarget: 3 + rnd() * 2, wag: 0 };
+      hero.ty = hero.y;
+      const scene = { w, h, t: 0, rnd, hero, mates: [], bubbles: [], nextBubble: 1.2, blink: 0, nextBlink: 2 + rnd() * 2 };
+      for (const [back, dy] of PIXEL_MATE_SLOTS) {
+        const m = { x: hero.x + back, y: hero.y + dy, dir: -1, wag: rnd() * 6, back, dy, phase: rnd() * 6 };
+        clampMate(scene, m);
+        scene.mates.push(m);
+      }
+      return scene;
+    }
+    /* 推进 dt 秒。playing：true 游动 + 冒泡；false（暂停 / 没在放）滑行到停、原地轻轻起伏。 */
+    function stepPixelScene(scene, dt, playing) {
+      dt = Math.max(0, Math.min(dt || 0, 0.1)); /* 切走再切回来那一拍最多算 0.1 秒，鱼不瞬移 */
+      const { w, rnd, hero } = scene;
+      const maxY = pixelMaxY(scene.h);
+      scene.t += dt;
+      /* 游速：播放时一阵一阵地游（基础速 × 0.4–1.1），暂停时滑行一小段停下来 */
+      const want = playing ? PIXEL_SPEED * (0.75 + 0.35 * Math.sin(scene.t * 0.9)) : 0;
+      hero.v += (want - hero.v) * Math.min(1, 2 * dt);
+      let [minX, maxX] = heroRange(hero.dir, w);
+      hero.x += hero.dir * hero.v * dt;
+      if (hero.x < minX || hero.x > maxX) {
+        /* 游到边就掉头：绕着身体中点转——头尾互换，身体原点顺着新朝向挪 8 格，再夹回新朝向的范围。
+           画布窄得连掉头的余地都没有（比鱼宽不了多少）就只夹不转，免得每帧来回翻。 */
+        if (w >= PIXEL_FISH[0] + 2) {
+          hero.dir = -hero.dir;
+          [minX, maxX] = heroRange(hero.dir, w);
+          hero.x += hero.dir * 8;
+        }
+        hero.x = Math.max(minX, Math.min(maxX, hero.x));
+      }
+      /* 纵向：隔几秒另挑一个高度，慢慢游过去；上限 6 格 / 秒——刚换目标时也不快过横向的游速，不然像在窜 */
+      hero.retarget -= dt;
+      if (hero.retarget <= 0) { hero.retarget = 3 + rnd() * 3; hero.ty = 6 + rnd() * (maxY - 6); }
+      hero.y += within((hero.ty - hero.y) * 0.6 * dt, 6 * dt);
+      hero.wag += dt * (playing ? 7 : 2.4);
+      if (scene.blink > 0) scene.blink -= dt;
+      else if ((scene.nextBlink -= dt) <= 0) { scene.blink = 0.16; scene.nextBlink = 2.5 + rnd() * 4; }
+      /* 跟班：各自盯着主人身后一个位置追过去——主人掉头，它们绕到另一侧重新集结（小鱼身手快些，上限 14 格 / 秒） */
+      for (const m of scene.mates) {
+        const tx = hero.x - hero.dir * m.back;
+        const ty = hero.y + m.dy + Math.sin(scene.t * 0.7 + m.phase) * 3;
+        m.x += within((tx - m.x) * 1.1 * dt, 14 * dt);
+        m.y += within((ty - m.y) * 1.1 * dt, 14 * dt);
+        if (Math.abs(tx - m.x) > 1.5) m.dir = tx > m.x ? 1 : -1; /* 离目标够远才认方向——贴着目标时不会来回翻 */
+        clampMate(scene, m);
+        m.wag += dt * (playing ? 9 : 3);
+      }
+      separateMates(scene);
+      /* 气泡：只在真游着的时候从嘴边冒，一路向上、到顶破掉 */
+      if (playing && hero.v > 1.5 && (scene.nextBubble -= dt) <= 0 && scene.bubbles.length < 10) {
+        scene.nextBubble = 0.9 + rnd() * 1.6;
+        scene.bubbles.push({ x: hero.x + (hero.dir < 0 ? 3 : 32), y: hero.y + 15, vy: 10 + rnd() * 5, wob: rnd() * 6.28, big: rnd() < 0.3 ? 1 : 0, pop: 0 });
+      }
+      for (let i = scene.bubbles.length - 1; i >= 0; i--) {
+        const b = scene.bubbles[i];
+        if (b.pop > 0) { if ((b.pop -= dt) <= 0) scene.bubbles.splice(i, 1); continue; }
+        b.y -= b.vy * dt;
+        b.wob += dt * 3.5;
+        if (b.y < 3) b.pop = 0.22;
+      }
+    }
+    /* 作画：小鱼 → 气泡 → 主角；位置一律取整到格，画出来才是干净的像素 */
+    function drawPixelScene(ctx, scene) {
+      const { hero } = scene;
+      const left = hero.dir < 0;
+      const way = left ? 'l' : 'r';
+      ctx.clearRect(0, 0, scene.w, scene.h);
+      for (const m of scene.mates) {
+        const bx = Math.round(m.x);
+        const by = Math.round(m.y + Math.sin(m.wag * 0.5) * 0.7);
+        paintSprite(ctx, PIXEL_SPRITES.mateTail[Math.sin(m.wag) > 0 ? 0 : 1][m.dir < 0 ? 'l' : 'r'], bx + (m.dir < 0 ? 8 : -5), by);
+        paintSprite(ctx, PIXEL_SPRITES.mate[m.dir < 0 ? 'l' : 'r'], bx, by);
+      }
+      for (const b of scene.bubbles) {
+        const spr = b.pop > 0 ? PIXEL_SPRITES.pop : PIXEL_SPRITES.bubble[b.big];
+        paintSprite(ctx, spr, Math.max(0, Math.round(b.x + Math.sin(b.wob) - spr.w / 2)), Math.max(0, Math.round(b.y - spr.h / 2)));
+      }
+      const bx = Math.round(hero.x);
+      const by = Math.round(hero.y + Math.sin(hero.wag * 0.5) * (0.5 + 0.7 * Math.min(1, hero.v / PIXEL_SPEED)));
+      const wag = Math.sin(hero.wag);
+      paintSprite(ctx, PIXEL_SPRITES.tail[wag > 0.35 ? 0 : wag < -0.35 ? 2 : 1][way], bx + (left ? 34 : -8), by);
+      paintSprite(ctx, PIXEL_SPRITES.body[way], bx, by);
+      if (scene.blink > 0) paintSprite(ctx, PIXEL_SPRITES.blink[way], bx + (left ? 9 : 12), by + 9);
+    }
+    /* DOM 循环：量画布 → 起循环（约 20 帧 / 秒）。系统开了「减少动态效果」就只画一张静止画面、不起循环；
+     * 拿不到 2D 上下文（极简垫片）什么都不做。返回收尾函数。 */
+    function startPixelMotion(canvas, playingRef) {
+      const ctx = canvas && typeof canvas.getContext === 'function' ? canvas.getContext('2d') : null;
+      if (!ctx) return () => {};
+      const box = canvas.parentElement;
+      const mq = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+      let scene = null;
+      let alive = true;
+      let queued = false; /* 有一拍已经排着 */
+      let last = -1;      /* 上一帧的时间戳；< 0 = 下一拍只对表不作画 */
+      const draw = () => { if (scene) drawPixelScene(ctx, scene); };
+      const measure = () => {
+        const rect = box && typeof box.getBoundingClientRect === 'function' ? box.getBoundingClientRect() : null;
+        const fit = pixelCanvasSize(rect ? rect.width : 0, rect ? rect.height : 0, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
+        if (scene && scene.w === fit.w && scene.h === fit.h) return;
+        canvas.width = fit.w;
+        canvas.height = fit.h;
+        canvas.style.width = fit.cssW + 'px';
+        canvas.style.height = fit.cssH + 'px';
+        scene = createPixelScene(fit.w, fit.h, 1);
+        draw();
+      };
+      const frame = (now) => {
+        queued = false;
+        /* 中途打开系统「减少动态效果」：停在当前这一帧，不再往下画、不再排 */
+        if (!alive || !scene || reducedMotion()) return;
+        if (last < 0) last = now;
+        if (now - last >= PIXEL_FRAME_MS) {
+          stepPixelScene(scene, (now - last) / 1000, !!(playingRef && playingRef.current));
+          last = now;
+          draw();
+        }
+        queued = true;
+        requestAnimationFrame(frame);
+      };
+      /* 起循环（已经在跑 / 系统要减少动态效果 → 不起）；系统那边的设置一变就重新问一次 */
+      const kick = () => { if (alive && !queued && !reducedMotion()) { last = -1; queued = true; requestAnimationFrame(frame); } };
+      const onMotion = () => kick();
+      const onVisibility = () => { if (!document.hidden) last = -1; };
+      measure();
+      kick();
+      if (mq && typeof mq.addEventListener === 'function') mq.addEventListener('change', onMotion);
+      document.addEventListener('visibilitychange', onVisibility);
+      const ro = typeof ResizeObserver === 'function' && box ? new ResizeObserver(measure) : null;
+      if (ro) ro.observe(box);
+      else if (typeof window !== 'undefined') window.addEventListener('resize', measure);
+      return () => {
+        alive = false;
+        if (ro) ro.disconnect();
+        else if (typeof window !== 'undefined') window.removeEventListener('resize', measure);
+        if (mq && typeof mq.removeEventListener === 'function') mq.removeEventListener('change', onMotion);
+        document.removeEventListener('visibilitychange', onVisibility);
+      };
+    }
+    const pixelScene = Object.freeze({ id: nowMotionId, size: pixelCanvasSize, create: createPixelScene, step: stepPixelScene, draw: drawPixelScene, start: startPixelMotion });
+    /* 动效层本体：铺在面板根上（背景预设之后、内容之前），里面一块画布。
+     * style 变了才重起循环；播放 / 暂停经 ref 传进去，不为它重挂。 */
+    function NowMotionLayer({ style, playing }) {
+      const canvasRef = useRef(null);
+      const playingRef = useRef(playing);
+      playingRef.current = playing;
+      useEffect(() => startPixelMotion(canvasRef.current, playingRef), [style]);
+      return h('div', { className: 'dshm-now-motion', 'data-dshm-motion': style, 'aria-hidden': true }, h('canvas', { ref: canvasRef }));
     }
 
     function settingsTabFor(section) {
@@ -10254,13 +10637,14 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         dataDialog);
     }
 
-    function SettingsView({ t, onboarding, useOnboarding, sync, useSync, likedSync, useLikedSync, appleSync, useAppleSync, section, onExit, onRoute, onViewLikes, useUi, onBg, theme, onTheme, onComposerControls, onComposerLyrics, useLikes, likes, library, themeSettingsOpen = THEME_SETTINGS_OPEN, player, usePlayer, hostSettings, useSettings, updateCheck, useUpdate, dataMap, useData }) {
+    function SettingsView({ t, onboarding, useOnboarding, sync, useSync, likedSync, useLikedSync, appleSync, useAppleSync, section, onExit, onRoute, onViewLikes, useUi, onBg, onNowMotion, theme, onTheme, onComposerControls, onComposerLyrics, useLikes, likes, library, themeSettingsOpen = THEME_SETTINGS_OPEN, player, usePlayer, hostSettings, useSettings, updateCheck, useUpdate, dataMap, useData }) {
       const snap = useOnboarding((st) => st) || {};
       const firstRun = snap.completed !== true;
       /* 导入过的「我喜欢」里还没入库的数量：决定首启出口落到哪里（有 → 「我喜欢」列表，把「入库」摆到眼前；导入只标 ♥，新用户在这里最容易断线） */
       const likeItems = useLikes ? (useLikes((st) => st.items || []) || []) : [];
       const likedMissing = likeItems.filter((it) => !it.audioUrl && !it.inLibrary).length;
       const bg = useUi ? (useUi((s) => s.bg) || 'logo') : 'logo';
+      const nowMotion = useUi ? nowMotionId(useUi((s) => s.nowMotion)) : 'static';
       const taste = snap.taste || {};
       const [genres, setGenres] = useState(() => (taste.genres || []).slice());
       const [langs, setLangs] = useState(() => (taste.languages || []).slice());
@@ -10774,6 +11158,21 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                         h(BgLayer, { bg: p.id, kind: 'tile' }),
                         h('span', { className: 'dshm-bg-tilecheck', 'aria-hidden': true }, h(IconCheck, { size: 10 }))),
                       t(p.nameKey))))))
+            : null,
+          /* 正在播放页的动效：和背景预设各管各的（预设是底纹，动效是那条游起来的鱼）。
+             onNowMotion 由面板递进来——唱片舞台主题没有这一页，不给入口。 */
+          onNowMotion
+            ? h('section', { className: 'dshm-set-group dshm-set-section', 'aria-label': t('nowMotionTitle') },
+                h('h3', { className: 'dshm-set-group-title' }, t('nowMotionTitle')),
+                h('div', { className: 'dshm-set-card' },
+                  h(SettingRow, {
+                    label: t('nowMotionLabel'), labelId: 'dshm-set-nowmotion-label', desc: t('nowMotionHint'),
+                    control: h(SettingSegmented, {
+                      ariaLabel: t('nowMotionTitle'), value: nowMotion, labelledBy: 'dshm-set-nowmotion-label',
+                      onChange: (id) => onNowMotion(id),
+                      options: NOW_MOTION.map(({ id, nameKey }) => ({ value: id, label: t(nameKey) })),
+                    }),
+                  })))
             : null,
           composerControls !== undefined || composerLyrics !== undefined
             ? h('section', { className: 'dshm-set-group dshm-set-section', 'aria-label': t('setComposerTitle') },
@@ -15427,6 +15826,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const status = useLibrary((s) => s.status);
       const count = useLibrary((s) => s.tracks.length);
       const playing = usePlayer((s) => s.playing);
+      /* 像素动效：只在经典面板的「正在播放」页铺（唱片舞台没有这一页的背景）；其余页面 / 主题一律按静态走 */
+      const motion = view === 'now' && !record ? nowMotionId(useUi((s) => s.nowMotion)) : 'static';
       const busy = status === 'loading';
       /* 「先随便看看」时曲库是空的，主机不会写 onboarding.json；之后曲库变非空，主机要到下一次读状态才自动标记完成。
        * 曲库数从 0 变正的那一刻替它读一次，设置页才是老用户版式（不用等刷新页面）；store 没读回来（status 非 ready）时不抢跑，免得与启动那次重读撞车 */
@@ -15573,6 +15974,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         onComposerLyrics: setComposerLyrics,
         onTheme: (id) => { ui.set({ theme: id }); writePrefs({ theme: id }); },
         onBg: (id) => { ui.set({ bg: id }); writePrefs({ bg: id }); },
+        onNowMotion: record ? undefined : (id) => { id = nowMotionId(id); ui.set({ nowMotion: id }); writePrefs({ nowMotion: id }); },
         section: settingsSection,
         onViewLikes: () => {
           const home = themeHome(ui.getSnapshot().theme);
@@ -15672,8 +16074,9 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       }
 
       return h(React.Fragment, null,
-        h('div', { className: 'dshm-panel' },
-          h(BgLayer, { bg, kind: 'panel' }),
+        h('div', { className: 'dshm-panel', 'data-dshm-now-motion': motion !== 'static' ? motion : undefined },
+          h(BgLayer, { bg, kind: 'panel', plain: motion !== 'static' }),
+          motion !== 'static' ? h(NowMotionLayer, { style: motion, playing }) : null,
           h('header', { className: 'dshm-header' },
             h('div', { className: 'dshm-header-inner' },
               h('div', { className: 'dshm-title-row' },
@@ -16907,6 +17310,8 @@ const DRAG_THRESHOLD = 4;
         libLoc: null,
         /* 面板/迷你条共用背景预设（prefs 持久化，默认小蓝鱼水印） */
         bg: BG_IDS.includes(savedPrefs.bg) ? savedPrefs.bg : 'logo',
+        /* 正在播放页的动效（prefs 持久化，默认静态） */
+        nowMotion: nowMotionId(savedPrefs.nowMotion),
         downloadFloat: null,
         miniRect: null,
         /* 0.8.23：播放栏 / 迷你条 ··· 里的「歌词不对」是面板外的入口——记一个愿望，切到「正在播放」后把修正弹窗直接打开（一次性） */
@@ -16937,7 +17342,7 @@ const DRAG_THRESHOLD = 4;
           onboarding: () => onboardingService.load(),
         },
         onClientKey: (key) => {
-          if (key === 'dsh-music.prefs') ui.set({ theme: 'classic', bg: 'logo', miniHidden: false, miniCollapsed: false });
+          if (key === 'dsh-music.prefs') ui.set({ theme: 'classic', bg: 'logo', miniHidden: false, miniCollapsed: false, nowMotion: 'static' });
           if (key === 'dsh-music.loudness') player.forgetLoudness();
         },
       });
@@ -17473,7 +17878,7 @@ const DRAG_THRESHOLD = 4;
           player, library, lyrics: lyricsService, artist: artistService, artistImages: artistImageService, onboarding: onboardingService,
           reco: recoService, playlists: playlistsService, download: downloadService, sync: syncService, history: historyService,
           likes: likesService, preview: previewService, warm: warmService, likedSync: likedSyncService, appleSync: appleSyncService, ingest: ingestService, online: onlineService,
-          hostSettings: settingsService, hostUpdate: updateService, coverAccent, dataMap: dataService,
+          hostSettings: settingsService, hostUpdate: updateService, coverAccent, dataMap: dataService, pixelScene,
           openView, openArtistPage, goBack, backLabel, setMiniHidden, setComposerControls, setComposerLyrics, ui, artistPage: artistPageService,
           hooks: {
             player: player.source, library: library.source, ui,
