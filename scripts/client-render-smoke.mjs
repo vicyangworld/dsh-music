@@ -215,6 +215,7 @@ let dislikeMockCleared = false; /* 二十五期 test hook：/library/dislike moc
 let applePlaylistsMock = { syncedAt: 1, playlists: [] }; /* Apple Music test hook：/apple-music/playlists 回包 */
 let featureOff = { liked: false, apple: false }; /* 主机关着的功能（config likedSync / appleMusic = false）：客户端一个多余请求都不发 */
 let previewMock = null; /* 二十七期 test hook：/library/preview 回包覆盖（{status:409,error} 模拟管线锁被占 → 试听失败行） */
+let previewHold = null; /* 下载最后兜底 test hook：下一次 POST /library/preview 的回包先等这个 promise（模拟下载慢），到了再回「已就绪 slow.m4a」；{ promise } */
 /* §3.16 test hook：按「歌手::歌名」控制 /library/play-source 的命中与 /stream-info 的回包形态。
    null = 全都不命中（老测试的默认行为：点行先核实入库）；非 null 时 { found, platform, id, stream }。 */
 let playSourceMock = null;
@@ -436,6 +437,10 @@ const fetchMock = async (url, init) => {
   if (tasteFailNext && tasteMock && init && init.method === 'POST' && /\/library\/(like|dislike)(\?|$)/.test(String(url))) {
     tasteFailNext = false;
     return { ok: false, status: 500, json: async () => ({ error: '喜欢服务内部错误' }) };
+  }
+  if (previewHold && init && init.method === 'POST' && url.includes('/library/preview')) {
+    const hold = previewHold; previewHold = null; /* 用一次就还回 null */
+    return hold.promise.then(() => ({ ok: true, json: async () => ({ status: 'ready', audioUrl: '/dsh-music/preview/slow.m4a' }) }));
   }
   if (previewMock && url.includes('/library/preview')) return { ok: false, status: previewMock.status || 409, json: async () => ({ error: previewMock.error }) };
   /* §3.16 在线歌直接播：POST /library/play-source（按 key 问平台搜音源）+ GET /stream-info（平台临时播放地址） */
@@ -2704,10 +2709,11 @@ if (addBtn) {
     await tick(); await tick();
   }
 }
-/* §3.16 在线歌直接播（平台 30s 试听）：① 点没有本地音频的喜欢行 → 先问平台要流（play-source
- * 搜到 + stream-info 给地址）→ 直接开播 preview 流（id=preview:歌手::歌名，带 preview:true），
- * 不再走 match/download；② 播放栏给标题挂「试听」小标；③ preview 到点（30s 或 clipStartMs+30s）
- * → 自动切下一首；④ 平台无流 → 回既有 match/download 流程（上面 withSources 块已验）。 */
+/* §3.16 在线歌直接播 + 整首优先：① 点没有本地音频的喜欢行 → 先问平台要流（play-source 搜到 + stream-info 给地址）再开播；
+ * 平台给整首 → 直接播，不走 match/download；② 平台只给 30s 试听 → 整首优先：不播试听，回既有的入库 / 下载流程
+ * （当场核实 /library/match），试听候选另记着；③ 入不了库（这个宿主没有入库服务）→ 才轮到 30s 试听开播
+ * （id=preview:歌手::歌名，带 preview:true）；④ 播放栏给标题挂「试听」小标；⑤ preview 到点（30s 或 clipStartMs+30s）
+ * → 自动切下一首；⑥ 平台无流 → 回既有 match/download 流程（上面 withSources 块已验）。 */
 {
   const likes316 = (sel) => sel({
     keys: {}, dislikes: {}, loaded: true, error: null,
@@ -2720,25 +2726,49 @@ if (addBtn) {
   const row = walk(tree316).find((n) => cls(n) === 'dshm-row dshm-row-off');
   check('§3.16: a likes row with no local audio renders muted', !!row && typeof row.props.onClick === 'function');
   playerSvc.playTracks = realPlayTracks; /* 4b 装的桩只记录不写 store；这段要看真链，先还原 */
-  playSourceMock = (req) => (req && req.key
-    ? { found: true, platform: 'netease', id: '123' } /* play-source：按歌手 + 歌名搜出平台 id */
-    : { stream: { ok: true, url: 'https://cdn.example/x.mp3', preview: true } }); /* stream-info：给 30s 试听地址 */
-  const store316 = playerSvc.source;
-  store316.set({ queue: [], queueIndex: 0, track: null });
-  const b = fetchCalls.length;
-  if (row) row.props.onClick({ stopPropagation: noop });
-  await tick(); await tick();
-  const probe = fetchCalls.slice(b).filter((u) => u.includes('/library/play-source') || u.includes('/stream-info') || u.includes('/library/match'));
-  check('§3.16: clicking the row asks the host for a stream first (play-source → stream-info), before any match/download',
-    probe.some((u) => u.includes('/library/play-source')) && probe.some((u) => u.includes('/stream-info')) && !probe.some((u) => u.includes('/library/match')),
-    JSON.stringify(probe));
-  const s316 = store316.getSnapshot();
-  check('§3.16: the platform stream starts playing directly as a preview track (no library match, no download POST)',
-    !!s316.track && s316.track.id === 'preview:甲::乙' && s316.track.preview === true && s316.track.clipStartMs == null
-    && String(s316.track.audioUrl).includes('/dsh-music/stream?provider=netease&id=123')
-    && !fetchBodies.slice(b).some((x) => x.url.includes('/library/match') || x.url.includes('/dsh-music/api/download')),
-    JSON.stringify({ track: s316.track && { id: s316.track.id, preview: s316.track.preview, audioUrl: s316.track.audioUrl } }));
+  const warm316 = services['music'].warm;
+  const stream316 = (info) => { playSourceMock = (req) => (req && req.key ? { found: true, platform: 'netease', id: '123' } : { stream: info }); };
+  const click316 = async (extra) => {
+    playerSvc.source.set({ queue: [], queueIndex: 0, track: null });
+    const c0 = fetchCalls.length; const b0 = fetchBodies.length;
+    libTabDefault = 'likes';
+    const r = walk(expand(music({ ...realProps, useUi: (sel) => sel({ ...uiStore.getSnapshot(), view: 'library' }), useLikes: likes316, ...extra }))).find((n) => cls(n) === 'dshm-row dshm-row-off');
+    libTabDefault = 'library';
+    if (r) r.props.onClick({ stopPropagation: noop });
+    await tick(); await tick();
+    return { gets: fetchCalls.slice(c0).map(String), posts: fetchBodies.slice(b0).map((x) => String(x.url)) };
+  };
+  const played316 = () => playerSvc.source.getSnapshot().track;
+  /* ① 平台给整首：照旧直接播，不走核实入库 */
+  stream316({ ok: true, url: 'https://cdn.example/full.mp3' });
+  let c = await click316();
+  const full316 = played316();
+  check('§3.16: 点没有本地音频的喜欢行 → 先问平台要流（play-source → stream-info）；平台给整首 → 直接播取流地址，不走核实入库（match / download 都不发）',
+    !!full316 && full316.id === 'preview:甲::乙' && full316.preview === false && String(full316.audioUrl).includes('/dsh-music/stream?provider=netease&id=123')
+    && c.posts.some((u) => u.includes('/library/play-source')) && c.gets.some((u) => u.includes('/stream-info'))
+    && !c.posts.some((u) => u.includes('/library/match') || u.includes('/dsh-music/api/download')),
+    JSON.stringify({ track: full316 && { id: full316.id, preview: full316.preview, audioUrl: full316.audioUrl }, c }));
+  /* ② 只有 30s 试听：整首优先 → 先入库（当场核实），不播试听 */
+  matchMode = 'none';
+  stream316({ ok: true, url: 'https://cdn.example/x.mp3', preview: true });
+  c = await click316();
+  const vip316 = played316();
+  const clip316 = warm316.previewClip ? warm316.previewClip({ artist: '甲', title: '乙' }) : null;
+  matchMode = 'hit';
+  check('整首优先：平台只给 30s 试听 → 不播试听，回既有的入库流程（当场核实 /library/match，不去试听下载）；试听候选另记在 previewClip，没丢',
+    !vip316 && c.posts.some((u) => u.includes('/library/play-source')) && c.posts.some((u) => u.includes('/library/match'))
+    && !c.posts.some((u) => u.includes('/library/preview'))
+    && !!clip316 && clip316.preview === true && String(clip316.audioUrl).includes('/dsh-music/stream?provider=netease&id=123'),
+    JSON.stringify({ track: vip316, c, clip: clip316 }));
+  /* ③ 入不了库（没有入库服务）：才轮到 30s 试听 */
+  c = await click316({ download: null });
+  const last316 = played316();
+  check('整首优先：入不了库（这个宿主没有入库服务）→ 才用 30s 试听开播（id=preview:歌手::歌名，带 preview:true）',
+    !!last316 && last316.id === 'preview:甲::乙' && last316.preview === true && String(last316.audioUrl).includes('/dsh-music/stream?provider=netease&id=123')
+    && !c.posts.some((u) => u.includes('/library/match')),
+    JSON.stringify({ track: last316 && { id: last316.id, preview: last316.preview, audioUrl: last316.audioUrl }, c }));
   playSourceMock = null;
+  playerSvc.source.set({ queue: [], queueIndex: 0, track: null });
 }
 /* §3.16 播放栏「试听」小标：preview 轨 → dshm-playbar-badge（zh/en 文案 + tooltip）；普通轨没有 */
 {
@@ -2900,9 +2930,10 @@ if (addBtn) {
   check('…两个平台都没给 → 都试完才说一次，说的是最后一个平台的原因（qq / need-login）',
     out === null && seen.length === 1 && seen[0].platform === 'qq' && seen[0].case === 'need-login', JSON.stringify(seen));
   out = await ask(both, (req) => (req.platform === 'netease' ? { ok: true, url: 'https://cdn.example/v.mp3', preview: true, clipStartMs: 4000 } : { ok: false }));
-  check('…第一个平台只给试听 → 不当命中，继续试后面的平台找整首；别的平台也没有 → 用试听地址开播（preview / clipStartMs 原样带上，原因照实报）',
-    !!out && out.provider === 'netease' && out.preview === true && out.clipStartMs === 4000 && out.resolved === true && String(out.audioUrl).includes('provider=netease')
-    && seen.length === 1 && seen[0].platform === 'qq', JSON.stringify({ out, seen }));
+  const clipBoth = warmSvc.previewClip ? warmSvc.previewClip(both) : null;
+  check('…第一个平台只给试听 → 不当命中，继续试后面的平台找整首；别的平台也没有 → 整首优先：不当取流结果返回（回 null，调用方先去下载整首），试听候选另记在 previewClip（preview / clipStartMs 原样），原因照实报',
+    out === null && !!clipBoth && clipBoth.provider === 'netease' && clipBoth.preview === true && clipBoth.clipStartMs === 4000 && clipBoth.resolved === true && String(clipBoth.audioUrl).includes('provider=netease')
+    && seen.length === 1 && seen[0].platform === 'qq', JSON.stringify({ out, clip: clipBoth, seen }));
 
   /* ③ 喜欢页：回退入库 / 提示前先说平台为什么给不出整首 */
   const zhT = (k) => zhDict[k] || k;
@@ -3050,6 +3081,85 @@ if (addBtn) {
   streamFindMock = null;
   warmSvc.source.set({ rows: [], pending: {}, running: false });
   playerSvc.source.set({ queue: [], queueIndex: 0, track: null, playing: false });
+}
+/* 下载只做最后兜底（二）：整首优先——30 秒试听不再算取流的结果，退到「整首下载」之后。
+ * ① 只有 30s 试听：streamFirst 回 null（调用方先去下载整首），试听候选另记在 previewClip；
+ * ② 点播（playOne）：先下载整首（POST /library/preview，带核实记录），播的是下载好的文件，不是试听流；
+ * ③ 下载也不成 → 才播 30s 试听（preview / clipStartMs 带上，到点自动切歌）；
+ * ④ 「加入播放列表末尾」（queueOne）同理：排进队列的是下载好的文件；
+ * ⑤ 整栏播放（playList）同理。 */
+{
+  const warmSvc = (services['music'] || {}).warm;
+  const vip = (title) => ({ title, artist: '歌手甲', album: '', coverUrl: null, durationMs: 1000,
+    verification: { source: 'musicbrainz', url: 'https://musicbrainz.org/recording/' + encodeURIComponent(title), verifiedAt: Date.now() } });
+  const reset = () => {
+    warmSvc.source.set({ rows: [], pending: {}, running: false });
+    playerSvc.source.set({ queue: [], queueIndex: 0, track: null, playing: false });
+  };
+  const postsSince = (from) => fetchBodies.slice(from).map((x) => String(x.url));
+  const rowOf = (title) => (warmSvc.source.getSnapshot().rows || []).find((r) => r.title === title);
+  playerSvc.playTracks = realPlayTracks;
+  playSourceMock = (req) => (req && req.key
+    ? { found: true, platform: 'netease', id: '123' } /* play-source：网易云有这首歌 */
+    : { stream: { ok: true, url: 'https://cdn.example/30s.mp3', preview: true, clipStartMs: 4000 } }); /* stream-info：但只给 30s 试听 */
+  /* ① streamFirst 自己：试听不算结果 */
+  reset();
+  const out = await warmSvc.streamFirst(vip('试听曲一'), noop);
+  const clip = warmSvc.previewClip ? warmSvc.previewClip(vip('试听曲一')) : null;
+  check('整首优先：平台只给 30s 试听、别的平台也没有整首 → streamFirst 回 null（试听不算取流结果，调用方先去下载整首）；试听候选另记在 previewClip（preview / clipStartMs 原样）',
+    out === null && !!clip && clip.provider === 'netease' && clip.preview === true && clip.clipStartMs === 4000 && String(clip.audioUrl) === '/dsh-music/stream?provider=netease&id=123',
+    JSON.stringify({ out, clip }));
+  /* ①b 同一条目再查一次、平台连试听都不给了 → 上一次留下的试听候选作废（每次查取流都以这一次的结论为准，不沿用旧的） */
+  const clipMock = playSourceMock;
+  playSourceMock = (req) => (req && req.key ? { found: true, platform: 'netease', id: '123' } : { stream: { ok: false, code: 'NO_STREAM', case: 'need-vip', message: 'vip only' } });
+  const outB = await warmSvc.streamFirst(vip('试听曲一'), noop);
+  playSourceMock = clipMock;
+  check('…同一条目再查一次、平台连试听都不给了 → 上一次留下的试听候选作废（previewClip 回 null），不沿用旧结论',
+    outB === null && warmSvc.previewClip(vip('试听曲一')) === null, JSON.stringify({ out: outB, clip: warmSvc.previewClip(vip('试听曲一')) }));
+  /* ② 点播：先下载整首 */
+  reset();
+  let from = fetchBodies.length;
+  let res = await warmSvc.playOne(vip('试听曲二'));
+  await tick();
+  const dl = playerSvc.source.getSnapshot().track;
+  check('…点播：先下载整首（POST /library/preview，带核实记录），播的是下载好的文件，不是试听流',
+    res === null && !!dl && dl.audioUrl === '/dsh-music/preview/abc.m4a' && !dl.preview
+    && postsSince(from).some((u) => u.includes('/library/preview')) && !!rowOf('试听曲二') && rowOf('试听曲二').status === 'ready',
+    JSON.stringify({ res, track: dl && { audioUrl: dl.audioUrl, preview: dl.preview }, row: rowOf('试听曲二'), posts: postsSince(from) }));
+  /* ③ 下载也不成：才播 30s 试听 */
+  reset();
+  previewMock = { status: 409, error: '下载管线正在运行' };
+  from = fetchBodies.length;
+  res = await warmSvc.playOne(vip('试听曲三'));
+  await tick();
+  const cl = playerSvc.source.getSnapshot().track;
+  const rowCl = rowOf('试听曲三');
+  const triedDl = postsSince(from).some((u) => u.includes('/library/preview'));
+  previewMock = null;
+  check('…下载也不成（管线忙，确实先试过下载）→ 才播 30s 试听（preview / clipStartMs 带上，到点自动切歌）；这一行算就绪（标成试听），不报错',
+    triedDl && res === null && !!cl && cl.preview === true && cl.clipStartMs === 4000 && cl.audioUrl === '/dsh-music/stream?provider=netease&id=123'
+    && !!rowCl && rowCl.status === 'ready' && rowCl.preview === true,
+    JSON.stringify({ triedDl, res, track: cl && { audioUrl: cl.audioUrl, preview: cl.preview, clipStartMs: cl.clipStartMs }, row: rowCl }));
+  /* ④ 加入播放列表末尾 */
+  reset();
+  realPlayTracks([{ id: 'lib0', title: '已在放的本地歌', artist: '谁', album: '', audioUrl: '/dsh-music/audio/lib0' }], 0);
+  from = fetchBodies.length;
+  res = await warmSvc.queueOne(vip('排队曲'), 'end');
+  await tick();
+  const q = playerSvc.source.getSnapshot().queue;
+  check('…「加入播放列表末尾」同理：先下载整首，排到队尾的是下载好的文件（不是 30s 试听）',
+    res === null && q.length === 2 && q[1].audioUrl === '/dsh-music/preview/abc.m4a' && !q[1].preview && postsSince(from).some((u) => u.includes('/library/preview')),
+    JSON.stringify({ res, queue: q.map((x) => x.audioUrl) }));
+  /* ⑤ 整栏播放 */
+  reset();
+  res = await warmSvc.playList([vip('整栏曲一'), vip('整栏曲二')], () => null);
+  await tick();
+  const col = playerSvc.source.getSnapshot();
+  check('…整栏播放同理：每首都先下载整首，就绪一首开播 / 追加一首',
+    !!res && !res.error && !!col.track && col.queue.length === 2 && col.queue.every((x) => x.audioUrl === '/dsh-music/preview/abc.m4a' && !x.preview),
+    JSON.stringify({ res, queue: col.queue.map((x) => x.audioUrl) }));
+  playSourceMock = null;
+  reset();
 }
 /* §3.16 试听片段到点自动切歌：preview 轨播到 30s（或 clipStartMs+30s）→ advance → 队列下一首。 */
 {
@@ -7025,6 +7135,113 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   await settle();
   check('§3.1：平台流探测 5xx → 「网络或平台那边出了问题」，case=network',
     s.player.source.getSnapshot().errorCase === 'network' && s.player.source.getSnapshot().error === '网络或平台那边出了问题，稍后再试。');
+  /* 下载只做最后兜底（三）：取流开播后放不出来 → 自动下载。streamFirst 说能播、地址交给了播放器，开播却失败
+   * （主机取流 404 / 502、上游断了、格式放不了）——以前到这儿只剩报错 / 跳下一首，下载兜底在这条路上是断开的。
+   * 现在播放器先问预热服务「这首取流是不是它给的、下得了吗」，下得了就自动下载（试听管线），
+   * 下好了队列原样、只把当前这一行换成下载的文件接着放。 */
+  {
+    const warmR = s.svc.music.warm;
+    const recoR = (title) => ({ title, artist: '歌手丙', album: '', coverUrl: null, durationMs: 1000,
+      verification: { source: 'musicbrainz', url: 'https://musicbrainz.org/recording/' + encodeURIComponent(title), verifiedAt: Date.now() } });
+    const failStream = async (status, body) => {
+      probeReply = { status, body };
+      const el = liveEl();
+      el.error = { code: 4 };
+      el._emit('error');
+      await settle(); await settle();
+    };
+    const postsR = (from) => fetchBodies.slice(from).map((x) => String(x.url));
+    const snapR = () => s.player.source.getSnapshot();
+    const ytFull = () => { playSourceMock = (req) => (req && req.key ? { found: true, platform: 'youtube', id: 'yt1' } : { stream: { ok: true, url: 'https://cdn.example/full.m4a' } }); };
+    warmR.source.set({ rows: [], pending: {}, running: false });
+    /* ① 下好了：原地换地址接着放 */
+    ytFull();
+    await warmR.playOne(recoR('兜底曲一'));
+    await settle();
+    const before = snapR();
+    const repR = fetchBodies.length;
+    await failStream(404, { ok: false, code: 'NO_STREAM', case: 'no-audio' });
+    const after = snapR();
+    const dfR = diag(repR).filter((x) => x.event === 'playback.failed');
+    check('整首优先：取流开播后放不出来（主机 404）→ 自动下载同一首（POST /library/preview，带核实记录）；下好了队列原样、当前这一行换成下载的文件接着放（不报错、不跳歌）',
+      !!before.track && before.track.audioUrl === '/dsh-music/stream?provider=youtube&id=yt1'
+      && fetchBodies.slice(repR).some((x) => x.url.includes('/library/preview') && x.body.includes('"verification"'))
+      && !!after.track && after.track.id === before.track.id && after.track.audioUrl === '/dsh-music/preview/abc.m4a' && !after.track.preview
+      && after.queue.length === before.queue.length && after.queue[after.queueIndex] === after.track
+      && after.error === null && after.errorCase === null && after.loading === false && after.playing === true
+      && String(liveEl().src).includes('/dsh-music/preview/abc.m4a')
+      && dfR.length === 1 && dfR[0].detail.case === 'platform' && dfR[0].detail.track === before.track.id,
+      JSON.stringify({ before: before.track && before.track.audioUrl, after: after.track && after.track.audioUrl, error: after.error, loading: after.loading, posts: postsR(repR), diags: dfR }));
+    /* ② 下载也不成 → 照旧按失败处理 */
+    ytFull();
+    await warmR.playOne(recoR('兜底曲二'));
+    await settle();
+    previewMock = { status: 409, error: '下载管线正在运行' };
+    const repF2 = fetchBodies.length;
+    await failStream(404, { ok: false, code: 'NO_STREAM', case: 'need-vip', message: 'vip only' });
+    previewMock = null;
+    const nope = snapR();
+    const df2 = diag(repF2).filter((x) => x.event === 'playback.failed');
+    check('…自动下载也不成（管线忙）→ 照旧报失败（主机说的原因：会员歌曲；case=platform），诊断照记一次，不空转',
+      postsR(repF2).some((u) => u.includes('/library/preview'))
+      && nope.errorCase === 'platform' && nope.error === zhDict.streamWhyVip.split('{platform}').join('YouTube')
+      && nope.loading === false && nope.playing === false && df2.length === 1,
+      JSON.stringify({ error: nope.error, kase: nope.errorCase, loading: nope.loading, posts: postsR(repF2) }));
+    /* ③ 不是预热服务给的取流（在线歌单里的歌）：没有可下载的原条目 → 不触发自动下载 */
+    const repF3 = fetchBodies.length;
+    s.player.playTracks([{ id: 'F9', title: 'F9', artist: '甲', duration: 100, audioUrl: '/dsh-music/stream?provider=netease&id=77' }], 0);
+    await settle();
+    await failStream(404, { ok: false, code: 'NO_STREAM', case: 'no-audio' });
+    check('…不是预热服务给的取流（在线歌单里的歌，没有可下载的原条目）→ 不触发自动下载，照旧报失败',
+      !postsR(repF3).some((u) => u.includes('/library/preview')) && snapR().errorCase === 'platform',
+      JSON.stringify({ kase: snapR().errorCase, posts: postsR(repF3) }));
+    /* ④ 播的本来就是 30s 试听（整首下载刚试过没成）：它放不出来 → 不再绕回下载，照旧报失败 */
+    playSourceMock = (req) => (req && req.key ? { found: true, platform: 'netease', id: '123' } : { stream: { ok: true, url: 'https://cdn.example/30s.mp3', preview: true } });
+    previewMock = { status: 409, error: '下载管线正在运行' };
+    await warmR.playOne(recoR('试听也放不出'));
+    await settle();
+    const clipPlaying = snapR().track;
+    previewMock = null;
+    const repF4 = fetchBodies.length;
+    await failStream(404, { ok: false, code: 'NO_STREAM', case: 'no-audio' });
+    check('…播的本来就是 30s 试听（整首下载刚试过没成）→ 试听放不出来不再绕回下载（不来回打转），照旧报失败',
+      !!clipPlaying && clipPlaying.preview === true && !postsR(repF4).some((u) => u.includes('/library/preview')) && snapR().errorCase === 'platform',
+      JSON.stringify({ clip: clipPlaying && { preview: clipPlaying.preview, audioUrl: clipPlaying.audioUrl }, kase: snapR().errorCase, posts: postsR(repF4) }));
+    /* ⑤ 预热服务正忙（别的那一轮还没跑完）→ 不硬挤，照旧报失败 */
+    ytFull();
+    await warmR.playOne(recoR('正忙时的歌'));
+    await settle();
+    warmR.source.set({ running: true });
+    const repF5 = fetchBodies.length;
+    await failStream(404, { ok: false, code: 'NO_STREAM', case: 'no-audio' });
+    warmR.source.set({ running: false });
+    check('…预热服务正忙（别的那一轮还没跑完）→ 不硬挤、不干等，照旧报失败',
+      !postsR(repF5).some((u) => u.includes('/library/preview')) && snapR().errorCase === 'platform',
+      JSON.stringify({ kase: snapR().errorCase, posts: postsR(repF5) }));
+    /* ⑥ 等下载的时候用户换了歌 → 下载好了也不抢回来；等待期间播放条是「加载中」而不是报错 */
+    await warmR.playOne(recoR('下载很慢'));
+    await settle();
+    let releaseHold = null;
+    previewHold = { promise: new Promise((r) => { releaseHold = r; }) };
+    probeReply = { status: 404, body: { ok: false, code: 'NO_STREAM', case: 'no-audio' } };
+    liveEl().error = { code: 4 };
+    liveEl()._emit('error');
+    await settle();
+    const waiting = snapR();
+    s.player.playTracks([track('G1')], 0);
+    await settle();
+    releaseHold();
+    await settle(); await settle();
+    const kept = snapR();
+    check('…等下载的时候用户换了歌 → 下载好了也不抢回来（还是用户选的那首）；等待期间播放条是「加载中」而不是报错',
+      !!waiting.track && String(waiting.track.id).startsWith('preview:') && waiting.loading === true && waiting.error === null
+      && !!kept.track && kept.track.id === 'G1' && String(liveEl().src).includes('/dsh-music/audio/G1') && kept.loading === false,
+      JSON.stringify({ waiting: { id: waiting.track && waiting.track.id, loading: waiting.loading, error: waiting.error }, kept: { id: kept.track && kept.track.id, src: String(liveEl().src) } }));
+    playSourceMock = null;
+    previewHold = null;
+    warmR.source.set({ rows: [], pending: {}, running: false });
+    s.player.source.set({ queue: [], queueIndex: 0, track: null, playing: false });
+  }
   /* §3.16 第 4 步：主机在 404 里说明了原因（要 VIP / 要登录 / 地区没有）→ 说那句人话，平台名跟着 provider 走 */
   for (const [kase, key, provider, name] of [['need-vip', 'streamWhyVip', 'netease', 'srcNetease'], ['need-login', 'streamWhyLogin', 'qq', 'srcQq'], ['region-restricted', 'streamWhyRegion', 'netease', 'srcNetease']]) {
     s.player.playTracks([{ id: 'F1c', title: 'F1c', artist: '甲', duration: 100, audioUrl: '/dsh-music/stream?provider=' + provider + '&id=3' }], 0);

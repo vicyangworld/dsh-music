@@ -6858,11 +6858,21 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
        * 平台顺序与主机 platformIds 同序：netease → qq → qishui（第一个可用者胜出）。
        * §3.16 在线歌直接播：连平台 id 都没有 → api.playSource（主机按歌手 + 歌名搜，
        * 命中写回 sources）再取流；主机也搜不到 → 接着问 stream-find（别的平台 / YouTube 找同一个录音），
-       * 也没有 → null，回试听 / 入库。下载是最后一步，不在这儿提前。 */
+       * 也没有 → null，回试听 / 入库。下载是最后一步，不在这儿提前。
+       * 整首优先：这里只把「整首」当取流结果。平台只给 30s 试听的不算——记进 clips，等整首下载也不成时才轮到它
+       * （见 fullThenDownload）。给出过整首取流的条目记进 streamable：开播后放不出来时，播放器才知道拿哪个条目去自动下载。 */
       const STREAM_PROVIDERS = ['netease', 'qq', 'qishui'];
+      const clips = new Map(); // likeKey(item) → 平台的 30s 试听候选（最后的退路）
+      const streamable = new Map(); // 'preview:<key>' → 给出过整首取流的条目（开播失败时自动下载用）
+      /* 记下「这条整首取流是这个条目给的」，原样返回 */
+      function gaveStream(item, stream) {
+        streamable.set('preview:' + likeKey(item), item);
+        return stream;
+      }
       /* onNoStream（可选）：每个平台都给不出整首时，把最后一个平台的原因 { platform, case, message } 告诉它（§3.16 第 4 步） */
       async function streamFirst(item, onNoStream) {
         if (!item || !item.title || !api || typeof api.streamInfo !== 'function') return null;
+        clips.delete(likeKey(item)); // 每次查取流都以这一次的结论为准：上一次留下的试听候选先作废
         const ids = [];
         const sources = item.sources && typeof item.sources === 'object' ? item.sources : {};
         for (const p of STREAM_PROVIDERS) {
@@ -6897,7 +6907,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
               resolved: true, // 已经问过平台：播放器别再为它多查一次整首
             };
             /* 三十四期：整首优先——试听不当命中，继续问别的平台 / 下面再找别的上传 */
-            if (!cand.preview) return cand;
+            if (!cand.preview) return gaveStream(item, cand);
             fallback = fallback || cand;
             last = { platform, case: 'preview', message: '' };
             continue;
@@ -6912,22 +6922,23 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             skip: ids.map((x) => x.platform + ':' + String(x.id)),
           }).catch(() => null);
           if (hit && hit.ok && hit.provider && hit.id != null) {
-            return {
+            return gaveStream(item, {
               provider: hit.provider, id: String(hit.id),
               audioUrl: '/dsh-music/stream?provider=' + encodeURIComponent(hit.provider) + '&id=' + encodeURIComponent(hit.id),
               preview: false, clipStartMs: null, resolved: true, fullFrom: hit,
-            };
+            });
           }
         }
-        if (fallback) {
-          /* 只剩试听：原因照旧告诉调用方（行上那些说明用它），试听候选照样返回 */
-          if (last && typeof onNoStream === 'function') { try { onNoStream(last); } catch { /* 只是提示 */ } }
-          return fallback;
-        }
+        /* 只剩 30s 试听：不当取流结果（整首优先——调用方先去下载整首），记下来留给最后；原因照旧告诉调用方 */
+        if (fallback) clips.set(likeKey(item), fallback);
         if (last && typeof onNoStream === 'function') {
           try { onNoStream(last); } catch { /* 只是提示：调用方出错不影响回退 */ }
         }
         return null;
+      }
+      /* streamFirst 记下的 30s 试听候选（没有 = null） */
+      function previewClip(item) {
+        return (item && clips.get(likeKey(item))) || null;
       }
       function isPending(item) {
         return !!store.getSnapshot().pending[likeKey(item)];
@@ -6988,9 +6999,18 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       function warmOne(item) {
         return new Promise((resolve) => { preview.start(item, (res) => resolve(res || {})); });
       }
-      function handle(item, res, replace) {
-        if (!res || !res.audioUrl) return false;
-        const tr = trackOf(item, res.audioUrl);
+      /* 整首优先的收尾：没有可播的整首取流 → 先把整首下载下来（试听缓存，不入库）；
+       * 下载也不成 → 才轮到平台给的 30s 试听（streamFirst 记在 clips 里的）。
+       * 回 { tr, err }：tr = 能播的那条（下载的文件 / 试听流），都没有 = null；err = 下载没成的原因（行上 / 提示要说）。 */
+      async function fullThenDownload(item) {
+        const res = await warmOne(item);
+        if (res && res.audioUrl) return { tr: trackOf(item, res.audioUrl), err: null };
+        const clip = clips.get(likeKey(item));
+        return { tr: clip ? trackOf(item, clip.audioUrl, clip) : null, err: (res && res.error) || '' };
+      }
+      /* 把就绪的一条交给播放器：replace（或现在没在放）= 从它起播，否则追加到队列。 */
+      function handleTrack(item, tr, replace) {
+        if (!tr || !tr.audioUrl) return false;
         if (replace || !player.source.getSnapshot().track) player.playTracks([tr], 0);
         else player.appendTrack(tr);
         return true;
@@ -7027,7 +7047,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           for (const it of remote) {
             rowStatus(it, 'loading');
             /* 0.8.29 取流对齐：远程条目先问平台要临时地址（不下载、不占试听管线）；
-             * 平台无流 → 回到既有串行预热下载。 */
+             * 平台无流（或只有 30s 试听）→ 先下载整首，下载不成才播试听（fullThenDownload）。 */
             let why = ''; // 平台为什么给不出整首（§3.16 第 4 步）：回退预热也没成时，行上先说这一句
             const stream = await streamFirst(it, (r) => { why = t ? streamWhyText(t, r) : ''; }).catch(() => null);
             if (stream) {
@@ -7038,12 +7058,12 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
               rowDone(it, 'ready', { audioUrl: stream.audioUrl, preview: stream.preview });
               continue;
             }
-            const res = await warmOne(it);
+            const got = await fullThenDownload(it);
             mark([it], false);
-            const note = joinNotes(why, (res && res.error) || ''); // 平台的原因在前、预热没成的原因在后
-            if (!res.audioUrl && note && !firstError) firstError = note;
-            const ok = handle(it, res, !started);
-            rowDone(it, ok ? 'ready' : 'error', ok ? { audioUrl: res.audioUrl } : { note: note || '试听失败' });
+            const note = joinNotes(why, got.err); // 平台的原因在前、下载没成的原因在后
+            if (!got.tr && note && !firstError) firstError = note;
+            const ok = handleTrack(it, got.tr, !started);
+            rowDone(it, ok ? 'ready' : 'error', ok ? { audioUrl: got.tr.audioUrl, preview: !!got.tr.preview } : { note: note || '试听失败' });
             if (ok) started = true;
           }
         } finally {
@@ -7062,7 +7082,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         store.set({ running: true });
         let err = null;
         try {
-          /* 0.8.29 取流对齐：单行点播也先问平台要临时地址；无流 → 既有预热。 */
+          /* 0.8.29 取流对齐：单行点播也先问平台要临时地址；无流（或只有 30s 试听）→ 先下载整首，下载不成才播试听。 */
           let why = ''; // 平台为什么给不出整首（§3.16 第 4 步）：回退预热也没成时，行上和提示里先说这一句
           const stream = await streamFirst(item, (r) => { why = t ? streamWhyText(t, r) : ''; }).catch(() => null);
           if (stream) {
@@ -7072,13 +7092,13 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             rowDone(item, 'ready', { audioUrl: stream.audioUrl, preview: stream.preview });
             return null;
           }
-          const res = await warmOne(item);
-          if (res && res.error) err = res.error;
-          const ok = handle(item, res, true);
-          if (!ok && why && !err) err = why; // 预热没说出为什么 → 提示里说平台的原因
-          /* 行上两句都说：平台为什么给不出整首在前、预热没成的原因在后 */
-          const note = joinNotes(why, (res && res.error) || '');
-          rowDone(item, ok ? 'ready' : 'error', ok ? { audioUrl: res.audioUrl } : { note: note || '试听失败' });
+          const got = await fullThenDownload(item);
+          const ok = handleTrack(item, got.tr, true);
+          if (!ok && got.err) err = got.err;
+          if (!ok && why && !err) err = why; // 下载没说出为什么 → 提示里说平台的原因
+          /* 行上两句都说：平台为什么给不出整首在前、下载没成的原因在后 */
+          const note = joinNotes(why, got.err);
+          rowDone(item, ok ? 'ready' : 'error', ok ? { audioUrl: got.tr.audioUrl, preview: !!got.tr.preview } : { note: note || '试听失败' });
         } finally {
           mark([item], false);
           store.set({ running: false });
@@ -7101,10 +7121,9 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           const stream = await streamFirst(item, (r) => { why = t ? streamWhyText(t, r) : ''; }).catch(() => null);
           let tr = stream ? trackOf(item, stream.audioUrl, stream) : null;
           if (!tr) {
-            const res = await warmOne(item);
-            if (res && res.error) err = res.error;
-            if (res && res.audioUrl) tr = trackOf(item, res.audioUrl);
-            else if (why && !err) err = why;
+            const got = await fullThenDownload(item);
+            tr = got.tr;
+            if (!tr) { if (got.err) err = got.err; else if (why) err = why; }
           }
           if (tr) {
             if (where === 'end') player.queueEnd(tr);
@@ -7122,7 +7141,31 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         }
         return err ? { error: err } : null;
       }
-      return { source: store, isPending, playList, playOne, queueOne, streamFirst };
+      /* 取流开播后放不出来（播放器的失败收口问过来）：这条取流是这里给的、条目带核实记录（下得了）、现在没有别的预热在跑 → 能自动下载。
+       * 同步问、同步答：答不了时播放器照旧当场报失败，不多等。 */
+      function canRecoverStream(track) {
+        const item = track ? streamable.get(track.id) : null;
+        return !!item && !!item.verification && !store.getSnapshot().running;
+      }
+      /* 真去下载：下好了回能播的那条（下载的文件），没下成回 null（播放器按失败处理）。
+       * 行上的转圈 / 结果和点播那一轮同一个样子。 */
+      async function recoverStream(track) {
+        const item = track ? streamable.get(track.id) : null;
+        if (!item || store.getSnapshot().running) return null;
+        mark([item], true);
+        rowStatus(item, 'loading');
+        store.set({ running: true });
+        try {
+          const res = await warmOne(item);
+          const tr = res && res.audioUrl ? trackOf(item, res.audioUrl) : null;
+          rowDone(item, tr ? 'ready' : 'error', tr ? { audioUrl: tr.audioUrl } : { note: (res && res.error) || '试听失败' });
+          return tr;
+        } finally {
+          mark([item], false);
+          store.set({ running: false });
+        }
+      }
+      return { source: store, isPending, playList, playOne, queueOne, streamFirst, previewClip, canRecoverStream, recoverStream };
     }
 
     /* ================================================================
@@ -7898,7 +7941,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         }
         onElementError(audio);
       }
-      /* 所有「放不出来」的收口：记一条诊断（分类 + 错误码 + HTTP 状态）、摆上文案，再按 afterFailure 决定跳不跳。 */
+      /* 所有「放不出来」的收口：记一条诊断（分类 + 错误码 + HTTP 状态）→ 这一首还下得了的先自动下载
+       * （见 canRecoverStream / recoverAfterStreamFailure）→ 否则摆上文案，再按 afterFailure 决定跳不跳。 */
       function failPlayback(info) {
         const track = snap().track;
         const kase = classifyFailure({ mediaCode: info.mediaCode, status: info.status, isStream: isStreamTrack(track) });
@@ -7907,8 +7951,42 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           code: info.code || null, upstreamCase: info.upstreamCase || null, track: track ? track.id : null,
         });
         failStreak += 1;
+        if (canRecoverStream(track)) { recoverAfterStreamFailure(track, kase, info); return; }
+        showFailure(kase, info);
+      }
+      /* 整首优先：取流开播后放不出来 → 这一首还下得了（预热服务认得这条取流、条目带核实记录）→ 先自动下载。
+       * 30s 试听不算：它已经是最后的退路（整首下载刚试过没成），再绕回去只会来回打转。 */
+      function canRecoverStream(track) {
+        return !!track && isStreamTrack(track) && !track.preview
+          && !!hooks && typeof hooks.canRecoverStream === 'function' && hooks.canRecoverStream(track) === true;
+      }
+      async function recoverAfterStreamFailure(track, kase, info) {
+        const seq = loadSeq;
+        set({ playing: false, error: null, errorCase: null, loading: true }); // 等下载：播放条是「加载中」，不摆报错
+        let tr = null;
+        try {
+          tr = hooks && typeof hooks.recoverStream === 'function' ? await hooks.recoverStream(track) : null;
+        } catch {
+          tr = null;
+        }
+        if (seq !== loadSeq) return; // 等的时候已经换了歌：下好了也不抢回来
+        if (tr && tr.audioUrl && swapCurrent(tr)) return;
+        showFailure(kase, info);
+      }
+      /* 自动下载好了：队列原样，只把当前这一行换成同一首的下载文件，接着放。 */
+      function swapCurrent(tr) {
+        const { queue, queueIndex } = snap();
+        if (queueIndex < 0 || !queue[queueIndex]) return false;
+        const next = queue.slice();
+        next[queueIndex] = tr;
+        set({ queue: next });
+        loadTrack(tr, true);
+        syncHost({ trackId: tr.id, queue: queueIds(next) });
+        return true;
+      }
+      function showFailure(kase, info) {
         const action = afterFailure({ autoSkip: snap().autoSkip, streak: failStreak, hasNext: hasNextTrack() });
-        set({ playing: false, loading: false, error: failText(kase, track, info), errorCase: kase });
+        set({ playing: false, loading: false, error: failText(kase, snap().track, info), errorCase: kase });
         if (action === 'skip') {
           skipTimer = setTimeout(() => { skipTimer = null; skipFailed(); }, SKIP_DELAY_MS);
         }
@@ -13130,24 +13208,15 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const knownHit = (item) => (item && item.source && item.source.status === 'found' && item.source.hit ? item.source.hit : null);
       function playLiked(track) {
         if (!track.audioUrl) {
-          /* §3.16 在线歌直接播（先取流后入库）：有条目 / 搜得到就开播平台流（30s 试听，到点自动切），
-           * 取不到再回既有入库 / 提示流程；inLibrary 为 true 的照旧直接播。 */
+          /* §3.16 在线歌直接播（先取流后入库）：有条目 / 搜得到就开播平台流，取不到再回既有入库 / 提示流程；
+           * inLibrary 为 true 的照旧直接播。整首优先：平台只给 30s 试听的不算取流结果（streamFirst 回 null）→ 先入库，
+           * 入不了库才轮到试听（见 playLikedFallback）。 */
           if (warm && typeof warm.streamFirst === 'function' && track.inLibrary !== true) {
             setPlayNotice('');
             let why = ''; // 平台为什么给不出整首（§3.16 第 4 步）：回退入库 / 提示时先说这一句
             warm.streamFirst(track, (r) => { why = streamWhyText(t, r); }).then((stream) => {
-              if (stream) {
-                setPlayNotice('');
-                player.playTracks([{
-                  id: 'preview:' + likeKey(track),
-                  title: track.title, artist: track.artist, album: track.album,
-                  coverUrl: track.coverUrl || null, audioUrl: stream.audioUrl, duration: null,
-                  preview: !!stream.preview,
-                  clipStartMs: stream.clipStartMs == null ? null : stream.clipStartMs,
-                }], 0, { source: { kind: 'likes' } });
-              } else {
-                playLikedFallback(track, why);
-              }
+              if (stream) { setPlayNotice(''); playLikedStream(track, stream); return; }
+              playLikedFallback(track, why);
             }).catch(() => playLikedFallback(track));
             return;
           }
@@ -13160,7 +13229,17 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         const idx = likedPlayable.indexOf(track);
         player.playTracks(likedPlayable, idx >= 0 ? idx : 0, { source: { kind: 'likes' } });
       }
-      /* 无平台流（或未启用取流）：走既有入库 / 提示流程 */
+      /* 喜欢条目的平台流直接开播（id=preview:歌手::歌名；平台只给 30s 时带 preview，到点自动切） */
+      function playLikedStream(track, stream) {
+        player.playTracks([{
+          id: 'preview:' + likeKey(track),
+          title: track.title, artist: track.artist, album: track.album,
+          coverUrl: track.coverUrl || null, audioUrl: stream.audioUrl, duration: null,
+          preview: !!stream.preview,
+          clipStartMs: stream.clipStartMs == null ? null : stream.clipStartMs,
+        }], 0, { source: { kind: 'likes' } });
+      }
+      /* 无整首可播（或未启用取流）：走既有入库 / 提示流程；入不了库才轮到平台的 30s 试听（整首优先，试听排最后） */
       function playLikedFallback(track, why) {
         const head = !why ? '' : (/[。！？…]$/.test(why) ? why : (/[.!?]$/.test(why) ? why + ' ' : why + '。')); // 先说平台为什么给不出整首，再说接下来怎么办
         if (track.inLibrary === false && download) {
@@ -13170,6 +13249,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           addMissing(track, { front: true });
           return;
         }
+        const clip = warm && typeof warm.previewClip === 'function' ? warm.previewClip(track) : null;
+        if (clip) { setPlayNotice(''); playLikedStream(track, clip); return; }
         setPlayNotice(head + t('topUnplayable'));
       }
       /* 「入库」：导入的喜欢条目还不在本地 → 主机 match 接口按「歌手 + 歌名（+ 时长/专辑/ISRC）」去 MusicBrainz 找原版录音
@@ -17231,6 +17312,9 @@ const DRAG_THRESHOLD = 4;
       const player = createPlayer(t, api, () => historyService.refreshSoon(), loudDiag, {
         /* 三十四期：loadTrack 装入带平台地址的歌之前，先确认 / 换成整首 */
         resolveFullTrack: (tr) => fullTrackResolver.resolve(tr),
+        /* 整首优先：取流开播后放不出来 → 预热服务把同一首自动下载（试听缓存），下好了原地换地址接着放 */
+        canRecoverStream: (tr) => !!(warmService && warmService.canRecoverStream && warmService.canRecoverStream(tr)),
+        recoverStream: (tr) => (warmService && warmService.recoverStream ? warmService.recoverStream(tr) : null),
         onRescanned: (data) => { if (!library.adopt(data)) library.load(); },
         /* §3.2：等曲库列表到了（首扫没完就等它完；出错 / 等太久给 null）再恢复队列 */
         libraryTracks: () => new Promise((resolve) => {
