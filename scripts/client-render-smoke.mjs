@@ -2986,6 +2986,71 @@ if (addBtn) {
     /err\.status = res\.status;/.test(src) && /err\.body = body && typeof body === 'object' \? body : null;/.test(src)
     && /if \(err && err\.status === 404\) return err\.body && err\.body\.code === 'NO_STREAM' \? err\.body : \{ ok: false, code: 'NO_STREAM', case: 'no-audio' \};/.test(src));
 }
+/* 下载只做最后兜底（一）：取流这一环把能试的都试完，才轮到下载。
+ * 推荐条目多半只有核实记录、没有平台 id：网易云搜不到（play-source 未命中）以前直接回 null 去下载——
+ * 跨平台找同一个录音（stream-find）、YouTube 兜底都没问到。
+ * ① streamFirst：play-source 未命中 → 照样问 stream-find（没有可跳过的条目就不带 skip）；找到 QQ 的整首 → 用它开播；
+ * ② 点播（playOne）同理：搜不到平台 id、stream-find 回 YouTube 的整首 → 直接开播，不碰试听下载；
+ * ③ stream-find 也没有整首 → 回 null（到这一步才轮到调用方去下载）；
+ * ④ 新歌栏的条目自带平台 id（platform.id）→ 直接拿它取流，不再按歌手 + 歌名重搜（不发 play-source）。 */
+{
+  const warmSvc = (services['music'] || {}).warm;
+  const reco = (title) => ({ title, artist: 'Two Steps From Hell', album: 'Burn', coverUrl: null, durationMs: 185744,
+    verification: { source: 'musicbrainz', url: 'https://musicbrainz.org/recording/' + encodeURIComponent(title), verifiedAt: Date.now() } });
+  const calls = (from) => fetchCalls.slice(from).map(String);
+  warmSvc.source.set({ rows: [], pending: {}, running: false });
+  let b = fetchCalls.length;
+  playSourceMock = () => null; /* play-source：网易云搜不到 */
+  streamFindMock = (q) => ({ ok: true, provider: 'qq', id: '003a', title: q.title, artist: q.artist, durationMs: 185744, quality: 'high' });
+  let out = await warmSvc.streamFirst(reco('El Dorado (Dubstep Remix)'), noop);
+  let asked = calls(b);
+  check('下载最后兜底：平台 id 没搜到（play-source 未命中）→ 不直接放弃，接着问 stream-find（没有可跳过的条目就不带 skip）；找到 QQ 的整首 → 用它开播',
+    !!out && out.provider === 'qq' && out.id === '003a' && out.preview === false && out.resolved === true
+    && String(out.audioUrl) === '/dsh-music/stream?provider=qq&id=003a'
+    && asked.some((u) => u.includes('/dsh-music/api/library/play-source'))
+    && asked.some((u) => u.includes('/dsh-music/stream-find?') && u.includes('title=El%20Dorado%20(Dubstep%20Remix)') && u.includes('artist=Two%20Steps%20From%20Hell') && !u.includes('skip=')),
+    JSON.stringify({ out, asked }));
+  /* ② 点播整条链 */
+  playerSvc.playTracks = realPlayTracks;
+  playerSvc.source.set({ queue: [], queueIndex: 0, track: null, playing: false });
+  b = fetchCalls.length;
+  streamFindMock = (q) => (q.title === 'Victory'
+    ? { ok: true, provider: 'youtube', id: 'ytVid00002', title: 'Victory', artist: 'Two Steps From Hell', durationMs: 185744, quality: 'high' }
+    : null);
+  const resTwo = await warmSvc.playOne(reco('Victory'));
+  await tick();
+  const tTwo = playerSvc.source.getSnapshot().track;
+  asked = calls(b);
+  check('…点播同理：搜不到平台 id、stream-find 回 YouTube 的整首 → 直接开播取流地址，不碰试听下载',
+    resTwo === null && !!tTwo && String(tTwo.id).startsWith('preview:') && tTwo.audioUrl === '/dsh-music/stream?provider=youtube&id=ytVid00002'
+    && asked.some((u) => u.includes('/dsh-music/stream-find')) && !asked.some((u) => u.includes('/library/preview')),
+    JSON.stringify({ res: resTwo, track: tTwo && { id: tTwo.id, audioUrl: tTwo.audioUrl }, asked }));
+  /* ③ stream-find 也没有 */
+  b = fetchCalls.length;
+  streamFindMock = () => ({ ok: false, reason: 'no-match', searched: ['netease', 'qq', 'qishui'] });
+  out = await warmSvc.streamFirst(reco('Star Sky'), noop);
+  check('…stream-find 也没有整首 → 回 null（到这一步才轮到调用方去下载）',
+    out === null && calls(b).some((u) => u.includes('/dsh-music/stream-find')), JSON.stringify({ out, asked: calls(b) }));
+  /* ④ 新歌栏：条目自带平台 id */
+  b = fetchCalls.length;
+  playSourceMock = (req) => (req && req.key
+    ? { found: true, platform: 'netease', id: '9999' } /* 重搜会搜到另一条 */
+    : { stream: { ok: true, url: 'https://cdn.example/full.mp3' } });
+  streamFindMock = null;
+  const fresh = { title: '新歌一首', artist: '歌手丁', album: '', coverUrl: null, durationMs: 200000,
+    platform: { source: 'netease', id: '5566', url: 'https://music.163.com/song?id=5566' },
+    verification: { source: 'netease', url: 'https://music.163.com/song?id=5566', verifiedAt: Date.now() } };
+  out = await warmSvc.streamFirst(fresh, noop);
+  asked = calls(b);
+  check('新歌栏：条目自带平台 id（platform.id）→ 直接拿它取流，不再按歌手 + 歌名重搜（不发 play-source）',
+    !!out && out.provider === 'netease' && out.id === '5566' && String(out.audioUrl) === '/dsh-music/stream?provider=netease&id=5566'
+    && !asked.some((u) => u.includes('/library/play-source')) && asked.some((u) => u.includes('/dsh-music/stream-info?provider=netease&id=5566')),
+    JSON.stringify({ out, asked }));
+  playSourceMock = null;
+  streamFindMock = null;
+  warmSvc.source.set({ rows: [], pending: {}, running: false });
+  playerSvc.source.set({ queue: [], queueIndex: 0, track: null, playing: false });
+}
 /* §3.16 试听片段到点自动切歌：preview 轨播到 30s（或 clipStartMs+30s）→ advance → 队列下一首。 */
 {
   const store = playerSvc.source;

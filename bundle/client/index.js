@@ -6841,7 +6841,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
        * 不下载、不占试听管线；平台给不出（NO_STREAM）→ null，回到既有下载 / 试听流程。
        * 平台顺序与主机 platformIds 同序：netease → qq → qishui（第一个可用者胜出）。
        * §3.16 在线歌直接播：连平台 id 都没有 → api.playSource（主机按歌手 + 歌名搜，
-       * 命中写回 sources）再取流；主机也搜不到 → null，回试听 / 入库。 */
+       * 命中写回 sources）再取流；主机也搜不到 → 接着问 stream-find（别的平台 / YouTube 找同一个录音），
+       * 也没有 → null，回试听 / 入库。下载是最后一步，不在这儿提前。 */
       const STREAM_PROVIDERS = ['netease', 'qq', 'qishui'];
       /* onNoStream（可选）：每个平台都给不出整首时，把最后一个平台的原因 { platform, case, message } 告诉它（§3.16 第 4 步） */
       async function streamFirst(item, onNoStream) {
@@ -6852,11 +6853,14 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           const src = sources[p];
           if (src && src.id != null && String(src.id).trim()) ids.push({ platform: p, id: String(src.id).trim() });
         }
+        /* 条目自带的平台 id（新歌栏：platform: { source, id }）：和 sources 一样直接拿来取流，不必按歌手 + 歌名重搜 */
+        const own = item.platform;
+        if (own && STREAM_PROVIDERS.indexOf(own.source) >= 0 && own.id != null && String(own.id).trim()
+          && !ids.some((x) => x.platform === own.source)) ids.push({ platform: own.source, id: String(own.id).trim() });
         if (!ids.length && typeof api.playSource === 'function') {
           const hit = await api.playSource(likeKey(item)).catch(() => null);
           if (hit && hit.platform && hit.id != null) ids.push({ platform: hit.platform, id: String(hit.id) });
         }
-        if (!ids.length) return null;
         let last = null; // 最后一个平台为什么给不出整首
         let fallback = null; // 只给 30 秒试听的候选：别的平台也没有整首时用它（总比不能播强）
         for (const { platform, id } of ids) {
@@ -6884,7 +6888,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           }
           last = { platform, case: (info && info.case) || 'no-audio', message: (info && info.message) || '' };
         }
-        /* 原平台都没有整首：主机到别的平台按歌名 + 时长找同名录音（stream-find，整首才收） */
+        /* 原平台都没有整首（或连平台 id 都没搜到）：主机到别的平台按歌名 + 时长找同名录音（stream-find，整首才收） */
         if (typeof api.streamFind === 'function' && item.title) {
           const hit = await api.streamFind({
             title: item.title || '', artist: item.artist || '',
