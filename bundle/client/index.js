@@ -69,16 +69,41 @@ window.__ModuleLoader__.load({
       setLikedTitle: '喜欢列表同步',
       setTasteTitle: '推荐口味',
       setLibTitle: '音乐库',
+      setTabSync: '账号与同步',
+      setTabSyncSub: '连接外部音乐平台，把喜欢的歌同步到本地曲库',
+      setTabLibrary: '曲库与口味',
+      setTabLibrarySub: '配置本地曲库来源，微调每日推荐偏好',
+      setTabPlayback: '播放与音效',
+      setTabPlaybackSub: '调整切歌策略、响度补偿与十段均衡器',
+      setTabAppearance: '外观与集成',
+      setTabAppearanceSub: '自定义面板底纹与聊天输入框快捷入口',
+      setTabData: '数据与关于',
+      setTabDataSub: '管理歌单记录、本地存储与插件版本',
+      setComposerTitle: '聊天栏集成',
+      setListsTitle: '名单与回收站',
+      setLibSourceLabel: '曲库来源',
+      setTasteRowLabel: '流派与语言',
+      setTasteEdit: '调整',
+      setTasteCollapse: '收起',
+      setTasteSummaryEmpty: '未限定，自由探索全部流派与语言',
+      setTasteSummary: '已选 {n} 项：{items}',
+      setDataRowLabel: '插件数据占用',
+      setDataManageBtn: '管理与清理',
+      setDataSummary: '共占用 {size} · {n} 类数据',
+      setDataSummaryEmpty: '按类别查看或清理本机插件数据',
+      setRemovedSub: '同步时自动跳过，不会重新加入喜欢列表',
+      setDislikesSub: '推荐时自动避开这些曲目，不影响同歌手其他歌',
+      setTrashSub: '已移出的本地文件，可随时还原或彻底删除',
       setAutoRescanLabel: '曲库文件夹有变化时自动重扫',
-      setAutoRescanHint: '开着：往曲库文件夹里放进新歌、改名或删除，几秒后自动重扫、面板跟着刷新；关了：只在点「重新扫描」时更新。',
+      setAutoRescanHint: '监听曲库目录改动，新增或删除歌曲后自动刷新。',
       setAboutTitle: '关于',
       setAboutVersion: '当前版本 {version}',
       setUpdateCheckLabel: '自动检查新版本',
-      setUpdateCheckHint: '开着：主机每 24 小时去 npm 上看一眼本包有没有更新的版本，只在真有更新时在这页顶部提一句；关了：一个请求都不发，想知道有没有新版本就自己看插件列表。',
+      setUpdateCheckHint: '每 24 小时检查一次新版本，关闭后不发任何网络请求。',
       updateCheckNow: '现在检查',
       /* §4.2 清空插件数据 */
       setDataTitle: '清空插件数据',
-      setDataHint: '插件存在这台电脑上的东西都在下面：每一类占多大、清了会丢什么。点「清空」会再问一次。',
+      setDataHint: '以下为本机存储的各类插件数据，清空前都会二次确认。',
       dataLoading: '正在清点…',
       dataSize: '{size} · {n} 个文件',
       dataSizeOne: '{size} · 1 个文件',
@@ -148,31 +173,31 @@ window.__ModuleLoader__.load({
       /* 设置页「播放」：响度均衡（记录只在本机浏览器里；诊断只报「有没有生效」，不带测量值） */
       setPlayTitle: '播放',
       setPlayAutoSkipLabel: '放不出来时自动跳下一首',
-      setPlayAutoSkipHint: '一首歌放不出来就停住并说明原因；队列里还有歌时等 3 秒自动跳下一首，连着放坏两首就停住。',
+      setPlayAutoSkipHint: '无法播放时 3 秒后跳至下一首，连续失败两首暂停。',
       composerOpen: '播放控制',
       composerOpenAria: '播放控制：{title}',
       setComposerLabel: '在聊天输入框显示播放控制',
       composerLocate: '在播放列表中定位',
-      setComposerHint: '聊天框旁只放一枚小图标（跳动的音量柱），点开是一张迷你播放页：页头是歌名、歌手和「更多」菜单，「歌词 / 播放列表」两个页签，页底控制区一应俱全（进度；一行摆满：喜欢 / 不喜欢 / 在播放列表中定位 / 定时停止 · 上一首 / 播放暂停 / 下一首 · 播放模式 / 静音 / 音量）；播放时右下角的悬浮迷你条让位。',
+      setComposerHint: '输入框旁显示迷你播放入口，含歌词、列表与控制栏。',
       setComposerLyricsLabel: '在聊天输入框上方显示歌词条',
-      setComposerLyricsHint: '聊天框正上方出一行当前歌词（音符 + 歌词，配色跟封面走），点一下进「正在播放」；没在放歌时不占位置。',
+      setComposerLyricsHint: '播放时在输入框上方显示当前歌词，点击直达正在播放页。',
       setLoudnessLabel: '响度均衡',
       setLoudnessOn: '开',
       setLoudnessOff: '关',
-      setLoudnessHint: '把每首歌往同一个响度水位上补：过响的压低、过轻的抬高。文件里带 ReplayGain 标签的直接按标签补；没标签的歌在面板开着、没放歌时后台量一遍（量过之前头一遍只压不抬）。记录只留在本机，关掉就恢复原样输出。',
+      setLoudnessHint: '按 ReplayGain 标签或本地测量自动平衡音量，记录仅留本机。',
       setLoudnessMeasuring: '正在测这首歌的响度…',
       setLoudnessWaiting: '点一下页面任意处后开始（浏览器要求先有一次操作才允许处理声音）',
       setLoudnessUnavailable: '当前这首歌用不了响度均衡，播放不受影响',
       setLoudnessActive: '已测得 {db} dBFS，补偿 {gain} dB',
       setLoudnessTag: '按文件里的 ReplayGain 标签：{db} dBFS，补偿 {gain} dB',
       setEqLabel: '均衡器',
-      setEqHint: '十段（31 Hz – 16 kHz）：按口味挑一套预设，或自己拧。默认平曲、不动声音；抬起来的部分会先让出同样的余量，所以不削波、只会略轻一点。',
+      setEqHint: '十段频响调节，支持预设与自定义，自动留余量防削波。',
       setEqPresetLabel: '预设', setEqPresetFlat: '平曲', setEqPresetPop: '流行', setEqPresetClassical: '古典', setEqPresetRock: '摇滚', setEqPresetVocal: '人声', setEqPresetBass: '低音增强', setEqCustom: '自定义',
       setEqHeadroom: '整体让出 {db} dB 余量：抬起来的部分先压回去，不削波',
       setEqBandsLabel: '各段增益', setEqBandAria: '{hz} 这一段的增益',
       setEqBypassed: '均衡器现在用不了（这个环境，或这首歌浏览器没让插件处理声音），原样输出，播放不受影响',
       setFadeLabel: '曲间衔接',
-      setFadeHint: '一首快放完时，下一首已经装好、在曲末交叉淡入几秒——中间没有空当。在线流和试听片段接不了，照常放完再加载。',
+      setFadeHint: '曲末提前载入下一首并平滑淡入，仅支持本地曲目。',
       setFadeOff: '直接切',
       setFadeSecs: '淡入 {n} 秒',
       settingsFinishHint: '完成后随时能从右上角「设置」回来修改',
@@ -975,16 +1000,41 @@ window.__ModuleLoader__.load({
       setLikedTitle: 'Liked-list sync',
       setTasteTitle: 'Taste',
       setLibTitle: 'Library',
+      setTabSync: 'Accounts & Sync',
+      setTabSyncSub: 'Connect music services to sync your liked songs',
+      setTabLibrary: 'Library & Taste',
+      setTabLibrarySub: 'Configure your library source and discovery taste',
+      setTabPlayback: 'Playback & Audio',
+      setTabPlaybackSub: 'Skip rules, loudness normalisation and equaliser',
+      setTabAppearance: 'Appearance',
+      setTabAppearanceSub: 'Panel backdrop and chat-input integration',
+      setTabData: 'Data & About',
+      setTabDataSub: 'Manage lists, local storage and plugin updates',
+      setComposerTitle: 'Chat bar integration',
+      setListsTitle: 'Lists & trash',
+      setLibSourceLabel: 'Library source',
+      setTasteRowLabel: 'Genres & languages',
+      setTasteEdit: 'Edit',
+      setTasteCollapse: 'Done',
+      setTasteSummaryEmpty: 'All genres & languages',
+      setTasteSummary: '{n} selected: {items}',
+      setDataRowLabel: 'Local plugin data',
+      setDataManageBtn: 'Manage & clear',
+      setDataSummary: '{size} across {n} categories',
+      setDataSummaryEmpty: 'Inspect or clear local plugin data',
+      setRemovedSub: 'Skipped during sync so they are not re-added',
+      setDislikesSub: 'Avoided in recommendations; artist stays eligible',
+      setTrashSub: 'Removed local files that can still be restored',
       setAutoRescanLabel: 'Rescan automatically when the library folder changes',
-      setAutoRescanHint: 'On: new, renamed or deleted files are rescanned within seconds and the panel follows. Off: the library only updates when you press Rescan.',
+      setAutoRescanHint: 'Watches your library folder and refreshes when tracks change.',
       setAboutTitle: 'About',
       setAboutVersion: 'Current version {version}',
       setUpdateCheckLabel: 'Check for updates automatically',
-      setUpdateCheckHint: 'On: every 24 hours the host asks npm whether a newer version of this plugin exists, and the top of this page mentions it only when there is one. Off: no request is ever sent — look at the plugin list yourself if you want to know.',
+      setUpdateCheckHint: 'Checks npm every 24 hours; turning off sends no network requests.',
       updateCheckNow: 'Check now',
       /* §4.2 Clear plugin data */
       setDataTitle: 'Clear plugin data',
-      setDataHint: 'Everything the plugin keeps on this computer is listed below: how big each part is and what you lose by clearing it. Clearing always asks first.',
+      setDataHint: 'All plugin data stored on this computer. Clearing always asks first.',
       dataLoading: 'Counting…',
       dataSize: '{size} · {n} files',
       dataSizeOne: '{size} · 1 file',
@@ -1053,31 +1103,31 @@ window.__ModuleLoader__.load({
       setPathHint: 'Leave empty to keep the library already scanned.',
       setPlayTitle: 'Playback',
       setPlayAutoSkipLabel: 'Skip ahead when a track fails',
-      setPlayAutoSkipHint: 'A track that will not play stops with a reason; with more songs queued it waits 3 seconds and moves on — two failures in a row stop it.',
+      setPlayAutoSkipHint: 'Waits 3 s and skips on failure; stops after two in a row.',
       composerOpen: 'Playback controls',
       composerOpenAria: 'Playback controls: {title}',
       setComposerLabel: 'Show playback controls in the chat input',
       composerLocate: 'Locate in up next',
-      setComposerHint: 'Puts one small icon (dancing volume bars) next to the chat input; clicking it opens a mini player: a header (title, artist, more menu), Lyrics / Up next tabs, and a full control area pinned to the bottom (seek, then one row: like / dislike / locate in up next / sleep timer · previous / play/pause / next · play mode / mute / volume); the floating mini player gives way while a track plays.',
+      setComposerHint: 'Adds a mini-player icon beside the chat input with lyrics, up next and controls.',
       setComposerLyricsLabel: 'Show a lyric strip above the chat input',
-      setComposerLyricsHint: 'Puts the current lyric line right above the chat input (note icon + lyric, tinted by the cover); click it to open Now Playing. It takes no space while nothing plays.',
+      setComposerLyricsHint: 'Shows the current lyric line above the chat input while playing.',
       setLoudnessLabel: 'Loudness equalisation',
       setLoudnessOn: 'On',
       setLoudnessOff: 'Off',
-      setLoudnessHint: 'Nudges every track towards one loudness level: loud masters down, quiet ones up. Tracks with a ReplayGain tag in the file follow the tag; untagged ones are measured in the background while the panel is open and nothing is playing (until then a first listen is only ever turned down). Readings stay on this device; turn off for untouched output.',
+      setLoudnessHint: 'Levels volume via ReplayGain tags or local analysis; readings stay on this device.',
       setLoudnessMeasuring: 'Measuring this track…',
       setLoudnessWaiting: 'Starts after you click somewhere on the page (browsers require a gesture before processing audio)',
       setLoudnessUnavailable: 'Loudness equalisation is unavailable for this track; playback is unaffected',
       setLoudnessActive: 'Measured {db} dBFS, adjusting by {gain} dB',
       setLoudnessTag: 'From the ReplayGain tag in the file: {db} dBFS, adjusting by {gain} dB',
       setEqLabel: 'Equaliser',
-      setEqHint: 'Ten bands from 31 Hz to 16 kHz: pick a preset or drag the faders. Flat by default, so the sound is untouched; boosted ranges give up the same headroom first, so nothing clips — it just gets slightly quieter.',
+      setEqHint: 'Ten-band EQ with presets, custom curve and automatic headroom.',
       setEqPresetLabel: 'Preset', setEqPresetFlat: 'Flat', setEqPresetPop: 'Pop', setEqPresetClassical: 'Classical', setEqPresetRock: 'Rock', setEqPresetVocal: 'Vocal', setEqPresetBass: 'Bass boost', setEqCustom: 'Custom',
       setEqHeadroom: 'Headroom: {db} dB. Boosted ranges are scaled back first, so nothing clips',
       setEqBandsLabel: 'Band gains', setEqBandAria: '{hz} band gain',
       setEqBypassed: 'The equaliser is unavailable here (this environment, or the browser will not let the plugin process this track); playback is unaffected',
       setFadeLabel: 'Gapless & crossfade',
-      setFadeHint: 'The next track is loaded ahead and crossfades in near the end, with no gap in between. Online streams and previews cannot be preloaded and load as usual.',
+      setFadeHint: 'Preloads and crossfades local tracks smoothly without a gap.',
       setFadeOff: 'Straight cut',
       setFadeSecs: 'Fade {n} s',
       settingsFinishHint: 'You can come back any time via “Settings” in the top-right corner',
@@ -2777,6 +2827,27 @@ window.__ModuleLoader__.load({
       ['path', { d: 'M4 5.5h16M4 10.5h9M4 15.5h6' }],
       ['path', { d: 'M12.6 20l.6-2.9 6.6-6.6a1.5 1.5 0 0 1 2.1 2.1l-6.6 6.6-2.7.8z' }],
     ], { 'data-lyricfix': 1 });
+    /* 设置页左侧导航图标 */
+    const IconLink = makeIcon([
+      ['path', { d: 'M10 13a5 5 0 0 0 7.5.5l2.5-2.5a5 5 0 0 0-7.1-7.1l-1.4 1.4' }],
+      ['path', { d: 'M14 11a5 5 0 0 0-7.5-.5L4 13a5 5 0 0 0 7.1 7.1l1.4-1.4' }],
+    ]);
+    const IconSliders = makeIcon([
+      ['path', { d: 'M4 7h4M12 7h8M4 12h10M18 12h2M4 17h6M14 17h6' }],
+      ['circle', { cx: 10, cy: 7, r: 2 }],
+      ['circle', { cx: 16, cy: 12, r: 2 }],
+      ['circle', { cx: 12, cy: 17, r: 2 }],
+    ]);
+    const IconLayers = makeIcon([
+      ['path', { d: 'M12 3 3 7.5 12 12l9-4.5L12 3z' }],
+      ['path', { d: 'M3 12l9 4.5 9-4.5' }],
+      ['path', { d: 'M3 16.5 12 21l9-4.5' }],
+    ]);
+    const IconDatabase = makeIcon([
+      ['ellipse', { cx: 12, cy: 5.5, rx: 7.5, ry: 2.5 }],
+      ['path', { d: 'M4.5 5.5v13c0 1.4 3.4 2.5 7.5 2.5s7.5-1.1 7.5-2.5v-13' }],
+      ['path', { d: 'M4.5 12c0 1.4 3.4 2.5 7.5 2.5s7.5-1.1 7.5-2.5' }],
+    ]);
 
     /* ================================================================
      * 4. Styles — every color is a host theme token (--dsw-alias-*)
@@ -3566,19 +3637,56 @@ window.__ModuleLoader__.load({
 .dshm-set-back{appearance:none;border:0;margin:0 0 0 -14px;padding:0;width:28px;height:28px;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:background .15s,color .15s;}
 .dshm-set-back:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);}
 .dshm-set-back:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;}
-/* ── 老用户设置页：两列扁平清单。左列只放标签，右列放控件；分组靠对齐和发丝线，不再靠 1.07:1 的卡片。 ── */
-.dshm-settings-returning .dshm-settings-inner{padding:0 24px 40px;gap:0;}
-.dshm-settings-returning .dshm-set-top{position:sticky;top:0;z-index:2;gap:10px;margin:0 -24px;padding:16px 24px 14px;background:color-mix(in srgb,var(--dsw-alias-bg-base) 84%,transparent);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);}
-.dshm-settings-returning .dshm-set-title{margin:0;font-size:20px;font-weight:650;letter-spacing:-.2px;line-height:1.25;}
+/* ── 老用户设置页（方案 A）：左侧分类导航 + 右侧分组卡片，统一 Toggle / 分段控件与弹窗清理 ── */
+.dshm-settings-returning .dshm-settings-inner{max-width:960px;padding:0 clamp(20px,3vw,36px) 56px;gap:0;}
+.dshm-settings-returning .dshm-set-top{position:sticky;top:0;z-index:3;gap:10px;margin:0 calc(-1 * clamp(20px,3vw,36px));padding:18px clamp(20px,3vw,36px) 15px;background:color-mix(in srgb,var(--dsw-alias-bg-base) 82%,transparent);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);}
+.dshm-settings-returning .dshm-set-title{margin:0;font-size:20px;font-weight:650;letter-spacing:-.25px;line-height:1.25;}
 .dshm-settings-returning .dshm-set-saved,.dshm-settings-returning .dshm-set-top .dshm-whint{margin:0 0 0 auto;}
-.dshm-settings-returning .dshm-set-sections{gap:0;}
-.dshm-settings-returning .dshm-set-section{display:grid;grid-template-columns:132px minmax(0,1fr);column-gap:24px;padding:22px 0;border-bottom:1px solid var(--dsw-alias-border-l1);scroll-margin-top:64px;}
-.dshm-settings-returning .dshm-set-section:last-child{border-bottom:0;padding-bottom:8px;}
-.dshm-settings-returning .dshm-set-label{grid-column:1;padding-top:2px;}
-.dshm-settings-returning .dshm-set-body{grid-column:2;display:flex;flex-direction:column;gap:12px;}
-/* §3.14 有新版本了：顶栏之下一行（只在真有更新时出）；「关于」一节给当前版本、自动检查的开关和「现在检查」 */
-.dshm-set-update{display:flex;flex-direction:column;gap:6px;margin:12px 0 0;}
-.dshm-set-update-new{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 14px;border-radius:10px;border:1px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 38%,transparent);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 9%,var(--dsw-alias-bg-layer-1));}
+.dshm-set-layout{display:grid;grid-template-columns:196px minmax(0,1fr);column-gap:36px;align-items:start;padding-top:24px;}
+.dshm-set-nav{position:sticky;top:82px;display:flex;flex-direction:column;gap:4px;}
+.dshm-set-nav-btn{appearance:none;border:1px solid transparent;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13.5px;font-weight:500;height:38px;padding:0 12px;border-radius:10px;display:flex;align-items:center;gap:10px;cursor:pointer;text-align:left;width:100%;transition:background .15s,color .15s,border-color .15s;}
+.dshm-set-nav-btn>svg{flex:none;opacity:.82;transition:color .15s,opacity .15s;}
+.dshm-set-nav-btn:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);}
+.dshm-set-nav-btn:hover>svg{opacity:1;}
+.dshm-set-nav-btn[aria-selected="true"]{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,var(--dsw-alias-bg-layer-1));border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 22%,transparent);color:var(--dsw-alias-label-primary);font-weight:600;}
+.dshm-set-nav-btn[aria-selected="true"]>svg{color:var(--dsw-alias-brand-primary);opacity:1;}
+.dshm-set-nav-dot{width:6px;height:6px;border-radius:50%;background:var(--dsw-alias-brand-primary);margin-left:auto;flex:none;}
+.dshm-set-stage{min-width:0;display:flex;flex-direction:column;gap:22px;animation:dshm-fade-in .18s ease-out;}
+.dshm-set-cat-head{display:flex;flex-direction:column;gap:4px;padding-bottom:2px;}
+.dshm-set-cat-head h2{margin:0;font-size:17px;font-weight:650;letter-spacing:-.15px;line-height:1.3;color:var(--dsw-alias-label-primary);}
+.dshm-set-cat-head p{margin:0;font-size:12.5px;line-height:1.55;color:var(--dsw-alias-label-secondary);}
+.dshm-set-group{display:flex;flex-direction:column;gap:8px;min-width:0;}
+.dshm-set-group-title{margin:0;padding:0 2px;font-size:12px;font-weight:600;letter-spacing:.02em;color:var(--dsw-alias-label-tertiary);}
+.dshm-set-card{background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 76%,transparent);border:1px solid var(--dsw-alias-border-l1);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;}
+.dshm-set-card-pad{padding:18px 20px;}
+.dshm-set-row{padding:15px 20px;display:flex;flex-direction:column;gap:12px;min-width:0;}
+.dshm-set-row+.dshm-set-row,.dshm-set-navrow+.dshm-set-navrow,.dshm-set-row+.dshm-set-navrow,.dshm-set-navrow+.dshm-set-row{border-top:1px solid var(--dsw-alias-border-l1);}
+.dshm-set-row-main{display:flex;align-items:center;justify-content:space-between;gap:20px;min-width:0;}
+.dshm-set-row-copy{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1;}
+.dshm-set-row-label{font-size:13.5px;font-weight:560;line-height:1.4;color:var(--dsw-alias-label-primary);}
+.dshm-set-row-desc{margin:0;font-size:12px;line-height:1.55;color:var(--dsw-alias-label-secondary);}
+.dshm-set-row-status{margin:2px 0 0;font-size:12px;line-height:1.5;color:var(--dsw-alias-brand-text);}
+.dshm-set-row-ctl{flex:none;display:flex;align-items:center;gap:8px;}
+.dshm-set-row-sub{padding-top:12px;border-top:1px dashed var(--dsw-alias-border-l1);display:flex;flex-direction:column;gap:14px;}
+.dshm-set-navrow{appearance:none;border:0;background:transparent;color:inherit;font:inherit;width:100%;text-align:left;padding:14px 20px;display:flex;align-items:center;justify-content:space-between;gap:16px;cursor:pointer;transition:background .15s;}
+.dshm-set-navrow:hover{background:var(--dsw-alias-interactive-bg-hover);}
+.dshm-set-navrow-meta{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums;flex:none;}
+.dshm-set-navrow-badge{min-width:22px;height:20px;padding:0 7px;border-radius:999px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);font-size:11.5px;font-weight:550;display:inline-flex;align-items:center;justify-content:center;}
+.dshm-set-taste-toggle{gap:4px;padding:5px 10px;border-radius:8px;font-size:12px;}
+.dshm-switch{appearance:none;position:relative;width:40px;height:22px;padding:0;border:1px solid var(--dsw-alias-border-l2);border-radius:999px;background:var(--dsw-alias-bg-layer-2);cursor:pointer;flex:none;transition:background .18s ease,border-color .18s ease;}
+.dshm-switch:hover:not(:disabled){border-color:var(--dsw-alias-border-l3);}
+.dshm-switch-on{background:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary);}
+.dshm-switch-on:hover:not(:disabled){filter:brightness(1.06);}
+.dshm-switch:disabled{opacity:.45;cursor:not-allowed;}
+.dshm-switch-thumb{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--dsw-alias-bg-layer-1);box-shadow:0 1px 3px var(--dsw-alias-bg-mask-2);transition:transform .18s cubic-bezier(.22,1,.36,1);}
+.dshm-switch-on .dshm-switch-thumb{transform:translateX(18px);background:var(--dsw-alias-label-primary-inverted);}
+.dshm-set-seg{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:10px;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l1);flex-wrap:nowrap;}
+.dshm-set-seg-btn{appearance:none;border:1px solid transparent;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;font-weight:500;padding:5px 12px;border-radius:7px;cursor:pointer;white-space:nowrap;transition:background .15s,color .15s,border-color .15s,box-shadow .15s;}
+.dshm-set-seg-btn:hover{color:var(--dsw-alias-label-primary);}
+.dshm-set-seg-on{background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);border-color:var(--dsw-alias-border-l1);font-weight:600;box-shadow:0 1px 3px var(--dsw-alias-bg-mask-2);}
+/* §3.14 有新版本了：顶栏之下一行（只在真有更新时出）；「关于」卡给当前版本、自动检查开关与手动检查 */
+.dshm-set-update{display:flex;flex-direction:column;gap:6px;margin:14px 0 0;}
+.dshm-set-update-new{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 14px;border-radius:12px;border:1px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 38%,transparent);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 9%,var(--dsw-alias-bg-layer-1));}
 .dshm-set-update-new>svg{flex:none;color:var(--dsw-alias-brand-primary);}
 .dshm-set-update-text{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 260px;}
 .dshm-set-update-text strong{font-size:13.5px;font-weight:600;line-height:1.5;color:var(--dsw-alias-label-primary);}
@@ -3587,29 +3695,34 @@ window.__ModuleLoader__.load({
 .dshm-set-update-copy{flex:none;appearance:none;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);border-radius:8px;padding:5px 12px;font-size:12.5px;cursor:pointer;}
 .dshm-set-update-copy:hover{background:var(--dsw-alias-interactive-bg-hover);}
 .dshm-set-update-copy:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;}
-.dshm-set-about-version{margin:0;font-size:13px;line-height:1.6;color:var(--dsw-alias-label-secondary);}
-/* §4.2 清空插件数据：一行一类（名字 · 多大几个文件 · 清了丢什么）+ 一颗「清空」；最后一行全部清空（危险钮） */
-.dshm-data-list{display:flex;flex-direction:column;gap:6px;margin:12px 0 4px;}
-.dshm-data-row{display:flex;align-items:center;gap:14px;padding:9px 12px;border:1px solid var(--dsw-alias-border-l3);border-radius:12px;background:var(--dsw-alias-bg-layer-1);}
+.dshm-set-about-version{margin:0;font-size:12.5px;line-height:1.55;color:var(--dsw-alias-label-secondary);}
+/* §4.2 清空插件数据弹窗：主面板只留摘要行，明细与清空动作全部收进弹窗 */
+.dshm-datamodal{width:min(580px,92vw);max-height:82vh;overflow:hidden;}
+.dshm-datamodal-head{display:flex;align-items:center;justify-content:space-between;gap:12px;}
+.dshm-datamodal-head .dshm-iconbtn{margin:-4px -6px -4px 0;}
+.dshm-datamodal-body{display:flex;flex-direction:column;gap:10px;min-height:0;overflow:auto;padding-right:2px;}
+.dshm-data-list{display:flex;flex-direction:column;margin:2px 0;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;overflow:hidden;background:var(--dsw-alias-bg-layer-1);}
+.dshm-data-row{display:flex;align-items:center;gap:14px;padding:11px 14px;background:transparent;}
+.dshm-data-row+.dshm-data-row{border-top:1px solid var(--dsw-alias-border-l1);}
 .dshm-data-text{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;}
-.dshm-data-name{font-weight:600;color:var(--dsw-alias-label-primary);}
-.dshm-data-size{font-size:12px;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-secondary);}
-.dshm-data-what{flex-basis:100%;font-size:12px;line-height:1.55;color:var(--dsw-alias-label-secondary);}
-.dshm-data-clear{appearance:none;flex:none;margin:0;font:inherit;font-size:13px;line-height:1;padding:7px 14px;border-radius:999px;border:1px solid var(--dsw-alias-state-error-primary);background:transparent;color:var(--dsw-alias-state-error-primary);cursor:pointer;transition:background .15s,color .15s;}
-.dshm-data-clear:hover{background:var(--dsw-alias-state-error-primary);color:var(--dsw-alias-label-primary-inverted);}
-.dshm-data-clear:disabled{opacity:.5;cursor:not-allowed;background:transparent;color:var(--dsw-alias-state-error-primary);}
+.dshm-data-name{font-size:13px;font-weight:600;color:var(--dsw-alias-label-primary);}
+.dshm-data-size{font-size:12px;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-tertiary);}
+.dshm-data-what{flex-basis:100%;font-size:12px;line-height:1.5;color:var(--dsw-alias-label-secondary);}
+.dshm-data-clear{appearance:none;flex:none;margin:0;font:inherit;font-size:12px;line-height:1;padding:6px 12px;border-radius:8px;border:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer;transition:background .15s,color .15s,border-color .15s;}
+.dshm-data-clear:hover:not(:disabled){border-color:var(--dsw-alias-state-error-primary);background:var(--dsw-alias-state-error-primary);color:var(--dsw-alias-label-primary-inverted);}
+.dshm-data-clear:disabled{opacity:.45;cursor:not-allowed;}
 .dshm-data-clear:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;}
-.dshm-data-row-all{border-color:var(--dsw-alias-state-error-primary);}
+.dshm-data-row-all{background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 5%,var(--dsw-alias-bg-layer-1));border-top:1px solid color-mix(in srgb,var(--dsw-alias-state-error-primary) 26%,var(--dsw-alias-border-l1));}
 .dshm-data-row-all .dshm-data-clear{background:var(--dsw-alias-state-error-primary);border-color:transparent;color:var(--dsw-alias-label-primary-inverted);}
-.dshm-data-row-all .dshm-data-clear:hover{filter:brightness(1.08);}
+.dshm-data-row-all .dshm-data-clear:hover:not(:disabled){filter:brightness(1.08);}
 .dshm-data-row-all .dshm-data-clear:disabled{opacity:.5;background:var(--dsw-alias-state-error-primary);color:var(--dsw-alias-label-primary-inverted);filter:none;}
-.dshm-data-busy{margin:10px 0 0;font-size:12px;line-height:1.55;color:var(--dsw-alias-label-secondary);}
-.dshm-data-other{margin:10px 0 0;font-size:12px;line-height:1.55;color:var(--dsw-alias-label-secondary);}
-.dshm-data-kept{margin:4px 0 0;font-size:12px;line-height:1.55;color:var(--dsw-alias-label-secondary);}
-.dshm-data-note{margin:10px 0 0;font-size:13px;line-height:1.55;color:var(--dsw-alias-label-primary);}
+.dshm-data-busy{margin:0;font-size:12px;line-height:1.55;color:var(--dsw-alias-label-secondary);}
+.dshm-data-other{margin:0;font-size:12px;line-height:1.55;color:var(--dsw-alias-label-tertiary);}
+.dshm-data-kept{margin:0;font-size:12px;line-height:1.55;color:var(--dsw-alias-label-tertiary);}
+.dshm-data-note{margin:0;font-size:12.5px;line-height:1.55;color:var(--dsw-alias-label-primary);}
 .dshm-data-note[role=alert]{color:var(--dsw-alias-state-error-primary);}
-/* 九期：名单入口（取消喜欢名单 / 不喜欢名单）——跟随区块正文之后，弱化但可点 */
-.dshm-set-listlink{color:var(--dsw-alias-label-secondary);}
+/* 九期：名单入口（兼容旧类名，老用户设置页作为分组卡片行渲染） */
+.dshm-set-listlink{color:var(--dsw-alias-label-primary);}
 .dshm-set-listlink:hover,.dshm-set-listlink:focus-visible{color:var(--dsw-alias-brand-primary);}
 .dshm-listmodal{width:min(480px,92vw);}
 .dshm-listmodal .dshm-modal-body{margin:0;}
@@ -3622,12 +3735,28 @@ window.__ModuleLoader__.load({
 .dshm-mini-menulabel{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:3px 10px 4px;font-size:11px;color:var(--dsw-alias-label-tertiary);}
 .dshm-mini-menuitem:disabled{opacity:.5;cursor:default;}
 .dshm-mini-menuitem:disabled:hover{background:transparent;}
-.dshm-settings-returning .dshm-set-body .dshm-wgroup,.dshm-settings-returning .dshm-set-body .dshm-whint{margin:0;}
-.dshm-settings-returning .dshm-set-body .dshm-wpath{margin-top:0;}
-.dshm-settings-returning .dshm-bg-tiles{gap:12px;}
-.dshm-settings-returning .dshm-bg-tile{width:96px;height:58px;}
-.dshm-settings-returning .dshm-bg[data-dshm-bg-kind="tile"] .dshm-bg-logo{width:44px;}
-@media (max-width:560px){.dshm-settings-returning .dshm-set-section{grid-template-columns:1fr;row-gap:10px;padding:18px 0;}.dshm-settings-returning .dshm-set-label,.dshm-settings-returning .dshm-set-body{grid-column:1;}}
+.dshm-settings-returning .dshm-set-row .dshm-wgroup,.dshm-settings-returning .dshm-set-row .dshm-whint{margin:0;}
+.dshm-settings-returning .dshm-set-row .dshm-wpath{margin-top:0;}
+.dshm-settings-returning .dshm-set-row .dshm-eq{margin:0;}
+.dshm-settings-returning .dshm-bg-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;}
+.dshm-settings-returning .dshm-bg-tilebtn{width:100%;padding:8px 8px 9px;gap:7px;transition:border-color .15s,background .15s;}
+.dshm-settings-returning .dshm-bg-tilebtn:hover{background:var(--dsw-alias-interactive-bg-hover);}
+.dshm-settings-returning .dshm-bg-tile{width:100%;height:auto;aspect-ratio:16/10;}
+.dshm-settings-returning .dshm-bg[data-dshm-bg-kind="tile"] .dshm-bg-logo{width:46px;}
+@container (max-width:680px){
+  .dshm-set-layout{grid-template-columns:1fr;row-gap:20px;padding-top:16px;}
+  .dshm-set-nav{position:static;flex-direction:row;overflow-x:auto;gap:6px;padding-bottom:12px;border-bottom:1px solid var(--dsw-alias-border-l1);scrollbar-width:none;}
+  .dshm-set-nav-btn{width:auto;flex:none;height:34px;padding:0 12px;white-space:nowrap;}
+  .dshm-set-row-main{flex-wrap:wrap;gap:12px;}
+  .dshm-settings-returning .dshm-bg-tiles{grid-template-columns:repeat(2,minmax(0,1fr));}
+}
+@media (max-width:680px){
+  .dshm-set-layout{grid-template-columns:1fr;row-gap:20px;padding-top:16px;}
+  .dshm-set-nav{position:static;flex-direction:row;overflow-x:auto;gap:6px;padding-bottom:12px;border-bottom:1px solid var(--dsw-alias-border-l1);scrollbar-width:none;}
+  .dshm-set-nav-btn{width:auto;flex:none;height:34px;padding:0 12px;white-space:nowrap;}
+  .dshm-set-row-main{flex-wrap:wrap;gap:12px;}
+  .dshm-settings-returning .dshm-bg-tiles{grid-template-columns:repeat(2,minmax(0,1fr));}
+}
 .dshm-imp-logged{display:flex;flex-direction:column;gap:10px;min-width:0;}
 .dshm-imp-account{max-width:100%;}
 .dshm-set-foot{position:sticky;bottom:0;z-index:2;display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:4px -24px -150px;padding:14px 24px 28px;background:var(--dsw-alias-bg-base);border-top:1px solid var(--dsw-alias-border-l1);}
@@ -4290,8 +4419,9 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 .dshm-hgroup-label{background:color-mix(in srgb,var(--dsw-alias-bg-base) 46%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);}
 .dshm-group-head,.dshm-set-foot{background:color-mix(in srgb,var(--dsw-alias-bg-base) 82%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);}
 @media (prefers-reduced-motion:reduce){
-  .dshm-eq-on i,.dshm-tab-dot,.dshm-skel-box,.dshm-spin,.dshm-state-spin,.dshm-mini,.dshm-mini-fab,.dshm-playbar,.dshm-drawer,.dshm-welcome-fish,.dshm-settings,.dshm-logo,.dshm-toast,.dshm-dl-float,.dshm-dl-pill,.dshm-modal,.dshm-modal-mask,.dshm-row-flash,.dshm-srow-flash{animation:none;}
+  .dshm-eq-on i,.dshm-tab-dot,.dshm-skel-box,.dshm-spin,.dshm-state-spin,.dshm-mini,.dshm-mini-fab,.dshm-playbar,.dshm-drawer,.dshm-welcome-fish,.dshm-settings,.dshm-set-stage,.dshm-logo,.dshm-toast,.dshm-dl-float,.dshm-dl-pill,.dshm-modal,.dshm-modal-mask,.dshm-row-flash,.dshm-srow-flash{animation:none;}
   .dshm-row,.dshm-iconbtn,.dshm-chipbtn,.dshm-playbtn,.dshm-playbar-play,.dshm-slider-thumb,.dshm-mini-progress>div,.dshm-reco-card,.dshm-dl-bar>div,.dshm-dl-pill-bar>span,.dshm-like-btn,.dshm-playround,.dshm-artcard,.dshm-mode-btn,.dshm-prv,.dshm-prv-icon,.dshm-lyric-line,.dshm-row-actions,.dshm-srow-tail,.dshm-playcover::after,.dshm-playcover-ico,.dshm-locate-pill,.dshm-now-tint,.dshm-plcard-acts{transition:none;}
+  .dshm-switch,.dshm-switch-thumb,.dshm-set-nav-btn,.dshm-set-seg-btn,.dshm-set-navrow,.dshm-set-stage{transition:none;animation:none;}
   /* §3.7 改版：输入框那枚图标的按压回弹、迷你播放页的进场，同归零（页里复用的钮 / 条 / 歌词行已在上面的名单里） */
   .dshm-ci,.dshm-pop{animation:none;transition:none;}
   .dshm-song-cover,.dshm-song-ico,.dshm-song-acts,.dshm-ava-btn,.dshm-alb-hero-play,.dshm-alb-hero-play::after,.dshm-pltile-stack,.dshm-pltile-stack::after,.dshm-pltile-art .dshm-song-cover,.dshm-alb-face,.dshm-alb-disc,.dshm-alb-face .dshm-song-cover,.dshm-plcard-art::before,.dshm-plcard-art::after{transition:none;}
@@ -9973,8 +10103,155 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           : null);
     }
 
+    function settingsTabFor(section) {
+      if (section === 'taste' || section === 'lib' || section === 'library') return 'library';
+      if (section === 'play' || section === 'playback') return 'playback';
+      if (section === 'bg' || section === 'theme' || section === 'appearance') return 'appearance';
+      if (section === 'data' || section === 'about' || section === 'lists') return 'data';
+      return 'sync';
+    }
+
+    function SettingSwitch({ checked, onChange, labelledBy, disabled }) {
+      return h('button', {
+        type: 'button', role: 'switch', 'aria-checked': !!checked, 'aria-labelledby': labelledBy,
+        disabled: !!disabled,
+        className: cx('dshm-switch', checked && 'dshm-switch-on'),
+        onClick: () => { if (!disabled && onChange) onChange(!checked); },
+      }, h('span', { className: 'dshm-switch-thumb', 'aria-hidden': true }));
+    }
+
+    function SettingSegmented({ options, value, onChange, labelledBy, ariaLabel }) {
+      return h('div', {
+        className: 'dshm-set-seg', role: 'radiogroup',
+        'aria-labelledby': labelledBy, 'aria-label': ariaLabel,
+      }, options.map((opt) => h('button', {
+        key: String(opt.value), type: 'button', role: 'radio', 'aria-checked': value === opt.value,
+        className: cx('dshm-set-seg-btn', value === opt.value && 'dshm-set-seg-on'),
+        onClick: () => onChange && onChange(opt.value),
+      }, opt.label)));
+    }
+
+    function SettingRow({ label, labelId, desc, status, control, children, className }) {
+      return h('div', { className: cx('dshm-set-row', className) },
+        h('div', { className: 'dshm-set-row-main' },
+          h('div', { className: 'dshm-set-row-copy' },
+            label ? h('div', { className: 'dshm-set-row-label', id: labelId }, label) : null,
+            desc ? (typeof desc === 'string' ? h('p', { className: 'dshm-set-row-desc dshm-whint' }, desc) : desc) : null,
+            status || null),
+          control ? h('div', { className: 'dshm-set-row-ctl' }, control) : null),
+        children ? h('div', { className: 'dshm-set-row-sub' }, children) : null);
+    }
+
+    /* §4.2 清空插件数据弹窗：主面板只留一行摘要，明细列表与二次确认全部收在弹窗里。 */
+    function DataManageModal({ t, dataMap, dataSnap, onClose }) {
+      const [dataAsk, dataDialog] = useConfirm(t);
+      const confirmingRef = useRef(false);
+      useEffect(() => {
+        if (!onClose) return undefined;
+        const onKey = (e) => { if (e.key === 'Escape' && !confirmingRef.current) { e.stopPropagation(); onClose(); } };
+        window.addEventListener('keydown', onKey, true);
+        return () => window.removeEventListener('keydown', onKey, true);
+      }, [onClose]);
+
+      const dataMapData = (dataSnap && dataSnap.map) || null;
+      const dataRows = dataMapData && Array.isArray(dataMapData.categories) ? dataMapData.categories : [];
+      const dataOther = dataMapData && Array.isArray(dataMapData.other) ? dataMapData.other : [];
+      const dataKept = dataMapData && Array.isArray(dataMapData.kept) ? dataMapData.kept : [];
+      const dataBusyList = dataMapData && Array.isArray(dataMapData.busyDetail) ? dataMapData.busyDetail : [];
+      const dataById = {};
+      for (const cat of dataRows) if (cat && cat.id != null) dataById[cat.id] = cat;
+      const dataLabel = (key, fallback) => { const said = t(key); return said === key ? fallback : said; };
+      const dataCatName = (id) => dataLabel('dataCat_' + id, (dataById[id] || {}).label || String(id));
+      const dataBusyWho = (list) => list.map((b) => {
+        const id = String((b && b.id) || '');
+        return dataLabel('dataBusy' + id.charAt(0).toUpperCase() + id.slice(1), (b && b.label) || id);
+      }).filter(Boolean).join('、');
+      const dataAskClear = (id) => {
+        const name = id === 'all' ? t('dataClearAll') : dataCatName(id);
+        const req = id === 'all'
+          ? { title: t('dataAllConfirmTitle'), body: t('dataAllConfirmBody'), danger: true, confirmLabel: t('dataConfirmBtn') }
+          : { title: fmt(t('dataConfirmTitle'), { name }), body: t('dataConfirmBody'), danger: true, confirmLabel: t('dataConfirmBtn') };
+        confirmingRef.current = true;
+        dataAsk(req)
+          .then((ok) => { confirmingRef.current = false; return ok ? dataMap.clear(id) : undefined; })
+          .catch(() => { confirmingRef.current = false; });
+      };
+      const dataBusy = dataBusyList.length > 0 || !!(dataSnap && dataSnap.clearing);
+      const dataLast = (dataSnap && dataSnap.last) || null;
+      const dataLines = [];
+      if (dataMap && dataSnap && !dataSnap.unsupported && !dataMapData && !dataSnap.error) {
+        dataLines.push({ cls: 'dshm-data-note', role: 'status', text: t('dataLoading') });
+      }
+      if (dataMap && dataSnap && dataSnap.error && !dataSnap.unsupported) {
+        dataLines.push({ cls: 'dshm-data-note', role: dataMapData ? 'status' : 'alert', text: fmt(t('dataLoadFailed'), { error: dataSnap.error }), retry: true, after: !!dataMapData });
+      }
+      if (dataBusyList.length) {
+        dataLines.push({ cls: 'dshm-data-busy', role: 'status', text: fmt(t('dataBusyNow'), { who: dataBusyWho(dataBusyList) }) });
+      }
+      if (dataLast) {
+        if (dataLast.ok) {
+          const rc = dataLast.receipt || {};
+          let text = fmt(t('dataDone'), { name: dataLast.category === 'all' ? t('dataClearAll') : dataCatName(dataLast.category) });
+          if (rc.rescanning) text += ' ' + t('dataRescanning');
+          if (rc.removedDirectory) text += ' ' + fmt(t('dataRemovedDir'), { path: rc.removedDirectory });
+          if (Array.isArray(rc.skipped) && rc.skipped.length) text += ' ' + fmt(t('dataSkipped'), { n: rc.skipped.length });
+          dataLines.push({ cls: 'dshm-data-note', role: 'status', text });
+        } else {
+          const err = dataLast.error;
+          const clash = err && err.status === 409 && err.body && Array.isArray(err.body.busy) ? err.body.busy : null;
+          dataLines.push({ cls: 'dshm-data-note', role: 'alert', text: clash ? fmt(t('dataBusy'), { who: dataBusyWho(clash) }) : fmt(t('dataFailed'), { error: (err && err.message) || String(err) }) });
+        }
+      }
+      const dataLine = (ln, i) => h('p', { key: ln.cls + i, className: ln.cls, role: ln.role }, ln.text);
+      const dataRetry = dataLines.some((ln) => ln.retry)
+        ? h('button', { type: 'button', className: 'dshm-wbtn', onClick: () => dataMap.load() }, t('dataRetry'))
+        : null;
+
+      return h(React.Fragment, null,
+        h('div', {
+          className: 'dshm-modal-mask', role: 'presentation',
+          onClick: (e) => { if (e.target === e.currentTarget && onClose) onClose(); },
+        }, h('div', { className: 'dshm-modal dshm-datamodal', role: 'dialog', 'aria-modal': true, 'aria-label': t('setDataTitle') },
+          h('div', { className: 'dshm-datamodal-head' },
+            h('h3', { className: 'dshm-modal-title' }, t('setDataTitle')),
+            h('button', { type: 'button', className: 'dshm-iconbtn', 'aria-label': t('closeBtn'), onClick: onClose }, h(IconClose, { size: 15 }))),
+          h('div', { className: 'dshm-datamodal-body' },
+            h('p', { className: 'dshm-whint' }, t('setDataHint')),
+            dataLines.filter((ln) => !ln.after).map(dataLine),
+            dataRetry,
+            dataMapData ? h('div', { className: 'dshm-data-list', role: 'list' },
+              dataRows.map((cat) => {
+                const id = cat && cat.id != null ? cat.id : '?';
+                const files = Number(cat.files) || 0;
+                const what = t('dataHint_' + id);
+                const mine = !!(dataSnap && dataSnap.clearing && dataSnap.clearing === id);
+                return h('div', { key: String(id), className: 'dshm-data-row', role: 'listitem', 'data-dshm-clear': String(id) },
+                  h('div', { className: 'dshm-data-text' },
+                    h('span', { className: 'dshm-data-name' }, dataCatName(id)),
+                    h('span', { className: 'dshm-data-size' }, fmt(t(files === 1 ? 'dataSizeOne' : 'dataSize'), { size: fmtBytes(cat.bytes), n: files })),
+                    what === 'dataHint_' + id ? null : h('span', { className: 'dshm-data-what' }, what)),
+                  h('button', {
+                    type: 'button', className: 'dshm-data-clear', disabled: dataBusy, 'aria-label': t('dataClearBtn') + ' ' + dataCatName(id),
+                    onClick: () => dataAskClear(id),
+                  }, t(mine ? 'dataClearing' : 'dataClearBtn')));
+              }),
+              h('div', { key: 'all', className: 'dshm-data-row dshm-data-row-all', role: 'listitem', 'data-dshm-clear': 'all' },
+                h('div', { className: 'dshm-data-text' }, h('span', { className: 'dshm-data-name' }, t('dataClearAll'))),
+                h('button', {
+                  type: 'button', className: 'dshm-data-clear dshm-wbtn-danger dshm-data-all', disabled: dataBusy, 'aria-label': t('dataClearBtn') + ' ' + t('dataClearAll'),
+                  onClick: () => dataAskClear('all'),
+                }, t('dataClearBtn'))))
+              : null,
+            dataOther.length ? h('p', { className: 'dshm-data-other' }, fmt(t('dataOther'), { n: dataOther.length, size: fmtBytes(dataOther.reduce((sum, f) => sum + (Number(f && f.bytes) || 0), 0)) })) : null,
+            dataKept.length ? h('p', { className: 'dshm-data-kept' }, fmt(t('dataKept'), { n: dataKept.length, why: Array.from(new Set(dataKept.map((f) => (f && f.why) || '').filter(Boolean))).join('、') })) : null,
+            dataLines.filter((ln) => ln.after).map(dataLine)),
+          h('div', { className: 'dshm-modal-actions' },
+            h('button', { type: 'button', className: 'dshm-wbtn', onClick: onClose }, t('closeBtn'))))),
+        dataDialog);
+    }
+
     function SettingsView({ t, onboarding, useOnboarding, sync, useSync, likedSync, useLikedSync, appleSync, useAppleSync, section, onExit, onRoute, onViewLikes, useUi, onBg, theme, onTheme, onComposerControls, onComposerLyrics, useLikes, likes, library, themeSettingsOpen = THEME_SETTINGS_OPEN, player, usePlayer, hostSettings, useSettings, updateCheck, useUpdate, dataMap, useData }) {
-      const snap = useOnboarding((st) => st) || {}
+      const snap = useOnboarding((st) => st) || {};
       const firstRun = snap.completed !== true;
       /* 导入过的「我喜欢」里还没入库的数量：决定首启出口落到哪里（有 → 「我喜欢」列表，把「入库」摆到眼前；导入只标 ♥，新用户在这里最容易断线） */
       const likeItems = useLikes ? (useLikes((st) => st.items || []) || []) : [];
@@ -9989,19 +10266,17 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const [failed, setFailed] = useState(false);
       const [savedAt, setSavedAt] = useState(0);
       const [starterPhase, setStarterPhase] = useState(false);
+      const [activeTab, setActiveTab] = useState(() => settingsTabFor(section));
+      const [tasteExpanded, setTasteExpanded] = useState(() => (section === 'taste' ? 'open' : 'closed'));
       const likedRef = useRef(null);
       const tasteRef = useRef(null);
       const libRef = useRef(null);
-      /* 九期：两个名单的入口计数（取消喜欢名单 / 不喜欢名单），名单本体在弹窗里按需拉取 */
+      /* 九期 / 方案 A：名单、回收站与数据清理共用 listModal（'removed' | 'dislikes' | 'trash' | 'data'） */
       const removedCount = useLikes ? (useLikes((st) => st.removedCount || 0) || 0) : 0;
       const dislikeCount = useLikes ? (useLikes((st) => st.dislikeCount || 0) || 0) : 0;
       const [listModal, setListModal] = useState(null);
-      const listEntry = (kind, labelKey, hintKey, n) => h('button', {
-        type: 'button', className: 'dshm-linkbtn dshm-set-listlink', title: t(hintKey), 'aria-label': fmt(t(labelKey), { n }),
-        onClick: () => setListModal(kind),
-      }, fmt(t(labelKey), { n }), h(IconChevronUp, { size: 12, style: { transform: 'rotate(90deg)' } }));
 
-      /* 喜欢列表区块挂载期间保持登录态：首启自动展开网易云扫码；老用户仅静默加载状态，默认收起三家卡片、按需点击才取码。 */
+      /* 喜欢列表区块挂载期间保持登录态：首启自动展开网易云扫码；老用户仅静默加载状态，默认收起各家卡片、按需点击才取码。 */
       useEffect(() => {
         if (!likedSync) return undefined;
         if (firstRun) {
@@ -10011,11 +10286,16 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         }
         return () => likedSync.close();
       }, [likedSync, firstRun]);
-      /* 入口可指定区块（「我喜欢」页的导入按钮 → 直接滚到喜欢列表同步） */
+      /* 入口可指定区块：首启滚到对应区块；老用户切到对应左侧分类标签（taste 同时展开口味区） */
       useEffect(() => {
-        const el = section === 'liked' ? likedRef.current : section === 'taste' ? tasteRef.current : section === 'lib' ? libRef.current : null;
-        if (el && typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'start' });
-      }, [section]);
+        if (firstRun) {
+          const el = section === 'liked' ? likedRef.current : section === 'taste' ? tasteRef.current : section === 'lib' ? libRef.current : null;
+          if (el && typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'start' });
+        } else if (section) {
+          setActiveTab(settingsTabFor(section));
+          if (section === 'taste') setTasteExpanded('open');
+        }
+      }, [section, firstRun]);
       /* 首启选了 starter：进度由 onboarding 服务轮询，就绪后刷新曲库 */
       useEffect(() => {
         if (!starterPhase || !onboarding) return undefined;
@@ -10125,43 +10405,6 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           h('span', { className: 'dshm-wcard-title' }, title),
           h('span', { className: 'dshm-wcard-body' }, body)));
 
-      /* 区块头：首启 = 小标题 + 一句引导（新用户需要解释）；老用户 = 左列一个安静的标签，解释全部撤走 */
-      const sectionHead = (id, title, sub) => firstRun
-        ? h('div', { className: 'dshm-set-head' },
-            h('h2', { className: 'dshm-wstep-title', id }, title),
-            sub ? h('p', { className: 'dshm-wstep-sub' }, sub) : null)
-        : h('h2', { className: 'dshm-set-label', id }, title);
-
-      /* ── ① 喜欢列表同步：网易云 / QQ 音乐 / Spotify 各一行手风琴（新用户分步引导） ── */
-      const likedSection = h('section', { className: 'dshm-set-section', ref: likedRef, 'aria-label': t('setLikedTitle') },
-        sectionHead('dshm-set-liked', t('setLikedTitle'), t('setLikedSub')),
-        h('div', { className: 'dshm-set-body' }, h(LikedProviders, {
-          t, sync, useSync, likedSync, useLikedSync, appleSync, useAppleSync, firstRun, onViewLikes,
-          /* 同步结果里「已取消喜欢未加回」→ 打开取消喜欢名单弹窗 */
-          onViewRemoved: likes ? () => setListModal('removed') : null }),
-          /* 名单入口：同步先过这份名单，用户得能看见里面有什么、能恢复 */
-          likes && !firstRun ? listEntry('removed', 'removedListEntry', 'removedListHint', removedCount) : null));
-
-      /* ── ② 推荐口味 ── */
-      const tasteSection = h('section', { className: 'dshm-set-section', ref: tasteRef, 'aria-label': t('setTasteTitle') },
-        sectionHead('dshm-set-taste', t('setTasteTitle'), t('welcomeTasteSub')),
-        h('div', { className: 'dshm-set-body' },
-          h('div', { className: 'dshm-wgroup' },
-            h('div', { className: 'dshm-wlabel' }, t('welcomeGenres')),
-            h('div', { className: 'dshm-wchips' }, genreOptions.map((g) => tasteChip(g, t(genreLabel(g)), genres, setGenres)))),
-          h('div', { className: 'dshm-wgroup' },
-            h('div', { className: 'dshm-wlabel' }, t('welcomeLanguages')),
-            h('div', { className: 'dshm-wchips' }, langOptions.map((o) => tasteChip(o.value, t(o.key), langs, setLangs)))),
-          firstRun ? h('p', { className: 'dshm-whint' }, t('welcomeTasteNote')) : null,
-          /* 不喜欢名单入口：推荐只避开这些歌本身（不屏蔽歌手），可随时撤销 */
-          likes && !firstRun ? listEntry('dislikes', 'dislikesEntry', 'dislikesEntryHint', dislikeCount) : null));
-
-      /* ── ③ 音乐库：首启两张说明卡（需要解释）；老用户一行单选标签 + 目录输入，改动即存 ── */
-      const modeChip = (value, label) => h('button', {
-        key: value, type: 'button', role: 'radio', 'aria-checked': mode === value,
-        className: cx('dshm-wchip', mode === value && 'dshm-wchip-on'),
-        onClick: () => { setMode(value); saveNow(payloadFor({ mode: value })); },
-      }, label);
       const pathInput = h('div', { className: 'dshm-wpath' },
         firstRun ? h('label', { className: 'dshm-wlabel', htmlFor: 'dshm-wpath' }, t('welcomePathLabel')) : null,
         h('input', {
@@ -10172,24 +10415,10 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           onKeyDown: (e) => { if (e.key === 'Enter') e.currentTarget.blur(); },
         }),
         h('p', { className: 'dshm-whint' }, t(firstRun ? 'welcomePathHint' : 'setPathHint')));
-      /* §3.11「曲库文件夹有变化时自动重扫」：和响度均衡同一套 wchip 形态。只在本地文件夹模式下有意义（starter 曲库不走
-       * 文件夹监听）；主机那边的开关还没读到（老版本 / 没读到）就不摆，免得摆一个按了没反应的开关、或先亮一下再翻过去 */
+
+      /* §3.11 自动重扫 + §3.14 自动检查更新：主机侧开关（<数据目录>/settings.json） */
       const autoRescanSnap = useSettings ? useSettings((st) => st) : null;
       const autoRescanOn = autoRescanSnap && autoRescanSnap.loaded && typeof autoRescanSnap.autoRescan === 'boolean' ? autoRescanSnap.autoRescan : undefined;
-      const autoRescanChip = !firstRun && mode !== 'starter' && hostSettings && typeof hostSettings.set === 'function' && autoRescanOn !== undefined
-        ? h('div', { className: 'dshm-wgroup' },
-            h('div', { className: 'dshm-wlabel', id: 'dshm-set-autorescan-label' }, t('setAutoRescanLabel')),
-            h('div', { className: 'dshm-wchips', role: 'radiogroup', 'aria-labelledby': 'dshm-set-autorescan-label' },
-              [true, false].map((value) => h('button', {
-                key: String(value), type: 'button', role: 'radio', 'aria-checked': autoRescanOn === value,
-                className: cx('dshm-wchip', autoRescanOn === value && 'dshm-wchip-on'),
-                onClick: () => { hostSettings.set({ autoRescan: value }); },
-              }, value ? t('setLoudnessOn') : t('setLoudnessOff')))),
-            h('p', { className: 'dshm-whint' }, t('setAutoRescanHint')))
-        : null;
-
-      /* §3.14「有新版本了」：主机每 24 小时查一次，面板进设置页时读它上次的结论（重启先给上次的）；真有更新才在顶部出一行。
-       * 自动查失败是安静的（离线的机器不该被念叨）；只有人自己点了「现在检查」，成没成才说一声。 */
       const updateSnap = useUpdate ? useUpdate((st) => st) : null;
       const updateToggle = autoRescanSnap && autoRescanSnap.loaded && typeof autoRescanSnap.updateCheck === 'boolean' ? autoRescanSnap.updateCheck : undefined;
       const [updateNote, setUpdateNote] = useState('');
@@ -10212,10 +10441,10 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       };
       const runUpdateCheck = () => {
         if (!updateCheck || updateBusy) return;
-        updateCheck.check().then((snap) => {
-          if (snap && snap.enabled === false) return;
-          if (snap && snap.ok && !snap.hasUpdate) noteUpdate('updateIsLatest');
-          else if (!snap || !snap.ok) noteUpdate('updateCheckFailed');
+        updateCheck.check().then((st) => {
+          if (st && st.enabled === false) return;
+          if (st && st.ok && !st.hasUpdate) noteUpdate('updateIsLatest');
+          else if (!st || !st.ok) noteUpdate('updateCheckFailed');
         }, () => noteUpdate('updateCheckFailed'));
       };
       const copyUpdateLine = async (text) => {
@@ -10243,161 +10472,22 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             updateNote ? h('div', { className: 'dshm-set-update-note' }, t(updateNote)) : null)
         : null;
 
-      /* 「关于」：当前版本 + 自动查新版本的开关 + 现在检查。开关存主机（<数据目录>/settings.json），关着 = 主机一个请求都不发。
-       * 主机没这条路由（老版本）/ 还没读到开关就不摆，免得摆一个按了没反应的开关。 */
-      const updateChip = !firstRun && hostSettings && typeof hostSettings.set === 'function' && updateToggle !== undefined
-        ? h('div', { className: 'dshm-wgroup' },
-            h('div', { className: 'dshm-wlabel', id: 'dshm-set-updatecheck-label' }, t('setUpdateCheckLabel')),
-            h('div', { className: 'dshm-wchips', role: 'radiogroup', 'aria-labelledby': 'dshm-set-updatecheck-label' },
-              [true, false].map((value) => h('button', {
-                key: String(value), type: 'button', role: 'radio', 'aria-checked': updateToggle === value,
-                className: cx('dshm-wchip', updateToggle === value && 'dshm-wchip-on'),
-                onClick: () => { hostSettings.set({ updateCheck: value }); },
-              }, value ? t('setLoudnessOn') : t('setLoudnessOff')))))
-        : null;
-      /* §4.2 清空插件数据：照主机的地图一类一行（占多大、清了会丢什么），最后一行全部清空；每颗钮都要再确认一次。
-       * 「正在清」和「上一次清的结果」记在数据服务的 store 里（clearing / last），界面照着摆。 */
-      const dataSnap = dataMap ? (useData ? useData((st) => st) : dataMap.source.getSnapshot()) : null
-      const dataReady = !!(dataSnap && dataSnap.loaded)
-      const dataReading = !!(dataSnap && dataSnap.loading)
+      /* §4.2 清空插件数据：切到「数据与关于」页签或打开清理弹窗时按需读一次主机地图 */
+      const dataSnap = dataMap ? (useData ? useData((st) => st) : dataMap.source.getSnapshot()) : null;
+      const dataReady = !!(dataSnap && dataSnap.loaded);
+      const dataReading = !!(dataSnap && dataSnap.loading);
+      const dataNeeded = activeTab === 'data' || listModal === 'data';
       useEffect(() => {
-        if (firstRun || !dataMap || !dataSnap || dataSnap.unsupported || dataSnap.loaded || dataSnap.loading) return undefined
-        dataMap.load()
-        return undefined
-      }, [dataMap, firstRun, dataReady, dataReading])
-      const [dataAsk, dataDialog] = useConfirm(t)
-      const dataMapData = (dataSnap && dataSnap.map) || null
-      const dataRows = dataMapData && Array.isArray(dataMapData.categories) ? dataMapData.categories : []
-      const dataOther = dataMapData && Array.isArray(dataMapData.other) ? dataMapData.other : []
-      const dataKept = dataMapData && Array.isArray(dataMapData.kept) ? dataMapData.kept : []
-      const dataBusyList = dataMapData && Array.isArray(dataMapData.busyDetail) ? dataMapData.busyDetail : []
-      const dataById = {}
-      for (const cat of dataRows) if (cat && cat.id != null) dataById[cat.id] = cat
-      /* 客户端有自己的说法就用客户端的；没有（主机新加了类别、这台主机在忙的活客户端不认识）才退回主机的中文 */
-      const dataLabel = (key, fallback) => { const said = t(key); return said === key ? fallback : said }
-      const dataCatName = (id) => dataLabel('dataCat_' + id, (dataById[id] || {}).label || String(id))
-      const dataBusyWho = (list) => list.map((b) => {
-        const id = String((b && b.id) || '')
-        return dataLabel('dataBusy' + id.charAt(0).toUpperCase() + id.slice(1), (b && b.label) || id)
-      }).filter(Boolean).join('、')
-      const dataAskClear = (id) => {
-        const name = id === 'all' ? t('dataClearAll') : dataCatName(id)
-        const req = id === 'all'
-          ? { title: t('dataAllConfirmTitle'), body: t('dataAllConfirmBody'), danger: true, confirmLabel: t('dataConfirmBtn') }
-          : { title: fmt(t('dataConfirmTitle'), { name }), body: t('dataConfirmBody'), danger: true, confirmLabel: t('dataConfirmBtn') }
-        // 清砸了由数据服务记进 last（界面照着说原因），这里只管别让 Promise 漏出去
-        dataAsk(req).then((ok) => (ok ? dataMap.clear(id) : undefined)).catch(() => {})
-      }
-      const dataBusy = dataBusyList.length > 0 || !!(dataSnap && dataSnap.clearing)
-      const dataLast = (dataSnap && dataSnap.last) || null
-      const dataLines = []
-      if (dataMap && dataSnap && !dataSnap.unsupported && !dataMapData && !dataSnap.error) dataLines.push({ cls: 'dshm-data-note', role: 'status', text: t('dataLoading') })
-      // 清单没读成：手里一份都没有 → 一句提醒 +「重新读取」；手里还是上一份 → 列表照摆，提醒跟在后面
-      if (dataMap && dataSnap && dataSnap.error && !dataSnap.unsupported) dataLines.push({ cls: 'dshm-data-note', role: dataMapData ? 'status' : 'alert', text: fmt(t('dataLoadFailed'), { error: dataSnap.error }), retry: true, after: !!dataMapData })
-      if (dataBusyList.length) dataLines.push({ cls: 'dshm-data-busy', role: 'status', text: fmt(t('dataBusyNow'), { who: dataBusyWho(dataBusyList) }) })
-      if (dataLast) {
-        if (dataLast.ok) {
-          const rc = dataLast.receipt || {}
-          let text = fmt(t('dataDone'), { name: dataLast.category === 'all' ? t('dataClearAll') : dataCatName(dataLast.category) })
-          if (rc.rescanning) text += ' ' + t('dataRescanning')
-          if (rc.removedDirectory) text += ' ' + fmt(t('dataRemovedDir'), { path: rc.removedDirectory })
-          if (Array.isArray(rc.skipped) && rc.skipped.length) text += ' ' + fmt(t('dataSkipped'), { n: rc.skipped.length })
-          dataLines.push({ cls: 'dshm-data-note', role: 'status', text })
-        } else {
-          const err = dataLast.error
-          const clash = err && err.status === 409 && err.body && Array.isArray(err.body.busy) ? err.body.busy : null
-          dataLines.push({ cls: 'dshm-data-note', role: 'alert', text: clash ? fmt(t('dataBusy'), { who: dataBusyWho(clash) }) : fmt(t('dataFailed'), { error: (err && err.message) || String(err) }) })
-        }
-      }
-      const dataLine = (ln, i) => h('p', { key: ln.cls + i, className: ln.cls, role: ln.role }, ln.text)
-      const dataRetry = dataLines.some((ln) => ln.retry)
-        ? h('button', { type: 'button', className: 'dshm-wbtn', onClick: () => dataMap.load() }, t('dataRetry'))
-        : null
-      const dataSection = firstRun || !dataMap || !dataSnap || dataSnap.unsupported ? null : h('section', { className: 'dshm-set-section', 'aria-label': t('setDataTitle') },
-        sectionHead('dshm-set-data', t('setDataTitle')),
-        h('div', { className: 'dshm-set-body' },
-          h('p', { className: 'dshm-whint' }, t('setDataHint')),
-          dataLines.filter((ln) => !ln.after).map(dataLine),
-          dataRetry,
-          dataMapData ? h('div', { className: 'dshm-data-list', role: 'list' },
-            dataRows.map((cat) => {
-              const id = cat && cat.id != null ? cat.id : '?'
-              const files = Number(cat.files) || 0
-              const what = t('dataHint_' + id)
-              const mine = !!dataSnap.clearing && dataSnap.clearing === id
-              return h('div', { key: String(id), className: 'dshm-data-row', role: 'listitem', 'data-dshm-clear': String(id) },
-                h('div', { className: 'dshm-data-text' },
-                  h('span', { className: 'dshm-data-name' }, dataCatName(id)),
-                  h('span', { className: 'dshm-data-size' }, fmt(t(files === 1 ? 'dataSizeOne' : 'dataSize'), { size: fmtBytes(cat.bytes), n: files })),
-                  what === 'dataHint_' + id ? null : h('span', { className: 'dshm-data-what' }, what)),
-                h('button', {
-                  type: 'button', className: 'dshm-data-clear', disabled: dataBusy, 'aria-label': t('dataClearBtn') + ' ' + dataCatName(id),
-                  onClick: () => dataAskClear(id),
-                }, t(mine ? 'dataClearing' : 'dataClearBtn')))
-            }),
-            h('div', { key: 'all', className: 'dshm-data-row dshm-data-row-all', role: 'listitem', 'data-dshm-clear': 'all' },
-              h('div', { className: 'dshm-data-text' }, h('span', { className: 'dshm-data-name' }, t('dataClearAll'))),
-              h('button', {
-                type: 'button', className: 'dshm-data-clear dshm-wbtn-danger dshm-data-all', disabled: dataBusy, 'aria-label': t('dataClearBtn') + ' ' + t('dataClearAll'),
-                onClick: () => dataAskClear('all'),
-              }, t('dataClearBtn'))))
-          : null,
-          dataOther.length ? h('p', { className: 'dshm-data-other' }, fmt(t('dataOther'), { n: dataOther.length, size: fmtBytes(dataOther.reduce((sum, f) => sum + (Number(f && f.bytes) || 0), 0)) })) : null,
-          dataKept.length ? h('p', { className: 'dshm-data-kept' }, fmt(t('dataKept'), { n: dataKept.length, why: Array.from(new Set(dataKept.map((f) => (f && f.why) || '').filter(Boolean))).join('、') })) : null,
-          dataLines.filter((ln) => ln.after).map(dataLine),
-          dataDialog))
+        if (firstRun || !dataNeeded || !dataMap || !dataSnap || dataSnap.unsupported || dataSnap.loaded || dataSnap.loading) return undefined;
+        dataMap.load();
+        return undefined;
+      }, [dataMap, firstRun, dataNeeded, dataReady, dataReading]);
+      const dataMapData = (dataSnap && dataSnap.map) || null;
+      const dataRows = dataMapData && Array.isArray(dataMapData.categories) ? dataMapData.categories : [];
+      const dataTotalBytes = dataRows.reduce((sum, c) => sum + (Number(c && c.bytes) || 0), 0);
+      const dataTotalFiles = dataRows.reduce((sum, c) => sum + (Number(c && c.files) || 0), 0);
 
-      const aboutSection = !firstRun
-        ? h('section', { className: 'dshm-set-section', 'aria-label': t('setAboutTitle') },
-            sectionHead('dshm-set-about', t('setAboutTitle'), null),
-            h('div', { className: 'dshm-set-body' },
-              updateVersion ? h('p', { className: 'dshm-set-about-version' }, fmt(t('setAboutVersion'), { version: updateVersion })) : null,
-              updateChip,
-              h('p', { className: 'dshm-whint' }, t('setUpdateCheckHint')),
-              updateCheck
-                ? h('button', {
-                    type: 'button', className: 'dshm-wbtn', disabled: updateBusy || updateToggle === false || (updateSnap && updateSnap.enabled === false),
-                    onClick: runUpdateCheck,
-                  }, h(IconRefresh, { size: 14 }), t(updateBusy ? 'updateChecking' : 'updateCheckNow'))
-                : null))
-        : null;
-      const libSection = h('section', { className: 'dshm-set-section', ref: libRef, 'aria-label': t('setLibTitle') },
-        sectionHead('dshm-set-lib', t('setLibTitle'), firstRun ? t('welcomeLibSub') : null),
-        h('div', { className: 'dshm-set-body' },
-          firstRun
-            ? h('div', { className: 'dshm-wcards' },
-                pickCard('local', IconFolder, t('welcomeLocalTitle'), t('welcomeLocalBody')),
-                pickCard('starter', IconSparkles, t('welcomeStarterTitle'), t('welcomeStarterBody')))
-            : h('div', { className: 'dshm-wchips', role: 'radiogroup', 'aria-label': t('setLibTitle') },
-                modeChip('local', t('setLibLocalShort')), modeChip('starter', t('setLibStarterShort'))),
-          mode === 'starter'
-            ? h('p', { className: 'dshm-whint' }, t(firstRun ? 'welcomeStarterHint' : 'welcomeStarterBody'))
-            : pathInput,
-          autoRescanChip,
-          /* 回收站入口：删掉的本地文件先挪到这里，可还原 / 彻底删除（不自动清理） */
-          library && !firstRun ? listEntry('trash', 'trashEntry', 'trashHint', 0) : null));
-
-      /* 「界面主题」：THEME_SETTINGS_OPEN 关着就不渲染这一节（三十期：暂不开放） */
-      const themeSection = onTheme && themeSettingsOpen ? h('section', { className: 'dshm-set-section', 'aria-label': t('themeTitle') },
-        sectionHead('dshm-set-theme', t('themeTitle')),
-        h('div', { className: 'dshm-set-body' }, h(ThemeChoices, { t, theme, onTheme }))) : null;
-
-      /* ── ④ 面板背景（老用户）：五套预设，点选立即生效并与迷你条/悬浮球同步；选中态 = 描边 + 角标，不只靠颜色 ── */
-      const bgSection = !firstRun && useUi ? h('section', { className: 'dshm-set-section', 'aria-label': t('bgTitle') },
-        sectionHead('dshm-set-bg', t('bgTitle')),
-        h('div', { className: 'dshm-set-body' },
-          h('div', { className: 'dshm-bg-tiles', role: 'radiogroup', 'aria-label': t('bgTitle') },
-            BG_PRESETS.map((p) => h('button', {
-              key: p.id, type: 'button', role: 'radio', 'aria-checked': bg === p.id,
-              className: 'dshm-bg-tilebtn', onClick: () => onBg && onBg(p.id),
-            },
-              h('span', { className: 'dshm-bg-tile' },
-                h(BgLayer, { bg: p.id, kind: 'tile' }),
-                h('span', { className: 'dshm-bg-tilecheck', 'aria-hidden': true }, h(IconCheck, { size: 10 }))),
-              t(p.nameKey)))))) : null;
-
-      /* ── ⑤ 响度均衡（老用户）：边放边量，把每首歌往同一个响度水位上补——队列里不再有的响、有的轻；关掉就是原样输出。
-       *    状态行只说人话：测到哪了 / 在等什么 / 为什么这首用不了（选择器各取一个原始值，不每次渲染都造新对象） ── */
+      /* 播放与音效相关状态选择器（始终按固定顺序调用 Hooks，无论当前激活哪个页签） */
       const loudOn = usePlayer((s) => s.loudnessEnabled);
       const loudState = usePlayer((s) => s.loudness.state);
       const loudDb = usePlayer((s) => (s.loudness.measuredDb == null ? null : Math.round(s.loudness.measuredDb)));
@@ -10410,97 +10500,21 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             : loudState === 'waiting' ? t('setLoudnessWaiting')
               : loudState === 'unavailable' ? t('setLoudnessUnavailable')
                 : null;
-      const loudChip = (value, label) => h('button', {
-        key: String(value), type: 'button', role: 'radio', 'aria-checked': loudOn === value,
-        className: cx('dshm-wchip', loudOn === value && 'dshm-wchip-on'),
-        onClick: () => { player.setLoudness(value); },
-      }, label);
-      /* §3.10 均衡器：开关 + 十段曲线存偏好（eq: { on, bands }），预设是从曲线推出来的（custom = 自己拧过）。
-       * 选择器防守：老状态对象里可能还没有 eq。这首歌 / 这个环境接管不了（eqBypassed）→ 下面说一声。 */
       const eqOn = usePlayer((s) => !!(s.eq && s.eq.on));
       const eqBands = usePlayer((s) => (s.eq && Array.isArray(s.eq.bands) ? s.eq.bands : EQ_PRESETS.flat));
       const eqPreset = usePlayer((s) => (s.eq && s.eq.preset) || eqPresetFor(s.eq && Array.isArray(s.eq.bands) ? s.eq.bands : EQ_PRESETS.flat));
       const eqBypassed = usePlayer((s) => !!(s.eq && s.eq.on && s.eqBypassed));
-      const eqChip = (value, label) => h('button', {
-        key: 'eq' + String(value), type: 'button', role: 'radio', 'aria-checked': eqOn === value,
-        className: cx('dshm-wchip', eqOn === value && 'dshm-wchip-on'),
-        onClick: () => { player.setEqOn(value); },
-      }, label);
       const eqPresetChip = (id, label) => h('button', {
         key: 'eqp' + id, type: 'button', role: 'radio', 'aria-checked': eqPreset === id,
         className: cx('dshm-wchip', eqPreset === id && 'dshm-wchip-on'),
         onClick: () => { player.setEqPreset(id); },
       }, label);
-      /* §3.1 播放失败策略的开关（与响度均衡同一套 wchip 形态） */
-      /* §3.9 曲间衔接的档位（秒；0 = 播完直接切） */
       const crossfade = usePlayer((s) => s.crossfade || 0);
       const autoSkip = usePlayer((s) => s.autoSkip);
-      const autoSkipChip = (value, label) => h('button', {
-        key: String(value), type: 'button', role: 'radio', 'aria-checked': autoSkip === value,
-        className: cx('dshm-wchip', autoSkip === value && 'dshm-wchip-on'),
-        onClick: () => { player.setAutoSkip(value); },
-      }, label);
       const composerControls = useUi((s) => s.composerControls);
-      const composerChip = (value, label) => h('button', {
-        key: String(value), type: 'button', role: 'radio', 'aria-checked': composerControls === value,
-        className: cx('dshm-wchip', composerControls === value && 'dshm-wchip-on'),
-        onClick: () => { onComposerControls(value); },
-      }, label);
-      /* §3.7 歌词条开关 */
       const composerLyrics = useUi((s) => s.composerLyrics);
-      const composerLyricsChip = (value, label) => h('button', {
-        key: 'lyrics' + String(value), type: 'button', role: 'radio', 'aria-checked': composerLyrics === value,
-        className: cx('dshm-wchip', composerLyrics === value && 'dshm-wchip-on'),
-        onClick: () => { onComposerLyrics(value); },
-      }, label);
-      const playSection = !firstRun ? h('section', { className: 'dshm-set-section', 'aria-label': t('setPlayTitle') },
-        sectionHead('dshm-set-play', t('setPlayTitle')),
-        h('div', { className: 'dshm-set-body' },
-          h('div', { className: 'dshm-wgroup' },
-            h('div', { className: 'dshm-wlabel', id: 'dshm-set-autoskip-label' }, t('setPlayAutoSkipLabel')),
-            h('div', { className: 'dshm-wchips', role: 'radiogroup', 'aria-labelledby': 'dshm-set-autoskip-label' },
-              autoSkipChip(true, t('setLoudnessOn')), autoSkipChip(false, t('setLoudnessOff')))),
-          h('p', { className: 'dshm-whint' }, t('setPlayAutoSkipHint')),
-          h('div', { className: 'dshm-wgroup' },
-            h('div', { className: 'dshm-wlabel', id: 'dshm-set-loudness-label' }, t('setLoudnessLabel')),
-            h('div', { className: 'dshm-wchips', role: 'radiogroup', 'aria-labelledby': 'dshm-set-loudness-label' },
-              loudChip(true, t('setLoudnessOn')), loudChip(false, t('setLoudnessOff')))),
-          h('p', { className: 'dshm-whint' }, t('setLoudnessHint')),
-          loudStatus ? h('p', { className: 'dshm-whint', role: 'status' }, loudStatus) : null,
-          /* §3.9 曲间衔接：下一首提前装进备用元素，曲末交叉淡入；0 = 播完直接切 */
-          h('div', { className: 'dshm-wgroup' },
-            h('div', { className: 'dshm-wlabel', id: 'dshm-set-fade-label' }, t('setFadeLabel')),
-            h('div', { className: 'dshm-wchips', role: 'radiogroup', 'aria-labelledby': 'dshm-set-fade-label' },
-              FADE_CHOICES.map((sec) => h('button', {
-                key: 'fade' + sec, type: 'button', role: 'radio', 'aria-checked': crossfade === sec,
-                className: cx('dshm-wchip', crossfade === sec && 'dshm-wchip-on'),
-                onClick: () => { player.setCrossfade(sec); },
-              }, sec ? fmt(t('setFadeSecs'), { n: sec }) : t('setFadeOff'))))),
-          h('p', { className: 'dshm-whint' }, t('setFadeHint')),
-          h('div', { className: 'dshm-wgroup' },
-            h('div', { className: 'dshm-wlabel', id: 'dshm-set-eq-label' }, t('setEqLabel')),
-            h('div', { className: 'dshm-wchips', role: 'radiogroup', 'aria-labelledby': 'dshm-set-eq-label' },
-              eqChip(true, t('setLoudnessOn')), eqChip(false, t('setLoudnessOff')))),
-          h('p', { className: 'dshm-whint' }, t('setEqHint')),
-          eqOn ? h('div', { className: 'dshm-eq' },
-            h('div', { className: 'dshm-wlabel', id: 'dshm-set-eqpreset-label' }, t('setEqPresetLabel')),
-            h('div', { className: 'dshm-wchips', role: 'radiogroup', 'aria-labelledby': 'dshm-set-eqpreset-label' },
-              Object.keys(EQ_PRESETS).map((id) => eqPresetChip(id, t(EQ_PRESET_LABEL_KEY(id)))),
-              eqPreset === 'custom' ? eqPresetChip('custom', t('setEqCustom')) : null),
-            h(EqEditor, { t, bands: eqBands, onChange: (bands) => { player.setEqBands(bands); } }),
-            eqBypassed ? h('p', { className: 'dshm-whint', role: 'status' }, t('setEqBypassed')) : null) : null,
-          composerControls !== undefined ? h('div', { className: 'dshm-wgroup' },
-            h('div', { className: 'dshm-wlabel', id: 'dshm-set-composer-label' }, t('setComposerLabel')),
-            h('div', { className: 'dshm-wchips', role: 'radiogroup', 'aria-labelledby': 'dshm-set-composer-label' },
-              composerChip(true, t('setLoudnessOn')), composerChip(false, t('setLoudnessOff')))) : null,
-          composerControls !== undefined ? h('p', { className: 'dshm-whint' }, t('setComposerHint')) : null,
-          composerLyrics !== undefined ? h('div', { className: 'dshm-wgroup' },
-            h('div', { className: 'dshm-wlabel', id: 'dshm-set-composerlyrics-label' }, t('setComposerLyricsLabel')),
-            h('div', { className: 'dshm-wchips', role: 'radiogroup', 'aria-labelledby': 'dshm-set-composerlyrics-label' },
-              composerLyricsChip(true, t('setLoudnessOn')), composerLyricsChip(false, t('setLoudnessOff')))) : null,
-          composerLyrics !== undefined ? h('p', { className: 'dshm-whint' }, t('setComposerLyricsHint')) : null)) : null;
 
-      /* ── 首启选 starter 后的进度面板（原欢迎流程第 4 步） ── */
+      /* ── 首启选 starter 后的进度面板 ── */
       const starterPanel = h('div', { className: 'dshm-welcome-panel dshm-set-section' },
         h('h2', { className: 'dshm-wstep-title' }, t('welcomeStarterTitle')),
         h('p', { className: 'dshm-wstep-sub' },
@@ -10529,40 +10543,68 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           h('div', { className: 'dshm-settings-inner dshm-settings-narrow' }, starterPanel));
       }
 
-      const hero = firstRun
-        /* 杂志式左对齐报头：小徽标 + 标题 + 一句不兜售的副文。没有光晕、没有漂浮、没有打勾卖点墙。 */
-        ? h('header', { className: 'dshm-welcome-hero dshm-set-hero' },
-            h('div', { className: 'dshm-set-masthead' },
-              h('div', { className: 'dshm-welcome-fish' }, h(PluginLogo, { size: 56 })),
-              h('div', { className: 'dshm-set-masthead-text' },
-                h('h1', { className: 'dshm-welcome-title' }, t('welcomeTitle')),
-                h('p', { className: 'dshm-welcome-sub' }, t('welcomeSub')))),
-            /* 三条要点改成一行安静的脚注（用 · 分隔），不再是一列打勾 */
-            h('p', { className: 'dshm-welcome-points' },
-              [t('welcomePoint1'), t('welcomePoint2'), t('welcomePoint3')]
-                .map((text, i) => h('span', { className: 'dshm-wpoint', key: i }, h('span', { className: 'dshm-wpoint-dot', 'aria-hidden': true }), text))),
-            h('p', { className: 'dshm-set-first-note' }, t('settingsFirstRunNote')))
-        : null;
+      /* ── 首启向导（保持独立三步流程，不受老用户分栏改造影响） ── */
+      if (firstRun) {
+        const firstHead = (id, title, sub) => h('div', { className: 'dshm-set-head' },
+          h('h2', { className: 'dshm-wstep-title', id }, title),
+          sub ? h('p', { className: 'dshm-wstep-sub' }, sub) : null);
+        const hero = h('header', { className: 'dshm-welcome-hero dshm-set-hero' },
+          h('div', { className: 'dshm-set-masthead' },
+            h('div', { className: 'dshm-welcome-fish' }, h(PluginLogo, { size: 56 })),
+            h('div', { className: 'dshm-set-masthead-text' },
+              h('h1', { className: 'dshm-welcome-title' }, t('welcomeTitle')),
+              h('p', { className: 'dshm-welcome-sub' }, t('welcomeSub')))),
+          h('p', { className: 'dshm-welcome-points' },
+            [t('welcomePoint1'), t('welcomePoint2'), t('welcomePoint3')]
+              .map((text, i) => h('span', { className: 'dshm-wpoint', key: i }, h('span', { className: 'dshm-wpoint-dot', 'aria-hidden': true }), text))),
+          h('p', { className: 'dshm-set-first-note' }, t('settingsFirstRunNote')));
+        const likedSection = h('section', { className: 'dshm-set-section', ref: likedRef, 'aria-label': t('setLikedTitle') },
+          firstHead('dshm-set-liked', t('setLikedTitle'), t('setLikedSub')),
+          h('div', { className: 'dshm-set-body' }, h(LikedProviders, {
+            t, sync, useSync, likedSync, useLikedSync, appleSync, useAppleSync, firstRun, onViewLikes,
+            onViewRemoved: likes ? () => setListModal('removed') : null })));
+        const tasteSection = h('section', { className: 'dshm-set-section', ref: tasteRef, 'aria-label': t('setTasteTitle') },
+          firstHead('dshm-set-taste', t('setTasteTitle'), t('welcomeTasteSub')),
+          h('div', { className: 'dshm-set-body' },
+            h('div', { className: 'dshm-wgroup' },
+              h('div', { className: 'dshm-wlabel' }, t('welcomeGenres')),
+              h('div', { className: 'dshm-wchips' }, genreOptions.map((g) => tasteChip(g, t(genreLabel(g)), genres, setGenres)))),
+            h('div', { className: 'dshm-wgroup' },
+              h('div', { className: 'dshm-wlabel' }, t('welcomeLanguages')),
+              h('div', { className: 'dshm-wchips' }, langOptions.map((o) => tasteChip(o.value, t(o.key), langs, setLangs)))),
+            h('p', { className: 'dshm-whint' }, t('welcomeTasteNote'))));
+        const libSection = h('section', { className: 'dshm-set-section', ref: libRef, 'aria-label': t('setLibTitle') },
+          firstHead('dshm-set-lib', t('setLibTitle'), t('welcomeLibSub')),
+          h('div', { className: 'dshm-set-body' },
+            h('div', { className: 'dshm-wcards' },
+              pickCard('local', IconFolder, t('welcomeLocalTitle'), t('welcomeLocalBody')),
+              pickCard('starter', IconSparkles, t('welcomeStarterTitle'), t('welcomeStarterBody'))),
+            mode === 'starter' ? h('p', { className: 'dshm-whint' }, t('welcomeStarterHint')) : pathInput));
+        const themeSection = onTheme && themeSettingsOpen ? h('section', { className: 'dshm-set-section', 'aria-label': t('themeTitle') },
+          firstHead('dshm-set-theme', t('themeTitle')),
+          h('div', { className: 'dshm-set-body' }, h(ThemeChoices, { t, theme, onTheme }))) : null;
+        const foot = h('div', { className: 'dshm-set-foot' },
+          h('button', { type: 'button', className: 'dshm-wbtn', onClick: skipAll }, t('welcomeSkip')),
+          h('button', {
+            type: 'button', className: 'dshm-wbtn dshm-wbtn-primary', disabled: busy,
+            onClick: finish,
+          }, h(IconCheck, { size: 15 }), t(likedMissing > 0 ? 'welcomeFinishLikes' : 'welcomeFinish')),
+          h('span', { className: 'dshm-set-foot-hint' }, t('settingsFinishHint')));
+        return h('div', { className: 'dshm-settings dshm-settings-first' },
+          h('div', { className: 'dshm-settings-inner' },
+            hero,
+            h('div', { className: 'dshm-set-sections' }, likedSection, tasteSection, libSection, themeSection),
+            foot));
+      }
 
+      /* ── 老用户设置页（方案 A）：左侧五类导航 + 右侧秩序分组面板 ── */
       const statusLine = failed
         ? h('span', { className: 'dshm-whint dshm-whint-err', role: 'alert' }, t('welcomeSaveFail'))
         : savedAt
           ? h('span', { className: 'dshm-set-saved', role: 'status' }, h(IconCheck, { size: 13 }), t('settingsSaved'))
           : null;
 
-      /* 首启才有底部操作条（跳过 / 完成）；老用户自动保存，页脚整个撤掉 */
-      const foot = firstRun
-        ? h('div', { className: 'dshm-set-foot' },
-            h('button', { type: 'button', className: 'dshm-wbtn', onClick: skipAll }, t('welcomeSkip')),
-            h('button', {
-              type: 'button', className: 'dshm-wbtn dshm-wbtn-primary', disabled: busy,
-              onClick: finish,
-            }, h(IconCheck, { size: 15 }), t(likedMissing > 0 ? 'welcomeFinishLikes' : 'welcomeFinish')),
-            h('span', { className: 'dshm-set-foot-hint' }, t('settingsFinishHint')))
-        : null;
-
-      /* 老用户顶栏：返回 + 标题 + 保存状态；粘顶，这样无论滚到哪个区块，「已保存 / 保存失败」都在视线里 */
-      const top = firstRun ? null : h('header', { className: 'dshm-set-top' },
+      const top = h('header', { className: 'dshm-set-top' },
         h('button', {
           type: 'button', className: 'dshm-set-back', onClick: onExit,
           'aria-label': t('settingsBack'), title: t('settingsBack'),
@@ -10570,24 +10612,294 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         h('h1', { className: 'dshm-set-title' }, t('settingsTitle')),
         statusLine);
 
-      return h('div', { className: cx('dshm-settings', firstRun ? 'dshm-settings-first' : 'dshm-settings-returning') },
+      const navTabs = [
+        { id: 'sync', label: t('setTabSync'), sub: t('setTabSyncSub'), icon: IconLink },
+        { id: 'library', label: t('setTabLibrary'), sub: t('setTabLibrarySub'), icon: IconFolder },
+        { id: 'playback', label: t('setTabPlayback'), sub: t('setTabPlaybackSub'), icon: IconSliders },
+        { id: 'appearance', label: t('setTabAppearance'), sub: t('setTabAppearanceSub'), icon: IconLayers },
+        { id: 'data', label: t('setTabData'), sub: t('setTabDataSub'), icon: IconDatabase, dot: updateWanted },
+      ];
+      const currentTab = navTabs.find((x) => x.id === activeTab) || navTabs[0];
+      const onNavKey = (e, idx) => {
+        const last = navTabs.length - 1;
+        let next = -1;
+        if (e.key === 'ArrowDown' || e.key === 'ArrowRight') next = idx === last ? 0 : idx + 1;
+        else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') next = idx === 0 ? last : idx - 1;
+        else if (e.key === 'Home') next = 0;
+        else if (e.key === 'End') next = last;
+        if (next >= 0) { e.preventDefault(); setActiveTab(navTabs[next].id); }
+      };
+
+      /* 推荐口味摘要：已选的流派和语言合并成一句轻摘要，点击「调整」就地展开 24 项胶囊 */
+      const langLabelByVal = {};
+      for (const o of langOptions) langLabelByVal[o.value] = t(o.key);
+      const pickedTasteLabels = genres.map((g) => t(genreLabel(g))).concat(langs.map((l) => langLabelByVal[l] || l));
+      const tasteSummaryText = pickedTasteLabels.length
+        ? fmt(t('setTasteSummary'), {
+            n: pickedTasteLabels.length,
+            items: pickedTasteLabels.slice(0, 6).join(' · ') + (pickedTasteLabels.length > 6 ? ' …' : ''),
+          })
+        : t('setTasteSummaryEmpty');
+
+      /* 各页签内容 */
+      let stageContent = null;
+      if (currentTab.id === 'sync') {
+        stageContent = h('section', { className: 'dshm-set-group dshm-set-section', ref: likedRef, 'aria-label': t('setLikedTitle') },
+          h(LikedProviders, {
+            t, sync, useSync, likedSync, useLikedSync, appleSync, useAppleSync, firstRun: false, onViewLikes,
+            onViewRemoved: likes ? () => setListModal('removed') : null }));
+      } else if (currentTab.id === 'library') {
+        stageContent = h(React.Fragment, null,
+          h('section', { className: 'dshm-set-group dshm-set-section', ref: libRef, 'aria-label': t('setLibTitle') },
+            h('h3', { className: 'dshm-set-group-title' }, t('setLibTitle')),
+            h('div', { className: 'dshm-set-card' },
+              h(SettingRow, {
+                label: t('setLibSourceLabel'),
+                desc: mode === 'starter' ? t('welcomeStarterBody') : null,
+                control: h(SettingSegmented, {
+                  ariaLabel: t('setLibTitle'),
+                  value: mode,
+                  onChange: (val) => { setMode(val); saveNow(payloadFor({ mode: val })); },
+                  options: [
+                    { value: 'local', label: t('setLibLocalShort') },
+                    { value: 'starter', label: t('setLibStarterShort') },
+                  ],
+                }),
+              }, mode === 'starter' ? null : pathInput),
+              mode !== 'starter' && hostSettings && typeof hostSettings.set === 'function' && autoRescanOn !== undefined
+                ? h(SettingRow, {
+                    label: t('setAutoRescanLabel'),
+                    labelId: 'dshm-set-autorescan-label',
+                    desc: t('setAutoRescanHint'),
+                    control: h(SettingSwitch, {
+                      checked: autoRescanOn,
+                      labelledBy: 'dshm-set-autorescan-label',
+                      onChange: (val) => { hostSettings.set({ autoRescan: val }); },
+                    }),
+                  })
+                : null)),
+          h('section', { className: 'dshm-set-group dshm-set-section', ref: tasteRef, 'aria-label': t('setTasteTitle') },
+            h('h3', { className: 'dshm-set-group-title' }, t('setTasteTitle')),
+            h('div', { className: 'dshm-set-card' },
+              h(SettingRow, {
+                label: t('setTasteRowLabel'),
+                desc: tasteSummaryText,
+                control: h('button', {
+                  type: 'button', className: 'dshm-chipbtn dshm-set-taste-toggle',
+                  'aria-expanded': tasteExpanded === 'open',
+                  onClick: () => setTasteExpanded(tasteExpanded === 'open' ? 'closed' : 'open'),
+                }, t(tasteExpanded === 'open' ? 'setTasteCollapse' : 'setTasteEdit'),
+                  h(tasteExpanded === 'open' ? IconChevronUp : IconChevronDown, { size: 13 })),
+              }, tasteExpanded === 'open'
+                ? h(React.Fragment, null,
+                    h('div', { className: 'dshm-wgroup' },
+                      h('div', { className: 'dshm-wlabel' }, t('welcomeGenres')),
+                      h('div', { className: 'dshm-wchips' }, genreOptions.map((g) => tasteChip(g, t(genreLabel(g)), genres, setGenres)))),
+                    h('div', { className: 'dshm-wgroup' },
+                      h('div', { className: 'dshm-wlabel' }, t('welcomeLanguages')),
+                      h('div', { className: 'dshm-wchips' }, langOptions.map((o) => tasteChip(o.value, t(o.key), langs, setLangs)))))
+                : null))));
+      } else if (currentTab.id === 'playback') {
+        stageContent = h('section', { className: 'dshm-set-group dshm-set-section', 'aria-label': t('setPlayTitle') },
+          h('div', { className: 'dshm-set-card' },
+            h(SettingRow, {
+              label: t('setPlayAutoSkipLabel'),
+              labelId: 'dshm-set-autoskip-label',
+              desc: t('setPlayAutoSkipHint'),
+              control: h(SettingSwitch, {
+                checked: autoSkip,
+                labelledBy: 'dshm-set-autoskip-label',
+                onChange: (val) => { player.setAutoSkip(val); },
+              }),
+            }),
+            h(SettingRow, {
+              label: t('setLoudnessLabel'),
+              labelId: 'dshm-set-loudness-label',
+              desc: t('setLoudnessHint'),
+              status: loudStatus ? h('p', { className: 'dshm-set-row-status dshm-whint', role: 'status' }, loudStatus) : null,
+              control: h(SettingSwitch, {
+                checked: loudOn,
+                labelledBy: 'dshm-set-loudness-label',
+                onChange: (val) => { player.setLoudness(val); },
+              }),
+            }),
+            h(SettingRow, {
+              label: t('setFadeLabel'),
+              labelId: 'dshm-set-fade-label',
+              desc: t('setFadeHint'),
+              control: h(SettingSegmented, {
+                labelledBy: 'dshm-set-fade-label',
+                value: crossfade,
+                onChange: (sec) => { player.setCrossfade(sec); },
+                options: FADE_CHOICES.map((sec) => ({ value: sec, label: sec ? fmt(t('setFadeSecs'), { n: sec }) : t('setFadeOff') })),
+              }),
+            }),
+            h(SettingRow, {
+              label: t('setEqLabel'),
+              labelId: 'dshm-set-eq-label',
+              desc: t('setEqHint'),
+              control: h(SettingSwitch, {
+                checked: eqOn,
+                labelledBy: 'dshm-set-eq-label',
+                onChange: (val) => { player.setEqOn(val); },
+              }),
+            }, eqOn ? h('div', { className: 'dshm-eq' },
+              h('div', { className: 'dshm-wlabel', id: 'dshm-set-eqpreset-label' }, t('setEqPresetLabel')),
+              h('div', { className: 'dshm-wchips', role: 'radiogroup', 'aria-labelledby': 'dshm-set-eqpreset-label' },
+                Object.keys(EQ_PRESETS).map((id) => eqPresetChip(id, t(EQ_PRESET_LABEL_KEY(id)))),
+                eqPreset === 'custom' ? eqPresetChip('custom', t('setEqCustom')) : null),
+              h(EqEditor, { t, bands: eqBands, onChange: (bands) => { player.setEqBands(bands); } }),
+              eqBypassed ? h('p', { className: 'dshm-whint', role: 'status' }, t('setEqBypassed')) : null) : null)));
+      } else if (currentTab.id === 'appearance') {
+        stageContent = h(React.Fragment, null,
+          onTheme && themeSettingsOpen
+            ? h('section', { className: 'dshm-set-group dshm-set-section', 'aria-label': t('themeTitle') },
+                h('h3', { className: 'dshm-set-group-title' }, t('themeTitle')),
+                h('div', { className: 'dshm-set-card dshm-set-card-pad' }, h(ThemeChoices, { t, theme, onTheme })))
+            : null,
+          useUi
+            ? h('section', { className: 'dshm-set-group dshm-set-section', 'aria-label': t('bgTitle') },
+                h('h3', { className: 'dshm-set-group-title' }, t('bgTitle')),
+                h('div', { className: 'dshm-set-card dshm-set-card-pad' },
+                  h('div', { className: 'dshm-bg-tiles', role: 'radiogroup', 'aria-label': t('bgTitle') },
+                    BG_PRESETS.map((p) => h('button', {
+                      key: p.id, type: 'button', role: 'radio', 'aria-checked': bg === p.id,
+                      className: 'dshm-bg-tilebtn', onClick: () => onBg && onBg(p.id),
+                    },
+                      h('span', { className: 'dshm-bg-tile' },
+                        h(BgLayer, { bg: p.id, kind: 'tile' }),
+                        h('span', { className: 'dshm-bg-tilecheck', 'aria-hidden': true }, h(IconCheck, { size: 10 }))),
+                      t(p.nameKey))))))
+            : null,
+          composerControls !== undefined || composerLyrics !== undefined
+            ? h('section', { className: 'dshm-set-group dshm-set-section', 'aria-label': t('setComposerTitle') },
+                h('h3', { className: 'dshm-set-group-title' }, t('setComposerTitle')),
+                h('div', { className: 'dshm-set-card' },
+                  composerControls !== undefined
+                    ? h(SettingRow, {
+                        label: t('setComposerLabel'),
+                        labelId: 'dshm-set-composer-label',
+                        desc: t('setComposerHint'),
+                        control: h(SettingSwitch, {
+                          checked: composerControls,
+                          labelledBy: 'dshm-set-composer-label',
+                          onChange: (val) => { onComposerControls(val); },
+                        }),
+                      })
+                    : null,
+                  composerLyrics !== undefined
+                    ? h(SettingRow, {
+                        label: t('setComposerLyricsLabel'),
+                        labelId: 'dshm-set-composerlyrics-label',
+                        desc: t('setComposerLyricsHint'),
+                        control: h(SettingSwitch, {
+                          checked: composerLyrics,
+                          labelledBy: 'dshm-set-composerlyrics-label',
+                          onChange: (val) => { onComposerLyrics(val); },
+                        }),
+                      })
+                    : null))
+            : null);
+      } else {
+        const navRow = (kind, label, sub, ariaLabel, hint, count) => h('button', {
+          type: 'button', className: 'dshm-set-navrow dshm-set-listlink', 'data-dshm-list': kind,
+          title: hint, 'aria-label': ariaLabel,
+          onClick: () => setListModal(kind),
+        },
+          h('div', { className: 'dshm-set-row-copy' },
+            h('div', { className: 'dshm-set-row-label' }, label),
+            sub ? h('p', { className: 'dshm-set-row-desc' }, sub) : null),
+          h('span', { className: 'dshm-set-navrow-meta' },
+            count != null ? h('span', { className: 'dshm-set-navrow-badge' }, String(count)) : null,
+            h(IconChevronRight, { size: 14 })));
+
+        const dataSummaryNode = !dataMapData && dataSnap && dataSnap.error
+          ? h('p', { className: 'dshm-data-note', role: 'alert' }, fmt(t('dataLoadFailed'), { error: dataSnap.error }))
+          : !dataMapData
+            ? h('p', { className: 'dshm-data-note', role: 'status' }, t('dataLoading'))
+            : dataTotalBytes === 0 && dataTotalFiles === 0
+              ? h('p', { className: 'dshm-set-row-desc' }, t('setDataSummaryEmpty'))
+              : h('p', { className: 'dshm-set-row-desc' }, fmt(t('setDataSummary'), { size: fmtBytes(dataTotalBytes), n: dataRows.length }));
+
+        stageContent = h(React.Fragment, null,
+          likes || library
+            ? h('section', { className: 'dshm-set-group dshm-set-section', 'aria-label': t('setListsTitle') },
+                h('h3', { className: 'dshm-set-group-title' }, t('setListsTitle')),
+                h('div', { className: 'dshm-set-card' },
+                  likes ? navRow('removed', t('removedListTitle'), t('setRemovedSub'), fmt(t('removedListEntry'), { n: removedCount }), t('removedListHint'), removedCount) : null,
+                  likes ? navRow('dislikes', t('dislikesTitle'), t('setDislikesSub'), fmt(t('dislikesEntry'), { n: dislikeCount }), t('dislikesEntryHint'), dislikeCount) : null,
+                  library ? navRow('trash', t('trashEntry'), t('setTrashSub'), t('trashEntry'), t('trashHint'), null) : null))
+            : null,
+          dataMap && dataSnap && !dataSnap.unsupported
+            ? h('section', { className: 'dshm-set-group dshm-set-section', 'aria-label': t('setDataTitle') },
+                h('h3', { className: 'dshm-set-group-title' }, t('setDataTitle')),
+                h('div', { className: 'dshm-set-card' },
+                  h(SettingRow, {
+                    label: t('setDataRowLabel'),
+                    desc: dataSummaryNode,
+                    control: !dataMapData && dataSnap.error
+                      ? h('button', { type: 'button', className: 'dshm-wbtn', onClick: () => dataMap.load() }, t('dataRetry'))
+                      : h('button', { type: 'button', className: 'dshm-wbtn dshm-set-data-open', onClick: () => setListModal('data') }, t('setDataManageBtn')),
+                  })))
+            : null,
+          h('section', { className: 'dshm-set-group dshm-set-section', 'aria-label': t('setAboutTitle') },
+            h('h3', { className: 'dshm-set-group-title' }, t('setAboutTitle')),
+            h('div', { className: 'dshm-set-card' },
+              h(SettingRow, {
+                label: 'dsh-music',
+                desc: updateVersion ? h('p', { className: 'dshm-set-row-desc dshm-set-about-version' }, fmt(t('setAboutVersion'), { version: updateVersion })) : null,
+                control: updateCheck
+                  ? h('button', {
+                      type: 'button', className: 'dshm-wbtn', disabled: updateBusy || updateToggle === false || (updateSnap && updateSnap.enabled === false),
+                      onClick: runUpdateCheck,
+                    }, h(IconRefresh, { size: 14 }), t(updateBusy ? 'updateChecking' : 'updateCheckNow'))
+                  : null,
+              }),
+              hostSettings && typeof hostSettings.set === 'function' && updateToggle !== undefined
+                ? h(SettingRow, {
+                    label: t('setUpdateCheckLabel'),
+                    labelId: 'dshm-set-updatecheck-label',
+                    desc: t('setUpdateCheckHint'),
+                    control: h(SettingSwitch, {
+                      checked: updateToggle,
+                      labelledBy: 'dshm-set-updatecheck-label',
+                      onChange: (val) => { hostSettings.set({ updateCheck: val }); },
+                    }),
+                  })
+                : null)));
+      }
+
+      return h('div', { className: 'dshm-settings dshm-settings-returning' },
         h('div', { className: 'dshm-settings-inner' },
-          hero,
           top,
           updateBanner,
-          h('div', { className: 'dshm-set-sections' },
-            likedSection,
-            tasteSection,
-            libSection,
-            playSection,
-            themeSection,
-            bgSection,
-            dataSection,
-            aboutSection),
-          foot),
+          h('div', { className: 'dshm-set-layout' },
+            h('nav', { className: 'dshm-set-nav', role: 'tablist', 'aria-orientation': 'vertical', 'aria-label': t('settingsTitle') },
+              navTabs.map((tab, idx) => h('button', {
+                key: tab.id, type: 'button', role: 'tab',
+                id: 'dshm-set-tab-' + tab.id,
+                'aria-selected': currentTab.id === tab.id,
+                'aria-controls': 'dshm-set-panel-' + tab.id,
+                'data-dshm-set-tab': tab.id,
+                tabIndex: currentTab.id === tab.id ? 0 : -1,
+                className: 'dshm-set-nav-btn',
+                onClick: () => setActiveTab(tab.id),
+                onKeyDown: (e) => onNavKey(e, idx),
+              }, h(tab.icon, { size: 16 }), h('span', null, tab.label), tab.dot ? h('span', { className: 'dshm-set-nav-dot', 'aria-hidden': true }) : null))),
+            h('div', {
+              key: currentTab.id, className: 'dshm-set-stage', role: 'tabpanel',
+              id: 'dshm-set-panel-' + currentTab.id,
+              'aria-labelledby': 'dshm-set-tab-' + currentTab.id,
+            },
+              h('div', { className: 'dshm-set-cat-head' },
+                h('h2', null, currentTab.label),
+                h('p', null, currentTab.sub)),
+              stageContent))),
         listModal === 'trash'
           ? (library ? h(TrashModal, { key: 'trash', t, library, onClose: () => setListModal(null) }) : null)
-          : listModal && likes ? h(SongListModal, { key: listModal, t, kind: listModal, likes, useLikes, library, onClose: () => setListModal(null) }) : null);
+          : listModal === 'data'
+            ? (dataMap && dataSnap && !dataSnap.unsupported ? h(DataManageModal, { key: 'data', t, dataMap, dataSnap, onClose: () => setListModal(null) }) : null)
+            : listModal && likes ? h(SongListModal, { key: listModal, t, kind: listModal, likes, useLikes, library, onClose: () => setListModal(null) }) : null);
     }
 
     /* 九期：名单弹窗（取消喜欢名单 / 不喜欢名单）。复用 picker 行样式；每行给撤销动作，改完就地更新。

@@ -90,8 +90,8 @@ const React = {
     if (playBarLyricFrame && v && typeof v === 'object' && 'activeIdx' in v && 'animated' in v) {
       return [playBarLyricFrame, (frame) => { playBarLyricFrame = frame; }];
     }
-    /* test hook: force the library sub-tab so the「我喜欢」list renders */
-    if (v === 'library' || v === 'songs') v = libTabDefault === 'library' ? 'songs' : libTabDefault; /* 三十三期④：LibraryView 的 tab 初值现在是 'songs'（'library' 是老名） */
+    /* test hook: force the library sub-tab so the「我喜欢」list renders (scoped to LibraryView) */
+    if ((v === 'library' || v === 'songs') && /LibraryView/.test(new Error().stack || '')) v = libTabDefault === 'library' ? 'songs' : libTabDefault; /* 三十三期④：LibraryView 的 tab 初值现在是 'songs'（'library' 是老名） */
     /* 三十二期⑥ test hook：曲库专辑页（useState({ album: null }) 初值换成指定专辑） */
     if (v && typeof v === 'object' && v.album === null && albumOpenDefault) v = { album: albumOpenDefault };
     if (v === '' && queryDefault !== null && /LibraryView/.test(new Error().stack || '')) { v = queryDefault; queryDefault = null; }
@@ -121,7 +121,7 @@ const React = {
     /* 十七期 test hook: 预置「音源候选弹窗」状态（setter 是 noop，异步 setState 后树不会自己变） */
     if (v === null && pickerDefault) v = pickerDefault;
     /* 设置页自己那个 useConfirm 的格子不算进名单（下面 §4.2 的钩子专管它），免得抢走弹窗那一串里的一个 */
-    const dataConfirmSlot = v === null && /at useConfirm \([^\n]*\n\s*at (Object\.)?SettingsView\b/.test(new Error().stack || '');
+    const dataConfirmSlot = v === null && /at useConfirm \([^\n]*\n\s*at (Object\.)?(SettingsView|DataManageModal)\b/.test(new Error().stack || '');
     /* 九期 test hook：按顺序把前几个 useState(null) 换成 listModalPlan 里的值（跳过 listModalSkip 个），
      * 让设置页的名单弹窗（及其列表数据）在没有真 setState 的 harness 里也能渲染出来。 */
     if (v === null && listModalPlan.length && !dataConfirmSlot) {
@@ -1362,9 +1362,12 @@ check('floating badge hides the bar controls', !has(collapsedTree, (n) => cls(n)
     /\.dshm-panel > \.dshm-settings\{flex:1 1 0;min-height:0;height:auto;z-index:1;\}/.test(src)
     && has(firstTree, (n) => cls(n) === 'dshm-panel' && n.props['data-dshm-view'] === 'settings'
       && cls(n.children[0]) === 'dshm-bg' && cls(n.children[1]).includes('dshm-settings')));
-  check('0.8.5 settings: returning mode = 132px label column grid + hairline separators; one selection colour (brand) for chips and tiles; status/placeholder contrast tokens',
-    /\.dshm-settings-returning \.dshm-set-section\{display:grid;grid-template-columns:132px minmax\(0,1fr\);column-gap:24px;padding:22px 0;border-bottom:1px solid var\(--dsw-alias-border-l1\);scroll-margin-top:64px;\}/.test(src)
-    && /\.dshm-wchip-on,\.dshm-wchip-on:hover\{background:color-mix\(in srgb,var\(--dsw-alias-brand-primary\) 9%,var\(--dsw-alias-bg-layer-1\)\);color:var\(--dsw-alias-label-primary\);/.test(src)
+  check('方案 A 设置页：老用户 = 左侧五类导航 + 右侧分组卡片（960px 宽）；一枚品牌色选开关 / 分段控件 / 背景卡；对比度 token 齐全',
+    /\.dshm-settings-returning \.dshm-settings-inner\{max-width:960px;/.test(src)
+    && /\.dshm-set-layout\{display:grid;grid-template-columns:196px minmax\(0,1fr\);column-gap:36px;align-items:start;/.test(src)
+    && /\.dshm-switch\{appearance:none;position:relative;width:40px;height:22px;/.test(src)
+    && /\.dshm-switch-on\{background:var\(--dsw-alias-brand-primary\);border-color:var\(--dsw-alias-brand-primary\);\}/.test(src)
+    && /\.dshm-set-seg-on\{background:var\(--dsw-alias-bg-layer-1\);color:var\(--dsw-alias-label-primary\);/.test(src)
     && /\.dshm-bg-tilebtn\[aria-checked="true"\]\{border-color:var\(--dsw-alias-brand-primary\);[^}]*box-shadow:0 0 0 1px var\(--dsw-alias-brand-primary\);\}/.test(src)
     && /\.dshm-prv-state\{[^}]*color:var\(--dsw-alias-label-secondary\);/.test(src)
     && /\.dshm-winput::placeholder\{[^}]*color:var\(--dsw-alias-label-secondary\);/.test(src)
@@ -1842,29 +1845,47 @@ check('artist page back label names the page you came from', (() => {
   return okNav;
 })());
 const realSettingsTree = expand(music(realProps));
+const renderRetTab = (tab, extra) => {
+  uiStore.set({ view: 'settings', settingsSection: tab, navStack: [{ view: 'library', artistName: null }] });
+  return expand(music({ ...realProps, ...(extra || {}) }));
+};
 check('returning settings view renders a compact title row (back arrow + title; no first-run hero, no gear/hint)', has(realSettingsTree, (n) => cls(n) === 'dshm-set-top'
     && has(n, (x) => cls(x) === 'dshm-set-title' && (x.children || []).includes('settingsTitle')))
   && !has(realSettingsTree, (n) => cls(n) === 'dshm-logo') && walk(realSettingsTree).filter(isCard).length === 5
   && !has(realSettingsTree, (n) => /dshm-count|dshm-set-head-icon/.test(cls(n))));
-const retLabels = walk(realSettingsTree).filter((n) => cls(n) === 'dshm-set-label').map((n) => (n.children || []).join(','));
-const retSections = walk(realSettingsTree).filter((n) => cls(n) === 'dshm-set-section');
-check('returning settings is a two-column list: 7 labelled sections (liked / taste / library / playback / background / data / about — 三十期：theme closed by default；§4.2：「清空插件数据」排在「关于」前面), each = label + body, no subs', JSON.stringify(retLabels) === JSON.stringify(['setLikedTitle', 'setTasteTitle', 'setLibTitle', 'setPlayTitle', 'bgTitle', 'setDataTitle', 'setAboutTitle'])
-  && retSections.length === 7 && retSections.every((s) => { const k = s.children || []; return cls(k[0]) === 'dshm-set-label' && cls(k[1]) === 'dshm-set-body'; })
-  && !has(realSettingsTree, (n) => (n.props || {})['data-theme-choice'] || (n.props || {})['aria-label'] === 'themeTitle')
-  && !has(realSettingsTree, (n) => cls(n) === 'dshm-wstep-sub') && has(realSettingsTree, (n) => cls(n) === 'dshm-settings dshm-settings-returning'),
-  JSON.stringify(retLabels));
-const openSettingsTree = expand(music({ ...realProps, themeSettingsOpen: true }));
-check('…with themeSettingsOpen=true the returning page is back to 8 sections with the theme swatches (classic checked)', (() => {
-  const labels = walk(openSettingsTree).filter((n) => cls(n) === 'dshm-set-label').map((n) => (n.children || []).join(','));
+const retNavTabs = walk(realSettingsTree).filter((n) => cls(n) === 'dshm-set-nav-btn');
+const retNavIds = retNavTabs.map((n) => (n.props || {})['data-dshm-set-tab']);
+check('方案 A 老用户设置页：左侧 5 项垂直导航（sync / library / playback / appearance / data），默认选中「账号与同步」，支持键盘切换',
+  retNavTabs.length === 5 && JSON.stringify(retNavIds) === JSON.stringify(['sync', 'library', 'playback', 'appearance', 'data'])
+  && retNavTabs[0].props['aria-selected'] === true && retNavTabs.slice(1).every((n) => n.props['aria-selected'] === false)
+  && has(realSettingsTree, (n) => cls(n) === 'dshm-set-nav' && (n.props || {}).role === 'tablist' && (n.props || {})['aria-orientation'] === 'vertical')
+  && has(realSettingsTree, (n) => cls(n) === 'dshm-set-stage' && (n.props || {}).role === 'tabpanel' && (n.props || {}).id === 'dshm-set-panel-sync')
+  && !has(realSettingsTree, (n) => cls(n) === 'dshm-wstep-sub')
+  && has(realSettingsTree, (n) => cls(n) === 'dshm-settings dshm-settings-returning'),
+  JSON.stringify(retNavIds));
+{
+  const navBefore = setCalls.length;
+  retNavTabs[0].props.onKeyDown({ key: 'ArrowDown', preventDefault: noop });
+  retNavTabs[0].props.onKeyDown({ key: 'End', preventDefault: noop });
+  retNavTabs[2].props.onClick();
+  check('方案 A 左侧导航：点击与键盘（↓ / End）切换页签',
+    setCalls.slice(navBefore).includes('library') && setCalls.slice(navBefore).includes('data') && setCalls.slice(navBefore).includes('playback'));
+}
+const appTabTree = renderRetTab('appearance');
+check('外观页签默认不渲染主题分节（THEME_SETTINGS_OPEN 关着）',
+  !has(appTabTree, (n) => (n.props || {})['data-theme-choice'] || (n.props || {})['aria-label'] === 'themeTitle')
+  && has(appTabTree, (n) => (n.props || {})['aria-label'] === 'bgTitle'));
+const openSettingsTree = renderRetTab('appearance', { themeSettingsOpen: true });
+check('…with themeSettingsOpen=true 外观页签出现「界面主题」分组（经典默认选中）', (() => {
   const sw = walk(openSettingsTree).filter((n) => (n.props || {})['data-theme-choice']);
-  return JSON.stringify(labels) === JSON.stringify(['setLikedTitle', 'setTasteTitle', 'setLibTitle', 'setPlayTitle', 'themeTitle', 'bgTitle', 'setDataTitle', 'setAboutTitle']) && sw.length === 2 && sw[0].props['aria-checked'] === true;
-})(), JSON.stringify(walk(openSettingsTree).filter((n) => cls(n) === 'dshm-set-label').map((n) => (n.children || []).join(','))));
+  return has(openSettingsTree, (n) => (n.props || {})['aria-label'] === 'themeTitle') && sw.length === 2 && sw[0].props['aria-checked'] === true;
+})());
 check('first-run wizard keeps the card/foot layout and only loses the icon chips', !/dshm-set-head-icon/.test(src)
   && /\.dshm-settings-first \.dshm-set-body\{display:contents;\}/.test(src));
 const backBtn = walk(realSettingsTree).find((n) => cls(n) === 'dshm-set-back');
 check('returning settings has a back arrow in the title row and NO footer / save button', !!backBtn && (backBtn.props || {})['aria-label'] === 'settingsBack'
   && !has(realSettingsTree, (n) => /dshm-set-foot/.test(cls(n))) && !has(realSettingsTree, (n) => /dshm-wbtn/.test(cls(n)) && (n.children || []).includes('settingsSave')));
-const tileChecks = walk(realSettingsTree).filter((n) => cls(n) === 'dshm-bg-tilecheck');
+const tileChecks = walk(appTabTree).filter((n) => cls(n) === 'dshm-bg-tilecheck');
 check('every background tile carries a check badge node (shown only on the checked tile, not colour alone)', tileChecks.length === 4
   && tileChecks.every((n) => (n.props || {})['aria-hidden'] === true && has(n, (x) => x.type === 'svg'))
   && /\.dshm-bg-tilebtn\[aria-checked="true"\] \.dshm-bg-tilecheck\{display:inline-flex;\}/.test(src),
@@ -1872,7 +1893,7 @@ check('every background tile carries a check badge node (shown only on the check
 
 /* 5a3b) 设置页背景选择：四个 radio（小蓝鱼/晨雾/暖沙/唱片，点阵版已删），点选立即写 ui store + prefs（面板/迷你条同步） */
 {
-  const tiles = walk(realSettingsTree).filter((n) => cls(n) === 'dshm-bg-tilebtn');
+  const tiles = walk(appTabTree).filter((n) => cls(n) === 'dshm-bg-tilebtn');
   const tileIds = tiles.map((n) => walk(n).map((x) => (x.props || {})['data-dshm-bg']).find(Boolean));
   check('settings offers four background presets in order (logo/mist/dune/vinyl) with logo checked', tiles.length === 4
     && tileIds.join(',') === 'logo,mist,dune,vinyl' && tiles[0].props['aria-checked'] === true
@@ -1900,31 +1921,37 @@ check('every background tile carries a check badge node (shown only on the check
   uiStore.set({ bg: 'logo' });
   localStorage.setItem('dsh-music.prefs', JSON.stringify({ ...JSON.parse(localStorage.getItem('dsh-music.prefs') || '{}'), bg: 'logo' }));
 }
-if (backBtn) backBtn.props.onClick();
-const afterBack = uiStore.getSnapshot();
-check('back returns to the library view', afterBack.view === 'library' && afterBack.settingsSection === null, 'view=' + afterBack.view);
-/* 0.8.5 自动保存：曲库单选点一下立即落盘；口味标签 400ms 防抖落盘；页面上没有任何保存按钮 */
+/* 方案 A：曲库与口味页签（分段控件立即落盘；推荐口味默认收成摘要，展开后多选标签 400ms 防抖落盘） */
+const libTabTree = renderRetTab('library');
 const obBefore = fetchBodies.length;
-/* 单选标签只数「音乐库」那一组（radiogroup 的 aria-label）：设置页现在还有别的标签行（响度均衡的开 / 关） */
-const libGroup = walk(realSettingsTree).find((n) => cls(n) === 'dshm-wchips' && (n.props || {}).role === 'radiogroup' && (n.props || {})['aria-label'] === 'setLibTitle');
-const modeChips = walk(libGroup).filter((n) => cls(n).split(' ').includes('dshm-wchip') && (n.props || {}).role === 'radio');
-check('library mode is a two-option radio chip row (local / starter) with exactly one checked', modeChips.length === 2
+const libGroup = walk(libTabTree).find((n) => cls(n) === 'dshm-set-seg' && (n.props || {}).role === 'radiogroup' && (n.props || {})['aria-label'] === 'setLibTitle');
+const modeChips = walk(libGroup).filter((n) => cls(n).split(' ').includes('dshm-set-seg-btn') && (n.props || {}).role === 'radio');
+check('library mode is a two-option segmented control (local / starter) with exactly one checked', modeChips.length === 2
   && modeChips.map((n) => (n.children || []).join(',')).join('|') === 'setLibLocalShort|setLibStarterShort'
   && modeChips.filter((n) => n.props['aria-checked'] === true).length === 1
-  && has(realSettingsTree, (n) => cls(n) === 'dshm-wchips' && (n.props || {}).role === 'radiogroup' && (n.props || {})['aria-label'] === 'setLibTitle')
-  && !has(realSettingsTree, (n) => /^dshm-wcard( |$)/.test(cls(n))),
+  && !has(libTabTree, (n) => /^dshm-wcard( |$)/.test(cls(n))),
   modeChips.map((n) => (n.children || []).join(',') + '=' + n.props['aria-checked']).join('|'));
 modeChips.find((n) => n.props['aria-checked'] === false).props.onClick();
 await new Promise((r) => setTimeout(r, 30));
 check('picking the other library mode saves immediately (no save button)', fetchBodies.slice(obBefore).some((x) => x.url.includes('/onboarding/complete') && /"libraryMode":"(starter|local)"/.test(x.body)),
   JSON.stringify(fetchBodies.slice(obBefore).filter((x) => x.url.includes('/onboarding'))));
+check('推荐口味默认收成摘要行（24 枚标签折叠），带「调整」展开钮', (() => {
+  const tog = walk(libTabTree).find((n) => /dshm-set-taste-toggle/.test(cls(n)));
+  return !!tog && tog.props['aria-expanded'] === false && !has(libTabTree, (n) => cls(n).split(' ').includes('dshm-wchip'));
+})());
+const tasteOpenTree = renderRetTab('taste');
 const tasteBefore = fetchBodies.length;
-const offChip = walk(realSettingsTree).find((n) => cls(n) === 'dshm-wchip' && (n.props || {})['aria-pressed'] === false);
+const offChip = walk(tasteOpenTree).find((n) => cls(n) === 'dshm-wchip' && (n.props || {})['aria-pressed'] === false);
+check('点开推荐口味（或带 section=taste 进入）→ 展开流派 + 语言 24 枚标签',
+  walk(tasteOpenTree).filter((n) => cls(n).split(' ').includes('dshm-wchip')).length === 24 && !!offChip);
 offChip.props.onClick();
 check('taste chip toggle does NOT POST synchronously (debounced)', !fetchBodies.slice(tasteBefore).some((x) => x.url.includes('/onboarding/complete')));
 await new Promise((r) => setTimeout(r, 480));
 check('taste chip toggle auto-saves after the 400ms debounce with the genres payload', fetchBodies.slice(tasteBefore).some((x) => x.url.includes('/onboarding/complete') && /"genres"/.test(x.body)),
   JSON.stringify(fetchBodies.slice(tasteBefore).filter((x) => x.url.includes('/onboarding'))));
+if (backBtn) backBtn.props.onClick();
+const afterBack = uiStore.getSnapshot();
+check('back returns to the library view', afterBack.view === 'library' && afterBack.settingsSection === null, 'view=' + afterBack.view);
 
 /* 5x) v8 taste plumbing + v9 card rail / background loads */
 /* 三十三期④：「我喜欢」不再是曲库首页的卡片架，是第四个 tab（紧凑横幅 + 完整列表）；歌曲 tab 不再有任何卡片架 */
@@ -3916,21 +3943,21 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   const hostLikesSrc = readHost('likes.js');
   const keyCount = (name) => (src.match(new RegExp('\\b' + name + ':', 'g')) || []).length;
   const counts = (sel) => sel({ keys: {}, dislikes: {}, loaded: true, error: null, items: [], removedCount: 2, dislikeCount: 3 });
-  const setView = (sel) => sel({ ...uiStore.getSnapshot(), view: 'settings', settingsSection: null, navStack: [] });
+  const setView = (sel) => sel({ ...uiStore.getSnapshot(), view: 'settings', settingsSection: 'data', navStack: [] });
   const setTree = expand(music({ ...setProps, useUi: setView, useLikes: counts }));
   const links = walk(setTree).filter((n) => /dshm-set-listlink/.test(cls(n)));
-  check('settings (returning user): three list entries with counts — 「已取消喜欢的歌 (2)」 under liked sync, 「不喜欢的歌 (3)」 under taste, 「回收站」 under library',
-    links.length === 3 && links[0].children.includes('removedListEntry') && links[1].children.includes('dislikesEntry') && links[2].children.includes('trashEntry')
+  check('settings (returning user): 「数据与关于」页签统一收口三行名单入口（已取消喜欢 2 / 不喜欢 3 / 回收站）',
+    links.length === 3 && links[0].props['data-dshm-list'] === 'removed' && links[1].props['data-dshm-list'] === 'dislikes' && links[2].props['data-dshm-list'] === 'trash'
+    && links[0].props['aria-label'] === 'removedListEntry' && links[1].props['aria-label'] === 'dislikesEntry' && links[2].props['aria-label'] === 'trashEntry'
+    && textOf(links[0]).includes('2') && textOf(links[1]).includes('3')
     && links.every((l) => l.type === 'button' && typeof l.props.onClick === 'function'),
-    JSON.stringify(links.map((l) => l.children.filter((c) => typeof c === 'string'))));
-  const likedIdx = walk(setTree).findIndex((n) => n.type === 'section' && n.props['aria-label'] === 'setLikedTitle');
-  const tasteIdx = walk(setTree).findIndex((n) => n.type === 'section' && n.props['aria-label'] === 'setTasteTitle');
-  const libIdx = walk(setTree).findIndex((n) => n.type === 'section' && n.props['aria-label'] === 'setLibTitle');
-  const all = walk(setTree);
-  const l0 = all.indexOf(links[0]); const l1 = all.indexOf(links[1]); const l2 = all.indexOf(links[2]);
-  check('…each entry sits in its own section (unlinked list after liked-sync block, dislikes after taste block, trash after library block)', likedIdx < l0 && l0 < tasteIdx && tasteIdx < l1 && l1 < libIdx && libIdx < l2,
-    JSON.stringify({ likedIdx, l0, tasteIdx, l1, libIdx, l2 }));
-  check('…the trash entry carries its hint (nothing is cleaned up automatically) and no count', links[2] && links[2].props.title === 'trashHint' && links[2].props['aria-label'] === 'trashEntry');
+    JSON.stringify(links.map((l) => [l.props['data-dshm-list'], textOf(l)])));
+  const listsSec = walk(setTree).find((n) => n.type === 'section' && n.props['aria-label'] === 'setListsTitle');
+  check('…三条名单入口归入「名单与回收站」分组卡片，顺序为 取消喜欢 → 不喜欢 → 回收站',
+    !!listsSec && walk(listsSec).filter((n) => /dshm-set-listlink/.test(cls(n))).length === 3);
+  check('…the trash entry carries its hint (nothing is cleaned up automatically) and no count',
+    links[2] && links[2].props.title === 'trashHint' && links[2].props['aria-label'] === 'trashEntry'
+    && !has(links[2], (n) => cls(n) === 'dshm-set-navrow-badge'));
   const setB = setCalls.length;
   links[0].props.onClick(); links[1].props.onClick(); if (links[2]) links[2].props.onClick();
   check('clicking an entry opens its list modal (setListModal removed / dislikes / trash)', setCalls.slice(setB).includes('removed') && setCalls.slice(setB).includes('dislikes') && setCalls.slice(setB).includes('trash'));
@@ -4135,7 +4162,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
 /* Theme selection and record playback use the production components. */
 {
   const store = svc.ui;
-  store.set({ view: 'settings', theme: 'classic', settingsFromTheme: 'classic', navStack: [{ view: 'library' }], settingsSection: null, firstRun: false });
+  store.set({ view: 'settings', theme: 'classic', settingsFromTheme: 'classic', navStack: [{ view: 'library' }], settingsSection: 'appearance', firstRun: false });
   const props = { ...baseProps, useUi: (selector) => selector(store.getSnapshot()), themeSettingsOpen: true };
   const render = () => expand(music(props));
   const find = (tree, predicate) => walk(tree).find(predicate);
@@ -4145,7 +4172,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     const closedRecord = walk(expand(music({ ...baseProps, useUi: (sel) => sel({ ...store.getSnapshot(), theme: 'record', settingsFromTheme: 'record' }) })));
     return !closedClassic.some((n) => (n.props || {})['data-theme-choice'] || (n.props || {})['aria-label'] === 'themeTitle')
       && !closedRecord.some((n) => (n.props || {})['data-theme-choice'] || (n.props || {})['aria-label'] === 'themeTitle')
-      && closedClassic.filter((n) => cls(n) === 'dshm-set-section').length === 7 /* §4.2：「清空插件数据」多一节 */
+      && closedClassic.filter((n) => cls(n) === 'dshm-set-nav-btn').length === 5
       && /const THEME_SETTINGS_OPEN = false;/.test(src);
   })(), 'src=' + /const THEME_SETTINGS_OPEN = (true|false);/.exec(src)?.[1]);
   const options = walk(render()).filter((node) => node.props['data-theme-choice']);
@@ -4182,6 +4209,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     has(render(), (node) => cls(node) === 'dshm-queue-list'));
   svc.goBack();
   find(render(), (node) => node.type === 'button' && node.props['aria-label'] === 'settingsTitle').props.onClick();
+  store.set({ settingsSection: 'appearance' });
   const recordSettings = render();
   check('record settings opens in a sheet with the saved theme selected',
      has(recordSettings, (node) => node.props.role === 'dialog' && node.props['aria-label'] === 'settingsTitle') &&
@@ -7962,11 +7990,11 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
         && /function scrollQueueCurrent\(popRef\) \{[\s\S]*?scrollRowIntoView\(box\.querySelector\('\.dshm-queue-list'\), box\.querySelector\('\.dshm-row-current'\), true\);/.test(src)
         && pop.includes("useEffect(() => { if (tab === 'queue') scrollQueueCurrent(popRef); }, [tab]);") && (pop.match(/dshm-mini-menu-down/g) || []).length === 1 && !pop.includes('dislikedNow')
         && /className: 'dshm-pop-tabs dshm-now-tabs'[\s\S]*h\('div', \{ className: 'dshm-pop-row' \},\s*h\('div', \{ className: 'dshm-pop-group' \},[\s\S]*h\('div', \{ className: 'dshm-pop-ctl' \},[\s\S]*h\('div', \{ className: 'dshm-pop-group dshm-pop-group-end' \}/.test(pop)
-        && hints.length === 2 && hints[0].includes('在播放列表中定位') && hints[0].includes('定时停止') && hints[1].toLowerCase().includes('locate in up next')
+        && hints.length === 2 && hints[0].includes('迷你播放') && hints[1].toLowerCase().includes('mini-player')
         && /\.dshm-pop-row\{display:flex;align-items:center;justify-content:space-between;gap:2px;min-width:0;\}/.test(src) && /\.dshm-pop-group\{display:flex;align-items:center;gap:0;min-width:0;\}/.test(src)
         && /\.dshm-pop-group-end\{justify-content:flex-end;\}/.test(src) && /\.dshm-pop-head \.dshm-iconbtn\{width:26px;height:26px;\}/.test(src)
         && !/\.dshm-pop-tools|\.dshm-pop-transport|\.dshm-pop-side/.test(src) && /\.dshm-pop-bar\{flex:none;display:flex;flex-direction:column;gap:2px;padding:5px 8px 7px;/.test(src),
-        JSON.stringify({ hints: hints.map((x) => [x.includes('在播放列表中定位'), x.toLowerCase().includes('locate in up next')]) })); }
+        JSON.stringify({ hints })); }
     { const pop = src.slice(src.indexOf('function ComposerPopover('), src.indexOf('function ComposerControls('));
       check('§3.7 改版（五） 源码：那一行里所有图标都是 15（播放模式 / 上一首·下一首 / 播放暂停 / 静音）——对齐工具行的 喜欢 / 不喜欢 / 定位 / 定时；页头的 ··· 也是 15',
         ["h(mode.icon, { size: 15 })", "h(IconPrev, { size: 15 })", "h(IconNext, { size: 15 })", "h(muted || !volume ? IconMute : IconVolume, { size: 15 })", "h(SleepButton, { t, player, usePlayer, size: 15 })", "}, h(IconLocate, { size: 15 })),"]
@@ -9012,37 +9040,39 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     h.failPosts = false;
     check('§3.11 主机没存上 → 翻回原来的样子，并记下错误', hs.source.getSnapshot().autoRescan === false && !!hs.source.getSnapshot().error, JSON.stringify(hs.source.getSnapshot()));
 
-    /* ——— 设置页「音乐库」区：自动重扫开关 ——— */
-    const zh11 = { setLibTitle: '音乐库', setLoudnessOn: '开', setLoudnessOff: '关',
-      setAutoRescanLabel: '曲库文件夹有变化时自动重扫', setAutoRescanHint: '开着：往曲库文件夹里放进新歌、改名或删除，几秒后自动重扫、面板跟着刷新；关了：只在点「重新扫描」时更新。' };
-    const libSec = (tree) => walk(tree).find((nd) => cls(nd) === 'dshm-set-section' && (nd.props || {})['aria-label'] === '音乐库');
-    const chipOf = (tree) => {
+    /* ——— 设置页「音乐库」区：自动重扫开关（方案 A：Toggle Switch） ——— */
+    const zh11 = { setLibTitle: '音乐库', setAutoRescanLabel: '曲库文件夹有变化时自动重扫',
+      setAutoRescanHint: '监听曲库目录改动，新增或删除歌曲后自动刷新。' };
+    const libSec = (tree) => walk(tree).find((nd) => cls(nd).split(' ').includes('dshm-set-section') && (nd.props || {})['aria-label'] === '音乐库');
+    const swOf = (tree) => {
       const sec = libSec(tree);
-      const grp = sec && walk(sec).find((nd) => (nd.props || {}).role === 'radiogroup' && (nd.props || {})['aria-labelledby'] === 'dshm-set-autorescan-label');
-      return { grp, label: sec && walk(sec).find((nd) => nd.props && nd.props.id === 'dshm-set-autorescan-label'), radios: grp ? walk(grp).filter((nd) => (nd.props || {}).role === 'radio') : [] };
+      return {
+        sw: sec && walk(sec).find((nd) => (nd.props || {}).role === 'switch' && (nd.props || {})['aria-labelledby'] === 'dshm-set-autorescan-label'),
+        label: sec && walk(sec).find((nd) => nd.props && nd.props.id === 'dshm-set-autorescan-label'),
+      };
     };
     const settingsStore = r.svc.music.hooks.settings;
     const useSettings11 = (sel) => sel(settingsStore.getSnapshot());
-    uiStore.set({ view: 'settings', settingsSection: null, composerControls: false, composerLyrics: false });
+    uiStore.set({ view: 'settings', settingsSection: 'library', composerControls: false, composerLyrics: false });
     const renderS = (extra, onb) => expand(music({ ...realProps, t: (k) => zh11[k] || k, usePlayer: (sel) => sel(playerState), useOnboarding: onb || ((sel) => sel(onboardingState)), ...extra }));
-    check('§3.11 设置页：主机没给开关值（老版本 / 还没读到）→ 不摆这组开关', !chipOf(renderS({})).grp && !chipOf(renderS({ useSettings: (sel) => sel({ loaded: false, autoRescan: true, error: null }) })).grp);
+    check('§3.11 设置页：主机没给开关值（老版本 / 还没读到）→ 不摆这个开关', !swOf(renderS({})).sw && !swOf(renderS({ useSettings: (sel) => sel({ loaded: false, autoRescan: true, error: null }) })).sw);
     settingsStore.set({ loaded: true, autoRescan: true, error: null });
     const setSpy = [];
     const tOn = renderS({ useSettings: useSettings11, hostSettings: { set: (patch) => setSpy.push(patch) } });
-    const cOn = chipOf(tOn);
-    check('§3.11 设置页「音乐库」区：有「曲库文件夹有变化时自动重扫」一行（开 / 关 两个单选 + 一句说明），按主机的值选中',
-      !!libSec(tOn) && !!cOn.label && textOf(cOn.label) === zh11.setAutoRescanLabel && cOn.radios.length === 2 && textOf(cOn.radios[0]) === '开' && textOf(cOn.radios[1]) === '关'
-      && cOn.radios[0].props['aria-checked'] === true && cOn.radios[1].props['aria-checked'] === false
-      && walk(libSec(tOn)).some((nd) => cls(nd) === 'dshm-whint' && textOf(nd) === zh11.setAutoRescanHint), libSec(tOn) ? textOf(libSec(tOn)).slice(0, 160) : '(没有音乐库区)');
-    cOn.radios[1].props.onClick();
-    check('§3.11 设置页：点「关」→ 告诉主机 autoRescan: false', setSpy.length === 1 && JSON.stringify(setSpy[0]) === JSON.stringify({ autoRescan: false }), JSON.stringify(setSpy));
+    const cOn = swOf(tOn);
+    check('§3.11 设置页「音乐库」区：有「曲库文件夹有变化时自动重扫」一行（Toggle 开关 + 一句说明），按主机的值选中',
+      !!libSec(tOn) && !!cOn.label && textOf(cOn.label) === zh11.setAutoRescanLabel && !!cOn.sw && cOn.sw.props['aria-checked'] === true
+      && cls(cOn.sw).includes('dshm-switch-on')
+      && walk(libSec(tOn)).some((nd) => cls(nd).split(' ').includes('dshm-whint') && textOf(nd) === zh11.setAutoRescanHint), libSec(tOn) ? textOf(libSec(tOn)).slice(0, 160) : '(没有音乐库区)');
+    cOn.sw.props.onClick();
+    check('§3.11 设置页：关闭自动重扫 → 告诉主机 autoRescan: false', setSpy.length === 1 && JSON.stringify(setSpy[0]) === JSON.stringify({ autoRescan: false }), JSON.stringify(setSpy));
     settingsStore.set({ loaded: true, autoRescan: false, error: null });
-    const cOff = chipOf(renderS({ useSettings: useSettings11, hostSettings: { set: (patch) => setSpy.push(patch) } }));
-    check('§3.11 设置页：主机存的是关 → 选中「关」', cOff.radios.length === 2 && cOff.radios[1].props['aria-checked'] === true && cOff.radios[0].props['aria-checked'] === false);
-    cOff.radios[0].props.onClick();
-    check('§3.11 设置页：点「开」→ 告诉主机 autoRescan: true', setSpy.length === 2 && JSON.stringify(setSpy[1]) === JSON.stringify({ autoRescan: true }));
-    check('§3.11 设置页：starter 曲库（不走文件夹监听）不摆这组开关', !chipOf(renderS({ useSettings: useSettings11, hostSettings: { set: noop } }, (sel) => sel({ ...onboardingState, mode: 'starter' }))).grp);
-    check('§3.11 设置页：首次引导里不摆这组开关', !chipOf(renderS({ useSettings: useSettings11, hostSettings: { set: noop } }, (sel) => sel({ ...onboardingState, completed: false }))).grp);
+    const cOff = swOf(renderS({ useSettings: useSettings11, hostSettings: { set: (patch) => setSpy.push(patch) } }));
+    check('§3.11 设置页：主机存的是关 → 开关处于关态', !!cOff.sw && cOff.sw.props['aria-checked'] === false && !cls(cOff.sw).includes('dshm-switch-on'));
+    cOff.sw.props.onClick();
+    check('§3.11 设置页：打开自动重扫 → 告诉主机 autoRescan: true', setSpy.length === 2 && JSON.stringify(setSpy[1]) === JSON.stringify({ autoRescan: true }));
+    check('§3.11 设置页：starter 曲库（不走文件夹监听）不摆这个开关', !swOf(renderS({ useSettings: useSettings11, hostSettings: { set: noop } }, (sel) => sel({ ...onboardingState, mode: 'starter' }))).sw);
+    check('§3.11 设置页：首次引导里不摆这个开关', !swOf(renderS({ useSettings: useSettings11, hostSettings: { set: noop } }, (sel) => sel({ ...onboardingState, completed: false }))).sw);
     check('locale: §3.11 文案 key 中英各一份、非空', ['setAutoRescanLabel', 'setAutoRescanHint'].every((k) => (src.match(new RegExp('\\b' + k + ": '[^']+'", 'g')) || []).length === 2));
     check('§3.11 接线：一开窗等第一份曲库落定后开始盯事件流，关窗停掉；事件来了「我喜欢」跟着刷；开关服务进了面板与 hooks',
       /const feed = library\.watch\(\{ onEvent: \(\) => \{ likesService\.load\(\); \} \}\);/.test(src)
@@ -10093,44 +10123,47 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   }
   /* ── D. 设置页「播放」区 ── */
   sandbox.fetch = realFetch6;
-  const zh = { setPlayTitle: '播放', setLoudnessLabel: '响度均衡', setLoudnessOn: '开', setLoudnessOff: '关',
-    setPlayAutoSkipLabel: '放不出来时自动跳下一首', setPlayAutoSkipHint: '一首歌放不出来就停住并说明原因；队列里还有歌时等 3 秒自动跳下一首，连着放坏两首就停住。',
+  const zh = { setPlayTitle: '播放', setComposerTitle: '聊天栏集成', setLoudnessLabel: '响度均衡', setLoudnessOn: '开', setLoudnessOff: '关',
+    setPlayAutoSkipLabel: '放不出来时自动跳下一首', setPlayAutoSkipHint: '播放失败 3 秒后自动跳下一首，连续失败两首则暂停。',
     setComposerLabel: '在聊天输入框显示播放控制',
-    setComposerHint: '聊天框旁出现 ⏮ ▶/⏸ ⏭ 三颗按钮，不打开面板也能走带；播放时右下角的悬浮迷你条让位。',
+    setComposerHint: '在输入框旁显示播控图标，点击弹出迷你播控与歌词；开启后隐藏悬浮条。',
     setComposerLyricsLabel: '在聊天输入框上方显示歌词条',
-    setComposerLyricsHint: '聊天框正上方出一行当前歌词（音符 + 歌词，配色跟封面走），点一下进「正在播放」；没在放歌时不占位置。',
-    setLoudnessHint: '边放边量，把每首歌往同一个响度水位上补：过响的压低、过轻的抬高（头一遍听的歌只压不抬）。记录只留在本机，关掉就恢复原样输出。',
+    setComposerLyricsHint: '播放时在输入框上方展示当前句歌词，点击跳转正在播放页。',
+    setLoudnessHint: '自动平衡曲目音量，记录仅留本机，关闭即恢复原样输出。',
     setLoudnessActive: '已测得 {db} dBFS，补偿 {gain} dB', setLoudnessMeasuring: '正在测这首歌的响度…',
     setLoudnessWaiting: '点一下页面任意处后开始（浏览器要求先有一次操作才允许处理声音）', setLoudnessUnavailable: '当前这首歌用不了响度均衡，播放不受影响',
     setLoudnessTag: '按文件里的 ReplayGain 标签：{db} dBFS，补偿 {gain} dB',
     setEqLabel: '均衡器',
-    setEqHint: '十段（31 Hz – 16 kHz）：按口味挑一套预设，或自己拧。默认平曲、不动声音；抬起来的部分会先让出同样的余量，所以不削波、只会略轻一点。',
+    setEqHint: '十段频率调节与多套预设，自动留出防削波余量。',
     setEqPresetLabel: '预设', setEqPresetFlat: '平曲', setEqPresetPop: '流行', setEqPresetClassical: '古典', setEqPresetRock: '摇滚', setEqPresetVocal: '人声', setEqPresetBass: '低音增强', setEqCustom: '自定义',
     setEqBandsLabel: '各段增益', setEqBandAria: '{hz} 这一段的增益', setEqHeadroom: '整体让出 {db} dB 余量：抬起来的部分先压回去，不削波',
     setEqBypassed: '均衡器现在用不了（这个环境，或这首歌浏览器没让插件处理声音），原样输出，播放不受影响',
     setFadeLabel: '曲间衔接',
-    setFadeHint: '一首快放完时，下一首已经装好、在曲末交叉淡入几秒——中间没有空当。在线流和试听片段接不了，照常放完再加载。',
+    setFadeHint: '曲末提前淡入下一首消除空当（在线流按正常切换）。',
     setFadeOff: '直接切', setFadeSecs: '淡入 {n} 秒' };
   /* locale 断言（照抄既有 keyCount 模式）：setComposer* 两个 key 必须 zh / en 各有一份。 */
   check('locale: setComposer* 两个 key 中英各一份、非空',
     ['setComposerLabel', 'setComposerHint'].every((k) => (src.match(new RegExp("\\b" + k + ": '[^']+'", 'g')) || []).length === 2));
   const idleL = { state: 'idle', measuredDb: null, gainDb: 0, peakDb: null, saved: 0 };
-  const setView = (loudState, enabled = true, useOnboarding = hooks.useOnboarding) => {
-    uiStore.set({ view: 'settings', settingsSection: null, composerControls: false, composerLyrics: false });
+  const setView = (loudState, enabled = true, useOnboarding = hooks.useOnboarding, tab = 'playback') => {
+    uiStore.set({ view: 'settings', settingsSection: tab, composerControls: false, composerLyrics: false });
     return expand(music({ ...realProps, t: (k) => zh[k] || k, useOnboarding, usePlayer: (sel) => sel({ ...playerState, autoSkip: true, loudnessEnabled: enabled, loudness: loudState }) }));
   };
-  const playSec = (tree) => walk(tree).find((nd) => cls(nd) === 'dshm-set-section' && (nd.props || {})['aria-label'] === '播放');
-  const radios = (sec) => walk(sec).filter((nd) => (nd.props || {}).role === 'radio');
+  const playSec = (tree) => walk(tree).find((nd) => cls(nd).split(' ').includes('dshm-set-section') && (nd.props || {})['aria-label'] === '播放');
+  const compSec = (tree) => walk(tree).find((nd) => cls(nd).split(' ').includes('dshm-set-section') && (nd.props || {})['aria-label'] === zh.setComposerTitle);
+  const switchIn = (sec, labelId) => (sec ? walk(sec).find((nd) => (nd.props || {}).role === 'switch' && (nd.props || {})['aria-labelledby'] === labelId) : null);
   const statusOf = (sec) => walk(sec).find((nd) => (nd.props || {}).role === 'status');
   const sec1 = playSec(setView(idleL));
-  const r1d = radios(sec1).slice(2, 4); const grp1 = walk(sec1).find((nd) => (nd.props || {}).role === 'radiogroup' && (nd.props || {})['aria-labelledby'] === 'dshm-set-loudness-label');
-  check('设置页「播放」区：有「响度均衡」一行（标签 + 开 / 关 两个单选，默认选中「开」）和一句说明；没在播时没有状态行',
+  const loudSw1 = switchIn(sec1, 'dshm-set-loudness-label');
+  check('设置页「播放与音效」页签：有「响度均衡」一行（Toggle 开关默认开 + 一句短说明）；没在播时没有状态行',
     !!sec1 && textOf(walk(sec1).find((nd) => nd.props && nd.props.id === 'dshm-set-loudness-label')) === '响度均衡'
-    && r1d.length === 2 && textOf(r1d[0]) === '开' && textOf(r1d[1]) === '关' && r1d[0].props['aria-checked'] === true && r1d[1].props['aria-checked'] === false
-    && r1d[0].props.className.includes('dshm-wchip-on') && !r1d[1].props.className.includes('dshm-wchip-on')
-    && !!grp1 && grp1.props['aria-labelledby'] === 'dshm-set-loudness-label' && !statusOf(sec1), textOf(sec1).slice(0, 200));
-  const hints1 = walk(sec1).filter((nd) => cls(nd) === 'dshm-whint');
-  check('设置页「播放」区：说明写清开着会怎样、记录只留在本机（§3.9 的「曲间衔接」排在响度均衡之后）', hints1.length === 6 && textOf(hints1[0]) === zh.setPlayAutoSkipHint && textOf(hints1[1]) === zh.setLoudnessHint && textOf(hints1[2]) === zh.setFadeHint && textOf(hints1[3]) === zh.setEqHint && textOf(hints1[4]) === zh.setComposerHint && textOf(hints1[5]) === zh.setComposerLyricsHint);
+    && !!loudSw1 && loudSw1.props['aria-checked'] === true && cls(loudSw1).includes('dshm-switch-on')
+    && !statusOf(sec1), textOf(sec1).slice(0, 200));
+  const hints1 = walk(sec1).filter((nd) => cls(nd).split(' ').includes('dshm-whint'));
+  check('设置页「播放与音效」页签只保留 4 项纯播放控件（自动跳曲 / 响度均衡 / 曲间衔接 / 均衡器），聊天栏集成归入「外观与集成」',
+    hints1.length === 4 && textOf(hints1[0]) === zh.setPlayAutoSkipHint && textOf(hints1[1]) === zh.setLoudnessHint
+    && textOf(hints1[2]) === zh.setFadeHint && textOf(hints1[3]) === zh.setEqHint,
+    JSON.stringify(hints1.map(textOf)));
   const st = (loudState, name, want) => {
     const sec = playSec(setView(loudState)); const s2 = statusOf(sec);
     check(name, !!s2 && textOf(s2) === want, s2 ? textOf(s2) : '(无状态行)');
@@ -10144,51 +10177,54 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   st({ state: 'active', measuredDb: -15, gainDb: 0.5, peakDb: -2, saved: 1, from: 'record' }, '§3.8 设置页状态行：自己量的记录 → 还是「已测得」', '已测得 -15 dBFS，补偿 +0.5 dB');
   check('locale: §3.8 setLoudnessTag 中英各一份、非空', (src.match(/\bsetLoudnessTag: '[^']+'/g) || []).length === 2);
   const offSec = playSec(setView({ state: 'unavailable', measuredDb: null, gainDb: 0, peakDb: null, saved: 0 }, false));
-  const offR = radios(offSec).slice(2, 4);
-  check('设置页：关着的时候选中「关」，也没有状态行', offR[1].props['aria-checked'] === true && offR[0].props['aria-checked'] === false && !statusOf(offSec));
+  const offLoudSw = switchIn(offSec, 'dshm-set-loudness-label');
+  check('设置页：关着的时候响度开关处于关态，也没有状态行', !!offLoudSw && offLoudSw.props['aria-checked'] === false && !cls(offLoudSw).includes('dshm-switch-on') && !statusOf(offSec));
   check('设置页：首次引导（选曲库 / 选 starter）时没有「播放」区',
     !playSec(setView(idleL, true, (sel) => sel({ status: 'ready', completed: false }))));
   const wasOn = svc.player.source.getSnapshot().loudnessEnabled;
-  offR[0].props.onClick();
-  check('设置页：点「开」→ 调 player.setLoudness(true)，偏好落盘', svc.player.source.getSnapshot().loudnessEnabled === true && prefsNow().loudness === true);
-  offR[1].props.onClick();
-  check('设置页：点「关」→ 调 player.setLoudness(false)，偏好落盘', svc.player.source.getSnapshot().loudnessEnabled === false && prefsNow().loudness === false);
+  offLoudSw.props.onClick();
+  check('设置页：打开响度开关 → 调 player.setLoudness(true)，偏好落盘', svc.player.source.getSnapshot().loudnessEnabled === true && prefsNow().loudness === true);
+  loudSw1.props.onClick();
+  check('设置页：关闭响度开关 → 调 player.setLoudness(false)，偏好落盘', svc.player.source.getSnapshot().loudnessEnabled === false && prefsNow().loudness === false);
   svc.player.setLoudness(wasOn);
-  /* §3.1 自动跳开关：默认「开」，点「关」→ setAutoSkip(false) + 偏好落盘。
-   * 单选按 radiogroup 找（两组 radios 顺序不靠猜）。 */
-  const asGrp = walk(sec1).find((nd) => (nd.props || {}).role === 'radiogroup' && (nd.props || {})['aria-labelledby'] === 'dshm-set-autoskip-label');
-  const asR = asGrp ? walk(asGrp).filter((nd) => (nd.props || {}).role === 'radio') : [];
-  check('§3.1 设置页：「放不出来时自动跳下一首」一行在响度均衡之上，默认选中「开」',
-    !!asGrp && asR.length === 2 && textOf(walk(sec1).find((nd) => nd.props && nd.props.id === 'dshm-set-autoskip-label')) === '放不出来时自动跳下一首'
-    && asR[0].props['aria-checked'] === true && asR[1].props['aria-checked'] === false
-    && asR[0].props.className.includes('dshm-wchip-on'), textOf(sec1).slice(0, 120));
+  /* §3.1 自动跳开关：默认开，点一下切为关 → setAutoSkip(false) + 偏好落盘 */
+  const asSwOn = switchIn(sec1, 'dshm-set-autoskip-label');
+  const secSkipOff = playSec(expand(music({ ...realProps, t: (k) => zh[k] || k, usePlayer: (sel) => sel({ ...playerState, autoSkip: false, loudnessEnabled: true, loudness: idleL }) })));
+  const asSwOff = switchIn(secSkipOff, 'dshm-set-autoskip-label');
+  check('§3.1 设置页：「放不出来时自动跳下一首」在响度均衡之上，默认开',
+    !!asSwOn && textOf(walk(sec1).find((nd) => nd.props && nd.props.id === 'dshm-set-autoskip-label')) === '放不出来时自动跳下一首'
+    && asSwOn.props['aria-checked'] === true && cls(asSwOn).includes('dshm-switch-on'), textOf(sec1).slice(0, 120));
   const wasSkip = svc.player.source.getSnapshot().autoSkip;
-  asR[1].props.onClick();
-  check('§3.1 设置页：点「关」→ 调 player.setAutoSkip(false)，偏好落盘',
+  asSwOn.props.onClick();
+  check('§3.1 设置页：关闭自动跳 → 调 player.setAutoSkip(false)，偏好落盘',
     svc.player.source.getSnapshot().autoSkip === false && prefsNow().autoSkip === false);
-  asR[0].props.onClick();
-  check('§3.1 设置页：点「开」恢复', svc.player.source.getSnapshot().autoSkip === true && prefsNow().autoSkip === true);
+  asSwOff.props.onClick();
+  check('§3.1 设置页：重新打开自动跳恢复', svc.player.source.getSnapshot().autoSkip === true && prefsNow().autoSkip === true);
   svc.player.setAutoSkip(wasSkip);
-  /* §3.7 第 5 步 歌词条开关：在三颗钮那一行之下，默认「关」；点「开」→ ui 与偏好一起变 */
-  const setNodes1 = walk(sec1);
-  const posOf = (id) => setNodes1.findIndex((nd) => nd.props && nd.props.id === id);
-  const clGrp = setNodes1.find((nd) => (nd.props || {}).role === 'radiogroup' && (nd.props || {})['aria-labelledby'] === 'dshm-set-composerlyrics-label');
-  const clR = clGrp ? walk(clGrp).filter((nd) => (nd.props || {}).role === 'radio') : [];
-  check('§3.7 歌词条 设置页：「在聊天输入框上方显示歌词条」一行在输入框控制钮之下，默认选中「关」',
-    !!clGrp && clR.length === 2 && posOf('dshm-set-composer-label') >= 0 && posOf('dshm-set-composer-label') < posOf('dshm-set-composerlyrics-label')
-    && textOf(setNodes1.find((nd) => nd.props && nd.props.id === 'dshm-set-composerlyrics-label')) === zh.setComposerLyricsLabel
-    && textOf(clR[0]) === '开' && textOf(clR[1]) === '关' && clR[0].props['aria-checked'] === false && clR[1].props['aria-checked'] === true
-    && !clR[0].props.className.includes('dshm-wchip-on') && clR[1].props.className.includes('dshm-wchip-on'), textOf(sec1).slice(0, 160));
+  /* §3.7 聊天栏集成（外观与集成页签）：输入框播控 + 歌词条，默认关 */
+  const appTree37 = setView(idleL, true, hooks.useOnboarding, 'appearance');
+  const cSec37 = compSec(appTree37);
+  const setNodes37 = walk(cSec37);
+  const posOf = (id) => setNodes37.findIndex((nd) => nd.props && nd.props.id === id);
+  const ccSwOff = switchIn(cSec37, 'dshm-set-composer-label');
+  const clSwOff = switchIn(cSec37, 'dshm-set-composerlyrics-label');
+  check('§3.7 歌词条 设置页：「在聊天输入框上方显示歌词条」归在「外观与集成」页签、输入框控制钮之下，默认关',
+    !!cSec37 && !!ccSwOff && !!clSwOff && posOf('dshm-set-composer-label') >= 0 && posOf('dshm-set-composer-label') < posOf('dshm-set-composerlyrics-label')
+    && textOf(setNodes37.find((nd) => nd.props && nd.props.id === 'dshm-set-composerlyrics-label')) === zh.setComposerLyricsLabel
+    && ccSwOff.props['aria-checked'] === false && clSwOff.props['aria-checked'] === false && !cls(clSwOff).includes('dshm-switch-on'),
+    cSec37 ? textOf(cSec37).slice(0, 160) : '(没有聊天栏集成区)');
   const wasCL = uiStore.getSnapshot().composerLyrics;
-  clR[0].props.onClick();
-  check('§3.7 歌词条 设置页：点「开」→ ui.composerLyrics 与偏好一起变', uiStore.getSnapshot().composerLyrics === true && prefsNow().composerLyrics === true);
-  clR[1].props.onClick();
-  check('§3.7 歌词条 设置页：点「关」→ 一起关', uiStore.getSnapshot().composerLyrics === false && prefsNow().composerLyrics === false);
+  clSwOff.props.onClick();
+  check('§3.7 歌词条 设置页：打开开关 → ui.composerLyrics 与偏好一起变', uiStore.getSnapshot().composerLyrics === true && prefsNow().composerLyrics === true);
+  uiStore.set({ view: 'settings', settingsSection: 'appearance', composerControls: false, composerLyrics: true });
+  const clSwOn = switchIn(compSec(expand(music({ ...realProps, t: (k) => zh[k] || k, usePlayer: (sel) => sel({ ...playerState, autoSkip: true, loudnessEnabled: true, loudness: idleL }) }))), 'dshm-set-composerlyrics-label');
+  clSwOn.props.onClick();
+  check('§3.7 歌词条 设置页：关闭开关 → 一起关', uiStore.getSnapshot().composerLyrics === false && prefsNow().composerLyrics === false);
   uiStore.set({ composerLyrics: wasCL });
 { /* 独立作用域：变量名不与前面的用例打架 */
-  /* §3.10 均衡器：开关一行在响度均衡之下、输入框控制钮之上，默认「关」；开着才出预设和滑条 */
+  /* §3.10 均衡器：在播放与音效页签、曲间衔接之下，默认关；开着才出预设和滑条 */
   const eqTree = (eq, eqBypassed = false) => {
-    uiStore.set({ view: 'settings', settingsSection: null, composerControls: false, composerLyrics: false });
+    uiStore.set({ view: 'settings', settingsSection: 'playback', composerControls: false, composerLyrics: false });
     return playSec(expand(music({ ...realProps, t: (k) => zh[k] || k, usePlayer: (sel) => sel({ ...playerState, autoSkip: true, loudnessEnabled: false, loudness: idleL, eq, eqBypassed }) })));
   };
   const radiosIn = (sec, labelId) => { const grp = walk(sec).find((nd) => (nd.props || {}).role === 'radiogroup' && (nd.props || {})['aria-labelledby'] === labelId); return grp ? walk(grp).filter((nd) => (nd.props || {}).role === 'radio') : []; };
@@ -10197,14 +10233,15 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   const idxIn = (nodes, id) => nodes.findIndex((nd) => nd.props && nd.props.id === id);
   const eqFlat = svc.player.rules.EQ_PRESETS.flat; const eqRock = svc.player.rules.EQ_PRESETS.rock;
   const eqOffTree = eqTree(undefined); const eqOffNodes = walk(eqOffTree);
-  const eqR = radiosIn(eqOffTree, 'dshm-set-eq-label');
-  check('§3.10 设置页：「均衡器」一行在响度均衡之下、输入框控制钮之上，默认选中「关」；开关下面一句说明；老状态对象（没有 eq 字段）也渲染得出来',
-    eqR.length === 2 && textOf(eqOffNodes.find((nd) => nd.props && nd.props.id === 'dshm-set-eq-label')) === '均衡器'
-    && textOf(eqR[0]) === '开' && textOf(eqR[1]) === '关' && eqR[0].props['aria-checked'] === false && eqR[1].props['aria-checked'] === true
-    && idxIn(eqOffNodes, 'dshm-set-autoskip-label') < idxIn(eqOffNodes, 'dshm-set-loudness-label') && idxIn(eqOffNodes, 'dshm-set-loudness-label') < idxIn(eqOffNodes, 'dshm-set-eq-label') && idxIn(eqOffNodes, 'dshm-set-eq-label') < idxIn(eqOffNodes, 'dshm-set-composer-label')
-    && eqOffNodes.some((nd) => cls(nd) === 'dshm-whint' && textOf(nd) === zh.setEqHint) && slidersIn(eqOffTree).length === 0,
+  const eqSwOff = switchIn(eqOffTree, 'dshm-set-eq-label');
+  check('§3.10 设置页：「均衡器」一行在曲间衔接之下，默认关；附一句短说明；老状态对象（没有 eq 字段）也渲染得出来',
+    !!eqSwOff && textOf(eqOffNodes.find((nd) => nd.props && nd.props.id === 'dshm-set-eq-label')) === '均衡器'
+    && eqSwOff.props['aria-checked'] === false && !cls(eqSwOff).includes('dshm-switch-on')
+    && idxIn(eqOffNodes, 'dshm-set-autoskip-label') < idxIn(eqOffNodes, 'dshm-set-loudness-label') && idxIn(eqOffNodes, 'dshm-set-loudness-label') < idxIn(eqOffNodes, 'dshm-set-fade-label') && idxIn(eqOffNodes, 'dshm-set-fade-label') < idxIn(eqOffNodes, 'dshm-set-eq-label')
+    && eqOffNodes.some((nd) => cls(nd).split(' ').includes('dshm-whint') && textOf(nd) === zh.setEqHint) && slidersIn(eqOffTree).length === 0,
     textOf(eqOffTree).slice(0, 200));
   const eqOnTree = eqTree({ on: true, bands: eqRock, preset: 'rock' });
+  const eqSwOn = switchIn(eqOnTree, 'dshm-set-eq-label');
   const pR = radiosIn(eqOnTree, 'dshm-set-eqpreset-label'); const s10 = slidersIn(eqOnTree); const poly = polyOf(eqOnTree);
   const ys = poly ? poly.props.points.split(' ').map((p) => Number(p.split(',')[1])) : [];
   check('§3.10 设置页：开着 → 预设六枚（选中「摇滚」）+ 十段滑条（±12、当前值、每段的频点，能用键盘）',
@@ -10230,10 +10267,10 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   const cuR = radiosIn(eqTree({ on: true, bands: eqRock.map((v, i) => (i === 0 ? 7 : v)), preset: 'custom' }), 'dshm-set-eqpreset-label');
   check('§3.10 设置页：自己拧过 → 多一枚选中的「自定义」', cuR.length === 7 && textOf(cuR[6]) === '自定义' && cuR[6].props['aria-checked'] === true && cuR.slice(0, 6).every((r) => r.props['aria-checked'] === false));
   const wasEqOn = svc.player.source.getSnapshot().eq.on; const wasEqBands = svc.player.source.getSnapshot().eq.bands.slice();
-  eqR[0].props.onClick();
-  check('§3.10 设置页：点「开」→ 调 player.setEqOn(true)，偏好落盘', svc.player.source.getSnapshot().eq.on === true && !!prefsNow().eq && prefsNow().eq.on === true);
-  eqR[1].props.onClick();
-  check('§3.10 设置页：点「关」→ 调 player.setEqOn(false)，偏好落盘', svc.player.source.getSnapshot().eq.on === false && prefsNow().eq.on === false);
+  eqSwOff.props.onClick();
+  check('§3.10 设置页：打开均衡器 → 调 player.setEqOn(true)，偏好落盘', svc.player.source.getSnapshot().eq.on === true && !!prefsNow().eq && prefsNow().eq.on === true);
+  eqSwOn.props.onClick();
+  check('§3.10 设置页：关闭均衡器 → 调 player.setEqOn(false)，偏好落盘', svc.player.source.getSnapshot().eq.on === false && prefsNow().eq.on === false);
   pR[3].props.onClick();
   check('§3.10 设置页：点预设 → player.setEqPreset，曲线进状态', svc.player.source.getSnapshot().eq.bands.join() === eqRock.join() && svc.player.source.getSnapshot().eq.preset === 'rock');
   const keyEv = (key) => ({ key, preventDefault() {} });
@@ -10269,8 +10306,8 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     ['setEqLabel', 'setEqHint', 'setEqPresetLabel', 'setEqPresetFlat', 'setEqPresetPop', 'setEqPresetClassical', 'setEqPresetRock', 'setEqPresetVocal', 'setEqPresetBass', 'setEqCustom', 'setEqHeadroom', 'setEqBandsLabel', 'setEqBandAria', 'setEqBypassed']
       .every((k) => (src.match(new RegExp('\\b' + k + ": '[^']+'", 'g')) || []).length === 2));
   svc.player.setEqBands(wasEqBands); svc.player.setEqOn(wasEqOn);}
-  /* §3.9 曲间衔接：响度均衡之下、均衡器之上；四枚：直接切 / 淡入 1 / 2 / 3 秒；默认「直接切」 */
-  const fadeTree = (fade) => { uiStore.set({ view: 'settings', settingsSection: null, composerControls: false, composerLyrics: false }); return playSec(expand(music({ ...realProps, t: (k) => zh[k] || k, usePlayer: (sel) => sel({ ...playerState, autoSkip: true, loudnessEnabled: false, crossfade: fade }) }))); };
+  /* §3.9 曲间衔接：响度均衡之下、均衡器之上；四枚分段控件：直接切 / 淡入 1 / 2 / 3 秒；默认「直接切」 */
+  const fadeTree = (fade) => { uiStore.set({ view: 'settings', settingsSection: 'playback', composerControls: false, composerLyrics: false }); return playSec(expand(music({ ...realProps, t: (k) => zh[k] || k, usePlayer: (sel) => sel({ ...playerState, autoSkip: true, loudnessEnabled: false, crossfade: fade }) }))); };
   const radios39 = (sec, labelId) => { const grp = walk(sec).find((nd) => (nd.props || {}).role === 'radiogroup' && (nd.props || {})['aria-labelledby'] === labelId); return grp ? walk(grp).filter((nd) => (nd.props || {}).role === 'radio') : []; };
   const idx39 = (nodes, id) => nodes.findIndex((nd) => nd.props && nd.props.id === id);
   const fR = radios39(fadeTree(0), 'dshm-set-fade-label'); const fNodes = walk(fadeTree(2));
@@ -10278,7 +10315,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     fR.length === 4 && textOf(fR[0]) === '直接切' && textOf(fR[1]) === '淡入 1 秒' && textOf(fR[3]) === '淡入 3 秒' && fR[0].props['aria-checked'] === true && fR.filter((r) => r.props['aria-checked']).length === 1
     && textOf(fNodes.find((nd) => nd.props && nd.props.id === 'dshm-set-fade-label')) === '曲间衔接'
     && idx39(fNodes, 'dshm-set-loudness-label') < idx39(fNodes, 'dshm-set-fade-label') && idx39(fNodes, 'dshm-set-fade-label') < idx39(fNodes, 'dshm-set-eq-label')
-    && fNodes.some((nd) => cls(nd) === 'dshm-whint' && textOf(nd) === zh.setFadeHint),
+    && fNodes.some((nd) => cls(nd).split(' ').includes('dshm-whint') && textOf(nd) === zh.setFadeHint),
     fR.map((r) => textOf(r) + (r.props['aria-checked'] ? '*' : '')).join(' | '));
   const fR3 = radios39(fadeTree(3), 'dshm-set-fade-label');
   check('§3.9 设置页：设了 3 秒 → 「淡入 3 秒」那枚选中（只选一枚）', fR3.length === 4 && fR3[3].props['aria-checked'] === true && fR3.filter((r) => r.props['aria-checked']).length === 1);
@@ -10295,12 +10332,12 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     let answer = null; /* 「现在检查」的回包；null = 手里那份原样回 */
     let toggle = true;
     const fakeUpd = { load: () => { loads.push(1); return Promise.resolve(); }, check: () => { checks.push(1); return Promise.resolve(answer || upState); } };
-    const aboutSec = (tree) => walk(tree).find((nd) => cls(nd) === 'dshm-set-section' && (nd.props || {})['aria-label'] === D.setAboutTitle);
+    const aboutSec = (tree) => walk(tree).find((nd) => cls(nd).split(' ').includes('dshm-set-section') && (nd.props || {})['aria-label'] === D.setAboutTitle);
     const bannerOf = (tree) => walk(tree).find((nd) => cls(nd) === 'dshm-set-update');
     const chkBtn = (sec) => (sec ? walk(sec).find((nd) => nd.type === 'button' && cls(nd) === 'dshm-wbtn') : null);
-    const upRadios = (sec) => { const grp = sec && walk(sec).find((nd) => (nd.props || {}).role === 'radiogroup' && (nd.props || {})['aria-labelledby'] === 'dshm-set-updatecheck-label'); return grp ? walk(grp).filter((nd) => (nd.props || {}).role === 'radio') : []; };
+    const upSwitch = (sec) => (sec ? walk(sec).find((nd) => (nd.props || {}).role === 'switch' && (nd.props || {})['aria-labelledby'] === 'dshm-set-updatecheck-label') : null);
     const renderU = (extra) => {
-      uiStore.set({ view: 'settings', settingsSection: null, composerControls: false, composerLyrics: false });
+      uiStore.set({ view: 'settings', settingsSection: 'data', composerControls: false, composerLyrics: false });
       return expand(music({ ...realProps, t: (k) => D[k] || k, usePlayer: (sel) => sel(playerState),
         useSettings: (sel) => sel({ loaded: true, autoRescan: true, updateCheck: toggle, error: null }), hostSettings: { set: (patch) => setSpy.push(patch) },
         useUpdate: (sel) => sel(upState), hostUpdate: fakeUpd, ...extra }));
@@ -10311,25 +10348,26 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       && /updateCheck: \(\) => request\('\/dsh-music\/api\/update-check'\)/.test(src) && /updateCheckRun: \(\) => request\('\/dsh-music\/api\/update-check\/check', \{ method: 'POST' \}\)/.test(src)
       && /updateCheck: hostUpdate, useUpdate,/.test(src) && /usePlaylists, hostSettings, useSettings, online, useOnline, hostUpdate, useUpdate, coverAccent, dataMap, useData \}\) \{/.test(src));
     const none = renderU();
-    const a0 = aboutSec(none); const r0 = upRadios(a0); const b0 = chkBtn(a0);
-    check('§3.14 设置页：没有新版本 → 顶部不出横幅；末尾多一节「关于」：当前版本、「自动检查新版本」默认选中「开」+ 一句说明、「现在检查」能点',
+    const a0 = aboutSec(none); const sw0 = upSwitch(a0); const b0 = chkBtn(a0);
+    check('§3.14 设置页：没有新版本 → 顶部不出横幅；「数据与关于」页签末尾是「关于」卡片（版本号 + 现在检查 + 自动检查 Toggle）',
       !bannerOf(none) && !!a0 && textOf(a0).includes(D.setAboutVersion.replace('{version}', '0.8.28'))
       && textOf(walk(a0).find((nd) => nd.props && nd.props.id === 'dshm-set-updatecheck-label')) === D.setUpdateCheckLabel
-      && r0.length === 2 && textOf(r0[0]) === D.setLoudnessOn && textOf(r0[1]) === D.setLoudnessOff && r0[0].props['aria-checked'] === true && r0[1].props['aria-checked'] === false
-      && walk(a0).some((nd) => cls(nd) === 'dshm-whint' && textOf(nd) === D.setUpdateCheckHint)
+      && !!sw0 && sw0.props['aria-checked'] === true && cls(sw0).includes('dshm-switch-on')
+      && walk(a0).some((nd) => cls(nd).split(' ').includes('dshm-whint') && textOf(nd) === D.setUpdateCheckHint)
       && !!b0 && b0.props.disabled === false && textOf(b0) === D.updateCheckNow, a0 ? textOf(a0).slice(0, 200) : '(没有「关于」节)');
-    check('§3.14 设置页：「关于」排在最后一节（§4.2 的「清空插件数据」在它前面）；进设置页只读一次主机上次的结论（GET，不查）',
-      (() => { const secs = walk(none).filter((nd) => cls(nd) === 'dshm-set-section'); return secs[secs.length - 1] === a0; })() && loads.length === 1 && checks.length === 0);
+    check('§3.14 设置页：「关于」排在「数据与关于」页签最后一节；进设置页只读一次主机上次的结论（GET，不查）',
+      (() => { const secs = walk(none).filter((nd) => cls(nd).split(' ').includes('dshm-set-section')); return secs[secs.length - 1] === a0; })() && loads.length === 1 && checks.length === 0);
     upState = { ...upState, hasUpdate: true, latest: '0.8.29' };
     const newer = renderU();
     const bn = bannerOf(newer); const copyBtn = bn && walk(bn).find((nd) => nd.type === 'button');
-    check('§3.14 有新版本：顶栏之下出一行横幅（role=status）：新旧版本号、在对话里怎么说、「复制这句话」',
+    check('§3.14 有新版本：顶栏之下出一行横幅（role=status）+ 左侧「数据与关于」导航亮起提醒点：新旧版本号、在对话里怎么说、「复制这句话」',
       !!bn && bn.props['data-dshm-update'] === 'new' && bn.props.role === 'status'
+      && has(newer, (nd) => cls(nd) === 'dshm-set-nav-dot')
       && textOf(bn).includes(D.updateAvailable.replace('{version}', '0.8.29').replace('{current}', '0.8.28')) && textOf(bn).includes(D.updateAsk.replace('{version}', '0.8.29'))
       && !!copyBtn && textOf(copyBtn) === D.updateCopy, bn ? textOf(bn).slice(0, 200) : '(没有横幅)');
     const n4 = walk(newer);
-    const iTop = n4.findIndex((nd) => cls(nd) === 'dshm-set-top'); const iBn = n4.findIndex((nd) => cls(nd) === 'dshm-set-update'); const iSecs = n4.findIndex((nd) => cls(nd) === 'dshm-set-sections');
-    check('§3.14 横幅在顶栏之下、各节之上', iTop >= 0 && iTop < iBn && iBn < iSecs, [iTop, iBn, iSecs].join('/'));
+    const iTop = n4.findIndex((nd) => cls(nd) === 'dshm-set-top'); const iBn = n4.findIndex((nd) => cls(nd) === 'dshm-set-update'); const iLayout = n4.findIndex((nd) => cls(nd) === 'dshm-set-layout');
+    check('§3.14 横幅在顶栏之下、分栏主区域之上', iTop >= 0 && iTop < iBn && iBn < iLayout, [iTop, iBn, iLayout].join('/'));
     sandbox.navigator = { clipboard: { writeText: async (text) => { clip.push(text); } } };
     const clipBefore = setCalls.length;
     copyBtn.props.onClick();
@@ -10347,14 +10385,15 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     const busyBtn = chkBtn(aboutSec(renderU()));
     check('§3.14 正在查：「现在检查」灰着、写着「正在查…」', busyBtn.props.disabled === true && textOf(busyBtn) === D.updateChecking);
     upState = { ...upState, checking: false };
-    const on2 = renderU(); const r2 = upRadios(aboutSec(on2));
-    r2[1].props.onClick();
-    check('§3.14 点「关」→ 告诉主机 updateCheck: false；主机读回来是关 → 「关」选中、「现在检查」灰着',
+    const on2 = renderU(); const sw2On = upSwitch(aboutSec(on2));
+    sw2On.props.onClick();
+    let sw2Off = null;
+    check('§3.14 关闭自动检查 → 告诉主机 updateCheck: false；主机读回来是关 → 开关关态、「现在检查」灰着',
       setSpy.length === 1 && JSON.stringify(setSpy[0]) === JSON.stringify({ updateCheck: false })
-      && (() => { toggle = false; const t2 = renderU(); const rr = upRadios(aboutSec(t2)); return rr[1].props['aria-checked'] === true && chkBtn(aboutSec(t2)).props.disabled === true; })(), JSON.stringify(setSpy));
+      && (() => { toggle = false; const t2 = renderU(); sw2Off = upSwitch(aboutSec(t2)); return !!sw2Off && sw2Off.props['aria-checked'] === false && chkBtn(aboutSec(t2)).props.disabled === true; })(), JSON.stringify(setSpy));
     toggle = true;
-    r2[0].props.onClick();
-    check('§3.14 点「开」→ updateCheck: true；开着「现在检查」能点', setSpy.length === 2 && JSON.stringify(setSpy[1]) === JSON.stringify({ updateCheck: true }) && chkBtn(aboutSec(renderU())).props.disabled === false);
+    sw2Off.props.onClick();
+    check('§3.14 重新打开自动检查 → updateCheck: true；开着「现在检查」能点', setSpy.length === 2 && JSON.stringify(setSpy[1]) === JSON.stringify({ updateCheck: true }) && chkBtn(aboutSec(renderU())).props.disabled === false);
     answer = { ...upState };
     const c0 = checks.length; const s0 = setCalls.length;
     chkBtn(aboutSec(renderU())).props.onClick();
@@ -10375,7 +10414,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     const old = renderU({ hostUpdate: undefined, useUpdate: (sel) => sel({ loaded: false }), useSettings: (sel) => sel({ loaded: true, autoRescan: true, error: null }) });
     const aOld = aboutSec(old);
     check('§3.14 老主机（没有这条路由 / 还没读到开关）→ 「关于」节还在，但不摆开关、不摆按钮、不写版本号，也不去读',
-      !!aOld && upRadios(aOld).length === 0 && !chkBtn(aOld) && !textOf(aOld).includes(D.setAboutVersion.split(' ')[0]) && loads.length === loadsBefore, aOld ? textOf(aOld).slice(0, 160) : '(没有「关于」节)');
+      !!aOld && !upSwitch(aOld) && !chkBtn(aOld) && !textOf(aOld).includes(D.setAboutVersion.split(' ')[0]) && loads.length === loadsBefore, aOld ? textOf(aOld).slice(0, 160) : '(没有「关于」节)');
     /* 真服务：GET 读结论、POST 现在检查（进行中合并）、查完把手里的结论交给调用方、失败带主机的说明 */
     const realUpd = services.music.hostUpdate; const realFetchU = sandbox.fetch; const seenU = [];
     const replyU = { loaded: true, enabled: true, current: '0.8.28', at: 5, latest: '0.8.29', ok: true, source: 'npm', error: null, streak: 0, hasUpdate: true, due: false, nextAt: 9 };
@@ -10415,70 +10454,103 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     const fresh = { loaded: false, unsupported: false, loading: false, error: null, map: null, clearing: null, last: null };
     const state = { ...fresh, loaded: true, map };
     const fakeData = { load: () => { loads.push(1); return Promise.resolve(); }, clear: (id) => { clearSpy.push(id); return Promise.resolve({ cleared: true, categories: id === 'all' ? CATS : [id], client: [], removed: [], skipped: [], rescanning: false, removedDirectory: null }); } };
-    const secOf = (tree) => walk(tree).find((nd) => cls(nd) === 'dshm-set-section' && (nd.props || {})['aria-label'] === D.setDataTitle);
-    const rowsOf = (sec) => (sec ? walk(sec).filter((nd) => (nd.props || {}).role === 'listitem') : []);
-    const rowOf = (sec, id) => rowsOf(sec).find((r) => r.props['data-dshm-clear'] === id);
+    const secOf = (tree) => walk(tree).find((nd) => cls(nd).split(' ').includes('dshm-set-section') && (nd.props || {})['aria-label'] === D.setDataTitle);
+    const modalOf = (tree) => walk(tree).find((nd) => /\bdshm-datamodal\b/.test(cls(nd)));
+    const rowsOf = (box) => (box ? walk(box).filter((nd) => (nd.props || {}).role === 'listitem') : []);
+    const rowOf = (box, id) => rowsOf(box).find((r) => r.props['data-dshm-clear'] === id);
     const btnOf = (row) => (row ? walk(row).find((nd) => nd.type === 'button') : null);
     const spanOf = (row, name) => (row ? walk(row).find((nd) => cls(nd) === name) : null);
-    const lineOf = (sec, name) => (sec ? walk(sec).find((nd) => cls(nd) === name) : null);
-    const btnsOf = (sec) => (sec ? walk(sec).filter((nd) => nd.type === 'button') : []);
+    const lineOf = (box, name) => (box ? walk(box).find((nd) => cls(nd) === name) : null);
+    const btnsOf = (box) => (box ? walk(box).filter((nd) => nd.type === 'button') : []);
     const renderD = (extra, st) => {
-      uiStore.set({ view: 'settings', settingsSection: null, composerControls: false, composerLyrics: false });
+      uiStore.set({ view: 'settings', settingsSection: 'data', composerControls: false, composerLyrics: false });
       return expand(music({ ...realProps, t: (k) => D[k] || k, usePlayer: (sel) => sel(playerState), useUpdate: (sel) => sel({ loaded: true }), hostUpdate: { load: noop, check: async () => ({}) },
         useData: (sel) => sel(st || state), dataMap: fakeData, ...extra }));
     };
+    const renderDataModal = (extra, st) => {
+      for (let skip = 0; skip < 10; skip++) {
+        listModalPlan = ['data']; listModalSkip = skip;
+        let tr = null;
+        try { tr = renderD(extra, st); } catch { tr = null; }
+        listModalPlan = []; listModalSkip = 0;
+        if (tr && modalOf(tr)) return tr;
+      }
+      return null;
+    };
     const tick = () => new Promise((r) => setTimeout(r, 0));
     const askObj = { title: '确认框', body: '正文', confirmLabel: '清空吧', danger: true };
-    const withDialog = () => { const wl = windowListeners.length; dataConfirmDefault = { ...askObj }; const tree = renderD(); const dlg = walk(tree).find((nd) => (nd.props || {}).role === 'alertdialog'); return { tree, dlg, btns: dlg ? walk(dlg).filter((nd) => nd.type === 'button') : [], cleanup: () => windowListeners.splice(wl) }; };
+    const withDialog = () => {
+      const wl = windowListeners.length;
+      dataConfirmDefault = { ...askObj };
+      const tree = renderDataModal();
+      dataConfirmDefault = null;
+      const dlg = tree ? walk(tree).find((nd) => (nd.props || {}).role === 'alertdialog') : null;
+      return { tree, modal: tree ? modalOf(tree) : null, dlg, btns: dlg ? walk(dlg).filter((nd) => nd.type === 'button') : [], cleanup: () => windowListeners.splice(wl) };
+    };
     check('§4.2 接线：inject() 里给了数据服务（dataMap：load / clear）和它的 store（hooks.data）；两条路由都在 api 里；MusicPanel / SettingsView 收到 dataMap, useData；player 有 forgetLoudness',
       !!services.music.dataMap && typeof services.music.dataMap.load === 'function' && typeof services.music.dataMap.clear === 'function' && services.music.hooks.data === services.music.dataMap.source
       && /dataMap: \(\) => request\('\/dsh-music\/api\/data'\)/.test(src) && /dataClear: \(category\) => request\('\/dsh-music\/api\/data\/clear', \{ method: 'POST', headers: \{ 'Content-Type': 'application\/json' \}, body: JSON\.stringify\(\{ category \}\) \}\)/.test(src)
       && /updateCheck: hostUpdate, useUpdate, dataMap, useData,/.test(src) && typeof services.music.player.forgetLoudness === 'function' && services.music.hooks.data !== services.music.hooks.update);
-    /* 读取：刚进设置页读一次；读到之后不再读 */
+    /* 读取：刚进「数据与关于」页签读一次；主页面只摆摘要行 + 「管理与清理」入口，不铺满 12 颗红钮 */
     const reading = renderD({}, { ...fresh });
     const readSec = secOf(reading);
-    check('§4.2 老用户的设置页：「关于」之前多一节「清空插件数据」；还没读到地图时只摆一句「正在读…」，进这一节就去读一次',
+    check('§4.2 老用户的「数据与关于」页签：「关于」之前是一行紧凑「清空插件数据」卡片；还没读到地图时只摆「正在清点…」，进入时读一次',
       !!readSec && rowsOf(readSec).length === 0 && loads.length === 1 && !!lineOf(readSec, 'dshm-data-note') && lineOf(readSec, 'dshm-data-note').props.role === 'status' && textOf(lineOf(readSec, 'dshm-data-note')) === D.dataLoading
-      && (() => { const secs = walk(reading).filter((nd) => cls(nd) === 'dshm-set-section'); return secs[secs.length - 2] === readSec && (secs[secs.length - 1].props || {})['aria-label'] === D.setAboutTitle; })(),
+      && (() => { const secs = walk(reading).filter((nd) => cls(nd).split(' ').includes('dshm-set-section')); return secs[secs.length - 2] === readSec && (secs[secs.length - 1].props || {})['aria-label'] === D.setAboutTitle; })(),
       readSec ? textOf(readSec).slice(0, 160) : '(没有这一节)');
     const reading2 = renderD({}, { ...fresh, loading: true });
     check('§4.2 正在读：不再重复发请求', loads.length === 1 && rowsOf(secOf(reading2)).length === 0 && textOf(lineOf(secOf(reading2), 'dshm-data-note')) === D.dataLoading);
-    const full = renderD();
-    const sec = secOf(full); const rows = rowsOf(sec);
+    const mainFull = renderD();
+    const mainDataSec = secOf(mainFull);
+    const openModalBtn = mainDataSec && walk(mainDataSec).find((nd) => /dshm-set-data-open/.test(cls(nd)));
+    const setOpenBefore = setCalls.length;
+    if (openModalBtn) openModalBtn.props.onClick();
+    check('§4.2 主面板精简：只展示总占用摘要与「管理与清理」按钮（不铺红按钮墙），点击打开清理弹窗',
+      !!mainDataSec && rowsOf(mainDataSec).length === 0 && !!openModalBtn && textOf(openModalBtn) === D.setDataManageBtn
+      && textOf(mainDataSec).includes(String(CATS.length)) && setCalls.slice(setOpenBefore).includes('data'),
+      mainDataSec ? textOf(mainDataSec) : '(没有这一节)');
+    const emptyMap = mkMap({ categories: CATS.map((id) => ({ id, label: '主机' + id, bytes: 0, files: 0 })) });
+    const mainEmpty = secOf(renderD({}, { ...state, map: emptyMap }));
+    check('§4.2 主面板摘要：全部为空时展示友好空摘要文案', !!mainEmpty && textOf(mainEmpty).includes(D.setDataSummaryEmpty));
+    /* 打开 DataManageModal：11 类明细 + 全部清空 + 忙态 + 二次确认 */
+    const full = renderDataModal();
+    const modal = modalOf(full); const rows = rowsOf(modal);
     const SIZE = (i) => ['0 B', '2 KB', '5 MB', '1.5 KB'][i % 4];
     const SIZEKEY = (i) => [0, 1, 7, 2][i % 4] === 1 ? D.dataSizeOne : D.dataSize;
-    check('§4.2 地图原样列出：主机给几类就几行、顺序照主机；每行 = 类别名（客户端自己的说法，不照搬主机的中文）+ 大小和文件数 + 这一类丢了什么 + 一颗「清空」钮',
-      rows.length === CATS.length + 1 && rows.slice(0, CATS.length).every((r, i) => r.props['data-dshm-clear'] === CATS[i]
+    check('§4.2 清理弹窗（role=dialog）原样列出主机地图：主机给几类就几行、顺序照主机；每行 = 类别名（客户端说法）+ 大小和文件数 + 说明 + 「清空」钮',
+      !!modal && modal.props.role === 'dialog' && modal.props['aria-label'] === D.setDataTitle
+      && rows.length === CATS.length + 1 && rows.slice(0, CATS.length).every((r, i) => r.props['data-dshm-clear'] === CATS[i]
         && textOf(spanOf(r, 'dshm-data-name')) === NAME(CATS[i]) && textOf(spanOf(r, 'dshm-data-size')) === SIZEKEY(i).replace('{size}', SIZE(i)).replace('{n}', String([0, 1, 7, 2][i % 4]))
-        && textOf(spanOf(r, 'dshm-data-what')) === D['dataHint_' + CATS[i]] && !textOf(r).includes('主机' + CATS[i]) /* 夹具里主机的类别名 = 「主机」+ id，一个都不能漏出来 */
+        && textOf(spanOf(r, 'dshm-data-what')) === D['dataHint_' + CATS[i]] && !textOf(r).includes('主机' + CATS[i])
         && (() => { const b = btnOf(r); return !!b && b.props.disabled === false && textOf(b) === D.dataClearBtn; })()),
       rows.map((r) => r.props['data-dshm-clear'] + '=' + textOf(r).slice(0, 40)).join(' | '));
-    const allRow = rowOf(sec, 'all'); const allBtn = btnOf(allRow);
-    const listNode = walk(sec).find((nd) => (nd.props || {}).role === 'list');
+    const allRow = rowOf(modal, 'all'); const allBtn = btnOf(allRow);
+    const listNode = walk(modal).find((nd) => (nd.props || {}).role === 'list');
     check('§4.2 列表最后一行是「全部清空」：红色危险钮，同一颗按钮文案；整个列表 role=list',
       !!listNode && cls(listNode) === 'dshm-data-list' && !!allRow && !!allBtn && /\bdshm-wbtn-danger\b/.test(cls(allBtn)) && /\bdshm-data-all\b/.test(cls(allBtn)) && textOf(allBtn) === D.dataClearBtn && allBtn.props.disabled === false,
       allBtn ? cls(allBtn) + ' ' + textOf(allBtn) : '(没有全部清空)');
     check('§4.2 说明在列表上方；「先留着」和「别的文件」各一句（同类原因合并）',
-      !!lineOf(sec, 'dshm-whint') && walk(sec).find((nd) => cls(nd) === 'dshm-whint') && textOf(walk(sec).find((nd) => cls(nd) === 'dshm-whint')) === D.setDataHint
-      && !!lineOf(sec, 'dshm-data-other') && textOf(lineOf(sec, 'dshm-data-other')) === D.dataOther.replace('{n}', '1').replace('{size}', '12 B')
-      && !!lineOf(sec, 'dshm-data-kept') && textOf(lineOf(sec, 'dshm-data-kept')) === D.dataKept.replace('{n}', '3').replace('{why}', '面板自己存的、别的工具在读'));
-    check('§4.2 读到之后：来回渲染不再读', loads.length === 1 && !!lineOf(sec, 'dshm-whint'));
+      !!lineOf(modal, 'dshm-whint') && textOf(lineOf(modal, 'dshm-whint')) === D.setDataHint
+      && !!lineOf(modal, 'dshm-data-other') && textOf(lineOf(modal, 'dshm-data-other')) === D.dataOther.replace('{n}', '1').replace('{size}', '12 B')
+      && !!lineOf(modal, 'dshm-data-kept') && textOf(lineOf(modal, 'dshm-data-kept')) === D.dataKept.replace('{n}', '3').replace('{why}', '面板自己存的、别的工具在读'));
+    check('§4.2 读到之后：来回渲染不再读', loads.length === 1 && !!lineOf(modal, 'dshm-whint'));
     setMap(mkMap({ categories: [...map.categories, { id: 'zzz', label: '新类别', bytes: 10, files: 1 }] }));
-    const odd = rowOf(secOf(renderD()), 'zzz');
+    const odd = rowOf(modalOf(renderDataModal()), 'zzz');
     check('§4.2 主机多出一类客户端不认识的 → 名字用主机的、不摆说明，照样能清',
       !!odd && textOf(spanOf(odd, 'dshm-data-name')) === '新类别' && !spanOf(odd, 'dshm-data-what') && textOf(btnOf(odd)) === D.dataClearBtn);
     setMap(mkMap());
     /* 主机报忙 */
     setMap(mkMap({ busy: ['download', 'zzz'], busyDetail: [{ id: 'download', label: '下载进行中' }, { id: 'zzz', label: '别的活' }] }));
-    const busyTree = renderD(); const busySec = secOf(busyTree); const busyBtns = btnsOf(busySec);
-    check('§4.2 主机报忙（下载进行中）→ 十二颗钮全灰着 + 一句 role=status 说明谁在忙（忙的来源用客户端的说法，不认识的回退主机的字）',
-      busyBtns.length === CATS.length + 1 && busyBtns.every((b) => b.props.disabled === true)
-      && !!lineOf(busySec, 'dshm-data-busy') && lineOf(busySec, 'dshm-data-busy').props.role === 'status' && textOf(lineOf(busySec, 'dshm-data-busy')) === D.dataBusyNow.replace('{who}', D.dataBusyDownload + '、' + '别的活'),
-      busySec ? textOf(lineOf(busySec, 'dshm-data-busy')) : '(没有忙的说明)');
+    const busyModal = modalOf(renderDataModal());
+    const busyClearBtns = rowsOf(busyModal).map(btnOf).filter(Boolean);
+    check('§4.2 主机报忙（下载进行中）→ 十二颗清空钮全灰着 + 一句 role=status 说明谁在忙（忙的来源用客户端的说法，不认识的回退主机的字）',
+      busyClearBtns.length === CATS.length + 1 && busyClearBtns.every((b) => b.props.disabled === true)
+      && !!lineOf(busyModal, 'dshm-data-busy') && lineOf(busyModal, 'dshm-data-busy').props.role === 'status' && textOf(lineOf(busyModal, 'dshm-data-busy')) === D.dataBusyNow.replace('{who}', D.dataBusyDownload + '、' + '别的活'),
+      busyModal ? textOf(lineOf(busyModal, 'dshm-data-busy')) : '(没有忙的说明)');
     setMap(mkMap());
     /* 二次确认：没确认之前不清 */
-    const t1 = renderD(); const sAsk = setCalls.length;
-    btnOf(rowOf(secOf(t1), 'history')).props.onClick();
+    const t1 = renderDataModal(); const sAsk = setCalls.length;
+    btnOf(rowOf(modalOf(t1), 'history')).props.onClick();
     await tick();
     const ask1 = setCalls.slice(sAsk).find((x) => x && typeof x === 'object' && x.title === D.dataConfirmTitle.replace('{name}', NAME('history')));
     check('§4.2 点某一类的「清空」→ 先弹危险样式的二次确认（标题点名这一类、说清删了找不回来）；没确认之前一个请求都不发',
@@ -10486,37 +10558,37 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       && /title: fmt\(t\('dataConfirmTitle'\), \{ name \}\)/.test(src) && /danger: true,\s+confirmLabel: t\('dataConfirmBtn'\)/.test(src),
       ask1 ? JSON.stringify(ask1) : '没弹确认');
     const sAll = setCalls.length;
-    btnOf(rowOf(secOf(t1), 'all')).props.onClick();
+    btnOf(rowOf(modalOf(t1), 'all')).props.onClick();
     await tick();
     const askAll = setCalls.slice(sAll).find((x) => x && typeof x === 'object' && x.title === D.dataAllConfirmTitle);
     check('§4.2 点「全部清空」→ 另一套更重的确认（全部 / 相当于回到刚装好的样子），也是危险样式；没确认不清',
       !!askAll && askAll.danger === true && askAll.body === D.dataAllConfirmBody && askAll.confirmLabel === D.dataConfirmBtn && clearSpy.length === 0 && /dataAllConfirmBody: '[^']*删了找不回来/.test(src),
       askAll ? JSON.stringify(askAll) : '没弹确认');
     const c0 = withDialog();
-    btnOf(rowOf(secOf(c0.tree), 'history')).props.onClick();
+    btnOf(rowOf(c0.modal, 'history')).props.onClick();
     c0.btns[0].props.onClick();
     await tick();
     c0.cleanup();
     check('§4.2 确认框里点「取消」→ 什么都不清', c0.btns.length === 2 && clearSpy.length === 0);
     const c1 = withDialog();
-    btnOf(rowOf(secOf(c1.tree), 'history')).props.onClick();
+    btnOf(rowOf(c1.modal, 'history')).props.onClick();
     check('§4.2 确认框没答之前：不清', clearSpy.length === 0);
     c1.btns[1].props.onClick();
     await tick();
     c1.cleanup();
     check('§4.2 点「清空」确认 → 清的就是点的那一类', clearSpy.length === 1 && clearSpy[0] === 'history');
     const c2 = withDialog();
-    btnOf(rowOf(secOf(c2.tree), 'all')).props.onClick();
+    btnOf(rowOf(c2.modal, 'all')).props.onClick();
     c2.btns[1].props.onClick();
     await tick();
     c2.cleanup();
     check('§4.2 「全部清空」确认 → 一次、类别是 all', clearSpy.length === 2 && clearSpy[1] === 'all');
     /* 清的时候 / 结果行（状态在服务的 store 里，界面照着摆） */
-    const doing = renderD({}, { ...state, clearing: 'history' });
+    const doing = modalOf(renderDataModal({}, { ...state, clearing: 'history' }));
     check('§4.2 正在清：那一行的钮写「正在清…」并灰着，别的钮也灰着（一次只清一样）',
-      textOf(btnOf(rowOf(secOf(doing), 'history'))) === D.dataClearing && btnOf(rowOf(secOf(doing), 'history')).props.disabled === true
-      && btnOf(rowOf(secOf(doing), 'likes')).props.disabled === true && btnOf(rowOf(secOf(doing), 'all')).props.disabled === true);
-    const withLast = (last, over) => secOf(renderD({}, { ...state, last, ...(over || {}) }));
+      textOf(btnOf(rowOf(doing, 'history'))) === D.dataClearing && btnOf(rowOf(doing, 'history')).props.disabled === true
+      && btnOf(rowOf(doing, 'likes')).props.disabled === true && btnOf(rowOf(doing, 'all')).props.disabled === true);
+    const withLast = (last, over) => modalOf(renderDataModal({}, { ...state, last, ...(over || {}) }));
     const n1 = lineOf(withLast({ category: 'history', ok: true, at: 5, receipt: { rescanning: false, removedDirectory: null, skipped: [] } }), 'dshm-data-note');
     check('§4.2 清完说一声清的是哪一类（role=status），没别的就不多话', !!n1 && n1.props.role === 'status' && textOf(n1) === D.dataDone.replace('{name}', NAME('history')), n1 ? textOf(n1) : '(没有结果行)');
     const n2 = lineOf(withLast({ category: 'all', ok: true, at: 5, receipt: { rescanning: true, removedDirectory: '/tmp/搬走的文件夹', skipped: [{ path: 'a' }, { path: 'b' }] } }), 'dshm-data-note');
