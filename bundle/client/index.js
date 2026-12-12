@@ -4171,6 +4171,46 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
  * :where() 把 hover 的权重归零，失败 tile 的红色 ⚠（.dshm-song-fail .dshm-song-ico）仍然压过它 */
 :where(.dshm-song-cover:hover) .dshm-song-ico{background:#fff;}
 
+/* 四十期：三种卡片各有一套外形，共用同一面墙、同一个网格、同一套悬停操作条——
+ * 单曲（.dshm-song，不带容器类）= 裸方形封面，什么都不加；
+ * 专辑（.dshm-albtile）= 唱片套：封面内缩在纸套里，左侧留书脊，右侧露出一圈黑胶，悬停时黑胶抽出一点；
+ * 歌单（.dshm-pltile）= 一摞封面：背后两层错开，悬停再散开一点，封面右下角挂首数。
+ * 三者都在播时同一枚品牌色环 + 均衡器（.dshm-song-current），年龄、位置、操作手感一致。 */
+.dshm-pltile-art{position:relative;width:100%;aspect-ratio:1;isolation:isolate;}
+.dshm-pltile-art .dshm-song-cover{position:relative;z-index:1;height:100%;transition:transform .18s,box-shadow .18s;}
+.dshm-pltile-stack,.dshm-pltile-stack::after{content:'';position:absolute;inset:0;border-radius:10px;background:color-mix(in srgb,var(--dsw-alias-label-primary) 13%,var(--dsw-alias-bg-layer-1));border:1px solid var(--dsw-alias-border-l2);box-shadow:0 2px 6px rgba(0,0,0,.16);transition:transform .18s;}
+.dshm-pltile-stack{z-index:0;transform:translate(4px,-4px);}
+.dshm-pltile-stack::after{transform:translate(5px,-5px);background:color-mix(in srgb,var(--dsw-alias-label-primary) 7%,var(--dsw-alias-bg-layer-1));border-color:var(--dsw-alias-border-l2);}
+.dshm-pltile:hover .dshm-pltile-stack,.dshm-pltile:focus-within .dshm-pltile-stack{transform:translate(6px,-6px);}
+.dshm-pltile:hover .dshm-pltile-stack::after,.dshm-pltile:focus-within .dshm-pltile-stack::after{transform:translate(6px,-6px);}
+.dshm-pltile:hover .dshm-pltile-art .dshm-song-cover,.dshm-pltile:focus-within .dshm-pltile-art .dshm-song-cover{transform:translateY(-1px);}
+.dshm-pltile-count{position:absolute;right:7px;bottom:7px;z-index:2;display:inline-flex;align-items:center;justify-content:center;min-width:16px;height:16px;padding:0 4px;border-radius:99px;background:rgba(15,17,21,.62);color:#fff;font-size:10px;font-weight:650;line-height:1;font-variant-numeric:tabular-nums;box-shadow:0 1px 3px rgba(0,0,0,.22);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);pointer-events:none;}
+
+.dshm-albtile{overflow:visible;}
+.dshm-alb-face{position:relative;display:flex;width:100%;aspect-ratio:1;box-sizing:border-box;padding:9px 9px 9px 15px;border-radius:12px;border:1px solid var(--dsw-alias-border-l2);background:linear-gradient(150deg,color-mix(in srgb,var(--dsw-alias-label-primary) 11%,var(--dsw-alias-bg-layer-1)) 0%,var(--dsw-alias-bg-layer-1) 58%,color-mix(in srgb,var(--dsw-alias-label-primary) 5%,var(--dsw-alias-bg-layer-1)) 100%);box-shadow:0 1px 2px rgba(0,0,0,.08),0 6px 18px var(--dsw-alias-bg-mask-2);transition:transform .18s,box-shadow .18s;}
+.dshm-alb-face::before{content:'';position:absolute;left:11px;top:9px;bottom:9px;width:1px;background:var(--dsw-alias-border-l2);}
+.dshm-alb-face .dshm-song-cover{flex:1;width:auto;height:100%;aspect-ratio:auto;border-radius:3px 7px 7px 3px;box-shadow:none;z-index:1;}
+.dshm-alb-disc{position:absolute;top:50%;right:-7%;z-index:0;width:78%;aspect-ratio:1;border-radius:50%;transform:translateY(-50%);background:conic-gradient(from 210deg at 50% 50%,rgba(255,255,255,.09),transparent 22%,rgba(255,255,255,.03) 45%,transparent 68%,rgba(255,255,255,.06) 86%,transparent),repeating-radial-gradient(circle at 50% 50%,rgba(255,255,255,.06) 0 1px,rgba(255,255,255,0) 1px 3px),radial-gradient(circle at 50% 50%,#0b0d10 0 4%,#e9e1d1 4.6% 12%,#14161a 12.6% 14%,#0b0d10 14.5% 100%);box-shadow:0 2px 10px rgba(0,0,0,.45),inset 0 0 0 1px rgba(255,255,255,.14);transition:transform .22s ease;}
+.dshm-albtile:hover .dshm-alb-face,.dshm-albtile:focus-within .dshm-alb-face{transform:translateY(-1px);box-shadow:0 2px 4px rgba(0,0,0,.07),0 12px 26px var(--dsw-alias-bg-mask-2);}
+.dshm-albtile:hover .dshm-alb-disc,.dshm-albtile:focus-within .dshm-alb-disc{transform:translate(2px,-50%);}
+.dshm-albtile:hover .dshm-alb-face .dshm-song-cover,.dshm-albtile:focus-within .dshm-alb-face .dshm-song-cover{transform:translateX(-2px);}
+.dshm-albtile.dshm-song-current .dshm-alb-face{box-shadow:0 0 0 2px var(--dsw-alias-bg-base),0 0 0 4px var(--dsw-alias-brand-primary),0 6px 18px var(--dsw-alias-bg-mask-2);}
+.dshm-albtile.dshm-song-current .dshm-song-cover{box-shadow:none;}
+
+/* 歌单行卡：封面也摆成一摞（背后两层错开，悬停再散开一点），与封面墙上的歌单 tile 同一套外形 */
+.dshm-plcard-art{position:relative;flex:none;width:44px;height:44px;isolation:isolate;}
+.dshm-plcard-art::before,.dshm-plcard-art::after{content:'';position:absolute;inset:0;border-radius:10px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);box-shadow:0 1px 2px rgba(0,0,0,.05);z-index:0;transform:translate(3px,-3px);transition:transform .18s;}
+.dshm-plcard-art::after{transform:translate(6px,-6px);border-color:var(--dsw-alias-border-l1);opacity:.7;}
+.dshm-plcard-art .dshm-plcard-cover{position:relative;z-index:1;width:100%;height:100%;}
+.dshm-plcard:hover .dshm-plcard-art::before,.dshm-plcard:focus-within .dshm-plcard-art::before{transform:translate(4px,-4px);}
+.dshm-plcard:hover .dshm-plcard-art::after,.dshm-plcard:focus-within .dshm-plcard-art::after{transform:translate(8px,-8px);}
+
+@container (max-width:560px){
+  .dshm-alb-face{padding:7px 7px 7px 12px;border-radius:10px;}
+  .dshm-alb-face::before{left:9px;top:7px;bottom:7px;}
+  .dshm-alb-disc{right:-5%;}
+}
+
 .dshm-plcard-cover-lg{width:56px;height:56px;border-radius:14px;}
 .dshm-plcard-text{display:flex;flex-direction:column;gap:3px;min-width:0;}
 .dshm-plcard-title{font-size:13.5px;font-weight:650;color:var(--dsw-alias-label-primary);}
@@ -4254,7 +4294,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
   .dshm-row,.dshm-iconbtn,.dshm-chipbtn,.dshm-playbtn,.dshm-playbar-play,.dshm-slider-thumb,.dshm-mini-progress>div,.dshm-reco-card,.dshm-dl-bar>div,.dshm-dl-pill-bar>span,.dshm-like-btn,.dshm-playround,.dshm-artcard,.dshm-mode-btn,.dshm-prv,.dshm-prv-icon,.dshm-lyric-line,.dshm-row-actions,.dshm-srow-tail,.dshm-playcover::after,.dshm-playcover-ico,.dshm-locate-pill,.dshm-now-tint,.dshm-plcard-acts{transition:none;}
   /* §3.7 改版：输入框那枚图标的按压回弹、迷你播放页的进场，同归零（页里复用的钮 / 条 / 歌词行已在上面的名单里） */
   .dshm-ci,.dshm-pop{animation:none;transition:none;}
-  .dshm-song-cover,.dshm-song-ico,.dshm-song-acts,.dshm-ava-btn,.dshm-alb-hero-play,.dshm-alb-hero-play::after{transition:none;}
+  .dshm-song-cover,.dshm-song-ico,.dshm-song-acts,.dshm-ava-btn,.dshm-alb-hero-play,.dshm-alb-hero-play::after,.dshm-pltile-stack,.dshm-pltile-stack::after,.dshm-pltile-art .dshm-song-cover,.dshm-alb-face,.dshm-alb-disc,.dshm-alb-face .dshm-song-cover,.dshm-plcard-art::before,.dshm-plcard-art::after{transition:none;}
   .dshm-song-flash{animation:none;}
   .dshm-lyric-line{transform:none;}
   .dshm-word-fill{transition:none;}
@@ -11006,17 +11046,28 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       if (wall) {
         const open = (e) => { flashRow(e); onOpen(); };
         return h('div', { className: cx('dshm-song', 'dshm-pltile', 'dshm-onpl-card'), role: 'listitem' },
-          h('div', {
-            className: 'dshm-song-cover', role: 'button', tabIndex: 0, 'aria-label': openLabel, title: openLabel + ' · ' + sub,
-            onClick: open, onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(e); } },
-          }, cover),
+          /* 四十期：在线歌单与本地歌单同一套「一摞封面」外形；中心键是「打开」（不能直接播全部），
+           * 与专辑 / 本地歌单的播放键同一个位置、同一套悬停显隐 */
+          h('div', { className: 'dshm-pltile-art' },
+            h('span', { className: 'dshm-pltile-stack', 'aria-hidden': true }),
+            h('div', {
+              className: 'dshm-song-cover', role: 'button', tabIndex: 0, 'aria-label': openLabel, title: openLabel + ' · ' + sub,
+              onClick: open, onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(e); } },
+            },
+              cover,
+              h('button', {
+                type: 'button', className: 'dshm-song-ico dshm-pltile-play', 'aria-label': openLabel, title: openLabel,
+                onClick: (e) => { e.stopPropagation(); open(e); },
+              }, h(IconChevronRight, { size: 18 }))),
+            pl.trackCount > 0 ? h('span', { className: 'dshm-pltile-count', 'aria-hidden': true }, pl.trackCount) : null),
           h('div', { className: 'dshm-song-text', role: 'group', 'aria-label': pl.name, onClick: open },
             h('span', { className: 'dshm-srow-title dshm-ellipsis' }, pl.name),
             h('span', { className: 'dshm-srow-sub dshm-ellipsis' }, sub)));
       }
       return h('div', { className: cx('dshm-plcard', 'dshm-onpl-card'), role: 'listitem' },
         h('button', { type: 'button', className: 'dshm-plcard-main', onClick: onOpen, title: openLabel },
-          h('span', { className: 'dshm-plcard-cover', 'aria-hidden': true }, cover),
+          h('span', { className: 'dshm-plcard-art', 'aria-hidden': true },
+            h('span', { className: 'dshm-plcard-cover' }, cover)),
           h('span', { className: 'dshm-plcard-text' },
             h('span', { className: 'dshm-plcard-title dshm-ellipsis' }, pl.name),
             h('span', { className: 'dshm-plcard-meta dshm-ellipsis' }, sub))),
@@ -11492,9 +11543,10 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const playLabel = curIn ? (playing ? t('pause') : t('resume')) : t('playlistPlayAll');
       return h('div', { className: cx('dshm-plcard', curIn && 'dshm-plcard-on'), role: 'listitem', 'aria-current': curIn ? 'true' : undefined },
         h('button', { type: 'button', className: 'dshm-plcard-main', onClick: onOpen, title: p.desc || p.title },
-          h('span', { className: 'dshm-plcard-cover', 'aria-hidden': true },
-            p.coverUrl ? h(Thumb, { src: p.coverUrl, size: 88, glyph: IconQueue, style: { width: '100%', height: '100%', borderRadius: 0, border: 0, background: 'transparent' } }) : h(IconQueue, { size: 20 }),
-            curIn && playing ? h('span', { className: 'dshm-plcard-eq' }, h(EqBars, { playing: true })) : null),
+          h('span', { className: 'dshm-plcard-art', 'aria-hidden': true },
+            h('span', { className: 'dshm-plcard-cover' },
+              p.coverUrl ? h(Thumb, { src: p.coverUrl, size: 88, glyph: IconQueue, style: { width: '100%', height: '100%', borderRadius: 0, border: 0, background: 'transparent' } }) : h(IconQueue, { size: 20 }),
+              curIn && playing ? h('span', { className: 'dshm-plcard-eq' }, h(EqBars, { playing: true })) : null)),
           h('span', { className: 'dshm-plcard-text' },
             h('span', { className: 'dshm-plcard-title dshm-ellipsis' }, p.title),
             h('span', { className: 'dshm-plcard-meta' },
@@ -11525,17 +11577,21 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         className: cx('dshm-song', 'dshm-pltile', isCurrent && 'dshm-song-current'),
         role: 'listitem', 'aria-current': isCurrent ? 'true' : undefined,
       },
-        h('div', {
-          className: 'dshm-song-cover', role: 'button', tabIndex: 0, 'data-on': isCurrent && playing ? 'true' : undefined,
-          'aria-label': openLabel, title: openLabel + ' · ' + sub,
-          onClick: open, onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(e); } },
-        },
-          p.coverUrl
-            ? h(Thumb, { src: p.coverUrl, size: 120, glyph: IconQueue, style: { width: '100%', height: '100%', borderRadius: 0, border: 0, background: 'transparent' } })
-            : h('span', { className: 'dshm-pltile-cover', 'aria-hidden': true }, h(IconQueue, { size: 28 })),
-          h('button', { type: 'button', className: 'dshm-song-ico dshm-pltile-play', 'aria-label': playLabel, title: playLabel, onClick: handlePlay },
-            h(isCurrent && playing ? IconPause : IconPlay, { size: 18 })),
-          isCurrent && playing ? h('span', { className: 'dshm-song-eq', 'aria-hidden': true }, h('span', { className: 'dshm-eq dshm-eq-on' }, h('i'), h('i'), h('i'))) : null),
+        /* 四十期：歌单的「一摞封面」——背后两层错开（悬停再散开一点），右下角挂首数；与单曲的裸封面、专辑的唱片套区分 */
+        h('div', { className: 'dshm-pltile-art' },
+          h('span', { className: 'dshm-pltile-stack', 'aria-hidden': true }),
+          h('div', {
+            className: 'dshm-song-cover', role: 'button', tabIndex: 0, 'data-on': isCurrent && playing ? 'true' : undefined,
+            'aria-label': openLabel, title: openLabel + ' · ' + sub,
+            onClick: open, onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(e); } },
+          },
+            p.coverUrl
+              ? h(Thumb, { src: p.coverUrl, size: 120, glyph: IconQueue, style: { width: '100%', height: '100%', borderRadius: 0, border: 0, background: 'transparent' } })
+              : h('span', { className: 'dshm-pltile-cover', 'aria-hidden': true }, h(IconQueue, { size: 28 })),
+            h('button', { type: 'button', className: 'dshm-song-ico dshm-pltile-play', 'aria-label': playLabel, title: playLabel, onClick: handlePlay },
+              h(isCurrent && playing ? IconPause : IconPlay, { size: 18 })),
+            isCurrent && playing ? h('span', { className: 'dshm-song-eq', 'aria-hidden': true }, h('span', { className: 'dshm-eq dshm-eq-on' }, h('i'), h('i'), h('i'))) : null),
+          p.count > 0 ? h('span', { className: 'dshm-pltile-count', 'aria-hidden': true }, p.count) : null),
         h('div', { className: 'dshm-song-text', role: 'group', 'aria-label': p.title, onClick: open },
           h('span', { className: 'dshm-srow-title dshm-ellipsis' }, p.title),
           h('span', { className: 'dshm-srow-sub dshm-ellipsis' }, sub)));
@@ -11553,15 +11609,19 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         className: cx('dshm-song', 'dshm-pltile', 'dshm-albtile', isCurrent && 'dshm-song-current'),
         role: 'listitem', 'aria-current': isCurrent ? 'true' : undefined,
       },
-        h('div', {
-          className: 'dshm-song-cover', role: 'button', tabIndex: 0, 'data-on': isCurrent && playing ? 'true' : undefined,
-          'aria-label': openLabel, title: openLabel + ' · ' + sub,
-          onClick: open, onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(e); } },
-        },
-          h(Thumb, { src: a.coverUrl, size: 120, glyph: h(IconDisc, { size: 28 }), style: { width: '100%', height: '100%', borderRadius: 0, border: 0, background: 'transparent' } }),
-          h('button', { type: 'button', className: 'dshm-song-ico dshm-pltile-play', 'aria-label': playLabel, title: playLabel, onClick: handlePlay },
-            h(isCurrent && playing ? IconPause : IconPlay, { size: 18 })),
-          isCurrent && playing ? h('span', { className: 'dshm-song-eq', 'aria-hidden': true }, h('span', { className: 'dshm-eq dshm-eq-on' }, h('i'), h('i'), h('i'))) : null),
+        /* 四十期：专辑的「唱片套」——封面内缩在纸套里（左侧书脊），右侧露出一圈黑胶（悬停抽出一点）；
+         * 与单曲的裸封面、歌单的一摞封面区分 */
+        h('div', { className: 'dshm-alb-face' },
+          h('span', { className: 'dshm-alb-disc', 'aria-hidden': true }),
+          h('div', {
+            className: 'dshm-song-cover', role: 'button', tabIndex: 0, 'data-on': isCurrent && playing ? 'true' : undefined,
+            'aria-label': openLabel, title: openLabel + ' · ' + sub,
+            onClick: open, onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(e); } },
+          },
+            h(Thumb, { src: a.coverUrl, size: 120, glyph: h(IconDisc, { size: 28 }), style: { width: '100%', height: '100%', borderRadius: 0, border: 0, background: 'transparent' } }),
+            h('button', { type: 'button', className: 'dshm-song-ico dshm-pltile-play', 'aria-label': playLabel, title: playLabel, onClick: handlePlay },
+              h(isCurrent && playing ? IconPause : IconPlay, { size: 18 })),
+            isCurrent && playing ? h('span', { className: 'dshm-song-eq', 'aria-hidden': true }, h('span', { className: 'dshm-eq dshm-eq-on' }, h('i'), h('i'), h('i'))) : null)),
         h('div', { className: 'dshm-song-text', role: 'group', 'aria-label': label, onClick: open },
           h('span', { className: 'dshm-srow-title dshm-ellipsis' }, label),
           h('span', { className: 'dshm-srow-sub dshm-ellipsis' }, sub)));

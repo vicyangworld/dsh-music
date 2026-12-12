@@ -3731,6 +3731,20 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       && subs[0] === '测试歌手 · albumTracks' && JSON.parse(localStorage.getItem('dsh-music.prefs') || '{}').libView === 'albums'
       && !/\.dshm-album-btn\{/.test(src),
       JSON.stringify({ names, subs }));
+    /* 四十期：三种卡片外形分开——专辑 = 唱片套（纸套 + 露出的黑胶），单曲 = 裸封面（不加壳），歌单 = 一摞封面（见下面 wall 那条） */
+    check('四十期: the album tile is a record sleeve — a paper face with a spine groove and a black vinyl disc peeking out on the right; a plain song tile has neither shell',
+      cards.every((c) => has(c, (n) => cls(n) === 'dshm-alb-face') && has(c, (n) => cls(n) === 'dshm-alb-disc')
+        && !has(c, (n) => cls(n) === 'dshm-pltile-art') && !has(c, (n) => cls(n) === 'dshm-pltile-count')),
+      JSON.stringify(cards.map((c) => walk(c).filter((n) => cls(n).startsWith('dshm-alb')).map((n) => cls(n)))));
+    check('四十期 样式（CSS 契约）：专辑是纸套 + 黑胶，歌单是一摞封面 + 首数角标，行卡封面同款一摞，reduced-motion 归零',
+      /\.dshm-alb-face\{[^}]*aspect-ratio:1[^}]*padding:9px 9px 9px 15px/.test(src)
+      && /\.dshm-alb-face::before\{[^}]*left:11px/.test(src)
+      && /\.dshm-alb-disc\{[^}]*border-radius:50%[^}]*radial-gradient\(circle at 50% 50%,#0b0d10/.test(src)
+      && /\.dshm-albtile:hover \.dshm-alb-disc,\.dshm-albtile:focus-within \.dshm-alb-disc\{transform:translate\(2px,-50%\);\}/.test(src)
+      && /\.dshm-pltile-stack\{[^}]*transform:translate\(4px,-4px\)/.test(src)
+      && /\.dshm-pltile-count\{[^}]*position:absolute[^}]*border-radius:99px/.test(src)
+      && /\.dshm-plcard-art::before,\.dshm-plcard-art::after\{[^}]*transform:translate\(3px,-3px\)/.test(src)
+      && /\.dshm-song-cover,\.dshm-song-ico,\.dshm-song-acts,\.dshm-ava-btn,\.dshm-alb-hero-play,\.dshm-alb-hero-play::after,\.dshm-pltile-stack,\.dshm-pltile-stack::after,\.dshm-pltile-art \.dshm-song-cover,\.dshm-alb-face,\.dshm-alb-disc,\.dshm-alb-face \.dshm-song-cover,\.dshm-plcard-art::before,\.dshm-plcard-art::after\{transition:none;\}/.test(src));
     check('…in album view the 封面墙 / 曲目单 toggle is hidden (the grid is the wall) and no track rows remain',
       !walk(gridTree).find((n) => cls(n) === 'dshm-list dshm-list-wall') && !barBtns(gridTree).some(isListMode)
       && !has(gridTree, (n) => /^dshm-row( |$)/.test(cls(n)) && has(n, (x) => cls(x) === 'dshm-row-info')));
@@ -3767,7 +3781,9 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       && has(page, (n) => cls(n) === 'dshm-alb-name' && n.children[0] === '测试专辑') && !!pageWall && tilesIn(pageWall).length === 2 && artistChipOk,
       JSON.stringify({ wall: pageWall ? tilesIn(pageWall).length : -1, artistChipOk }));
     check('三十九期: the album page track wall is the same compact wall as 收听历史 — every tile carries the 4-button pill',
-      !!pageWall && sameWallAsHistory(pageWall) && tilesIn(pageWall).length === 2, JSON.stringify({ wall: pageWall ? cls(pageWall) : null, pills: pageWall ? tilesIn(pageWall).map(pillLabels) : [] }));
+      !!pageWall && sameWallAsHistory(pageWall) && tilesIn(pageWall).length === 2
+      && tilesIn(pageWall).every((n) => !has(n, (x) => cls(x) === 'dshm-alb-face') && !has(n, (x) => cls(x) === 'dshm-pltile-art')),
+      JSON.stringify({ wall: pageWall ? cls(pageWall) : null, pills: pageWall ? tilesIn(pageWall).map(pillLabels) : [] }));
     playAlbumBtn.props.onClick();
     let snap = store.getSnapshot();
     check('播放专辑 (big cover key) queues the album\'s tracks from the first one and tags the queue with the album source',
@@ -5229,6 +5245,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     !!card && card.props.role === 'listitem' && textOf(cardTitle) === '爵士 · 60 分钟'
     && textOf(cardMeta) === 'playlistSourceGenerate · playlistGenSongs · playlistGenMinutes'
     && has(card, (n) => /\bdshm-plcard-desc\b/.test(cls(n)))
+    && has(card, (n) => cls(n) === 'dshm-plcard-art') && has(card, (n) => cls(n) === 'dshm-plcard-cover')
     && walk(card).filter((n) => n.type === 'button' && n.props['aria-label']).map((n) => n.props['aria-label']).join(',') === 'playlistPlayAll,playlistDelete',
     card ? textOf(cardMeta) : 'no card');
   check('cards live in the grid (dshm-plgrid, one per row in list mode) inside the list container', has(plTree, (n) => /(^| )dshm-list dshm-plgrid dshm-plgrid-list($| )/.test(cls(n)) && n.props.role === 'list'));
@@ -5392,6 +5409,13 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     !!wallEl && /\bdshm-wall\b/.test(cls(wallEl)) && tiles.length === svcList.length && svcList.length >= 1 && !has(wallTree, (n) => cls(n) === 'dshm-plcard')
     && has(tiles[0], (n) => cls(n) === 'dshm-song-cover' && n.props.role === 'button') && has(tiles[0], (n) => n.type === 'button' && /\bdshm-pltile-play\b/.test(cls(n)) && n.props['aria-label'] === 'playlistPlayAll')
     && has(tiles[0], (n) => /\bdshm-pltile-cover\b/.test(cls(n))) && has(tiles[0], (n) => cls(n) === 'dshm-song-text' && textOf(n).includes('playlistGenSongs')));
+  /* 四十期：歌单 tile = 一摞封面（背后两层错开）+ 右下角首数角标 */
+  check('四十期: a playlist tile sits on a stack of covers (two offset layers behind it) and carries the track-count chip in the corner',
+    tiles.every((n) => has(n, (x) => cls(x) === 'dshm-pltile-art') && has(n, (x) => cls(x) === 'dshm-pltile-stack'))
+    && has(tiles[0], (n) => cls(n) === 'dshm-pltile-count' && /^\d+$/.test(textOf(n)))
+    && walk(tiles[0]).find((n) => cls(n) === 'dshm-pltile-art') !== undefined
+    && walk(tiles[0]).filter((n) => cls(n) === 'dshm-pltile-stack').length === 1,
+    JSON.stringify({ art: has(tiles[0], (n) => cls(n) === 'dshm-pltile-art'), count: (() => { const c = walk(tiles[0]).find((n) => cls(n) === 'dshm-pltile-count'); return c ? textOf(c) : 'no chip'; })() }));
   const tile0 = tiles.find((x) => has(x, (n) => textOf(n) === '爵士 · 60 分钟'));
   const bTile = fetchCalls.length; playerSvc.playTracks = (list, idx, opts) => playsPl.push({ len: list.length, idx, opts });
   const playsBefore = playsPl.length;
@@ -9194,6 +9218,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       && texts17[1].includes('收藏的民谣') && texts17[1].includes('网易云 · 我收藏的 · 2 首') && texts17[2].includes('通勤') && texts17[2].includes('QQ 音乐 · 5 首')
       && walk(c17a[0]).some((nd) => nd.type === 'img' && nd.props.src === 'http://img/a.jpg') && walk(c17a[1]).some((nd) => nd.type === 'img' && nd.props.src === 'http://img/b.jpg')
       && !walk(c17a[2]).some((nd) => nd.type === 'img')
+      && has(c17a[0], (nd) => cls(nd) === 'dshm-plcard-art') && has(c17a[0], (nd) => cls(nd) === 'dshm-plcard-cover')
       && !!grid17,
       JSON.stringify(texts17));
     const srcLabels = walk(t17a).filter((nd) => cls(nd) === 'dshm-onpl-src').map(textOf);
@@ -9236,6 +9261,15 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       JSON.stringify(tiles17.map((x) => textOf(x))));
     tileCover17.props.onClick({});
     check('§3.17 封面墙：点 tile 的封面 → 打开这张', openSpyW.length === 1 && openSpyW[0].id === 1 && openSpyW[0].provider === 'netease', JSON.stringify(openSpyW));
+    /* 四十期：在线歌单与本地歌单同一套「一摞封面 + 首数」外形；中心键是「打开」，与播放键同一个位置、同一套悬停显隐 */
+    const tileKey17 = walk(tiles17[0]).find((nd) => nd.type === 'button' && cls(nd) === 'dshm-song-ico dshm-pltile-play');
+    let keyStop17 = false;
+    tileKey17 && tileKey17.props.onClick({ stopPropagation: () => { keyStop17 = true; } });
+    check('四十期：在线歌单 tile 也是一摞封面 + 首数角标；中心键「打开」不冒泡（不会连带再触发封面）',
+      has(tiles17[0], (nd) => cls(nd) === 'dshm-pltile-art') && has(tiles17[0], (nd) => cls(nd) === 'dshm-pltile-stack')
+      && textOf(walk(tiles17[0]).find((nd) => cls(nd) === 'dshm-pltile-count')) === '3'
+      && !!tileKey17 && tileKey17.props['aria-label'] === '打开 · 夜跑' && keyStop17 && openSpyW.length === 2 && openSpyW[1].id === 1,
+      JSON.stringify({ art: has(tiles17[0], (nd) => cls(nd) === 'dshm-pltile-art'), key: !!tileKey17, stopped: keyStop17, opens: openSpyW.length }));
     setMode17('list');
 
     /* 点开的歌单：返回钮 + 封面 + 名字 + 播放全部 + 曲目行 */
