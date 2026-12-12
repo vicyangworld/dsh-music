@@ -71,6 +71,8 @@ let playBarLyricFrame = null;
 let lyricsFixOpen = false;
 let lyricsFixCands = null;
 let lyricsFixInputs = null; /* { pending: [...] } — 按顺序替换弹窗里 useState('') 的值（note, text） */
+/* 收听统计图表 test hook：榜单页签默认停在某一类（RankList 的第一个 useState('songs')；consume-once） */
+let rankTabDefault = null;
 const React = {
   Fragment: 'Fragment',
   createElement: (type, props, ...children) => {
@@ -101,6 +103,7 @@ const React = {
     if (v === false && composerPopDefault && hookCallerIs('useState', 'ComposerControls')) v = true;
     if (v === false && composerMenuDefault && hookCallerIs('useState', 'ComposerPopover')) v = true;
     if (v === 'lyrics' && composerTabQueue && hookCallerIs('useState', 'ComposerPopover')) v = 'queue';
+    if (v === 'songs' && rankTabDefault && hookCallerIs('useState', 'RankList')) { v = rankTabDefault; rankTabDefault = null; }
     /* 0.8.23 test hooks (consume-once; only meaningful when the panel / dialog is rendered in isolation) */
     if (v === false && lyricsFixOpen) { lyricsFixOpen = false; v = true; }
     if (v && typeof v === 'object' && v.status === 'loading' && Array.isArray(v.list) && v.meta === null && lyricsFixCands) { v = lyricsFixCands; lyricsFixCands = null; }
@@ -188,6 +191,44 @@ const histAppendMock = (ev) => {
   histStatsMock = { ...histStatsMock, totalPlays: plays, skippedCount: histStatsMock.skippedCount + (ev.skipped ? 1 : 0), topSongs: [{ title: '测试歌曲', artist: '测试歌手', trackId: ev.trackId, plays }], topArtists: [{ name: '测试歌手', plays }] };
   return entry;
 };
+/* 收听统计图表模式：GET /dsh-music/api/history/stats?range=… 的回包。
+ * histChartMock = null 时按范围现造一份（与主机 chartStats 同形，日期截至今天）；换成 (range) => payload 可以造空范围 / 空记录。
+ * chartFailNext = 下一次图表请求回 500；chartGate = 下一次请求先等这道闸门（模拟慢请求）。 */
+let histChartMock = null;
+let chartFailNext = false;
+let chartGate = null;
+const chartCalls = [];
+const chartEmptyMock = (range, noRecord) => {
+  const days = { '7d': 7, '30d': 30, '90d': 90, ytd: 30, all: 30 }[range] || 30;
+  const zero = { plays: 0, seconds: 0, songs: 0, artists: 0, listened: 0, earlySkips: 0 };
+  return { range, from: '2026-12-01', to: '2026-12-30', fromTs: 0, toTs: 0, days, prev: null, firstTs: noRecord ? null : 1700000000000,
+    totals: zero, baseTotals: zero, prevTotals: null, prevDaily: null,
+    daily: Array.from({ length: days }, (_, i) => ({ date: '2026-12-' + String(i + 1).padStart(2, '0'), plays: 0 })),
+    hourGrid: Array.from({ length: 7 }, () => new Array(24).fill(0)), streak: { current: 0, longest: 0, activeDays: 0 },
+    completionBins: new Array(20).fill(0), topSongs: [], topArtists: [], topAlbums: [] };
+};
+const chartMockOf = (url) => {
+  const range = (/range=([a-z0-9]+)/.exec(String(url)) || [])[1];
+  if (typeof histChartMock === 'function') return histChartMock(range);
+  const days = { '7d': 7, '30d': 30, '90d': 90, ytd: 120, all: 200 }[range];
+  const dayKey = (offset) => { const d = new Date(); d.setDate(d.getDate() - offset); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const daily = Array.from({ length: days }, (_, i) => ({ date: dayKey(days - 1 - i), plays: i % 4 === 1 ? 0 : ((i * 7) % 23) + 1 }));
+  const total = daily.reduce((a, d) => a + d.plays, 0);
+  const totals = { plays: total, seconds: 4321, songs: 12, artists: 7, listened: 61, earlySkips: 9 };
+  return {
+    range, from: daily[0].date, to: daily[days - 1].date, fromTs: 0, toTs: 0, days,
+    prev: range === 'all' ? null : { from: '2026-11-01', to: '2026-11-30' }, firstTs: 1700000000000,
+    totals, baseTotals: { ...totals, plays: total - 3 }, prevTotals: range === 'all' ? null : { ...totals, plays: total - 10 },
+    daily, prevDaily: range === 'all' ? null : daily.map((d, i) => ({ date: d.date, plays: i % 2 ? 2 : 5 })),
+    hourGrid: Array.from({ length: 7 }, (_, r) => Array.from({ length: 24 }, (_, c) => ((r + 3 * c) % 9 === 0 ? 0 : ((r + c) % 6) + 1))), // 最大值 6，各档都有
+    streak: { current: 4, longest: 9, activeDays: 5 },
+    completionBins: Array.from({ length: 20 }, (_, i) => (i * 13) % 17),
+    topSongs: [['t1', '测试歌曲', '测试歌手', 9, 0, 'new'], ['t2', '另一首', '别的歌手', 6, 5, 'down'], [null, '已删除的歌', '旧歌手', 3, 3, 'flat']]
+      .map(([trackId, title, artist, plays, prevPlays, move], k) => ({ title, artist, trackId, plays, prevPlays, move, spark: daily.map((d, j) => (j % 3 === k ? d.plays : 0)).slice(-12) })),
+    topArtists: [{ name: '测试歌手', plays: 9, prevPlays: 9, move: 'flat', spark: [1, 2, 3] }, { name: '别的歌手', plays: 5, prevPlays: 8, move: 'down', spark: [3, 2, 1] }],
+    topAlbums: [{ album: '测试专辑', artist: '测试歌手', trackId: 't1', plays: 7, prevPlays: 0, move: 'new', spark: [1, 1, 2] }, { album: '', artist: '旧歌手', trackId: null, plays: 2, prevPlays: 2, move: 'flat', spark: [0, 1, 0] }],
+  };
+};
 /* HistoryView 驻留轮询用 setInterval 登记（mock useEffect 不跑 cleanup，记录即可断言） */
 const intervalCalls = [];
 let refStore = null; /* §3.15 test hook：非 null 时 useRef 按调用序号持久 */
@@ -239,6 +280,14 @@ function recordSet(next) { setCalls.push(typeof next === 'function' ? next : nex
 const fetchMock = async (url, init) => {
   fetchCalls.push(url);
   if (init && init.body != null) fetchBodies.push({ url: String(url), body: String(init.body) });
+  /* 收听统计图表：GET /dsh-music/api/history/stats?range=…（链外单独回：下面的三元链只出正文，这里要带失败和慢请求） */
+  if (url.includes('/dsh-music/api/history/stats?range=')) {
+    chartCalls.push(String(url));
+    if (chartFailNext) { chartFailNext = false; return { ok: false, status: 500, json: async () => ({ error: '历史统计内部错误' }) }; }
+    const payload = chartMockOf(url);
+    if (chartGate) { const gate = chartGate; chartGate = null; return gate.promise.then(() => ({ ok: true, json: async () => payload })); }
+    return { ok: true, json: async () => payload };
+  }
   /* 三十三期：歌单路由 mock——GET 列表(摘要) / GET /{id} / POST /generate / DELETE /{id} / PATCH /{id}，与 bundle/host/playlists.js registerPlaylistRoutes 同口径 */
   if (url.includes('/dsh-music/api/playlists')) {
     const method = (init && init.method) || 'GET';
@@ -11072,6 +11121,8 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     check(P + '唱片舞台主题不铺动效层（这一期只做经典面板），它的设置页也不出这一组',
       !layerOf(recPixel) && !segOf(recTab), 'layer=' + !!layerOf(recPixel) + ' seg=' + !!segOf(recTab));
     uiStore.set({ theme: 'classic' });
+    check(P + 'MusicPanel 读取 nowMotion 的 useUi 钩子必须无条件调用（避免从曲库切到正在播放时 Hook 顺序错位崩溃）',
+      !/view\s*===\s*'now'[^;]*\?\s*nowMotionId\(\s*useUi\(/.test(src) && /const\s+\w+\s*=\s*useUi\(\(s\)\s*=>\s*s\.nowMotion\)/.test(src));
     /* 3 纯场景 */
     pure('偏好值归一：认得的原样回，没存过 / 不认得的一律 static', () => (scene.id(undefined) === 'static' && scene.id('pixel') === 'pixel'
       && scene.id('neon') === 'static' && scene.id('') === 'static') ? true : [undefined, 'pixel', 'neon', ''].map((v) => scene.id(v)).join(','));
@@ -11243,6 +11294,214 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     delete windowMock.matchMedia;
   }
 }
+/* 5t-a) 收听统计图表：历史服务这一侧（界面在 5t-b）。useChart(range) 记住范围并取数；历史页停在图表形态时 load() 顺带刷新它；
+ * 切范围期间旧数据留着（loading）；慢的旧请求后到不覆盖；失败进 error；载荷不变不通知。 */
+{
+  const P = '收听统计服务：';
+  const histSvc = (services['music'] || {}).history;
+  const chart = () => histSvc.source.getSnapshot().chart;
+  check(P + '主机有图表接口才开放图表', histSvc.canChart === true, 'canChart=' + histSvc.canChart);
+  await histSvc.useChart(null);
+  const callsBefore = chartCalls.length;
+  await histSvc.load(50);
+  check(P + '简洁形态（useChart(null)）：轮询不取图表', chartCalls.length === callsBefore, JSON.stringify(chartCalls.slice(callsBefore)));
+  await histSvc.useChart('30d');
+  check(P + 'useChart(range)：ready、记住范围、按范围取数', chart().status === 'ready' && chart().range === '30d' && chart().data && chart().data.range === '30d' && chart().loading === false
+    && chartCalls.at(-1).includes('range=30d'), JSON.stringify({ status: chart().status, range: chart().range, url: chartCalls.at(-1) }));
+  let notified = 0;
+  const un = histSvc.source.subscribe(() => { notified++; });
+  await histSvc.useChart('30d');
+  await histSvc.load(50);
+  un();
+  check(P + '载荷不变不通知订阅者；图表形态下 load() 顺带刷新图表', notified === 0 && chartCalls.at(-1).includes('range=30d'), 'notified=' + notified);
+  const before = chart().data;
+  const pending = histSvc.useChart('7d');
+  check(P + '切范围：旧数据先留着并标 loading（不闪空）', chart().loading === true && chart().data === before && chart().range === '7d', JSON.stringify({ loading: chart().loading, range: chart().range }));
+  await pending;
+  check(P + '新数据到了再换', chart().data !== before && chart().data.range === '7d' && chart().loading === false && chart().status === 'ready', JSON.stringify({ range: chart().data.range, loading: chart().loading }));
+  let release = null;
+  chartGate = { promise: new Promise((r) => { release = r; }) };
+  const slow = histSvc.useChart('30d'); /* 先发、被闸门拦住 */
+  await histSvc.useChart('90d'); /* 后发、先回 */
+  release();
+  await slow;
+  check(P + '慢的旧请求后到：不覆盖新范围的数据', chart().range === '90d' && chart().data.range === '90d' && chart().loading === false, JSON.stringify({ range: chart().data.range }));
+  chartFailNext = true;
+  await histSvc.useChart('7d');
+  check(P + '失败：error、清掉旧数据、带原因', chart().status === 'error' && chart().data === null && chart().error === '历史统计内部错误' && chart().range === '7d', JSON.stringify({ status: chart().status, error: chart().error }));
+  await histSvc.useChart('7d');
+  check(P + '重试恢复 ready', chart().status === 'ready' && chart().data.range === '7d', 'status=' + chart().status);
+  await histSvc.useChart(null);
+}
+
+/* 5t-b) 收听统计图表：历史页统计区的第二种形态。默认简洁、内容不变，只多一条工具栏（简洁｜图表；图表形态下多一组时间范围）；
+ * 切到图表后七样东西都渲染；形态与范围记在 dsh-music.prefs；切范围写偏好、以新参数取数，新数据到之前旧图压暗继续显示；
+ * 失败可重试；空范围 / 空记录各有提示；宿主没有图表接口时不出「图表」。
+ * （mock React 的 setter 不生效：形态靠偏好 + 重新渲染验证，点击只验「写进了偏好」。） */
+{
+  const P = '收听统计图表：';
+  const histSvc = (services['music'] || {}).history;
+  const store = playerSvc.source;
+  const keep = { prefs: localStorage.getItem('dsh-music.prefs'), view: state.view, stats: histStatsMock, events: histEventsMock, lib: libState, play: playerSvc.playTracks };
+  const prefs = () => JSON.parse(localStorage.getItem('dsh-music.prefs') || '{}');
+  const snap = () => histSvc.source.getSnapshot().chart;
+  const render = (over) => { state.view = 'history'; return expand(music({ ...baseProps, useHistory: (sel) => sel(histSvc.source.getSnapshot()), usePlayer: (sel) => sel(store.getSnapshot()), ...over })); };
+  const find = (tr, c) => walk(tr).filter((n) => cls(n).split(' ').includes(c));
+  const one = (tr, c) => find(tr, c).length;
+  const segOf = (tr, label) => walk(tr).find((n) => cls(n) === 'dshm-set-seg' && n.props['aria-label'] === label);
+  const noteOf = (tr) => walk(tr).find((n) => cls(n) === 'dshm-st-note');
+  const played = [];
+  const T1 = { id: 't1', title: '测试歌曲', artist: '测试歌手', album: '测试专辑', duration: 200, source: 'dsh-music' };
+  const T2 = { id: 't2', title: '另一首', artist: '别的歌手', album: '专辑B', duration: 180, source: 'spotify-liked' };
+  const T3 = { id: 't3', title: '第三首', artist: '测试歌手', album: '测试专辑', duration: 100, source: 'dsh-music' };
+  try {
+    store.set({ track: null, queue: [], queueIndex: -1, position: 0, duration: 0 });
+    playerSvc.playTracks = (list, i) => { played.push([list.map((x) => x.id).join(','), i]); };
+    histEventsMock = [{ trackId: 't1', title: '测试歌曲', artist: '测试歌手', timestamp: Date.now() - 60000, completion: 0.9, skipped: false }];
+    histStatsMock = { totalPlays: 1, totalSeconds: 200, uniqueSongs: 1, uniqueArtists: 1, topSongs: [{ title: '测试歌曲', artist: '测试歌手', trackId: 't1', plays: 1 }], topArtists: [{ name: '测试歌手', plays: 1 }], daily: [], skippedCount: 0, avgCompletion: 0.9 };
+    histChartMock = null; chartFailNext = false; chartGate = null;
+    localStorage.setItem('dsh-music.prefs', '{}');
+    /* 1) 默认简洁：统计区还是原来那一套 */
+    let tree = render();
+    const mode = segOf(tree, 'statModeLabel');
+    check(P + '默认简洁：有工具栏和形态键（「简洁」选中），统计区还是原来那一套（总览带在、图表不在），没有时间范围键',
+      one(tree, 'dshm-st-bar') === 1 && !!mode && mode.children.map((b) => b.props.children + (b.props['aria-checked'] ? '*' : '')).join(',') === 'statModeSimple*,statModeChart'
+      && one(tree, 'dshm-hist-hero') === 1 && one(tree, 'dshm-st-charts') === 0 && !segOf(tree, 'statRangeLabel'),
+      JSON.stringify(mode && mode.children.map((b) => [b.props.children, b.props['aria-checked']])));
+    /* 2) 点「图表」→ 写偏好 */
+    mode.children[1].props.onClick();
+    check(P + '点「图表」记进偏好', prefs().statMode === 'chart', JSON.stringify(prefs()));
+    await histSvc.useChart('30d');
+    await tick();
+    tree = render();
+    const payload = snap().data;
+    const kpis = find(tree, 'dshm-st-kpi');
+    check(P + '图表形态按偏好里的范围取数（没存过 = 近 30 天）', snap().status === 'ready' && !!payload && payload.range === '30d' && chartCalls.at(-1).includes('range=30d')
+      && prefs().statRange === undefined, JSON.stringify({ status: snap().status, prefs: prefs() }));
+    /* 3) 四样东西 */
+    check(P + '四样东西都渲染：6 张指标卡 / 面积图 / 树图 / 榜单；节律格 / 年历 / 直方图已移除；简洁形态的总览带让位',
+      kpis.length === 6 && one(tree, 'dshm-st-area') === 1 && one(tree, 'dshm-st-heat-grid') === 0 && one(tree, 'dshm-st-cal-grid') === 0
+      && one(tree, 'dshm-st-tree') === 1 && one(tree, 'dshm-st-hist') === 0 && find(tree, 'dshm-st-rank-row').length === payload.topSongs.length
+      && one(tree, 'dshm-hist-hero') === 0 && !noteOf(tree),
+      JSON.stringify({ kpis: kpis.length, area: one(tree, 'dshm-st-area'), heat: one(tree, 'dshm-st-heat-grid'), cal: one(tree, 'dshm-st-cal-grid'),
+        tree: one(tree, 'dshm-st-tree'), hist: one(tree, 'dshm-st-hist'), rank: find(tree, 'dshm-st-rank-row').length, hero: one(tree, 'dshm-hist-hero') }));
+    const total = payload.daily.reduce((a, d) => a + d.plays, 0);
+    check(P + '指标卡：播放次数 = 逐日之和（带千分位、带单位），每张三行（标签 / 数值 / 环比或说明）',
+      textOf(kpis[0].children[0]) === 'statPlays' && textOf(kpis[0].children[1]) === String(total).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + 'playsUnit' && kpis.every((k) => k.children.length === 3),
+      JSON.stringify(kpis.map((k) => textOf(k))));
+    check(P + '面积图给读屏的标签是一句摘要',
+      find(tree, 'dshm-st-area')[0].props['aria-label'] === 'statAreaSummary', '');
+    const flowOf = (tr) => walk(tr).find((n) => cls(n).split(' ').includes('dshm-st-charts')).children.at(-2).children; /* 倒数第二个是图表本体（最后一个是口径行） */
+    const flow = flowOf(tree);
+    check(P + '版式从上到下：指标卡 → 面积图独占一行 → 树图独占一行 → 榜单',
+      flow.length === 4 && one(flow[0], 'dshm-st-kpi') === 6 && one(flow[1], 'dshm-st-area') === 1
+      && one(flow[2], 'dshm-st-tree') === 1 && find(flow[3], 'dshm-st-rank-row').length === payload.topSongs.length,
+      JSON.stringify({ flow: flow.map((c) => cls(c)) }));
+    check(P + '环比和上期一样时写「持平」；面积图用图例说出三种线样（本期 / 上期 / 平均），图上不再贴「平均」字样',
+      textOf(kpis[1].children[2]) === 'statDeltaFlat' && textOf(kpis[0].children[2]) === '▲' + Math.round((7 / (total - 10)) * 100) + '%'
+      && find(tree, 'dshm-st-legend-item').map((n) => textOf(n)).join(',') === 'statKeyCur,statKeyPrev,statKeyAvg' && !has(tree, (n) => cls(n).includes('dshm-st-avg-text')),
+      JSON.stringify({ time: textOf(kpis[1].children[2]), plays: textOf(kpis[0].children[2]), legend: find(tree, 'dshm-st-legend-item').map(textOf) }));
+    const leaves = find(tree, 'dshm-st-leaf');
+    const box = leaves.map((l) => ['left', 'top', 'width', 'height'].map((k) => parseFloat(l.props.style[k])));
+    const leafArea = box.reduce((a, r) => a + r[2] * r[3], 0);
+    check(P + '树图：每首一块、铺满容器（520×220）不重叠，位置和大小都是整数；不在曲库的那首不给点',
+      leaves.length === payload.topSongs.length && box.every((r) => r.every(Number.isInteger) && r[2] > 0 && r[3] > 0) && Math.abs(leafArea - 520 * 220) / (520 * 220) < 0.01
+      && box.every((r, i) => box.slice(i + 1).every((s) => r[0] + r[2] <= s[0] || s[0] + s[2] <= r[0] || r[1] + r[3] <= s[1] || s[1] + s[3] <= r[1]))
+      && leaves.filter((l) => l.props.disabled).length === payload.topSongs.filter((x) => !x.trackId).length
+      && leaves.filter((l) => l.props.disabled).every((l) => !cls(l).includes('dshm-st-leaf-cover') && one(l, 'dshm-st-leaf-txt-plain') === 1 && one(l, 'dshm-st-leaf-name') === 1),
+      JSON.stringify({ n: leaves.length, area: Math.round(leafArea) }));
+    /* 4) 点树图的块、点榜单行 = 从这首开始播放本榜 */
+    libState = { status: 'ready', tracks: [T1, T2], error: null };
+    tree = render();
+    find(tree, 'dshm-st-leaf').find((l) => !l.props.disabled).props.onClick();
+    const rows = find(tree, 'dshm-st-rank-row');
+    rows[0].props.onClick();
+    check(P + '点树图的块、点榜单行 = 从这首开始播放本榜（榜单里能播的按名次排成队列）',
+      played.length === 2 && played.every((p) => p[0] === 't1,t2' && p[1] === 0), JSON.stringify(played));
+    check(P + '榜单行：名次、名次变动、sparkline、次数', rows.length === 3 && rows.every((r) => one(r, 'dshm-st-spark') === 1 && one(r, 'dshm-st-move') === 1)
+      && textOf(rows[0]).includes('statMoveNew') && textOf(rows[0]).includes('9 playsUnit') && textOf(rows[1]).includes('▼'), JSON.stringify(rows.map(textOf)));
+    /* 5) 切范围 */
+    const range = segOf(tree, 'statRangeLabel');
+    check(P + '图表形态有时间范围键（5 档），当前档选中', !!range && range.children.length === 5 && range.children.filter((b) => b.props['aria-checked']).map((b) => b.props.children).join(',') === 'statRange30d',
+      JSON.stringify(range && range.children.map((b) => [b.props.children, b.props['aria-checked']])));
+    range.children[0].props.onClick();
+    const pending = histSvc.useChart(prefs().statRange);
+    tree = render();
+    check(P + '切范围：偏好跟着改；新数据到之前旧图压暗继续显示（不闪空）', prefs().statRange === '7d' && one(tree, 'dshm-st-stale') === 1 && one(tree, 'dshm-st-kpi') === 6, JSON.stringify(prefs()));
+    await pending;
+    await tick();
+    tree = render();
+    check(P + '新数据到了：图跟着换、不再压暗；形态与范围都记在 dsh-music.prefs', snap().data.range === '7d' && one(tree, 'dshm-st-kpi') === 6 && one(tree, 'dshm-st-stale') === 0
+      && chartCalls.at(-1).includes('range=7d') && prefs().statMode === 'chart' && prefs().statRange === '7d', JSON.stringify({ range: snap().data.range, prefs: prefs() }));
+    /* 6) 失败与重试（先等上一次渲染带起来的后台刷新落定：它晚一步启动的话会把这次布置的失败顶掉） */
+    await tick();
+    /* 和偏好里同一个范围：渲染时副作用会按偏好再取一次，换了范围就把失败状态冲掉了 */
+    chartFailNext = true;
+    await histSvc.useChart(prefs().statRange);
+    const failed = snap().status === 'error' && snap().data === null; // 渲染之前先记下：渲染时副作用会同步把状态标成「加载中」
+    tree = render();
+    const note = noteOf(tree);
+    check(P + '图表接口失败：图表区换成一行失败提示 + 重试，时间线照常', failed && !!note && textOf(note).includes('statChartError') && one(tree, 'dshm-st-kpi') === 0 && one(tree, 'dshm-hrow') === 1,
+      JSON.stringify({ failed, note: note && textOf(note), rows: one(tree, 'dshm-hrow') }));
+    await walk(note).find((n) => n.type === 'button').props.onClick();
+    await tick();
+    check(P + '点重试恢复', snap().status === 'ready' && snap().data.range === prefs().statRange, 'status=' + snap().status);
+    /* 7) 空范围 / 空记录 */
+    histChartMock = (range) => chartEmptyMock(range, false);
+    await histSvc.useChart('7d');
+    tree = render();
+    check(P + '所选范围没有播放：只提示一句，四样东西照样在（空底）、树图没有块、榜单空',
+      textOf(noteOf(tree)) === 'statNoData' && one(tree, 'dshm-st-kpi') === 6 && one(tree, 'dshm-st-area') === 1
+      && one(tree, 'dshm-st-tree') === 1 && one(tree, 'dshm-st-leaf') === 0 && one(tree, 'dshm-st-rank-row') === 0, JSON.stringify({ note: textOf(noteOf(tree)), kpi: one(tree, 'dshm-st-kpi') }));
+    histChartMock = (range) => chartEmptyMock(range, true);
+    await histSvc.useChart('7d');
+    tree = render();
+    check(P + '记录为空：提示「还没有播放记录」，口径行不写记录起点',
+      textOf(noteOf(tree)) === 'statEmptyAll' && textOf(walk(tree).find((n) => cls(n) === 'dshm-st-scope')) === 'statScopeEmpty', JSON.stringify({ note: textOf(noteOf(tree)) }));
+    /* 8) 宿主没有图表接口 */
+    histChartMock = null;
+    tree = render({ history: { ...histSvc, canChart: false, useChart: undefined } });
+    check(P + '宿主没有图表接口：没有形态键，偏好里存着图表也按简洁显示',
+      !segOf(tree, 'statModeLabel') && one(tree, 'dshm-hist-hero') === 1 && one(tree, 'dshm-st-charts') === 0 && one(tree, 'dshm-st-bar') === 1, JSON.stringify({ hero: one(tree, 'dshm-hist-hero'), charts: one(tree, 'dshm-st-charts') }));
+    /* 9) 榜单的另两个页签 */
+    await histSvc.useChart('7d');
+    libState = { status: 'ready', tracks: [T1, T2, T3], error: null };
+    played.length = 0;
+    rankTabDefault = 'albums';
+    tree = render();
+    let albumRows = find(tree, 'dshm-st-rank-row');
+    albumRows[0].props.onClick();
+    check(P + '榜单「专辑」页签：按专辑排，没有专辑名的写「未知专辑」；点一行 = 播放曲库里这张专辑的曲目',
+      albumRows.length === payload.topAlbums.length && textOf(albumRows[0]).includes('测试专辑') && textOf(albumRows[1]).includes('statUnknownAlbum')
+      && played.length === 1 && played[0][0] === 't1,t3' && played[0][1] === 0, JSON.stringify({ rows: albumRows.map(textOf), played }));
+    rankTabDefault = 'artists';
+    tree = render();
+    check(P + '榜单「歌手」页签：按歌手排，行里是头像 + sparkline', find(tree, 'dshm-st-rank-row').length === payload.topArtists.length && textOf(find(tree, 'dshm-st-rank-row')[0]).includes('测试歌手')
+      && one(tree, 'dshm-st-move-flat') >= 1, JSON.stringify(find(tree, 'dshm-st-rank-row').map(textOf)));
+    /* 10) 文案与样式 */
+    const keys = ['statTitle', 'statModeLabel', 'statModeSimple', 'statModeChart', 'statRangeLabel', 'statRange7d', 'statRange30d', 'statRange90d', 'statRangeYtd', 'statRangeAll',
+      'statListened', 'statStreak', 'statDayUnit', 'statStreakLongest', 'statDeltaHint', 'statDeltaPp', 'statDeltaFlat', 'statCardDaily', 'statCardTreemap',
+      'statCardRank', 'statRankLabel', 'statTabSongs', 'statTabArtists', 'statTabAlbums', 'statKeyCur', 'statKeyPrev', 'statKeyAvg', 'statPartial', 'statReadDay',
+      'statPrevPlays', 'statReadLeaf', 'statTreeSummary', 'statAreaSummary', 'statUnknownAlbum',
+      'statMoveNew', 'statMoveUp', 'statMoveDown', 'statNoData', 'statEmptyAll', 'statChartError', 'statScope', 'statScopeEmpty', 'statWeekdays'];
+    check(P + '文案：新增的 ' + keys.length + ' 个 key 中英各一份', keys.every((k) => (src.match(new RegExp('\\b' + k + ": '[^']+',", 'g')) || []).length === 2),
+      keys.filter((k) => (src.match(new RegExp('\\b' + k + ": '[^']+',", 'g')) || []).length !== 2).join(','));
+    check(P + '样式：窄容器收列（860px 指标卡三列；560px 指标卡两列）；面积图不上渐变（页面带 <base> 时 url(#id) 会失效）',
+      /@container \(max-width:860px\)\{\s*\.dshm-st-kpis\{grid-template-columns:repeat\(3,minmax\(0,1fr\)\);\}\s*\}/.test(src)
+      && /@container \(max-width:560px\)\{\s*\.dshm-st-kpis\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\);\}/.test(src)
+      && !/url\(#dshm-st/.test(src) && !/@keyframes dshm-st/.test(src), '');
+    check(P + '样式：树图里没封面的块垫一层浅墨（亮色主题三层底色都是白的，不垫会隐身）',
+      /\.dshm-st-leaf\{[^}]*background:color-mix\(in srgb,var\(--dsw-alias-label-primary\) 8%,transparent\);/.test(src)
+      && /\.dshm-st-leaf-txt-plain\{padding:4px 6px;background:none;\}/.test(src), '');
+  } finally {
+    playerSvc.playTracks = keep.play; libState = keep.lib; histStatsMock = keep.stats; histEventsMock = keep.events;
+    histChartMock = null; chartFailNext = false; chartGate = null; rankTabDefault = null;
+    if (keep.prefs == null) localStorage.removeItem('dsh-music.prefs'); else localStorage.setItem('dsh-music.prefs', keep.prefs);
+    state.view = keep.view;
+    await histSvc.useChart(null);
+  }
+}
+
 /* 6) report */
 const fail = results.filter((r) => !r.ok);
 for (const r of results) console.log((r.ok ? 'PASS' : 'FAIL') + '  ' + r.name + (r.detail ? '  (' + r.detail + ')' : ''));
