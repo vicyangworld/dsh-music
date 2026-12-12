@@ -10616,6 +10616,23 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     check('§4.2 样式：列表 / 行 / 类别名 / 大小 / 说明 / 清空钮 / 忙的说明 / 结果行都在样式表里',
       [/\.dshm-data-list\{/, /\.dshm-data-row\{/, /\.dshm-data-text\{/, /\.dshm-data-name\{/, /\.dshm-data-size\{/, /\.dshm-data-what\{/, /\.dshm-data-clear:focus-visible\{/, /\.dshm-data-row-all/, /\.dshm-data-busy\{/, /\.dshm-data-other\{/, /\.dshm-data-kept\{/, /\.dshm-data-note\{/].every((re) => re.test(src)));
   }
+  /* ── 回归：正在播放页 .dshm-now-stage 只有左栏(.dshm-now-side)和右栏(.dshm-now-main)，歌词/队列在右栏内 ── */
+  {
+    const store = playerSvc.source;
+    const prevPlayer = store.getSnapshot();
+    const tr = { id: 'now-layout-1', title: 'We Own It', artist: '2 Chainz', album: 'Fast & Furious 6', duration: 228, audioUrl: '/dsh-music/audio/now-layout-1', source: 'netease' };
+    store.set({ ...prevPlayer, track: tr, queue: [tr], queueIndex: 0, position: 26, duration: 228, playing: true });
+    const lyrSnap = { trackId: tr.id, status: 'ready', error: null, data: { source: 'netease', synced: true, lines: [{ time: 20, text: 'Gunshots in the dark,' }] } };
+    const tree = expand(music({ ...baseProps, useUi: (sel) => sel({ ...uiStore.getSnapshot(), view: 'now' }), usePlayer: (sel) => sel(store.getSnapshot()), useLyrics: (sel) => sel(lyrSnap) }));
+    const stage = walk(tree).find((n) => cls(n) === 'dshm-now-stage');
+    const stageKids = stage ? (stage.children || []).filter((c) => c && typeof c === 'object').map((c) => cls(c)) : [];
+    const main = stage ? (stage.children || []).find((c) => c && typeof c === 'object' && cls(c) === 'dshm-now-main') : null;
+    const hasContentInMain = !!(main && walk(main).some((n) => /\bdshm-(?:lyrics|queue)\b/.test(cls(n))));
+    store.set(prevPlayer);
+    check('正在播放页布局：.dshm-now-stage 只有左栏(.dshm-now-side)和右栏(.dshm-now-main)，歌词/队列面板留在右栏内不掉出',
+      stageKids.length === 2 && stageKids[0] === 'dshm-now-side' && stageKids[1] === 'dshm-now-main' && hasContentInMain,
+      JSON.stringify({ stageKids, hasContentInMain }));
+  }
   /* 复原 */
   if (prefsKeep == null) localStorage.removeItem('dsh-music.prefs'); else localStorage.setItem('dsh-music.prefs', prefsKeep);
   if (loudKeep == null) localStorage.removeItem('dsh-music.loudness'); else localStorage.setItem('dsh-music.loudness', loudKeep);

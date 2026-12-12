@@ -13079,7 +13079,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                 onClick: () => setRightTab('queue'),
               }, h(IconQueue, { size: 13 }), t('tabNowQueue'), h('span', { className: 'dshm-count' }, String(queue.length)))),
             /* 三十八期：队列的形态键紧挨页签（与曲库同一枚 ListModeToggle） */
-            activeRightTab === 'queue' ? h(ListModeToggle, { key: 'lm', t, listMode, onToggle: setListMode, compact: true }) : null),
+            activeRightTab === 'queue' ? h(ListModeToggle, { key: 'lm', t, listMode, onToggle: setListMode, compact: true }) : null,
             activeRightTab === 'lyrics'
               ? h(LyricsPanel, { t, lyrics, player, useLyrics, usePlayer, bare: true })
               : h('div', { className: 'dshm-queue' },
@@ -13114,7 +13114,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                             onEnd: i !== queue.length - 1 ? () => player.moveInQueue(i, queue.length - 1) : null,
                             onRemove: () => player.removeFromQueue(i),
                           },
-                        })))),
+                        }))))),
           /* 同一首歌的歌词修正弹窗（队列顶上的入口也能打开） */
           fixOpen && track ? portalToBody(h(LyricsFixDialog, { t, track, lyrics, current: lyrSnap ? lyrSnap.data : null, onClose: () => setFixOpen(false) })) : null));
     }
