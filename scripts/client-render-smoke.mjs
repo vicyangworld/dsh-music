@@ -825,75 +825,80 @@ state.view = 'reco';
 const recoTree = expand(music(baseProps));
 check('reco renders', !!recoTree);
 check('reco row artist clickable', has(recoTree, (n) => cls(n) === 'dshm-srow-artist'));
-/* 三栏等高修（收口区）→ 三十二期「主打横幅 + 封面墙」后：每个区末尾仍是一个 .dshm-col-end 收口区（空区带 .dshm-col-empty 修饰），
- * 结构 = 图标徽章 + 标题（空区用 recoSectionEmpty）+ 可选正文 + 可选按钮；mock locale 回 key 本身。
- * 默认 mock 数据 today 1 / artist 1 / new 0：今日推荐有歌 → 墙，无收口区；歌手 1 位 → 常规收口；新歌空 → recoSectionEmpty + 该区的「换一批」按钮。 */
+/* 推荐页收敛改版：顶栏复用 .dshm-listbar + 分段 tab（今日 / 新歌 / 歌手 / 平台），去掉三栏遗留的 .dshm-col-end 收口区；
+ * 每次只渲染当前 tab 内容，空分栏用统一 EmptyState + 刷新的 .dshm-reco-cta 按钮。 */
 {
-  const texts = (node, out = []) => {
-    if (node == null) return out;
-    if (typeof node === 'string') { out.push(node); return out; }
-    if (Array.isArray(node)) { node.forEach((n) => texts(n, out)); return out; }
-    if (typeof node === 'object') texts(node.children, out);
-    return out;
-  };
   const byClass = (tree, name) => walk(tree).filter((n) => cls(n).split(' ').includes(name));
-  const shape = (end) => ({
-    empty: cls(end).split(' ').includes('dshm-col-empty'),
-    ico: byClass(end, 'dshm-col-end-ico').length,
-    title: texts(byClass(end, 'dshm-col-end-title')[0])[0],
-    body: texts(byClass(end, 'dshm-col-end-body')[0] || null)[0] || null,
-    cta: texts(byClass(end, 'dshm-col-end-cta')[0] || null)[0] || null,
-  });
-  const ends = byClass(recoTree, 'dshm-col-end');
-  check('reco: sections that end with an end zone are new (empty) + artist (filled); today has songs so it ends with the wall', ends.length === 2, 'count=' + ends.length);
-  const shapes = ends.map(shape);
-  check('reco: end zones carry section copy; empty section uses recoSectionEmpty + its CTA',
-    JSON.stringify(shapes.map((s) => [s.empty, s.title, s.body, s.cta])) === JSON.stringify([
-      [true, 'recoSectionEmpty', null, 'colEndNewCta'],
-      [false, 'colEndArtist', 'colEndArtistBody', null]]),
-    JSON.stringify(shapes));
-  check('reco: each end zone has one icon badge', shapes.every((s) => s.ico === 1), JSON.stringify(shapes.map((s) => s.ico)));
+  const bar = byClass(recoTree, 'dshm-listbar')[0];
+  const segTabs = bar ? walk(bar).filter((n) => n.type === 'button' && n.props.role === 'tab') : [];
+  check('reco uses shared .dshm-listbar with segmented tabs (no old .dshm-toolbar or .dshm-col-end)',
+    !!bar && !has(recoTree, (n) => cls(n).split(' ').includes('dshm-toolbar'))
+    && byClass(recoTree, 'dshm-col-end').length === 0
+    && segTabs.map((b) => b.props['data-reco-tab']).join(',') === 'today,new,artist'
+    && segTabs[0].props['aria-selected'] === true,
+    segTabs.map((b) => b.props['data-reco-tab']).join(','));
+
+  /* 新歌 tab 空态 → 统一 EmptyState + .dshm-reco-cta（点一下只刷 new 轴） */
+  recoRecordAxisDefault = 'new';
+  const newEmptyTree = expand(music(baseProps));
+  const newCta = byClass(newEmptyTree, 'dshm-reco-cta')[0];
+  check('reco: empty new tab renders EmptyState with recoSectionEmpty and refresh CTA (no .dshm-col-end)',
+    byClass(newEmptyTree, 'dshm-col-end').length === 0
+    && has(newEmptyTree, (n) => cls(n) === 'dshm-state-title' && textOf(n) === 'recoSectionEmpty')
+    && !!newCta,
+    JSON.stringify([byClass(newEmptyTree, 'dshm-col-end').length, !!newCta]));
   fetchCalls.length = 0; const fb = fetchBodies.length;
-  byClass(recoTree, 'dshm-col-end-cta')[0].props.onClick();
+  newCta.props.onClick();
   await new Promise((r) => setTimeout(r, 40));
   const refreshBodies = fetchBodies.slice(fb).filter((x) => x.url.includes('/reco/sections/refresh')).map((x) => x.body);
-  check('reco: new-section CTA refreshes the new axis only',
+  check('reco: new-tab empty CTA refreshes the new axis only',
     refreshBodies.length === 1 && /"axis":"new"/.test(refreshBodies[0]), JSON.stringify(refreshBodies));
-  /* 新歌区有内容时：非空收口（无 .dshm-col-empty），标题 colEndNew + 正文 + 按钮 */
+
+  /* 新歌 tab 有内容 → 直接封面墙，无 EmptyState / 收口区 */
   const savedRecoEnd = recoState;
   recoState = { ...recoState, sections: { ...recoState.sections,
     new: [{ title: '新曲', artist: '新歌手', coverUrl: null }, { title: '新曲2', artist: '新歌手', coverUrl: null }] } };
-  const newShapes = byClass(expand(music(baseProps)), 'dshm-col-end').map(shape);
-  check('reco: populated new section becomes a regular end zone (colEndNew + body + CTA)',
-    newShapes.length === 2 && !newShapes.some((s) => s.empty)
-      && JSON.stringify(newShapes[0]) === JSON.stringify({ empty: false, ico: 1, title: 'colEndNew', body: 'colEndNewBody', cta: 'colEndNewCta' }),
-    JSON.stringify(newShapes));
+  recoRecordAxisDefault = 'new';
+  const newFilledTree = expand(music(baseProps));
+  check('reco: populated new tab renders cover wall cleanly with no EmptyState or end zone',
+    byClass(newFilledTree, 'dshm-song').length === 2 && !has(newFilledTree, (n) => cls(n) === 'dshm-state') && byClass(newFilledTree, 'dshm-col-end').length === 0);
   recoState = savedRecoEnd;
-  /* 今日推荐为空：无横幅（< 3 首），今日区以空收口区结束，并带自己的「换一批」 */
+
+  /* 歌手 tab 有内容 → 圆形头像墙，无收口区 */
+  recoRecordAxisDefault = 'artist';
+  const artistTree = expand(music(baseProps));
+  check('reco: artist tab renders avatar grid with no end zone',
+    byClass(artistTree, 'dshm-ava').length === 1 && byClass(artistTree, 'dshm-col-end').length === 0);
+
+  /* 今日推荐为空 → 无横幅，统一 EmptyState + 刷新按钮（点一下只刷 today 轴） */
   const savedRecoToday = recoState;
   recoState = { ...recoState, sections: { ...recoState.sections, today: [] } };
   const emptyTree = expand(music(baseProps));
-  const emptyShapes = byClass(emptyTree, 'dshm-col-end').map(shape);
-  check('reco: empty today section → no hero, three end zones, today first with recoSectionEmpty + the today refresh CTA',
-    emptyShapes.length === 3 && JSON.stringify(emptyShapes[0]) === JSON.stringify({ empty: true, ico: 1, title: 'recoSectionEmpty', body: null, cta: 'recoRefresh' })
-    && !has(emptyTree, (n) => cls(n) === 'dshm-hero'), JSON.stringify(emptyShapes));
-  fetchCalls.length = 0;
-  byClass(emptyTree, 'dshm-col-end-cta')[0].props.onClick();
+  const todayCta = byClass(emptyTree, 'dshm-reco-cta')[0];
+  check('reco: empty today tab → no hero, EmptyState with recoSectionEmpty + today refresh CTA',
+    !has(emptyTree, (n) => /\bdshm-hero\b/.test(cls(n)))
+    && has(emptyTree, (n) => cls(n) === 'dshm-state-title' && textOf(n) === 'recoSectionEmpty')
+    && !!todayCta);
+  fetchCalls.length = 0; const fb2 = fetchBodies.length;
+  todayCta.props.onClick();
   await new Promise((r) => setTimeout(r, 40));
-  check('reco: the empty-today CTA refreshes the today axis only', fetchCalls.some((u) => String(u).includes('/reco/sections/refresh')));
+  const todayBodies = fetchBodies.slice(fb2).filter((x) => x.url.includes('/reco/sections/refresh')).map((x) => x.body);
+  check('reco: the empty-today CTA refreshes the today axis only',
+    todayBodies.length === 1 && /"axis":"today"/.test(todayBodies[0]), JSON.stringify(todayBodies));
   recoState = savedRecoToday;
-  check('reco: .dshm-col-end is a size container so the rich state is container-query gated',
-    /^\.dshm-col-end\{[^}]*container-type:size/m.test(src) && /@container \(min-height:160px\)/.test(src));
+
+  check('reco: obsolete .dshm-col-end CSS is cleaned up', !/\.dshm-col-end\{/.test(src));
   const keyCount = (name) => (src.match(new RegExp('\\b' + name + ':', 'g')) || []).length;
-  const endKeys = ['colEndToday', 'colEndArtist', 'colEndNew', 'colEndTodayBody', 'colEndArtistBody', 'colEndNewBody', 'colEndNewCta'];
-  check('reco: colEnd* locale keys present in both zh and en', endKeys.every((k) => keyCount(k) === 2),
-    JSON.stringify(endKeys.map((k) => [k, keyCount(k)])));
+  const tabKeys = ['recoTabToday', 'recoTabNew', 'recoTabArtist', 'recoTabPlatform'];
+  check('reco: recoTab* locale keys present in both zh and en and dead colEnd* keys removed',
+    tabKeys.every((k) => keyCount(k) === 2) && keyCount('colEndToday') === 0,
+    JSON.stringify(tabKeys.map((k) => [k, keyCount(k)])));
 }
 
-/* 4x) 十期：三栏各自「重新推荐」 + 播放按钮缓存转圈 */
+/* 4x) 十期：按当前 tab 刷新本栏 + 播放按钮缓存转圈 */
 const refreshBtns = walk(recoTree).filter((n) => /dshm-col-refresh/.test(cls(n)));
-check('reco shows one refresh button per column', refreshBtns.length === 3, 'count=' + refreshBtns.length);
-check('reco refresh buttons are enabled', refreshBtns.every((b) => !b.props.disabled));
+check('reco top bar shows one refresh button for the active local tab', refreshBtns.length === 1, 'count=' + refreshBtns.length);
+check('reco refresh button is enabled', refreshBtns.every((b) => !b.props.disabled));
 fetchCalls.length = 0;
 refreshBtns[0].props.onClick();
 await new Promise((r) => setTimeout(r, 40));
@@ -904,9 +909,14 @@ const savedRecoSpin = recoState;
 recoState = { ...recoState, refreshing: { today: true, artist: false, new: false } };
 const spinColTree = expand(music(baseProps));
 const loaders = walk(spinColTree).filter((n) => cls(n) === 'dshm-col-loading');
-check('refreshing column shows exactly one column loader', loaders.length === 1, 'count=' + loaders.length);
-check('refreshing column keeps the other columns intact',
-  walk(spinColTree).filter((n) => /dshm-col-refresh/.test(cls(n)) && n.props.disabled).length === 1);
+check('refreshing active tab shows its loader and disables its refresh button',
+  loaders.length === 1 && walk(spinColTree).filter((n) => /dshm-col-refresh/.test(cls(n)) && n.props.disabled).length === 1,
+  'count=' + loaders.length);
+recoRecordAxisDefault = 'artist';
+const otherTabTree = expand(music(baseProps));
+check('refreshing today keeps other tabs unaffected (no loader, refresh enabled)',
+  walk(otherTabTree).filter((n) => cls(n) === 'dshm-col-loading').length === 0
+  && walk(otherTabTree).filter((n) => /dshm-col-refresh/.test(cls(n)) && !n.props.disabled).length === 1);
 recoState = savedRecoSpin;
 
 const warmSvc = (services['music'] || {}).warm;
@@ -5197,6 +5207,24 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     && /className: cx\('dshm-song', isCurrent && 'dshm-song-current', pending && 'dshm-song-busy', failed && 'dshm-song-fail'\)/.test(src)
     && /function SongRow\([\s\S]{0,400}useWarmState\(item, warm, useWarm, t\)/.test(src) && /function SongTile\([\s\S]{0,400}useWarmState\(item, warm, useWarm, t\)/.test(src)
     && /h\(failed \? IconAlert : isCurrent && playing \? IconPause : IconPlay, \{ size: 18 \}\)/.test(src));
+  /* 回归（搜「摇篮」本地零命中 → 渲染网络结果墙 → 整页报 useWarm is not defined）：视图里用到的每个 prop，参数表都得解构出来，调用处也得传进去。 */
+  {
+    const viewNames = ['LibraryView', 'RecoView', 'ArtistPageView', 'HistoryView'];
+    const missing = [];
+    for (const name of viewNames) {
+      const head = src.match(new RegExp('function ' + name + '\\(\\{([^}]*)\\}\\)'));
+      if (!head) { missing.push(name + ': signature not found'); continue; }
+      const body = src.slice(head.index, src.indexOf('\n    function ', head.index + 10) < 0 ? src.length : src.indexOf('\n    function ', head.index + 10));
+      const declared = new Set(head[1].split(',').map((s) => s.trim().split(/[=:]/)[0].trim()).filter(Boolean));
+      for (const hook of ['useWarm', 'useLikes', 'useLibrary', 'usePlayer', 'useHistory', 'useArtistImages', 'useDownload']) {
+        if (new RegExp('\\b' + hook + '\\b').test(body) && !declared.has(hook)) missing.push(name + ' uses ' + hook + ' but does not declare it');
+      }
+    }
+    const propsHead = src.match(/const libraryProps = \{([\s\S]*?)\};/);
+    if (!propsHead || !/\buseWarm\b/.test(propsHead[1])) missing.push('libraryProps does not pass useWarm');
+    check('every view that reads a store hook (useWarm / useLikes / …) declares it in its parameter list, and libraryProps passes useWarm (search with no local hits renders the remote wall)',
+      missing.length === 0, missing.join('; '));
+  }
   /* 实机（1073px 宽的 GUI）量到：行里文字列只有 99px，「试听准备中，请稍候…」要 118px 会被截成「试听准备中，请…」。
      所以行里换短句、按钮 title 仍留全句；状态文字像理由一样最多两行（错误原因能读完）；忙行的轻闪落在忙底色而不是透明。 */
   const keyCount = (name) => (src.match(new RegExp('\\b' + name + ':', 'g')) || []).length;
@@ -5242,8 +5270,8 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
 }
 
 /* 5zz-b) 三十二期：推荐页「主打横幅 + 封面墙」——横幅挑歌（意外之喜 > 第一首有封面 > today[0]）、
- * 今日推荐按推荐理由分组（因为你常听 X / 换换口味 / 意外之喜 / 更多推荐），主打那首从墙里拿掉；
- * 组头「播放这组」只预热本组；tile 点一下只预热这一首（原推荐行语义）；< 3 首不做横幅；歌手是圆头像墙，点开进歌手页。 */
+/* 收敛推荐页：紧凑主打横幅（与曲库 TabHero 同款，封面本身即播放键，无 TOC / 无按钮排）+ 一整面连续封面墙；
+ * tile 点一下只预热这一首；顶栏播放键预热整栏；< 3 首不做横幅；歌手 tab 是圆头像墙，点开进歌手页。 */
 {
   const warmSvc = (services['music'] || {}).warm;
   const savedReco = recoState;
@@ -5259,60 +5287,47 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   ];
   recoState = { ...recoState, status: 'ready', generatedAt: 1794000000000, sections: { today, artist: [{ name: '歌手甲', genreHint: '摇滚' }, { name: '歌手乙' }], new: [{ title: '新曲', artist: '新歌手', coverUrl: null }] } };
   uiStore.set({ view: 'reco', theme: 'classic', artistName: null, toast: null, downloadFloat: null });
-  const tree = expand(music({ ...baseProps, useUi: (sel) => sel(uiStore.getSnapshot()) }));
-  const hero = walk(tree).find((n) => cls(n) === 'dshm-hero');
-  check('reco hero: appears with ≥3 songs and leads with the surprise pick (has a cover); title / artist · album / group name / kicker with the date',
-    !!hero && textOf(walk(hero).find((n) => n.type === 'h2')) === '大風吹'
+  const renderNow = () => expand(music({ ...baseProps, useUi: (sel) => sel(uiStore.getSnapshot()) }));
+  const tree = renderNow();
+  const hero = walk(tree).find((n) => /\bdshm-reco-hero\b/.test(cls(n)));
+  check('reco hero: compact TabHero-style banner appears with ≥3 songs, leads with surprise pick, no TOC / button row / why line',
+    !!hero && /\bdshm-hero-compact\b/.test(cls(hero))
+    && textOf(walk(hero).find((n) => n.type === 'h2')) === '大風吹'
     && has(hero, (n) => cls(n) === 'dshm-hero-sub' && textOf(n) === '草東沒有派對')
-    && has(hero, (n) => cls(n) === 'dshm-hero-why' && textOf(n) === 'groupSurprise')
-    && has(hero, (n) => cls(n) === 'dshm-hero-kicker' && /^colToday · /.test(textOf(n))),
-    hero ? JSON.stringify(walk(hero).filter((n) => /\bdshm-hero-(kicker|title|sub|why)\b/.test(cls(n))).map(textOf)) : 'no hero');
-  const tocRows = walk(hero || null).filter((n) => cls(n) === 'dshm-hero-toc-row')
-    .map((n) => [textOf(walk(n).find((x) => cls(x).split(' ').includes('dshm-hero-toc-name'))), textOf(walk(n).find((x) => cls(x).split(' ').includes('dshm-hero-toc-n')))]);
-  check('reco hero: TOC lists the wall groups in order with counts (hero song removed from its group) and the foot line counts new + artists',
-    JSON.stringify(tocRows) === JSON.stringify([['groupBecause', '2'], ['groupBecause', '1'], ['groupExplore', '1'], ['groupMore', '1']])
-    && has(hero, (n) => cls(n) === 'dshm-hero-toc-title' && textOf(n) === 'heroTocTitle')
-    && has(hero, (n) => cls(n) === 'dshm-hero-toc-foot' && textOf(n) === 'heroTocFoot'), JSON.stringify(tocRows));
-  const heroPlay = walk(hero || null).find((n) => /\bdshm-hero-play\b/.test(cls(n)));
-  const heroAll = walk(hero || null).find((n) => /\bdshm-hero-ghost\b/.test(cls(n)));
-  check('reco hero: 先听这首 and 播放全部 buttons exist with copy, and the today refresh button lives in the hero', !!heroPlay && textOf(heroPlay) === 'heroPlay' && !!heroAll && textOf(heroAll) === 'heroPlayAll'
-    && has(hero, (n) => /dshm-col-refresh/.test(cls(n))));
+    && has(hero, (n) => cls(n) === 'dshm-hero-kicker' && /^colToday · /.test(textOf(n)))
+    && !has(hero, (n) => /\bdshm-hero-(toc|why|acts|ghost)\b/.test(cls(n))),
+    hero ? JSON.stringify(walk(hero).filter((n) => /\bdshm-hero-(kicker|title|sub)\b/.test(cls(n))).map(textOf)) : 'no hero');
+  const heroPlay = walk(hero || null).find((n) => n.type === 'button' && /\bdshm-reco-hero-play\b/.test(cls(n)));
+  const barPlayAll = walk(tree).find((n) => n.type === 'button' && /\bdshm-col-play\b/.test(cls(n)));
+  check('reco hero: cover itself is the play button (dshm-alb-hero-play), top bar holds play-all and refresh',
+    !!heroPlay && /\bdshm-alb-hero-play\b/.test(cls(heroPlay)) && heroPlay.props.title === 'heroPlay'
+    && !!barPlayAll && walk(tree).filter((n) => /dshm-col-refresh/.test(cls(n))).length === 1);
   const gheads = walk(tree).filter((n) => cls(n) === 'dshm-ghead');
   const tiles = walk(tree).filter((n) => cls(n).split(' ').includes('dshm-song'));
   const walls = walk(tree).filter((n) => cls(n) === 'dshm-wall');
-  check('reco wall: today is grouped into 4 heads (Beyond ×2, 周傳雄 ×1, explore ×1, more ×1), 5 tiles + 1 new tile, walls = 4 groups + new; no 3-column layout left',
-    gheads.length === 4 && tiles.length === 6 && walls.length === 5
-    && gheads.map((g) => textOf(walk(g).find((x) => cls(x) === 'dshm-gcount'))).join(',') === '2,1,1,1'
-    && !has(tree, (n) => /dshm-columns|dshm-column/.test(cls(n))),
+  check('reco wall: today renders ONE continuous cover wall (5 remaining tiles, no sub-groups, no other tabs mixed in)',
+    gheads.length === 0 && tiles.length === 5 && walls.length === 1
+    && !has(tree, (n) => /dshm-columns|dshm-column|dshm-gsec/.test(cls(n))),
     JSON.stringify({ gheads: gheads.length, tiles: tiles.length, walls: walls.length }));
   const tags = walk(tree).filter((n) => cls(n) === 'dshm-song-tag').map(textOf);
-  check('reco wall: explore tiles carry the scene tag parsed from the reason; other tiles have none', JSON.stringify(tags) === JSON.stringify(['运动']), JSON.stringify(tags));
+  check('reco wall: explore tiles still carry the scene tag parsed from the reason; other tiles stay clean', JSON.stringify(tags) === JSON.stringify(['运动']), JSON.stringify(tags));
   const tileOf = (title) => tiles.find((r) => has(r, (n) => cls(n).split(' ').includes('dshm-srow-title') && textOf(n) === title));
   check('reco wall: tile title block is clickable and the artist name is a button opening the artist page', !!tileOf('光辉岁月')
     && typeof walk(tileOf('光辉岁月')).find((n) => cls(n) === 'dshm-song-text').props.onClick === 'function'
     && typeof walk(tileOf('光辉岁月')).find((n) => cls(n) === 'dshm-srow-artist').props.onClick === 'function');
-  const avas = walk(tree).filter((n) => cls(n) === 'dshm-ava');
-  check('reco artists: avatar cards with genre hint, inside the artist section with its end zone', avas.length === 2 && has(avas[0], (n) => (n.children || []).includes('摇滚'))
-    && !!walk(tree).find((n) => cls(n) === 'dshm-sec' && n.props['data-axis'] === 'artist' && has(n, (x) => cls(x).split(' ').includes('dshm-col-end'))));
   /* 播放语义 */
   const pend = () => Object.keys(warmSvc.source.getSnapshot().pending).length;
-  const gplay = walk(tree).filter((n) => /\bdshm-ghead-play\b/.test(cls(n)));
-  check('reco wall: every group head has a 播放这组 button', gplay.length === 4 && gplay.every((b) => typeof b.props.onClick === 'function'));
-  gplay[1].props.onClick();
-  check('reco: 播放这组 warms only that group\'s songs (周傳雄 group = 1)', pend() === 1, 'pending=' + pend());
-  for (let i = 0; i < 30 && warmSvc.source.getSnapshot().running; i++) await tick();
-  warmSvc.source.set({ rows: [], pending: {}, running: false });
   walk(tileOf('Lose Yourself')).find((n) => cls(n) === 'dshm-song-cover').props.onClick({ stopPropagation: noop, currentTarget: { closest: () => null } });
-  check('reco: clicking a tile warms just that song (same as the old row)', pend() === 1 && Object.keys(warmSvc.source.getSnapshot().pending)[0].includes('lose yourself'), JSON.stringify(Object.keys(warmSvc.source.getSnapshot().pending)));
+  check('reco: clicking a tile warms just that song', pend() === 1 && Object.keys(warmSvc.source.getSnapshot().pending)[0].includes('lose yourself'), JSON.stringify(Object.keys(warmSvc.source.getSnapshot().pending)));
   for (let i = 0; i < 30 && warmSvc.source.getSnapshot().running; i++) await tick();
   warmSvc.source.set({ rows: [], pending: {}, running: false });
   heroPlay.props.onClick();
-  check('reco: 先听这首 warms the hero song only', pend() === 1 && Object.keys(warmSvc.source.getSnapshot().pending)[0].includes('大风吹') /* likeKey 繁→简 + 小写 */);
-  /* 三十二期④：横幅按钮自己会说状态——预热中转圈禁用；失败变 ⚠ 可重试；12 秒后回 ▶ */
-  const heroBtn = () => walk(expand(music({ ...baseProps, useUi: (sel) => sel(uiStore.getSnapshot()) }))).find((n) => cls(n).split(' ').includes('dshm-hero-play'));
+  check('reco: clicking the hero cover warms the hero song only', pend() === 1 && Object.keys(warmSvc.source.getSnapshot().pending)[0].includes('大风吹'));
+  const heroBtn = () => walk(renderNow()).find((n) => n.type === 'button' && cls(n).split(' ').includes('dshm-reco-hero-play'));
   let hb = heroBtn();
-  check('reco: while the hero song warms, 先听这首 spins and is disabled (aria-busy, title = full 请稍候 copy)',
-    /\bdshm-chipbtn-busy\b/.test(cls(hb)) && hb.props.disabled === true && hb.props['aria-busy'] === 'true' && hb.props.title === 'previewLoading' && has(hb, (n) => cls(n) === 'dshm-spin'),
+  check('reco: while the hero song warms, the cover button spins and is disabled (aria-busy, data-state=busy, title = previewLoading)',
+    /\bdshm-chipbtn-busy\b/.test(cls(hb)) && hb.props.disabled === true && hb.props['aria-busy'] === 'true' && hb.props['data-state'] === 'busy'
+    && hb.props.title === 'previewLoading' && has(hb, (n) => cls(n) === 'dshm-spin'),
     JSON.stringify([cls(hb), hb.props.title]));
   for (let i = 0; i < 30 && warmSvc.source.getSnapshot().running; i++) await tick();
   warmSvc.source.set({ rows: [], pending: {}, running: false });
@@ -5322,37 +5337,42 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   await tick();
   previewMock = null;
   hb = heroBtn();
-  check('reco: a failed hero preview turns the button into a red ⚠ that still retries (title = previewFail：原因, enabled)',
-    /\bdshm-hero-play-fail\b/.test(cls(hb)) && hb.props.disabled !== true && hb.props.title === 'previewFail：下载管线正在运行'
+  check('reco: a failed hero preview turns the cover key into a red ⚠ that still retries (data-state=error, enabled)',
+    /\bdshm-hero-play-fail\b/.test(cls(hb)) && hb.props['data-state'] === 'error' && hb.props.disabled !== true && hb.props.title === 'previewFail：下载管线正在运行'
     && has(hb, (n) => n.type === 'svg') && !has(hb, (n) => cls(n) === 'dshm-spin'), JSON.stringify([cls(hb), hb.props.title]));
   warmSvc.source.set({ rows: [], pending: {}, running: false });
   hb = heroBtn();
-  check('reco: once the 12s row is gone the hero button is back to ▶ (heroPlay)', !/\bdshm-hero-play-fail\b/.test(cls(hb)) && hb.props.title === 'heroPlay' && hb.props.disabled !== true);
+  check('reco: once the error row clears the hero cover button returns to ▶ (heroPlay)', !/\bdshm-hero-play-fail\b/.test(cls(hb)) && hb.props.title === 'heroPlay' && hb.props.disabled !== true);
   warmSvc.source.set({ rows: [], pending: {}, running: false });
-  heroAll.props.onClick();
-  check('reco: 播放全部 warms the whole today list (hero included = 6)', pend() === 6, 'pending=' + pend());
+  barPlayAll.props.onClick();
+  check('reco: top-bar play-all warms the whole today list (hero included = 6)', pend() === 6, 'pending=' + pend());
   for (let i = 0; i < 30 && warmSvc.source.getSnapshot().running; i++) await tick();
   warmSvc.source.set({ rows: [], pending: {}, running: false });
-  /* 少于 3 首：不做横幅，全部上墙，今日区头自己带刷新按钮（仍是 3 个刷新按钮） */
+  /* 少于 3 首：不做横幅，两首歌直接上墙 */
   recoState = { ...recoState, sections: { ...recoState.sections, today: today.slice(0, 2) } };
-  const small = expand(music({ ...baseProps, useUi: (sel) => sel(uiStore.getSnapshot()) }));
-  check('reco: fewer than 3 songs → no hero, both songs on the wall, still 3 refresh buttons (today head / new / artist)',
-    !has(small, (n) => cls(n) === 'dshm-hero') && walk(small).filter((n) => cls(n).split(' ').includes('dshm-song')).length === 3
-    && walk(small).filter((n) => /dshm-col-refresh/.test(cls(n))).length === 3);
-  /* 歌手卡点开进歌手页 */
-  const smallAva = walk(small).find((n) => cls(n) === 'dshm-ava');
-  walk(smallAva).find((n) => /\bdshm-ava-btn\b/.test(cls(n))).props.onClick();
+  const small = renderNow();
+  check('reco: fewer than 3 songs → no hero, both songs on the wall, top bar still has 1 refresh button',
+    !has(small, (n) => /\bdshm-hero\b/.test(cls(n))) && walk(small).filter((n) => cls(n).split(' ').includes('dshm-song')).length === 2
+    && walk(small).filter((n) => /dshm-col-refresh/.test(cls(n))).length === 1);
+  /* 歌手 tab：圆形头像墙，点开进歌手页 */
+  recoRecordAxisDefault = 'artist';
+  const artistView = renderNow();
+  const avas = walk(artistView).filter((n) => cls(n) === 'dshm-ava');
+  check('reco artists tab: avatar cards with genre hint, inside data-axis=artist section, no end zone',
+    avas.length === 2 && has(avas[0], (n) => (n.children || []).includes('摇滚'))
+    && !!walk(artistView).find((n) => cls(n) === 'dshm-sec' && n.props['data-axis'] === 'artist')
+    && !has(artistView, (n) => cls(n).split(' ').includes('dshm-col-end')));
+  walk(avas[0]).find((n) => /\bdshm-ava-btn\b/.test(cls(n))).props.onClick();
   const afterAva = uiStore.getSnapshot();
   check('reco: clicking an artist card opens that artist page', afterAva.view !== 'reco' && afterAva.artistName === '歌手甲', JSON.stringify({ view: afterAva.view, artistName: afterAva.artistName }));
   uiStore.set({ view: 'reco', artistName: null, navStack: [] });
-  /* TOC 行点击：有节点就 scrollIntoView，没有也不抛 */
-  const toc = walk(hero).find((n) => cls(n) === 'dshm-hero-toc-row');
-  let threw = false; try { toc.props.onClick(); } catch (e) { threw = true; }
-  check('reco: TOC row click is safe without DOM refs', !threw);
-  /* locale：zh / en 都有新键 */
+  /* locale：留存键成对，已淘汰的 TOC / 分组键清理干净 */
   const keyCount = (name) => (src.match(new RegExp('\\b' + name + ':', 'g')) || []).length;
-  const keys = ['heroPlay', 'heroPlayAll', 'heroTocTitle', 'heroTocFoot', 'groupBecause', 'groupExplore', 'groupSurprise', 'groupMore', 'groupPlay'];
-  check('reco: hero / group locale keys exist in zh + en', keys.every((k) => keyCount(k) === 2), JSON.stringify(keys.map((k) => [k, keyCount(k)])));
+  const keepKeys = ['heroPlay', 'groupPlay', 'recoTabToday', 'recoTabNew', 'recoTabArtist', 'recoTabPlatform'];
+  const dropKeys = ['heroPlayAll', 'heroTocTitle', 'heroTocFoot', 'groupBecause', 'groupExplore', 'groupSurprise', 'groupMore'];
+  check('reco: kept hero/tab locale keys exist in zh + en and retired TOC/group keys are gone',
+    keepKeys.every((k) => keyCount(k) === 2) && dropKeys.every((k) => keyCount(k) === 0),
+    JSON.stringify([keepKeys.map((k) => [k, keyCount(k)]), dropKeys.map((k) => [k, keyCount(k)])]));
   recoState = savedReco;
   uiStore.set({ view: 'library', artistName: null, downloadFloat: null, navStack: [] });
 }
@@ -11687,22 +11707,37 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       openView: (v, extra2) => openedViews.push([v, extra2 || null]),
       ...extra,
     }));
+    const renderPlatformTab = (extra = {}) => {
+      recoRecordAxisDefault = 'platform';
+      return renderReco(extra);
+    };
 
-    let tree = renderReco();
+    /* 默认今日 tab：顶栏分段出现第 4 个「平台」tab，今日内容保持纯净、不被平台区打断 */
+    const todayTree = renderReco();
+    const recoSegTabs = walk(todayTree).filter((n) => n.type === 'button' && n.props['data-reco-tab']);
+    check(P + '顶栏分段出现「平台」独立 tab，今日 tab 保持独立不被打断',
+      recoSegTabs.map((b) => b.props['data-reco-tab']).join(',') === 'today,new,artist,platform'
+      && textOf(todayTree).includes('本地今推')
+      && !walk(todayTree).some((n) => n.type === 'section' && n.props['data-axis'] === 'platform'),
+      recoSegTabs.map((b) => b.props['data-reco-tab']).join(','));
+
+    let tree = renderPlatformTab();
     const sec = walk(tree).find((n) => n.type === 'section' && n.props['data-axis'] === 'platform');
     const tabs = sec ? walk(sec).filter((n) => n.type === 'button' && n.props.role === 'tab') : [];
-    check(P + '推荐页出现「平台推荐」独立分区与三家品牌切换胶囊（保留各自品牌类与登录状态点）',
+    check(P + '切到「平台」tab 出现三家品牌切换胶囊（保留各自品牌类与登录状态点），且无外框卡片 / 无未样式化 h3 / 无封面黑标',
       !!sec && tabs.length === 3
       && tabs[0].props['data-provider'] === 'netease' && cls(tabs[0]).includes('dshm-prv-netease') && tabs[0].props['aria-selected'] === 'true'
       && tabs[1].props['data-provider'] === 'qq' && cls(tabs[1]).includes('dshm-prv-qq') && !walk(tabs[1]).some((n) => cls(n).includes('dshm-preco-dot-on'))
-      && tabs[2].props['data-provider'] === 'qishui' && walk(tabs[2]).some((n) => cls(n).includes('dshm-preco-dot-on')),
+      && tabs[2].props['data-provider'] === 'qishui' && walk(tabs[2]).some((n) => cls(n).includes('dshm-preco-dot-on'))
+      && !has(sec, (n) => cls(n).includes('dshm-preco-panel') || cls(n).includes('dshm-gtitle') || cls(n).includes('dshm-song-tag')),
       tabs.map((x) => x.props['data-provider'] + ':' + cls(x)).join('|'));
 
-    /* 每日推荐歌曲 + 推荐歌单并列存在，且本地推荐分区未被扰动 */
+    /* 每日推荐歌曲 + 推荐歌单并列存在（各自采用统一 .dshm-ghead-name 细线头） */
     const dailySub = walk(sec).find((n) => n.props && n.props['data-sub'] === 'daily');
     const plSub = walk(sec).find((n) => n.props && n.props['data-sub'] === 'playlists');
-    check(P + '已登录平台展示「每日推荐歌曲」和「推荐歌单」子块，且不扰动本地推荐',
-      !!dailySub && !!plSub && textOf(dailySub).includes('云日推一') && textOf(plSub).includes('深夜民谣精选') && textOf(tree).includes('本地今推'),
+    check(P + '已登录平台展示「每日推荐歌曲」和「推荐歌单」子块',
+      !!dailySub && !!plSub && textOf(dailySub).includes('云日推一') && textOf(plSub).includes('深夜民谣精选')
+      && has(dailySub, (n) => cls(n) === 'dshm-ghead-name') && has(plSub, (n) => cls(n) === 'dshm-ghead-name'),
       JSON.stringify([!!dailySub, !!plSub]));
 
     /* 点分区播放按钮 → 走 player.playTracks + online:netease:<id> */
@@ -11714,8 +11749,6 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       JSON.stringify(played[0]));
 
     /* 点推荐歌单卡片 → 复用 OnlinePlaylistView（openView library/playlists + online.openPlaylist） */
-    /* OnlinePlaylistItem 的非墙形态：整卡是一个 .dshm-plcard-main 按钮，文案走 t()（冒烟里回 key），按类名找 */
-    /* OnlinePlaylistItem 墙形态：role=listitem 的卡片里有播放按钮，点它走 onOpen；文案走 t()（冒烟里回 key），按结构找 */
     const plTile = walk(plSub).find((n) => n.props && n.props.role === 'listitem');
     const plTileBtn = plTile ? walk(plTile).find((n) => n.type === 'button') : null;
     plTileBtn.props.onClick({ stopPropagation() {} });
@@ -11732,16 +11765,16 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       prCalls.includes('refresh:netease') && platSvc.source.getSnapshot().byProvider.netease.data.songs[0].title === '刷新后的日推',
       JSON.stringify(prCalls));
 
-    /* 切换到未登录平台 QQ → 仅分区内引导登录，并记住选择到现有 dsh-music.prefs */
+    /* 切换到未登录平台 QQ → 仅分区内无框 EmptyState 引导登录，并记住选择到现有 dsh-music.prefs */
     tabs[1].props.onClick();
     await settlePr();
-    tree = renderReco();
+    tree = renderPlatformTab();
     const qqSec = walk(tree).find((n) => n.type === 'section' && n.props['data-axis'] === 'platform');
     const authBox = qqSec ? walk(qqSec).find((n) => cls(n).includes('dshm-preco-auth')) : null;
     const goLoginBtn = authBox ? walk(authBox).find((n) => n.type === 'button' && cls(n).includes('dshm-preco-login-btn')) : null;
     const savedPrefs = JSON.parse(localStorage.getItem('dsh-music.prefs') || '{}');
-    check(P + '切到未登录平台（QQ）显示分区内登录引导且记忆到 prefs.recoPlatform（不增存储键）',
-      !!authBox && !!goLoginBtn && textOf(authBox).includes('platformRecoNeedLogin') && savedPrefs.recoPlatform === 'qq' && textOf(tree).includes('本地今推'),
+    check(P + '切到未登录平台（QQ）显示分区内无框登录引导且记忆到 prefs.recoPlatform（不增存储键）',
+      !!authBox && !!goLoginBtn && has(authBox, (n) => cls(n) === 'dshm-state') && textOf(authBox).includes('platformRecoNeedLogin') && savedPrefs.recoPlatform === 'qq',
       JSON.stringify([!!authBox, savedPrefs.recoPlatform]));
     /* 「前往设置登录」走 MusicPanel 自己的 openSettings('liked')（与曲库页的登录入口同一通道）→ ui 切到 settings/liked */
     state.view = 'reco';
@@ -11756,19 +11789,19 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     platSvc.select('netease');
     await platSvc.refresh('netease');
     await settlePr();
-    tree = renderReco();
+    tree = renderPlatformTab();
     const expSec = walk(tree).find((n) => n.type === 'section' && n.props['data-axis'] === 'platform');
     check(P + '接口返回 401（authExpired）时自动转成登录过期引导，不弹全局报错',
       !!expSec && textOf(expSec).includes('platformRecoAuthExpired')
       && platSvc.source.getSnapshot().platforms.find((p) => p.id === 'netease').signedIn === false,
       expSec ? textOf(expSec).slice(0, 80) : 'missing');
 
-    /* 冷启动 / 本地推荐未生成时，平台推荐独立分区依然可见 */
+    /* 冷启动 / 本地推荐未生成时，切到平台 tab 依然照常可用 */
     platSvc.select('qishui');
     await settlePr();
-    tree = renderReco({ useReco: (sel) => sel({ status: 'idle', sections: null }) });
+    tree = renderPlatformTab({ useReco: (sel) => sel({ status: 'idle', sections: null }) });
     const coldSec = walk(tree).find((n) => n.type === 'section' && n.props['data-axis'] === 'platform');
-    check(P + '本地推荐冷启动（尚未生成）时，平台推荐独立分区照常可用',
+    check(P + '本地推荐冷启动（尚未生成）时，平台推荐独立 tab 照常可用',
       !!coldSec && textOf(coldSec).includes('汽水日推'),
       coldSec ? textOf(coldSec).slice(0, 80) : 'missing');
 
