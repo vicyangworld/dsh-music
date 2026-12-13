@@ -12,7 +12,9 @@
  *   - userPlaylists(account)：我的歌单（清单 §3.17）→ `[{ id, name, coverUrl, trackCount, kind, creator, specialType }]`，
  *     kind ∈ own 我建的 / collect 收藏别人的；caps.playlistKinds 说明这家有哪几组。
  *   - playlistTracks(account, id, { offset, limit })：歌单一页 → `{ playlist, tracks, offset, more }`。
- * 加平台 = 在这里加一份 spec；liked-sync / 平台核实层 / 取流按能力调用，不用改。
+ *   - dailySongs(account, opts)：平台每日推荐歌曲（登录态）→ `[{ platformId, title, artist, album, durationMs, coverUrl, reason }]`。
+ *   - recommendedPlaylists(account, opts)：平台推荐歌单（登录态）→ `[{ id, name, coverUrl, trackCount, playCount, reason, creator }]`。
+ * 加平台 = 在这里加一份 spec；liked-sync / 平台核实层 / 取流 / 平台推荐按能力调用，不用改。
  */
 import { createNetease } from './netease.js'
 import { createQQMusic } from './qqmusic.js'
@@ -23,7 +25,7 @@ export const SPECS = [
   {
     id: 'netease',
     label: '网易云音乐',
-    caps: { qr: true, likedTracks: true, account: true, verifyDetail: true, search: true, newReleases: true, stream: true, userPlaylists: true, playlistKinds: ['own', 'collect'] },
+    caps: { qr: true, likedTracks: true, account: true, verifyDetail: true, search: true, newReleases: true, stream: true, userPlaylists: true, playlistKinds: ['own', 'collect'], dailySongs: true, recommendedPlaylists: true },
     create: () => createNetease({}),
     account: (p, cookie) => p.account(cookie),
     likedTracks: (p, account) => p.likedTracks(account.cookie, account.uid),
@@ -33,6 +35,8 @@ export const SPECS = [
     userPlaylists: (p, account) => p.userPlaylists(account.cookie, account.uid),
     /* 歌单一页 → { playlist:{ id, name, coverUrl, trackCount }, tracks, offset, more } */
     playlistTracks: (p, account, id, page) => p.playlistTracks(account.cookie, id, page),
+    dailySongs: (p, account, opts) => p.dailySongs(account.cookie, opts),
+    recommendedPlaylists: (p, account, opts) => p.recommendedPlaylists(account.cookie, opts),
     verifyDetail: (p, id) => p.songDetails(undefined, [id]).then((map) => {
       const s = map.get(String(id))
       return s && {
@@ -46,7 +50,7 @@ export const SPECS = [
   {
     id: 'qq',
     label: 'QQ 音乐',
-    caps: { cookie: true, likedTracks: true, account: true, verifyDetail: true, search: true, stream: true, userPlaylists: true, playlistKinds: ['own'] },
+    caps: { cookie: true, likedTracks: true, account: true, verifyDetail: true, search: true, stream: true, userPlaylists: true, playlistKinds: ['own'], dailySongs: true, recommendedPlaylists: true },
     create: () => createQQMusic({}),
     /* QQ 的登录态就是 Cookie 本体：probe 既校验也探测「我喜欢」歌单 */
     /* 第三参是落盘账号对象：有 account 方法的平台（fake/未来平台）直接用它刷新，没有才走 probe */
@@ -56,6 +60,8 @@ export const SPECS = [
     stream: (p, account, quality) => p.stream(account.cookie, account.platformId, quality),
     userPlaylists: (p, account) => p.userPlaylists(account.cookie),
     playlistTracks: (p, account, id, page) => p.playlistTracks(account.cookie, id, page),
+    dailySongs: (p, account, opts) => p.dailySongs(account.cookie, opts),
+    recommendedPlaylists: (p, account, opts) => p.recommendedPlaylists(account.cookie, opts),
     verifyDetail: (p, id) => p.songDetails([id]).then((map) => {
       const s = map.get(String(id))
       return s && {
@@ -69,7 +75,7 @@ export const SPECS = [
   {
     id: 'qishui',
     label: '汽水音乐',
-    caps: { qr: true, likedTracks: true, account: true, verifyDetail: true, stream: true, userPlaylists: true, playlistKinds: ['own'] },
+    caps: { qr: true, likedTracks: true, account: true, verifyDetail: true, stream: true, userPlaylists: true, playlistKinds: ['own'], dailySongs: true, recommendedPlaylists: false },
     /* 签名器由 main.js 注入（本机 Chrome + 官方 bdms.js）；没有就退回未签名直连 */
     create: ({ signer, logger }) => createQishui({ signer, logger }),
     account: (p, cookie) => p.account(cookie),
@@ -78,6 +84,7 @@ export const SPECS = [
     stream: (p, account, quality) => p.stream(account.cookie, account.platformId, quality),
     userPlaylists: (p, account) => p.userPlaylists(account.cookie),
     playlistTracks: (p, account, id, page) => p.playlistTracks(account.cookie, id, page),
+    dailySongs: (p, account, opts) => p.dailySongs(account.cookie, opts),
     verifyDetail: (p, id) => p.songDetails([id]).then((map) => {
       const s = map.get(String(id))
       return s && {

@@ -90,6 +90,26 @@ export function createQQMusic({ fetchImpl, timeoutMs = 15000 } = {}) {
     return json
   }
 
+  async function postMusicu(payload, cookie) {
+    const { json } = await fetchJson(
+      MUSICU,
+      {
+        method: 'POST',
+        headers: {
+          'User-Agent': QQ_UA,
+          Accept: 'application/json, text/plain, */*',
+          'Content-Type': 'application/json',
+          Referer: QQ_REFERER,
+          ...(cookie ? { Cookie: cookie } : {}),
+        },
+        body: JSON.stringify(payload),
+      },
+      fetchImpl,
+      timeoutMs,
+    )
+    return json
+  }
+
   function auth(authInput) {
     const a = typeof authInput === 'string' ? parseQQCookie(authInput) : authInput
     if (!a || a.error) throw httpError((a && a.error) || 'QQ 音乐 Cookie 无效', 400)
@@ -441,5 +461,142 @@ export function createQQMusic({ fetchImpl, timeoutMs = 15000 } = {}) {
       }))
   }
 
-  return { probe, likedTracks, songDetails, search, stream, userPlaylists, playlistTracks, parseCookie: parseQQCookie }
+  /** 推荐歌单（登录态）：music.playlist.PlaylistSquare / GetRecommendFeed → [{ id, name, coverUrl, trackCount, playCount, reason, creator }]。 */
+  async function recommendedPlaylists(authInput, { limit = 12 } = {}) {
+    if (!authInput) throw httpError('QQ 音乐未登录，请先在设置中连接账号', 401)
+    const a = auth(authInput)
+    const size = Math.max(1, Math.min(Number(limit) || 12, 30))
+    const payload = {
+      comm: { ct: 24, cv: 0, format: 'json', uin: String(a.musicid || '0'), g_tk: gtk(a.keyst), platform: 'yqq.json' },
+      req_0: {
+        module: 'music.playlist.PlaylistSquare',
+        method: 'GetRecommendFeed',
+        param: { From: 0, Size: size },
+      },
+    }
+    const j = await postMusicu(payload, a.cookie)
+    const r0 = (j && j.req_0) || {}
+    if (isAuthFail(j) || isAuthFail(r0)) throw httpError('QQ 音乐登录已失效，请重新登录', 401)
+    if (Number(r0.code) !== 0 || !r0.data) throw httpError(`获取 QQ 音乐推荐歌单失败（${describe(r0)}）`, 502)
+    const list = Array.isArray(r0.data.List) ? r0.data.List : []
+    const seen = new Set()
+    const out = []
+    for (const item of list) {
+      const basic = item && item.Playlist && item.Playlist.basic ? item.Playlist.basic : null
+      if (!basic || basic.tid == null) continue
+      const id = String(basic.tid)
+      if (!id || id === '0' || seen.has(id)) continue
+      seen.add(id)
+      const cov = basic.cover && typeof basic.cover === 'object'
+        ? (basic.cover.medium_url || basic.cover.big_url || basic.cover.small_url || basic.cover.default_url || '')
+        : ''
+      const rawUrl = cov ? String(cov).replace(/^http:/, 'https:') : ''
+      const reason = cleanText(basic.rcmdcontent || basic.desc || '', 60) || null
+      out.push({
+        id,
+        name: cleanText(basic.title, 100) || '歌单',
+        coverUrl: coverOf(rawUrl),
+        trackCount: Number(basic.song_cnt) || 0,
+        playCount: Number(basic.play_cnt) || 0,
+        reason,
+        creator: cleanText(basic.creator && basic.creator.nick, 64) || '',
+      })
+      if (out.length >= size) break
+    }
+    return out
+  }
+
+  /** 将 QQ 单曲对象转为带封面的统一推荐曲目 */
+  function toRecoTrack(s, reason = null) {
+    const tr = normalize([s])[0]
+    if (!tr) return null
+    const albumMid = (s && s.album && s.album.mid) || (s && s.albummid) || ''
+    const coverUrl = albumMid ? `https://y.qq.com/music/photo_new/T002R300x300M000${albumMid}.jpg` : null
+    return {
+      platformId: tr.platformId,
+      title: tr.title,
+      artist: tr.artist,
+      album: tr.album,
+      durationMs: tr.durationMs,
+      coverUrl,
+      reason: reason ? cleanText(reason, 48) || null : null,
+    }
+  }
+
+  /** 推荐歌曲（登录态）：优先读取个人推荐 feed 中的单曲或每日30首歌单，未命中时回落至 QQ 官方新歌推荐流。 */
+  async function dailySongs(authInput, { limit = 30 } = {}) {
+    if (!authInput) throw httpError('QQ 音乐未登录，请先在设置中连接账号', 401)
+    const a = auth(authInput)
+    const max = Math.max(1, Math.min(Number(limit) || 30, 60))
+    const comm = { ct: 24, cv: 0, format: 'json', uin: String(a.musicid || '0'), g_tk: gtk(a.keyst), platform: 'yqq.json' }
+    const out = []
+    const seen = new Set()
+    const pushTrack = (tr) => {
+      if (!tr || !tr.platformId || seen.has(tr.platformId)) return
+      seen.add(tr.platformId)
+      out.push(tr)
+    }
+
+    // 1. 个人推荐 feed：检查登录态是否过期，并提取单曲架或「每日30首」个人歌单
+    let dailyTid = null
+    try {
+      const feed = await postMusicu({
+        comm,
+        req_0: { module: 'music.recommend.RecommendFeed', method: 'get_recommend_feed', param: { direction: 0, page: 1, v_cache: [], v_uniq: [] } },
+      }, a.cookie)
+      const r0 = (feed && feed.req_0) || {}
+      if (isAuthFail(feed) || isAuthFail(r0)) throw httpError('QQ 音乐登录已失效，请重新登录', 401)
+      const shelves = Array.isArray(r0.data && r0.data.v_shelf) ? r0.data.v_shelf : []
+      for (const shelf of shelves) {
+        const shelfTitle = cleanText(shelf && shelf.title_template, 48)
+        const niches = Array.isArray(shelf && shelf.v_niche) ? shelf.v_niche : []
+        for (const niche of niches) {
+          for (const card of Array.isArray(niche && niche.v_card) ? niche.v_card : []) {
+            if (!card) continue
+            const cardReason = cleanText((card.miscellany && (card.miscellany.rcmd_reason || card.miscellany.rcmdtemplate)) || shelfTitle || '', 48)
+            if (card.extra && card.extra.song_info && card.extra.song_info.mid) {
+              pushTrack(toRecoTrack(card.extra.song_info, cardReason))
+            } else if (!dailyTid && /每日\s*30|日推|猜你喜欢/.test(String(card.title || shelfTitle || '')) && /^\d+$/.test(String(card.id || ''))) {
+              dailyTid = String(card.id)
+            }
+          }
+        }
+        if (out.length >= max) break
+      }
+    } catch (err) {
+      if (err && err.status === 401) throw err
+    }
+
+    // 2. 若 feed 给出了个人「每日30首」歌单 id，展开其中的曲目
+    if (out.length < max && dailyTid) {
+      try {
+        const page = await playlistTracks(a, dailyTid, { offset: 0, limit: max })
+        for (const tr of page.tracks || []) {
+          pushTrack({ ...tr, reason: '每日推荐' })
+          if (out.length >= max) break
+        }
+      } catch (err) {
+        if (err && err.status === 401) throw err
+      }
+    }
+
+    // 3. 兜底：QQ 官方新歌推荐流（直连可用，保障登录用户总有完整可播曲目）
+    if (out.length === 0) {
+      const j = await postMusicu({
+        comm,
+        req_0: { module: 'newsong.NewSongServer', method: 'get_new_song_info', param: { type: 5 } },
+      }, a.cookie)
+      const r0 = (j && j.req_0) || {}
+      if (isAuthFail(j) || isAuthFail(r0)) throw httpError('QQ 音乐登录已失效，请重新登录', 401)
+      if (Number(r0.code) !== 0 || !r0.data) throw httpError(`获取 QQ 音乐推荐歌曲失败（${describe(r0)}）`, 502)
+      const list = Array.isArray(r0.data.songlist) ? r0.data.songlist : []
+      for (const s of list) {
+        pushTrack(toRecoTrack(s, '新歌推荐'))
+        if (out.length >= max) break
+      }
+    }
+    return out.slice(0, max)
+  }
+
+  return { probe, likedTracks, songDetails, search, stream, userPlaylists, playlistTracks, dailySongs, recommendedPlaylists, parseCookie: parseQQCookie }
 }

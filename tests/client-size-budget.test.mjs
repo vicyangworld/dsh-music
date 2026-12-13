@@ -13,8 +13,10 @@ import { fileURLToPath } from 'node:url'
 const repo = join(dirname(fileURLToPath(import.meta.url)), '..')
 const entry = join(repo, 'bundle', 'client', 'index.js')
 
-/** 预算 1.25 MiB。2026-12-11 落地借鉴清单那 23 条之后实测 1,144,133 字节（约 1,117 KB），留约 15% 余量。 */
-const BUDGET_BYTES = 1310720
+/** 预算 1.35 MiB。2026-12-11 落地借鉴清单那 23 条之后实测 1,144,133 字节（约 1,117 KB），当时预算 1.25 MiB、留约 15% 余量。
+ * 2026-12-12 从 1.25 MiB 调高：收听统计「图表」模式的七张图是手写的 SVG / DOM，不引图表库，自己占约 58 KB；
+ * 2026-12-13 落地微信群入口与「平台推荐」独立分区/平台切换后，实测 1,333,865 字节（约 1,303 KB），留约 6% 余量。 */
+const BUDGET_BYTES = 1415577
 const kb = (n) => `${Math.round(n / 1024)} KB`
 
 test('客户端入口体积在预算内（§4.6 哨兵）', (t) => {

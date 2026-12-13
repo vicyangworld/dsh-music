@@ -27,6 +27,7 @@ import { createOnboarding, registerOnboardingRoutes } from './onboarding.js'
 import { createAccounts } from './accounts.js'
 import { createLikedSync, registerLikedSyncRoutes } from './liked-sync.js'
 import { createOnlinePlaylists, registerOnlinePlaylistRoutes } from './online-playlists.js'
+import { createPlatformReco, registerPlatformRecoRoutes } from './platform-reco.js'
 import { createControlQueue, createControlTool, registerControlRoutes } from './control.js'
 import { createAudioFocus, registerAudioFocusRoutes } from './audio-focus.js'
 import { createAppleSync, registerAppleSyncRoutes } from './apple-sync.js'
@@ -175,6 +176,8 @@ export function apply(ctx, config = {}) {
   })
   // 清单 §3.17：各平台「我的歌单」只读列表（和喜欢导入同一套登录态；不登录就只是 401，不发任何请求）
   const onlinePlaylists = createOnlinePlaylists({ accounts, providers: providerInstances, logger })
+  // 平台推荐聚合：网易云 / QQ / 汽水每日推荐歌曲与推荐歌单（按 provider + uid 落盘 cache/reco/platforms.json）
+  const platformReco = createPlatformReco({ accounts, providers: providerInstances, storage, logger })
   // 清单 §3.5 模型点歌：主机只排队、等回执；出声在浏览器（客户端常驻执行者长轮询取动作）
   const control = createControlQueue({ logger })
   // 清单 §3.6 说话 / 朗读时压低音量：登记簿在主机（每个理由一份、到期自动作废），压音量在客户端；状态一变就经点歌队列广播给所有窗口
@@ -200,7 +203,7 @@ export function apply(ctx, config = {}) {
    * 表本身在 data-map.js（HOST_PATHS / CLIENT_STORAGE），tests/data-map.test.mjs 盯着主机和客户端源码——新增落盘点没登记就红。 */
   const dataMap = createDataMap({
     storage, library, likes, playlists, history, settings, accounts, playback, diagnostics, starter, download, preview,
-    onboarding, trash, updateCheck, likedSync, appleSync, appleWatcher, logger,
+    onboarding, trash, updateCheck, likedSync, platformReco, appleSync, appleWatcher, logger,
   })
 
   ctx.effect(() => {
@@ -217,6 +220,7 @@ export function apply(ctx, config = {}) {
       ...registerIngestRoutes(ctx.webServer, { ingest, logger }),
       ...registerPreviewRoutes(ctx.webServer, { preview, logger }),
       ...registerRecoRoutes(ctx.webServer, { reco, logger }),
+      ...registerPlatformRecoRoutes(ctx.webServer, { platformReco, logger }),
       ...registerPlaylistRoutes(ctx.webServer, { playlists, logger }),
       ...registerOnboardingRoutes(ctx.webServer, { onboarding, logger }),
       ...registerLikedSyncRoutes(ctx.webServer, { likedSync, logger }),
@@ -234,6 +238,7 @@ export function apply(ctx, config = {}) {
       for (const dispose of disposers) dispose()
       if (likedSync) likedSync.dispose()
       onlinePlaylists.dispose()
+      platformReco.dispose()
       audioFocus.dispose()
       control.dispose()
       qishuiSigner.dispose()

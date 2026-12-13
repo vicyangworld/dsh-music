@@ -445,5 +445,59 @@ export function createNetease({ fetchImpl, timeoutMs = 15000 } = {}) {
     }
   }
 
-  return { qrKey, qrPoll, account, likedPlaylist, likedIds, songDetails, search, likedTracks, newReleases, stream, userPlaylists, playlistTracks }
+  /** 每日推荐歌曲（登录态）：/api/v3/discovery/recommend/songs → [{ platformId, title, artist, album, durationMs, coverUrl, reason }]。 */
+  async function dailySongs(cookie, { limit = 30 } = {}) {
+    if (!cookie) throw httpError('网易云未登录，请先扫码登录', 401)
+    const j = await either('获取网易云每日推荐歌曲', '/api/v3/discovery/recommend/songs', {}, cookie)
+    const data = j.data && typeof j.data === 'object' ? j.data : {}
+    const rawList = Array.isArray(data.dailySongs)
+      ? data.dailySongs
+      : (Array.isArray(j.recommend) ? j.recommend : [])
+    const reasonMap = new Map()
+    for (const r of Array.isArray(data.recommendReasons) ? data.recommendReasons : []) {
+      if (r && r.songId != null && r.reason) reasonMap.set(String(r.songId), cleanText(r.reason, 48))
+    }
+    const max = Math.max(1, Math.min(Number(limit) || 30, 60))
+    const seen = new Set()
+    const out = []
+    for (const s of rawList) {
+      const tr = songToTrack(s)
+      if (!tr || seen.has(tr.platformId)) continue
+      seen.add(tr.platformId)
+      const reason = cleanText(s.reason || reasonMap.get(tr.platformId) || '', 48) || null
+      out.push({ ...tr, coverUrl: tr.coverUrl ? tr.coverUrl.replace(/^http:/, 'https:') : null, reason })
+      if (out.length >= max) break
+    }
+    return out
+  }
+
+  /** 每日推荐歌单（登录态）：/api/v1/discovery/recommend/resource → [{ id, name, coverUrl, trackCount, playCount, reason, creator }]。 */
+  async function recommendedPlaylists(cookie, { limit = 12 } = {}) {
+    if (!cookie) throw httpError('网易云未登录，请先扫码登录', 401)
+    const j = await either('获取网易云推荐歌单', '/api/v1/discovery/recommend/resource', {}, cookie)
+    const rawList = Array.isArray(j.recommend) ? j.recommend : []
+    const max = Math.max(1, Math.min(Number(limit) || 12, 30))
+    const seen = new Set()
+    const out = []
+    for (const p of rawList) {
+      if (!p || p.id == null) continue
+      const id = String(p.id)
+      if (seen.has(id)) continue
+      seen.add(id)
+      const pic = p.picUrl || p.coverImgUrl || ''
+      out.push({
+        id,
+        name: cleanText(p.name, 100) || '歌单',
+        coverUrl: typeof pic === 'string' && pic ? pic.replace(/^http:/, 'https:') : null,
+        trackCount: Number(p.trackCount) || 0,
+        playCount: Number(p.playcount ?? p.playCount) || 0,
+        reason: cleanText(p.copywriter || p.reason || '', 60) || null,
+        creator: cleanText(p.creator && p.creator.nickname, 64) || '',
+      })
+      if (out.length >= max) break
+    }
+    return out
+  }
+
+  return { qrKey, qrPoll, account, likedPlaylist, likedIds, songDetails, search, likedTracks, newReleases, stream, userPlaylists, playlistTracks, dailySongs, recommendedPlaylists }
 }

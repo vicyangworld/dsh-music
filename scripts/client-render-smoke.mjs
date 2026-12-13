@@ -75,6 +75,8 @@ let lyricsFixInputs = null; /* { pending: [...] } — 按顺序替换弹窗里 u
 let rankTabDefault = null;
 /* 微信交流群弹窗 test hook：模拟二维码图片 404 触发 onError 后的占位态 */
 let wechatQrFailedDefault = false;
+/* 唱片模式推荐右翼 test hook：让 RecoView 的 recordAxis 默认切到指定分区（consume-once） */
+let recoRecordAxisDefault = null;
 const React = {
   Fragment: 'Fragment',
   createElement: (type, props, ...children) => {
@@ -107,6 +109,7 @@ const React = {
     if (v === 'lyrics' && composerTabQueue && hookCallerIs('useState', 'ComposerPopover')) v = 'queue';
     if (v === 'songs' && rankTabDefault && hookCallerIs('useState', 'RankList')) { v = rankTabDefault; rankTabDefault = null; }
     if (v === false && wechatQrFailedDefault && hookCallerIs('useState', 'WechatGroupModal')) { v = true; wechatQrFailedDefault = false; }
+    if (v === 'today' && recoRecordAxisDefault && hookCallerIs('useState', 'RecoView')) { v = recoRecordAxisDefault; recoRecordAxisDefault = null; }
     /* 0.8.23 test hooks (consume-once; only meaningful when the panel / dialog is rendered in isolation) */
     if (v === false && lyricsFixOpen) { lyricsFixOpen = false; v = true; }
     if (v && typeof v === 'object' && v.status === 'loading' && Array.isArray(v.list) && v.meta === null && lyricsFixCands) { v = lyricsFixCands; lyricsFixCands = null; }
@@ -11588,6 +11591,217 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     state.wechatGroupOpen = keepOpen;
     state.settingsSection = keepTab;
     wechatQrFailedDefault = false;
+  }
+}
+
+/* 平台推荐（独立分区 + 平台切换 + 唱片模式） */
+{
+  const P = '平台推荐 · ';
+  const keepView = state.view;
+  const keepTheme = state.theme;
+  const keepPrefs = localStorage.getItem('dsh-music.prefs');
+  const keepFetch = sandbox.fetch;
+  const settlePr = async () => { for (let i = 0; i < 8; i++) await Promise.resolve(); };
+  try {
+    const platSvc = services['music'] && services['music'].platformReco;
+    check(P + 'apply(ctx) 暴露 platformReco 服务且挂进 MusicPanel props',
+      !!platSvc && baseProps.platformReco === platSvc && ['loadPlatforms', 'select', 'load', 'refresh', 'forget', 'trackOf'].every((k) => typeof platSvc[k] === 'function'),
+      String(!!platSvc));
+
+    const jres = (obj) => ({ ok: true, status: 200, text: async () => JSON.stringify(obj), json: async () => obj });
+    const prCalls = [];
+    let neExpired = false;
+    const CAPS = { dailySongs: true, recommendedPlaylists: true };
+    sandbox.fetch = async (url, init) => {
+      const u = String(url);
+      if (u.includes('/api/reco/platforms')) {
+        prCalls.push('list');
+        return jres({ platforms: [
+          { id: 'netease', signedIn: true, uid: 'u1', nickname: '小杨', caps: CAPS },
+          { id: 'qq', signedIn: false, uid: null, nickname: null, caps: CAPS },
+          { id: 'qishui', signedIn: true, uid: 'q1', nickname: '汽水号', caps: CAPS },
+        ] });
+      }
+      if (u.includes('/api/reco/platform/refresh')) {
+        const body = init && init.body ? JSON.parse(init.body) : {};
+        prCalls.push('refresh:' + body.provider);
+        return jres({
+          provider: body.provider, signedIn: !neExpired, authExpired: neExpired,
+          nickname: '小杨', caps: CAPS,
+          songs: neExpired ? [] : [{ platformId: '999', title: '刷新后的日推', artist: '歌手新', album: '专新', durationMs: 210000, coverUrl: null, reason: '新鲜出炉' }],
+          playlists: [],
+        });
+      }
+      if (u.includes('/api/reco/platform?')) {
+        const prov = new URL(u, 'http://127.0.0.1').searchParams.get('provider');
+        prCalls.push('get:' + prov);
+        return jres({
+          provider: prov, signedIn: prov !== 'qq', authExpired: false,
+          nickname: prov === 'netease' ? '小杨' : prov === 'qishui' ? '汽水号' : null,
+          caps: CAPS,
+          songs: prov === 'netease' ? [
+            { platformId: '101', title: '云日推一', artist: '周杰伦', album: '叶惠美', durationMs: 269000, coverUrl: 'https://p1.music.126.net/a.jpg', reason: '超78%人播放' },
+            { platformId: '102', title: '云日推二', artist: '林俊杰', album: '江南', durationMs: 240000, coverUrl: null, reason: '根据你的红心推荐' },
+          ] : prov === 'qishui' ? [
+            { platformId: 'qs1', title: '汽水日推', artist: '鹿先森', album: '春风', durationMs: 200000, coverUrl: null, reason: '汽水为你推荐' },
+          ] : [],
+          playlists: prov === 'netease' ? [
+            { id: 'pl888', name: '深夜民谣精选', coverUrl: 'https://p1.music.126.net/p.jpg', trackCount: 30, creator: '雷达', reason: '猜你喜欢', playCount: 12000 },
+          ] : [],
+        });
+      }
+      return keepFetch(url, init);
+    };
+
+    localStorage.removeItem('dsh-music.prefs');
+    platSvc.forget();
+    await platSvc.loadPlatforms();
+    await settlePr();
+
+    const snap1 = platSvc.source.getSnapshot();
+    check(P + '默认自动选中首个已登录平台（netease）并拉取日推与推荐歌单',
+      snap1.selected === 'netease' && snap1.byProvider.netease && snap1.byProvider.netease.status === 'ready'
+      && snap1.byProvider.netease.data.songs.length === 2 && snap1.byProvider.netease.data.playlists.length === 1,
+      JSON.stringify([snap1.selected, snap1.byProvider.netease && snap1.byProvider.netease.status]));
+
+    const played = [];
+    const openedPls = [];
+    const openedViews = [];
+    const recoMock = {
+      status: 'ready',
+      sections: {
+        today: [{ title: '本地今推', artist: '本地歌手', album: '', reason: '常听', inLibrary: true, trackId: 't1', durationMs: 200000 }],
+        new: [], artist: [],
+      },
+    };
+    const renderReco = (extra = {}) => expand(React.createElement(music, {
+      ...baseProps,
+      /* MusicPanel 的 openSettings 走 ui.set / ui.getSnapshot：给个最小真实现，断言才有落点 */
+      ui: { getSnapshot: () => state, set: (patch) => Object.assign(state, patch) },
+      useUi: (sel) => sel({ ...state, view: 'reco', theme: 'classic' }),
+      useReco: (sel) => sel(recoMock),
+      platformReco: platSvc,
+      usePlatformReco: (sel) => sel(platSvc.source.getSnapshot()),
+      player: { ...baseProps.player, playTracks: (list, idx, opts) => played.push({ ids: list.map((x) => x.id), idx, opts }) },
+      online: { ...baseProps.online, openPlaylist: (pl) => openedPls.push(pl) },
+      openView: (v, extra2) => openedViews.push([v, extra2 || null]),
+      ...extra,
+    }));
+
+    let tree = renderReco();
+    const sec = walk(tree).find((n) => n.type === 'section' && n.props['data-axis'] === 'platform');
+    const tabs = sec ? walk(sec).filter((n) => n.type === 'button' && n.props.role === 'tab') : [];
+    check(P + '推荐页出现「平台推荐」独立分区与三家品牌切换胶囊（保留各自品牌类与登录状态点）',
+      !!sec && tabs.length === 3
+      && tabs[0].props['data-provider'] === 'netease' && cls(tabs[0]).includes('dshm-prv-netease') && tabs[0].props['aria-selected'] === 'true'
+      && tabs[1].props['data-provider'] === 'qq' && cls(tabs[1]).includes('dshm-prv-qq') && !walk(tabs[1]).some((n) => cls(n).includes('dshm-preco-dot-on'))
+      && tabs[2].props['data-provider'] === 'qishui' && walk(tabs[2]).some((n) => cls(n).includes('dshm-preco-dot-on')),
+      tabs.map((x) => x.props['data-provider'] + ':' + cls(x)).join('|'));
+
+    /* 每日推荐歌曲 + 推荐歌单并列存在，且本地推荐分区未被扰动 */
+    const dailySub = walk(sec).find((n) => n.props && n.props['data-sub'] === 'daily');
+    const plSub = walk(sec).find((n) => n.props && n.props['data-sub'] === 'playlists');
+    check(P + '已登录平台展示「每日推荐歌曲」和「推荐歌单」子块，且不扰动本地推荐',
+      !!dailySub && !!plSub && textOf(dailySub).includes('云日推一') && textOf(plSub).includes('深夜民谣精选') && textOf(tree).includes('本地今推'),
+      JSON.stringify([!!dailySub, !!plSub]));
+
+    /* 点分区播放按钮 → 走 player.playTracks + online:netease:<id> */
+    const playBtn = walk(sec).find((n) => n.type === 'button' && cls(n).includes('dshm-col-play'));
+    playBtn.props.onClick();
+    check(P + '点击「播放全部」按平台日推队列起播并标注 platform-reco 来源',
+      played.length === 1 && played[0].ids[0] === 'online:netease:101' && played[0].ids.length === 2
+      && played[0].opts && played[0].opts.source && played[0].opts.source.kind === 'platform-reco' && played[0].opts.source.provider === 'netease',
+      JSON.stringify(played[0]));
+
+    /* 点推荐歌单卡片 → 复用 OnlinePlaylistView（openView library/playlists + online.openPlaylist） */
+    /* OnlinePlaylistItem 的非墙形态：整卡是一个 .dshm-plcard-main 按钮，文案走 t()（冒烟里回 key），按类名找 */
+    /* OnlinePlaylistItem 墙形态：role=listitem 的卡片里有播放按钮，点它走 onOpen；文案走 t()（冒烟里回 key），按结构找 */
+    const plTile = walk(plSub).find((n) => n.props && n.props.role === 'listitem');
+    const plTileBtn = plTile ? walk(plTile).find((n) => n.type === 'button') : null;
+    plTileBtn.props.onClick({ stopPropagation() {} });
+    check(P + '点击推荐歌单卡片复用现有在线歌单详情页打开',
+      openedPls.length === 1 && openedPls[0].id === 'pl888' && openedPls[0].provider === 'netease'
+      && openedViews.some(([v, ex]) => v === 'library' && ex && ex.libTabWish === 'playlists'),
+      JSON.stringify([openedPls[0], openedViews]));
+
+    /* 点刷新按钮 → POST /api/reco/platform/refresh */
+    const refBtn = walk(sec).find((n) => n.type === 'button' && cls(n).includes('dshm-preco-refresh'));
+    refBtn.props.onClick();
+    await settlePr();
+    check(P + '点击刷新按钮触发强制刷新并更新歌曲列表',
+      prCalls.includes('refresh:netease') && platSvc.source.getSnapshot().byProvider.netease.data.songs[0].title === '刷新后的日推',
+      JSON.stringify(prCalls));
+
+    /* 切换到未登录平台 QQ → 仅分区内引导登录，并记住选择到现有 dsh-music.prefs */
+    tabs[1].props.onClick();
+    await settlePr();
+    tree = renderReco();
+    const qqSec = walk(tree).find((n) => n.type === 'section' && n.props['data-axis'] === 'platform');
+    const authBox = qqSec ? walk(qqSec).find((n) => cls(n).includes('dshm-preco-auth')) : null;
+    const goLoginBtn = authBox ? walk(authBox).find((n) => n.type === 'button' && cls(n).includes('dshm-preco-login-btn')) : null;
+    const savedPrefs = JSON.parse(localStorage.getItem('dsh-music.prefs') || '{}');
+    check(P + '切到未登录平台（QQ）显示分区内登录引导且记忆到 prefs.recoPlatform（不增存储键）',
+      !!authBox && !!goLoginBtn && textOf(authBox).includes('platformRecoNeedLogin') && savedPrefs.recoPlatform === 'qq' && textOf(tree).includes('本地今推'),
+      JSON.stringify([!!authBox, savedPrefs.recoPlatform]));
+    /* 「前往设置登录」走 MusicPanel 自己的 openSettings('liked')（与曲库页的登录入口同一通道）→ ui 切到 settings/liked */
+    state.view = 'reco';
+    state.settingsSection = 'general';
+    goLoginBtn.props.onClick();
+    check(P + '点击「前往设置登录」直达设置页登录区（ui.view=settings, settingsSection=liked）',
+      state.view === 'settings' && state.settingsSection === 'liked',
+      JSON.stringify([state.view, state.settingsSection]));
+
+    /* 登录过期（authExpired: true）→ 退回过期提示并把平台标记未登录 */
+    neExpired = true;
+    platSvc.select('netease');
+    await platSvc.refresh('netease');
+    await settlePr();
+    tree = renderReco();
+    const expSec = walk(tree).find((n) => n.type === 'section' && n.props['data-axis'] === 'platform');
+    check(P + '接口返回 401（authExpired）时自动转成登录过期引导，不弹全局报错',
+      !!expSec && textOf(expSec).includes('platformRecoAuthExpired')
+      && platSvc.source.getSnapshot().platforms.find((p) => p.id === 'netease').signedIn === false,
+      expSec ? textOf(expSec).slice(0, 80) : 'missing');
+
+    /* 冷启动 / 本地推荐未生成时，平台推荐独立分区依然可见 */
+    platSvc.select('qishui');
+    await settlePr();
+    tree = renderReco({ useReco: (sel) => sel({ status: 'idle', sections: null }) });
+    const coldSec = walk(tree).find((n) => n.type === 'section' && n.props['data-axis'] === 'platform');
+    check(P + '本地推荐冷启动（尚未生成）时，平台推荐独立分区照常可用',
+      !!coldSec && textOf(coldSec).includes('汽水日推'),
+      coldSec ? textOf(coldSec).slice(0, 80) : 'missing');
+
+    /* 唱片模式右翼切到 platform 轴 */
+    recoRecordAxisDefault = 'platform';
+    const recTree = expand(React.createElement(music, {
+      ...baseProps,
+      useUi: (sel) => sel({ ...state, view: 'record', theme: 'record' }),
+      useReco: (sel) => sel(recoMock),
+      platformReco: platSvc,
+      usePlatformReco: (sel) => sel(platSvc.source.getSnapshot()),
+    }));
+    const recPills = walk(recTree).filter((n) => n.type === 'button' && cls(n).includes('dshm-preco-record-pill'));
+    check(P + '唱片模式右翼支持切换到「平台推荐」并展示平台胶囊与曲目',
+      recPills.length === 3 && textOf(recTree).includes('汽水日推'),
+      'pills=' + recPills.length);
+
+    /* 中英文案成对 */
+    const prKeys = ['colPlatform', 'platformRecoTitle', 'platformRecoTablist', 'platformRecoDaily', 'platformRecoPlaylists',
+      'platformRecoPlaylistsUnit', 'platformRecoRefresh', 'platformRecoRefreshing', 'platformRecoLoading',
+      'platformRecoSignedIn', 'platformRecoNotSignedIn', 'platformRecoNeedLogin', 'platformRecoNeedLoginBody',
+      'platformRecoAuthExpired', 'platformRecoAuthExpiredBody', 'platformRecoGoLogin', 'platformRecoEmpty',
+      'platformRecoError', 'platformRecoPartialWarn', 'platformRecoStaleWarn'];
+    check(P + '平台推荐中英文案键成对齐全',
+      prKeys.every((k) => (src.match(new RegExp('\\b' + k + ": '[^']+',", 'g')) || []).length === 2),
+      prKeys.filter((k) => (src.match(new RegExp('\\b' + k + ": '[^']+',", 'g')) || []).length !== 2).join(','));
+  } finally {
+    sandbox.fetch = keepFetch;
+    if (keepPrefs == null) localStorage.removeItem('dsh-music.prefs'); else localStorage.setItem('dsh-music.prefs', keepPrefs);
+    state.view = keepView;
+    state.theme = keepTheme;
+    recoRecordAxisDefault = null;
+    if (services['music'] && services['music'].platformReco) services['music'].platformReco.forget();
   }
 }
 

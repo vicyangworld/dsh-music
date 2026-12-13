@@ -330,9 +330,11 @@ export function createDataMap(stores = {}) {
         rescanning = true
       }
       if (id === 'logs') await drop(() => stores.diagnostics?.reset?.())
+      if (id === 'reco') await drop(() => stores.platformReco?.forget?.())
       if (id === 'accounts') {
         await drop(() => stores.accounts?.forget?.())
         await drop(() => stores.likedSync?.forget?.())
+        await drop(() => stores.platformReco?.forget?.())
         await drop(() => stores.appleSync?.forget?.())
       }
       if (id === 'onboarding') {

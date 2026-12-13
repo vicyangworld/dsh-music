@@ -580,6 +580,27 @@ window.__ModuleLoader__.load({
       colToday: '今日推荐',
       colArtist: '歌手推荐',
       colNew: '新歌推荐',
+      colPlatform: '平台推荐',
+      platformRecoTitle: '平台推荐',
+      platformRecoHint: '按平台查看你账号的每日推荐歌曲与推荐歌单（保留各平台辨识度，不影响本地推荐）',
+      platformRecoDaily: '每日推荐歌曲',
+      platformRecoPlaylists: '推荐歌单',
+      platformRecoRefresh: '刷新该平台推荐',
+      platformRecoRefreshing: '正在刷新 {platform} 推荐…',
+      platformRecoLoading: '正在加载 {platform} 推荐…',
+      platformRecoError: '获取 {platform} 推荐失败',
+      platformRecoEmpty: '{platform} 暂时没有返回推荐内容',
+      platformRecoNeedLogin: '登录 {platform} 查看专属推荐',
+      platformRecoNeedLoginBody: '前往设置页登录你的 {platform} 账号，即可在此收听该平台的每日推荐歌曲与推荐歌单（凭据仅存本机，只读不改账号数据）。',
+      platformRecoAuthExpired: '{platform} 登录已失效',
+      platformRecoAuthExpiredBody: '该平台登录态已过期，请前往设置页重新登录后刷新。',
+      platformRecoGoLogin: '去设置登录',
+      platformRecoSignedIn: '已登录',
+      platformRecoNotSignedIn: '未登录',
+      platformRecoPlaylistsUnit: '张歌单',
+      platformRecoTablist: '选择推荐平台',
+      platformRecoPartialWarn: '部分内容拉取失败：{reason}',
+      platformRecoStaleWarn: '本次刷新失败，已保留上次缓存：{reason}',
       playColumn: '播放本栏',
       likeBtn: '喜欢',
       likedBtn: '已喜欢',
@@ -1573,6 +1594,27 @@ window.__ModuleLoader__.load({
       colToday: 'Today for You',
       colArtist: 'Artists',
       colNew: 'New Finds',
+      colPlatform: 'Platforms',
+      platformRecoTitle: 'From Your Platforms',
+      platformRecoHint: 'Browse each signed-in platform’s daily songs and recommended playlists independently from local picks',
+      platformRecoDaily: 'Daily Songs',
+      platformRecoPlaylists: 'Recommended Playlists',
+      platformRecoRefresh: 'Refresh this platform',
+      platformRecoRefreshing: 'Refreshing {platform} picks…',
+      platformRecoLoading: 'Loading {platform} picks…',
+      platformRecoError: 'Could not load {platform} picks',
+      platformRecoEmpty: '{platform} returned no recommendations right now',
+      platformRecoNeedLogin: 'Sign in to {platform} for platform picks',
+      platformRecoNeedLoginBody: 'Connect your {platform} account in Settings to stream its daily tracks and recommended playlists here (credentials stay local, read-only).',
+      platformRecoAuthExpired: '{platform} session expired',
+      platformRecoAuthExpiredBody: 'Your sign-in for this platform has expired. Reconnect in Settings, then refresh.',
+      platformRecoGoLogin: 'Sign in in Settings',
+      platformRecoSignedIn: 'Signed in',
+      platformRecoNotSignedIn: 'Not signed in',
+      platformRecoPlaylistsUnit: 'playlists',
+      platformRecoTablist: 'Choose recommendation platform',
+      platformRecoPartialWarn: 'Some items failed to load: {reason}',
+      platformRecoStaleWarn: 'Refresh failed, showing cached picks: {reason}',
       playColumn: 'Play column',
       likeBtn: 'Like',
       likedBtn: 'Liked',
@@ -4042,6 +4084,38 @@ window.__ModuleLoader__.load({
 .dshm-ava-btn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-1px;}
 .dshm-ava-name{font-size:13px;font-weight:560;color:var(--dsw-alias-label-primary);width:100%;}
 .dshm-ava-hint{font-size:12px;color:var(--dsw-alias-label-tertiary);width:100%;}
+/* 平台推荐独立分区：保留各平台品牌辨识度（复用 .dshm-prv-* 的 --dshm-prv-brand 变量），视觉上与本地推荐并列但不混杂 */
+.dshm-preco-sec{--dshm-preco-accent:var(--dsw-alias-brand-primary);}
+.dshm-preco-sec.dshm-prv-netease{--dshm-preco-accent:var(--dshm-prv-brand);}
+.dshm-preco-sec.dshm-prv-qq{--dshm-preco-accent:var(--dshm-prv-brand);}
+.dshm-preco-sec.dshm-prv-qishui{--dshm-preco-accent:var(--dshm-prv-brand);}
+.dshm-preco-tabs{display:flex;align-items:center;flex-wrap:wrap;gap:8px;}
+.dshm-preco-tab{position:relative;display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 13px;border-radius:999px;border:1px solid var(--dsw-alias-border-l1);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 76%,transparent);color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;font-weight:560;cursor:pointer;transition:background .15s,border-color .15s,color .15s,box-shadow .15s;}
+.dshm-preco-tab:hover{border-color:color-mix(in srgb,var(--dshm-prv-brand,var(--dsw-alias-brand-primary)) 44%,var(--dsw-alias-border-l1));color:var(--dsw-alias-label-primary);}
+.dshm-preco-tab:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;}
+.dshm-preco-tab-ico{display:inline-flex;align-items:center;justify-content:center;color:var(--dshm-prv-brand,var(--dsw-alias-label-secondary));opacity:.85;}
+.dshm-preco-tab-active{border-color:color-mix(in srgb,var(--dshm-prv-brand,var(--dsw-alias-brand-primary)) 58%,transparent);background:color-mix(in srgb,var(--dshm-prv-brand,var(--dsw-alias-brand-primary)) 13%,var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-label-primary);font-weight:640;box-shadow:0 2px 10px color-mix(in srgb,var(--dshm-prv-brand,var(--dsw-alias-brand-primary)) 14%,transparent);}
+.dshm-preco-tab-active .dshm-preco-tab-ico{opacity:1;}
+.dshm-preco-dot{width:7px;height:7px;border-radius:50%;background:var(--dsw-alias-border-l2);flex:none;}
+.dshm-preco-dot-on{background:var(--dshm-prv-brand,var(--dsw-alias-state-success-primary));box-shadow:0 0 0 2px color-mix(in srgb,var(--dshm-prv-brand,var(--dsw-alias-state-success-primary)) 22%,transparent);}
+.dshm-preco-panel{display:flex;flex-direction:column;gap:20px;padding:16px 18px 18px;border-radius:14px;border:1px solid color-mix(in srgb,var(--dshm-preco-accent) 20%,var(--dsw-alias-border-l1));border-left:3px solid color-mix(in srgb,var(--dshm-preco-accent) 76%,transparent);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 66%,transparent);}
+.dshm-preco-meta{display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:12px;color:var(--dsw-alias-label-tertiary);}
+.dshm-preco-badge{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:620;color:var(--dsw-alias-label-primary);background:color-mix(in srgb,var(--dshm-preco-accent) 14%,transparent);}
+.dshm-preco-badge-ico{display:inline-flex;color:var(--dshm-preco-accent);}
+.dshm-preco-sub{display:flex;flex-direction:column;gap:12px;}
+.dshm-preco-plwall{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:20px 16px;}
+.dshm-preco-auth{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px 20px;padding:18px 20px;border-radius:14px;border:1px dashed color-mix(in srgb,var(--dshm-preco-accent) 36%,var(--dsw-alias-border-l1));background:color-mix(in srgb,var(--dshm-preco-accent) 5%,var(--dsw-alias-bg-layer-1));}
+.dshm-preco-auth-main{display:flex;align-items:center;gap:14px;flex:1;min-width:220px;}
+.dshm-preco-auth-ico{width:42px;height:42px;border-radius:12px;flex:none;display:inline-flex;align-items:center;justify-content:center;color:var(--dshm-preco-accent);background:color-mix(in srgb,var(--dshm-preco-accent) 14%,transparent);}
+.dshm-preco-auth-text{display:flex;flex-direction:column;gap:4px;min-width:0;}
+.dshm-preco-auth-title{font-size:14px;font-weight:640;color:var(--dsw-alias-label-primary);}
+.dshm-preco-auth-body{font-size:12.5px;line-height:1.5;color:var(--dsw-alias-label-secondary);}
+.dshm-preco-empty{display:flex;flex-direction:column;align-items:center;gap:10px;padding:26px 16px;text-align:center;color:var(--dsw-alias-label-secondary);font-size:13px;}
+.dshm-preco-warn{display:flex;align-items:center;gap:6px;padding:7px 11px;border-radius:9px;font-size:12px;color:var(--dsw-alias-label-secondary);background:color-mix(in srgb,var(--dsw-alias-bg-layer-2) 80%,transparent);}
+.dshm-preco-refresh{width:30px;height:30px;padding:0;justify-content:center;}
+.dshm-preco-record-pills{display:flex;align-items:center;gap:4px;margin:4px 0 6px;flex-wrap:wrap;}
+.dshm-preco-record-pill{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;border-radius:999px;border:1px solid var(--dsw-alias-border-l1);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:11.5px;cursor:pointer;}
+.dshm-preco-record-pill-on{border-color:color-mix(in srgb,var(--dshm-prv-brand,var(--dsw-alias-brand-primary)) 55%,transparent);background:color-mix(in srgb,var(--dshm-prv-brand,var(--dsw-alias-brand-primary)) 14%,transparent);color:var(--dsw-alias-label-primary);font-weight:600;}
 /* 二期：曲库首页「我喜欢」紧凑横幅 + 封面墙形态 + 列表形态切换 */
 .dshm-hero-compact{min-height:0;padding:16px 20px;gap:16px;}
 .dshm-hero-compact .dshm-hero-cover{width:112px;height:112px;border-radius:12px;}
@@ -5053,6 +5127,12 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         }),
         recoStyle: (q) => request('/dsh-music/api/reco/style?q=' + encodeURIComponent(q)),
         recoArtist: (name) => request('/dsh-music/api/reco/artist?name=' + encodeURIComponent(name)),
+        /* 平台推荐（只读）：网易云 / QQ / 汽水每日推荐与推荐歌单 */
+        recoPlatforms: () => request('/dsh-music/api/reco/platforms'),
+        recoPlatform: (provider) => request('/dsh-music/api/reco/platform?provider=' + encodeURIComponent(provider || '')),
+        recoPlatformRefresh: (provider) => request('/dsh-music/api/reco/platform/refresh', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ provider }),
+        }),
         /* §3.2 重启续播：读回上次的播放状态（窗口一开就恢复）；opts.keepalive = 关页前的最后一报 */
         playbackState: () => request('/dsh-music/api/playback'),
         playback: (patch, opts) => request('/dsh-music/api/playback', {
@@ -7098,6 +7178,160 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       }
       function tracksOf(open) { return ((open && open.tracks) || []).map((tr) => trackOf(open.provider, tr)); }
       return { source: store, sync, load, openPlaylist, close, loadMore, tracksOf, trackOf };
+    }
+
+    /* ================================================================
+     * 6a-c. Platform reco service — 平台推荐聚合（网易云 / QQ / 汽水，只读）
+     *   按平台独立切换与缓存，保留各平台辨识度；未登录 / 401 仅在该平台分区内引导，
+     *   不影响本地推荐与其他平台。选中平台记忆到已有 dsh-music.prefs（不增存储键）。
+     * ================================================================ */
+    function createPlatformRecoService(api) {
+      const store = createStore({
+        loaded: false,
+        loading: false,
+        error: null,
+        platforms: [],
+        selected: null,
+        byProvider: {},
+      });
+      const seqByProvider = {};
+      let listSeq = 0;
+
+      function trackOf(provider, tr) {
+        const pid = String(tr.platformId);
+        const sources = {};
+        sources[provider] = { id: pid };
+        return {
+          id: 'online:' + provider + ':' + pid,
+          platformId: pid,
+          provider,
+          title: tr.title || '',
+          artist: tr.artist || '',
+          album: tr.album || '',
+          coverUrl: tr.coverUrl || null,
+          duration: tr.durationMs ? Math.round(tr.durationMs / 1000) : null,
+          durationMs: tr.durationMs || null,
+          reason: tr.reason || null,
+          audioUrl: '/dsh-music/stream?provider=' + encodeURIComponent(provider) + '&id=' + encodeURIComponent(pid),
+          sources,
+          onlineSource: { provider, id: pid },
+        };
+      }
+
+      function pickDefault(platforms, currentSelected) {
+        if (!platforms.length) return null;
+        const byId = Object.fromEntries(platforms.map((p) => [p.id, p]));
+        const firstSigned = platforms.find((p) => p.signedIn);
+        const saved = readPrefs().recoPlatform;
+        const prefer = currentSelected && byId[currentSelected] ? currentSelected
+          : (saved && byId[saved] ? saved : null);
+        if (prefer) {
+          if (byId[prefer].signedIn || !firstSigned) return prefer;
+          if (currentSelected && byId[currentSelected]) return currentSelected;
+        }
+        return firstSigned ? firstSigned.id : platforms[0].id;
+      }
+
+      function patchProvider(provider, patch) {
+        const cur = store.getSnapshot().byProvider;
+        const prev = cur[provider] || { status: 'idle', refreshing: false, data: null, error: null };
+        store.set({ byProvider: Object.assign({}, cur, { [provider]: Object.assign({}, prev, patch) }) });
+      }
+
+      async function load(provider, { force = false } = {}) {
+        if (!provider || !api || typeof api.recoPlatform !== 'function') return null;
+        const mine = (seqByProvider[provider] = (seqByProvider[provider] || 0) + 1);
+        const prev = store.getSnapshot().byProvider[provider];
+        if (force && prev && prev.data) {
+          patchProvider(provider, { refreshing: true, error: null });
+        } else {
+          patchProvider(provider, { status: 'loading', refreshing: !!force, error: null });
+        }
+        try {
+          const data = force && typeof api.recoPlatformRefresh === 'function'
+            ? await api.recoPlatformRefresh(provider)
+            : await api.recoPlatform(provider);
+          if (mine !== seqByProvider[provider]) return null;
+          const snap = store.getSnapshot();
+          const nextPlatforms = data && data.authExpired
+            ? snap.platforms.map((p) => (p.id === provider ? Object.assign({}, p, { signedIn: false }) : p))
+            : snap.platforms;
+          const nextBy = Object.assign({}, snap.byProvider, {
+            [provider]: { status: 'ready', refreshing: false, data, error: null },
+          });
+          store.set({ platforms: nextPlatforms, byProvider: nextBy });
+          return data;
+        } catch (err) {
+          if (mine !== seqByProvider[provider]) return null;
+          const msg = (err && err.message) || String(err);
+          const curPrev = store.getSnapshot().byProvider[provider];
+          if (curPrev && curPrev.data) {
+            patchProvider(provider, { refreshing: false, error: msg });
+          } else {
+            patchProvider(provider, { status: 'error', refreshing: false, error: msg });
+          }
+          return null;
+        }
+      }
+
+      async function loadPlatforms({ force = false } = {}) {
+        if (!api || typeof api.recoPlatforms !== 'function') return [];
+        const mine = ++listSeq;
+        store.set({ loading: true, error: null });
+        try {
+          const res = await api.recoPlatforms();
+          if (mine !== listSeq) return store.getSnapshot().platforms;
+          const list = Array.isArray(res && res.platforms) ? res.platforms : [];
+          const snap = store.getSnapshot();
+          const prevMap = Object.fromEntries(snap.platforms.map((p) => [p.id, p]));
+          const nextBy = Object.assign({}, snap.byProvider);
+          for (const p of list) {
+            const old = prevMap[p.id];
+            const changed = old && (old.signedIn !== p.signedIn || (old.uid || '') !== (p.uid || ''));
+            if (changed || (!p.signedIn && nextBy[p.id] && nextBy[p.id].data && nextBy[p.id].data.signedIn)) {
+              delete nextBy[p.id];
+            }
+          }
+          const selected = pickDefault(list, snap.selected);
+          store.set({ loaded: true, loading: false, error: null, platforms: list, selected, byProvider: nextBy });
+          const selMeta = list.find((p) => p.id === selected);
+          const selEntry = selected ? nextBy[selected] : null;
+          if (selMeta && selMeta.signedIn && (force || !selEntry || selEntry.status === 'idle')) {
+            load(selected, { force: false });
+          }
+          return list;
+        } catch (err) {
+          if (mine !== listSeq) return store.getSnapshot().platforms;
+          store.set({ loaded: true, loading: false, error: (err && err.message) || String(err) });
+          return store.getSnapshot().platforms;
+        }
+      }
+
+      function select(provider) {
+        const snap = store.getSnapshot();
+        const meta = snap.platforms.find((p) => p.id === provider);
+        if (!meta) return;
+        writePrefs({ recoPlatform: provider });
+        store.set({ selected: provider });
+        const entry = snap.byProvider[provider];
+        if (meta.signedIn && (!entry || entry.status === 'idle' || entry.status === 'error')) {
+          load(provider, { force: false });
+        }
+      }
+
+      function refresh(provider) {
+        const id = provider || store.getSnapshot().selected;
+        if (!id) return Promise.resolve(null);
+        return load(id, { force: true });
+      }
+
+      function forget() {
+        listSeq++;
+        for (const k of Object.keys(seqByProvider)) seqByProvider[k] = (seqByProvider[k] || 0) + 1;
+        store.set({ loaded: false, loading: false, error: null, byProvider: {} });
+      }
+
+      return { source: store, loadPlatforms, select, load, refresh, forget, trackOf };
     }
 
     /* ================================================================
@@ -14607,8 +14841,210 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         h('span', { className: 'dshm-arow-arrow', 'aria-hidden': true }, '›'));
     }
 
-    function RecoView({ t, reco, download, player, library, likes, preview, history, openArtistPage, warm, useReco, useDownload, useLibrary, useLikes, usePlayer, useHistory, useWarm, arcRadius, openDetails, onStage }) {
+    function platformBrandIcon(provider) {
+      if (provider === 'netease') return IconNetease;
+      if (provider === 'qq') return IconQQMusic;
+      if (provider === 'qishui') return IconQishui;
+      return IconSparkles;
+    }
+
+    function PlatformRecoSection({ t, platformReco, usePlatformReco, player, usePlayer, likes, useLikes, openArtistPage, openSettings, openOnlinePlaylist }) {
+      const ps = usePlatformReco
+        ? usePlatformReco((st) => st)
+        : (platformReco && platformReco.source ? platformReco.source.getSnapshot() : null);
+      const currentId = usePlayer((st) => (st.track ? st.track.id : null));
+      const playing = usePlayer((st) => st.playing);
+      if (!platformReco || !ps || !Array.isArray(ps.platforms) || !ps.platforms.length) return null;
+
+      const selectedId = ps.selected && ps.platforms.some((p) => p.id === ps.selected)
+        ? ps.selected
+        : ps.platforms[0].id;
+      const meta = ps.platforms.find((p) => p.id === selectedId) || ps.platforms[0];
+      const entry = (ps.byProvider && ps.byProvider[selectedId]) || { status: 'idle', refreshing: false, data: null, error: null };
+      const data = entry.data || null;
+      const label = platformName(t, selectedId);
+      const BrandIcon = platformBrandIcon(selectedId);
+      const caps = (data && data.caps) || meta.caps || {};
+      const authExpired = !!(data && data.authExpired);
+      const signedIn = authExpired ? false : (data ? !!data.signedIn : !!meta.signedIn);
+      const rawSongs = signedIn && data && Array.isArray(data.songs) ? data.songs : [];
+      const songs = rawSongs.map((tr) => platformReco.trackOf(selectedId, tr));
+      const playlists = signedIn && data && Array.isArray(data.playlists) ? data.playlists : [];
+      const busy = entry.status === 'loading' || !!entry.refreshing;
+
+      const playPlatformFrom = (idx) => {
+        if (!songs.length || !player) return;
+        player.playTracks(songs, idx, {
+          source: { kind: 'platform-reco', provider: selectedId, title: label + ' · ' + t('platformRecoDaily') },
+        });
+      };
+      const curInSongs = songs.some((tr) => tr.id === currentId);
+      const countParts = [];
+      if (songs.length) countParts.push(songs.length + ' ' + t('tracksUnit'));
+      if (playlists.length) countParts.push(playlists.length + ' ' + t('platformRecoPlaylistsUnit'));
+      const countText = countParts.join(' · ');
+
+      const headActions = [];
+      if (signedIn && songs.length) {
+        headActions.push(h('button', {
+          key: 'play', type: 'button', className: 'dshm-chipbtn dshm-col-play',
+          title: t('playColumn'), 'aria-label': t('playColumn'),
+          onClick: () => (curInSongs ? player.toggle() : playPlatformFrom(0)),
+        }, h(curInSongs && playing ? IconPause : IconPlay, { size: 13 })));
+      }
+      if (signedIn || authExpired) {
+        headActions.push(h('button', {
+          key: 'refresh', type: 'button',
+          className: cx('dshm-chipbtn dshm-preco-refresh', busy && 'dshm-chipbtn-busy'),
+          disabled: busy,
+          title: t('platformRecoRefresh'), 'aria-label': t('platformRecoRefresh'),
+          'aria-busy': busy ? 'true' : undefined,
+          onClick: () => platformReco.refresh(selectedId),
+        }, busy ? h('span', { className: 'dshm-spin', 'aria-hidden': true }) : h(IconRefresh, { size: 12 })));
+      }
+
+      const tabs = h('div', { className: 'dshm-preco-tabs', role: 'tablist', 'aria-label': t('platformRecoTablist') },
+        ps.platforms.map((p) => {
+          const active = p.id === selectedId;
+          const PIcon = platformBrandIcon(p.id);
+          const pName = platformName(t, p.id);
+          const pSigned = p.id === selectedId ? signedIn : !!p.signedIn;
+          return h('button', {
+            key: p.id, type: 'button', role: 'tab',
+            'aria-selected': active ? 'true' : 'false',
+            'data-provider': p.id,
+            className: cx('dshm-preco-tab', 'dshm-prv-' + p.id, active && 'dshm-preco-tab-active'),
+            title: pName + ' · ' + t(pSigned ? 'platformRecoSignedIn' : 'platformRecoNotSignedIn'),
+            onClick: () => platformReco.select(p.id),
+          },
+            h('span', { className: 'dshm-preco-tab-ico', 'aria-hidden': true }, h(PIcon, { size: 15 })),
+            h('span', null, pName),
+            h('span', {
+              className: cx('dshm-preco-dot', pSigned && 'dshm-preco-dot-on'),
+              'aria-hidden': true,
+            }));
+        }));
+
+      let body = null;
+      if (!signedIn) {
+        body = h('div', { className: 'dshm-preco-auth', role: 'region', 'aria-label': label },
+          h('div', { className: 'dshm-preco-auth-main' },
+            h('span', { className: 'dshm-preco-auth-ico', 'aria-hidden': true }, h(BrandIcon, { size: 22 })),
+            h('div', { className: 'dshm-preco-auth-text' },
+              h('div', { className: 'dshm-preco-auth-title' }, fmt(t(authExpired ? 'platformRecoAuthExpired' : 'platformRecoNeedLogin'), { platform: label })),
+              h('div', { className: 'dshm-preco-auth-body' }, fmt(t(authExpired ? 'platformRecoAuthExpiredBody' : 'platformRecoNeedLoginBody'), { platform: label })))),
+          openSettings
+            ? h('button', {
+                type: 'button', className: 'dshm-chipbtn dshm-chipbtn-primary dshm-preco-login-btn',
+                onClick: () => openSettings('liked'),
+              }, t('platformRecoGoLogin'))
+            : null);
+      } else if (entry.status === 'loading' && !data) {
+        body = h('div', { className: 'dshm-preco-panel', role: 'status', 'aria-live': 'polite' },
+          h('div', { className: 'dshm-gen-head' },
+            h('span', { className: 'dshm-spin', 'aria-hidden': true }),
+            h('span', null, fmt(t('platformRecoLoading'), { platform: label }))),
+          h('div', { className: 'dshm-wall dshm-preco-wall dshm-skel', 'aria-hidden': true },
+            Array.from({ length: 6 }, (_, i) => h('div', { key: i, className: 'dshm-skel-tile' },
+              h('div', { className: 'dshm-skel-box', style: { width: '100%', aspectRatio: '1' } }),
+              h('div', { className: 'dshm-skel-box', style: { height: 12, width: (52 + ((i * 19) % 36)) + '%' } }),
+              h('div', { className: 'dshm-skel-box', style: { height: 9, width: (32 + ((i * 13) % 28)) + '%' } })))));
+      } else if (entry.status === 'error' && !data) {
+        body = h('div', { className: 'dshm-preco-panel' },
+          h('div', { className: 'dshm-preco-empty', role: 'alert' },
+            h(IconAlert, { size: 24 }),
+            h('div', null, fmt(t('platformRecoError'), { platform: label }) + (entry.error ? '：' + entry.error : '')),
+            h('button', { type: 'button', className: 'dshm-chipbtn', onClick: () => platformReco.refresh(selectedId) }, t('retry'))));
+      } else {
+        const warnText = entry.error
+          ? fmt(t('platformRecoStaleWarn'), { reason: entry.error })
+          : (data && data.stale && data.partialError)
+            ? fmt(t('platformRecoStaleWarn'), { reason: data.partialError })
+            : (data && data.partialError)
+              ? fmt(t('platformRecoPartialWarn'), { reason: data.partialError })
+              : null;
+        const nickname = (data && data.nickname) || meta.nickname || '';
+        const hasAny = songs.length > 0 || playlists.length > 0;
+
+        body = h('div', { className: 'dshm-preco-panel', role: 'tabpanel', 'data-provider': selectedId },
+          h('div', { className: 'dshm-preco-meta' },
+            h('span', { className: 'dshm-preco-badge' },
+              h('span', { className: 'dshm-preco-badge-ico', 'aria-hidden': true }, h(BrandIcon, { size: 13 })),
+              h('span', null, label)),
+            nickname ? h('span', null, nickname) : null,
+            entry.refreshing
+              ? h('span', { className: 'dshm-col-loading', role: 'status', style: { margin: 0, padding: '2px 8px' } },
+                  h('span', { className: 'dshm-spin', 'aria-hidden': true }),
+                  fmt(t('platformRecoRefreshing'), { platform: label }))
+              : null),
+          warnText ? h('div', { className: 'dshm-preco-warn', role: 'note' }, h(IconAlert, { size: 13 }), h('span', null, warnText)) : null,
+          caps.dailySongs && songs.length
+            ? h('div', { className: 'dshm-preco-sub', 'data-sub': 'daily' },
+                h('div', { className: 'dshm-ghead dshm-preco-ghead' },
+                  h('h3', { className: 'dshm-gtitle' }, t('platformRecoDaily')),
+                  h('span', { className: 'dshm-gcount' }, String(songs.length)),
+                  h('span', { className: 'dshm-grule', 'aria-hidden': true }),
+                  h('button', {
+                    type: 'button', className: 'dshm-chipbtn dshm-ghead-play',
+                    onClick: () => playPlatformFrom(0),
+                  }, h(IconPlay, { size: 11 }), t('groupPlay'))),
+                h(SongWall, {
+                  className: 'dshm-preco-wall',
+                  items: songs,
+                  tagOf: (tr) => tr.reason || null,
+                  t, likes, useLikes,
+                  onPlay: (tr) => {
+                    const idx = songs.findIndex((x) => x.id === tr.id);
+                    playPlatformFrom(idx >= 0 ? idx : 0);
+                  },
+                  onToggle: () => player.toggle(),
+                  onOpenArtist: openArtistPage,
+                  isCurrent: (tr) => currentId === tr.id,
+                  playing,
+                  onQueue: (tr, where) => (where === 'end' ? player.queueEnd(tr) : player.playNext(tr)),
+                }))
+            : null,
+          caps.recommendedPlaylists && playlists.length
+            ? h('div', { className: 'dshm-preco-sub', 'data-sub': 'playlists' },
+                h('div', { className: 'dshm-ghead dshm-preco-ghead' },
+                  h('h3', { className: 'dshm-gtitle' }, t('platformRecoPlaylists')),
+                  h('span', { className: 'dshm-gcount' }, String(playlists.length)),
+                  h('span', { className: 'dshm-grule', 'aria-hidden': true })),
+                h('div', { className: 'dshm-plwall dshm-onpl-wall dshm-preco-plwall', role: 'list' },
+                  playlists.map((pl) => h(OnlinePlaylistItem, {
+                    key: pl.id, t, pl,
+                    provider: pl.reason || label,
+                    kindLabel: '',
+                    wall: true,
+                    onOpen: () => openOnlinePlaylist && openOnlinePlaylist(Object.assign({}, pl, { provider: selectedId })),
+                  }))))
+            : null,
+          !hasAny
+            ? h('div', { className: 'dshm-preco-empty', role: 'note' },
+                h(BrandIcon, { size: 22 }),
+                h('div', null, fmt(t('platformRecoEmpty'), { platform: label })),
+                h('button', { type: 'button', className: 'dshm-chipbtn', onClick: () => platformReco.refresh(selectedId) },
+                  h(IconRefresh, { size: 12 }), t('platformRecoRefresh')))
+            : null);
+      }
+
+      return h('section', {
+        className: cx('dshm-sec', 'dshm-preco-sec', 'dshm-prv-' + selectedId),
+        key: 'platform-reco',
+        'data-axis': 'platform',
+        'data-provider': selectedId,
+        'aria-label': t('platformRecoTitle'),
+      },
+        SecHead({ icon: BrandIcon, title: t('platformRecoTitle'), count: countText, actions: headActions }),
+        tabs,
+        body);
+    }
+
+    function RecoView({ t, reco, download, player, library, likes, preview, history, openArtistPage, warm, platformReco, usePlatformReco, openSettings, openOnlinePlaylist, useReco, useDownload, useLibrary, useLikes, usePlayer, useHistory, useWarm, arcRadius, openDetails, onStage }) {
       const s = useReco((st) => st);
+      const ps = usePlatformReco
+        ? usePlatformReco((st) => st)
+        : (platformReco && platformReco.source ? platformReco.source.getSnapshot() : null);
       const histStats = useHistory ? useHistory((st) => st.stats) : null;
       const coldStart = !(histStats && histStats.totalPlays > 0);
       const finishedAt = useDownload((st) => st.finishedAt);
@@ -14639,6 +15075,9 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       // Host rescans on its side, this only picks the new rows up sooner.
       useEffect(() => { if (finishedAt) library.load(); }, [finishedAt]);
       useEffect(() => { if ((arcRadius == null && !onStage) || s.status === 'idle') reco.load(); }, []);
+      useEffect(() => {
+        if (platformReco && typeof platformReco.loadPlatforms === 'function') platformReco.loadPlatforms();
+      }, [platformReco]);
       function findLocal(item) {
         return (item.trackId && tracks.find((tr) => tr.id === item.trackId))
           || tracks.find((tr) =>
@@ -14788,6 +15227,53 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         }, h(IconSparkles, { size: 13 }), t('recoRegenerate')));
 
       if (arcRadius != null) {
+        const hasPlatforms = !!(platformReco && ps && Array.isArray(ps.platforms) && ps.platforms.length);
+        const switchOpts = hasPlatforms
+          ? [['today', 'colToday'], ['new', 'colNew'], ['artist', 'colArtist'], ['platform', 'colPlatform']]
+          : [['today', 'colToday'], ['new', 'colNew'], ['artist', 'colArtist']];
+        if (recordAxis === 'platform' && hasPlatforms) {
+          const selId = ps.selected && ps.platforms.some((p) => p.id === ps.selected) ? ps.selected : ps.platforms[0].id;
+          const selMeta = ps.platforms.find((p) => p.id === selId) || ps.platforms[0];
+          const selEntry = (ps.byProvider && ps.byProvider[selId]) || {};
+          const selData = selEntry.data || null;
+          const selSigned = selData && selData.authExpired ? false : (selData ? !!selData.signedIn : !!selMeta.signedIn);
+          const pSongs = selSigned && selData && Array.isArray(selData.songs) ? selData.songs.map((tr) => platformReco.trackOf(selId, tr)) : [];
+          const pVis = pSongs.slice(0, RECORD_PREVIEW_COUNT);
+          const pRows = pVis.map((tr, idx) => h(SongRow, {
+            key: tr.id, t, item: tr, likes, useLikes,
+            onPlay: () => player.playTracks(pSongs, idx, { source: { kind: 'platform-reco', provider: selId, title: platformName(t, selId) } }),
+            onToggle: () => player.toggle(),
+            onOpenArtist: openArtistPage, showReason: false,
+            isCurrent: currentId === tr.id, playing,
+            onQueue: (item2, where) => (where === 'end' ? player.queueEnd(item2) : player.playNext(item2)),
+          }));
+          const pLabel = platformName(t, selId);
+          return h('section', { className: 'dshm-record-wing', 'data-side': 'right', 'aria-label': t('tabReco') },
+            h('div', { className: 'dshm-record-wing-head' },
+              h('h2', null, t('tabReco')),
+              h(RecordSwitch, { t, options: switchOpts, selected: recordAxis, onSelect: setRecordAxis, label: 'tabReco' })),
+            h('div', { className: 'dshm-preco-record-pills', role: 'tablist', 'aria-label': t('platformRecoTablist') },
+              ps.platforms.map((p) => h('button', {
+                key: p.id, type: 'button', role: 'tab', 'aria-selected': p.id === selId ? 'true' : 'false',
+                className: cx('dshm-preco-record-pill', 'dshm-prv-' + p.id, p.id === selId && 'dshm-preco-record-pill-on'),
+                onClick: () => platformReco.select(p.id),
+              }, platformName(t, p.id)))),
+            pVis.length
+              ? h(RecordArc, { rows: pRows, radius: arcRadius, side: 'right', label: pLabel })
+              : h('p', { className: 'dshm-record-muted', role: 'status' },
+                  !selSigned ? fmt(t('platformRecoNeedLogin'), { platform: pLabel })
+                    : selEntry.status === 'loading' ? fmt(t('platformRecoLoading'), { platform: pLabel })
+                      : fmt(t('platformRecoEmpty'), { platform: pLabel })),
+            h('div', { className: 'dshm-record-wing-foot' },
+              h('button', { type: 'button', className: 'dshm-chipbtn', onClick: openDetails }, t('recordRecoDetails')),
+              !selSigned && openSettings
+                ? h('button', { type: 'button', className: 'dshm-chipbtn', onClick: () => openSettings('liked') }, t('platformRecoGoLogin'))
+                : pVis.length
+                  ? h(React.Fragment, null,
+                      h(IconButton, { label: t('playColumn'), onClick: () => player.playTracks(pSongs, 0, { source: { kind: 'platform-reco', provider: selId, title: pLabel } }) }, h(IconPlay, { size: 14 })),
+                      h(IconButton, { label: t('platformRecoRefresh'), onClick: () => platformReco.refresh(selId) }, h(IconRefresh, { size: 12 })))
+                  : null));
+        }
         const list = sections[recordAxis] || [];
         const artists = recordAxis === 'artist';
         const visible = list.slice(0, RECORD_PREVIEW_COUNT);
@@ -14797,7 +15283,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         return h('section', { className: 'dshm-record-wing', 'data-side': 'right', 'aria-label': t('tabReco') },
           h('div', { className: 'dshm-record-wing-head' },
             h('h2', null, t('tabReco')),
-            h(RecordSwitch, { t, options: [['today', 'colToday'], ['new', 'colNew'], ['artist', 'colArtist']],
+            h(RecordSwitch, { t, options: switchOpts,
               selected: recordAxis, onSelect: setRecordAxis, label: 'tabReco' })),
           visible.length && s.status !== 'generating'
             ? h(RecordArc, { rows, radius: arcRadius, side: 'right', label: t(artists ? 'colArtist' : recordAxis === 'new' ? 'colNew' : 'colToday') })
@@ -14812,6 +15298,13 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             notice || s.refreshError ? h('span', { className: 'dshm-record-notice dshm-record-muted', role: 'status' }, notice || s.refreshError) : null));
       }
 
+      const platformSection = platformReco
+        ? h(PlatformRecoSection, {
+            key: 'platform-reco', t, platformReco, usePlatformReco, player, usePlayer, likes, useLikes,
+            openArtistPage, openSettings, openOnlinePlaylist,
+          })
+        : null;
+
       if (s.status === 'generating') {
         /* 生成中：一行状态 + 横幅和墙面占位（骨架），形状和真内容一致，出来时不跳。 */
         return h('div', { className: 'dshm-reco-page' }, toolbar,
@@ -14822,14 +15315,16 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
               Array.from({ length: 10 }, (_, i) => h('div', { key: i, className: 'dshm-skel-tile' },
                 h('div', { className: 'dshm-skel-box', style: { width: '100%', aspectRatio: '1' } }),
                 h('div', { className: 'dshm-skel-box', style: { height: 12, width: (50 + ((i * 17) % 40)) + '%' } }),
-                h('div', { className: 'dshm-skel-box', style: { height: 9, width: (30 + ((i * 11) % 30)) + '%' } }))))));
+                h('div', { className: 'dshm-skel-box', style: { height: 9, width: (30 + ((i * 11) % 30)) + '%' } })))),
+            platformSection));
       }
       if (s.status === 'error') {
         return h('div', { className: 'dshm-reco-page' }, toolbar,
           h(EmptyState, {
             icon: h(IconAlert, { size: 30 }), tone: 'error',
             title: t('recoError'), body: s.error || '',
-          }, h('button', { type: 'button', className: 'dshm-chipbtn', onClick: () => reco.generate() }, t('lyricsRetry'))));
+          }, h('button', { type: 'button', className: 'dshm-chipbtn', onClick: () => reco.generate() }, t('lyricsRetry'))),
+          platformSection ? h('div', { className: 'dshm-flow', style: { padding: '0 16px 24px' } }, platformSection) : null);
       }
       if (!styleActive && s.status !== 'ready' && !s.sections) {
         return h('div', { className: 'dshm-reco-page' }, toolbar,
@@ -14838,7 +15333,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             title: coldStart ? t('recoColdTitle') : t('recoEmptyTitle'),
             body: coldStart ? t('recoColdBody') : t('recoEmptyBody'),
           }, h('button', { type: 'button', className: 'dshm-chipbtn dshm-chipbtn-primary', onClick: () => reco.generate() },
-            h(IconSparkles, { size: 14 }), t('recoGenerate'))));
+            h(IconSparkles, { size: 14 }), t('recoGenerate'))),
+          platformSection ? h('div', { className: 'dshm-flow', style: { padding: '0 16px 24px' } }, platformSection) : null);
       }
       if (styleActive) {
         return h('div', { className: 'dshm-reco-page' }, toolbar,
@@ -14923,6 +15419,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                   GroupHead({ name: g.name, count: g.items.length, onPlay: () => playColumn(g.items), playLabel: t('groupPlay') }),
                   wallOf(g.items, today, g.explore ? (it) => whyOf(it).tag : null)))
               : colEnd('recoSectionEmpty', 0, null, colEndCta('today', 'recoRefresh'), IconSparkles, true)),
+          platformSection,
           sectionShell('new', IconDisc, 'colNew', fresh, 'new',
             h(React.Fragment, null,
               fresh.length ? wallOf(fresh) : null,
@@ -16568,7 +17065,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
     /* ================================================================
      * 12. Music panel (main slot): header + tabs + per-view body
      * ================================================================ */
-    function MusicPanel({ t, player, library, lyrics, reco, playlists, download, sync, history, likes, preview, warm, openView, openArtistPage, goBack, backLabel, setMiniHidden, setComposerControls, setComposerLyrics, ui, artistImages, artistPage, onboarding, likedSync, appleSync, ingest, themeSettingsOpen, useUi, useLibrary, usePlayer, useLyrics, useReco, useDownload, useSync, useHistory, useLikes, usePreview, useWarm, useArtistImages, useArtistPage, useOnboarding, useLikedSync, useAppleSync, useIngest, usePlaylists, hostSettings, useSettings, online, useOnline, hostUpdate, useUpdate, coverAccent, dataMap, useData }) {
+    function MusicPanel({ t, player, library, lyrics, reco, platformReco, playlists, download, sync, history, likes, preview, warm, openView, openArtistPage, goBack, backLabel, setMiniHidden, setComposerControls, setComposerLyrics, ui, artistImages, artistPage, onboarding, likedSync, appleSync, ingest, themeSettingsOpen, useUi, useLibrary, usePlayer, useLyrics, useReco, usePlatformReco, useDownload, useSync, useHistory, useLikes, usePreview, useWarm, useArtistImages, useArtistPage, useOnboarding, useLikedSync, useAppleSync, useIngest, usePlaylists, hostSettings, useSettings, online, useOnline, hostUpdate, useUpdate, coverAccent, dataMap, useData }) {
       const view = useUi((s) => s.view);
       const theme = useUi((s) => s.theme) || 'classic';
       const settingsFromTheme = useUi((s) => s.settingsFromTheme);
@@ -16798,8 +17295,14 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           online.openPlaylist({ provider: src.provider, id: src.id, name: src.title || '' });
         }
       };
-      const recoProps = { t, reco, download, player, library, likes, preview, history, openArtistPage, warm,
-        useReco, useDownload, useLibrary, useLikes, usePlayer, useHistory, useWarm };
+      const openOnlinePlaylist = (pl) => {
+        if (!pl || !pl.provider || pl.id == null || !online || typeof online.openPlaylist !== 'function') return;
+        openView('library', { libTabWish: 'playlists' });
+        online.openPlaylist(pl);
+      };
+      const recoProps = { t, reco, platformReco, download, player, library, likes, preview, history, openArtistPage, warm,
+        openSettings, openOnlinePlaylist,
+        useReco, usePlatformReco, useDownload, useLibrary, useLikes, usePlayer, useHistory, useWarm };
       const nowProps = { t, player, lyrics, usePlayer, useLyrics, openView, openArtistPage, artistImages, useArtistImages, likes, useLikes, openSource, coverAccent };
       const body = view === 'library'
         /* 三十六期：tabWish 之外再带专辑 / 搜索词两个愿望（返回时原样恢复）；onLocChange 收曲库「现在在哪」——离开时压栈，返回时从这里回到原位 */
@@ -18043,6 +18546,8 @@ const DRAG_THRESHOLD = 4;
       const likedSyncService = createLikedSyncService(api, () => likesService.load());
       /* 清单 §3.17：在线歌单（只读）——哪些平台有这个能力、登没登录，跟着 liked-sync 的登录态走 */
       const onlineService = createOnlinePlaylistsService(api);
+      /* 平台推荐（只读）：网易云 / QQ / 汽水每日推荐歌曲与推荐歌单 */
+      const platformRecoService = createPlatformRecoService(api);
       /* 十九期：Apple Music 收藏 / 歌单同步——回传或同步完成后刷新 ♥ 列表 */
       const appleSyncService = createAppleSyncService(api, () => likesService.load());
       /* 十八期：一键入库任务——每核实一首就刷新 ♥ 列表（找到的行亮起）与曲库（下好的能播）；面板重开时接上还在跑的任务 */
@@ -18118,9 +18623,10 @@ const DRAG_THRESHOLD = 4;
           likes: () => likesService.load(),
           playlists: () => playlistsService.load(),
           history: () => historyService.refreshSoon(),
+          reco: () => { platformRecoService.forget(); platformRecoService.loadPlatforms(); },
           settings: () => { settingsService.load(); updateService.load(); },
           cache: () => library.load(),
-          accounts: () => { syncService.refresh(); likedSyncService.load(); appleSyncService.forget(); appleSyncService.load(); },
+          accounts: () => { syncService.refresh(); likedSyncService.load(); platformRecoService.forget(); platformRecoService.loadPlatforms(); appleSyncService.forget(); appleSyncService.load(); },
           onboarding: () => onboardingService.load(),
         },
         onClientKey: (key) => {
@@ -18658,14 +19164,14 @@ const DRAG_THRESHOLD = 4;
         locale: NS,
         inject: () => ({
           player, library, lyrics: lyricsService, artist: artistService, artistImages: artistImageService, onboarding: onboardingService,
-          reco: recoService, playlists: playlistsService, download: downloadService, sync: syncService, history: historyService,
+          reco: recoService, platformReco: platformRecoService, playlists: playlistsService, download: downloadService, sync: syncService, history: historyService,
           likes: likesService, preview: previewService, warm: warmService, likedSync: likedSyncService, appleSync: appleSyncService, ingest: ingestService, online: onlineService,
           hostSettings: settingsService, hostUpdate: updateService, coverAccent, dataMap: dataService, pixelScene,
           openView, openArtistPage, goBack, backLabel, setMiniHidden, setComposerControls, setComposerLyrics, ui, artistPage: artistPageService,
           hooks: {
             player: player.source, library: library.source, ui,
             lyrics: lyricsService.source, artist: artistService.source, artistPage: artistPageService.source, artistImages: artistImageService.source, onboarding: onboardingService.source,
-            reco: recoService.source, playlists: playlistsService.source, download: downloadService.source,
+            reco: recoService.source, platformReco: platformRecoService.source, playlists: playlistsService.source, download: downloadService.source,
             sync: syncService.source, history: historyService.source,
             likes: likesService.source, preview: previewService.source,
             warm: warmService.source, likedSync: likedSyncService.source, appleSync: appleSyncService.source, ingest: ingestService.source, online: onlineService.source,

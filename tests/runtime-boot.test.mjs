@@ -709,3 +709,32 @@ test('微信交流群二维码路由：GET/HEAD /dsh-music/wechat-qr 未放图�
   const after = await app.shutdown()
   assert.deepEqual(after.externalFetches, [])
 })
+
+test('平台推荐路由：能力表 / 单平台只读查询 / 强制刷新已接线，未登录不发外网请求，非法参数回 400/405', async (t) => {
+  const app = boot()
+  t.after(() => app.shutdown())
+  const list = await app.call('GET', '/dsh-music/api/reco/platforms')
+  assert.equal(list.status, 200)
+  assert.deepEqual(list.body.platforms.map((p) => p.id), ['netease', 'qq', 'qishui'])
+  assert.ok(list.body.platforms.every((p) => p.signedIn === false && p.caps.dailySongs === true))
+  assert.deepEqual(list.body.platforms.find((p) => p.id === 'netease').caps, { dailySongs: true, recommendedPlaylists: true })
+
+  const one = await app.call('GET', '/dsh-music/api/reco/platform?provider=netease')
+  assert.equal(one.status, 200)
+  assert.equal(one.body.provider, 'netease')
+  assert.equal(one.body.signedIn, false)
+  assert.deepEqual(one.body.songs, [])
+  assert.deepEqual(one.body.playlists, [])
+
+  const badOne = await app.call('GET', '/dsh-music/api/reco/platform?provider=spotify')
+  assert.equal(badOne.status, 400)
+
+  const ref = await app.json('POST', '/dsh-music/api/reco/platform/refresh', { provider: 'qq' })
+  assert.equal(ref.status, 200)
+  assert.equal(ref.body.signedIn, false)
+  assert.equal((await app.json('POST', '/dsh-music/api/reco/platform/refresh', { provider: 'nope' })).status, 400)
+  assert.equal((await app.call('GET', '/dsh-music/api/reco/platform/refresh')).status, 405)
+
+  const after = await app.shutdown()
+  assert.deepEqual(after.externalFetches, [])
+})

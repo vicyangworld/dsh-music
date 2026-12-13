@@ -311,15 +311,24 @@ export function pickLikedPlaylist(playlists) {
     || null
 }
 
-/** 封面字段 → 第一个 http(s) 地址或 null：{ urls:[…] } 或字符串（协议相对 // 补 https:，其余相对路径不认） */
+/** 封面字段 → 第一个 http(s) 地址或 null：{ urls:[…], uri? } 或字符串（协议相对 // 补 https:，域名前缀 + uri 自动拼 ~c5_300x300.jpg） */
 export function coverOf(cover) {
   let s = ''
-  if (isObj(cover)) s = Array.isArray(cover.urls) && typeof cover.urls[0] === 'string' ? cover.urls[0] : ''
-  else if (typeof cover === 'string') s = cover
+  let uri = ''
+  if (isObj(cover)) {
+    s = Array.isArray(cover.urls) && typeof cover.urls[0] === 'string' ? cover.urls[0] : ''
+    uri = typeof cover.uri === 'string' ? cover.uri.trim() : ''
+  } else if (typeof cover === 'string') {
+    s = cover
+  }
   s = s.trim()
   if (!s) return null
-  if (/^https?:\/\//.test(s)) return s
-  return s.startsWith('//') ? 'https:' + s : null
+  if (s.startsWith('//')) s = 'https:' + s
+  if (!/^https?:\/\//.test(s)) return null
+  if (uri && s.endsWith('/') && !s.includes(uri)) {
+    return `${s}${uri.replace(/^\/+/, '')}~c5_300x300.jpg`
+  }
+  return s
 }
 
 /** passport 响应的 data：{ error_code, data:{…} } 或直接平铺 */
@@ -383,6 +392,24 @@ export function createQishui(opts = {}) {
     return json
   }
 
+  /** PC 端 POST（带登录态）；status_code 1000016 → 401 */
+  async function pcPost(path, body, extra, cookie) {
+    const url = `${PC_HOST}${path}?${toQuery({ ...pcParams, ...extra })}`
+    let json
+    try {
+      json = (await fetchJson(url, {
+        method: 'POST',
+        headers: { ...pcHeaders, Cookie: cookie },
+        body: JSON.stringify(body || {}),
+      }, fetchImpl, timeoutMs)).json
+    } catch (err) {
+      throw httpError(`汽水音乐请求失败：${err && err.message ? err.message : err}`, err && err.status === 504 ? 504 : 502)
+    }
+    if (!isObj(json)) throw httpError('汽水音乐接口返回了非 JSON 内容（可能被风控或网络劫持）', 502)
+    assertLoggedIn(json)
+    return json
+  }
+
   /** status_code 1000016 → 401；其他非 0 且没有任何数据字段 → 502（空收藏的信封没有 status_code，不算错） */
   function assertLoggedIn(json) {
     const code = Number(json.status_code)
@@ -391,7 +418,7 @@ export function createQishui(opts = {}) {
       throw httpError('汽水音乐登录已失效，请重新扫码登录', 401, { code })
     }
     const failed = Number.isFinite(code) && code !== 0
-    if (failed && json.mixed_collections === undefined && json.my_info === undefined && json.playlists === undefined && json.status_code !== 0) {
+    if (failed && json.mixed_collections === undefined && json.my_info === undefined && json.playlists === undefined && json.items === undefined && json.status_code !== 0) {
       throw httpError(`汽水音乐接口返回错误（${msg || `status_code ${code}`}）`, 502, { code })
     }
   }
@@ -828,6 +855,41 @@ export function createQishui(opts = {}) {
   }, opts.sweepMs || 30000)
   if (sweeper && typeof sweeper.unref === 'function') sweeper.unref()
 
+  /** 每日推荐歌曲（登录态）：POST /luna/pc/feed/song-tab → [{ platformId, title, artist, album, durationMs, coverUrl, reason }]。 */
+  async function dailySongs(cookie, { count = 20 } = {}) {
+    if (!cookie) throw httpError('汽水音乐未登录，请先扫码登录', 401)
+    const limit = Math.max(1, Math.min(Number(count) || 20, 40))
+    const json = await pcPost('/luna/pc/feed/song-tab', { is_first_request: true, count: limit }, {}, cookie)
+    const items = Array.isArray(json.items) ? json.items : []
+    const seen = new Set()
+    const out = []
+    for (const item of items) {
+      if (!isObj(item)) continue
+      const wrap = isObj(item.entity) && isObj(item.entity.track_wrapper) ? item.entity.track_wrapper : null
+      const payload = unwrapTrack(wrap ? wrap.track : item)
+      if (!payload || payload.id == null || String(payload.id).trim() === '') continue
+      const id = String(payload.id)
+      if (seen.has(id)) continue
+      seen.add(id)
+      const tr = normalizeTrack(payload)
+      const coverUrl = coverOf(isObj(payload.album) ? (payload.album.url_cover || payload.album.cover) : null)
+      const rawReason = (wrap && (wrap.reason || wrap.feed_reason || (isObj(wrap.reason_info) && wrap.reason_info.text)))
+        || item.reason
+        || ''
+      out.push({
+        platformId: tr.platformId,
+        title: tr.title,
+        artist: tr.artist,
+        album: tr.album,
+        durationMs: tr.durationMs,
+        coverUrl,
+        reason: cleanText(rawReason, 48) || null,
+      })
+      if (out.length >= limit) break
+    }
+    return out
+  }
+
   function dispose() {
     if (sweeper) clearInterval(sweeper)
     for (const session of sessions.values()) closeSession(session)
@@ -835,5 +897,5 @@ export function createQishui(opts = {}) {
     playlistCache.clear()
   }
 
-  return { qrCreate, qrPoll, account, likedTracks, songDetails, stream, userPlaylists, playlistTracks, dispose }
+  return { qrCreate, qrPoll, account, likedTracks, songDetails, stream, userPlaylists, playlistTracks, dailySongs, dispose }
 }

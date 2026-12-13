@@ -29,6 +29,7 @@ import { createPreview } from '../bundle/host/preview.js'
 import { createOnboarding } from '../bundle/host/onboarding.js'
 import { createTrash } from '../bundle/host/trash.js'
 import { createUpdateCheck } from '../bundle/host/update-check.js'
+import { createPlatformReco } from '../bundle/host/platform-reco.js'
 import { createAppleImportWatcher } from '../bundle/host/providers/apple-import-watcher.js'
 import {
   CATEGORIES, CATEGORY_META, HOST_PATHS, CLIENT_STORAGE, CLIENT_SESSION_KEYS, NEVER_TOUCH,
@@ -108,19 +109,20 @@ async function build(t, { starterCatalog = [], starterVerify = null, likedProvid
   const onboarding = createOnboarding({ storage, library, starter, logger: quiet })
   const trash = createTrash({ dir: join(dataDir, 'trash'), roots: () => library.roots() })
   const updateCheck = createUpdateCheck({ storage, logger: quiet, setTimeout, clearTimeout, fetch: async () => { throw new Error('测试：离线') } })
+  const platformReco = createPlatformReco({ accounts, storage, providers: {}, logger: quiet })
   await library.scan()
   assert.equal(library.snapshot().tracks.length, 2, '夹具：曲库里有两条')
   const e = {
     tmp, dataDir, music, extra, storage, library, history, likes, playlists, settings, accounts,
-    likedSync, appleSync, playback, diagnostics, download, preview, starter, onboarding, trash, updateCheck,
+    likedSync, appleSync, playback, diagnostics, download, preview, starter, onboarding, trash, updateCheck, platformReco,
   }
   e.ids = library.snapshot().tracks.map((x) => x.id).sort()
   e.stores = (over = {}) => ({
     storage, library, likes, playlists, history, settings, accounts, likedSync, appleSync, playback,
-    diagnostics, starter, download, preview, onboarding, trash, updateCheck, ...over,
+    diagnostics, starter, download, preview, onboarding, trash, updateCheck, platformReco, ...over,
   })
   t.after(async () => {
-    for (const s of [download, preview, starter, likedSync, appleSync, updateCheck, library]) s?.dispose?.()
+    for (const s of [download, preview, starter, likedSync, appleSync, updateCheck, platformReco, library]) s?.dispose?.()
     await diagnostics.flush()
     await rm(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 30 }).catch(() => {})
   })
@@ -378,13 +380,39 @@ await test('清「播放与下载记录」：播放时间线和下载批次记�
   assert.equal(await exists(join(e.dataDir, 'downloads.json')), false)
 })
 
-await test('清「推荐页」：看过的记录、状态、抓下来的榜单三样走；歌手资料缓存属于「缓存」，不动', async (t) => {
+await test('清「推荐页」：看过的记录、状态、抓下来的榜单与平台推荐缓存一起走（内存 forget() 也调用）；歌手资料缓存属于「缓存」，不动', async (t) => {
   const e = await build(t)
   await seed(e)
-  const r = await createDataMap(e.stores()).clear('reco')
-  assert.deepEqual([r.cleared, r.removed.map((x) => x.path).sort()], ['reco', ['cache/reco/sections.json', 'reco-history.json', 'reco-state.json']])
+  let forgot = 0
+  let fetched = 0
+  const platformReco = createPlatformReco({
+    accounts: e.accounts,
+    storage: e.storage,
+    providers: {
+      netease: {
+        dailySongs: async () => { fetched++; return [{ platformId: '1', title: '曲', artist: '歌', album: '', durationMs: 1000, coverUrl: null, reason: null }] },
+        recommendedPlaylists: async () => [],
+      },
+    },
+    logger: quiet,
+  })
+  const origForget = platformReco.forget.bind(platformReco)
+  platformReco.forget = () => { forgot++; return origForget() }
+  await platformReco.get('netease')
+  await platformReco.flush()
+  assert.equal(fetched, 1)
+  assert.equal(await exists(join(e.dataDir, 'cache', 'reco', 'platforms.json')), true)
+  const r = await createDataMap(e.stores({ platformReco })).clear('reco')
+  assert.deepEqual([r.cleared, r.removed.map((x) => x.path).sort()], ['reco', ['cache/reco/platforms.json', 'cache/reco/sections.json', 'reco-history.json', 'reco-state.json']])
+  assert.equal(forgot, 1, '清 reco 时应调 platformReco.forget()')
   assert.equal(await exists(join(e.dataDir, 'cache', 'reco')), false)
   assert.equal(await exists(join(e.dataDir, 'cache', 'artists', 'x.json')), true)
+  /* 清完后再取：内存副本确实丢了，重新拉一次 */
+  await platformReco.get('netease')
+  assert.equal(fetched, 2)
+  /* 清 accounts 也会调用 platformReco.forget() */
+  await createDataMap(e.stores({ platformReco })).clear('accounts')
+  assert.equal(forgot, 2, '清 accounts 时也应调 platformReco.forget()')
 })
 
 await test('清「偏好」：主机设置回默认并喊一次监听器，上次查版本的结果丢掉；回执里带要清的浏览器键', async (t) => {
