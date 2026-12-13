@@ -290,6 +290,7 @@ export function registerRoutes(webServer, { library, playback, storage, logger }
     webServer.register({
       kind: 'prefix',
       path: '/dsh-music/audio',
+      auth: 'anonymous',
       handler: (req, res) => mediaCors(req, res) || serveAudio(req, res, library, warn),
     }),
   )

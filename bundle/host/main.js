@@ -44,8 +44,19 @@ import { createUpdateCheck, registerUpdateCheckRoutes } from './update-check.js'
 import { createLibraryWatcher } from './library-watch.js'
 import { createEnvProbe, recordProbe } from './env-probe.js'
 import { createDataMap, registerDataMapRoutes } from './data-map.js'
+import { authorizeMediaRequest } from './media-cors.js'
 
 export const inject = ['webServer']
+
+/** 宿主的回环源（http://127.0.0.1:<端口>）；还没监听 / 拿不到就是 undefined。 */
+function hostOrigin(ctx) {
+  try {
+    const origin = ctx.webServer?.getOrigin?.()
+    return typeof origin === 'string' && origin ? origin : undefined
+  } catch {
+    return undefined
+  }
+}
 
 export function apply(ctx, config = {}) {
   const storage = createStorage(config)
@@ -207,7 +218,11 @@ export function apply(ctx, config = {}) {
   })
 
   ctx.effect(() => {
+    /* 媒体路由的栅栏放行（media-cors.js authorizeMediaRequest）：排在宿主自带的 webserver/authorize 之前（prepend），
+     * 只接三条匿名媒体路由、只放自己人，其余交回宿主裁决。 */
+    const authorize = ctx.on('webserver/authorize', (request, policy) => authorizeMediaRequest(request, policy, { origin: hostOrigin(ctx) }), true)
     const disposers = [
+      authorize,
       ...registerRoutes(ctx.webServer, { library, playback, storage, logger }),
       ...registerMetadataRoutes(ctx.webServer, { library, storage, logger, config }),
       ...registerHistoryRoutes(ctx.webServer, { history, likes, logger }),

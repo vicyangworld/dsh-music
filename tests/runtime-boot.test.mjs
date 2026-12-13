@@ -153,6 +153,7 @@ function boot(config = {}, { withTools = true } = {}) {
   }
   const tools = new Map()
   const logs = []
+  const listeners = new Map()
   const disposers = []
   const timersBefore = leftTimers()
   const realFetch = globalThis.fetch
@@ -171,6 +172,17 @@ function boot(config = {}, { withTools = true } = {}) {
   }
   const ctx = {
     webServer,
+    /* 事件监听器表：与 cordis 一致，prepend 的排前面；bail 取第一个非 undefined 的结果。 */
+    on(name, listener, options) {
+      const list = listeners.get(name) ?? []
+      if (typeof options === 'object' ? options.prepend : options) list.unshift(listener)
+      else list.push(listener)
+      listeners.set(name, list)
+      return () => {
+        const i = list.indexOf(listener)
+        if (i >= 0) list.splice(i, 1)
+      }
+    },
     effect(fn) {
       const out = fn()
       if (typeof out === 'function') disposers.push(out)
@@ -233,6 +245,16 @@ function boot(config = {}, { withTools = true } = {}) {
   }
   const json = (method, url, value) => call(method, url, JSON.stringify(value))
 
+  /** 走一遍宿主的 webserver/authorize 链（照 cordis.bail：第一个非 undefined 的结果胜出）。 */
+  const authorize = (method, url, headers = {}, policy = 'anonymous') => {
+    const request = { method, url: new URL(url, ORIGIN), headers, transport: 'http' }
+    for (const fn of listeners.get('webserver/authorize') ?? []) {
+      const result = fn(request, policy)
+      if (result !== undefined) return result
+    }
+    return undefined
+  }
+
   /** 放一首歌进曲库目录（重扫后才在曲库里）。 */
   async function addTrack(name = TRACK_FILE) { await writeFile(join(music, name), wavBytes(TRACK_SECONDS)) }
   /** 等曲库里有 n 首。 */
@@ -272,7 +294,7 @@ function boot(config = {}, { withTools = true } = {}) {
     return cleaned
   }
 
-  return { root, dataDir, music, live, tools, logs, call, json, addTrack, waitTracks, stop, shutdown, fetched: () => fetched.slice() }
+  return { root, dataDir, music, live, tools, logs, call, json, addTrack, waitTracks, stop, shutdown, authorize, listeners, fetched: () => fetched.slice() }
 }
 
 test('§4.5 入口：inject 只要 webServer，apply 就是 host/main.js 的那一个', () => {
@@ -737,4 +759,51 @@ test('平台推荐路由：能力表 / 单平台只读查询 / 强制刷新已�
 
   const after = await app.shutdown()
   assert.deepEqual(after.externalFetches, [])
+})
+
+test('三条媒体路由声明 auth: anonymous（桌面端 <audio> 直连回环 HTTP 源不带宿主会话 Cookie）', async (t) => {
+  const app = boot()
+  t.after(() => app.shutdown())
+  for (const path of ['/dsh-music/audio', '/dsh-music/preview', '/dsh-music/stream']) {
+    const route = [...app.live.values()].find((r) => r.kind === 'prefix' && r.path === path)
+    assert.ok(route, `应已注册媒体路由 ${path}`)
+    assert.equal(route.auth, 'anonymous', `${path} 必须声明 auth: 'anonymous'`)
+  }
+})
+
+test('webserver/authorize 排在宿主栅栏之前：只给三条匿名媒体路由放自己人，其余交回宿主', async (t) => {
+  const app = boot()
+  t.after(() => app.shutdown())
+  const HOST = new URL(ORIGIN).host /* 宿主自己监听的 127.0.0.1:3080 */
+  const A = { kind: 'allow' }
+  const cases = [
+    /* [说明, 方法, 路径, 头, 策略, 期望] */
+    ['curl / 不带任何浏览器标记的 <audio>', 'GET', '/dsh-music/audio/abc', { host: HOST }, 'anonymous', A],
+    ['桌面版 <audio>：cross-site、目标是 audio、不带 Origin', 'GET', '/dsh-music/audio/abc', { host: HOST, 'sec-fetch-site': 'cross-site', 'sec-fetch-mode': 'no-cors', 'sec-fetch-dest': 'audio' }, 'anonymous', A],
+    ['响度均衡带 crossorigin 的 <audio>：Origin 是 dsh-app://app', 'GET', '/dsh-music/audio/abc', { host: HOST, origin: 'dsh-app://app', 'sec-fetch-site': 'cross-site', 'sec-fetch-dest': 'audio' }, 'anonymous', A],
+    ['预检 OPTIONS + dsh-app://app', 'OPTIONS', '/dsh-music/audio/abc', { host: HOST, origin: 'dsh-app://app', 'access-control-request-method': 'GET' }, 'anonymous', A],
+    ['网页版（localhost 开发服务器）带 Origin', 'GET', '/dsh-music/preview/k.m4a', { host: HOST, origin: 'http://localhost:5173', 'sec-fetch-site': 'same-site' }, 'anonymous', A],
+    ['在线流 + 跨源头', 'GET', '/dsh-music/stream?provider=x&id=1', { host: HOST, origin: 'dsh-app://app' }, 'anonymous', A],
+    ['Host 是 localhost 的另一个写法也算回环', 'GET', '/dsh-music/stream?provider=x&id=1', { host: 'localhost:3080' }, 'anonymous', A],
+    /* 以下都交回宿主 */
+    ['外网页面的 Origin（https://evil.example）', 'GET', '/dsh-music/audio/abc', { host: HOST, origin: 'https://evil.example' }, 'anonymous', undefined],
+    ['Origin: null（沙箱框架 / file:）', 'GET', '/dsh-music/audio/abc', { host: HOST, origin: 'null' }, 'anonymous', undefined],
+    ['DNS 重绑定：Host 是别人的域名', 'GET', '/dsh-music/audio/abc', { host: 'evil.example:3080' }, 'anonymous', undefined],
+    ['cross-site 但目标是图片', 'GET', '/dsh-music/cover/abc', { host: HOST, 'sec-fetch-site': 'cross-site', 'sec-fetch-dest': 'image' }, 'anonymous', undefined],
+    ['cross-site、目标是 audio、但路径不是媒体路由（/dsh-music/cover）', 'GET', '/dsh-music/cover/abc', { host: HOST, 'sec-fetch-site': 'cross-site', 'sec-fetch-dest': 'audio' }, 'anonymous', undefined],
+    ['cross-site 的 no-cors fetch（目标是 empty）', 'GET', '/dsh-music/audio/abc', { host: HOST, 'sec-fetch-site': 'cross-site', 'sec-fetch-dest': 'empty' }, 'anonymous', undefined],
+    ['cross-site 的 <iframe> / 导航（目标是 iframe / document）', 'GET', '/dsh-music/audio/', { host: HOST, 'sec-fetch-site': 'cross-site', 'sec-fetch-dest': 'iframe' }, 'anonymous', undefined],
+    ['写方法', 'POST', '/dsh-music/audio/abc', { host: HOST }, 'anonymous', undefined],
+    ['需要登录的路由即使路径沾边也不碰', 'GET', '/dsh-music/stream/api/x', { host: HOST }, 'required', undefined],
+    ['API 路由', 'GET', '/dsh-music/api/library', { host: HOST }, 'anonymous', undefined],
+    ['没有 Host', 'GET', '/dsh-music/audio/abc', {}, 'anonymous', undefined],
+  ]
+  for (const [label, method, path, headers, policy, want] of cases) {
+    assert.deepEqual(app.authorize(method, path, headers, policy), want, label)
+  }
+  /* 只挂了一个监听器；停用后摘掉 */
+  assert.equal(app.listeners.get('webserver/authorize')?.length, 1)
+  await app.stop()
+  assert.equal(app.listeners.get('webserver/authorize')?.length ?? 0, 0)
+  assert.equal(app.logs.filter(([kind, msg]) => kind === 'dispose-error').length, 0, '授权监听器的 disposer 不该抛')
 })

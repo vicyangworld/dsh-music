@@ -48,9 +48,68 @@ export function allowedMediaOrigin(origin) {
   let url
   try { url = new URL(origin) } catch { return null }
   if (url.host !== m[2]) return null /* 默认端口、大小写这类写法浏览器不会发；不是它自己序列化出来的来源就不认 */
-  const host = url.hostname.toLowerCase()
-  const loopback = host === 'localhost' || host === '[::1]' || host.endsWith('.localhost') || /^127(\.\d{1,3}){3}$/.test(host)
-  return loopback ? origin : null
+  return isLoopbackHostname(url.hostname) ? origin : null
+}
+
+/** 主机名是不是回环地址（localhost / *.localhost / 127.x.x.x / [::1]）。 */
+export function isLoopbackHostname(hostname) {
+  const host = String(hostname || '').toLowerCase()
+  return host === 'localhost' || host === '[::1]' || host.endsWith('.localhost') || /^127(\.\d{1,3}){3}$/.test(host)
+}
+
+/** 三条匿名媒体路由（与 routes.js / preview.js / stream.js 注册的一致）。 */
+export const MEDIA_PATHS = ['/dsh-music/audio', '/dsh-music/preview', '/dsh-music/stream']
+const MEDIA_METHODS = ['GET', 'HEAD', 'OPTIONS']
+
+function authHeader(request, name) {
+  const headers = request.headers
+  if (headers instanceof Headers) return headers.get(name) ?? undefined
+  const value = headers?.[name] ?? headers?.[Object.keys(headers || {}).find((k) => k.toLowerCase() === name)]
+  return typeof value === 'string' ? value : undefined
+}
+
+/** Host 头的主机是不是本机回环，或者正是宿主自己监听的那个地址（host:port，不分大小写）。 */
+function hostIsOurs(hostHeader, origin) {
+  let url
+  try { url = new URL(`http://${hostHeader}`) } catch { return false }
+  if (url.host.toLowerCase() !== hostHeader.toLowerCase() && url.hostname.toLowerCase() !== hostHeader.toLowerCase()) return false /* 带了路径、用户名这类不是纯主机的东西 */
+  if (isLoopbackHostname(url.hostname)) return true
+  try { return typeof origin === 'string' && origin ? new URL(origin).host.toLowerCase() === hostHeader.toLowerCase() : false } catch { return false }
+}
+
+/**
+ * 宿主的「浏览器信任栅栏」（webserver/authorize）对匿名媒体路由的放行规则。
+ *
+ * 背景：DSH 0.3 的 webserver 给每条路由套一道栅栏——Host 必须是本机、Sec-Fetch-Site 不能是 cross-site、
+ * 带了 Origin 就必须等于本监听的 http(s) 地址。桌面版的面板页跑在 dsh-app://app，<audio> 却直连
+ * 127.0.0.1 的回环源（为了拖进度条）：这个请求在浏览器看来就是 cross-site，响度均衡带 crossorigin 时
+ * 还会带 Origin: dsh-app://app——两条都撞栅栏，回 403，播放器报「网络或平台那边出了问题」。
+ * 所以插件自己先接一手，只对三条匿名媒体路由、只放「自己人」：
+ *   - Host 仍是本机回环或宿主自己的监听地址（DNS 重绑定的防线照旧）；
+ *   - 带 Origin 的必须是 DSH 自己的页面（allowedMediaOrigin：dsh-app://… 或回环 http(s)）；
+ *   - 不带 Origin 但被标成 cross-site 的，只认 <audio> / <video> 这类媒体目标——别的（图片、框架、no-cors fetch）仍交回宿主栅栏去拒；
+ *   - 方法只认 GET / HEAD / OPTIONS。
+ * 其余一律返回 undefined，宿主自己的监听器照常裁决。读数权限不变：Access-Control-Allow-Origin 还是只给 allowedMediaOrigin 的来源。
+ * @param {{ headers: Headers | Record<string, string>, method?: string, url: URL }} request 宿主交给 webserver/authorize 的请求事实
+ * @param {'anonymous' | 'required' | 'deny'} policy 这条路由的认证策略
+ * @param {{ origin?: string | null }} deps origin = 宿主的回环源（webServer.getOrigin()），还没监听就不传
+ * @returns {{ kind: 'allow' } | undefined}
+ */
+export function authorizeMediaRequest(request, policy, { origin } = {}) {
+  if (policy !== 'anonymous' || !request?.url || !request.headers) return undefined
+  const path = request.url.pathname
+  if (!MEDIA_PATHS.some((p) => path === p || path.startsWith(`${p}/`))) return undefined
+  const method = String(request.method || 'GET').toUpperCase()
+  if (!MEDIA_METHODS.includes(method)) return undefined
+  const hostHeader = authHeader(request, 'host')
+  if (!hostHeader || !hostIsOurs(hostHeader, origin)) return undefined
+  const originHeader = authHeader(request, 'origin')
+  if (originHeader !== undefined) return allowedMediaOrigin(originHeader) ? { kind: 'allow' } : undefined
+  if (authHeader(request, 'sec-fetch-site') === 'cross-site') {
+    const dest = String(authHeader(request, 'sec-fetch-dest') || '').toLowerCase()
+    if (dest !== 'audio' && dest !== 'video') return undefined
+  }
+  return { kind: 'allow' }
 }
 
 /** 把响应头对象里某个头（不分大小写）摘出来；返回 [值, 实际用的键名]，没有就是 [undefined, undefined]。 */

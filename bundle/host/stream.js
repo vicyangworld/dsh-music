@@ -588,6 +588,7 @@ export function registerStreamRoutes(webServer, opts = {}) {
   disposers.push(webServer.register({
     kind: 'prefix',
     path: '/dsh-music/stream',
+    auth: 'anonymous',
     handler: async (req, res) => {
       if (mediaCors(req, res)) return
       const q = query(req)

@@ -244,6 +244,7 @@ export function registerPreviewRoutes(webServer, { preview, logger }) {
   disposers.push(webServer.register({
     kind: 'prefix',
     path: '/dsh-music/preview',
+    auth: 'anonymous',
     handler: async (req, res) => {
       if (mediaCors(req, res)) return
       if (req.method !== 'GET' && req.method !== 'HEAD') return sendJson(res, 405, { error: '方法不允许' })
