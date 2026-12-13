@@ -1887,12 +1887,25 @@ check('header no longer carries the mini-bar toggle (moved to the docked bar in 
   const tg = hdr ? walk(hdr).find((n) => /dshm-chipbtn-toggle/.test(String(cls(n) || '')) || ((n.props || {})['aria-label'] === 'miniToggle')) : undefined;
   return !!hdr && !tg;
 })());
-check('rescan stays inside the library tab only (not in reco/history/now header)', (() => {
-  const hdr = (v) => { uiStore.set({ view: v }); return expand(music(realProps)); };
-  const inLib = has(hdr('library'), (n) => cls(n) === 'dshm-chipbtn' && (n.children || []).includes('rescan'));
-  const inReco = has(hdr('reco'), (n) => cls(n) === 'dshm-chipbtn' && (n.children || []).includes('rescan'));
+check('header top-right actions are unified across all main pages (no rescan in header; consistent wechat + settings buttons)', (() => {
+  const actionsOf = (v) => {
+    uiStore.set({ view: v });
+    const tree = expand(music(realProps));
+    const act = walk(tree).find((n) => cls(n) === 'dshm-header-actions');
+    const btns = act ? walk(act).filter((n) => n.type === 'button') : [];
+    return btns.map((b) => ({ cls: cls(b), aria: (b.props || {})['aria-label'] || '', text: textOf(b) }));
+  };
+  const views = ['library', 'reco', 'now', 'history', 'artist'];
+  const shapes = views.map(actionsOf);
+  const sig = JSON.stringify(shapes[0]);
+  const allSame = shapes.every((s) => JSON.stringify(s) === sig);
+  const noRescan = shapes.every((s) => s.every((b) => !b.text.includes('rescan')));
+  const expectedTwo = shapes[0].length === 2
+    && shapes[0][0].cls.includes('dshm-wechat-btn')
+    && shapes[0][1].cls.includes('dshm-chipbtn-icon')
+    && shapes[0][1].aria === 'settingsTitle';
   uiStore.set({ view: 'library' });
-  return inLib && !inReco;
+  return allSame && noRescan && expectedTwo;
 })());
 settingsBtn.props.onClick();
 const afterClick = uiStore.getSnapshot();
@@ -11835,6 +11848,84 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     state.theme = keepTheme;
     recoRecordAxisDefault = null;
     if (services['music'] && services['music'].platformReco) services['music'].platformReco.forget();
+  }
+}
+
+/* 顶栏右上角统一样式 + 设置页「音乐库」重新扫描入口 */
+{
+  const P = '顶栏统一与设置重扫 · ';
+  const keepView = state.view;
+  const keepTheme = state.theme;
+  const keepTab = state.settingsSection;
+  try {
+    /* 1) 经典主顶栏右上角 CSS 统一为 32px 轻量幽灵按钮（微信群 + 设置），无边框实底割裂 */
+    check(P + '顶栏右上角按钮 CSS 统一样式（32px / 8px 圆角 / 透明底无边框）',
+      /\.dshm-header-actions \.dshm-chipbtn\{height:32px;border-radius:8px;border-color:transparent;background:transparent;color:var\(--dsw-alias-label-secondary\);\}/.test(src)
+      && /\.dshm-header-actions \.dshm-wechat-btn\{padding:0 10px;white-space:nowrap;\}/.test(src));
+
+    /* 2) 设置页「曲库与口味 → 音乐库」卡片内包含「重新扫描曲库」行 */
+    let rescanCalls = 0;
+    const fakeLib = {
+      ...baseProps.library,
+      rescan: () => { rescanCalls += 1; return Promise.resolve(); },
+    };
+    const renderLibSet = (libSnap, onbPatch) => expand(React.createElement(music, {
+      ...baseProps,
+      library: fakeLib,
+      useLibrary: (sel) => sel(libSnap),
+      useUi: (sel) => sel({ ...state, view: 'settings', theme: 'classic', settingsSection: 'library' }),
+      useOnboarding: (sel) => sel({ status: 'ready', completed: true, taste: {}, mode: 'local', libraryPath: '', ...(onbPatch || {}) }),
+    }));
+    const findLibSec = (tree) => walk(tree).find((n) => cls(n).split(' ').includes('dshm-set-section') && (n.props || {})['aria-label'] === 'setLibTitle');
+    const findRescanBtn = (tree) => {
+      const sec = findLibSec(tree);
+      return sec ? walk(sec).find((n) => n.type === 'button' && cls(n).includes('dshm-set-rescan-btn')) : null;
+    };
+
+    const readyTree = renderLibSet({ status: 'ready', tracks: [{ id: 'a' }, { id: 'b' }], error: null });
+    const readySec = findLibSec(readyTree);
+    const readyBtn = findRescanBtn(readyTree);
+    check(P + '设置页「音乐库」包含重新扫描行（标题 + 曲目数提示 + 按钮）',
+      !!readySec && !!readyBtn && !readyBtn.props.disabled
+      && textOf(readySec).includes('setRescanLabel')
+      && textOf(readySec).includes('setRescanCountHint')
+      && textOf(readyBtn).includes('rescan'),
+      readyBtn ? cls(readyBtn) : 'missing');
+
+    readyBtn.props.onClick();
+    check(P + '点击设置页「重新扫描」调用 library.rescan()', rescanCalls === 1, 'calls=' + rescanCalls);
+
+    /* 3) 扫描中态：按钮禁用、文案切换为 rescanning、刷新图标转圈 */
+    const busyTree = renderLibSet({ status: 'loading', tracks: [{ id: 'a' }], error: null });
+    const busyBtn = findRescanBtn(busyTree);
+    const hasSpin = !!busyBtn && walk(busyBtn).some((n) => cls(n).includes('dshm-spin'));
+    check(P + '扫描进行中时禁用按钮、切文案并转圈',
+      !!busyBtn && busyBtn.props.disabled === true && textOf(busyBtn).includes('rescanning') && hasSpin,
+      busyBtn ? textOf(busyBtn) : 'missing');
+    busyBtn.props.onClick();
+    check(P + '扫描进行中重复点击不再次触发 rescan()', rescanCalls === 1, 'calls=' + rescanCalls);
+
+    /* 4) 扫描失败态：行内以 role=alert 展示错误原因 */
+    const errTree = renderLibSet({ status: 'error', tracks: [], error: '目录不可读' });
+    const errSec = findLibSec(errTree);
+    const errAlert = errSec ? walk(errSec).find((n) => (n.props || {}).role === 'alert' && textOf(n).includes('目录不可读')) : null;
+    check(P + '扫描出错时在行内提示错误信息（role=alert）', !!errAlert, errAlert ? textOf(errAlert) : 'missing');
+
+    /* 5) 示例曲库模式仍保留手动重新扫描；首启向导不显示该行 */
+    const starterTree = renderLibSet({ status: 'ready', tracks: [], error: null }, { mode: 'starter' });
+    const firstRunTree = renderLibSet({ status: 'ready', tracks: [], error: null }, { completed: false });
+    check(P + '示例曲库模式保留重新扫描，首启向导不出现该设置行',
+      !!findRescanBtn(starterTree) && !findRescanBtn(firstRunTree));
+
+    /* 6) 中英文案成对 */
+    const rsKeys = ['setRescanLabel', 'setRescanHint', 'setRescanCountHint', 'setRescanDone', 'setRescanDoneCount'];
+    check(P + '设置页重新扫描中英文案键成对齐全',
+      rsKeys.every((k) => (src.match(new RegExp('\\b' + k + ": '[^']+',", 'g')) || []).length === 2),
+      rsKeys.filter((k) => (src.match(new RegExp('\\b' + k + ": '[^']+',", 'g')) || []).length !== 2).join(','));
+  } finally {
+    state.view = keepView;
+    state.theme = keepTheme;
+    state.settingsSection = keepTab;
   }
 }
 

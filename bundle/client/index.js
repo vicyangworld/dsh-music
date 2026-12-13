@@ -94,6 +94,11 @@ window.__ModuleLoader__.load({
       setRemovedSub: '同步时自动跳过，不会重新加入喜欢列表',
       setDislikesSub: '推荐时自动避开这些曲目，不影响同歌手其他歌',
       setTrashSub: '已移出的本地文件，可随时还原或彻底删除',
+      setRescanLabel: '重新扫描曲库',
+      setRescanHint: '立即扫描曲库目录，同步新增、改名或移除的音频文件。',
+      setRescanCountHint: '当前共 {n} 首曲目，可随时重新扫描目录以同步文件变化。',
+      setRescanDone: '曲库已重新扫描',
+      setRescanDoneCount: '已完成扫描，当前共 {n} 首曲目',
       setAutoRescanLabel: '曲库文件夹有变化时自动重扫',
       setAutoRescanHint: '监听曲库目录改动，新增或删除歌曲后自动刷新。',
       setAboutTitle: '关于',
@@ -1107,6 +1112,11 @@ window.__ModuleLoader__.load({
       setRemovedSub: 'Skipped during sync so they are not re-added',
       setDislikesSub: 'Avoided in recommendations; artist stays eligible',
       setTrashSub: 'Removed local files that can still be restored',
+      setRescanLabel: 'Rescan library',
+      setRescanHint: 'Scan library folders now to pick up added, renamed, or removed audio files.',
+      setRescanCountHint: '{n} tracks indexed. Rescan folders anytime to pick up file changes.',
+      setRescanDone: 'Library rescanned',
+      setRescanDoneCount: 'Rescan complete — {n} tracks in library',
       setAutoRescanLabel: 'Rescan automatically when the library folder changes',
       setAutoRescanHint: 'Watches your library folder and refreshes when tracks change.',
       setAboutTitle: 'About',
@@ -3106,6 +3116,9 @@ window.__ModuleLoader__.load({
 .dshm-title{font-size:17px;font-weight:650;margin:0;letter-spacing:.2px;}
 .dshm-count{color:var(--dsw-alias-label-tertiary);font-size:12px;}
 .dshm-header-actions{margin-left:auto;display:flex;gap:4px;align-items:center;}
+.dshm-header-actions .dshm-chipbtn{height:32px;border-radius:8px;border-color:transparent;background:transparent;color:var(--dsw-alias-label-secondary);}
+.dshm-header-actions .dshm-chipbtn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);}
+.dshm-header-actions .dshm-wechat-btn{padding:0 10px;white-space:nowrap;}
 .dshm-tabs{display:flex;gap:4px;}
 .dshm-tab{position:relative;appearance:none;border:0;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;padding:8px 12px 10px;cursor:pointer;border-radius:8px 8px 0 0;display:inline-flex;align-items:center;gap:6px;transition:color .15s;}
 .dshm-tab:hover{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover);}
@@ -11168,7 +11181,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           h('button', { type: 'button', className: 'dshm-wbtn', onClick: onClose }, t('closeBtn')))));
     }
 
-    function SettingsView({ t, onboarding, useOnboarding, sync, useSync, likedSync, useLikedSync, appleSync, useAppleSync, section, onExit, onRoute, onViewLikes, useUi, onBg, onNowMotion, theme, onTheme, onComposerControls, onComposerLyrics, useLikes, likes, library, themeSettingsOpen = THEME_SETTINGS_OPEN, player, usePlayer, hostSettings, useSettings, updateCheck, useUpdate, dataMap, useData, onOpenWechatGroup }) {
+    function SettingsView({ t, onboarding, useOnboarding, sync, useSync, likedSync, useLikedSync, appleSync, useAppleSync, section, onExit, onRoute, onViewLikes, useUi, onBg, onNowMotion, theme, onTheme, onComposerControls, onComposerLyrics, useLikes, likes, library, useLibrary, themeSettingsOpen = THEME_SETTINGS_OPEN, player, usePlayer, hostSettings, useSettings, updateCheck, useUpdate, dataMap, useData, onOpenWechatGroup }) {
       const snap = useOnboarding((st) => st) || {};
       const firstRun = snap.completed !== true;
       /* 导入过的「我喜欢」里还没入库的数量：决定首启出口落到哪里（有 → 「我喜欢」列表，把「入库」摆到眼前；导入只标 ♥，新用户在这里最容易断线） */
@@ -11338,6 +11351,24 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       /* §3.11 自动重扫 + §3.14 自动检查更新：主机侧开关（<数据目录>/settings.json） */
       const autoRescanSnap = useSettings ? useSettings((st) => st) : null;
       const autoRescanOn = autoRescanSnap && autoRescanSnap.loaded && typeof autoRescanSnap.autoRescan === 'boolean' ? autoRescanSnap.autoRescan : undefined;
+      /* 手动重新扫描曲库：统一收在设置 → 曲库与口味 → 音乐库，实时反映扫描状态、曲目数与错误 */
+      const libSnap = useLibrary ? useLibrary((st) => st) : (library && library.source && typeof library.source.getSnapshot === 'function' ? library.source.getSnapshot() : null);
+      const libBusy = !!(libSnap && libSnap.status === 'loading');
+      const libCount = libSnap && Array.isArray(libSnap.tracks) ? libSnap.tracks.length : null;
+      const libError = libSnap && libSnap.status === 'error' ? (libSnap.error || '') : '';
+      const [rescanDone, setRescanDone] = useState(0);
+      const rescanTimer = useRef(0);
+      useEffect(() => () => { clearTimeout(rescanTimer.current); }, []);
+      const runRescan = () => {
+        if (!library || typeof library.rescan !== 'function' || libBusy) return;
+        Promise.resolve(library.rescan()).then(() => {
+          const cur = library.source && typeof library.source.getSnapshot === 'function' ? library.source.getSnapshot() : null;
+          if (cur && cur.status === 'error') return;
+          setRescanDone(Date.now());
+          clearTimeout(rescanTimer.current);
+          rescanTimer.current = setTimeout(() => setRescanDone(0), 4000);
+        }, () => {});
+      };
       const updateSnap = useUpdate ? useUpdate((st) => st) : null;
       const updateToggle = autoRescanSnap && autoRescanSnap.loaded && typeof autoRescanSnap.updateCheck === 'boolean' ? autoRescanSnap.updateCheck : undefined;
       const [updateNote, setUpdateNote] = useState('');
@@ -11585,6 +11616,21 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                   ],
                 }),
               }, mode === 'starter' ? null : pathInput),
+              library && typeof library.rescan === 'function'
+                ? h(SettingRow, {
+                    label: t('setRescanLabel'),
+                    desc: libCount != null ? fmt(t('setRescanCountHint'), { n: libCount }) : t('setRescanHint'),
+                    status: libError
+                      ? h('p', { className: 'dshm-set-row-status dshm-whint dshm-whint-err', role: 'alert' }, libError)
+                      : rescanDone
+                        ? h('p', { className: 'dshm-set-row-status dshm-whint', role: 'status' }, libCount != null ? fmt(t('setRescanDoneCount'), { n: libCount }) : t('setRescanDone'))
+                        : null,
+                    control: h('button', {
+                      type: 'button', className: 'dshm-wbtn dshm-set-rescan-btn', disabled: libBusy,
+                      onClick: runRescan,
+                    }, h(IconRefresh, { size: 14, className: libBusy ? 'dshm-spin' : undefined }), t(libBusy ? 'rescanning' : 'rescan')),
+                  })
+                : null,
               mode !== 'starter' && hostSettings && typeof hostSettings.set === 'function' && autoRescanOn !== undefined
                 ? h(SettingRow, {
                     label: t('setAutoRescanLabel'),
@@ -16973,13 +17019,11 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const miniHidden = useUi((s) => s.miniHidden);
       const bg = useUi((s) => s.bg) || 'logo';
       const hasTrack = usePlayer((s) => !!s.track);
-      const status = useLibrary((s) => s.status);
       const count = useLibrary((s) => s.tracks.length);
       const playing = usePlayer((s) => s.playing);
       const rawMotion = useUi((s) => s.nowMotion);
       /* 像素动效：只在经典面板的「正在播放」页铺（唱片舞台没有这一页的背景）；其余页面 / 主题一律按静态走 */
       const motion = view === 'now' && !record ? nowMotionId(rawMotion) : 'static';
-      const busy = status === 'loading';
       /* 「先随便看看」时曲库是空的，主机不会写 onboarding.json；之后曲库变非空，主机要到下一次读状态才自动标记完成。
        * 曲库数从 0 变正的那一刻替它读一次，设置页才是老用户版式（不用等刷新页面）；store 没读回来（status 非 ready）时不抢跑，免得与启动那次重读撞车 */
       useEffect(() => {
@@ -17120,7 +17164,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 
       const settings = view === 'settings' ? h(SettingsView, {
         t, onboarding, useOnboarding, sync, useSync, likedSync, useLikedSync, appleSync, useAppleSync,
-        useUi, useLikes, likes, library, theme, themeSettingsOpen, player, usePlayer, hostSettings, useSettings,
+        useUi, useLikes, likes, library, useLibrary, theme, themeSettingsOpen, player, usePlayer, hostSettings, useSettings,
         updateCheck: hostUpdate, useUpdate, dataMap, useData,
         onOpenWechatGroup: openWechatGroup,
         onComposerControls: setComposerControls,
@@ -17246,20 +17290,16 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                 h('h1', { className: 'dshm-title' }, t('panel')),
                 h('span', { className: 'dshm-count' }, count > 0 ? count + ' ' + t('tracksUnit') : ''),
                 h('div', { className: 'dshm-header-actions' },
-      /* 迷你条开关已搬到面板底部播放栏（二十六期）：它管的是「面板外」的悬浮条，面板内的走带就在脚下 */
+                  /* 全站主页面（曲库 / 推荐 / 正在播放 / 收听历史 / 歌手）右上角统一为一致的轻量幽灵操作钮；
+                   * 「重新扫描」移入设置 → 曲库与口味 → 音乐库，不再单独占曲库页右上角。 */
                   h('button', {
                     type: 'button', className: 'dshm-chipbtn dshm-wechat-btn',
                     title: t('wechatGroupTitle'), 'aria-label': t('wechatGroupTitle'), onClick: () => openWechatGroup(),
-                  }, h(IconChat, { size: 14 }), t('wechatGroupBtn')),
+                  }, h(IconChat, { size: 15 }), t('wechatGroupBtn')),
                   h('button', {
                     type: 'button', className: 'dshm-chipbtn dshm-chipbtn-icon',
                     title: t('settingsHint'), 'aria-label': t('settingsTitle'), onClick: () => openSettings(),
-                  }, h(IconGear, { size: 14 })),
-                  /* 「重新扫描」是曲库维护动作：只在曲库页出现，不再霸占全站右上角 */
-                  view === 'library' ? h('button', {
-                    type: 'button', className: 'dshm-chipbtn', disabled: busy,
-                    onClick: () => library.rescan(),
-                  }, h(IconRefresh, { size: 14, className: busy ? 'dshm-spin' : undefined }), busy ? t('rescanning') : t('rescan')) : null)),
+                  }, h(IconGear, { size: 15 })))),
               h('nav', { className: 'dshm-tabs', role: 'tablist', 'aria-label': t('panel') },
                 tabs.map((tab) => h('button', {
                   key: tab.id, type: 'button', role: 'tab',
