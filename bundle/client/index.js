@@ -98,6 +98,16 @@ window.__ModuleLoader__.load({
       setAutoRescanHint: '监听曲库目录改动，新增或删除歌曲后自动刷新。',
       setAboutTitle: '关于',
       setAboutVersion: '当前版本 {version}',
+      wechatGroupBtn: '微信群',
+      wechatGroupTitle: '加入微信交流群',
+      wechatGroupHint: '扫码加入 dsh-music 用户交流群，一起反馈问题、分享歌单和讨论新功能。',
+      wechatGroupSetLabel: '用户交流群',
+      wechatGroupSetSub: '微信扫码进群，一起交流使用心得与建议',
+      wechatGroupOpen: '查看群码',
+      wechatGroupScanTip: '打开手机微信「扫一扫」即可进群',
+      wechatGroupPlaceholderTitle: '群二维码待放入',
+      wechatGroupPlaceholderHint: '将永不过期的群活码或小助手二维码放到 bundle/docs/assets/wechat-group-qr.png 后，重新打开此窗口即可显示。',
+      wechatGroupRetry: '重新加载',
       setUpdateCheckLabel: '自动检查新版本',
       setUpdateCheckHint: '每 24 小时检查一次新版本，关闭后不发任何网络请求。',
       updateCheckNow: '现在检查',
@@ -1091,6 +1101,16 @@ window.__ModuleLoader__.load({
       setAutoRescanHint: 'Watches your library folder and refreshes when tracks change.',
       setAboutTitle: 'About',
       setAboutVersion: 'Current version {version}',
+      wechatGroupBtn: 'WeChat group',
+      wechatGroupTitle: 'Join WeChat group',
+      wechatGroupHint: 'Scan to join the dsh-music user group for discussion, playlist sharing, and feedback.',
+      wechatGroupSetLabel: 'User community group',
+      wechatGroupSetSub: 'Scan with WeChat to discuss features and share playlists',
+      wechatGroupOpen: 'Show QR',
+      wechatGroupScanTip: 'Scan with WeChat on your phone to join',
+      wechatGroupPlaceholderTitle: 'Group QR code not set yet',
+      wechatGroupPlaceholderHint: 'Place a permanent group QR image at bundle/docs/assets/wechat-group-qr.png, then reopen this dialog.',
+      wechatGroupRetry: 'Reload',
       setUpdateCheckLabel: 'Check for updates automatically',
       setUpdateCheckHint: 'Checks npm every 24 hours; turning off sends no network requests.',
       updateCheckNow: 'Check now',
@@ -2972,6 +2992,12 @@ window.__ModuleLoader__.load({
       ['path', { d: 'M4.5 5.5v13c0 1.4 3.4 2.5 7.5 2.5s7.5-1.1 7.5-2.5v-13' }],
       ['path', { d: 'M4.5 12c0 1.4 3.4 2.5 7.5 2.5s7.5-1.1 7.5-2.5' }],
     ]);
+    const IconChat = makeIcon([
+      ['path', { d: 'M4.5 10.5c0-3.6 3.4-6.5 7.5-6.5s7.5 2.9 7.5 6.5-3.4 6.5-7.5 6.5c-1.2 0-2.4-.3-3.4-.7L4.8 18l1-3.3c-.8-1.2-1.3-2.6-1.3-4.2z' }],
+      ['circle', { cx: 9.2, cy: 10.5, r: .9, ...FILLED }],
+      ['circle', { cx: 12, cy: 10.5, r: .9, ...FILLED }],
+      ['circle', { cx: 14.8, cy: 10.5, r: .9, ...FILLED }],
+    ]);
 
     /* ================================================================
      * 4. Styles — every color is a host theme token (--dsw-alias-*)
@@ -4356,6 +4382,15 @@ window.__ModuleLoader__.load({
 .dshm-pick-album{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;}
 .dshm-pick-note{margin:0;font-size:11px;line-height:1.6;color:var(--dsw-alias-label-tertiary);}
 .dshm-modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:4px;}
+.dshm-wechat-modal{width:min(380px,calc(100% - 32px));text-align:center;}
+.dshm-wechat-modal .dshm-modal-title{display:inline-flex;align-items:center;justify-content:center;gap:7px;}
+.dshm-wechat-qrwrap{display:flex;align-items:center;justify-content:center;margin:4px auto 2px;padding:12px;border-radius:12px;background:#fff;border:1px solid var(--dsw-alias-border-l2);width:216px;height:216px;box-sizing:border-box;}
+.dshm-wechat-qrimg{width:192px;height:192px;object-fit:contain;display:block;border-radius:6px;}
+.dshm-wechat-empty{width:216px;min-height:176px;margin:4px auto 2px;padding:16px 14px;box-sizing:border-box;border-radius:12px;border:1px dashed var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-layer-2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:var(--dsw-alias-label-secondary);}
+.dshm-wechat-empty strong{font-size:13px;font-weight:600;color:var(--dsw-alias-label-primary);}
+.dshm-wechat-empty p{margin:0;font-size:12px;line-height:1.55;color:var(--dsw-alias-label-tertiary);word-break:break-word;}
+.dshm-wechat-tip{margin:0;font-size:12px;color:var(--dsw-alias-label-tertiary);}
+.dshm-wechat-modal .dshm-modal-actions{justify-content:center;}
 /* 0.8.28 三十三期：歌单——生成弹窗 / 歌单卡 / 详情 / 工具条；全部走主题 tokens（暗色自动跟随） */
 .dshm-plgen-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;}
 .dshm-plgen-head .dshm-modal-title{display:inline-flex;align-items:center;gap:6px;}
@@ -4688,6 +4723,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 }
 .dshm-record-header { display:flex; align-items:center; justify-content:space-between; padding:16px clamp(18px,3cqw,44px) 2px; }
 .dshm-record-header h1 { margin:0; display:flex; align-items:center; gap:9px; font-size:16px; letter-spacing:-.04em; font-weight:650; }
+.dshm-record-header-actions { display:flex; align-items:center; gap:6px; }
 .dshm-record-header .dshm-iconbtn { width:36px; height:36px; border-radius:50%; }
 .dshm-record-room {
   --record-disc-size:clamp(360px,min(44cqw,calc(100dvh - 250px)),560px);
@@ -10351,7 +10387,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           h(MiniToggle, { t, miniHidden, setMiniHidden, size: 15, className: 'dshm-record-minitoggle' })));
     }
 
-    function RecordStage({ t, bg, blocked, libraryProps, recoProps, nowProps, history, useHistory, miniHidden, setMiniHidden, openSettings, openView }) {
+    function RecordStage({ t, bg, blocked, libraryProps, recoProps, nowProps, history, useHistory, miniHidden, setMiniHidden, openSettings, openWechatGroup, openView }) {
       const measure = useRef(null);
       const [radius, setRadius] = useState(328);
       useEffect(() => {
@@ -10373,7 +10409,9 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         h('div', { className: 'dshm-record-landscape', 'aria-hidden': true }),
         h('header', { className: 'dshm-record-header' },
           h('h1', null, h(PluginLogo, { size: 26, alt: '' }), 'dsh-music'),
-          h(IconButton, { label: t('settingsTitle'), onClick: () => openSettings() }, h(IconGear, { size: 19 }))),
+          h('div', { className: 'dshm-record-header-actions' },
+            openWechatGroup ? h(IconButton, { label: t('wechatGroupTitle'), onClick: () => openWechatGroup() }, h(IconChat, { size: 18 })) : null,
+            h(IconButton, { label: t('settingsTitle'), onClick: () => openSettings() }, h(IconGear, { size: 19 })))),
         h('div', { className: 'dshm-record-room' },
           h(RecordRecent, { t, history, useHistory, useLibrary: libraryProps.useLibrary, player: nowProps.player, openDetails: () => openView('history') }),
           h('div', { className: 'dshm-record-center', ref: measure },
@@ -10936,7 +10974,47 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         dataDialog);
     }
 
-    function SettingsView({ t, onboarding, useOnboarding, sync, useSync, likedSync, useLikedSync, appleSync, useAppleSync, section, onExit, onRoute, onViewLikes, useUi, onBg, onNowMotion, theme, onTheme, onComposerControls, onComposerLyrics, useLikes, likes, library, themeSettingsOpen = THEME_SETTINGS_OPEN, player, usePlayer, hostSettings, useSettings, updateCheck, useUpdate, dataMap, useData }) {
+    /* 用户交流微信群弹窗：读 Host 静态托管的 /dsh-music/wechat-qr，未放图时优雅显示占位提示，支持重试与 Esc 关闭。 */
+    function WechatGroupModal({ t, onClose }) {
+      const [failed, setFailed] = useState(false);
+      const [ver, setVer] = useState(0);
+      useEffect(() => {
+        if (!onClose || typeof window === 'undefined') return undefined;
+        const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); onClose(); } };
+        window.addEventListener('keydown', onKey, true);
+        return () => window.removeEventListener('keydown', onKey, true);
+      }, [onClose]);
+      const src = resolveUrl('/dsh-music/wechat-qr') + (ver ? '?v=' + ver : '');
+      return h('div', {
+        className: 'dshm-modal-mask', role: 'presentation',
+        onClick: (e) => { if (e.target === e.currentTarget && onClose) onClose(); },
+      }, h('div', {
+        className: 'dshm-modal dshm-wechat-modal', role: 'dialog', 'aria-modal': true,
+        'aria-label': t('wechatGroupTitle'), 'data-dshm-wechat-modal': '1',
+      },
+        h('div', { className: 'dshm-modal-title' }, h(IconChat, { size: 16 }), t('wechatGroupTitle')),
+        h('p', { className: 'dshm-modal-body' }, t('wechatGroupHint')),
+        failed
+          ? h('div', { className: 'dshm-wechat-empty', 'data-dshm-wechat-empty': '1' },
+              h(IconChat, { size: 28 }),
+              h('strong', null, t('wechatGroupPlaceholderTitle')),
+              h('p', null, t('wechatGroupPlaceholderHint')))
+          : h(React.Fragment, null,
+              h('div', { className: 'dshm-wechat-qrwrap' },
+                h('img', {
+                  key: ver, className: 'dshm-wechat-qrimg', src, alt: t('wechatGroupTitle'),
+                  draggable: false, onError: () => setFailed(true),
+                })),
+              h('p', { className: 'dshm-wechat-tip' }, t('wechatGroupScanTip'))),
+        h('div', { className: 'dshm-modal-actions' },
+          failed ? h('button', {
+            type: 'button', className: 'dshm-wbtn',
+            onClick: () => { setFailed(false); setVer((n) => n + 1); },
+          }, h(IconRefresh, { size: 14 }), t('wechatGroupRetry')) : null,
+          h('button', { type: 'button', className: 'dshm-wbtn', onClick: onClose }, t('closeBtn')))));
+    }
+
+    function SettingsView({ t, onboarding, useOnboarding, sync, useSync, likedSync, useLikedSync, appleSync, useAppleSync, section, onExit, onRoute, onViewLikes, useUi, onBg, onNowMotion, theme, onTheme, onComposerControls, onComposerLyrics, useLikes, likes, library, themeSettingsOpen = THEME_SETTINGS_OPEN, player, usePlayer, hostSettings, useSettings, updateCheck, useUpdate, dataMap, useData, onOpenWechatGroup }) {
       const snap = useOnboarding((st) => st) || {};
       const firstRun = snap.completed !== true;
       /* 导入过的「我喜欢」里还没入库的数量：决定首启出口落到哪里（有 → 「我喜欢」列表，把「入库」摆到眼前；导入只标 ♥，新用户在这里最容易断线） */
@@ -11557,6 +11635,16 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                     }, h(IconRefresh, { size: 14 }), t(updateBusy ? 'updateChecking' : 'updateCheckNow'))
                   : null,
               }),
+              onOpenWechatGroup
+                ? h(SettingRow, {
+                    label: t('wechatGroupSetLabel'),
+                    desc: t('wechatGroupSetSub'),
+                    control: h('button', {
+                      type: 'button', className: 'dshm-wbtn dshm-set-wechat-open',
+                      onClick: () => onOpenWechatGroup(),
+                    }, h(IconChat, { size: 14 }), t('wechatGroupOpen')),
+                  })
+                : null,
               hostSettings && typeof hostSettings.set === 'function' && updateToggle !== undefined
                 ? h(SettingRow, {
                     label: t('setUpdateCheckLabel'),
@@ -16494,6 +16582,9 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const libAlbumWish = useUi((s) => s.libAlbumWish);
       const libQueryWish = useUi((s) => s.libQueryWish);
       const firstRun = useUi((s) => !!s.firstRun);
+      const wechatOpen = useUi((s) => !!s.wechatGroupOpen);
+      const openWechatGroup = () => ui && ui.set && ui.set({ wechatGroupOpen: true });
+      const closeWechatGroup = () => ui && ui.set && ui.set({ wechatGroupOpen: false });
       /* 三十三期：唱片主题页脚「AI 歌单」→ 曲库·歌单子页并直接弹生成表单 */
       const playlistGenWish = useUi((s) => s.playlistGenWish);
       const playlistOpenWish = useUi((s) => s.playlistOpenId || null);
@@ -16601,6 +16692,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             return;
           }
           if (e.key === 'Escape') {
+            if (wechatOpen) { e.preventDefault(); closeWechatGroup(); return; }
             if (view === 'settings') {
               /* 三十六期：首启未完成时 Esc 不能退出设置（锁在 ui.firstRun 上：boot 置位，完成 / 跳过解除） */
               if (!firstRun) { e.preventDefault(); exitSettings(); }
@@ -16628,7 +16720,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
-      }, [view, player, goBack, onboarding, record, openView, firstRun]);
+      }, [view, player, goBack, onboarding, record, openView, firstRun, wechatOpen]);
 
       /* 二十六期：面板挂载 = 用户正看着面板 → 悬浮迷你条让位（底部播放栏接管走带，不再压在列表右下角）；
        * 卸载（切到别的面板）再还回来。和快捷键一样必须放在所有条件 return 之前，严守 Hooks 顺序。 */
@@ -16648,6 +16740,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         t, onboarding, useOnboarding, sync, useSync, likedSync, useLikedSync, appleSync, useAppleSync,
         useUi, useLikes, likes, library, theme, themeSettingsOpen, player, usePlayer, hostSettings, useSettings,
         updateCheck: hostUpdate, useUpdate, dataMap, useData,
+        onOpenWechatGroup: openWechatGroup,
         onComposerControls: setComposerControls,
         onComposerLyrics: setComposerLyrics,
         onTheme: (id) => { ui.set({ theme: id }); writePrefs({ theme: id }); },
@@ -16672,9 +16765,11 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         },
       }) : null;
 
+      const wechatNode = wechatOpen ? h(WechatGroupModal, { t, onClose: closeWechatGroup }) : null;
+
       if (settings && !record) {
         return h('div', { className: 'dshm-panel', 'data-dshm-view': 'settings' },
-          h(BgLayer, { bg, kind: 'panel' }), settings, bar);
+          h(BgLayer, { bg, kind: 'panel' }), settings, bar, wechatNode);
       }
 
       const tabs = [
@@ -16743,11 +16838,12 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         return h(React.Fragment, null,
           h('div', { className: 'dshm-panel dshm-record-panel', 'data-dshm-theme': 'record' },
             h(RecordStage, { t, bg, blocked: !!label, libraryProps, recoProps, nowProps, history, useHistory,
-              miniHidden, setMiniHidden, openSettings, openView }),
+              miniHidden, setMiniHidden, openSettings, openWechatGroup, openView }),
             label ? h(RecordSheet, {
               key: view, t, label, settings: !!settings, onClose: settings ? exitSettings : goBack,
               bar: view === 'now' ? null : bar,
             }, settings || body) : null),
+          wechatNode,
           toastNode);
       }
 
@@ -16763,6 +16859,10 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                 h('span', { className: 'dshm-count' }, count > 0 ? count + ' ' + t('tracksUnit') : ''),
                 h('div', { className: 'dshm-header-actions' },
       /* 迷你条开关已搬到面板底部播放栏（二十六期）：它管的是「面板外」的悬浮条，面板内的走带就在脚下 */
+                  h('button', {
+                    type: 'button', className: 'dshm-chipbtn dshm-wechat-btn',
+                    title: t('wechatGroupTitle'), 'aria-label': t('wechatGroupTitle'), onClick: () => openWechatGroup(),
+                  }, h(IconChat, { size: 14 }), t('wechatGroupBtn')),
                   h('button', {
                     type: 'button', className: 'dshm-chipbtn dshm-chipbtn-icon',
                     title: t('settingsHint'), 'aria-label': t('settingsTitle'), onClick: () => openSettings(),
@@ -16780,6 +16880,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                 }, tab.label, tab.dot ? h('span', { className: 'dshm-tab-dot', 'aria-hidden': true }) : null))))),
           h('div', { className: 'dshm-body', role: 'tabpanel' }, body),
           bar),
+        wechatNode,
         toastNode);
     }
 

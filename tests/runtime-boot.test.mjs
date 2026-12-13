@@ -58,7 +58,7 @@ const MUST_HAVE = [
   ['exact', '/dsh-music/api/onboarding/complete'], ['exact', '/dsh-music/api/liked-sync/status'],
   ['exact', '/dsh-music/api/liked-sync/qq/sync'], ['exact', '/dsh-music/api/sync/status'], ['exact', '/dsh-music/api/apple-music/status'],
   // 媒体 / 图标 / 设置 / 诊断
-  ['prefix', '/dsh-music/audio'], ['exact', '/dsh-music/icon.png'], ['exact', '/dsh-music/api/settings'],
+  ['prefix', '/dsh-music/audio'], ['exact', '/dsh-music/icon.png'], ['exact', '/dsh-music/wechat-qr'], ['exact', '/dsh-music/api/settings'],
   ['exact', '/dsh-music/api/client-report'], ['exact', '/dsh-music/api/debug/self-check'],
   // §3.5 模型点歌 / §3.6 压低音量 / §3.11 自动重扫 / §3.14 新版本提示 / §3.17 在线歌单 / §4.2 清空数据
   ['exact', '/dsh-music/api/control/pending'], ['exact', '/dsh-music/api/control/result'],
@@ -601,10 +601,10 @@ test('§4.5 歌词合成 id：liked::/pl:: 等客户端合成 id 带歌手+歌�
   const loose = await app.call('GET', `/dsh-music/api/lyrics?track=${encodeURIComponent('pl::1')}&artist=${encodeURIComponent(' ' + TRACK_ARTIST + ' ')}&title=${encodeURIComponent(' ' + TRACK_TITLE)}`)
   assert.equal(loose.status, 200, `宽松匹配的歌词请求：${loose.status} ${loose.text}`)
   assert.equal(loose.body.trackId, track.id)
-  /* 对不上 → 404 + 中文说明（不是裸「无效的曲目 id」） */
-  const miss = await app.call('GET', `/dsh-music/api/lyrics?track=${encodeURIComponent('online:netease:9')}&artist=${encodeURIComponent('没这人')}&title=${encodeURIComponent('没这歌')}`)
-  assert.equal(miss.status, 404)
-  assert.match(String(miss.body.error), /没能在曲库里对上/, `对不上的提示：${miss.body.error}`)
+  /* 未入库的在线曲目：构造虚拟记录走联网管线（测试环境不出网，兜底返回 200 none，不再拦成 404） */
+  const onlineMiss = await app.call('GET', `/dsh-music/api/lyrics?track=${encodeURIComponent('online:netease:9')}&artist=${encodeURIComponent('没这人')}&title=${encodeURIComponent('没这歌')}`)
+  assert.equal(onlineMiss.status, 200, `未入库在线曲目的歌词请求：${onlineMiss.status} ${onlineMiss.text}`)
+  assert.match(String(onlineMiss.body.trackId), /^syn_[0-9a-f]{16}$/)
   /* 合成 id 但一个名字都没带 → 还是「无效的曲目 id」（没法猜） */
   const bare = await app.call('GET', `/dsh-music/api/lyrics?track=${encodeURIComponent('liked::')}`)
   assert.equal(bare.status, 404)
@@ -625,10 +625,11 @@ test('§4.5 歌词合成 id：liked::/pl:: 等客户端合成 id 带歌手+歌�
   const fb = await app.json('POST', '/dsh-music/api/lyrics/feedback', { track: 'pl::2', reason: 'Timing', artist: TRACK_ARTIST, title: TRACK_TITLE })
   assert.equal(fb.status, 200, `只反馈：${fb.status} ${fb.text}`)
   assert.equal(fb.body.ok, true)
-  /* 对不上的修正请求 → 404 带说明 */
-  const missEdit = await app.json('POST', '/dsh-music/api/lyrics/edit', { track: 'online:qq:7', text: 'x', artist: '没这人', title: '没这歌' })
-  assert.equal(missEdit.status, 404)
-  assert.match(String(missEdit.body.error), /没能在曲库里对上/, `修正对不上的提示：${missEdit.body.error}`)
+  /* 未入库在线曲目同样支持手动贴词（落盘到虚拟 id 的缓存，之后播放秒开） */
+  const onlineEdit = await app.json('POST', '/dsh-music/api/lyrics/edit', { track: 'online:qq:7', text: '[00:01.00]在线手贴词', artist: '没这人', title: '没这歌' })
+  assert.equal(onlineEdit.status, 200, `未入库在线曲目手动贴词：${onlineEdit.status} ${onlineEdit.text}`)
+  assert.equal(onlineEdit.body.source, 'manual')
+  assert.match(String(onlineEdit.body.trackId), /^syn_[0-9a-f]{16}$/)
 })
 
 test('§4.5 停用：路由、工具、监视器、定时器一样不留，临时目录整个清掉', async (t) => {
@@ -666,4 +667,45 @@ test('§4.5 新版本检查开着时：断网也安静——记下失败、不�
   const after = await app.shutdown()
   assert.ok(after.externalFetches.length >= 1, '确实试着去拿了清单')
   assert.equal(after.timersLeft, 0)
+})
+
+
+test('收听统计图表：GET /dsh-music/api/history/stats?range=… 给图表载荷；取值不合法回 400；不带 range 还是原来那份', async (t) => {
+  const app = boot()
+  t.after(() => app.shutdown())
+  /* 直接往数据目录写两条历史（主机只认曲库 id；这里只验聚合读得到，不经 POST） */
+  const line = (title, reason) => JSON.stringify({ trackId: 'a1b2c3d4e5', artist: '甲', title, timestamp: Date.now(), completion: 1, skipped: false, reason, durationSeconds: 100 })
+  await writeFile(join(app.dataDir, 'history.jsonl'), [line('歌一', 'ended'), line('冒烟', 'smoke-test')].join('\n') + '\n')
+  const chart = await app.call('GET', '/dsh-music/api/history/stats?range=7d')
+  assert.equal(chart.status, 200)
+  assert.equal(chart.body.range, '7d')
+  assert.equal(chart.body.daily.length, 7)
+  assert.deepEqual(chart.body.totals, { plays: 1, seconds: 100, songs: 1, artists: 1, listened: 1, earlySkips: 0 }, 'smoke-test 那条不算')
+  assert.equal(chart.body.prev, null, '记录太短，上一期不可比')
+  const bad = await app.call('GET', '/dsh-music/api/history/stats?range=bogus')
+  assert.equal(bad.status, 400)
+  assert.ok(bad.body.error && /range/.test(bad.body.error))
+  const legacy = await app.call('GET', '/dsh-music/api/history/stats')
+  assert.equal(legacy.status, 200)
+  assert.equal(legacy.body.totalPlays, 2, '不带 range 的那份照旧把 smoke-test 算进去')
+  assert.equal(legacy.body.range, undefined)
+  assert.ok(Array.isArray(legacy.body.topSongs) && Array.isArray(legacy.body.daily) && !('hourGrid' in legacy.body))
+})
+
+test('微信交流群二维码路由：GET/HEAD /dsh-music/wechat-qr 未放图回 404 JSON，非 GET/HEAD 回 405，不发外部请求', async (t) => {
+  const app = boot()
+  t.after(() => app.shutdown())
+  const getRes = await app.call('GET', '/dsh-music/wechat-qr')
+  assert.ok(getRes.status === 404 || getRes.status === 200, `状态应为 404(占位) 或 200(已放图)，实际 ${getRes.status}`)
+  if (getRes.status === 404) {
+    assert.ok(getRes.body && typeof getRes.body.error === 'string' && getRes.body.error.length > 0)
+  } else {
+    assert.match(String(getRes.headers['content-type'] || ''), /^image\/(png|jpeg|webp)/)
+  }
+  const headRes = await app.call('HEAD', '/dsh-music/wechat-qr')
+  assert.equal(headRes.status, getRes.status)
+  const postRes = await app.call('POST', '/dsh-music/wechat-qr')
+  assert.equal(postRes.status, 405)
+  const after = await app.shutdown()
+  assert.deepEqual(after.externalFetches, [])
 })

@@ -6,6 +6,7 @@
  *   GET/HEAD prefix /dsh-music/audio/<id>   Range 音频流
  *   GET/HEAD prefix /dsh-music/cover/<id>   内嵌封面
  *   GET/HEAD exact  /dsh-music/icon.png      插件图标（设置页首启 Logo，读包内 icon.png）
+ *   GET/HEAD exact  /dsh-music/wechat-qr     用户交流微信群二维码（包内静态图；缺失时 404，前端显示占位提示）
  *   POST exact  /dsh-music/api/client-report 客户端自诊断上报（错误边界 / 全局错误 / slot crash），追加到 <dataDir>/client-report.log
  *   POST exact  /dsh-music/api/audio-focus/duck   说话 / 朗读时压低音量（audio-focus.js；另有 GET …/status、POST …/config）
  *   GET  exact  /dsh-music/api/debug/self-check 自检：存在 <dataDir>/SELF_CHECK_NOW 时返回 {run:true} 并消费该文件（一次性）
@@ -23,8 +24,16 @@ const ID_RE = /^[a-f0-9]{16}$/
 const AUDIO_PREFIX = '/dsh-music/audio/'
 const COVER_PREFIX = '/dsh-music/cover/'
 const ICON_PATH = '/dsh-music/icon.png'
+const WECHAT_QR_PATH = '/dsh-music/wechat-qr'
 /* routes.js 位于 bundle/host/，图标在 bundle/icon.png（package.json 的 ./icon 导出） */
 const ICON_FILE = fileURLToPath(new URL('../icon.png', import.meta.url))
+/* 微信群二维码静态素材位：放进 bundle/docs/assets/wechat-group-qr.(png|jpg|jpeg|webp) 即生效；不常驻内存缓存，放图后无需重启也能被读到。 */
+const WECHAT_QR_FILES = [
+  { file: fileURLToPath(new URL('../docs/assets/wechat-group-qr.png', import.meta.url)), type: 'image/png' },
+  { file: fileURLToPath(new URL('../docs/assets/wechat-group-qr.webp', import.meta.url)), type: 'image/webp' },
+  { file: fileURLToPath(new URL('../docs/assets/wechat-group-qr.jpg', import.meta.url)), type: 'image/jpeg' },
+  { file: fileURLToPath(new URL('../docs/assets/wechat-group-qr.jpeg', import.meta.url)), type: 'image/jpeg' },
+]
 let iconBuffer = null
 
 function sendJson(res, status, value) {
@@ -149,6 +158,34 @@ async function serveIcon(req, res) {
   res.end(req.method === 'HEAD' ? undefined : iconBuffer)
 }
 
+function detectImageMime(buf, fallback) {
+  if (buf.length >= 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return 'image/png'
+  if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'image/jpeg'
+  if (buf.length >= 12 && buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP') return 'image/webp'
+  return fallback
+}
+
+/** 用户交流微信群二维码：按优先级读取包内静态图；尚未放入时返回 404（客户端优雅退回占位卡片）。 */
+async function serveWechatQr(req, res) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return fail(res, 405, '方法不允许')
+  for (const item of WECHAT_QR_FILES) {
+    try {
+      const buf = await readFile(item.file)
+      if (!buf || buf.length === 0) continue
+      res.writeHead(200, {
+        'Content-Type': detectImageMime(buf, item.type),
+        'Content-Length': buf.length,
+        'Cache-Control': 'private, max-age=3600',
+      })
+      res.end(req.method === 'HEAD' ? undefined : buf)
+      return
+    } catch {
+      /* 尝试下一扩展名 */
+    }
+  }
+  fail(res, 404, '微信群二维码尚未配置')
+}
+
 export function registerRoutes(webServer, { library, playback, storage, logger }) {
   const warn = (msg) => logger?.warn?.(msg)
   const disposers = []
@@ -270,6 +307,14 @@ export function registerRoutes(webServer, { library, playback, storage, logger }
       kind: 'exact',
       path: ICON_PATH,
       handler: (req, res) => serveIcon(req, res),
+    }),
+  )
+
+  disposers.push(
+    webServer.register({
+      kind: 'exact',
+      path: WECHAT_QR_PATH,
+      handler: (req, res) => serveWechatQr(req, res),
     }),
   )
 

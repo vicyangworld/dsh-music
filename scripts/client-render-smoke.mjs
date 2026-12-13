@@ -73,6 +73,8 @@ let lyricsFixCands = null;
 let lyricsFixInputs = null; /* { pending: [...] } — 按顺序替换弹窗里 useState('') 的值（note, text） */
 /* 收听统计图表 test hook：榜单页签默认停在某一类（RankList 的第一个 useState('songs')；consume-once） */
 let rankTabDefault = null;
+/* 微信交流群弹窗 test hook：模拟二维码图片 404 触发 onError 后的占位态 */
+let wechatQrFailedDefault = false;
 const React = {
   Fragment: 'Fragment',
   createElement: (type, props, ...children) => {
@@ -104,6 +106,7 @@ const React = {
     if (v === false && composerMenuDefault && hookCallerIs('useState', 'ComposerPopover')) v = true;
     if (v === 'lyrics' && composerTabQueue && hookCallerIs('useState', 'ComposerPopover')) v = 'queue';
     if (v === 'songs' && rankTabDefault && hookCallerIs('useState', 'RankList')) { v = rankTabDefault; rankTabDefault = null; }
+    if (v === false && wechatQrFailedDefault && hookCallerIs('useState', 'WechatGroupModal')) { v = true; wechatQrFailedDefault = false; }
     /* 0.8.23 test hooks (consume-once; only meaningful when the panel / dialog is rendered in isolation) */
     if (v === false && lyricsFixOpen) { lyricsFixOpen = false; v = true; }
     if (v && typeof v === 'object' && v.status === 'loading' && Array.isArray(v.list) && v.meta === null && lyricsFixCands) { v = lyricsFixCands; lyricsFixCands = null; }
@@ -11499,6 +11502,92 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     if (keep.prefs == null) localStorage.removeItem('dsh-music.prefs'); else localStorage.setItem('dsh-music.prefs', keep.prefs);
     state.view = keep.view;
     await histSvc.useChart(null);
+  }
+}
+
+/* 微信交流群入口与弹窗（静态二维码 + 占位降级） */
+{
+  const P = '微信交流群 · ';
+  const keepView = state.view;
+  const keepTheme = state.theme;
+  const keepOpen = state.wechatGroupOpen;
+  const keepTab = state.settingsSection;
+  try {
+    state.view = 'library';
+    state.theme = 'classic';
+    state.wechatGroupOpen = false;
+    const uiSvc = baseProps.ui;
+    const origSet = uiSvc.set;
+    uiSvc.set = (patch) => { Object.assign(state, patch); if (origSet) origSet(patch); };
+    try {
+      /* 1) 经典顶栏入口按钮：点击打开弹窗 */
+      let tree = expand(React.createElement(music, { ...baseProps, ui: uiSvc }));
+      const hdrBtn = walk(tree).find((n) => n.type === 'button' && cls(n).includes('dshm-wechat-btn'));
+      check(P + '经典顶栏出现「微信群」入口按钮', !!hdrBtn && textOf(hdrBtn).includes('wechatGroupBtn'), hdrBtn ? cls(hdrBtn) : 'missing');
+      hdrBtn.props.onClick();
+      check(P + '点击顶栏按钮置位 wechatGroupOpen', state.wechatGroupOpen === true, String(state.wechatGroupOpen));
+
+      /* 2) 弹窗默认渲染静态二维码图片（指向 /dsh-music/wechat-qr） */
+      tree = expand(React.createElement(music, { ...baseProps, ui: uiSvc }));
+      const modal = walk(tree).find((n) => n.props && n.props['data-dshm-wechat-modal'] === '1');
+      const qrImg = modal ? walk(modal).find((n) => n.type === 'img' && cls(n).includes('dshm-wechat-qrimg')) : null;
+      check(P + '弹窗渲染二维码图片且指向 /dsh-music/wechat-qr', !!modal && !!qrImg && String(qrImg.props.src || '').includes('/dsh-music/wechat-qr'), qrImg ? qrImg.props.src : 'missing');
+
+      /* 3) 图片缺失（onError → failed=true）时退回占位提示并给重试按钮 */
+      wechatQrFailedDefault = true;
+      tree = expand(React.createElement(music, { ...baseProps, ui: uiSvc }));
+      const emptyBox = walk(tree).find((n) => n.props && n.props['data-dshm-wechat-empty'] === '1');
+      check(P + '二维码未放入时优雅退回占位提示与重试按钮', !!emptyBox && textOf(emptyBox).includes('wechatGroupPlaceholderTitle')
+        && walk(tree).some((n) => n.type === 'button' && textOf(n).includes('wechatGroupRetry')), emptyBox ? textOf(emptyBox) : 'missing');
+
+      /* 4) 关闭按钮关闭弹窗 */
+      const closeBtn = walk(tree).find((n) => n.type === 'button' && textOf(n) === 'closeBtn');
+      closeBtn.props.onClick();
+      check(P + '点击关闭按钮收起弹窗', state.wechatGroupOpen === false, String(state.wechatGroupOpen));
+
+      /* 5) 唱片模式顶栏入口 */
+      state.theme = 'record';
+      state.view = 'record';
+      tree = expand(React.createElement(music, { ...baseProps, ui: uiSvc }));
+      const recBtn = walk(tree).find((n) => n.type === 'button' && n.props['aria-label'] === 'wechatGroupTitle');
+      check(P + '唱片模式顶栏也有微信交流群图标按钮', !!recBtn, 'missing');
+      recBtn.props.onClick();
+      check(P + '唱片模式点击入口可打开同一弹窗', state.wechatGroupOpen === true, String(state.wechatGroupOpen));
+      state.wechatGroupOpen = false;
+
+      /* 6) 设置页「关于」卡片里的微信群行 */
+      state.theme = 'classic';
+      state.view = 'settings';
+      state.settingsSection = 'data';
+      tree = expand(React.createElement(music, {
+        ...baseProps,
+        ui: uiSvc,
+        useOnboarding: (sel) => sel({ status: 'ready', completed: true, taste: {}, mode: 'local', libraryPath: '' }),
+      }));
+      const setBtn = walk(tree).find((n) => n.type === 'button' && cls(n).includes('dshm-set-wechat-open'));
+      check(P + '设置页「数据与关于 → 关于」含用户交流群入口', !!setBtn && textOf(setBtn).includes('wechatGroupOpen'), setBtn ? textOf(setBtn) : 'missing');
+      setBtn.props.onClick();
+      check(P + '从设置页打开微信群弹窗且随设置页一起挂出', state.wechatGroupOpen === true, String(state.wechatGroupOpen));
+      tree = expand(React.createElement(music, {
+        ...baseProps,
+        ui: uiSvc,
+        useOnboarding: (sel) => sel({ status: 'ready', completed: true, taste: {}, mode: 'local', libraryPath: '' }),
+      }));
+      check(P + '设置页下弹窗节点可见', walk(tree).some((n) => n.props && n.props['data-dshm-wechat-modal'] === '1'), 'missing');
+
+      /* 7) 中英文案成对 */
+      const wKeys = ['wechatGroupBtn', 'wechatGroupTitle', 'wechatGroupHint', 'wechatGroupSetLabel', 'wechatGroupSetSub', 'wechatGroupOpen', 'wechatGroupScanTip', 'wechatGroupPlaceholderTitle', 'wechatGroupPlaceholderHint', 'wechatGroupRetry'];
+      check(P + '中英文案键成对齐全', wKeys.every((k) => (src.match(new RegExp('\\b' + k + ": '[^']+',", 'g')) || []).length === 2),
+        wKeys.filter((k) => (src.match(new RegExp('\\b' + k + ": '[^']+',", 'g')) || []).length !== 2).join(','));
+    } finally {
+      uiSvc.set = origSet;
+    }
+  } finally {
+    state.view = keepView;
+    state.theme = keepTheme;
+    state.wechatGroupOpen = keepOpen;
+    state.settingsSection = keepTab;
+    wechatQrFailedDefault = false;
   }
 }
 
