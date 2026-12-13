@@ -104,7 +104,7 @@ window.__ModuleLoader__.load({
       wechatGroupSetLabel: '用户交流群',
       wechatGroupSetSub: '微信扫码进群，一起交流使用心得与建议',
       wechatGroupOpen: '查看群码',
-      wechatGroupScanTip: '打开手机微信「扫一扫」即可进群',
+      wechatGroupScanTip: '扫码添加作者微信（备注 dsh-music），拉你进群',
       wechatGroupPlaceholderTitle: '群二维码待放入',
       wechatGroupPlaceholderHint: '将永不过期的群活码或小助手二维码放到 bundle/docs/assets/wechat-group-qr.png 后，重新打开此窗口即可显示。',
       wechatGroupRetry: '重新加载',
@@ -581,6 +581,10 @@ window.__ModuleLoader__.load({
       colArtist: '歌手推荐',
       colNew: '新歌推荐',
       colPlatform: '平台推荐',
+      recoTabToday: '今日',
+      recoTabNew: '新歌',
+      recoTabArtist: '歌手',
+      recoTabPlatform: '平台',
       platformRecoTitle: '平台推荐',
       platformRecoHint: '按平台查看你账号的每日推荐歌曲与推荐歌单（保留各平台辨识度，不影响本地推荐）',
       platformRecoDaily: '每日推荐歌曲',
@@ -660,24 +664,9 @@ window.__ModuleLoader__.load({
       recoRegenerate: '换一批',
       recoGenerating: '正在生成推荐（每首候选先联网核实，约需半分钟）…',
       recoRefresh: '重新推荐本栏',
-      recoRefreshHint: '只重算这一栏，其余两栏保持当天已固化的内容',
+      recoRefreshHint: '只重新推荐当前分组，其余保持当天已固化的内容',
       recoRefreshing: '正在重新推荐这一栏…',
-      colEndToday: '共 {n} 首 · 已到底',
-      colEndArtist: '共 {n} 位歌手 · 已到底',
-      colEndNew: '近期新发行 · 核实到 {n} 首',
-      /* 收口区展开（列表明显短于栏高）时才显示的正文与按钮 */
-      colEndTodayBody: '今日份已全部展示，明天再来会有新一批',
-      colEndArtistBody: '按曲库口味推断，点开可查看歌手页',
-      colEndNewBody: '来自曲库歌手的新发行、口味流派近况与华语新歌榜（近半年为主，不够时放宽到一年），每张专辑最多 2 首，核实通过后才展示',
-      colEndNewCta: '换一批新歌',
       heroPlay: '先听这首',
-      heroPlayAll: '播放全部 {n} 首',
-      heroTocTitle: '今天这 {n} 首',
-      heroTocFoot: '往下还有新歌 {n} 首、歌手 {m} 位',
-      groupBecause: '因为你常听 {seed}',
-      groupExplore: '换换口味',
-      groupSurprise: '意外之喜',
-      groupMore: '更多推荐',
       groupPlay: '播放这组',
       favsLatest: '最近添加',
       listModeWall: '封面墙视图',
@@ -1128,7 +1117,7 @@ window.__ModuleLoader__.load({
       wechatGroupSetLabel: 'User community group',
       wechatGroupSetSub: 'Scan with WeChat to discuss features and share playlists',
       wechatGroupOpen: 'Show QR',
-      wechatGroupScanTip: 'Scan with WeChat on your phone to join',
+      wechatGroupScanTip: 'Scan to add the author on WeChat (note "dsh-music") to be invited',
       wechatGroupPlaceholderTitle: 'Group QR code not set yet',
       wechatGroupPlaceholderHint: 'Place a permanent group QR image at bundle/docs/assets/wechat-group-qr.png, then reopen this dialog.',
       wechatGroupRetry: 'Reload',
@@ -1595,6 +1584,10 @@ window.__ModuleLoader__.load({
       colArtist: 'Artists',
       colNew: 'New Finds',
       colPlatform: 'Platforms',
+      recoTabToday: 'Today',
+      recoTabNew: 'New',
+      recoTabArtist: 'Artists',
+      recoTabPlatform: 'Platforms',
       platformRecoTitle: 'From Your Platforms',
       platformRecoHint: 'Browse each signed-in platform’s daily songs and recommended playlists independently from local picks',
       platformRecoDaily: 'Daily Songs',
@@ -1672,23 +1665,9 @@ window.__ModuleLoader__.load({
       recoRegenerate: 'Another batch',
       recoGenerating: 'Generating recommendations (every candidate is verified online first, ~30s)…',
       recoRefresh: 'Refresh this column',
-      recoRefreshHint: 'Recomputes only this column; the other two keep today\'s fixed snapshot',
+      recoRefreshHint: 'Recomputes only this tab; the other local tabs keep today\'s snapshot',
       recoRefreshing: 'Refreshing this column…',
-      colEndToday: '{n} songs · end of list',
-      colEndArtist: '{n} artists · end of list',
-      colEndNew: '{n} verified recent releases',
-      colEndTodayBody: 'Today’s picks are all shown; a fresh batch arrives tomorrow',
-      colEndArtistBody: 'Inferred from your library — open one to see the artist page',
-      colEndNewBody: 'New releases by artists in your library, fresh picks from your genres and Chinese new-release charts (last 180 days, widened to a year when scarce), max 2 per album, verified before showing',
-      colEndNewCta: 'Try another batch',
       heroPlay: 'Play this first',
-      heroPlayAll: 'Play all {n} tracks',
-      heroTocTitle: 'Today’s {n} picks',
-      heroTocFoot: 'Below: {n} new releases, {m} artists',
-      groupBecause: 'Because you listen to {seed}',
-      groupExplore: 'Try something different',
-      groupSurprise: 'Surprise pick',
-      groupMore: 'More picks',
       groupPlay: 'Play this group',
       favsLatest: 'Recently liked',
       listModeWall: 'Cover wall view',
@@ -3607,7 +3586,7 @@ window.__ModuleLoader__.load({
 .dshm-reco{max-width:560px;margin:0 auto;}
 .dshm-reco-tags{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:6px;}
 .dshm-reco-tag{font-size:12px;color:var(--dsw-alias-label-secondary);border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-2);border-radius:99px;padding:4px 10px;}
-.dshm-reco-page{flex:1;min-height:0;overflow-y:auto;padding:12px var(--dshm-pad) 20px;scrollbar-width:thin;scrollbar-color:var(--dsw-alias-scrollbar-bg-l2) transparent;width:100%;max-width:var(--dshm-axis);margin:0 auto;}
+.dshm-reco-page{flex:1;min-height:0;overflow-y:auto;padding:12px var(--dshm-pad) 24px;scrollbar-width:thin;scrollbar-color:var(--dsw-alias-scrollbar-bg-l2) transparent;width:100%;max-width:var(--dshm-axis);margin:0 auto;display:flex;flex-direction:column;}
 .dshm-reco-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-top:14px;}
 .dshm-reco-card{background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;transition:border-color .15s,box-shadow .15s;}
 .dshm-reco-card:hover{border-color:var(--dsw-alias-border-l3);box-shadow:0 2px 10px var(--dsw-alias-bg-mask-2);}
@@ -3984,61 +3963,37 @@ window.__ModuleLoader__.load({
 .dshm-hlist .dshm-queue-head .dshm-col-play{margin-left:auto;}
 .dshm-explore-chip{flex:none;font-size:12px;font-weight:600;padding:1px 6px;border-radius:99px;background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-primary);border:1px solid var(--dsw-alias-border-l1);}
 .dshm-explore-note{display:flex;align-items:flex-start;gap:7px;margin:10px 0 0;padding:8px 11px;border-radius:9px;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-secondary);font-size:12px;line-height:1.5;}
-/* 三十二期：推荐页从「三栏列表」改为「主打横幅 + 封面墙」——页面整体滚动（.dshm-reco-page），各区纵向排布（.dshm-flow），
- * 每区 = 区头（沿用 .dshm-col-title / -count / -actions 的字号与间距）+ 刷新横幅 + 墙（.dshm-wall）+ 收口说明（.dshm-col-end）。
+/* 推荐页：与曲库同款顶栏分段（今日 / 新歌 / 歌手 / 平台）+ 紧凑主打横幅 + 连续封面墙，无外框与收口区。
  * 墙的 tile 见 SongTile：封面即按钮，♥ / 👎 悬停浮在封面右上，正在播放 = 品牌色环 + 均衡器。 */
-.dshm-flow{flex:none;display:flex;flex-direction:column;gap:22px;padding-bottom:24px;}
+.dshm-flow{flex:none;display:flex;flex-direction:column;gap:18px;padding-bottom:24px;}
 .dshm-sec{display:flex;flex-direction:column;}
 .dshm-sec-head{display:flex;align-items:center;gap:8px;padding:0 2px 10px;}
 .dshm-sec-head .dshm-col-actions{margin-left:auto;}
 .dshm-sec>.dshm-col-loading{padding:0 2px 8px;}
-.dshm-sec>.dshm-col-end{flex:none;margin:14px 0 0;}
-.dshm-sec-end-full{min-height:160px;}
-.dshm-gsec{display:flex;flex-direction:column;}
-.dshm-gsec+.dshm-gsec{margin-top:18px;}
 .dshm-ghead{display:flex;align-items:center;gap:8px;padding:0 2px 10px;}
 .dshm-ghead-name{font-size:12.5px;font-weight:620;color:var(--dsw-alias-label-secondary);}
 .dshm-gcount{font-size:12px;color:var(--dsw-alias-label-tertiary);}
 .dshm-grule{flex:1;height:1px;background:var(--dsw-alias-border-l1);}
 .dshm-ghead .dshm-ghead-play{flex:none;}
-/* 生成中：形状与真内容一致的骨架（横幅 + 一面墙），出来时不跳 */
+/* 生成中：形状与真内容一致的骨架（紧凑横幅 + 一面墙），出来时不跳 */
 .dshm-gen-head{display:flex;align-items:center;gap:8px;padding:2px 2px 0;font-size:13px;color:var(--dsw-alias-label-secondary);}
 .dshm-gen-head .dshm-spin{display:inline-block;width:14px;height:14px;border-radius:50%;border:2px solid currentColor;border-top-color:transparent;box-sizing:border-box;}
-.dshm-skel-hero{height:232px;border-radius:16px;}
+.dshm-skel-hero{height:144px;border-radius:16px;}
 .dshm-skel-tile{display:flex;flex-direction:column;gap:8px;}
 .dshm-skel-tile .dshm-skel-box{border-radius:10px;}
-/* 主打横幅：模糊封面做底 + 深色蒙版（固定深色，深浅色主题一致，像一张唱片封套）；右侧一张小目录 */
+/* 横幅骨架：模糊封面做底 + 深色蒙版（与曲库 TabHero 共用 .dshm-hero-compact；封面本身就是播放键） */
 .dshm-hero{position:relative;isolation:isolate;flex:none;display:flex;align-items:stretch;gap:20px;min-height:232px;padding:26px 28px;border-radius:16px;overflow:hidden;background:var(--dsw-alias-bg-layer-2);color:#fff;}
 .dshm-hero-bg{position:absolute;inset:-40px;z-index:-2;background-size:cover;background-position:center;filter:blur(34px) saturate(1.5) brightness(1.15);transform:scale(1.12);}
 .dshm-hero::after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(100deg,rgba(15,17,21,.74) 0%,rgba(15,17,21,.52) 52%,rgba(15,17,21,.34) 100%);}
 .dshm-hero-in{display:flex;align-items:center;gap:22px;flex:1;min-width:0;}
 .dshm-hero-cover{position:relative;flex:none;width:148px;height:148px;border-radius:14px;overflow:hidden;box-shadow:0 14px 34px rgba(0,0,0,.32);}
-.dshm-hero-cover-current{box-shadow:0 0 0 3px rgba(255,255,255,.92),0 14px 34px rgba(0,0,0,.32);}
 .dshm-hero-text{display:flex;flex-direction:column;gap:6px;min-width:0;}
 .dshm-hero-kicker{font-size:12px;font-weight:600;color:rgba(255,255,255,.72);}
 .dshm-hero-title{margin:0;font-size:28px;line-height:1.2;font-weight:720;color:#fff;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
 .dshm-hero-sub{font-size:14px;color:rgba(255,255,255,.86);}
-.dshm-hero-why{font-size:12.5px;color:rgba(255,255,255,.7);margin-top:2px;}
-.dshm-hero-acts{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:14px;}
-.dshm-hero-play,.dshm-hero-ghost{height:34px;padding:0 14px;border-color:transparent;font-size:13px;font-weight:640;}
-.dshm-hero-play{background:rgba(255,255,255,.96);color:#0f1115;}
-.dshm-hero-play:hover{background:#fff;}
-.dshm-hero-ghost{background:rgba(255,255,255,.12);color:#fff;backdrop-filter:blur(6px);}
-.dshm-hero-ghost:hover{background:rgba(255,255,255,.2);}
-.dshm-hero-refresh{display:inline-flex;margin-left:2px;}
-.dshm-hero-refresh .dshm-col-refresh{background:transparent;border-color:transparent;color:rgba(255,255,255,.75);}
-.dshm-hero-refresh .dshm-col-refresh:hover{color:#fff;}
-.dshm-hero-play .dshm-spin{display:inline-block;width:14px;height:14px;border-radius:50%;border:2px solid currentColor;border-top-color:transparent;box-sizing:border-box;}
-.dshm-hero-play.dshm-chipbtn-busy{opacity:.8;}
-.dshm-hero-play.dshm-hero-play-fail{background:var(--dsw-alias-state-error-primary);color:#fff;}
-.dshm-hero-toc{flex:none;width:208px;align-self:center;padding:12px 12px 10px;border-radius:12px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(8px);}
-.dshm-hero-toc-title{font-size:12px;font-weight:700;color:rgba(255,255,255,.72);margin-bottom:6px;}
-.dshm-hero-toc-list{display:flex;flex-direction:column;gap:2px;}
-.dshm-hero-toc-row{display:flex;align-items:center;gap:8px;width:100%;padding:5px 8px;border:0;border-radius:7px;background:transparent;color:#fff;font:inherit;font-size:12.5px;text-align:left;cursor:pointer;}
-.dshm-hero-toc-row:hover{background:rgba(255,255,255,.12);}
-.dshm-hero-toc-name{flex:1;min-width:0;}
-.dshm-hero-toc-n{font-size:11.5px;font-variant-numeric:tabular-nums;color:rgba(255,255,255,.6);}
-.dshm-hero-toc-foot{margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,.12);font-size:11.5px;line-height:1.5;color:rgba(255,255,255,.6);}
+.dshm-reco-hero-play .dshm-spin{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;color:#fff;border:2.5px solid currentColor;border-top-color:transparent;border-radius:50%;box-sizing:border-box;z-index:1;}
+.dshm-reco-hero-play.dshm-chipbtn-busy::after{background:var(--dsw-alias-bg-mask-1);}
+.dshm-reco-hero-play.dshm-hero-play-fail .dshm-song-ico{background:var(--dsw-alias-state-error-primary);color:#fff;}
 /* 三十八期：封面墙最小 124px（与专辑网格同一尺寸）——容得下右上角 111px 的四钮操作条；窄屏 108px（四钮 100px） */
 .dshm-wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(124px,1fr));gap:22px 16px;}
 .dshm-song{position:relative;display:flex;flex-direction:column;gap:8px;min-width:0;}
@@ -4084,44 +4039,35 @@ window.__ModuleLoader__.load({
 .dshm-ava-btn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-1px;}
 .dshm-ava-name{font-size:13px;font-weight:560;color:var(--dsw-alias-label-primary);width:100%;}
 .dshm-ava-hint{font-size:12px;color:var(--dsw-alias-label-tertiary);width:100%;}
-/* 平台推荐独立分区：保留各平台品牌辨识度（复用 .dshm-prv-* 的 --dshm-prv-brand 变量），视觉上与本地推荐并列但不混杂 */
-.dshm-preco-sec{--dshm-preco-accent:var(--dsw-alias-brand-primary);}
-.dshm-preco-sec.dshm-prv-netease{--dshm-preco-accent:var(--dshm-prv-brand);}
-.dshm-preco-sec.dshm-prv-qq{--dshm-preco-accent:var(--dshm-prv-brand);}
-.dshm-preco-sec.dshm-prv-qishui{--dshm-preco-accent:var(--dshm-prv-brand);}
-.dshm-preco-tabs{display:flex;align-items:center;flex-wrap:wrap;gap:8px;}
-.dshm-preco-tab{position:relative;display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 13px;border-radius:999px;border:1px solid var(--dsw-alias-border-l1);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 76%,transparent);color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;font-weight:560;cursor:pointer;transition:background .15s,border-color .15s,color .15s,box-shadow .15s;}
-.dshm-preco-tab:hover{border-color:color-mix(in srgb,var(--dshm-prv-brand,var(--dsw-alias-brand-primary)) 44%,var(--dsw-alias-border-l1));color:var(--dsw-alias-label-primary);}
+/* 平台推荐（独立 tab，无外框；仅在切换胶囊与登录空态图标处保留 克制的品牌色辨识度） */
+.dshm-preco-sec{--dshm-preco-accent:var(--dsw-alias-brand-primary);gap:18px;}
+.dshm-preco-sec.dshm-prv-netease,.dshm-preco-sec.dshm-prv-qq,.dshm-preco-sec.dshm-prv-qishui{--dshm-preco-accent:var(--dshm-prv-brand);}
+.dshm-preco-bar{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;}
+.dshm-preco-tabs{display:flex;align-items:center;flex-wrap:wrap;gap:6px;}
+.dshm-preco-tab{position:relative;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px;border-radius:999px;border:1px solid transparent;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12.5px;font-weight:560;cursor:pointer;transition:background .15s,border-color .15s,color .15s;}
+.dshm-preco-tab:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);}
 .dshm-preco-tab:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;}
 .dshm-preco-tab-ico{display:inline-flex;align-items:center;justify-content:center;color:var(--dshm-prv-brand,var(--dsw-alias-label-secondary));opacity:.85;}
-.dshm-preco-tab-active{border-color:color-mix(in srgb,var(--dshm-prv-brand,var(--dsw-alias-brand-primary)) 58%,transparent);background:color-mix(in srgb,var(--dshm-prv-brand,var(--dsw-alias-brand-primary)) 13%,var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-label-primary);font-weight:640;box-shadow:0 2px 10px color-mix(in srgb,var(--dshm-prv-brand,var(--dsw-alias-brand-primary)) 14%,transparent);}
+.dshm-preco-tab-active{border-color:color-mix(in srgb,var(--dshm-prv-brand,var(--dsw-alias-brand-primary)) 34%,transparent);background:color-mix(in srgb,var(--dshm-prv-brand,var(--dsw-alias-brand-primary)) 10%,var(--dsw-alias-bg-layer-2));color:var(--dsw-alias-label-primary);font-weight:620;}
 .dshm-preco-tab-active .dshm-preco-tab-ico{opacity:1;}
-.dshm-preco-dot{width:7px;height:7px;border-radius:50%;background:var(--dsw-alias-border-l2);flex:none;}
-.dshm-preco-dot-on{background:var(--dshm-prv-brand,var(--dsw-alias-state-success-primary));box-shadow:0 0 0 2px color-mix(in srgb,var(--dshm-prv-brand,var(--dsw-alias-state-success-primary)) 22%,transparent);}
-.dshm-preco-panel{display:flex;flex-direction:column;gap:20px;padding:16px 18px 18px;border-radius:14px;border:1px solid color-mix(in srgb,var(--dshm-preco-accent) 20%,var(--dsw-alias-border-l1));border-left:3px solid color-mix(in srgb,var(--dshm-preco-accent) 76%,transparent);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 66%,transparent);}
-.dshm-preco-meta{display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:12px;color:var(--dsw-alias-label-tertiary);}
-.dshm-preco-badge{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:620;color:var(--dsw-alias-label-primary);background:color-mix(in srgb,var(--dshm-preco-accent) 14%,transparent);}
-.dshm-preco-badge-ico{display:inline-flex;color:var(--dshm-preco-accent);}
+.dshm-preco-dot{width:6px;height:6px;border-radius:50%;background:var(--dsw-alias-border-l2);flex:none;}
+.dshm-preco-dot-on{background:var(--dshm-prv-brand,var(--dsw-alias-state-success-primary));}
+.dshm-preco-actions{display:flex;align-items:center;gap:6px;margin-left:auto;}
+.dshm-preco-meta{font-size:12px;color:var(--dsw-alias-label-tertiary);white-space:nowrap;}
+.dshm-preco-body{display:flex;flex-direction:column;gap:22px;}
 .dshm-preco-sub{display:flex;flex-direction:column;gap:12px;}
-.dshm-preco-plwall{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:20px 16px;}
-.dshm-preco-auth{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px 20px;padding:18px 20px;border-radius:14px;border:1px dashed color-mix(in srgb,var(--dshm-preco-accent) 36%,var(--dsw-alias-border-l1));background:color-mix(in srgb,var(--dshm-preco-accent) 5%,var(--dsw-alias-bg-layer-1));}
-.dshm-preco-auth-main{display:flex;align-items:center;gap:14px;flex:1;min-width:220px;}
-.dshm-preco-auth-ico{width:42px;height:42px;border-radius:12px;flex:none;display:inline-flex;align-items:center;justify-content:center;color:var(--dshm-preco-accent);background:color-mix(in srgb,var(--dshm-preco-accent) 14%,transparent);}
-.dshm-preco-auth-text{display:flex;flex-direction:column;gap:4px;min-width:0;}
-.dshm-preco-auth-title{font-size:14px;font-weight:640;color:var(--dsw-alias-label-primary);}
-.dshm-preco-auth-body{font-size:12.5px;line-height:1.5;color:var(--dsw-alias-label-secondary);}
-.dshm-preco-empty{display:flex;flex-direction:column;align-items:center;gap:10px;padding:26px 16px;text-align:center;color:var(--dsw-alias-label-secondary);font-size:13px;}
+.dshm-preco-auth .dshm-state-icon{color:var(--dshm-preco-accent);}
 .dshm-preco-warn{display:flex;align-items:center;gap:6px;padding:7px 11px;border-radius:9px;font-size:12px;color:var(--dsw-alias-label-secondary);background:color-mix(in srgb,var(--dsw-alias-bg-layer-2) 80%,transparent);}
-.dshm-preco-refresh{width:30px;height:30px;padding:0;justify-content:center;}
+.dshm-preco-refresh{width:28px;height:28px;padding:0;justify-content:center;border-color:transparent;background:transparent;color:var(--dsw-alias-label-secondary);}
+.dshm-preco-refresh:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);}
 .dshm-preco-record-pills{display:flex;align-items:center;gap:4px;margin:4px 0 6px;flex-wrap:wrap;}
 .dshm-preco-record-pill{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;border-radius:999px;border:1px solid var(--dsw-alias-border-l1);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:11.5px;cursor:pointer;}
 .dshm-preco-record-pill-on{border-color:color-mix(in srgb,var(--dshm-prv-brand,var(--dsw-alias-brand-primary)) 55%,transparent);background:color-mix(in srgb,var(--dshm-prv-brand,var(--dsw-alias-brand-primary)) 14%,transparent);color:var(--dsw-alias-label-primary);font-weight:600;}
-/* 二期：曲库首页「我喜欢」紧凑横幅 + 封面墙形态 + 列表形态切换 */
+/* 紧凑横幅（曲库 TabHero 与推荐页 RecoHero 共用）+ 封面墙形态 */
 .dshm-hero-compact{min-height:0;padding:16px 20px;gap:16px;}
 .dshm-hero-compact .dshm-hero-cover{width:112px;height:112px;border-radius:12px;}
 .dshm-hero-compact .dshm-hero-title{font-size:22px;}
-.dshm-hero-compact .dshm-hero-acts{margin-top:10px;}
-.dshm-hero-compact .dshm-hero-play,.dshm-hero-compact .dshm-hero-ghost{height:30px;padding:0 12px;font-size:12.5px;}
+.dshm-listbar .dshm-col-play,.dshm-listbar .dshm-col-refresh{width:32px;height:32px;border-color:transparent;background:transparent;}
 .dshm-list-wall{padding:6px 16px 24px;}
 .dshm-list-wall>.dshm-wall{padding:2px 6px 8px;}
 .dshm-chipbtn.dshm-listmode{width:32px;height:32px;padding:0;justify-content:center;}
@@ -4175,28 +4121,7 @@ window.__ModuleLoader__.load({
 .dshm-playround-busy{background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-inverted);opacity:.7;}
 /* 三十期：右下角试听浮层的行（.dshm-dl-row > span.dshm-spin）和推荐行封面上的转圈也补进这份「圆环」清单——
    .dshm-spin 本身只带 animation，没有尺寸和边框；不在清单里的 span 转圈是 0×0，看不见（0.8.23 的两个漏网）。 */
-.dshm-playround .dshm-spin,.dshm-col-refresh .dshm-spin,.dshm-col-loading .dshm-spin,.dshm-row-play .dshm-spin,.dshm-dl-row>.dshm-spin,.dshm-srow .dshm-playcover .dshm-spin{display:inline-block;width:12px;height:12px;border-radius:50%;border:2px solid currentColor;border-top-color:transparent;box-sizing:border-box;}
-/* 三栏等高 · 列表收口区：三栏 section 由 grid 拉伸到同一高度、列表各自滚动，这是对的（独立信息流）。
- * 但内容短的栏（新歌栏常只核实到几首）在等高容器里会空出一大截，框满内容空，看着像被截断。
- * 方案：列表改为纵向 flex，末尾放「收口区」.dshm-col-end —— flex:1 0 auto + container-type:size + min-height:36px：
- *   · 列表短 → 收口区吃掉剩余空间，图标徽章 + 说明正文 + 按钮 居中显示（容器查询 ≥160px 才显示）；
- *   · 列表长/刚好满 → 收口区只有 36px（一行「—— 共 N 首 · 已到底 ——」）落在滚动内容末尾。
- * 负 margin-bottom 抵消列表自身 16px 底 padding：收口区净增 20px，刚好满栏的歌手栏（20 位 ≈ 列表高）不会被顶出滚动条。 */
-.dshm-col-list{flex:1;min-height:0;overflow-y:auto;padding:2px 6px 16px;display:flex;flex-direction:column;scrollbar-width:thin;scrollbar-color:var(--dsw-alias-scrollbar-bg-l2) transparent;}
-.dshm-col-end{position:relative;flex:1 0 auto;min-height:36px;container-type:size;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;margin:0 -6px -16px;padding:6px 12px 12px;color:var(--dsw-alias-label-tertiary);}
-.dshm-col-end-title{display:flex;align-items:center;gap:10px;max-width:100%;font-size:12.5px;line-height:18px;color:var(--dsw-alias-label-secondary);white-space:nowrap;}
-.dshm-col-end-title::before,.dshm-col-end-title::after{content:'';flex:1;min-width:14px;height:1px;background:var(--dsw-alias-border-l1);}
-.dshm-col-end-body{display:none;font-size:12px;line-height:18px;max-width:320px;margin-top:4px;}
-.dshm-col-end-cta{display:none;margin-top:12px;}
-.dshm-col-end-ico{display:none;align-items:center;justify-content:center;width:32px;height:32px;margin-bottom:8px;border-radius:10px;color:var(--dsw-alias-label-tertiary);background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l1);}
-@container (min-height:160px){
-  .dshm-col-end-title::before,.dshm-col-end-title::after{min-width:44px;}
-  .dshm-col-end-ico{display:flex;}
-  .dshm-col-end-body{display:block;}
-  .dshm-col-end-cta{display:inline-flex;}
-}
-/* 空栏：同一收口区结构，只多一个最小高度（窄屏单栏堆叠时也有存在感） */
-.dshm-col-empty{min-height:120px;}
+.dshm-playround .dshm-spin,.dshm-col-refresh .dshm-spin,.dshm-preco-refresh .dshm-spin,.dshm-col-loading .dshm-spin,.dshm-row-play .dshm-spin,.dshm-dl-row>.dshm-spin,.dshm-srow .dshm-playcover .dshm-spin{display:inline-block;width:12px;height:12px;border-radius:50%;border:2px solid currentColor;border-top-color:transparent;box-sizing:border-box;}
 .dshm-srow{display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:10px;padding:6px;border-radius:10px;transition:background .12s;}
 .dshm-srow:hover{background:var(--dsw-alias-interactive-bg-hover);}
 /* 三十期：点歌后的行级状态——不能只靠右下角浮层说「试听准备中」。
@@ -4295,20 +4220,16 @@ window.__ModuleLoader__.load({
 .dshm-apage-ava{width:76px;height:76px;border-radius:50%;background:var(--dsw-alias-bg-module-platform);border:1px solid var(--dsw-alias-border-l2);display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:700;color:var(--dsw-alias-label-secondary);flex:none;}
 @media (max-width:980px){
   .dshm-header{padding:12px 12px 0;}
-  .dshm-reco-page{padding:10px 12px;}
+  .dshm-reco-page{padding:10px 12px 24px;}
   .dshm-apage{padding:14px 12px 24px;}
   .dshm-now{padding:0 12px;}
 }
-/* 三十二期：窄容器下横幅收起目录、缩小封面，墙的格子变密（.dshm-body 是 inline-size 容器） */
-@container (max-width:760px){
-  .dshm-hero-toc{display:none;}
-  .dshm-hero{padding:20px;}
-}
+/* 窄容器下缩小横幅封面与内边距，墙的格子变密（.dshm-body 是 inline-size 容器） */
 @container (max-width:560px){
-  .dshm-hero{min-height:0;padding:16px;}
+  .dshm-hero{min-height:0;padding:14px 16px;}
   .dshm-hero-in{gap:14px;}
-  .dshm-hero-cover{width:104px;height:104px;}
-  .dshm-hero-title{font-size:22px;}
+  .dshm-hero-cover{width:96px;height:96px;}
+  .dshm-hero-title{font-size:20px;}
   .dshm-wall{grid-template-columns:repeat(auto-fill,minmax(108px,1fr));}
   .dshm-song-acts{gap:2px;}
   .dshm-song-acts .dshm-like-btn,.dshm-song-acts .dshm-dislike-btn,.dshm-song-acts .dshm-song-queue{width:22px;height:22px;}
@@ -4394,7 +4315,6 @@ window.__ModuleLoader__.load({
   .dshm-hrow .dshm-hbar,.dshm-hrow .dshm-hskip,.dshm-hrow .dshm-htime{display:none;}
   .dshm-hrow-meta{grid-template-columns:38px;}
   .dshm-sync{margin:12px 12px 0;}
-  .dshm-reco-page{padding:16px 12px;}
 }
 .dshm-lyrics{flex:1;min-height:0;display:flex;flex-direction:column;gap:6px;}
 .dshm-lyrics-head{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:12px;font-weight:600;color:var(--dsw-alias-label-secondary);padding:0 8px;min-height:22px;}
@@ -14742,7 +14662,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           a.genreHint ? h('span', { className: 'dshm-ava-hint dshm-ellipsis' }, a.genreHint) : null));
     }
 
-    /* 区头 / 组头：沿用栏目头（dshm-col-title / -count / -actions）的字号与间距，墙的分组头带一条细线和「播放这组」。 */
+    /* 区头 / 组头：沿用栏目头（dshm-col-title / -count / -actions）的字号与间距，分组头带一条细线和图标播放键。 */
     function SecHead({ icon, title, count, actions }) {
       return h('div', { className: 'dshm-sec-head' },
         h('div', { className: 'dshm-col-title' }, icon ? h(icon, { size: 14 }) : null, title),
@@ -14758,7 +14678,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         onPlay ? h('button', { type: 'button', className: 'dshm-chipbtn dshm-col-play dshm-ghead-play', title: playLabel, 'aria-label': playLabel + ' · ' + name, onClick: onPlay }, h(IconPlay, { size: 13 })) : null);
     }
 
-    /* 推荐理由 → 分组：相近推荐按「你常听的种子歌手」归组，探索推荐单独一组并带场景标签，意外之喜一组，其余兜底。 */
+    /* 推荐理由解析：挑主打曲（优先意外之喜），以及给探索类推荐挂场景角标。 */
     function whyOf(it) {
       const reason = String((it && it.reason) || '');
       let m = reason.match(/常听\s*(.+?)，/) || reason.match(/与您常听的\s*(.+?)\s*曲风相近/);
@@ -14769,62 +14689,38 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       return { kind: 'more' };
     }
 
-    function groupToday(list, t) {
-      const groups = [];
-      const byId = new Map();
-      (list || []).forEach((it) => {
-        const w = whyOf(it);
-        let id = w.kind, name = '', tag = null;
-        if (w.kind === 'seed') { id = 'seed:' + w.seed; name = fmt(t('groupBecause'), { seed: w.seed }); }
-        else if (w.kind === 'explore') { id = 'explore'; name = t('groupExplore'); tag = w.tag; }
-        else if (w.kind === 'surprise') { id = 'surprise'; name = t('groupSurprise'); }
-        else name = t('groupMore');
-        let g = byId.get(id);
-        if (!g) { g = { id, kind: w.kind, name, items: [], explore: w.kind === 'explore' }; byId.set(id, g); groups.push(g); }
-        g.items.push(it);
-      });
-      return groups;
-    }
-
-    /* 三十二期：主打横幅——今天最值得先听的一首（优先「意外之喜」，其次第一首有封面的），
-     * 模糊封面做底、深色蒙版上放白字；右侧一张「今天这 N 首」的小目录，点哪组就滚到哪组。
-     * 歌单太少（< 3 首）时不做横幅，让 tile 直接出场。 */
-    function RecoHero({ t, item, groupName, groups, total, freshCount, artistCount, onPlay, onPlayAll, refresh, onJump, dateLabel, kicker, compact, isCurrent, playing, busy }) {
-      /* kicker 不传就是「今日推荐 · 日期」；曲库首页「我喜欢」横幅传自己的 */
-      const kickerText = kicker || (t('colToday') + (dateLabel ? ' · ' + dateLabel : ''));
-      return h('section', { className: cx('dshm-hero', compact && 'dshm-hero-compact'), 'aria-label': kickerText },
+    /* 紧凑主打横幅：与曲库 TabHero 同款比例（.dshm-hero-compact），封面本身就是播放键（.dshm-alb-hero-play），
+     * 预热中转圈禁用、失败变红 ⚠ 可重试；歌单太少（< 3 首）时不做横幅，直接上墙。 */
+    function RecoHero({ t, item, dateLabel, onPlay, onToggle, isCurrent, playing, busy }) {
+      const kickerText = t('colToday') + (dateLabel ? ' · ' + dateLabel : '');
+      const pending = !!(busy && busy.pending);
+      const failed = !!(busy && busy.failed);
+      const on = !!(isCurrent && playing);
+      const playLabel = pending ? busy.pendingLabel : failed ? busy.failLabel : (on ? t('pause') : t('heroPlay'));
+      const sub = [item.artist, item.album].filter(Boolean).join(' · ');
+      return h('section', { className: 'dshm-hero dshm-hero-compact dshm-reco-hero', 'aria-label': kickerText },
         h('div', { className: 'dshm-hero-bg', style: item.coverUrl ? { backgroundImage: 'url("' + imgUrl(item.coverUrl) + '")' } : undefined, 'aria-hidden': true }),
         h('div', { className: 'dshm-hero-in' },
-          /* 主打那首正在播放时（曲库首页的「我喜欢」横幅会碰到）：封面上挂白环 + 均衡器 */
-          h('div', { className: cx('dshm-hero-cover', isCurrent && playing && 'dshm-hero-cover-current') },
-            h(Thumb, { src: item.coverUrl, glyph: IconNote, style: { width: '100%', height: '100%', borderRadius: 14 } }),
-            isCurrent && playing ? h('span', { className: 'dshm-song-eq', 'aria-hidden': true }, h('span', { className: 'dshm-eq dshm-eq-on' }, h('i'), h('i'), h('i'))) : null),
+          h('button', {
+            type: 'button',
+            className: cx('dshm-hero-cover dshm-alb-hero-play dshm-reco-hero-play', isCurrent && 'dshm-song-current', pending && 'dshm-chipbtn-busy', failed && 'dshm-hero-play-fail'),
+            'data-on': on ? 'true' : undefined,
+            'data-state': pending ? 'busy' : failed ? 'error' : undefined,
+            disabled: pending,
+            'aria-busy': pending ? 'true' : undefined,
+            'aria-label': playLabel,
+            title: playLabel,
+            onClick: () => { if (isCurrent && onToggle) onToggle(); else onPlay(item); },
+          },
+            h(Thumb, { src: item.coverUrl, glyph: IconNote, style: { width: '100%', height: '100%', borderRadius: 0, border: 0, background: 'transparent' } }),
+            pending
+              ? h('span', { className: 'dshm-spin', 'aria-hidden': true })
+              : h('span', { className: 'dshm-song-ico', 'aria-hidden': true }, h(failed ? IconAlert : on ? IconPause : IconPlay, { size: 22 })),
+            on ? h('span', { className: 'dshm-song-eq', 'aria-hidden': true }, h('span', { className: 'dshm-eq dshm-eq-on' }, h('i'), h('i'), h('i'))) : null),
           h('div', { className: 'dshm-hero-text' },
             h('span', { className: 'dshm-hero-kicker' }, kickerText),
             h('h2', { className: 'dshm-hero-title' }, item.title || t('untitled')),
-            h('span', { className: 'dshm-hero-sub' }, [item.artist, item.album].filter(Boolean).join(' · ')),
-            groupName ? h('span', { className: 'dshm-hero-why' }, groupName) : null,
-          /* 按钮组挂在文字块下面（竖排），不与标题抢一行 */
-          h('div', { className: 'dshm-hero-acts' },
-            /* busy = useWarmState 的结果：预热中转圈并禁用；失败变 ⚠（仍可点 = 重试），和 tile 同一套 */
-            h('button', {
-              type: 'button',
-              className: cx('dshm-chipbtn dshm-hero-play', busy && busy.pending && 'dshm-chipbtn-busy', busy && busy.failed && 'dshm-hero-play-fail'),
-              disabled: !!(busy && busy.pending), 'aria-busy': busy && busy.pending ? 'true' : undefined,
-              title: busy && busy.pending ? busy.pendingLabel : busy && busy.failed ? busy.failLabel : t('heroPlay'),
-              onClick: () => onPlay(item),
-            }, busy && busy.pending ? h('span', { className: 'dshm-spin', 'aria-hidden': true }) : busy && busy.failed ? h(IconAlert, { size: 13 }) : h(IconPlay, { size: 13 }), t('heroPlay')),
-            h('button', { type: 'button', className: 'dshm-chipbtn dshm-hero-ghost', onClick: onPlayAll }, fmt(t('heroPlayAll'), { n: total })),
-            refresh ? h('span', { className: 'dshm-hero-refresh' }, refresh) : null))),
-        groups && groups.length
-          ? h('div', { className: 'dshm-hero-toc' },
-              h('div', { className: 'dshm-hero-toc-title' }, fmt(t('heroTocTitle'), { n: total })),
-              h('div', { className: 'dshm-hero-toc-list' },
-                groups.map((g) => h('button', { key: g.id, type: 'button', className: 'dshm-hero-toc-row', title: g.name, onClick: () => onJump(g.id) },
-                  h('span', { className: 'dshm-hero-toc-name dshm-ellipsis' }, g.name),
-                  h('span', { className: 'dshm-hero-toc-n' }, g.items.length)))),
-              freshCount != null ? h('div', { className: 'dshm-hero-toc-foot' }, fmt(t('heroTocFoot'), { n: freshCount, m: artistCount || 0 })) : null)
-          : null);
+            sub ? h('span', { className: 'dshm-hero-sub' }, sub) : null)));
     }
 
     /* Artist column row: real artist/band image + name + genre hint + chevron. */
@@ -14879,68 +14775,71 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         });
       };
       const curInSongs = songs.some((tr) => tr.id === currentId);
+      const nickname = signedIn ? ((data && data.nickname) || meta.nickname || '') : '';
       const countParts = [];
+      if (nickname) countParts.push(nickname);
       if (songs.length) countParts.push(songs.length + ' ' + t('tracksUnit'));
       if (playlists.length) countParts.push(playlists.length + ' ' + t('platformRecoPlaylistsUnit'));
-      const countText = countParts.join(' · ');
+      const metaText = countParts.join(' · ');
 
-      const headActions = [];
-      if (signedIn && songs.length) {
-        headActions.push(h('button', {
-          key: 'play', type: 'button', className: 'dshm-chipbtn dshm-col-play',
-          title: t('playColumn'), 'aria-label': t('playColumn'),
-          onClick: () => (curInSongs ? player.toggle() : playPlatformFrom(0)),
-        }, h(curInSongs && playing ? IconPause : IconPlay, { size: 13 })));
-      }
-      if (signedIn || authExpired) {
-        headActions.push(h('button', {
-          key: 'refresh', type: 'button',
-          className: cx('dshm-chipbtn dshm-preco-refresh', busy && 'dshm-chipbtn-busy'),
-          disabled: busy,
-          title: t('platformRecoRefresh'), 'aria-label': t('platformRecoRefresh'),
-          'aria-busy': busy ? 'true' : undefined,
-          onClick: () => platformReco.refresh(selectedId),
-        }, busy ? h('span', { className: 'dshm-spin', 'aria-hidden': true }) : h(IconRefresh, { size: 12 })));
-      }
-
-      const tabs = h('div', { className: 'dshm-preco-tabs', role: 'tablist', 'aria-label': t('platformRecoTablist') },
-        ps.platforms.map((p) => {
-          const active = p.id === selectedId;
-          const PIcon = platformBrandIcon(p.id);
-          const pName = platformName(t, p.id);
-          const pSigned = p.id === selectedId ? signedIn : !!p.signedIn;
-          return h('button', {
-            key: p.id, type: 'button', role: 'tab',
-            'aria-selected': active ? 'true' : 'false',
-            'data-provider': p.id,
-            className: cx('dshm-preco-tab', 'dshm-prv-' + p.id, active && 'dshm-preco-tab-active'),
-            title: pName + ' · ' + t(pSigned ? 'platformRecoSignedIn' : 'platformRecoNotSignedIn'),
-            onClick: () => platformReco.select(p.id),
-          },
-            h('span', { className: 'dshm-preco-tab-ico', 'aria-hidden': true }, h(PIcon, { size: 15 })),
-            h('span', null, pName),
-            h('span', {
-              className: cx('dshm-preco-dot', pSigned && 'dshm-preco-dot-on'),
-              'aria-hidden': true,
-            }));
-        }));
+      const bar = h('div', { className: 'dshm-preco-bar' },
+        h('div', { className: 'dshm-preco-tabs', role: 'tablist', 'aria-label': t('platformRecoTablist') },
+          ps.platforms.map((p) => {
+            const active = p.id === selectedId;
+            const PIcon = platformBrandIcon(p.id);
+            const pName = platformName(t, p.id);
+            const pSigned = p.id === selectedId ? signedIn : !!p.signedIn;
+            return h('button', {
+              key: p.id, type: 'button', role: 'tab',
+              'aria-selected': active ? 'true' : 'false',
+              'data-provider': p.id,
+              className: cx('dshm-preco-tab', 'dshm-prv-' + p.id, active && 'dshm-preco-tab-active'),
+              title: pName + ' · ' + t(pSigned ? 'platformRecoSignedIn' : 'platformRecoNotSignedIn'),
+              onClick: () => platformReco.select(p.id),
+            },
+              h('span', { className: 'dshm-preco-tab-ico', 'aria-hidden': true }, h(PIcon, { size: 14 })),
+              h('span', null, pName),
+              h('span', {
+                className: cx('dshm-preco-dot', pSigned && 'dshm-preco-dot-on'),
+                'aria-hidden': true,
+              }));
+          })),
+        h('div', { className: 'dshm-preco-actions' },
+          metaText ? h('span', { className: 'dshm-preco-meta' }, metaText) : null,
+          signedIn && songs.length
+            ? h('button', {
+                key: 'play', type: 'button', className: 'dshm-chipbtn dshm-col-play',
+                title: t('playColumn'), 'aria-label': t('playColumn'),
+                onClick: () => (curInSongs ? player.toggle() : playPlatformFrom(0)),
+              }, h(curInSongs && playing ? IconPause : IconPlay, { size: 13 }))
+            : null,
+          signedIn || authExpired
+            ? h('button', {
+                key: 'refresh', type: 'button',
+                className: cx('dshm-chipbtn dshm-preco-refresh', busy && 'dshm-chipbtn-busy'),
+                disabled: busy,
+                title: t('platformRecoRefresh'), 'aria-label': t('platformRecoRefresh'),
+                'aria-busy': busy ? 'true' : undefined,
+                onClick: () => platformReco.refresh(selectedId),
+              }, busy ? h('span', { className: 'dshm-spin', 'aria-hidden': true }) : h(IconRefresh, { size: 12 }))
+            : null));
 
       let body = null;
       if (!signedIn) {
         body = h('div', { className: 'dshm-preco-auth', role: 'region', 'aria-label': label },
-          h('div', { className: 'dshm-preco-auth-main' },
-            h('span', { className: 'dshm-preco-auth-ico', 'aria-hidden': true }, h(BrandIcon, { size: 22 })),
-            h('div', { className: 'dshm-preco-auth-text' },
-              h('div', { className: 'dshm-preco-auth-title' }, fmt(t(authExpired ? 'platformRecoAuthExpired' : 'platformRecoNeedLogin'), { platform: label })),
-              h('div', { className: 'dshm-preco-auth-body' }, fmt(t(authExpired ? 'platformRecoAuthExpiredBody' : 'platformRecoNeedLoginBody'), { platform: label })))),
+          h(EmptyState, {
+            icon: h(BrandIcon, { size: 30 }),
+            title: fmt(t(authExpired ? 'platformRecoAuthExpired' : 'platformRecoNeedLogin'), { platform: label }),
+            body: fmt(t(authExpired ? 'platformRecoAuthExpiredBody' : 'platformRecoNeedLoginBody'), { platform: label }),
+          },
           openSettings
             ? h('button', {
                 type: 'button', className: 'dshm-chipbtn dshm-chipbtn-primary dshm-preco-login-btn',
                 onClick: () => openSettings('liked'),
               }, t('platformRecoGoLogin'))
-            : null);
+            : null));
       } else if (entry.status === 'loading' && !data) {
-        body = h('div', { className: 'dshm-preco-panel', role: 'status', 'aria-live': 'polite' },
+        body = h('div', { className: 'dshm-preco-body', role: 'status', 'aria-live': 'polite' },
           h('div', { className: 'dshm-gen-head' },
             h('span', { className: 'dshm-spin', 'aria-hidden': true }),
             h('span', null, fmt(t('platformRecoLoading'), { platform: label }))),
@@ -14950,11 +14849,11 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
               h('div', { className: 'dshm-skel-box', style: { height: 12, width: (52 + ((i * 19) % 36)) + '%' } }),
               h('div', { className: 'dshm-skel-box', style: { height: 9, width: (32 + ((i * 13) % 28)) + '%' } })))));
       } else if (entry.status === 'error' && !data) {
-        body = h('div', { className: 'dshm-preco-panel' },
-          h('div', { className: 'dshm-preco-empty', role: 'alert' },
-            h(IconAlert, { size: 24 }),
-            h('div', null, fmt(t('platformRecoError'), { platform: label }) + (entry.error ? '：' + entry.error : '')),
-            h('button', { type: 'button', className: 'dshm-chipbtn', onClick: () => platformReco.refresh(selectedId) }, t('retry'))));
+        body = h(EmptyState, {
+          icon: h(IconAlert, { size: 28 }), tone: 'error',
+          title: fmt(t('platformRecoError'), { platform: label }),
+          body: entry.error || '',
+        }, h('button', { type: 'button', className: 'dshm-chipbtn', onClick: () => platformReco.refresh(selectedId) }, t('retry')));
       } else {
         const warnText = entry.error
           ? fmt(t('platformRecoStaleWarn'), { reason: entry.error })
@@ -14963,35 +14862,21 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             : (data && data.partialError)
               ? fmt(t('platformRecoPartialWarn'), { reason: data.partialError })
               : null;
-        const nickname = (data && data.nickname) || meta.nickname || '';
         const hasAny = songs.length > 0 || playlists.length > 0;
 
-        body = h('div', { className: 'dshm-preco-panel', role: 'tabpanel', 'data-provider': selectedId },
-          h('div', { className: 'dshm-preco-meta' },
-            h('span', { className: 'dshm-preco-badge' },
-              h('span', { className: 'dshm-preco-badge-ico', 'aria-hidden': true }, h(BrandIcon, { size: 13 })),
-              h('span', null, label)),
-            nickname ? h('span', null, nickname) : null,
-            entry.refreshing
-              ? h('span', { className: 'dshm-col-loading', role: 'status', style: { margin: 0, padding: '2px 8px' } },
-                  h('span', { className: 'dshm-spin', 'aria-hidden': true }),
-                  fmt(t('platformRecoRefreshing'), { platform: label }))
-              : null),
+        body = h('div', { className: 'dshm-preco-body', role: 'tabpanel', 'data-provider': selectedId },
+          entry.refreshing
+            ? h('div', { className: 'dshm-col-loading', role: 'status' },
+                h('span', { className: 'dshm-spin', 'aria-hidden': true }),
+                fmt(t('platformRecoRefreshing'), { platform: label }))
+            : null,
           warnText ? h('div', { className: 'dshm-preco-warn', role: 'note' }, h(IconAlert, { size: 13 }), h('span', null, warnText)) : null,
           caps.dailySongs && songs.length
             ? h('div', { className: 'dshm-preco-sub', 'data-sub': 'daily' },
-                h('div', { className: 'dshm-ghead dshm-preco-ghead' },
-                  h('h3', { className: 'dshm-gtitle' }, t('platformRecoDaily')),
-                  h('span', { className: 'dshm-gcount' }, String(songs.length)),
-                  h('span', { className: 'dshm-grule', 'aria-hidden': true }),
-                  h('button', {
-                    type: 'button', className: 'dshm-chipbtn dshm-ghead-play',
-                    onClick: () => playPlatformFrom(0),
-                  }, h(IconPlay, { size: 11 }), t('groupPlay'))),
+                GroupHead({ name: t('platformRecoDaily'), count: String(songs.length), onPlay: () => playPlatformFrom(0), playLabel: t('groupPlay') }),
                 h(SongWall, {
                   className: 'dshm-preco-wall',
                   items: songs,
-                  tagOf: (tr) => tr.reason || null,
                   t, likes, useLikes,
                   onPlay: (tr) => {
                     const idx = songs.findIndex((x) => x.id === tr.id);
@@ -15006,11 +14891,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             : null,
           caps.recommendedPlaylists && playlists.length
             ? h('div', { className: 'dshm-preco-sub', 'data-sub': 'playlists' },
-                h('div', { className: 'dshm-ghead dshm-preco-ghead' },
-                  h('h3', { className: 'dshm-gtitle' }, t('platformRecoPlaylists')),
-                  h('span', { className: 'dshm-gcount' }, String(playlists.length)),
-                  h('span', { className: 'dshm-grule', 'aria-hidden': true })),
-                h('div', { className: 'dshm-plwall dshm-onpl-wall dshm-preco-plwall', role: 'list' },
+                GroupHead({ name: t('platformRecoPlaylists'), count: String(playlists.length) }),
+                h('div', { className: 'dshm-wall dshm-plwall', role: 'list' },
                   playlists.map((pl) => h(OnlinePlaylistItem, {
                     key: pl.id, t, pl,
                     provider: pl.reason || label,
@@ -15020,11 +14902,11 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                   }))))
             : null,
           !hasAny
-            ? h('div', { className: 'dshm-preco-empty', role: 'note' },
-                h(BrandIcon, { size: 22 }),
-                h('div', null, fmt(t('platformRecoEmpty'), { platform: label })),
-                h('button', { type: 'button', className: 'dshm-chipbtn', onClick: () => platformReco.refresh(selectedId) },
-                  h(IconRefresh, { size: 12 }), t('platformRecoRefresh')))
+            ? h(EmptyState, {
+                icon: h(BrandIcon, { size: 28 }),
+                title: fmt(t('platformRecoEmpty'), { platform: label }),
+              }, h('button', { type: 'button', className: 'dshm-chipbtn', onClick: () => platformReco.refresh(selectedId) },
+                h(IconRefresh, { size: 12 }), t('platformRecoRefresh')))
             : null);
       }
 
@@ -15034,10 +14916,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         'data-axis': 'platform',
         'data-provider': selectedId,
         'aria-label': t('platformRecoTitle'),
-      },
-        SecHead({ icon: BrandIcon, title: t('platformRecoTitle'), count: countText, actions: headActions }),
-        tabs,
-        body);
+      }, bar, body);
     }
 
     function RecoView({ t, reco, download, player, library, likes, preview, history, openArtistPage, warm, platformReco, usePlatformReco, openSettings, openOnlinePlaylist, useReco, useDownload, useLibrary, useLikes, usePlayer, useHistory, useWarm, arcRadius, openDetails, onStage }) {
@@ -15052,9 +14931,10 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const currentId = usePlayer((st) => (st.track ? st.track.id : null));
       const playing = usePlayer((st) => st.playing);
       const [notice, setNotice] = useState('');
-      const [recordAxis, setRecordAxis] = useState('today');
+      const [axis, setAxis] = useState('today');
       const [styleQ, setStyleQ] = useState('');
-      const [styleState, setStyleState] = useState({ status: 'idle', q: '', items: [], interpretedTags: [], fallback: false, message: null, error: null });
+      const IDLE_STYLE = { status: 'idle', q: '', items: [], interpretedTags: [], fallback: false, message: null, error: null };
+      const [styleState, setStyleState] = useState(IDLE_STYLE);
       function runStyle() {
         const q = styleQ.trim();
         if (!q || styleState.status === 'loading') return;
@@ -15120,21 +15000,21 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       }
 
       const sections = s.sections || { today: s.items, artist: [], new: [] };
-      /* 三十二期④：主打那首的挑选放在所有分支之前——它和 tile 一样要读自己的 warm 状态（预热中转圈、失败 ⚠ 可重试），
-       * 而 hooks 不能写在分支里；<3 首不做横幅时 item 为空，hook 返回常态。 */
+      /* 主打曲的挑选放在所有分支之前——它要读自己的 warm 状态，hooks 不能写在分支里；< 3 首不做横幅。 */
       const today = sections.today || [];
       const fresh = sections.new || [];
       const artists = sections.artist || [];
-      const groups = groupToday(today, t);
       const useHero = today.length >= 3;
       const heroPick = useHero
-        ? ((groups.find((g) => g.kind === 'surprise') || { items: [] }).items.find((it) => it.coverUrl)
+        ? (today.find((it) => whyOf(it).kind === 'surprise' && it.coverUrl)
           || today.find((it) => it.coverUrl) || today[0])
         : null;
       const heroWarm = useWarmState(heroPick, warm, useWarm, t);
       const styleActive = styleState.status !== 'idle';
+      const hasPlatforms = !!(platformReco && ps && Array.isArray(ps.platforms) && ps.platforms.length);
+      const activeAxis = axis === 'platform' && !hasPlatforms ? 'today' : axis;
+      const localReady = s.status === 'ready' || !!s.sections;
 
-      const groupRefs = useRef({});
       function isCur(item) {
         const lc = findLocal(item);
         return lc ? currentId === lc.id : currentId === ('preview:' + likeKey(item));
@@ -15149,27 +15029,24 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           isCurrent: isCur(item), playing, warm, useWarm, onQueue: onQueueSong,
         }));
       }
-      /* 十期：每栏各自的「重新推荐」——只重算本栏，刷新中仅该栏转圈。 */
-      function colRefresh(axis) {
+      function colRefresh(targetAxis) {
         const refreshing = s.refreshing || {};
-        const busy = !!refreshing[axis];
+        const busy = !!refreshing[targetAxis];
         return h('button', {
           type: 'button', className: cx('dshm-chipbtn dshm-col-refresh', busy && 'dshm-chipbtn-busy'),
           disabled: busy, title: t('recoRefreshHint'), 'aria-label': t('recoRefresh'),
           'aria-busy': busy ? 'true' : undefined,
-          onClick: () => reco.refresh(axis),
+          onClick: () => reco.refresh(targetAxis),
         }, busy
           ? h('span', { className: 'dshm-spin', 'aria-hidden': true })
-          : h(IconRefresh, { size: 12 }));
+          : h(IconRefresh, { size: 13 }));
       }
-      function colRefreshBanner(axis) {
+      function colRefreshBanner(targetAxis) {
         const refreshing = s.refreshing || {};
-        if (!refreshing[axis]) return null;
+        if (!refreshing[targetAxis]) return null;
         return h('div', { className: 'dshm-col-loading', role: 'status' },
           h('span', { className: 'dshm-spin', 'aria-hidden': true }), t('recoRefreshing'));
       }
-      /* 三十二期：三栏改「主打横幅 + 封面墙」——每个区 = 区头（标题 / 数量 / 播放全部 + 刷新）+ 刷新横幅 + 内容 + 收口说明。
-       * 墙上的 tile 点一下从这首起播整列（queue = 这一区的全部歌，分组播放只播本组）。 */
       function wallOf(list, queue = list, tagOf) {
         return h(SongWall, {
           items: list, tagOf, t, likes, useLikes,
@@ -15186,52 +15063,17 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           onClick: () => playColumn(list),
         }, h(IconPlay, { size: 13 }));
       }
-      function sectionShell(key, icon, titleKey, list, axis, body, extraActions) {
-        return h('section', { className: 'dshm-sec', key, 'data-axis': axis },
-          SecHead({ icon, title: t(titleKey), count: list.length + ' ' + (axis === 'artist' ? t('artistsUnit') : t('tracksUnit')), actions: [playAllBtn(axis === 'artist' ? [] : list), axis ? colRefresh(axis) : null, ...(extraActions || [])].filter(Boolean) }),
-          colRefreshBanner(axis),
-          body);
-      }
-      /* 列表收口区（见 CSS .dshm-col-end）：三栏容器等高（grid 拉伸），内容短的栏靠它填满剩余空间并居中说明，
-       * 不再「框满、里面空一大截」；列表长时收口区只剩一行「—— 已到底 ——」落在滚动内容末尾。
-       * 空栏也走同一结构（.dshm-col-empty 只多一个最小高度），满 / 短 / 空三态同一套视觉。
-       * 文案 {n} 为本栏条数；图标徽章 icon、正文 bodyKey 与按钮 cta 只在收口区展开（≥160px）时由容器查询显示。 */
-      function colEnd(key, n, bodyKey, cta, icon, empty) {
-        return h('div', { className: cx('dshm-col-end', empty && 'dshm-col-empty'), role: 'note' },
-          icon ? h('div', { className: 'dshm-col-end-ico', 'aria-hidden': true }, h(icon, { size: 16 })) : null,
-          h('div', { className: 'dshm-col-end-title' }, fmt(t(key), { n })),
-          bodyKey ? h('div', { className: 'dshm-col-end-body' }, t(bodyKey)) : null,
-          cta || null);
-      }
-      /* 收口区里的「换一批」：与表头刷新按钮同一动作，列表短的时候顺手就能再找找。 */
-      function colEndCta(axis, labelKey) {
-        const busy = !!(s.refreshing || {})[axis];
-        return h('button', { type: 'button', className: 'dshm-chipbtn dshm-col-end-cta', disabled: busy, onClick: () => reco.refresh(axis) },
+      function refreshCta(targetAxis, labelKey) {
+        const busy = !!(s.refreshing || {})[targetAxis];
+        return h('button', { type: 'button', className: 'dshm-chipbtn dshm-reco-cta', disabled: busy, onClick: () => reco.refresh(targetAxis) },
           h(IconRefresh, { size: 12 }), t(labelKey));
       }
 
-      const toolbar = h('div', { className: 'dshm-toolbar dshm-toolbar-flat' },
-        h('label', { className: 'dshm-search', style: { maxWidth: '280px' } },
-          h(IconSearch, { size: 15 }),
-          h('input', {
-            type: 'search', value: styleQ, placeholder: t('stylePlaceholder'),
-            'aria-label': t('styleBtn'),
-            onChange: (e) => setStyleQ(e.target.value),
-            onKeyDown: (e) => { if (e.key === 'Enter') runStyle(); },
-          })),
-        h('button', { type: 'button', className: 'dshm-chipbtn', disabled: !styleQ.trim() || styleState.status === 'loading', onClick: runStyle }, t('styleBtn')),
-        notice ? h('span', { className: 'dshm-mode-hint', style: { margin: '0 0 0 8px', flex: '1', minWidth: '120px' } }, notice) : null,
-        h('button', {
-          type: 'button', className: 'dshm-chipbtn', style: { marginLeft: 'auto' },
-          disabled: s.status === 'generating', onClick: () => reco.generate(),
-        }, h(IconSparkles, { size: 13 }), t('recoRegenerate')));
-
       if (arcRadius != null) {
-        const hasPlatforms = !!(platformReco && ps && Array.isArray(ps.platforms) && ps.platforms.length);
         const switchOpts = hasPlatforms
           ? [['today', 'colToday'], ['new', 'colNew'], ['artist', 'colArtist'], ['platform', 'colPlatform']]
           : [['today', 'colToday'], ['new', 'colNew'], ['artist', 'colArtist']];
-        if (recordAxis === 'platform' && hasPlatforms) {
+        if (activeAxis === 'platform' && hasPlatforms) {
           const selId = ps.selected && ps.platforms.some((p) => p.id === ps.selected) ? ps.selected : ps.platforms[0].id;
           const selMeta = ps.platforms.find((p) => p.id === selId) || ps.platforms[0];
           const selEntry = (ps.byProvider && ps.byProvider[selId]) || {};
@@ -15251,7 +15093,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           return h('section', { className: 'dshm-record-wing', 'data-side': 'right', 'aria-label': t('tabReco') },
             h('div', { className: 'dshm-record-wing-head' },
               h('h2', null, t('tabReco')),
-              h(RecordSwitch, { t, options: switchOpts, selected: recordAxis, onSelect: setRecordAxis, label: 'tabReco' })),
+              h(RecordSwitch, { t, options: switchOpts, selected: activeAxis, onSelect: setAxis, label: 'tabReco' })),
             h('div', { className: 'dshm-preco-record-pills', role: 'tablist', 'aria-label': t('platformRecoTablist') },
               ps.platforms.map((p) => h('button', {
                 key: p.id, type: 'button', role: 'tab', 'aria-selected': p.id === selId ? 'true' : 'false',
@@ -15274,162 +15116,205 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                       h(IconButton, { label: t('platformRecoRefresh'), onClick: () => platformReco.refresh(selId) }, h(IconRefresh, { size: 12 })))
                   : null));
         }
-        const list = sections[recordAxis] || [];
-        const artists = recordAxis === 'artist';
+        const list = sections[activeAxis] || [];
+        const isArtists = activeAxis === 'artist';
         const visible = list.slice(0, RECORD_PREVIEW_COUNT);
-        const rows = artists
+        const rows = isArtists
           ? visible.map((a, index) => h(ArtistTile, { key: a.name || index, t, a, onOpen: openArtistPage }))
           : songRows(visible, false, list);
         return h('section', { className: 'dshm-record-wing', 'data-side': 'right', 'aria-label': t('tabReco') },
           h('div', { className: 'dshm-record-wing-head' },
             h('h2', null, t('tabReco')),
             h(RecordSwitch, { t, options: switchOpts,
-              selected: recordAxis, onSelect: setRecordAxis, label: 'tabReco' })),
+              selected: activeAxis, onSelect: setAxis, label: 'tabReco' })),
           visible.length && s.status !== 'generating'
-            ? h(RecordArc, { rows, radius: arcRadius, side: 'right', label: t(artists ? 'colArtist' : recordAxis === 'new' ? 'colNew' : 'colToday') })
+            ? h(RecordArc, { rows, radius: arcRadius, side: 'right', label: t(isArtists ? 'colArtist' : activeAxis === 'new' ? 'colNew' : 'colToday') })
             : h('p', { className: 'dshm-record-muted', role: 'status' }, t(s.status === 'generating' ? 'recoGenerating' : s.status === 'error' ? 'recoError' : 'recoSectionEmpty')),
           h('div', { className: 'dshm-record-wing-foot' },
             h('button', { type: 'button', className: 'dshm-chipbtn', onClick: openDetails }, t('recordRecoDetails')),
             visible.length
               ? h(React.Fragment, null,
-                  artists ? null : h(IconButton, { label: t('playColumn'), onClick: () => playColumn(list) }, h(IconPlay, { size: 14 })),
-                  colRefresh(recordAxis))
+                  isArtists ? null : h(IconButton, { label: t('playColumn'), onClick: () => playColumn(list) }, h(IconPlay, { size: 14 })),
+                  colRefresh(activeAxis))
               : h(IconButton, { label: t('recoGenerate'), disabled: s.status === 'generating', onClick: () => reco.generate() }, h(IconSparkles, { size: 15 })),
             notice || s.refreshError ? h('span', { className: 'dshm-record-notice dshm-record-muted', role: 'status' }, notice || s.refreshError) : null));
       }
 
-      const platformSection = platformReco
-        ? h(PlatformRecoSection, {
+      /* 经典模式顶栏：与曲库同款 .dshm-listbar（分段 tab + 幽灵风格搜索 + 当前分栏计数与轻图标动作） */
+      const selectTab = (id) => {
+        setAxis(id);
+        if (styleActive) setStyleState(IDLE_STYLE);
+      };
+      const segTab = (id, labelKey, tipKey) => h('button', {
+        key: id, type: 'button', role: 'tab',
+        className: cx('dshm-seg-btn', !styleActive && activeAxis === id && 'dshm-seg-btn-on'),
+        'aria-selected': !styleActive && activeAxis === id,
+        'data-reco-tab': id,
+        title: t(tipKey),
+        onClick: () => selectTab(id),
+      }, t(labelKey));
+
+      const barCount = styleActive && styleState.status === 'ready'
+        ? (styleState.items.length + ' ' + t('tracksUnit'))
+        : !styleActive && localReady && activeAxis === 'today' && today.length
+          ? (today.length + ' ' + t('tracksUnit'))
+          : !styleActive && localReady && activeAxis === 'new' && fresh.length
+            ? (fresh.length + ' ' + t('tracksUnit'))
+            : !styleActive && localReady && activeAxis === 'artist' && artists.length
+              ? (artists.length + ' ' + t('artistsUnit'))
+              : null;
+
+      const showLocalTools = !styleActive && activeAxis !== 'platform';
+      const recoBar = h('div', { className: 'dshm-listbar' },
+        h('div', { className: 'dshm-seg', role: 'tablist', 'aria-label': t('tabReco') },
+          segTab('today', 'recoTabToday', 'colToday'),
+          segTab('new', 'recoTabNew', 'colNew'),
+          segTab('artist', 'recoTabArtist', 'colArtist'),
+          hasPlatforms ? segTab('platform', 'recoTabPlatform', 'colPlatform') : null),
+        h('label', { className: 'dshm-search' },
+          h(IconSearch, { size: 15 }),
+          h('input', {
+            type: 'search', value: styleQ, placeholder: t('stylePlaceholder'),
+            'aria-label': t('styleBtn'),
+            onChange: (e) => setStyleQ(e.target.value),
+            onKeyDown: (e) => {
+              if (e.key === 'Enter') runStyle();
+              else if (e.key === 'Escape') {
+                if (styleQ) { e.preventDefault(); setStyleQ(''); }
+                else if (styleActive) { e.preventDefault(); setStyleState(IDLE_STYLE); }
+              }
+            },
+          })),
+        styleQ.trim()
+          ? h('button', {
+              type: 'button', className: 'dshm-chipbtn dshm-listbar-quiet',
+              disabled: styleState.status === 'loading', onClick: runStyle,
+            }, t('styleBtn'))
+          : null,
+        barCount ? h('span', { className: 'dshm-count dshm-listbar-count' }, barCount) : null,
+        styleActive && styleState.status === 'ready' && styleState.items.length
+          ? playAllBtn(styleState.items)
+          : null,
+        showLocalTools && localReady && activeAxis === 'today' ? playAllBtn(today) : null,
+        showLocalTools && localReady && activeAxis === 'new' ? playAllBtn(fresh) : null,
+        showLocalTools && localReady ? colRefresh(activeAxis) : null,
+        showLocalTools
+          ? h('button', {
+              type: 'button', className: 'dshm-chipbtn dshm-chipbtn-icon dshm-reco-regen',
+              disabled: s.status === 'generating',
+              title: t('recoRegenerate'), 'aria-label': t('recoRegenerate'),
+              onClick: () => reco.generate(),
+            }, h(IconSparkles, { size: 15 }))
+          : null);
+
+      let pageBody = null;
+      if (styleActive) {
+        pageBody = styleState.status === 'loading'
+          ? h('div', { className: 'dshm-state' },
+              h('div', { className: 'dshm-state-icon' }, h(IconSparkles, { size: 30, className: 'dshm-state-spin' })),
+              h('div', { className: 'dshm-state-title' }, t('styleLoading')))
+          : styleState.status === 'error'
+            ? h(EmptyState, { icon: h(IconAlert, { size: 30 }), tone: 'error', title: t('styleError'), body: styleState.error || '' },
+                h('button', { type: 'button', className: 'dshm-chipbtn', onClick: runStyle }, t('lyricsRetry')))
+            : h('div', { className: 'dshm-flow' },
+                h('div', { className: 'dshm-acard-meta' },
+                  h('button', { type: 'button', className: 'dshm-chipbtn', onClick: () => setStyleState(IDLE_STYLE) }, t('backToReco')),
+                  styleState.interpretedTags.length
+                    ? h('span', null, t('interpretedAs') + '：'
+                      + (styleState.matchedTerms && styleState.matchedTerms.length
+                        ? styleState.matchedTerms.join('、') + ' → '
+                        : '')
+                      + styleState.interpretedTags.join(' / '))
+                    : null,
+                  styleState.message
+                    ? h('span', { className: 'dshm-sim-chip-reason' }, styleState.message)
+                    : null),
+                h('section', { className: 'dshm-sec', key: 'style' },
+                  SecHead({ icon: IconSparkles, title: styleState.q || t('styleBtn'), count: styleState.items.length + ' ' + t('tracksUnit') }),
+                  styleState.items.length
+                    ? wallOf(styleState.items)
+                    : h('div', { className: 'dshm-lyrics-hint' }, t('styleEmpty'))));
+      } else if (activeAxis === 'platform' && hasPlatforms) {
+        /* 平台推荐独立于本地推荐状态：即使本地处于冷启动 / 生成中 / 失败，切到「平台」也能直接收听。 */
+        pageBody = h('div', { className: 'dshm-flow' },
+          h(PlatformRecoSection, {
             key: 'platform-reco', t, platformReco, usePlatformReco, player, usePlayer, likes, useLikes,
             openArtistPage, openSettings, openOnlinePlaylist,
-          })
-        : null;
+          }));
+      } else if (s.status === 'generating') {
+        pageBody = h('div', { className: 'dshm-flow', role: 'status', 'aria-live': 'polite' },
+          h('div', { className: 'dshm-gen-head' }, h('span', { className: 'dshm-spin', 'aria-hidden': true }), h('span', null, t('recoGenerating'))),
+          activeAxis === 'today' ? h('div', { className: 'dshm-skel-hero', 'aria-hidden': true }) : null,
+          h('div', { className: 'dshm-wall dshm-skel', 'aria-hidden': true },
+            Array.from({ length: 10 }, (_, i) => h('div', { key: i, className: 'dshm-skel-tile' },
+              h('div', { className: 'dshm-skel-box', style: { width: '100%', aspectRatio: '1' } }),
+              h('div', { className: 'dshm-skel-box', style: { height: 12, width: (50 + ((i * 17) % 40)) + '%' } }),
+              h('div', { className: 'dshm-skel-box', style: { height: 9, width: (30 + ((i * 11) % 30)) + '%' } })))));
+      } else if (s.status === 'error') {
+        pageBody = h(EmptyState, {
+          icon: h(IconAlert, { size: 30 }), tone: 'error',
+          title: t('recoError'), body: s.error || '',
+        }, h('button', { type: 'button', className: 'dshm-chipbtn', onClick: () => reco.generate() }, t('lyricsRetry')));
+      } else if (!localReady) {
+        pageBody = h(EmptyState, {
+          icon: h(PluginLogo, { size: 44, alt: '' }),
+          title: coldStart ? t('recoColdTitle') : t('recoEmptyTitle'),
+          body: coldStart ? t('recoColdBody') : t('recoEmptyBody'),
+        }, h('button', { type: 'button', className: 'dshm-chipbtn dshm-chipbtn-primary', onClick: () => reco.generate() },
+          h(IconSparkles, { size: 14 }), t('recoGenerate')));
+      } else {
+        const dateLabel = s.generatedAt ? new Date(s.generatedAt).toLocaleDateString(undefined, { month: 'long', day: 'numeric' }) : '';
+        const exploreTag = (it) => { const w = whyOf(it); return w.kind === 'explore' ? w.tag : null; };
+        const wallItems = useHero ? today.filter((it) => it !== heroPick) : today;
 
-      if (s.status === 'generating') {
-        /* 生成中：一行状态 + 横幅和墙面占位（骨架），形状和真内容一致，出来时不跳。 */
-        return h('div', { className: 'dshm-reco-page' }, toolbar,
-          h('div', { className: 'dshm-flow', role: 'status', 'aria-live': 'polite' },
-            h('div', { className: 'dshm-gen-head' }, h('span', { className: 'dshm-spin', 'aria-hidden': true }), h('span', null, t('recoGenerating'))),
-            h('div', { className: 'dshm-skel-hero', 'aria-hidden': true }),
-            h('div', { className: 'dshm-wall dshm-skel', 'aria-hidden': true },
-              Array.from({ length: 10 }, (_, i) => h('div', { key: i, className: 'dshm-skel-tile' },
-                h('div', { className: 'dshm-skel-box', style: { width: '100%', aspectRatio: '1' } }),
-                h('div', { className: 'dshm-skel-box', style: { height: 12, width: (50 + ((i * 17) % 40)) + '%' } }),
-                h('div', { className: 'dshm-skel-box', style: { height: 9, width: (30 + ((i * 11) % 30)) + '%' } })))),
-            platformSection));
-      }
-      if (s.status === 'error') {
-        return h('div', { className: 'dshm-reco-page' }, toolbar,
-          h(EmptyState, {
-            icon: h(IconAlert, { size: 30 }), tone: 'error',
-            title: t('recoError'), body: s.error || '',
-          }, h('button', { type: 'button', className: 'dshm-chipbtn', onClick: () => reco.generate() }, t('lyricsRetry'))),
-          platformSection ? h('div', { className: 'dshm-flow', style: { padding: '0 16px 24px' } }, platformSection) : null);
-      }
-      if (!styleActive && s.status !== 'ready' && !s.sections) {
-        return h('div', { className: 'dshm-reco-page' }, toolbar,
-          h(EmptyState, {
-            icon: h(PluginLogo, { size: 44, alt: '' }),
-            title: coldStart ? t('recoColdTitle') : t('recoEmptyTitle'),
-            body: coldStart ? t('recoColdBody') : t('recoEmptyBody'),
-          }, h('button', { type: 'button', className: 'dshm-chipbtn dshm-chipbtn-primary', onClick: () => reco.generate() },
-            h(IconSparkles, { size: 14 }), t('recoGenerate'))),
-          platformSection ? h('div', { className: 'dshm-flow', style: { padding: '0 16px 24px' } }, platformSection) : null);
-      }
-      if (styleActive) {
-        return h('div', { className: 'dshm-reco-page' }, toolbar,
-          styleState.status === 'loading'
-            ? h('div', { className: 'dshm-state' },
-                h('div', { className: 'dshm-state-icon' }, h(IconSparkles, { size: 30, className: 'dshm-state-spin' })),
-                h('div', { className: 'dshm-state-title' }, t('styleLoading')))
-            : styleState.status === 'error'
-              ? h(EmptyState, { icon: h(IconAlert, { size: 30 }), tone: 'error', title: t('styleError'), body: styleState.error || '' },
-                  h('button', { type: 'button', className: 'dshm-chipbtn', onClick: runStyle }, t('lyricsRetry')))
-              : h(React.Fragment, null,
-                  h('div', { className: 'dshm-acard-meta', style: { padding: '10px 4px 0' } },
-                    h('button', { type: 'button', className: 'dshm-chipbtn', onClick: () => setStyleState({ status: 'idle', q: '', items: [], interpretedTags: [], fallback: false, message: null, error: null }) }, t('backToReco')),
-                    h('button', {
-                      type: 'button', className: 'dshm-chipbtn dshm-chipbtn-primary',
-                      disabled: styleState.items.length === 0,
-                      title: t('playList'),
-                      onClick: () => playColumn(styleState.items),
-                    }, h(IconPlay, { size: 12 }), t('playList')),
-                    styleState.interpretedTags.length
-                      ? h('span', null, t('interpretedAs') + '：'
-                        + (styleState.matchedTerms && styleState.matchedTerms.length
-                          ? styleState.matchedTerms.join('、') + ' → '
-                          : '')
-                        + styleState.interpretedTags.join(' / '))
-                      : null,
-                    styleState.message
-                      ? h('span', { className: 'dshm-sim-chip-reason' }, styleState.message)
-                      : null),
-                  h('div', { className: 'dshm-flow' },
-                    h('section', { className: 'dshm-sec', key: 'style' },
-                      SecHead({ icon: IconSparkles, title: styleState.q || t('styleBtn'), count: styleState.items.length + ' ' + t('tracksUnit'), actions: [playAllBtn(styleState.items)] }),
-                      styleState.items.length
-                        ? wallOf(styleState.items)
-                        : h('div', { className: 'dshm-lyrics-hint' }, t('styleEmpty'))))));
-      }
-      /* 三十二期：主打横幅 + 封面墙（见 RecoHero / SongTile）。今日推荐按「因为你常听 X」分组，主打那首从墙里拿掉；
-       * 新歌是第二面墙，歌手是圆头像墙；每个区末尾保留收口说明（.dshm-col-end）。
-       * 歌单太少（< 3 首）时不做横幅——那一首直接以 tile 出场。 */
-      const heroGroup = heroPick ? groups.find((g) => g.items.includes(heroPick)) : null;
-      const wallGroups = groups
-        .map((g) => ({ ...g, items: g.items.filter((it) => it !== heroPick) }))
-        .filter((g) => g.items.length);
-      const dateLabel = s.generatedAt ? new Date(s.generatedAt).toLocaleDateString(undefined, { month: 'long', day: 'numeric' }) : '';
-      const jumpTo = (id) => {
-        const el = groupRefs.current[id];
-        if (el && el.scrollIntoView) el.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
-      };
-      return h('div', { className: 'dshm-reco-page', style: { padding: '12px 16px 0', display: 'flex', flexDirection: 'column' } },
-        toolbar,
-        s.bootstrapNote
-          ? h('div', { className: 'dshm-explore-note', role: 'note' },
-              h(IconSparkles, { size: 13 }),
-              h('span', { className: 'dshm-explore-chip' }, t('exploreChip')),
-              h('span', null, s.bootstrapNote))
-          : null,
-        s.refreshError
-          ? h('div', { className: 'dshm-explore-note dshm-refresh-note', role: 'alert' },
-              h(IconAlert, { size: 13 }),
-              h('span', null, s.refreshBusy ? t('recoRefreshBusy') : s.refreshError))
-          : null,
-        h('div', { className: 'dshm-flow' },
-          useHero
-            ? h(RecoHero, {
-                key: 'hero', t, item: heroPick, groupName: heroGroup && heroGroup.name, groups: wallGroups, total: today.length,
-                freshCount: fresh.length, artistCount: artists.length, dateLabel,
-                onPlay: (it) => playListFrom(today, it), onPlayAll: () => playColumn(today),
-                refresh: colRefresh('today'), onJump: jumpTo, busy: heroWarm,
-              })
+        let tabContent = null;
+        if (activeAxis === 'today') {
+          tabContent = today.length
+            ? h('section', { className: 'dshm-sec', key: 'today', 'data-axis': 'today' },
+                h('div', { className: 'dshm-flow' },
+                  useHero
+                    ? h(RecoHero, {
+                        key: 'hero', t, item: heroPick, dateLabel,
+                        onPlay: (it) => playListFrom(today, it),
+                        onToggle: () => player.toggle(),
+                        isCurrent: isCur(heroPick), playing, busy: heroWarm,
+                      })
+                    : null,
+                  wallItems.length ? wallOf(wallItems, today, exploreTag) : null))
+            : h(EmptyState, { icon: h(IconSparkles, { size: 28 }), title: t('recoSectionEmpty') }, refreshCta('today', 'recoRefresh'));
+        } else if (activeAxis === 'new') {
+          tabContent = fresh.length
+            ? h('section', { className: 'dshm-sec', key: 'new', 'data-axis': 'new' },
+                h('div', { className: 'dshm-flow' }, wallOf(fresh)))
+            : h(EmptyState, { icon: h(IconDisc, { size: 28 }), title: t('recoSectionEmpty') }, refreshCta('new', 'recoRefresh'));
+        } else {
+          tabContent = artists.length
+            ? h('section', { className: 'dshm-sec', key: 'artist', 'data-axis': 'artist' },
+                h('div', { className: 'dshm-flow' },
+                  h('div', { className: 'dshm-ava-grid', role: 'list' }, artists.map((a, i) => h(ArtistCard, { key: a.name || i, a, onOpen: openArtistPage, t })))))
+            : h(EmptyState, { icon: h(IconNote, { size: 28 }), title: t('recoSectionEmpty') }, refreshCta('artist', 'recoRefresh'));
+        }
+
+        pageBody = h(React.Fragment, null,
+          s.bootstrapNote
+            ? h('div', { className: 'dshm-explore-note', role: 'note', style: { margin: '0 0 12px' } },
+                h(IconSparkles, { size: 13 }),
+                h('span', { className: 'dshm-explore-chip' }, t('exploreChip')),
+                h('span', null, s.bootstrapNote))
             : null,
-          h('section', { className: 'dshm-sec', key: 'today' },
-            SecHead({
-              icon: IconSparkles, title: t('colToday'), count: today.length + ' ' + t('tracksUnit'),
-              actions: [playAllBtn(today), useHero ? null : colRefresh('today')],
-            }),
-            colRefreshBanner('today'),
-            today.length
-              ? wallGroups.map((g) => h('div', {
-                  className: 'dshm-gsec', key: g.id,
-                  ref: (el) => { groupRefs.current[g.id] = el; },
-                },
-                  GroupHead({ name: g.name, count: g.items.length, onPlay: () => playColumn(g.items), playLabel: t('groupPlay') }),
-                  wallOf(g.items, today, g.explore ? (it) => whyOf(it).tag : null)))
-              : colEnd('recoSectionEmpty', 0, null, colEndCta('today', 'recoRefresh'), IconSparkles, true)),
-          platformSection,
-          sectionShell('new', IconDisc, 'colNew', fresh, 'new',
-            h(React.Fragment, null,
-              fresh.length ? wallOf(fresh) : null,
-              colEnd(fresh.length ? 'colEndNew' : 'recoSectionEmpty', fresh.length, fresh.length ? 'colEndNewBody' : null, colEndCta('new', 'colEndNewCta'), IconDisc, !fresh.length))),
-          sectionShell('artist', IconNote, 'colArtist', artists, 'artist',
-            h(React.Fragment, null,
-              artists.length
-                ? h('div', { className: 'dshm-ava-grid', role: 'list' }, artists.map((a, i) => h(ArtistCard, { key: a.name || i, a, onOpen: openArtistPage, t })))
-                : null,
-              colEnd(artists.length ? 'colEndArtist' : 'recoSectionEmpty', artists.length, artists.length ? 'colEndArtistBody' : null, null, IconNote, !artists.length)))));
+          s.refreshError
+            ? h('div', { className: 'dshm-explore-note dshm-refresh-note', role: 'alert', style: { margin: '0 0 12px' } },
+                h(IconAlert, { size: 13 }),
+                h('span', null, s.refreshBusy ? t('recoRefreshBusy') : s.refreshError))
+            : null,
+          colRefreshBanner(activeAxis),
+          tabContent);
+      }
+
+      return h(React.Fragment, null,
+        recoBar,
+        notice ? h('div', { className: 'dshm-mode-hint', style: { margin: '0 20px 6px', textAlign: 'right' }, role: 'status' }, notice) : null,
+        h('div', { className: 'dshm-reco-page' }, pageBody));
     }
 
     /* Shared artist profile block (intro / news / trivia / similar), reused by
