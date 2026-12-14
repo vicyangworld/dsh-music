@@ -579,13 +579,44 @@ check('mergeLyricsCandidates: artist match first, weak/scriptMiss after, dedupe,
     const resetOut = await h.pipeline.reset('pl::1', {}, '黄家驹', '海阔天空');
     check('reset() re-runs the pipeline for a synthetic id', () => assert.ok(resetOut.source, String(resetOut.source)));
     const miss = await h.pipeline.get('liked::谁谁谁::没这首歌', { artist: '谁谁谁', title: '没这首歌' });
-    check('a synthetic id that matches nothing → {error:"unmatched"}', () => assert.equal(miss.error, 'unmatched'));
+    check('a synthetic id not in library falls back to virtual record (network pipeline)', () => {
+      assert.match(String(miss.trackId), /^syn_[0-9a-f]{16}$/);
+      assert.equal(miss.source, 'none');
+    });
     const bare = await h.pipeline.get('liked::黄家驹::海阔天空', {});
     check('a synthetic id with no artist/title → {error:"unmatched"} (not a crash)', () => assert.equal(bare.error, 'unmatched'));
     const notfound = await h.pipeline.get('deadbeefdeadbeef');
     check('an unknown real id still → {error:"notfound"}', () => assert.equal(notfound.error, 'notfound'));
     const fb = await h.pipeline.feedback('liked::黄家驹::海阔天空', { reason: 'Timing', artist: '黄家驹', title: '海阔天空' });
     check('feedback() accepts a synthetic id + artist/title', () => assert.equal(fb.ok, true));
+  } finally { await h.cleanup(); }
+}
+
+{
+  // 未入库的 online:netease:<id> 直接用自带平台 id 拉原平台歌词，跳过本地 sidecar/embedded
+  const rec = { id: 'abcd1234abcd1234', filePath: '/tmp/fake/其他歌.mp3', meta: { title: '其他歌', artist: '其他歌手', album: '', duration: 200 } };
+  const h = await harness({
+    record: rec,
+    fetchImpl: async (url) => {
+      if (String(url).includes('music.163.com/api/song/lyric') && String(url).includes('id=26430727')) {
+        return json({ lrc: { lyric: '[00:01.00]Lo que pides no es muestra gratis\n[00:05.00]Con locura' } });
+      }
+      return json({});
+    },
+  });
+  try {
+    const out = await h.pipeline.get('online:netease:26430727', { artist: 'suā / Jiggy Drama', title: 'Con Locura' });
+    check('unimported online:netease:<id> fetches lyrics directly by platform id', () => {
+      assert.equal(out.source, 'netease');
+      assert.equal(out.synced, true);
+      assert.equal(out.lines.length, 2);
+      assert.ok(Array.isArray(out.attempts) && out.attempts.includes('netease:direct'));
+    });
+    const cached = await h.pipeline.get('online:netease:26430727', { artist: 'suā / Jiggy Drama', title: 'Con Locura' });
+    check('unimported online track lyrics are cached under synthetic id', () => {
+      assert.equal(cached.cached, true);
+      assert.equal(cached.source, 'netease');
+    });
   } finally { await h.cleanup(); }
 }
 

@@ -18,6 +18,7 @@
  * 合成 id（ liked::… / preview:… / online:… / pl::…，客户端按「歌手 + 歌名」或平台 id 播放、未入库 / 不入库）：
  * 管线按歌手 + 歌名在曲库里找回那条记录（精确 → 宽松），用它的 id 做缓存名；曲库里没有 → {error:'unmatched'}
  * 合成 id 但连歌手 / 歌名都给不出 → {error:'notfound'}。 */
+import { createHash } from 'node:crypto'
 import { parseLyricsText, fromLrclibRecord } from './lrc.js'
 import { lrclibGet, lrclibGetById, lrclibSearch } from './lrclib.js'
 import { rankCandidates, titleKey, artistList } from './match.js'
@@ -39,6 +40,13 @@ const EDIT_EMPTY_MESSAGE = '没解析出歌词：粘贴带时间轴的 LRC，或
 
 /** 合成 id 前缀（与客户端一致：喜欢未入库 / 试听 / 在线歌单 / 歌单无 trackId 条目）。 */
 const SYNTHETIC_ID_RE = /^(liked::|preview:|online:|pl::)/
+/** 在线曲目携带的平台直连 id（online:netease:<id> / online:qq:<mid>），可直接拉原平台歌词。 */
+const ONLINE_PLATFORM_RE = /^online:(netease|qq):([^:\s]+)$/
+const parseOnlinePlatform = (trackId) => {
+  const m = ONLINE_PLATFORM_RE.exec(String(trackId ?? ''))
+  return m ? { source: m[1], id: m[2] } : null
+}
+const syntheticCacheId = (trackId) => `syn_${createHash('sha1').update(String(trackId)).digest('hex').slice(0, 16)}`
 /** 歌手/歌名比对键：简繁归一 + 小写 + 去首尾空白（与 likeKey 同口径）。 */
 const nameKey = (s) => normalizeZh(String(s ?? '')).trim()
 /** 宽松键：再压掉全部空白与常见分隔符（feat./ft./&/,/、/ 前后带不带空格都算同一人）。 */
@@ -158,24 +166,34 @@ export function createLyricsPipeline({ library, cache, embedded, sidecar, logger
   const inflight = new Map()
   const local = sidecar || createSidecarLyrics()
 
-  /** 合成 id → 曲库记录：客户端的 liked::… / preview:… / online:… / pl::… 不是曲库 id，
-   * 但歌手 + 歌名往往能在曲库里找回那条曲目（喜欢未入库、试听、在线歌单都能对上）。
-   * 精确（likeKey 口径）→ 宽松（压掉空白与分隔符），与 likes.js findInLibrary 同序。
-   * 找不到返回 null。真实曲库 id 不走这里（getRecord 直接命中）。 */
+  /** 合成 id → 曲库记录或虚拟记录：客户端的 liked::… / preview:… / online:… / pl::… 不是曲库 id，
+   * 先按歌手 + 歌名在曲库里找回那条曲目（精确 → 宽松，复用本地 .lrc / 内嵌标签与缓存）；
+   * 曲库里没有时，只要有歌手/歌名或平台直连 id（online:netease:<id> / online:qq:<mid>），
+   * 就构造虚拟记录直接走联网歌词管线（用稳定 hash 做缓存键），不再拦成 404。 */
   function resolveSynthetic(trackId, artist, title) {
     if (!SYNTHETIC_ID_RE.test(String(trackId ?? ''))) return undefined /* 不是合成 id：交给调用方按原逻辑 */
-    if (!artist && !title) return null
-    const tracks = library.snapshot?.()?.tracks ?? []
-    let exact = null
-    let loose = null
-    for (const t of tracks) {
-      const ta = nameKey(t.artist)
-      const tt = nameKey(t.title)
-      if (!exact && ta && tt && ta === nameKey(artist) && tt === nameKey(title)) exact = t
-      if (!loose && ta && tt && looseNameKey(ta) === looseNameKey(artist) && looseNameKey(tt) === looseNameKey(title)) loose = t
+    const platform = parseOnlinePlatform(trackId)
+    if (!artist && !title && !platform) return null
+    if (artist || title) {
+      const tracks = library.snapshot?.()?.tracks ?? []
+      let exact = null
+      let loose = null
+      for (const t of tracks) {
+        const ta = nameKey(t.artist)
+        const tt = nameKey(t.title)
+        if (!exact && ta && tt && ta === nameKey(artist) && tt === nameKey(title)) exact = t
+        if (!loose && ta && tt && looseNameKey(ta) === looseNameKey(artist) && looseNameKey(tt) === looseNameKey(title)) loose = t
+      }
+      const hit = exact || loose
+      if (hit) return library.getRecord?.(hit.id) ?? hit
     }
-    const hit = exact || loose
-    return hit ? (library.getRecord?.(hit.id) ?? hit) : null
+    return {
+      id: syntheticCacheId(trackId),
+      filePath: null,
+      synthetic: true,
+      platform,
+      meta: { title: title || '', artist: artist || '', album: null, duration: null },
+    }
   }
 
   /** 管线统一取记录：真实 id 直查；合成 id 按歌手 + 歌名找回曲库记录；
@@ -472,17 +490,59 @@ export function createLyricsPipeline({ library, cache, embedded, sidecar, logger
       }
     }
 
-    // 2) 本地同名 .lrc
-    const fromSidecar = await useSidecar(record, meta, attempts)
-    if (fromSidecar) return fromSidecar
+    // 2) 本地同名 .lrc（仅已入库的本地文件）
+    if (record.filePath) {
+      const fromSidecar = await useSidecar(record, meta, attempts)
+      if (fromSidecar) return fromSidecar
 
-    // 3) 内嵌标签
-    const fromEmbedded = await useEmbedded(record, meta, attempts)
-    if (fromEmbedded) return fromEmbedded
+      // 3) 内嵌标签
+      const fromEmbedded = await useEmbedded(record, meta, attempts)
+      if (fromEmbedded) return fromEmbedded
+    }
+
+    const target = { title: meta.title, artist: meta.artist, duration: meta.duration }
+
+    // 3b) 在线曲目平台直连：online:netease:<id> / online:qq:<mid> 自带精确平台 id，先直接拉原平台歌词
+    if (record.platform) {
+      const src = sourceOf(record.platform.source)
+      if (src) {
+        let got = null
+        try {
+          got = await src.fetch(target, { id: record.platform.id })
+        } catch {
+          got = null
+        }
+        const cand = candInfo(record.platform.source, {
+          id: record.platform.id,
+          title: meta.title || '',
+          artists: meta.artist ? [meta.artist] : [],
+          duration: meta.duration ?? null,
+        })
+        if (got && got.instrumental) {
+          attempts.push(`${record.platform.source}:direct-instrumental`)
+          await save(record.id, 'instrumental', null, '纯音乐', { instrumental: true, attempts, cand })
+          return payload(record.id, 'instrumental', null, false, Date.now(), '纯音乐', { instrumental: true, attempts, cand })
+        }
+        if (got && got.data && got.data.lines.length) {
+          attempts.push(`${record.platform.source}:direct`)
+          await save(record.id, record.platform.source, got.data, null, { attempts, cand })
+          return payload(record.id, record.platform.source, got.data, false, Date.now(), null, { attempts, cand })
+        }
+        attempts.push(`${record.platform.source}:direct-miss`)
+      }
+    }
 
     // 4) 联网渠道：各渠道的搜索并行跑（最慢的一步只等一次）；LRCLIB 精确命中就不等它们
-    const target = { title: meta.title, artist: meta.artist, duration: meta.duration }
     const { groups, ids } = await collectCandidates(target)
+    if (record.platform) {
+      ids.unshift({
+        source: record.platform.source,
+        id: record.platform.id,
+        title: meta.title || '',
+        artists: meta.artist ? [meta.artist] : [],
+        duration: meta.duration ?? null,
+      })
+    }
     const lrclib = await useLrclib(record, meta, attempts, groups)
     if (lrclib && lrclib.payload) return lrclib.payload
     if (lrclib && !lrclib.weak) return commitLrclib(record, lrclib, attempts)
