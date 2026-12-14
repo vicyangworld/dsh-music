@@ -4,6 +4,7 @@
 
 ## 功能
 
+- **迷你播放页下载与删除（0.8.31）**：聊天输入框那枚播放图标点开的迷你页，页头多了两颗钮——「下载到本地 / 已下载 ✓」标记（在线曲目点一下就地核实下载，进度在标记上转）和「删除本地文件」（只对已下载到本地的歌可点：二次确认后移入回收站、可在设置里还原，正在放的就是这首时自动跳下一首；未下载 / Apple Music 库文件禁用并说明原因）。从迷你页触发下载遇到多个候选版本时，确认弹窗也能在面板外弹出来。
 - **已下载 / 一键下载标记（0.8.30）**：在线歌单、平台推荐、推荐页、歌手页、搜索、播放栏、正在播放页、队列、迷你条等所有曲目行统一挂「已下载 ✓ / 下载到本地 ⬇」标记——未入库的点一下就地核实 → 排队 → 下载进度环 → 入库，失败原位重试；已在本地曲库的在线歌点播直接走本地文件零延迟起播。带网易云 / QQ / 汽水歌曲 id 的曲目优先走平台歌曲页核实（华语新歌、OST 也能入库），多候选弹窗让人拍板；修复点新歌后上一首残留播放数秒，以及聊天输入框迷你播放页歌词穿出页面。
 - **曲库**：扫描 `~/Music/dsh-music`、`~/Music/spotify-liked`、`~/Music/Music/Media.localized`（m4a/opus/mp3/flac/wav），读内嵌标题/歌手/专辑/时长/封面；支持搜索、曲目单 / 封面墙两种视图（记住上次选择），工具栏左侧是「歌曲 · 专辑 · ✦ 歌单 · ♥ 我喜欢」四枚分段键：专辑按专辑名归并成封面墙，点进去是专辑页（播放专辑 / 歌手 chip / 这张专辑的曲目墙）；歌单从已入库的歌里按最近的听法排顺序（0.8.28）；「我喜欢」是第四个 tab。
 - **播放**：播放/暂停、上下首、拖动进度（HTTP Range）、音量、单曲/顺序/随机、队列；迷你播放条常驻，可收起成悬浮标（DSH 应用内全局顶层，切换页面不被遮挡）。
@@ -65,9 +66,9 @@
 
 1. 安装插件包：在 DSH 插件市场安装，或用 `plugin_manager` 安装本包（目录、`.tgz` 或 `link:` 源码目录）。
    ```text
-   plugin_manager(install_bundle, target: "@vicyangorg/dsh-music@0.8.30")
+   plugin_manager(install_bundle, target: "@vicyangorg/dsh-music@0.8.31")
    ```
-   也支持本地 tgz 或 GitHub Release 附件：`target: "/path/to/vicyangorg-dsh-music-0.8.30.tgz"`、`target: "https://github.com/vicyangworld/dsh-music/releases/download/v0.8.30/vicyangorg-dsh-music-0.8.30.tgz"`。
+   也支持本地 tgz 或 GitHub Release 附件：`target: "/path/to/vicyangorg-dsh-music-0.8.31.tgz"`、`target: "https://github.com/vicyangworld/dsh-music/releases/download/v0.8.31/vicyangorg-dsh-music-0.8.31.tgz"`。
 2. 刷新 DSH 页面，左侧栏出现「音乐」面板图标，点开即用。
 3. 可选：安装 `yt-dlp` 与 `ffmpeg`（macOS: `brew install yt-dlp ffmpeg`），用于在线试听与「喜欢才入库」；不装也能播放本地曲库。
 
