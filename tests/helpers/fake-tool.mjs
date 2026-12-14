@@ -23,6 +23,12 @@ if (self === 'yt-dlp' && args.includes('-J')) {
   } else if (sc === 'c') {
     process.stderr.write('ERROR: Unable to handle request\n')
     process.exit(1)
+  } else if (sc === 'e') {
+    /* 场景 e：所有候选都是歌词 / 现场 → 全跌入 fallback-duration（score <= -50），用于验证 ytFinder 最低分门槛 */
+    entries = [{ id: 'bad1', title: '一 (Lyric Video)', channel: '甲', duration: 200 }, { id: 'bad2', title: '一 - Live', channel: '别的频道', duration: 201 }]
+  } else if (sc === 'd') {
+    /* 场景 d：good1 与 alt1 都合格，good1 在 -g 时会员专享失败，验证 ytFinder 自动顺位切到 alt1 */
+    entries = [{ id: 'good1', title: '一', channel: '甲 - Topic', duration: 200, track: '一' }, { id: 'alt1', title: '一', channel: '甲VEVO', duration: 201 }]
   }
   process.stdout.write(JSON.stringify({ entries }))
 } else if (self === 'yt-dlp' && args.includes('-g')) {

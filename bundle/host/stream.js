@@ -135,7 +135,19 @@ export function createStreamUrlCache(opts = {}) {
     },
     remember(provider, id, quality, value) {
       if (!value || !value.url) return
-      entries.set(key(provider, id, quality), { value, expiresAt: now() + ttlMs })
+      const cur = now()
+      const defaultExp = cur + ttlMs
+      const hinted = Number(value.expiresAt)
+      let expiresAt = defaultExp
+      if (Number.isFinite(hinted) && hinted > 0) {
+        if (hinted <= cur) return
+        const safe = hinted - 10000 > cur ? hinted - 10000 : hinted
+        expiresAt = Math.min(defaultExp, safe)
+      }
+      const k = key(provider, id, quality)
+      if (entries.has(k)) entries.delete(k)
+      entries.set(k, { value, expiresAt })
+      if (entries.size > 500) entries.delete(entries.keys().next().value)
     },
     drop(provider, id, quality) {
       entries.delete(key(provider, id, quality))
@@ -309,8 +321,10 @@ export function registerStreamRoutes(webServer, opts = {}) {
         if (!headersSent) sendJson(res, 502, { ok: false, code: 'UPSTREAM_FAILED', case: 'upstream', message })
         return false
       }
-      // 第一次重签只换地址（多半是地址过期）；整首请求且一个字节都没给出去，第二次再降一档
-      const nextQuality = refreshed >= 1 && !rangeHeader ? LOWER_QUALITY[qualityNow] || qualityNow : qualityNow
+      // 第一次重签只换地址（多半是地址过期）；从头请求的整首（无 Range 或浏览器首帧 Range: bytes=0-）且尚未发出任何响应头，第二次降一档
+      const isInitialWhole = !rangeHeader || (range && range.start === 0 && range.end == null)
+      const baseQuality = current && QUALITIES.includes(current.quality) ? current.quality : qualityNow
+      const nextQuality = refreshed >= 1 && !headersSent && isInitialWhole ? LOWER_QUALITY[baseQuality] || qualityNow : qualityNow
       const next = await resign(nextQuality)
       if (!next.ok) {
         log('warn', `dsh-music: 取流上游失败 ${provider} ${id} ${qualityNow}: ${message}；重新取地址也没成功（${next.message || 'NO_STREAM'}）`)

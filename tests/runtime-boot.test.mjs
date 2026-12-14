@@ -517,6 +517,44 @@ test('§4.5b YouTube 直链只解一次：stream-find 兜底命中后，紧接�
   assert.deepEqual(lines.filter((l) => l.startsWith('resolve ')), ['resolve good1'], '直链只解一次（找的时候那一次）：' + lines.join(' | '))
 })
 
+test('§4.5b YouTube 兜底质量把关：全是翻唱/歌词低分候选时拒播回 no-match；第一名会员专享解不出时切第二名合格候选', async (t) => {
+  const mkTools = async (scenario) => {
+    const dir = await mkdtemp(join(tmpdir(), `dshm-yt-${scenario}-`))
+    const log = join(dir, 'calls.log')
+    const script = join(import.meta.dirname, 'helpers', 'fake-tool.mjs')
+    const wrap = async (name) => {
+      const p = join(dir, name)
+      await writeFile(p, `#!/bin/sh\nexport FAKE_LOG="${log}" FAKE_SCENARIO="${scenario}" FAKE_SELF="${name}"\nexec "${process.execPath}" "${script}" "$@"\n`, { mode: 0o755 })
+      return p
+    }
+    const [ytdlpPath, ffmpegPath, ffprobePath] = await Promise.all([wrap('yt-dlp'), wrap('ffmpeg'), wrap('ffprobe')])
+    t.after(() => rm(dir, { recursive: true, force: true, maxRetries: 40, retryDelay: 50 }))
+    return { log, paths: { ytdlpPath, ffmpegPath, ffprobePath } }
+  }
+  /* 场景 e：全是歌词版 / 现场（退回 -50 分）→ 不误播，回 no-match，且不白调 yt-dlp -g */
+  const low = await mkTools('e')
+  const appLow = boot(low.paths)
+  t.after(() => appLow.shutdown())
+  const resLow = await appLow.call('GET', '/dsh-music/stream-find?title=' + encodeURIComponent('一') + '&artist=' + encodeURIComponent('甲') + '&durationMs=200000')
+  assert.equal(resLow.status, 200)
+  assert.equal(resLow.body.ok, false, '低分翻唱/歌词候选被门槛挡掉：' + JSON.stringify(resLow.body))
+  assert.equal(resLow.body.reason, 'no-match')
+  const lowLines = (await readFile(low.log, 'utf8')).split('\n').filter(Boolean)
+  assert.deepEqual(lowLines.filter((l) => l.startsWith('resolve ')), [], '未达分门槛不应调 -g 取直链')
+
+  /* 场景 d：good1 会员专享解不出 → 自动顺位切到合格候选 alt1 */
+  const alt = await mkTools('d')
+  const appAlt = boot(alt.paths)
+  t.after(() => appAlt.shutdown())
+  const resAlt = await appAlt.call('GET', '/dsh-music/stream-find?title=' + encodeURIComponent('一') + '&artist=' + encodeURIComponent('甲') + '&durationMs=200000')
+  assert.equal(resAlt.status, 200)
+  assert.equal(resAlt.body.ok, true, '第一名会员专享失败后顺位命中第二名：' + JSON.stringify(resAlt.body))
+  assert.equal(resAlt.body.provider, 'youtube')
+  assert.equal(resAlt.body.id, 'alt1')
+  const altLines = (await readFile(alt.log, 'utf8')).split('\n').filter(Boolean)
+  assert.deepEqual(altLines.filter((l) => l.startsWith('resolve ')), ['resolve good1', 'resolve alt1'])
+})
+
 test('§4.5 重启续播端到端：上报 → 停用落盘 → 同一份数据再起 → 接着上次', async (t) => {
   const first = boot()
   t.after(() => first.shutdown())

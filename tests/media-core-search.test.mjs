@@ -131,3 +131,12 @@ test('scoreYtEntries：歌名自带 remix → 标题带 remix 的候选不再被
   assert.equal(plain.ranked[0].entry.id, 'orig')
   assert.deepEqual(plain.ranked[1].reasons, ['bad:remix'])
 })
+
+test('searchCandidates 支持 maxQueries 与 timeoutMs 覆盖（在线即时兜底只跑前 N 轮变体，不拖满四轮）', async (t) => {
+  const f = await fakeTools(t, 'c')
+  const core = createMediaCore({ config: f.paths, logger: null })
+  const res = await core.searchCandidates({ artist: '甲', title: '一', targetS: 200, maxQueries: 2, timeoutMs: 5000 })
+  assert.equal(res.ranked.length, 0)
+  const searches = (await f.calls()).filter((c) => c.startsWith('search '))
+  assert.deepEqual(searches, ['search 甲 - 一', 'search 一 甲 topic'], 'maxQueries=2 时最多只搜两轮变体')
+})

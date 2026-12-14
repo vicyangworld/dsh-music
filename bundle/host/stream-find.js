@@ -93,16 +93,25 @@ export function createStreamFinder(opts = {}) {
     if (!platforms.length && !finder) return { ok: false, reason: 'no-source', searched: [] }
     if (!title) return { ok: false, reason: 'no-source', searched: [] }
     const query = [primaryArtist(artist) || artist, title].filter(Boolean).join(' ')
-    const searched = []
-    const candidates = []
-    for (const platform of platforms) {
-      let list = []
+    const cookieOf = (platform) => {
+      if (!accounts || typeof accounts.get !== 'function') return ''
+      const acc = accounts.get(platform)
+      return acc && typeof acc.cookie === 'string' ? acc.cookie : ''
+    }
+    const perPlatform = await Promise.all(platforms.map(async (platform) => {
       try {
-        list = await providers[platform].search(query, { limit: 10 })
+        const cookie = cookieOf(platform)
+        const list = await providers[platform].search(query, cookie ? { limit: 10, cookie } : { limit: 10 })
+        return { platform, list: Array.isArray(list) ? list : [] }
       } catch (err) {
         if (logger) logger.warn(`dsh-music: 找整首，${platform} 搜索失败「${query}」: ${err && err.message ? err.message : String(err)}`)
+        return { platform, list: [] }
       }
-      if (!Array.isArray(list) || !list.length) continue
+    }))
+    const searched = []
+    const candidates = []
+    for (const { platform, list } of perPlatform) {
+      if (!list.length) continue
       searched.push(platform)
       for (const c of list) if (!skip.has(`${platform}:${c.id}`)) candidates.push({ ...c, provider: platform })
     }

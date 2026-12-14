@@ -151,3 +151,40 @@ test('findFullTrack：兜底来源带回直链 url → 交给取流服务记下�
   assert.equal(plain.ok, true)
   assert.equal(plain.id, 'yt3')
 })
+
+test('findFullTrack：多平台并发搜索（不串行互相阻塞），并透传已登录账号 cookie 给 search', async () => {
+  const events = []
+  let releaseNetease
+  const neteaseHold = new Promise((r) => { releaseNetease = r })
+  const seenCookies = {}
+  const providers = {
+    netease: {
+      search: async (q, opts) => {
+        events.push('start:netease')
+        seenCookies.netease = opts && opts.cookie
+        await neteaseHold
+        events.push('end:netease')
+        return []
+      },
+      stream() {},
+    },
+    qq: {
+      search: async (q, opts) => {
+        events.push('start:qq')
+        seenCookies.qq = opts && opts.cookie
+        releaseNetease()
+        events.push('end:qq')
+        return [{ id: '003a', title: TARGET.title, artist: TARGET.artist, durationMs: 186000 }]
+      },
+      stream() {},
+    },
+  }
+  const accounts = { get: (p) => (p === 'netease' ? { cookie: 'MUSIC_U=abc' } : null) }
+  const stream = { resolveStreamInfo: async () => ({ ok: true, preview: false, url: 'https://q/full.mp3', quality: 'high' }) }
+  const out = await createStreamFinder({ providers, stream, accounts }).findFullTrack(TARGET)
+  assert.equal(out.ok, true)
+  assert.equal(out.provider, 'qq')
+  assert.deepEqual(events.slice(0, 2), ['start:netease', 'start:qq'], '两个平台并发起搜，不等网易云结束才搜 QQ')
+  assert.equal(seenCookies.netease, 'MUSIC_U=abc', '透传已登录网易云 cookie')
+  assert.equal(seenCookies.qq, undefined, '未登录平台不传 cookie')
+})

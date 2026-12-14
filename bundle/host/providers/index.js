@@ -26,7 +26,7 @@ export const SPECS = [
     id: 'netease',
     label: '网易云音乐',
     caps: { qr: true, likedTracks: true, account: true, verifyDetail: true, search: true, newReleases: true, stream: true, userPlaylists: true, playlistKinds: ['own', 'collect'], dailySongs: true, recommendedPlaylists: true },
-    create: () => createNetease({}),
+    create: ({ logger } = {}) => createNetease({ logger }),
     account: (p, cookie) => p.account(cookie),
     likedTracks: (p, account) => p.likedTracks(account.cookie, account.uid),
     /* 播放地址（0.8.29 取流）：{ url, quality, preview, replayGain? } 或 null */
@@ -102,8 +102,8 @@ export const PROVIDERS = Object.fromEntries(SPECS.map((s) => [s.id, s]))
 
 /** 组装全部平台实例。likedSync 关掉时也建（平台核实层 / 新歌榜仍需要）。
  *  QQ 扫码登录器与签名器是跨平台依赖，单独返回。 */
-export function createProviders({ signer } = {}) {
+export function createProviders({ signer, logger } = {}) {
   const instances = {}
-  for (const spec of SPECS) instances[spec.id] = spec.create({ signer })
+  for (const spec of SPECS) instances[spec.id] = spec.create({ signer, logger })
   return { instances, qqlogin: createQQLogin({}) }
 }

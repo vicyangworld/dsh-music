@@ -332,3 +332,19 @@ test('netease.search：公开搜索接口，不带 cookie；老格式 artists/al
   assert.equal(calls[0].form.limit, '3')
   assert.doesNotMatch(calls[0].cookie, /MUSIC_U/, '公开搜索不带登录态（只带匿名设备 cookie）')
 })
+
+test('findSource 搜索兜底：多个同名录音匹配且条目带 durationMs 时优先选时长最贴近的版本', async () => {
+  const v = createPlatformVerifier({
+    netease: {
+      search: async () => [
+        { id: '60263', title: '他一定很爱你', artist: '阿杜', album: '天黑', durationMs: 214773 },
+        { id: '5268827', title: '他一定很爱你', artist: '阿杜', album: '精選', durationMs: 212800 },
+      ],
+    },
+    qq: {},
+    logger: null,
+  })
+  const hit = await v.findSource({ artist: '阿杜', title: '他一定很愛妳', durationMs: 213000 })
+  assert.equal(hit.platform, 'netease')
+  assert.equal(hit.id, '5268827', '212.8s 比 214.8s 更接近 213s')
+})

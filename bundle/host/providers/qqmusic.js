@@ -71,7 +71,19 @@ function isAuthFail(j) {
   return c === 1000 || c === 1001 || c === -1000 || (j && /未登录|not\s*login/i.test(String(j.msg || j.message || '')))
 }
 
-export function createQQMusic({ fetchImpl, timeoutMs = 15000 } = {}) {
+export function createQQMusic({ fetchImpl, timeoutMs = 15000, retryDelayMs = 150 } = {}) {
+  const MAX_MEDIA_MID_CACHE = 5000
+  /** songmid → file.media_mid（很多曲目的真实 CDN 文件名用的是 media_mid 而非 songmid；未用 media_mid 会拿到 404 vkey） */
+  const mediaMidCache = new Map()
+  function rememberMediaMid(mid, mediaMid) {
+    const k = String(mid || '').trim()
+    const v = String(mediaMid || '').trim()
+    if (!k || !v) return
+    if (mediaMidCache.has(k)) mediaMidCache.delete(k)
+    mediaMidCache.set(k, v)
+    if (mediaMidCache.size > MAX_MEDIA_MID_CACHE) mediaMidCache.delete(mediaMidCache.keys().next().value)
+  }
+
   async function get(url, cookie) {
     const { json } = await fetchJson(
       url,
@@ -201,6 +213,7 @@ export function createQQMusic({ fetchImpl, timeoutMs = 15000 } = {}) {
       const platformId = s.mid || (s.id != null ? String(s.id) : '')
       const title = cleanText(s.name || s.title, 200)
       if (!platformId || !title) continue
+      if (s.mid && s.file && s.file.media_mid) rememberMediaMid(s.mid, s.file.media_mid)
       tracks.push({
         platformId,
         title,
@@ -342,7 +355,10 @@ export function createQQMusic({ fetchImpl, timeoutMs = 15000 } = {}) {
       const j = await get(MUSICU + '?data=' + encodeURIComponent(JSON.stringify(payload)))
       const r0 = (j && j.req_0) || {}
       const info = r0.data && r0.data.track_info
-      if (Number(r0.code) === 0 && info && info.mid) out.set(String(info.mid), info)
+      if (Number(r0.code) === 0 && info && info.mid) {
+        if (info.file && info.file.media_mid) rememberMediaMid(info.mid, info.file.media_mid)
+        out.set(String(info.mid), info)
+      }
     }
     return out
   }
@@ -366,21 +382,22 @@ export function createQQMusic({ fetchImpl, timeoutMs = 15000 } = {}) {
     ],
   })
 
-  /** QQ 取流的文件名前缀（CgiGetVkey 按 filename 给 vkey，一档一个前缀；2026-12 实测） */
-  const QQ_FILE_PREFIX = Object.freeze({ '128': ['M500', '.mp3'], '320': ['M800', '.mp3'], flac: ['F000', '.flac'] })
+  /** QQ 取流的文件名前缀与详情文件大小字段（CgiGetVkey 按 filename 给 vkey，一档一个前缀；2026-12 实测） */
+  const QQ_FILE_PREFIX = Object.freeze({ '128': ['M500', '.mp3', 'size_128mp3'], '320': ['M800', '.mp3', 'size_320mp3'], flac: ['F000', '.flac', 'size_flac'] })
   /** vkey 接口的固定 guid（随便一串数字；实测回包 purl 里原样带回） */
   const QQ_VKEY_GUID = '1429839143'
 
   /** 问一档的 vkey：musicu.fcg 的 vkey.GetVkeyServer / CgiGetVkey（不用 sign）→ 播放地址或 ''。
-   *  回包 req_0.data = { sip: ['http://…/'], midurlinfo: [{ purl: 'M500….mp3?guid=…&vkey=…' }] }，地址 = sip[0] + purl
-   *  （purl 偶尔是绝对地址）；没有 / 失败 / 该档拿不到（purl 空）都回 ''。http 升 https（实测 CDN 两个协议都认）。 */
-  async function vkeyUrl(mid, apiQuality, uin, cookie) {
+   *  filename 用 file.media_mid（没有则退回 songmid）；回包 req_0.data = { sip: ['http://…/'], midurlinfo: [{ purl }] }，
+   *  地址 = sip[0] + purl（purl 偶尔是绝对地址）；没有 / 失败 / 该档拿不到（purl 空）都回 ''。http 升 https（实测 CDN 两个协议都认）。 */
+  async function vkeyUrl(mid, apiQuality, uin, cookie, mediaMid = mid) {
     const [prefix, ext] = QQ_FILE_PREFIX[apiQuality] || QQ_FILE_PREFIX['128']
+    const fileMid = String(mediaMid || mid).trim() || mid
     const payload = {
       req_0: {
         module: 'vkey.GetVkeyServer',
         method: 'CgiGetVkey',
-        param: { filename: [prefix + mid + ext], guid: QQ_VKEY_GUID, songmid: [mid], songtype: [0], uin: String(uin || '0'), loginflag: 1, platform: '20' },
+        param: { filename: [prefix + fileMid + ext], guid: QQ_VKEY_GUID, songmid: [mid], songtype: [0], uin: String(uin || '0'), loginflag: 1, platform: '20' },
       },
       loginUin: String(uin || '0'),
       comm: { uin: String(uin || '0'), format: 'json', ct: 24, cv: 0 },
@@ -398,6 +415,23 @@ export function createQQMusic({ fetchImpl, timeoutMs = 15000 } = {}) {
     return (sip + purl).replace(/^http:/, 'https:')
   }
 
+  /** 取曲目的 media_mid / 付费标记 / 各档大小（先读内存缓存；未命中查一次公开详情，失败不缓存且退回 mid）。 */
+  async function resolveMediaMeta(mid) {
+    const cached = mediaMidCache.get(mid)
+    if (cached) return { mediaMid: cached, paid: null, file: null }
+    try {
+      const info = (await songDetails([mid])).get(mid)
+      if (!info) return { mediaMid: mid, paid: null, file: null }
+      const file = info.file && typeof info.file === 'object' ? info.file : null
+      const mediaMid = (file && typeof file.media_mid === 'string' && file.media_mid.trim()) || mid
+      rememberMediaMid(mid, mediaMid)
+      const paid = info.pay ? Number(info.pay.pay_play) === 1 : null
+      return { mediaMid, paid, file }
+    } catch {
+      return { mediaMid: mid, paid: null, file: null }
+    }
+  }
+
   /** 是不是要付费才能听的歌（详情 pay.pay_play === 1）；查不到 / 接口挂了 → null（说不出原因） */
   async function paidSong(mid) {
     try {
@@ -408,7 +442,7 @@ export function createQQMusic({ fetchImpl, timeoutMs = 15000 } = {}) {
     }
   }
 
-  /** 歌曲播放地址：vkey 接口逐档降档 → { url, quality, preview: false }；
+  /** 歌曲播放地址：先解出真实 media_mid（避免 mid ≠ media_mid 时签出 404 的 CDN 文件名），再逐档降档取 vkey → { url, quality, preview: false }；
    *  全档都空且是付费歌 → { url: '', case }（已登录 need-vip / 匿名 need-login，实测匿名和登录的非会员都拿不到）；
    *  不付费却拿不到、或详情也查不到 → null。cookie 可选；登录时请求带 QQ 号（实测非会员拿 320 / flac 也是空）。 */
   async function stream(cookie, id, quality = 'high') {
@@ -418,23 +452,29 @@ export function createQQMusic({ fetchImpl, timeoutMs = 15000 } = {}) {
     try { a = auth(cookie) } catch { a = null }
     const authCookie = a && a.cookie ? a.cookie : ''
     const uin = a && a.musicid ? a.musicid : '0'
+    const meta = await resolveMediaMeta(mid)
     const tiers = QQ_QUALITY_FALLBACKS[quality] || QQ_QUALITY_FALLBACKS.high
-    for (const tier of tiers) {
+    for (let i = 0; i < tiers.length; i++) {
+      const tier = tiers[i]
+      const sizeKey = QQ_FILE_PREFIX[tier.apiQuality] && QQ_FILE_PREFIX[tier.apiQuality][2]
+      /* 详情明确标出该档大小为 0 且还有更低档可试时直接跳过，少发一次无效 vkey 请求 */
+      if (meta.file && sizeKey && meta.file[sizeKey] === 0 && i < tiers.length - 1) continue
       let url = ''
       try {
-        url = await vkeyUrl(mid, tier.apiQuality, uin, authCookie)
+        url = await vkeyUrl(mid, tier.apiQuality, uin, authCookie, meta.mediaMid)
       } catch {
         url = '' // 网络/风控失败：继续降档
       }
       if (url) return { url, quality: tier.resolvedQuality, preview: false }
     }
-    const paid = await paidSong(mid)
+    const paid = meta.paid !== null ? meta.paid : await paidSong(mid)
     if (paid === true) return { url: '', case: a ? 'need-vip' : 'need-login' }
     return null
   }
 
   /** 公开搜索（匿名可达，不用账号 cookie；2026-12 实测）：musicu music.search.SearchCgiService.DoSearchForQQMusicDesktop。
-   *  keyword → [{ id, title, artist, album, durationMs, paid }]，按相关度；title 带版本词、paid = 要付费才能听（pay.pay_play === 1），查不到不给。 */
+   *  keyword → [{ id, title, artist, album, durationMs, paid }]，按相关度；title 带版本词、paid = 要付费才能听（pay.pay_play === 1）。
+   *  匿名接口偶发空包 / 非 0 错误码：校验状态码并轻度重试 1 次，仍失败则抛错让上层记日志（不再静默吞成 []）。 */
   async function search(keyword, { limit = 10 } = {}) {
     const query = String(keyword || '').trim()
     if (!query) return []
@@ -446,19 +486,38 @@ export function createQQMusic({ fetchImpl, timeoutMs = 15000 } = {}) {
         param: { query, search_type: 0, num_per_page: limit, page_num: 1, highlight: 0, nqc_flag: 0, page_id: 1, grp: 1 },
       },
     }
-    const j = await get(MUSICU + '?format=json&data=' + encodeURIComponent(JSON.stringify(payload)))
-    const body = j && j.req_0 && j.req_0.data && j.req_0.data.body
-    const list = body && body.song && Array.isArray(body.song.list) ? body.song.list : []
-    return list
-      .filter((s) => s && s.mid)
-      .map((s) => ({
-        id: String(s.mid),
-        title: String(s.title || s.name || ''), /* title 带版本词（"El Dorado (Dubstep Remix)"），name 是去掉版本的主标题 */
-        artist: (Array.isArray(s.singer) ? s.singer : []).map((x) => x && x.name).filter(Boolean).join(' / '),
-        album: (s.album && s.album.name) || '',
-        durationMs: Number(s.interval) * 1000 || 0,
-        paid: s.pay ? Number(s.pay.pay_play) === 1 : undefined,
-      }))
+    const url = MUSICU + '?format=json&data=' + encodeURIComponent(JSON.stringify(payload))
+    let lastErr = null
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const j = await get(url)
+        const r0 = j && j.req_0
+        const body = r0 && r0.data && r0.data.body
+        const okTop = j && (j.code == null || Number(j.code) === 0)
+        const okSub = r0 && Number(r0.code) === 0 && body && typeof body === 'object'
+        if (!okTop || !okSub) {
+          throw httpError(`QQ 音乐搜索失败（${describe(j)} / ${describe(r0)}）`, 502)
+        }
+        const list = body.song && Array.isArray(body.song.list) ? body.song.list : []
+        return list
+          .filter((s) => s && s.mid)
+          .map((s) => {
+            if (s.file && s.file.media_mid) rememberMediaMid(s.mid, s.file.media_mid)
+            return {
+              id: String(s.mid),
+              title: String(s.title || s.name || ''), /* title 带版本词（"El Dorado (Dubstep Remix)"），name 是去掉版本的主标题 */
+              artist: (Array.isArray(s.singer) ? s.singer : []).map((x) => x && x.name).filter(Boolean).join(' / '),
+              album: (s.album && s.album.name) || '',
+              durationMs: Number(s.interval) * 1000 || 0,
+              paid: s.pay ? Number(s.pay.pay_play) === 1 : undefined,
+            }
+          })
+      } catch (err) {
+        lastErr = err
+        if (attempt === 0 && retryDelayMs > 0) await new Promise((r) => setTimeout(r, retryDelayMs))
+      }
+    }
+    throw lastErr
   }
 
   /** 推荐歌单（登录态）：music.playlist.PlaylistSquare / GetRecommendFeed → [{ id, name, coverUrl, trackCount, playCount, reason, creator }]。 */

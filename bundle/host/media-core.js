@@ -137,16 +137,19 @@ export function createMediaCore({ storage, config = {}, logger } = {}) {
   /** 第一名达到这个分数就算"有把握"（歌名对上 10 + 时长 ±5s 5 / 歌手频道 6 …），不再试后面的查询变体 */
   const GOOD_ENOUGH = 15
 
-  /** 多查询 + 打分择优：返回 { ranked, error }。全部查询都失败时 ranked=[]，error=最后一个错误。 */
-  async function searchCandidates({ artist, title, targetS, hooks = {} }) {
+  /** 多查询 + 打分择优：返回 { ranked, error }。全部查询都失败时 ranked=[]，error=最后一个错误。
+   *  timeoutMs / maxQueries 可按调用场景覆盖（在线即时取流用短超时 + 少变体，避免阻塞交互；入库下载沿用默认）。 */
+  async function searchCandidates({ artist, title, targetS, hooks = {}, timeoutMs = 90000, maxQueries } = {}) {
     const seen = new Map()
     let error = null
     let ranked = []
-    for (const q of buildQueries(artist, title)) {
+    const allQueries = buildQueries(artist, title)
+    const queries = Number.isInteger(maxQueries) && maxQueries > 0 ? allQueries.slice(0, maxQueries) : allQueries
+    for (const q of queries) {
       if (hooks.aborted?.()) break
       let entries = []
       try {
-        const stdout = await run('yt-dlp', ['-J', '--flat-playlist', '--no-warnings', `ytsearch10:${q}`], { timeout: 90000 })
+        const stdout = await run('yt-dlp', ['-J', '--flat-playlist', '--no-warnings', `ytsearch10:${q}`], { timeout: timeoutMs })
         entries = (JSON.parse(stdout).entries ?? []).filter((e) => e && e.id)
       } catch (err) {
         error = err
@@ -162,13 +165,13 @@ export function createMediaCore({ storage, config = {}, logger } = {}) {
   /** 三十五期：按 YouTube 视频 id 要「音频直链」——试听 30 秒到点时兜底用的整首来源。
    *  格式选择与下载管线一致（140 m4a → 251 opus → best）；只出链接不下载，浏览器 / 代理直接拉流。
    *  失败（没装 yt-dlp / 地区限制 / 会员专享 / 没音频轨）返回 null，调用方自己退回试听。 */
-  async function resolveAudioUrl(id) {
+  async function resolveAudioUrl(id, { timeoutMs = 60000 } = {}) {
     const key = String(id || '').trim()
     if (!/^[A-Za-z0-9_-]{1,24}$/.test(key)) return null
     try {
       const stdout = await run('yt-dlp', ['-g', '--no-playlist', '--no-warnings',
         '-f', '140/bestaudio[ext=m4a]/251/bestaudio/best',
-        `https://www.youtube.com/watch?v=${key}`], { timeout: 60000 })
+        `https://www.youtube.com/watch?v=${key}`], { timeout: timeoutMs })
       const lines = String(stdout).split('\n').map((s) => s.trim()).filter(Boolean)
       const url = lines[lines.length - 1]
       return url && /^https?:\/\//.test(url) ? url : null

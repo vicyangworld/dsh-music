@@ -3570,9 +3570,11 @@ uiStore.set({ view: 'library', settingsSection: null });
 }
 function saysRow(node, text) { return !!node && has(node, (x) => (x.children || []).includes(text)); }
 
-/* 5w2) 二十七期「试听缓存」进度行（复用右下角入库提示浮层）：推荐 / 歌手页 / 搜索点一首不在本地的歌 →
- *    浮层自动弹出；只有试听时标题改「试听缓存」、底部说明「不入库」；行：试听加载中（转圈）→ 已就绪（可点播缓存流）/ 试听失败（带原因）；
- *    与下载队列同屏时保留「入库队列」标题、试听块自带小标题；全程不触发任何入库 / 下载请求；就绪 / 失败行 12s 后自动收走 */
+/* 5w2) 二十七期「试听缓存」进度行（复用右下角入库提示浮层）：
+ *    - 在线直链命中的歌（mode:'stream'）：只走在线播放，绝不误弹「试听缓存」浮层，也不留就绪行；
+ *    - 无在线整首、真正落盘试听缓存（mode:'cache'）时：浮层自动弹出；只有试听时标题改「试听缓存」、底部说明「不入库」；
+ *      行：试听加载中（转圈）→ 已就绪（可点播缓存流）/ 试听失败（带原因）；
+ *      与下载队列同屏时保留「入库队列」标题、试听块自带小标题；全程不触发任何入库 / 下载请求；就绪 / 失败行 12s 后自动收走 */
 {
   const floatComp = comps['dsh-music.download-float'];
   const floatSvc = services['dsh-music.download-float'];
@@ -3587,12 +3589,33 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   check('download float receives the warm store (hooks.warm) so 试听 rows can render', !!floatSvc && !!floatSvc.hooks && !!warmSvc && floatSvc.hooks.warm === warmSvc.source);
   warmSvc.source.set({ rows: [], pending: {}, running: false }); /* 4x 列播放留下的两行就绪行（12s 计时器在 harness 里不会到期）先清掉 */
   uiStore.set({ downloadFloat: null, view: 'reco' });
+
+  /* 0) 纯在线流命中（如推荐页点阿杜命中网易云整首）：寻源阶段 mode:'stream' 不弹「试听缓存」，就绪后撤掉占位行、直接在线播 */
+  streamFindMock = (q) => ({ ok: true, provider: 'netease', id: '5268827', title: q.title, artist: q.artist, durationMs: 213000, quality: 'high' });
+  const onlineItem = { title: '他一定很愛妳', artist: '阿杜', album: '精選', coverUrl: null, durationMs: 213000, verification: { ok: true } };
+  const onlineRun = warmSvc.playOne(onlineItem);
+  const snapOnlineLoad = snap();
+  expand(floatComp(fp()));
+  const openedOnline = uiStore.getSnapshot().downloadFloat;
+  await onlineRun; await tick();
+  streamFindMock = null;
+  expand(floatComp(fp()));
+  check('online stream hit never opens the 「试听缓存」 float during resolution or after playback starts, and leaves no preview-cache row',
+    snapOnlineLoad.running === true && snapOnlineLoad.rows.length === 1 && snapOnlineLoad.rows[0].mode === 'stream' && snapOnlineLoad.rows[0].status === 'loading'
+    && openedOnline === null && uiStore.getSnapshot().downloadFloat === null && (snap().rows || []).length === 0,
+    JSON.stringify({ snapOnlineLoad: snapOnlineLoad.rows, openedOnline, finalFloat: uiStore.getSnapshot().downloadFloat, finalRows: snap().rows }));
+
+  /* 1) 无在线整首 → 真正降级落盘试听缓存（mode:'cache'）：用 previewHold 停在缓存下载中，验证浮层自动弹出 + 加载态 + 折叠胶囊 + 就绪点播 */
+  let releasePreview = null;
+  previewHold = { promise: new Promise((r) => { releasePreview = r; }) };
   const item = { title: '试听曲X', artist: '试听歌手', album: '专辑X', coverUrl: null, durationMs: 200000, verification: { ok: true } };
   const calls0 = fetchCalls.length;
   const run = warmSvc.playOne(item);
+  for (let i = 0; i < 10 && !((snap().rows || [])[0] && (snap().rows || [])[0].mode === 'cache'); i++) await tick();
   const snapLoading = snap();
-  check('playOne publishes a loading row for the clicked song while its preview cache is being fetched',
-    snapLoading.running === true && (snapLoading.rows || []).length === 1 && snapLoading.rows[0].status === 'loading' && snapLoading.rows[0].artist === '试听歌手' && snapLoading.rows[0].title === '试听曲X',
+  check('playOne publishes a loading cache row once fallback enters preview cache download',
+    snapLoading.running === true && (snapLoading.rows || []).length === 1 && snapLoading.rows[0].status === 'loading' && snapLoading.rows[0].mode === 'cache'
+    && snapLoading.rows[0].artist === '试听歌手' && snapLoading.rows[0].title === '试听曲X',
     JSON.stringify(snapLoading.rows));
   const firstPass = expand(floatComp(fp()));
   const opened = uiStore.getSnapshot().downloadFloat;
@@ -3616,12 +3639,13 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   const pillL = walk(expand(floatComp(fp()))).find((n) => cls(n) === 'dshm-dl-pill');
   check('collapsed pill during a preview shows the loading text (not the download title)', !!pillL && has(pillL, (x) => (x.children || []).includes('previewLoading')) && (pillL.props || {})['aria-label'] === 'previewFloatTitle');
   uiStore.set({ downloadFloat: 'open' });
+  releasePreview();
   await run; await tick();
   const snapReady = snap();
   const readyTree = expand(floatComp(fp()));
   const readyRows = rowsOf(readyTree);
   check('once cached the row turns 已就绪 and becomes a play button for the preview stream; no download / likes / ingest request was made',
-    snapReady.running === false && (snapReady.rows || []).length === 1 && snapReady.rows[0].status === 'ready' && snapReady.rows[0].audioUrl === '/dsh-music/preview/abc.m4a'
+    snapReady.running === false && (snapReady.rows || []).length === 1 && snapReady.rows[0].status === 'ready' && snapReady.rows[0].audioUrl === '/dsh-music/preview/slow.m4a'
     && readyRows.length === 1 && readyRows[0].type === 'button' && readyRows[0].props['aria-label'] === 'downloadPlayOne' && cls(readyRows[0]).includes('dshm-dl-row-play')
     && saysRow(readyRows[0], 'previewFloatReady') && !has(readyRows[0], (n) => cls(n) === 'dshm-spin')
     && chipOf(readyTree) === 'previewFloatReady' && has(readyRows[0], (n) => cls(n).split(' ').includes('dshm-dl-ok'))
@@ -3629,7 +3653,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     JSON.stringify({ rows: snapReady.rows, calls: fetchCalls.slice(calls0).map(String) }));
   if (readyRows[0]) readyRows[0].props.onClick();
   check('clicking the 已就绪 row plays the cached preview stream (id preview:<key>, index 0 — never a library track)',
-    played.length === 1 && played[0][0].length === 1 && String(played[0][0][0].id).startsWith('preview:') && played[0][0][0].title === '试听曲X' && played[0][0][0].audioUrl === '/dsh-music/preview/abc.m4a' && played[0][1] === 0,
+    played.length === 1 && played[0][0].length === 1 && String(played[0][0][0].id).startsWith('preview:') && played[0][0][0].title === '试听曲X' && played[0][0][0].audioUrl === '/dsh-music/preview/slow.m4a' && played[0][1] === 0,
     JSON.stringify(played.map((a) => [a[0].map((x) => x && x.id), a[1]])));
   previewMock = { status: 409, error: '下载管线正在运行' };
   await warmSvc.playOne({ title: '试听曲Y', artist: '试听歌手', verification: { ok: true } });

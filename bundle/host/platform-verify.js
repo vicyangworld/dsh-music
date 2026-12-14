@@ -132,8 +132,16 @@ export function createPlatformVerifier(opts = {}) {
       return { hit: null, reason: `netease:搜索失败 ${String(err && err.message || err).slice(0, 80)}` }
     }
     const wantArtists = artists.map((a) => normText(a)).filter(Boolean)
-    const pick = results.find((r) => r && r.id != null && titleMatches(title, r.title)
+    const matches = results.filter((r) => r && r.id != null && titleMatches(title, r.title)
       && wantArtists.every((a) => normText(r.artist || '').includes(a)))
+    const wantMs = Number(item && item.durationMs) > 0 ? Number(item.durationMs) : 0
+    const pick = wantMs && matches.length > 1
+      ? matches.slice().sort((a, b) => {
+          const da = Number(a.durationMs) > 0 ? Math.abs(Number(a.durationMs) - wantMs) : Infinity
+          const db = Number(b.durationMs) > 0 ? Math.abs(Number(b.durationMs) - wantMs) : Infinity
+          return da - db
+        })[0]
+      : matches[0]
     if (!pick) return { hit: null, reason: `netease:搜索无匹配（${results.length} 条）` }
     const canonicalTitle = titleMatches(title, pick.title) && normText(pick.title).length <= normText(title).length ? pick.title : title
     const durationMs = Number(item.durationMs) > 0 ? Number(item.durationMs) : (Number(pick.durationMs) > 0 ? Number(pick.durationMs) : undefined)

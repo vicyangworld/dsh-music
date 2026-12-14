@@ -65,7 +65,13 @@ function isNotLogin(j) {
   return c === 301 || c === 302
 }
 
-export function createNetease({ fetchImpl, timeoutMs = 15000 } = {}) {
+/** 网易云频率限流码（405 / 406「操作频繁」）：撞上后不该立刻切通道再打一次，否则放大风控（-460 cheating 表示 plain 需走 weapi，不在此列）。 */
+function isRateLimited(j) {
+  const c = Number(j && j.code)
+  return c === 405 || c === 406
+}
+
+export function createNetease({ fetchImpl, timeoutMs = 15000, logger } = {}) {
   const baseCookie = {
     __remember_me: 'true',
     os: 'pc',
@@ -124,12 +130,18 @@ export function createNetease({ fetchImpl, timeoutMs = 15000 } = {}) {
     } catch (err) {
       first = { code: 'ERR', message: err.message }
     }
+    if (isRateLimited(first)) {
+      throw httpError(`${what}被风控限流（${describe(first)}）`, 429, { code: first.code, rateLimited: true })
+    }
     let second = null
     try {
       second = await weapi(path, params, cookie)
       if (second && Number(second.code) === 200) return second
     } catch (err) {
       second = { code: 'ERR', message: err.message }
+    }
+    if (isRateLimited(second)) {
+      throw httpError(`${what}被风控限流（${describe(second)}）`, 429, { code: second.code, rateLimited: true })
     }
     if (isNotLogin(first) || isNotLogin(second)) {
       throw httpError('网易云登录已失效，请重新扫码登录', 401, { code: isNotLogin(first) ? first.code : second.code })
@@ -384,10 +396,10 @@ export function createNetease({ fetchImpl, timeoutMs = 15000 } = {}) {
     }
   }
 
-  /** 公开搜索（无需登录；0.8.12 平台核实层：没有平台 id 的导入曲用它找自己平台的歌曲页）。
+  /** 公开搜索（cookie 可选：平台核实不传 cookie，跨平台找整首带上已登录态可明显降低 405/406 风控概率）。
    * keyword → [{ id, title, artist, album, durationMs }]，按相关度 */
-  async function search(keyword, { limit = 5 } = {}) {
-    const j = await either('网易云搜索', '/api/search/get/web', { s: String(keyword || ''), type: 1, limit, offset: 0 })
+  async function search(keyword, { limit = 5, cookie } = {}) {
+    const j = await either('网易云搜索', '/api/search/get/web', { s: String(keyword || ''), type: 1, limit, offset: 0 }, cookie)
     // 老搜索接口返回 artists[]/album/duration，新接口返回 ar[]/al/dt：两套都认
     return (j.result && Array.isArray(j.result.songs) ? j.result.songs : []).map((s) => ({
       id: String(s.id),
@@ -426,7 +438,10 @@ export function createNetease({ fetchImpl, timeoutMs = 15000 } = {}) {
     let j
     try {
       j = await either('取流', '/api/song/enhance/player/url/v1', { ids: `[${rawId}]`, level, encodeType: level === 'standard' || level === 'exhigh' ? 'mp3' : 'flac' }, cookie)
-    } catch {
+    } catch (err) {
+      if (logger && typeof logger.warn === 'function') {
+        logger.warn(`dsh-music: 网易云取流异常 ${rawId}: ${err && err.message ? err.message : String(err)}`)
+      }
       return null // 网络/风控失败：交给上层回退本地
     }
     const raw = Array.isArray(j && j.data) ? j.data[0] : null
@@ -437,10 +452,14 @@ export function createNetease({ fetchImpl, timeoutMs = 15000 } = {}) {
       return null
     }
     const gain = raw.gain == null || raw.gain === '' ? null : Number(raw.gain)
+    const trial = typeof raw.freeTrialInfo === 'object' && raw.freeTrialInfo !== null ? raw.freeTrialInfo : null
+    const startSec = trial ? Number(trial.start) : NaN
+    const clipStartMs = Number.isFinite(startSec) && startSec > 0 ? Math.round(startSec * 1000) : 0
     return {
       url,
       quality: tierOf(raw.level, level),
-      preview: typeof raw.freeTrialInfo === 'object' && raw.freeTrialInfo !== null,
+      preview: trial !== null,
+      ...(clipStartMs > 0 ? { clipStartMs } : {}),
       ...(gain !== null && Number.isFinite(gain) ? { replayGain: { trackGain: gain } } : {}),
     }
   }

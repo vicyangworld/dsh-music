@@ -125,7 +125,7 @@ export function apply(ctx, config = {}) {
   // 汽水 passport 签名器：本机 Chrome + 官方 bdms.js；设备身份落盘到 ~/.dsh/dsh-music/qishui-device.json（不是账号凭据）
   const qishuiSigner = createQishuiSigner({ logger, stateFile: join(storage.dataDir, QISHUI_DEVICE_FILE) })
   // 平台实例只在这里建一次（注册表 providers/index.js）：平台核实 / 喜欢导入 / 新歌榜共用
-  const { instances: providerInstances, qqlogin } = createProviders({ signer: qishuiSigner })
+  const { instances: providerInstances, qqlogin } = createProviders({ signer: qishuiSigner, logger })
   const preview = createPreview({ storage, config, logger })
   // 十三期：导入曲目后台找音源（只搜不下载；命中写回 likes.json 的 source，前端据此换成实心入库图标）
   // §3.16 同时喂给 likes（playSource）：没有平台 id 的喜欢条目靠它到平台搜出播放 id 再直接播。
@@ -154,22 +154,32 @@ export function apply(ctx, config = {}) {
    * （media-core 的 ytsearch 打分择优 + resolveAudioUrl；不下载、不绕限制，浏览器直接拉流）。
    * 注册成 stream-find 的 finder：平台循环搜不到同名录音、或都只给试听时才会问到它。 */
   const ytCore = createMediaCore({ storage, config, logger })
-  const ytFinder = async ({ title, artist, durationMs }) => {
+  /** 在线直链兜底的最低匹配分（挡掉全为翻唱 / 歌词 / 现场退回 -50 分的误播）与交互式超时上限 */
+  const YT_STREAM_MIN_SCORE = 6
+  const YT_STREAM_TIMEOUT_MS = 20000
+  const ytFinder = async ({ title, artist, durationMs, skip = [] }) => {
     const targetS = Number(durationMs) > 0 ? Number(durationMs) / 1000 : null
-    const { ranked } = await ytCore.searchCandidates({ artist, title, targetS })
-    const best = ranked[0]
-    if (!best || !best.entry || !best.entry.id) return null
-      const url = await ytCore.resolveAudioUrl(best.entry.id)
-      if (!url) return null
+    const skipSet = new Set(Array.isArray(skip) ? skip : [])
+    const { ranked } = await ytCore.searchCandidates({ artist, title, targetS, timeoutMs: YT_STREAM_TIMEOUT_MS, maxQueries: 2 })
+    const topScore = ranked[0] ? ranked[0].score : -Infinity
+    if (topScore < YT_STREAM_MIN_SCORE) return null
+    const picks = ranked
+      .filter((r) => r && r.entry && r.entry.id && !skipSet.has(`youtube:${r.entry.id}`) && r.score >= YT_STREAM_MIN_SCORE && r.score >= topScore - 6)
+      .slice(0, 2)
+    for (const pick of picks) {
+      const url = await ytCore.resolveAudioUrl(pick.entry.id, { timeoutMs: YT_STREAM_TIMEOUT_MS })
+      if (!url) continue
       /* url 一起带回去：stream-find 把它交给取流服务记下，客户端紧接着播 /dsh-music/stream 时不必再解一次 */
-      return { provider: 'youtube', id: best.entry.id, url, title: title || '', artist: artist || '', durationMs: Math.round((Number(best.entry.duration) || 0) * 1000), quality: 'high' }
+      return { provider: 'youtube', id: pick.entry.id, url, title: title || '', artist: artist || '', durationMs: Math.round((Number(pick.entry.duration) || 0) * 1000), quality: 'high' }
+    }
+    return null
   }
   /* YouTube 直链平台：注册进 stream-find 的平台表（跨平台找整首时问它），同时进 stream 的 extraProviders——
    * 客户端换成 provider=youtube 的地址后，/dsh-music/stream 也认（三十五期 bugfix：stream-find 找到了、
    * stream 路由却回「未启用取流」）。search 留空：finder 已经用 media-core 搜过了，这里不再重复搜索。 */
   const youtubeStream = {
     stream: async (cookie, id) => {
-      const url = await ytCore.resolveAudioUrl(id)
+      const url = await ytCore.resolveAudioUrl(id, { timeoutMs: YT_STREAM_TIMEOUT_MS })
       return url ? { url, quality: 'high' } : { url: '', case: 'no-audio' }
     },
     search: async () => [],

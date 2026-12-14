@@ -166,6 +166,14 @@ async function main() {
     cache.remember('p', '3', 'high', { url: 'u' })
     cache.drop('p', '3', 'high')
     assertOk(cache.get('p', '3', 'high') === null, 'drop 生效')
+    /* 平台自带的 expiresAt 比默认 TTL 短时提前过期（留 10s 余量）；已过期的直接不记 */
+    const cache2 = createStreamUrlCache({ ttlMs: 240000, now: () => t })
+    cache2.remember('p', '4', 'high', { url: 'u4', expiresAt: t + 30000 })
+    assertOk(cache2.get('p', '4', 'high') !== null, 'expiresAt 未到前命中')
+    t += 21000
+    assertOk(cache2.get('p', '4', 'high') === null, '按 expiresAt - 10s 提前失效，不留将过期链接')
+    cache2.remember('p', '5', 'high', { url: 'u5', expiresAt: t - 1 })
+    assertOk(cache2.get('p', '5', 'high') === null, '已过期的 expiresAt 不入缓存')
   }
 
   /* ---------- 服务层 ---------- */
@@ -358,14 +366,23 @@ async function main() {
     assertOk(writesOf(calls).reduce((n, w) => n + w[0], 0) === 100 && calls.filter((c) => c[0] === 'end').length === 1, '重签后整首 100 字节、只 end 一次')
   }
   {
-    // 一直 403 + 带 Range → 最多重签 2 次，不降档，最后 502
+    // 一直 403 + 带中途 Range（bytes=10-）→ 最多重签 2 次，不降档，最后 502
     resolveCalls.length = 0
     const { res, calls } = fakeRes()
-    await prefix.handler({ method: 'GET', url: streamUrl('always403.mp3'), headers: { range: 'bytes=0-' } }, res)
-    assertOk(resolveCalls.join() === 'always403.mp3@high,always403.mp3@high,always403.mp3@high', '一直 403：首次 + 最多 2 次重签，带 Range 不降档')
+    await prefix.handler({ method: 'GET', url: streamUrl('always403.mp3'), headers: { range: 'bytes=10-' } }, res)
+    assertOk(resolveCalls.join() === 'always403.mp3@high,always403.mp3@high,always403.mp3@high', '一直 403：首次 + 最多 2 次重签，带中途 Range 不降档')
     const body = endBody(calls)
     assertOk(calls[0][1] === 502 && body.code === 'UPSTREAM_FAILED' && body.case === 'upstream', '续不下去 → 502 UPSTREAM_FAILED（case upstream）')
     assertOk(!calls.some((c) => c[0] === 'write'), '502 时不给音频字节')
+  }
+  {
+    // 一直 403 + 浏览器首帧 Range: bytes=0-（尚未发出任何响应头）→ 视同整首请求，第二次重签允许降一档
+    resolveCalls.length = 0
+    const fresh0 = makeEnv(streamProvider)
+    const { res, calls } = fakeRes()
+    await fresh0.prefix.handler({ method: 'GET', url: streamUrl('always403.mp3'), headers: { range: 'bytes=0-' } }, res)
+    assertOk(resolveCalls.join() === 'always403.mp3@high,always403.mp3@high,always403.mp3@standard', '浏览器首帧 bytes=0- 且未发头：第二次重签降一档', resolveCalls)
+    assertOk(calls[0][1] === 502, '降档也拿不到 → 502')
   }
   {
     // 一直 403 + 整首请求 → 第一次重签换地址、第二次降一档，还不行 502

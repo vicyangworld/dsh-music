@@ -7402,6 +7402,16 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           store.set({ rows });
         }, 12000));
       }
+      /* 纯在线取流就绪时撤掉寻源中的占位行，避免右下角弹出或残留「试听缓存」 */
+      function rowRemove(item) {
+        const key = likeKey(item);
+        const cur = store.getSnapshot().rows || [];
+        const hit = cur.find((r) => r.key === key);
+        if (!hit) return;
+        const oldT = rowTimers.get(hit.id);
+        if (oldT) { clearTimeout(oldT); rowTimers.delete(hit.id); }
+        store.set({ rows: cur.filter((r) => r.key !== key) });
+      }
       function mark(items, on) {
         const next = Object.assign({}, store.getSnapshot().pending);
         for (const it of items || []) {
@@ -7428,9 +7438,11 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         return new Promise((resolve) => { preview.start(item, (res) => resolve(res || {})); });
       }
       /* 整首优先的收尾：没有可播的整首取流 → 先把整首下载下来（试听缓存，不入库）；
+       * 进入此处才真正开始本地试听缓存，切为 mode:'cache' 让右下角「试听缓存」浮层呈现进度。
        * 下载也不成 → 才轮到平台给的 30s 试听（streamFirst 记在 clips 里的）。
        * 回 { tr, err }：tr = 能播的那条（下载的文件 / 试听流），都没有 = null；err = 下载没成的原因（行上 / 提示要说）。 */
       async function fullThenDownload(item) {
+        rowStatus(item, 'loading', { mode: 'cache' });
         const res = await warmOne(item);
         if (res && res.audioUrl) return { tr: trackOf(item, res.audioUrl), err: null };
         const clip = clips.get(likeKey(item));
@@ -7467,13 +7479,13 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         }
         if (!remote.length) return;
         mark(remote, true);
-        /* 二十七期：整栏预热 → 浮层里每首一行：先全部「排队中」，轮到的翻成「缓存中」，就绪即翻绿 */
-        for (const it of remote) rowStatus(it, 'queued');
+        /* 先按 mode:'stream' 标出排队 / 寻源中（驱动行级转圈但不误弹「试听缓存」）；真正落盘下载才切 mode:'cache' */
+        for (const it of remote) rowStatus(it, 'queued', { mode: 'stream' });
         store.set({ running: true });
         let firstError = null;
         try {
           for (const it of remote) {
-            rowStatus(it, 'loading');
+            rowStatus(it, 'loading', { mode: 'stream' });
             /* 0.8.29 取流对齐：远程条目先问平台要临时地址（不下载、不占试听管线）；
              * 平台无流（或只有 30s 试听）→ 先下载整首，下载不成才播试听（fullThenDownload）。 */
             let why = ''; // 平台为什么给不出整首（§3.16 第 4 步）：回退预热也没成时，行上先说这一句
@@ -7483,7 +7495,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
               if (!started) { player.playTracks([tr], 0, { source: { kind: 'likes' } }); started = true; }
               else player.appendTrack(tr);
               mark([it], false);
-              rowDone(it, 'ready', { audioUrl: stream.audioUrl, preview: stream.preview });
+              rowRemove(it);
               continue;
             }
             const got = await fullThenDownload(it);
@@ -7491,7 +7503,9 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             const note = joinNotes(why, got.err); // 平台的原因在前、下载没成的原因在后
             if (!got.tr && note && !firstError) firstError = note;
             const ok = handleTrack(it, got.tr, !started);
-            rowDone(it, ok ? 'ready' : 'error', ok ? { audioUrl: got.tr.audioUrl, preview: !!got.tr.preview } : { note: note || '试听失败' });
+            rowDone(it, ok ? 'ready' : 'error', ok
+              ? { mode: 'cache', audioUrl: got.tr.audioUrl, preview: !!got.tr.preview, clipStartMs: got.tr.clipStartMs ?? null }
+              : { mode: 'cache', note: note || '试听失败' });
             if (ok) started = true;
           }
         } finally {
@@ -7506,7 +7520,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           return isPending(item) ? null : { busy: true };
         }
         mark([item], true);
-        rowStatus(item, 'loading');
+        rowStatus(item, 'loading', { mode: 'stream' });
         store.set({ running: true });
         let err = null;
         try {
@@ -7517,7 +7531,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             const tr = trackOf(item, stream.audioUrl, stream);
             player.playTracks([tr], 0);
             mark([item], false);
-            rowDone(item, 'ready', { audioUrl: stream.audioUrl, preview: stream.preview });
+            rowRemove(item);
             return null;
           }
           const got = await fullThenDownload(item);
@@ -7526,7 +7540,9 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           if (!ok && why && !err) err = why; // 下载没说出为什么 → 提示里说平台的原因
           /* 行上两句都说：平台为什么给不出整首在前、下载没成的原因在后 */
           const note = joinNotes(why, got.err);
-          rowDone(item, ok ? 'ready' : 'error', ok ? { audioUrl: got.tr.audioUrl, preview: !!got.tr.preview } : { note: note || '试听失败' });
+          rowDone(item, ok ? 'ready' : 'error', ok
+            ? { mode: 'cache', audioUrl: got.tr.audioUrl, preview: !!got.tr.preview, clipStartMs: got.tr.clipStartMs ?? null }
+            : { mode: 'cache', note: note || '试听失败' });
         } finally {
           mark([item], false);
           store.set({ running: false });
@@ -7541,7 +7557,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           return isPending(item) ? null : { busy: true };
         }
         mark([item], true);
-        rowStatus(item, 'loading');
+        rowStatus(item, 'loading', { mode: 'stream' });
         store.set({ running: true });
         let err = null;
         try {
@@ -7557,12 +7573,13 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             if (where === 'end') player.queueEnd(tr);
             else player.playNext(tr);
             mark([item], false);
-            rowDone(item, 'ready', { audioUrl: tr.audioUrl, preview: !!tr.preview });
+            if (stream) rowRemove(item);
+            else rowDone(item, 'ready', { mode: 'cache', audioUrl: tr.audioUrl, preview: !!tr.preview, clipStartMs: tr.clipStartMs ?? null });
             return null;
           }
           mark([item], false);
           const note = joinNotes(why, (err || ''));
-          rowDone(item, 'error', { note: note || '试听失败' });
+          rowDone(item, 'error', { mode: 'cache', note: note || '试听失败' });
         } finally {
           mark([item], false);
           store.set({ running: false });
@@ -7581,12 +7598,12 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         const item = track ? streamable.get(track.id) : null;
         if (!item || store.getSnapshot().running) return null;
         mark([item], true);
-        rowStatus(item, 'loading');
+        rowStatus(item, 'loading', { mode: 'cache' });
         store.set({ running: true });
         try {
           const res = await warmOne(item);
           const tr = res && res.audioUrl ? trackOf(item, res.audioUrl) : null;
-          rowDone(item, tr ? 'ready' : 'error', tr ? { audioUrl: tr.audioUrl } : { note: (res && res.error) || '试听失败' });
+          rowDone(item, tr ? 'ready' : 'error', tr ? { mode: 'cache', audioUrl: tr.audioUrl } : { mode: 'cache', note: (res && res.error) || '试听失败' });
           return tr;
         } finally {
           mark([item], false);
@@ -17995,8 +18012,9 @@ const DRAG_THRESHOLD = 4;
     function DownloadFloat({ t, download, library, player, ui, useUi, useDownload, useLibrary, openLibrary, ingest, useIngest, useWarm }) {
       const s = useDownload((st) => st) || {};
       const panel = useUi((st) => st.downloadFloat);
-      /* 二十七期：试听缓存行（warm store 的 rows），形态与下面的 matching 行一致 */
-      const warmRows = useWarm ? (useWarm((st) => st.rows) || []) : [];
+      /* 二十七期：试听缓存行（warm store 的 rows），仅展示真正落盘缓存（mode !== 'stream'）或失败行；纯在线取流不冒充试听缓存 */
+      const warmAll = useWarm ? (useWarm((st) => st.rows) || []) : [];
+      const warmRows = warmAll.filter((r) => r && (r.mode !== 'stream' || r.status === 'error'));
       /* 十八期：浮层同时呈现三个阶段——① 单首当场核实（客户端 matching 行）② 一键入库任务（主机 ingest：逐首核实 → 成批交给下载）
        * ③ 下载队列（原有逐首状态）。任何一开始就自动弹出，让"点了之后正在发生什么"立刻可见。 */
       const matching = Array.isArray(s.matching) ? s.matching : [];
@@ -18056,6 +18074,7 @@ const DRAG_THRESHOLD = 4;
         player.playTracks([{
           id: 'preview:' + r.key, title: r.title || '', artist: r.artist || '', album: r.album || '',
           coverUrl: r.coverUrl || null, audioUrl: r.audioUrl, duration: null,
+          preview: !!r.preview, clipStartMs: r.clipStartMs != null ? r.clipStartMs : null,
         }], 0);
       };
       const ingStatusText = (st, it) => (st === 'checking' ? t('ingestChecking')
