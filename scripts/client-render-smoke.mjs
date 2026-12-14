@@ -2868,6 +2868,90 @@ if (addBtn) {
   const plainBadge = walk(expand(music({ ...baseProps, usePlayer: (sel) => sel(playerState) }))).find((n) => cls(n) === 'dshm-playbar-badge');
   check('§3.16: a plain track shows no badge', !plainBadge);
 }
+/* 「是否已在本地下载」状态钮：播放条 / 正在播放页给每首在播的歌标「已下载 ✓」或可点的「下载到本地 ⬇」。
+ * 已下载的判定三路：曲库里有（16 位 id / audioUrl）、曲库按歌手 + 歌名对得上、喜欢表 inLibrary。 */
+{
+  const onlineTr = { id: 'online:netease:77', title: '在线歌', artist: '某人', album: '', duration: 200, audioUrl: '/dsh-music/stream?provider=netease&id=77', sources: { netease: { id: '77' } } };
+  const zhLoc = (k) => zhDict[k] || k;
+  const likesIn = (sel) => sel({ keys: { '某人::在线歌': { artist: '某人', title: '在线歌', inLibrary: true } }, dislikes: {}, loaded: true, error: null, items: [] });
+  const likesOut = (sel) => sel({ keys: {}, dislikes: {}, loaded: true, error: null, items: [] });
+  const libTr = { ...playerState.track, id: '0123456789abcdef', audioUrl: '/dsh-music/audio/0123456789abcdef' };
+  const dlSpy = [];
+  const dlSvcReal = services['music'].download;
+  const dlSvcLoc = { ...dlSvcReal, downloadTrack: (it, o) => { dlSpy.push([it.id, o]); return Promise.resolve({}); } };
+  const barOf = (usePlayer, useLikes, view, extra) => expand(music({ ...baseProps, t: zhLoc, useLikes, usePlayer, download: dlSvcLoc, useDownload: (sel) => sel(dlSvcReal.source.getSnapshot()),
+    useUi: (sel) => sel({ ...uiStore.getSnapshot(), view: view || 'library' }), ...(extra || {}) }));
+  const badgeInBar = (tree) => walk(tree).find((n) => cls(n).split(' ').includes('dshm-localbadge'));
+  const inBar = badgeInBar(barOf((sel) => sel({ ...playerState, track: onlineTr }), likesIn));
+  check('「在本地有没有」：已下载的在线歌（喜欢表 inLibrary）→ 绿 ✓「已下载」（与 ♥ 同一把 key：某人::在线歌），不是按钮',
+    !!inBar && inBar.type === 'span' && cls(inBar).includes('dshm-localbadge-in') && inBar.props['aria-label'] === '已下载', JSON.stringify(inBar && [inBar.type, cls(inBar), inBar.props['aria-label']]));
+  const outBar = badgeInBar(barOf((sel) => sel({ ...playerState, track: onlineTr }), likesOut));
+  check('「在本地有没有」：没下过的在线歌 → 可点的 ⬇「下载到本地」（button），tooltip 说「点击下载到本地曲库」',
+    !!outBar && outBar.type === 'button' && cls(outBar).includes('dshm-localbadge-btn') && !cls(outBar).includes('dshm-localbadge-in') && outBar.props['aria-label'] === '下载到本地' && /点击下载/.test(String(zhDict.localBadgeOutTitle)),
+    JSON.stringify(outBar && [outBar.type, cls(outBar), outBar.props['aria-label'], zhDict.localBadgeOutTitle]));
+  outBar.props.onClick({ stopPropagation: noop });
+  check('「在本地有没有」：点 ⬇ → download.downloadTrack(这首歌, { front: true })（置顶到下载队列）',
+    dlSpy.length === 1 && dlSpy[0][0] === 'online:netease:77' && dlSpy[0][1] && dlSpy[0][1].front === true, JSON.stringify(dlSpy));
+  /* 曲库里按歌手 + 歌名对得上的在线条目（哪怕没点 ♥）也算已下载 */
+  const libWithSong = (sel) => sel({ status: 'ready', tracks: [{ id: 'aaaaaaaaaaaaaaaa', title: '在线歌', artist: '某人', album: '', duration: 200, audioUrl: '/dsh-music/audio/aaaaaaaaaaaaaaaa' }], error: null });
+  const byKeyBar = badgeInBar(barOf((sel) => sel({ ...playerState, track: onlineTr }), likesOut, 'library', { useLibrary: libWithSong }));
+  check('「在本地有没有」：曲库里按「歌手::歌名」对得上的在线条目（没点 ♥）→ 也算已下载（绿 ✓）',
+    !!byKeyBar && cls(byKeyBar).includes('dshm-localbadge-in'), JSON.stringify(byKeyBar && cls(byKeyBar)));
+  const libBar = badgeInBar(barOf((sel) => sel({ ...playerState, track: libTr }), likesOut));
+  check('「在本地有没有」：曲库里的歌（16 位 id）→ 绿 ✓「已下载」',
+    !!libBar && cls(libBar).includes('dshm-localbadge-in') && libBar.props['aria-label'] === '已下载', JSON.stringify(libBar && [cls(libBar), libBar.props['aria-label']]));
+  const nowTree = barOf((sel) => sel({ ...playerState, track: onlineTr }), likesIn, 'now');
+  const nowBadge = badgeInBar(nowTree);
+  check('「在本地有没有」：正在播放页标题下同样挂这枚小标（已下载 ✓，带文字）',
+    !!nowBadge && cls(nowBadge).includes('dshm-localbadge-in') && cls(nowBadge).includes('dshm-localbadge-pill') && has(nowTree, (n) => /\bdshm-now-chips\b/.test(cls(n)) && has(n, (k) => k === nowBadge)),
+    JSON.stringify(nowBadge && cls(nowBadge)));
+  /* 下载进行中：LocalBadge 联动显示下载进度环（42%，禁用态，aria-busy=true） */
+  const dlRunningBar = badgeInBar(barOf((sel) => sel({ ...playerState, track: onlineTr }), likesOut, 'library', {
+    useDownload: (sel) => sel({ running: true, total: 1, done: 0, matching: [], error: null, finishedAt: 0,
+      items: [{ artist: '某人', title: '在线歌', key: '某人::在线歌', status: 'downloading', stage: 'downloading', progress: 42, note: null }] }),
+  }));
+  check('「在本地有没有」：下载进行中 → 进度环 + disabled + busy 态（防止重复点击）',
+    !!dlRunningBar && dlRunningBar.props.disabled === true && cls(dlRunningBar).includes('dshm-localbadge-busy') && dlRunningBar.props['aria-busy'] === true,
+    JSON.stringify(dlRunningBar && [cls(dlRunningBar), dlRunningBar.props.disabled, dlRunningBar.props['aria-label']]));
+  /* 真实 downloadService.downloadTrack(onlineTr)：带 sources 调 /api/library/match → 拿到 verified hit 后 POST /api/download（front:true + key）。
+   * 断言落在真实请求上（downloadTrack 调的是闭包里的 start，桩替换不到）；之后它起的轮询走 1.5s 定时器，到脚本末尾 process.exit 一并收掉 */
+  const dlReal = services['music'].download;
+  const fBefore = fetchBodies.length;
+  const matchModeOrig = matchMode; const matchGateOrig = matchGate;
+  matchMode = 'hit'; matchGate = null;
+  await dlReal.downloadTrack(onlineTr, { front: true });
+  await tick();
+  matchMode = matchModeOrig; matchGate = matchGateOrig;
+  const sentMatch = fetchBodies.slice(fBefore).find((x) => x.url.includes('/api/library/match'));
+  check('「在本地有没有」：真实 downloadTrack(在线曲目) → 先 POST /api/library/match（携带 sources.netease.id，tryPlatform 走平台核实）',
+    !!sentMatch && sentMatch.body.includes('"netease"') && sentMatch.body.includes('"77"'), JSON.stringify(sentMatch && sentMatch.body));
+  const sentDl = fetchBodies.slice(fBefore).find((x) => x.url.includes('/dsh-music/api/download') && !x.url.includes('/status'));
+  check('…拿到 verified hit 后交给下载管线：POST /api/download（front:true + 行 key + 核实记录 + 封面）',
+    !!sentDl && sentDl.body.includes('"front":true') && sentDl.body.includes('"key":"某人::在线歌"') && sentDl.body.includes('"verification"'),
+    JSON.stringify(sentDl && sentDl.body && sentDl.body.slice(0, 160)));
+  dlReal.source.set({ running: false, total: 0, done: 0, items: [], error: null, finishedAt: 0, matching: [], picker: null, picking: false });
+  /* 切歌不等待（warm.playOne 路径）：点推荐 / 搜索结果中的未入库歌曲时，取流前先停掉上一首 */
+  {
+    const warmSvcLoc = services['music'].warm;
+    const savedPlay = playerSvc.playTracks;
+    playerSvc.playTracks = realPlayTracks;
+    realPlayTracks([{ id: 'bbbbbbbb1', title: '旧本地歌', artist: '甲', album: '乙', duration: 200, audioUrl: '/dsh-music/audio/bbbbbbbb1' }], 0);
+    await tick();
+    const oldEl = audioAll.filter((e) => !isStandbyEl(e) && !e.paused).pop();
+    /* stream-find 同步给一个整首命中（与其他用例同一喂法）：playOne() 在第一个 await 之前就同步调了 player.pause()，所以暂停在调用后立刻可断言 */
+    streamFindMock = () => ({ ok: true, provider: 'qq', id: '009x', title: '新推荐曲', artist: '乙', durationMs: 180000, quality: 'high' });
+    const runOne = warmSvcLoc.playOne({ title: '新推荐曲', artist: '乙', album: '', coverUrl: null, durationMs: 180000, verification: { ok: true } });
+    check('切歌不等待（推荐 / 试听路径）：点 playOne 瞬间立刻暂停正在播的上一首（不等 stream-find 返回）',
+      !!oldEl && oldEl.paused === true && !playerSvc.source.getSnapshot().playing,
+      JSON.stringify({ paused: oldEl && oldEl.paused, playing: playerSvc.source.getSnapshot().playing }));
+    await runOne; await tick();
+    streamFindMock = null;
+    playerSvc.playTracks = savedPlay;
+    playerSvc.source.set({ queue: [], queueIndex: 0, track: null, playing: false });
+  }
+  check('「在本地有没有」：文案 key 中英各一份', ['localBadgeIn', 'localBadgeOut', 'localBadgeInTitle', 'localBadgeOutTitle']
+    .every((k) => (src.match(new RegExp('\\b' + k + ": '[^']+'", 'g')) || []).length === 2));
+}
 /* 三十四期：在线歌单里的 VIP / 试听条目 → 装之前先确认，换成别的平台的整首；换不到就如实说「只有试听」。
  * 现场那首「El Dorado (Dubstep Remix)」：网易云只给 30 秒、QQ 要 VIP。这里把「网易云只给试听 + QQ 有同名整首」喂给播放链：
  * ① 装这首之前先问 stream-info，是试听 → 再问 stream-find（带 skip，别回头再问同一首）；
@@ -2895,7 +2979,23 @@ if (addBtn) {
   uiStore.set = (patch) => { if (patch && 'toast' in patch) toastLog.push(patch.toast); return realSet34(patch); };
   const fillZh = (key, map) => String(zhDict[key] || key).split('{title}').join(map.title || '').split('{from}').join(map.from || '').split('{to}').join(map.to || '').split('{why}').join(map.why || '');
   const b34 = fetchCalls.length;
+  /* 切歌不等待：先放一首本地歌、让它出声——再点在线歌：问主机「给不给整首」这几秒里，
+   * 上一首必须立刻停声并清掉 src，且旧元素的 timeupdate / ended 不干扰新歌 */
+  realPlayTracks([{ id: 'aaaaaaaa1', title: '本地歌', artist: '甲', album: '乙', duration: 200, audioUrl: '/dsh-music/audio/aaaaaaaa1' }], 0);
+  await tick();
+  const prevEl34 = audioAll.filter((e) => !isStandbyEl(e) && !e.paused).pop();
+  check('切歌不等待：前置——先放一首本地歌，它正在出声', !!prevEl34 && prevEl34.paused === false, String(!!prevEl34));
   realPlayTracks([el34()], 0);
+  check('切歌不等待：点了在线歌，问主机整首之前先把上一首停掉并清掉 src（不等回包；状态是 loading、playing=false）',
+    !!prevEl34 && prevEl34.paused === true && !prevEl34.src && playerSvc.source.getSnapshot().loading === true && !playerSvc.source.getSnapshot().playing,
+    JSON.stringify({ paused: prevEl34 && prevEl34.paused, src: prevEl34 && prevEl34.src, loading: playerSvc.source.getSnapshot().loading }));
+  /* 等待整首解析期间，如果旧元素派发残留的 timeupdate / ended，不改新歌的 position、不提前跳歌 */
+  prevEl34._time = 123;
+  prevEl34._emit('timeupdate');
+  prevEl34._emit('ended');
+  check('切歌不等待：异步解析期间拦截旧元素残留的 timeupdate / ended（不污染新歌进度、不提前切下一首）',
+    playerSvc.source.getSnapshot().position === 0 && (playerSvc.source.getSnapshot().track || {}).id === 'online:netease:27406244',
+    JSON.stringify({ pos: playerSvc.source.getSnapshot().position, id: (playerSvc.source.getSnapshot().track || {}).id }));
   for (let i = 0; i < 30 && !((playerSvc.source.getSnapshot().track || {}).fullFrom); i += 1) await tick();
   const t34 = playerSvc.source.getSnapshot().track;
   const probe34 = fetchCalls.slice(b34).filter((u) => u.includes('/dsh-music/stream-info') || u.includes('/dsh-music/stream-find'));
@@ -9732,6 +9832,49 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       && textOf(walk(v17).find((nd) => cls(nd).includes('dshm-onpl-view-sub'))) === '网易云 · 3 首'
       && !!btn17(v17, '播放全部') && rowsOf(v17).length === 2 && textOf(rowsOf(v17)[1]).includes('歌1') && textOf(rowsOf(v17)[1]).includes('网易云'),
       v17 ? textOf(v17).slice(0, 120) : '(没有歌单详情)');
+    /* 「是否已在本地下载」：行尾 / 封面墙都显示已下载 ✓ 或可点的下载到本地 ⬇；已在本地曲库的直接用本地文件起播 */
+    const likesLocal17 = (sel) => sel({ keys: {}, dislikes: {}, loaded: true, error: null, items: [] });
+    const libLocal17 = (sel) => sel({ status: 'ready', tracks: [{ id: 'deadbeef00000001', title: '歌0', artist: '人', album: '', duration: 200, audioUrl: '/dsh-music/audio/deadbeef00000001' }], error: null });
+    const zhLocal17 = { ...zh17, localBadgeIn: '已下载', localBadgeOut: '下载到本地', localBadgeInTitle: '已下载到本地曲库', localBadgeOutTitle: '尚未下载到本地 · 点击下载到本地曲库' };
+    const dlSpy17 = [];
+    const playLocal17 = [];
+    const dl17 = { ...services['music'].download, downloadTrack: (tr, o) => { dlSpy17.push([tr.id, tr.sources, o]); return Promise.resolve({}); } };
+    libTabDefault = 'playlists';
+    const t17loc = expand(music({ ...realProps, t: (k) => zhLocal17[k] || k, online: on, useOnline: useOnline17,
+      useUi: (sel) => sel({ ...uiStore.getSnapshot(), view: 'library' }), useLikes: likesLocal17, useLibrary: libLocal17,
+      download: dl17, useDownload: (sel) => sel({ running: false, total: 0, done: 0, items: [], matching: [], error: null, finishedAt: 0 }),
+      player: { ...r17.player, playTracks: (...a) => playLocal17.push(a), toggle: noop } }));
+    const v17loc = viewOf(t17loc);
+    const badgeOf17 = (row) => walk(row).find((nd) => cls(nd).split(' ').includes('dshm-localbadge'));
+    const rowsLoc = rowsOf(v17loc);
+    const bLoc0 = rowsLoc[0] && badgeOf17(rowsLoc[0]);
+    const bLoc1 = rowsLoc[1] && badgeOf17(rowsLoc[1]);
+    check('§3.17 在线歌单行尾：曲库里已有（没点 ♥）的行显示绿 ✓「已下载」；未下载的行显示可点 ⬇「下载到本地」按钮',
+      !!bLoc0 && bLoc0.type === 'span' && cls(bLoc0).includes('dshm-localbadge-in') && bLoc0.props['aria-label'] === '已下载'
+      && !!bLoc1 && bLoc1.type === 'button' && cls(bLoc1).includes('dshm-localbadge-btn') && bLoc1.props['aria-label'] === '下载到本地',
+      JSON.stringify([bLoc0 && [bLoc0.type, cls(bLoc0), bLoc0.props['aria-label']], bLoc1 && [bLoc1.type, cls(bLoc1), bLoc1.props['aria-label']]]));
+    if (bLoc1) bLoc1.props.onClick({ stopPropagation: noop });
+    check('§3.17 在线歌单行尾点 ⬇ → 带着平台 sources 调 downloadTrack 置顶下载到本地',
+      dlSpy17.length === 1 && dlSpy17[0][0] === 'online:netease:1' && dlSpy17[0][1] && dlSpy17[0][1].netease && dlSpy17[0][1].netease.id === '1' && dlSpy17[0][2] && dlSpy17[0][2].front === true,
+      JSON.stringify(dlSpy17));
+    if (rowsLoc[0]) rowsLoc[0].props.onClick();
+    check('§3.17 在线歌单里已下载到本地的歌点击播放 → 直接用本地音频（零网络等待），未下载的仍走在线取流',
+      playLocal17.length === 1 && playLocal17[0][0][0].audioUrl === '/dsh-music/audio/deadbeef00000001' && playLocal17[0][0][1].id === 'online:netease:1',
+      JSON.stringify(playLocal17.map((a) => a[0].map((x) => [x.id, x.audioUrl]))));
+    setMode17('wall');
+    const t17locW = expand(music({ ...realProps, t: (k) => zhLocal17[k] || k, online: on, useOnline: useOnline17,
+      useUi: (sel) => sel({ ...uiStore.getSnapshot(), view: 'library' }), useLikes: likesLocal17, useLibrary: libLocal17,
+      download: dl17, useDownload: (sel) => sel({ running: false, total: 0, done: 0, items: [], matching: [], error: null, finishedAt: 0 }),
+      player: { ...r17.player, playTracks: noop, toggle: noop } }));
+    const tilesLoc = walk(viewOf(t17locW)).filter((nd) => cls(nd).split(' ').includes('dshm-song'));
+    const coverTitleLoc = tilesLoc.map((tl) => { const c = walk(tl).find((nd) => nd.type === 'button' && cls(nd).split(' ').includes('dshm-song-cover')); return c && String(c.props.title || ''); });
+    const tileBadges17 = tilesLoc.map((tl) => badgeOf17(tl));
+    check('§3.17 在线歌单封面墙：tile 封面 tooltip 与标题旁状态钮同步显示「已下载 ✓ / 下载到本地 ⬇」',
+      coverTitleLoc.length >= 2 && coverTitleLoc.some((x) => x.includes('已下载')) && coverTitleLoc.some((x) => x.includes('下载到本地'))
+      && !!tileBadges17[0] && cls(tileBadges17[0]).includes('dshm-localbadge-in')
+      && !!tileBadges17[1] && tileBadges17[1].type === 'button' && cls(tileBadges17[1]).includes('dshm-localbadge-btn'),
+      JSON.stringify({ coverTitleLoc, badges: tileBadges17.map((b) => b && [b.type, cls(b)]) }));
+    setMode17('list');
     btn17(v17, '播放全部').props.onClick();
     rowsOf(v17)[1].props.onClick();
     check('§3.17 「播放全部」= 从这张歌单第 0 首起播；点第 2 行 = 从这行起播；来源记成「在线歌单：夜跑」',

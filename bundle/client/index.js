@@ -614,6 +614,11 @@ window.__ModuleLoader__.load({
       likeBtn: '喜欢',
       likedBtn: '已喜欢',
       unlikeBtn: '取消喜欢',
+      /* 「是否已在本地下载」状态与一键下载到本地：已下载 = 绿 ✓；未下载 = 可点击 ⬇ 立即核实并下载到本地 */
+      localBadgeIn: '已下载',
+      localBadgeInTitle: '已下载到本地曲库',
+      localBadgeOut: '下载到本地',
+      localBadgeOutTitle: '尚未下载到本地 · 点击下载到本地曲库',
       previewLoading: '试听准备中，请稍候…',
       previewFail: '试听失败',
       previewNoVerify: '该曲目缺少核实记录，暂无法试听',
@@ -1622,6 +1627,10 @@ window.__ModuleLoader__.load({
       likeBtn: 'Like',
       likedBtn: 'Liked',
       unlikeBtn: 'Unlike',
+      localBadgeIn: 'Downloaded',
+      localBadgeInTitle: 'Already downloaded to the local library',
+      localBadgeOut: 'Download',
+      localBadgeOutTitle: 'Not downloaded locally yet · click to download to the library',
       previewLoading: 'Preparing preview…',
       previewFail: 'Preview failed',
       previewNoVerify: 'This track has no verification record yet — preview unavailable.',
@@ -3757,7 +3766,7 @@ window.__ModuleLoader__.load({
 .dshm-imp-cookie:focus-visible{border-color:var(--dsw-alias-brand-primary);box-shadow:0 0 0 3px color-mix(in srgb,var(--dsw-alias-brand-primary) 18%,transparent);}
 .dshm-row-add-ready{width:32px;height:32px;padding:0;border-radius:999px;background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-inverted);}
 .dshm-row-add-ready:hover{filter:brightness(1.08);background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-inverted);}
-.dshm-row-add-slot{width:32px;height:32px;flex:none;}
+.dshm-row-add-slot{width:32px;height:32px;flex:none;display:inline-flex;align-items:center;justify-content:center;color:var(--dsw-alias-state-success-primary);}
 .dshm-row-add-none{opacity:.6;border:1px dashed var(--dsw-alias-border-l3);}
 /* 十九期：行尾「入库」的动态态——进行中（核实转圈 / 排队 / 下载进度环）不禁用成淡灰、保持可见；排队位次角标；有候选待选 = 虚线 + 角点；
    失败 / 时长不符 = 红 / 黄描边，悬停看原因、点了重试 */
@@ -3768,6 +3777,26 @@ window.__ModuleLoader__.load({
 .dshm-row-add-cands::after{content:'';position:absolute;top:3px;right:3px;width:7px;height:7px;border-radius:50%;background:var(--dsw-alias-state-warn-primary);}
 .dshm-iconbtn.dshm-row-add-fail{color:var(--dsw-alias-state-error-primary);border:1px solid var(--dsw-alias-state-error-primary);}
 .dshm-iconbtn.dshm-row-add-warn{color:var(--dsw-alias-state-warn-primary);border:1px solid var(--dsw-alias-state-warn-primary);}
+/* 「是否已在本地下载」小标 / 一键下载钮：已下载 = 柔和绿 ✓；未下载 = 可点 ⬇（核实转圈 / 排队位次 / 下载进度环 / 失败重试） */
+.dshm-localbadge{position:relative;appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:4px;width:24px;height:24px;padding:0;border-radius:999px;flex:none;font:inherit;font-size:11px;line-height:1;color:var(--dsw-alias-label-tertiary);border:1px dashed var(--dsw-alias-border-l3);background:transparent;box-sizing:border-box;transition:background .13s,color .13s,border-color .13s;}
+.dshm-localbadge-btn{cursor:pointer;}
+.dshm-localbadge-btn:hover:not(:disabled){color:var(--dsw-alias-label-primary);border-style:solid;border-color:var(--dsw-alias-brand-primary);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 12%,transparent);}
+.dshm-localbadge-btn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px;}
+.dshm-localbadge-in{color:var(--dsw-alias-state-success-primary);background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 14%,transparent);border-style:solid;border-color:color-mix(in srgb,var(--dsw-alias-state-success-primary) 34%,transparent);}
+.dshm-localbadge-busy,.dshm-localbadge-busy:disabled{opacity:.92;cursor:progress;border-style:solid;border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-text);}
+.dshm-localbadge-fail{color:var(--dsw-alias-state-error-primary);border-style:solid;border-color:var(--dsw-alias-state-error-primary);}
+.dshm-localbadge-warn{color:var(--dsw-alias-state-warn-primary);border-style:solid;border-color:var(--dsw-alias-state-warn-primary);}
+.dshm-localbadge-pill{width:auto;height:24px;padding:0 9px;font-size:11.5px;font-weight:500;}
+.dshm-playbar .dshm-localbadge:not(.dshm-localbadge-pill){width:20px;height:20px;}
+.dshm-mini .dshm-localbadge:not(.dshm-localbadge-pill),.dshm-pop-head .dshm-localbadge:not(.dshm-localbadge-pill){width:18px;height:18px;}
+.dshm-song-titlerow{display:flex;align-items:center;gap:4px;min-width:0;}
+.dshm-song-titlerow .dshm-srow-title{flex:1;min-width:0;}
+.dshm-song-titlerow .dshm-localbadge{width:18px;height:18px;}
+.dshm-mini-titlerow,.dshm-pop-titlerow{display:flex;align-items:center;gap:5px;min-width:0;}
+.dshm-mini-titlerow .dshm-mini-titlebtn,.dshm-pop-titlerow .dshm-pop-title{min-width:0;}
+.dshm-record-label-row{display:inline-flex;align-items:center;gap:5px;max-width:100%;}
+.dshm-record-label-row .dshm-localbadge{width:18px;height:18px;color:#d4c5bf;border-color:rgba(255,255,255,.32);}
+.dshm-record-label-row .dshm-localbadge-in{color:#8be9a8;border-color:rgba(139,233,168,.45);background:rgba(139,233,168,.14);}
 .dshm-missing-chip{font-size:12px;color:var(--dsw-alias-state-warn-primary);border:1px solid currentColor;border-radius:99px;padding:2px 9px;white-space:nowrap;}
 .dshm-settings{position:relative;height:100%;overflow:auto;background:transparent;color:var(--dsw-alias-label-primary);font-size:13px;animation:dshm-fade-in .28s ease-out;}
 .dshm-settings-inner{max-width:760px;margin:0 auto;padding:28px 24px 150px;width:100%;box-sizing:border-box;display:flex;flex-direction:column;gap:20px;}
@@ -5900,10 +5929,13 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       return { source: store, generate, load, refresh, searchStyle: (q) => api.recoStyle(q), artistPage: (name) => api.recoArtist(name) };
     }
 
-    function createDownloadService(api, onSynced) {
-      /* matching：客户端当场核实音源的行（点歌 / 行尾「入库」），让"点了之后正在发生什么"在浮层里立刻可见；
-       * 只保留 checking / none / error 三种（queued 的会出现在下载列表里，不重复）。 */
-      const store = createStore({ running: false, total: 0, done: 0, items: [], error: null, finishedAt: 0, matching: [] });
+    function createDownloadService(api, onSynced, opts) {
+      /* matching：客户端当场核实音源的行（点歌 / 行尾「入库」/ 一键下载到本地），让"点了之后正在发生什么"在浮层里立刻可见；
+       * 只保留 checking / none / error 三种（queued 的会出现在下载列表里，不重复）。
+       * picker / picking：任一视图（在线歌单 / 播放栏 / 正在播放 / 平台推荐…）点击下载，若需要手动挑候选录音，挂在全局弹窗里确认。 */
+      const store = createStore({ running: false, total: 0, done: 0, items: [], error: null, finishedAt: 0, matching: [], picker: null, picking: false });
+      const toast = opts && typeof opts.toast === 'function' ? opts.toast : null;
+      const trFn = opts && typeof opts.t === 'function' ? opts.t : (k) => k;
       let timer = null;
       let idleTimer = null;
       let lastSig = '';
@@ -6021,13 +6053,113 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           return s;
         } catch (err) { return null; }
       }
+      /* 任意视图一键下载单首到本地（在线歌单 / 平台推荐 / 播放栏 / 正在播放 / 迷你条 / 推荐 / 歌手页 / 队列共用）：
+       * 已有核实直接入队；否则走 /api/library/match（主机有平台 id 时优先平台歌曲页核实，未命中回退 MusicBrainz）→ 入队下载。 */
+      function sourcesOf(item) {
+        if (!item || typeof item !== 'object') return null;
+        if (item.sources && typeof item.sources === 'object' && Object.keys(item.sources).length) return item.sources;
+        if (item.onlineSource && item.onlineSource.provider && item.onlineSource.id != null) {
+          return { [item.onlineSource.provider]: { id: String(item.onlineSource.id) } };
+        }
+        return null;
+      }
+      function durationMsOf(item) {
+        if (Number.isFinite(item && item.durationMs) && item.durationMs > 0) return Math.round(item.durationMs);
+        if (Number.isFinite(item && item.duration) && item.duration > 0) return Math.round(item.duration * 1000);
+        return null;
+      }
+      function isKeyBusy(key) {
+        if (!key) return false;
+        const st = store.getSnapshot();
+        if ((st.matching || []).some((r) => r && r.key === key && r.status === 'checking')) return true;
+        return (st.items || []).some((it) => it && it.key === key && (it.status === 'pending' || it.status === 'downloading'));
+      }
+      async function enqueueOne(item, hit, dlOpts) {
+        const key = (item && item.key) || likeKey(item);
+        const payload = { ...hit, ...(item && item.coverUrl && !hit.coverUrl ? { coverUrl: item.coverUrl } : {}), ...(key ? { key } : {}) };
+        const ok = await start([payload], dlOpts);
+        if (toast) {
+          if (ok) toast(dlOpts && dlOpts.front ? fmt(trFn('addMissingQueuedFront'), { title: (item && item.title) || '' }) : trFn('addMissingQueued'));
+          else toast(store.getSnapshot().error || trFn('downloadError'), 'error');
+        }
+        return ok ? hit : null;
+      }
+      async function downloadTrack(item, dlOpts) {
+        if (!item || !item.title || !item.artist) return null;
+        const o = { front: true, ...(dlOpts || {}) };
+        const key = item.key || likeKey(item);
+        if (isKeyBusy(key)) return { busy: true };
+        const mid = matchBegin({ ...item, key }, o);
+        const done = (st, note) => matchEnd(mid, st, note);
+        try {
+          if (item.verification) {
+            done('queued');
+            return enqueueOne(item, {
+              artist: item.artist, title: item.title,
+              album: item.album || undefined, durationMs: durationMsOf(item) || undefined,
+              coverUrl: item.coverUrl || undefined, verification: item.verification,
+            }, o);
+          }
+          const known = item.source && item.source.status === 'found' && item.source.hit && item.source.hit.verification ? item.source.hit : null;
+          if (known) { done('queued'); return enqueueOne(item, known, o); }
+          if (!api || typeof api.matchTrack !== 'function') {
+            done('none');
+            if (toast) toast(fmt(trFn('addMissingNone'), { title: item.title }), 'error');
+            return null;
+          }
+          const sources = sourcesOf(item);
+          const r = await api.matchTrack({
+            artist: item.artist, title: item.title,
+            album: item.album || null, durationMs: durationMsOf(item),
+            isrc: item.isrc || null, key: item.key || null,
+            ...(sources ? { sources } : {}),
+          });
+          const found = r && r.hit && r.hit.verification ? r.hit : null;
+          if (found) { done('queued'); return enqueueOne(item, found, o); }
+          const candidates = (r && Array.isArray(r.candidates) ? r.candidates : []).filter((c) => c && c.id && c.verification);
+          if (candidates.length) {
+            done('candidates');
+            store.set({ picker: { item: { ...item, key }, candidates, opts: o } });
+            return null;
+          }
+          done('none');
+          if (toast) toast(fmt(trFn('addMissingNone'), { title: item.title }), 'error');
+          return null;
+        } catch (err) {
+          const msg = (err && err.message) || trFn('downloadError');
+          done('error', msg);
+          if (toast) toast(msg, 'error');
+          return null;
+        }
+      }
+      async function pickCandidate(cand) {
+        const st = store.getSnapshot();
+        const cur = st.picker;
+        if (!cur || !cand || st.picking) return null;
+        store.set({ picker: null, picking: true });
+        try {
+          const r = await api.matchTrack({
+            artist: cur.item.artist, title: cur.item.title,
+            album: cur.item.album || null, durationMs: durationMsOf(cur.item),
+            isrc: cur.item.isrc || null, key: cur.item.key || null, pick: cand.id,
+          });
+          if (!r || !r.hit) throw new Error(trFn('downloadError'));
+          return await enqueueOne(cur.item, r.hit, cur.opts);
+        } catch (err) {
+          if (toast) toast((err && err.message) || trFn('downloadError'), 'error');
+          return null;
+        } finally {
+          store.set({ picking: false });
+        }
+      }
+      function closePicker() { store.set({ picker: null }); }
       function dispose() {
         if (timer) { clearTimeout(timer); timer = null; }
         if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
         if (onVisible && typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisible);
         onVisible = null;
       }
-      return { source: store, start, warm, cancel, refresh, dispose, matchBegin, matchEnd };
+      return { source: store, start, warm, cancel, refresh, dispose, matchBegin, matchEnd, downloadTrack, pickCandidate, closePicker };
     }
 
     /* ================================================================
@@ -6327,7 +6459,61 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
     /* 与主机 bundle/host/likes.js likeKey 同口径：繁→简 + 小写 + 去首尾空白。
      * 少了 trim 时，歌手/歌名带首尾空格的条目（搜索结果、平台导入）在本地算出的 key 会和主机回包的 key 对不上，♥/👎 开态就查不到。 */
     function likeKey(o) {
-      return normalizeZh(o.artist).trim() + '::' + normalizeZh(o.title).trim();
+      return normalizeZh(o && o.artist).trim() + '::' + normalizeZh(o && o.title).trim();
+    }
+    /* 与主机 bundle/host/likes.js looseKey 同口径：歌手分隔符 / feat. / 空白差异宽松对齐，供全站「是否已在本地下载」判定共用 */
+    function looseLikeKey(o) {
+      const norm = (s) => normalizeZh(String(s || ''))
+        .replace(/\s*(\/|、|，|,|;|；|&|\+|feat\.?|ft\.?)\s*/gi, '/')
+        .replace(/\s+/g, '')
+        .trim();
+      return norm(o && o.artist) + '::' + norm(o && o.title);
+    }
+    const libLookupCache = new WeakMap();
+    function libraryLookup(tracks) {
+      if (!Array.isArray(tracks) || !tracks.length) return null;
+      let cached = libLookupCache.get(tracks);
+      if (cached) return cached;
+      const byId = new Map();
+      const byKey = new Map();
+      const byLoose = new Map();
+      for (const tr of tracks) {
+        if (!tr) continue;
+        if (tr.id) byId.set(tr.id, tr);
+        const k = likeKey(tr);
+        if (k && k !== '::' && !byKey.has(k)) byKey.set(k, tr);
+        const lk = looseLikeKey(tr);
+        if (lk && lk !== '::' && !byLoose.has(lk)) byLoose.set(lk, tr);
+      }
+      cached = { byId, byKey, byLoose };
+      libLookupCache.set(tracks, cached);
+      return cached;
+    }
+    function findLocalTrack(tracks, item) {
+      if (!item) return null;
+      const idx = libraryLookup(tracks);
+      if (!idx) return null;
+      if (item.id && idx.byId.has(item.id)) return idx.byId.get(item.id);
+      if (item.trackId && idx.byId.has(item.trackId)) return idx.byId.get(item.trackId);
+      const k = likeKey(item);
+      if (k && k !== '::' && idx.byKey.has(k)) return idx.byKey.get(k);
+      const lk = looseLikeKey(item);
+      if (lk && lk !== '::' && idx.byLoose.has(lk)) return idx.byLoose.get(lk);
+      return null;
+    }
+    function isLocalTrackId(id) {
+      return typeof id === 'string' && /^[0-9a-f]{8,}$/i.test(id);
+    }
+    function isDownloadedTrack(tracks, likesKeys, item) {
+      if (!item) return false;
+      if (typeof item.audioUrl === 'string' && item.audioUrl.indexOf('/dsh-music/audio/') === 0) return true;
+      if (isLocalTrackId(item.id)) return true;
+      if (findLocalTrack(tracks, item)) return true;
+      if (likesKeys && typeof likesKeys === 'object') {
+        const rec = likesKeys[likeKey(item)];
+        if (rec && rec.inLibrary) return true;
+      }
+      return false;
     }
 
     function createLikesService(api, onAutoDownload, onTasteChange) {
@@ -6381,7 +6567,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         const trackId = libId(item);
         const body = trackId
           ? { trackId, liked }
-          : { artist: item.artist, title: item.title, album: item.album, durationMs: item.durationMs, coverUrl: item.coverUrl, verification: item.verification, liked };
+          : { artist: item.artist, title: item.title, album: item.album, durationMs: item.durationMs, coverUrl: item.coverUrl, verification: item.verification, ...(item.sources ? { sources: item.sources } : {}), liked };
         let res = null;
         try { res = await api.like(body); } catch (err) { notify({ kind: 'error', message: errMsg(err) }); return { error: errMsg(err) }; }
         const key = likeKey(res && res.key ? { artist: res.key.split('::')[0], title: res.key.split('::')[1] } : item);
@@ -7429,6 +7615,9 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           id: 'preview:' + likeKey(item),
           title: item.title, artist: item.artist, album: item.album,
           coverUrl: item.coverUrl || null, audioUrl, duration: null,
+          durationMs: item.durationMs || null,
+          sources: item.sources || null,
+          verification: item.verification || null,
           preview: !!(stream && stream.preview),
           clipStartMs: stream && stream.clipStartMs != null ? stream.clipStartMs : null,
           /* 三十四期：这个地址已经由 streamFirst 问过平台（含换源），播放器不用再查一遍 */
@@ -7521,6 +7710,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         if (store.getSnapshot().running) {
           return isPending(item) ? null : { busy: true };
         }
+        /* 点了新的歌立刻停掉上一首，别让上一首在取流 / 预热期间继续唱几秒 */
+        if (player && typeof player.pause === 'function') player.pause();
         mark([item], true);
         rowStatus(item, 'loading', { mode: 'stream' });
         store.set({ running: true });
@@ -8065,7 +8256,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           waiting = new Promise((resolve) => {
             const ask = setInterval(() => channel.postMessage(0), 1000); // 主窗口没听见（正忙着换主）就每秒再喊一声
             channel.postMessage(0);                                       // 让一让：主窗口听见就停手放锁
-            const stepDown = () => { leader = false; release = null; waiting = null; dropDeck('leadership'); audio.pause(); }; // 锁交出去了：停手（§3.9：备用元素也丢掉，出声的不在这扇窗口）
+            const stepDown = () => { leader = false; release = null; waiting = null; dropDeck('leadership'); pause(); }; // 锁交出去了：停手（§3.9：备用元素也丢掉，出声的不在这扇窗口）
             navigator.locks.request(LOCK, () => new Promise((done) => { clearInterval(ask); leader = true; release = done; resolve(); }))
               .then(stepDown, () => { clearInterval(ask); resolve(); }); // 锁交出去了 / 锁本身出错（当没仲裁，照常播）
           });
@@ -9154,6 +9345,29 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         setEqBands(EQ_PRESETS[id]);
       }
 
+      let awaitingSrc = false; // 正在异步解析整首 / 探测跨源：旧音频已静音清空，拦截残留事件
+      let suppressPause = false; // 切歌内部先 pause 旧音频：不把这次内部停顿当成用户暂停（不改 wantPlay / 不报旧进度）
+      function silentPause(el) {
+        if (!el || el.paused) return;
+        suppressPause = true;
+        el.pause();
+        const atSeq = loadSeq;
+        setTimeout(() => { if (loadSeq === atSeq) suppressPause = false; }, 0);
+      }
+      function haltAudio() {
+        flushLoudness();
+        clearSkipTimer();
+        if (fade) stopFade(true);
+        stopProgress();
+        if (!audio) return;
+        awaitingSrc = true;
+        silentPause(audio);
+        if (audio.src) {
+          audio.removeAttribute('src');
+          audio.load();
+        }
+      }
+
       function loadTrack(track, autoplay, opts) {
         if (!audio) return;
         /* 三十四期 在线歌整首替换：带平台取流地址、还没确认过整首的歌，先让主机确认 / 换源再装。
@@ -9161,11 +9375,24 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
          * 已经确认过的（streamFirst 走过的、换回来的那份）fullChecked 为 true，直接装。 */
         if (track && track.onlineSource && !track.fullChecked && hooks && typeof hooks.resolveFullTrack === 'function') {
           const seq = ++loadSeq;
-          set({ track, error: null, errorCase: null, loading: true, position: 0, duration: track.duration || 0, resumable: false });
+          wantPlay = !!autoplay;
+          /* 点了就立刻停掉上一首并清掉旧音频源：问主机整首 / 跨平台找歌可能耗时数秒，
+           * 不能让上一首继续播放、也不能让旧歌的 timeupdate / ended 干扰新歌 */
+          haltAudio();
+          set({ track, playing: false, error: null, errorCase: null, loading: true, position: 0, duration: track.duration || 0, resumable: false });
           hooks.resolveFullTrack(track).then((tr) => {
             if (seq !== loadSeq) return;
-            loadTrack(tr && tr.audioUrl ? tr : track, autoplay, opts);
-          }, () => { if (seq === loadSeq) loadTrack(track, autoplay, opts); });
+            const nextTr = tr && tr.audioUrl ? tr : track;
+            if (nextTr !== track) {
+              const s = snap();
+              if (s.queueIndex >= 0 && s.queue[s.queueIndex] === track) {
+                const q = s.queue.slice();
+                q[s.queueIndex] = nextTr;
+                set({ queue: q });
+              }
+            }
+            loadTrack(nextTr, wantPlay, opts);
+          }, () => { if (seq === loadSeq) loadTrack(track, wantPlay, opts); });
           return;
         }
         deckFailed.delete(track.id); /* §3.9：预装时的失败不算数，轮到它当主角时走正常流程 */
@@ -9181,8 +9408,10 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         const fadeMs = autoplay && opts && Number(opts.fadeMs) > 0 ? Math.round(Number(opts.fadeMs)) : 0;
         const start = (cross) => {
           if (seq !== loadSeq || !audio) return;
+          awaitingSrc = false;
           if (takeDeck(track, url, cross, fadeMs)) {
             /* §3.9 换手：下一首早就装好了，直接出声——没有加载，也就没有那一下空当 */
+            suppressPause = false;
             publishCard();
             set({ loading: false });
             wantPlay = !!autoplay;
@@ -9204,6 +9433,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           }
           const el = audio;
           const gen = revertGen;
+          /* 换新地址前先把旧歌停声：在线流首字节返回前不再残留上一首的声音 */
+          if (!el.paused) silentPause(el);
           el.crossOrigin = cross;
           el.src = cross ? withCorsParam(url) : url;
           el.load();
@@ -9232,8 +9463,10 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         const cross = loudCrossOriginFor(url);
         if (cross && typeof cross.then === 'function') {
           /* 要现探：先停掉上一首（别让它多响一拍），探完再装 */
-          if (!audio.paused) audio.pause();
-          cross.then(start, start);
+          wantPlay = !!autoplay;
+          haltAudio();
+          set({ playing: false });
+          cross.then((c) => { if (seq === loadSeq) start(c); }, () => { if (seq === loadSeq) start(''); });
         } else {
           start(cross);
         }
@@ -9547,10 +9780,19 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         loadTrack(queue[index], true);
       }
 
+      function pause() {
+        clearSkip();
+        if (fade) stopFade(true);
+        if (awaitingSrc) { wantPlay = false; set({ playing: false }); return; }
+        suppressPause = false;
+        if (audio && !audio.paused) audio.pause();
+      }
+
       function toggle() {
         if (!audio || !snap().track) return;
         clearSkip();
-        if (snap().playing) audio.pause();
+        if (awaitingSrc) { wantPlay = !wantPlay; return; }
+        if (snap().playing) { suppressPause = false; audio.pause(); }
         /* §3.2 重开之后摆回来的那一首：元素里还没有东西，按播放 = 从上次的位置接着装 */
         else if (snap().resumable) { const cur = snap(); loadTrack(cur.track, true, { resumeAt: cur.position }); }
         /* 上一次加载已经放坏了：再按播放 = 重新装一遍（不然 play() 立刻再拒绝一次，结论被去重吞掉） */
@@ -9727,7 +9969,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           return;
         }
         /* 到点：暂停（曲目和位置都留着，按一下播放键能接着听），定时清掉 */
-        if (audio && !audio.paused) audio.pause();
+        pause();
         set({ sleepAt: null, sleepMinutes: 0, sleepLeftMs: 0 });
         writePrefs({ sleepAt: null, sleepMinutes: 0 });
       }
@@ -9855,6 +10097,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       }
 
       function stop() {
+        awaitingSrc = false;
+        suppressPause = false;
         flushLoudness();
         clearSkip();
         if (fade) stopFade(false);
@@ -9877,6 +10121,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         el.muted = snap().muted;
         wrapElement(el);
         listen(el, 'timeupdate', () => {
+          if (el !== audio || awaitingSrc) return;
           const patch = { position: audio.currentTime };
           if (isFinite(audio.duration) && audio.duration > 0 && audio.duration !== snap().duration) patch.duration = audio.duration;
           set(patch);
@@ -9892,18 +10137,19 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         });
         for (const name of ['loadedmetadata', 'durationchange']) {
           listen(el, name, () => {
+            if (el !== audio || awaitingSrc) return;
             if (isFinite(audio.duration) && audio.duration > 0) set({ duration: audio.duration });
             publishCard();
           });
         }
-        listen(el, 'play', () => { set({ playing: true, error: null }); loudOnPlay(); });
-        listen(el, 'pause', () => { wantPlay = false; if (fade) stopFade(true); set({ playing: false }); flushLoudness(); stopProgress(); reportProgress('paused'); scheduleArm(); /* §3.9：暂停了就不留装着歌的备用元素 */ });
-        listen(el, 'playing', () => { failStreak = 0; set({ playing: true, loading: false, error: null, errorCase: null, soundSeq: (snap().soundSeq || 0) + 1 }); publishCard(); loudOnPlay(); startProgress(); reportProgress('playing'); }); /* 出声了：上一次的失败结论作废 */
-        listen(el, 'waiting', () => set({ loading: true }));
-        listen(el, 'canplay', () => set({ loading: false }));
-        listen(el, 'ended', () => { wantPlay = false; flushLoudness(); advance(true); });
+        listen(el, 'play', () => { if (el !== audio || awaitingSrc) return; suppressPause = false; set({ playing: true, error: null }); loudOnPlay(); });
+        listen(el, 'pause', () => { if (el !== audio || awaitingSrc || suppressPause) return; wantPlay = false; if (fade) stopFade(true); set({ playing: false }); flushLoudness(); stopProgress(); reportProgress('paused'); scheduleArm(); /* §3.9：暂停了就不留装着歌的备用元素 */ });
+        listen(el, 'playing', () => { if (el !== audio || awaitingSrc) return; suppressPause = false; failStreak = 0; set({ playing: true, loading: false, error: null, errorCase: null, soundSeq: (snap().soundSeq || 0) + 1 }); publishCard(); loudOnPlay(); startProgress(); reportProgress('playing'); }); /* 出声了：上一次的失败结论作废 */
+        listen(el, 'waiting', () => { if (el !== audio) return; set({ loading: true }); });
+        listen(el, 'canplay', () => { if (el !== audio || awaitingSrc) return; set({ loading: false }); });
+        listen(el, 'ended', () => { if (el !== audio || awaitingSrc) return; wantPlay = false; flushLoudness(); advance(true); });
         listen(el, 'error', () => {
-          if (el !== audio) return; // 早已换掉的旧元素
+          if (el !== audio || awaitingSrc) return; // 早已换掉的旧元素 / 切歌清空阶段
           if (!snap().track) return; // stop() clears src; ignore that teardown
           if (revertCors(el)) return; // 响度均衡的跨源加载失败：已退回不带 crossorigin 重载
           onElementError(el);
@@ -9915,7 +10161,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       if (ms) {
         const handlers = {
           play: () => toggle(),
-          pause: () => { if (audio) audio.pause(); },
+          pause: () => pause(),
           previoustrack: () => prev(),
           nexttrack: () => advance(false),
           seekto: (d) => { if (d && typeof d.seekTime === 'number') seek(d.seekTime); },
@@ -9960,6 +10206,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         removeFromQueue,
         playAll: (tracks, opts) => playTracks(tracks, 0, { ...(opts || {}), shuffleStart: true }),
         jumpTo,
+        pause,
         toggle,
         next: () => advance(false),
         prev,
@@ -10540,9 +10787,10 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         h('span', { className: 'dshm-record-time', 'aria-hidden': true }, formatTime(displayed) + ' / ' + formatTime(duration)));
     }
 
-    function RecordDisc({ t, player, lyrics, usePlayer, useLyrics, likes, useLikes, openArtistPage, openView, miniHidden, setMiniHidden }) {
+    function RecordDisc({ t, player, lyrics, usePlayer, useLyrics, useLibrary, download, useDownload, useIngest, likes, useLikes, openArtistPage, openView, miniHidden, setMiniHidden }) {
       const track = usePlayer((s) => s.track);
       const playing = usePlayer((s) => s.playing);
+      const loading = usePlayer((s) => !!s.loading);
       const volume = usePlayer((s) => s.volume);
       const muted = usePlayer((s) => s.muted);
       const shuffle = usePlayer((s) => s.shuffle);
@@ -10554,7 +10802,9 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         h('div', { className: 'dshm-record-sheen', 'aria-hidden': true }),
         h(RecordSeek, { key: track?.id, t, player, usePlayer }),
         track ? h('div', { className: 'dshm-record-label' },
-          h('h2', { className: 'dshm-ellipsis', title: track.title }, track.title || t('untitled')),
+          h('div', { className: 'dshm-record-label-row' },
+            h('h2', { className: 'dshm-ellipsis', title: track.title }, track.title || t('untitled')),
+            h(LocalBadge, { t, item: track, likes, useLikes, useLibrary, download, useDownload, useIngest, size: 11 })),
           track.artist ? h('button', { type: 'button', className: 'dshm-ellipsis', onClick: () => openArtistPage(track.artist) }, track.artist) : null) : null,
         h('div', { className: 'dshm-record-lyrics' },
           error ? h(PlayError, { t, player, usePlayer, className: 'dshm-record-error' })
@@ -10566,7 +10816,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           h(IconButton, {
             className: 'dshm-record-play', label: t(!track ? 'goLibrary' : playing ? 'pause' : 'play'),
             onClick: () => track ? player.toggle() : openView('library'),
-          }, h(playing ? IconPause : IconPlay, { size: 24 })),
+          }, loading && !playing ? h(IconRefresh, { size: 22, className: 'dshm-spin' }) : h(playing ? IconPause : IconPlay, { size: 24 })),
           h(IconButton, { label: t('next'), disabled: !track, onClick: () => player.next() }, h(IconNext, { size: 19 })),
           h(IconButton, { label: t('tabNowQueue'), disabled: !track, onClick: () => openView('now', { recordQueue: true }) }, h(IconQueue, { size: 17 }))),
         h('div', { className: 'dshm-record-utilities' },
@@ -12308,6 +12558,76 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       }, h(IconThumbDown, { size, style: disliked ? { fill: 'currentColor' } : undefined }));
     }
 
+    /* 「这首歌是否已在本地下载」：优先查曲库（精确 + 宽松 key，哪怕没点 ♥ 也能认出来），再兜底喜欢表 inLibrary。 */
+    function localStateOf(likesStore, item, tracks) {
+      const keys = likesStore && likesStore.keys && typeof likesStore.keys === 'object' ? likesStore.keys : {};
+      const rec = item ? keys[likeKey(item)] : null;
+      const inLibrary = isDownloadedTrack(tracks, keys, item);
+      return { known: !!rec, liked: !!rec, inLibrary };
+    }
+    /* 全站统一的「本地已下载 / 一键下载到本地」状态钮：
+     * - 已下载到本地：柔和绿 ✓（showText 时带「已下载」）；
+     * - 未下载：可点击 ⬇（showText 时带「下载到本地」），点一下即走核实 → 下载管线，
+     *   实时联动核实转圈 / 排队位次 / 下载进度环 / 失败重试 / 完成后翻绿 ✓。 */
+    function LocalBadge({ t, item, likes, useLikes, useLibrary, download, useDownload, useIngest, showText, size = 12, className }) {
+      const tracks = useLibrary ? useLibrary((st) => st.tracks || []) : null;
+      const likesKeys = useLikes ? useLikes((st) => st.keys || {}) : null;
+      const dlSt = useDownload ? useDownload((st) => st) : null;
+      const ingSt = useIngest ? useIngest((st) => st) : null;
+      if (!item) return null;
+      const inLibrary = isDownloadedTrack(tracks, likesKeys, item);
+      if (inLibrary) {
+        return h('span', {
+          className: cx('dshm-localbadge', 'dshm-localbadge-in', showText && 'dshm-localbadge-pill', className),
+          title: t('localBadgeInTitle'),
+          role: 'img', 'aria-label': t('localBadgeIn'),
+        }, h(IconCheck, { size }), showText ? h('span', null, t('localBadgeIn')) : null);
+      }
+      const key = item.key || likeKey(item);
+      const live = dlSt ? buildAddStates({ dl: dlSt, ing: ingSt, matching: dlSt.matching }).get(key) : null;
+      const st = live && live.state ? live.state : 'idle';
+      const busy = st === 'checking' || st === 'queued' || st === 'downloading' || st === 'done';
+      const label = st === 'checking' ? t('addChecking')
+        : st === 'queued' ? fmt(t('addQueued'), { n: live.position || 1 })
+          : st === 'downloading'
+            ? (live.stage === 'searching' ? t('addSearching')
+              : live.stage === 'muxing' ? t('addMuxing')
+                : fmt(t('addDownloading'), { pct: Number.isFinite(live.progress) ? live.progress : 0 }))
+            : st === 'failed' ? fmt(t('addFailed'), { note: live.note || t('downloadFail') })
+              : st === 'mismatch' ? t('addMismatch')
+                : st === 'done' ? t('localBadgeIn')
+                  : t('localBadgeOut');
+      const title = st === 'idle' ? t('localBadgeOutTitle') : label;
+      const icon = st === 'checking' ? h(IconRefresh, { size, className: 'dshm-spin' })
+        : st === 'downloading' ? h(ProgressRing, { pct: live.progress, size: Math.max(12, size) })
+          : st === 'done' ? h(IconCheck, { size })
+            : [
+              h(IconDownload, { key: 'dl', size }),
+              st === 'queued' && live.position ? h('span', { key: 'pos', className: 'dshm-row-add-pos', 'aria-hidden': true }, String(live.position)) : null,
+            ];
+      const clsName = cx('dshm-localbadge',
+        showText && 'dshm-localbadge-pill',
+        st === 'done' && 'dshm-localbadge-in',
+        busy && st !== 'done' && 'dshm-localbadge-busy',
+        st === 'failed' && 'dshm-localbadge-fail',
+        st === 'mismatch' && 'dshm-localbadge-warn',
+        className);
+      const canClick = !!(download && typeof download.downloadTrack === 'function');
+      if (!canClick) {
+        return h('span', { className: clsName, title, role: 'img', 'aria-label': label },
+          icon, showText ? h('span', null, label) : null);
+      }
+      return h('button', {
+        type: 'button',
+        className: cx(clsName, 'dshm-localbadge-btn'),
+        disabled: busy,
+        'aria-busy': busy || undefined,
+        'aria-label': label,
+        title,
+        onClick: (e) => { e.stopPropagation(); download.downloadTrack(item, { front: true }); },
+      }, icon, showText ? h('span', null, label) : null);
+    }
+
     /* 十九期：行级动态状态——把四个状态源按喜欢条目 key 连起来，推出每行「入库」按钮此刻该长什么样：
      *   ingest.items（一键入库任务逐首核实）→ matching（客户端当场核实行）→ download.items（下载队列，条目带 key）。
      *   同一 key 多处出现时取最靠后的阶段（下载 > 当场核实 > 任务核实）。position = 在待下载里的位次（正在下载的那首算第 1 位）。
@@ -12438,14 +12758,26 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
      * 三十七期：曲目形态跟随 ListBar 的形态键（listMode）——曲目单 = 行，封面墙 = tile（与本地歌单详情同一面墙：
      * 三十九期：四页的卡片统一成收听历史那一种——同一密度、同一条四钮操作条「下一首播放 | 加入末尾 | ♥ | 👎」；
      * 在线曲目都有取流地址，永远可排队）。 */
-    function OnlinePlaylistView({ t, online, useOnline, player, usePlayer, likes, useLikes, listMode, openArtistPage }) {
+    function OnlinePlaylistView({ t, online, useOnline, player, usePlayer, likes, useLikes, useLibrary, download, useDownload, useIngest, listMode, openArtistPage }) {
       const o = useOnline((s) => s.open);
       const currentId = usePlayer((s) => (s.track ? s.track.id : null));
       const playing = usePlayer((s) => s.playing);
+      const loading = usePlayer((s) => !!s.loading);
+      const libTracks = useLibrary ? useLibrary((st) => st.tracks || []) : [];
+      const likesKeys = useLikes ? useLikes((st) => st.keys || {}) : {};
       if (!o) return null;
-      const list = online.tracksOf(o);
+      const rawList = online.tracksOf(o);
+      /* 已下载到本地的歌直接用本地音频起播（零延迟、整首、离线可播），同时保留平台标与封面兜底 */
+      const list = rawList.map((tr) => {
+        const lc = findLocalTrack(libTracks, tr);
+        return lc && lc.audioUrl
+          ? { ...lc, coverUrl: lc.coverUrl || tr.coverUrl, platformId: tr.platformId, provider: tr.provider, sources: tr.sources || lc.sources }
+          : tr;
+      });
       const curIn = list.some((tr) => tr.id === currentId);
       const playFrom = (i) => player.playTracks(list, i, { source: { kind: 'online', provider: o.provider, id: o.id, title: o.name } });
+      /* 「这首歌在不在本地」：封面墙 tile 的 tooltip 说一句（同时每张卡和每行都有可点的 LocalBadge） */
+      const localHint = (tr) => (isDownloadedTrack(libTracks, likesKeys, tr) ? t('localBadgeIn') : t('localBadgeOut'));
       const sub = platformName(t, o.provider)
         + (o.kind === 'collect' ? ' · ' + t('onlinePlCollect') : '')
         + ' · ' + fmt(t('onlinePlCount'), { n: o.trackCount || o.tracks.length });
@@ -12470,26 +12802,29 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
               : listMode === 'wall'
                 ? /* 封面墙形态：与曲库同一面 SongWall（同 tile / 同操作条）；在线曲目都有取流地址 → 每张卡永远可排队。 */
                   h(SongWall, {
-                    className: 'dshm-wall-compact', items: o.tracks.map((_tr, i) => list[i]),
-                    isCurrent: (tr) => currentId === tr.id, playing, t, likes, useLikes,
+                    className: 'dshm-wall-compact', items: list,
+                    isCurrent: (tr) => currentId === tr.id, playing, t, likes, useLikes, useLibrary, download, useDownload, useIngest,
+                    localBadge: true,
                     onOpenArtist: openArtistPage,
-                    onPlay: (tr) => playFrom(o.tracks.findIndex((x) => x.platformId === tr.platformId)), onToggle: player.toggle,
+                    onPlay: (tr) => playFrom(list.findIndex((x) => x.platformId === tr.platformId)), onToggle: player.toggle,
                     onQueue: (tr2, where) => (where === 'end' ? player.queueEnd(tr2) : player.playNext(tr2)),
+                    hintOf: localHint,
                   })
                 : h('div', { role: 'list' },
                     o.tracks.map((tr, i) => h(TrackRow, {
                       key: String(tr.platformId), track: list[i], index: i,
-                      isCurrent: currentId === list[i].id, playing,
-                      onPlay: () => playFrom(i), onToggle: player.toggle, likes, useLikes, t,
+                      isCurrent: currentId === list[i].id, playing, pending: currentId === list[i].id && loading && !playing,
+                      onPlay: () => playFrom(i), onToggle: player.toggle, likes, useLikes, useLibrary, download, useDownload, useIngest, t,
                       onPlayNext: (tr) => player.playNext(tr),
                       onQueueEnd: (tr) => player.queueEnd(tr),
+                      localBadge: true,
                     }))),
         o.busy ? h('div', { className: 'dshm-onpl-foot' }, t(o.tracks.length ? 'onlinePlLoadingMore' : 'onlinePlLoading'))
           : o.more ? h('div', { className: 'dshm-onpl-foot' },
               h('button', { type: 'button', className: 'dshm-chipbtn', onClick: () => online.loadMore() }, t('onlinePlLoadMore'))) : null);
     }
 
-    function TrackRow({ track, index, isCurrent, playing, onPlay, onToggle, onReveal, onOpenArtist, likes, useLikes, t, muted, pending, onAdd, addSlot, add, onRemove, onPlayNext, onQueueEnd, queueCtl, coverSize = 40 }) {
+    function TrackRow({ track, index, isCurrent, playing, onPlay, onToggle, onReveal, onOpenArtist, likes, useLikes, useLibrary, download, useDownload, useIngest, t, muted, pending, onAdd, addSlot, add, onRemove, onPlayNext, onQueueEnd, queueCtl, localBadge, coverSize = 40 }) {
       const curCtl = isCurrent && onToggle && !pending;
       const playCur = () => { if (curCtl) onToggle(); else onPlay(track, index); };
       return h('div', {
@@ -12573,7 +12908,11 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
               onClick: (e) => { e.stopPropagation(); onAdd(track); },
             }, icon);
           })()
-          : (addSlot ? h('span', { key: 'add', className: 'dshm-row-add-slot', 'aria-hidden': true }) : null),
+          : (addSlot
+            ? h('span', { key: 'add', className: 'dshm-row-add-slot', title: t('localBadgeInTitle'), role: 'img', 'aria-label': t('localBadgeIn') }, h(IconCheck, { size: 13 }))
+            : null),
+        /* 在线歌单 / 平台推荐 / 队列的行：「已下载 ✓ / 下载到本地 ⬇」状态与一键下载钮 */
+        localBadge ? h(LocalBadge, { key: 'local', t, item: track, likes, useLikes, useLibrary, download, useDownload, useIngest }) : null,
         /* §3.4：队列行悬停三颗（下一首播放 / 移到末尾 / 从队列移除），哪一颗不给就不出；
          * 别的列表里有可播地址的行给一颗「下一首播放」——插到正在放的那首后面 */
         queueCtl
@@ -13735,18 +14074,23 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       }
       /* 导入的 ♥ 还没有本地音频：点一下 = 先入库（走核实下载管线），而不是只报「无法播放」 */
       const knownHit = (item) => (item && item.source && item.source.status === 'found' && item.source.hit ? item.source.hit : null);
+      const likedPlaySeq = useRef(0);
       function playLiked(track) {
         if (!track.audioUrl) {
           /* §3.16 在线歌直接播（先取流后入库）：有条目 / 搜得到就开播平台流，取不到再回既有入库 / 提示流程；
            * inLibrary 为 true 的照旧直接播。整首优先：平台只给 30s 试听的不算取流结果（streamFirst 回 null）→ 先入库，
            * 入不了库才轮到试听（见 playLikedFallback）。 */
           if (warm && typeof warm.streamFirst === 'function' && track.inLibrary !== true) {
+            const seq = ++likedPlaySeq.current;
+            /* 点了新的歌立刻停掉上一首，不让上一首在寻源期间继续唱几秒 */
+            if (player && typeof player.pause === 'function') player.pause();
             setPlayNotice('');
             let why = ''; // 平台为什么给不出整首（§3.16 第 4 步）：回退入库 / 提示时先说这一句
             warm.streamFirst(track, (r) => { why = streamWhyText(t, r); }).then((stream) => {
+              if (seq !== likedPlaySeq.current) return;
               if (stream) { setPlayNotice(''); playLikedStream(track, stream); return; }
               playLikedFallback(track, why);
-            }).catch(() => playLikedFallback(track));
+            }).catch(() => { if (seq === likedPlaySeq.current) playLikedFallback(track); });
             return;
           }
           if (track.inLibrary === false && download) {
@@ -13754,6 +14098,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             return;
           }
         }
+        likedPlaySeq.current += 1;
         setPlayNotice('');
         const idx = likedPlayable.indexOf(track);
         player.playTracks(likedPlayable, idx >= 0 ? idx : 0, { source: { kind: 'likes' } });
@@ -13764,6 +14109,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           id: 'preview:' + likeKey(track),
           title: track.title, artist: track.artist, album: track.album,
           coverUrl: track.coverUrl || null, audioUrl: stream.audioUrl, duration: null,
+          durationMs: track.durationMs || null,
+          sources: track.sources || null,
           preview: !!stream.preview,
           clipStartMs: stream.clipStartMs == null ? null : stream.clipStartMs,
         }], 0, { source: { kind: 'likes' } });
@@ -13790,7 +14137,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const matchBody = (item, extra) => ({
         artist: item.artist, title: item.title,
         album: item.album || null, durationMs: item.durationMs || null, isrc: item.isrc || null,
-        key: item.key || null, ...(extra || {}),
+        key: item.key || null, ...(item.sources ? { sources: item.sources } : {}), ...(extra || {}),
       });
       async function addMissing(item, opts) {
         /* 十九期：这一行已在核实 / 排队 / 下载中 → 连点忽略（按钮此时已禁用，这里兜底双击 / 键盘重复触发） */
@@ -13939,6 +14286,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           isArtist
             ? h('span', { className: 'dshm-row-tail dshm-row-chev', 'aria-hidden': true }, h(IconChevronUp, { size: 14, style: { transform: 'rotate(90deg)' } }))
             : h('div', { className: 'dshm-row-remote-tail' },
+              h(LocalBadge, { t, item, likes, useLikes, useLibrary, download, useDownload, useIngest }),
               ...queueButtons(t, (it, where) => queueSong(it, where, player, tracks, warm, setPlayNotice, t), item, warm ? warm.isPending(item) : false, 14, 'dshm-row-remote-q'),
               h('button', {
                 type: 'button', className: 'dshm-chipbtn dshm-chipbtn-ghost',
@@ -14023,7 +14371,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           ? h('div', { className: 'dshm-list', ref: listRef, onScroll: (e) => {
               const el = (e && e.currentTarget) || null;
               if (el && online && typeof online.loadMore === 'function' && el.scrollTop + el.clientHeight >= el.scrollHeight - 240) online.loadMore();
-            } }, h(OnlinePlaylistView, { t, online, useOnline, player, usePlayer, likes, useLikes, listMode, openArtistPage }))
+            } }, h(OnlinePlaylistView, { t, online, useOnline, player, usePlayer, likes, useLikes, useLibrary, download, useDownload, useIngest, listMode, openArtistPage }))
           : h(PlaylistsSection, { t, playlists, usePlaylists, player, usePlayer, tracks, likes, useLikes, openArtistPage, genWish, onGenWishDone, listMode, openWish, onOpenWishDone,
             online, useOnline, gen: plGen, creating: plCreating, onGenChange: setPlGen, onCreatingChange: setPlCreating,
             onOpenIdChange: (id) => { playlistIdRef.current = id || null; reportLoc(); } });
@@ -14283,9 +14631,10 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
     /* ================================================================
      * 10. Now-playing view — hero + transport + queue
      * ================================================================ */
-    function NowPlayingView({ t, player, lyrics, usePlayer, useLyrics, openView, openArtistPage, artistImages, useArtistImages, likes, useLikes, rightTabWish, fixWish, onFixWishDone, openSource, coverAccent }) {
+    function NowPlayingView({ t, player, lyrics, usePlayer, useLyrics, useLibrary, download, useDownload, useIngest, openView, openArtistPage, artistImages, useArtistImages, likes, useLikes, rightTabWish, fixWish, onFixWishDone, openSource, coverAccent }) {
       const track = usePlayer((s) => s.track);
       const playing = usePlayer((s) => s.playing);
+      const loading = usePlayer((s) => !!s.loading);
       const resumable = usePlayer((s) => s.resumable); /* §3.2：摆回来的那一首，播放键叫「继续播放」 */
       const position = usePlayer((s) => s.position);
       const duration = usePlayer((s) => s.duration);
@@ -14346,22 +14695,21 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             h('div', { className: 'dshm-now-hero' },
               h(Cover, { track, className: 'dshm-now-cover' }),
               h('div', { className: 'dshm-now-meta' },
-                /* 三十三期④：「正在播的是哪张列表」说在这里（标准位置），点一下回到那张列表；曲库行 / 专辑 / 歌手页来的队列没有这张「列表」，不显示 */
-                sourceName || (src && (src.kind === 'playlist' || src.kind === 'online' || src.kind === 'likes' || src.kind === 'album'))
-                  ? h('div', { className: 'dshm-now-chips' },
-                    sourceName ? h('span', { className: 'dshm-source-chip' }, h(IconDisc, { size: 12 }), sourceName) : null,
-                    /* 三十五期：从专辑墙 / 专辑页起的队列——专辑没有「从这里打开」的通路（专辑页由曲库内部状态打开），所以只说不跳 */
-                    src && src.kind === 'album'
-                      ? h('span', { className: 'dshm-source-chip' }, h(IconDisc, { size: 12 }), fmt(t('nowFromAlbum'), { title: src.name || t('albumNone') }))
+                /* 三十三期④：「正在播的是哪张列表」说在这里（标准位置），点一下回到那张列表；并列显示「已下载 / 下载到本地」状态钮 */
+                h('div', { className: 'dshm-now-chips' },
+                  sourceName ? h('span', { className: 'dshm-source-chip' }, h(IconDisc, { size: 12 }), sourceName) : null,
+                  /* 三十五期：从专辑墙 / 专辑页起的队列——专辑没有「从这里打开」的通路（专辑页由曲库内部状态打开），所以只说不跳 */
+                  src && src.kind === 'album'
+                    ? h('span', { className: 'dshm-source-chip' }, h(IconDisc, { size: 12 }), fmt(t('nowFromAlbum'), { title: src.name || t('albumNone') }))
+                    : null,
+                  src && (src.kind === 'playlist' || src.kind === 'online')
+                    ? h('button', { type: 'button', className: 'dshm-source-chip dshm-source-chip-from', title: t('playlistOpen'), 'aria-label': t('playlistOpen') + ' · ' + (src.title || ''), onClick: () => openSource(src) },
+                      h(IconQueue, { size: 12 }), fmt(t('nowFromPlaylist'), { title: src.title || t('untitled') }))
+                    : src && src.kind === 'likes'
+                      ? h('button', { type: 'button', className: 'dshm-source-chip dshm-source-chip-from', title: t('favsTitle'), 'aria-label': t('favsTitle'), onClick: () => openSource(src) },
+                        h(IconHeart, { size: 12 }), t('nowFromLikes'))
                       : null,
-                    src && (src.kind === 'playlist' || src.kind === 'online')
-                      ? h('button', { type: 'button', className: 'dshm-source-chip dshm-source-chip-from', title: t('playlistOpen'), 'aria-label': t('playlistOpen') + ' · ' + (src.title || ''), onClick: () => openSource(src) },
-                        h(IconQueue, { size: 12 }), fmt(t('nowFromPlaylist'), { title: src.title || t('untitled') }))
-                      : src && src.kind === 'likes'
-                        ? h('button', { type: 'button', className: 'dshm-source-chip dshm-source-chip-from', title: t('favsTitle'), 'aria-label': t('favsTitle'), onClick: () => openSource(src) },
-                          h(IconHeart, { size: 12 }), t('nowFromLikes'))
-                        : null)
-                  : null,
+                  h(LocalBadge, { t, item: track, likes, useLikes, useLibrary, download, useDownload, useIngest, showText: true })),
                 h('h2', { className: 'dshm-now-title' }, track.title || t('untitled')),
                 h('p', { className: 'dshm-now-sub dshm-ellipsis' },
                   h('button', {
@@ -14392,7 +14740,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                     type: 'button', className: 'dshm-playbtn',
                     'aria-label': playing ? t('pause') : resumable ? t('resumePlay') : t('play'),
                     onClick: () => player.toggle(),
-                  }, h(playing ? IconPause : IconPlay, { size: 22 })),
+                  }, loading && !playing ? h(IconRefresh, { size: 20, className: 'dshm-spin' }) : h(playing ? IconPause : IconPlay, { size: 22 })),
                   h(IconButton, { label: t('next'), onClick: () => player.next() }, h(IconNext, { size: 20 })),
                   likes ? h('div', { className: 'dshm-now-actions', role: 'group', 'aria-label': t('nowLikesLabel') },
                     h(LikeButton, { t, item: track, likes, useLikes, size: 17, className: 'dshm-now-like' }),
@@ -14438,13 +14786,16 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                       /* 三十八期：封面墙形态的队列 = 一面 SongWall（同曲库 / 歌单的 tile 与操作条）；队列内重排仍在曲目单形态做 */
                       ? h('div', { className: 'dshm-queue-list dshm-queue-wall' },
                           h(SongWall, { className: 'dshm-wall-compact', items: queue, isCurrent: (tr, i) => i === queueIndex, playing,
-                            t, likes, useLikes, onPlay: (_tr, idx) => player.jumpTo(idx), onToggle: player.toggle, onOpenArtist: openArtistPage,
+                            t, likes, useLikes, useLibrary, download, useDownload, useIngest, localBadge: true,
+                            onPlay: (_tr, idx) => player.jumpTo(idx), onToggle: player.toggle, onOpenArtist: openArtistPage,
                             onQueue: (tr, where) => { const i = queue.indexOf(tr); if (i < 0) return; if (where === 'end') player.moveInQueue(i, queue.length - 1); else player.playQueueNext(i); } }))
                     : h('div', { className: 'dshm-queue-list' },
                         queue.map((tr, i) => h(TrackRow, {
                           key: (tr.id || '') + ':' + i, track: tr, index: i,
                           isCurrent: i === queueIndex, playing: playing && i === queueIndex,
+                          pending: i === queueIndex && loading && !playing,
                           onPlay: (_tr, idx) => player.jumpTo(idx), onToggle: player.toggle, onOpenArtist: openArtistPage, t,
+                          likes, useLikes, useLibrary, download, useDownload, useIngest, localBadge: true,
                           /* §3.4：正在放的那行没有「下一首播放」，已经是末行的不出「移到末尾」 */
                           queueCtl: {
                             onNext: i !== queueIndex ? () => player.playQueueNext(i) : null,
@@ -14578,7 +14929,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       return { key, pending, failed, pendingLabel, failLabel, statusText };
     }
 
-    function SongRow({ t, item, likes, useLikes, onPlay, onToggle, onOpenArtist, isCurrent, playing, showReason, warm, useWarm, onQueue }) {
+    function SongRow({ t, item, likes, useLikes, useLibrary, download, useDownload, useIngest, localBadge, onPlay, onToggle, onOpenArtist, isCurrent, playing, showReason, warm, useWarm, onQueue }) {
       const liked = useLikes((st) => !!st.keys[likeKey(item)]);
       /* 十期② / 三十期：这一行的缓存状态（转圈、排队、失败提示）来自 warm store，见 useWarmState。 */
       const { pending, failed, pendingLabel, failLabel, statusText } = useWarmState(item, warm, useWarm, t);
@@ -14630,6 +14981,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                 statusText ? h('span', { className: 'dshm-srow-status', title: statusText }, statusText) : null)
             : null),
         h('span', { className: 'dshm-srow-tail' },
+          localBadge ? h(LocalBadge, { t, item, likes, useLikes, useLibrary, download, useDownload, useIngest }) : null,
           queueBtns,
           h('button', {
             type: 'button',
@@ -14679,7 +15031,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
      * 封面即按钮（点 = 从这首起播整列；缓存中转圈、失败 ⚠ 可重试），下面一行歌名 + 歌手；
      * 悬停浮出统一操作条（队列 | 喜欢四钮，见 SongCardActions）；正在播放 = 品牌色环 + 左下角均衡器；
      * 探索类推荐在左上角挂场景标签。 */
-    function SongTile({ t, item, likes, useLikes, onPlay, onToggle, onOpenArtist, isCurrent, playing, warm, useWarm, tag, onQueue, hintOf }) {
+    function SongTile({ t, item, likes, useLikes, useLibrary, download, useDownload, useIngest, localBadge, onPlay, onToggle, onOpenArtist, isCurrent, playing, warm, useWarm, tag, onQueue, hintOf }) {
       const { pending, failed, pendingLabel, failLabel, statusText } = useWarmState(item, warm, useWarm, t);
       const playLabel = pending ? pendingLabel : failed ? failLabel : (isCurrent && playing ? t('pause') : t('previewLabel'));
       const hint = hintOf ? hintOf(item) : '';
@@ -14708,7 +15060,11 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             : h('span', { className: 'dshm-song-ico', 'aria-hidden': true }, h(failed ? IconAlert : isCurrent && playing ? IconPause : IconPlay, { size: 18 })),
           isCurrent && playing ? h('span', { className: 'dshm-song-eq', 'aria-hidden': true }, h('span', { className: 'dshm-eq dshm-eq-on' }, h('i'), h('i'), h('i'))) : null),
         h('div', { className: 'dshm-song-text', role: 'group', 'aria-label': fullName, onClick: handlePlay },
-          h('span', { className: 'dshm-srow-title dshm-ellipsis' }, item.title || t('untitled')),
+          localBadge
+            ? h('span', { className: 'dshm-song-titlerow' },
+                h('span', { className: 'dshm-srow-title dshm-ellipsis' }, item.title || t('untitled')),
+                h(LocalBadge, { t, item, likes, useLikes, useLibrary, download, useDownload, useIngest, size: 11 }))
+            : h('span', { className: 'dshm-srow-title dshm-ellipsis' }, item.title || t('untitled')),
           h('span', { className: 'dshm-srow-sub dshm-ellipsis' },
             onOpenArtist && item.artist
               ? h('button', {
@@ -14822,12 +15178,15 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       return IconSparkles;
     }
 
-    function PlatformRecoSection({ t, platformReco, usePlatformReco, player, usePlayer, likes, useLikes, openArtistPage, openSettings, openOnlinePlaylist }) {
+    function PlatformRecoSection({ t, platformReco, usePlatformReco, player, usePlayer, likes, useLikes, useLibrary, download, useDownload, useIngest, openArtistPage, openSettings, openOnlinePlaylist }) {
       const ps = usePlatformReco
         ? usePlatformReco((st) => st)
         : (platformReco && platformReco.source ? platformReco.source.getSnapshot() : null);
       const currentId = usePlayer((st) => (st.track ? st.track.id : null));
       const playing = usePlayer((st) => st.playing);
+      /* 「这首歌在不在本地」：每日推荐优先查本地曲库，再兜底喜欢表（与在线歌单 / LocalBadge 同口径） */
+      const libTracks = useLibrary ? useLibrary((st) => st.tracks || []) : [];
+      const likesKeys = useLikes ? useLikes((st) => st.keys || {}) : {};
       if (!platformReco || !ps || !Array.isArray(ps.platforms) || !ps.platforms.length) return null;
 
       const selectedId = ps.selected && ps.platforms.some((p) => p.id === ps.selected)
@@ -14842,7 +15201,13 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const authExpired = !!(data && data.authExpired);
       const signedIn = authExpired ? false : (data ? !!data.signedIn : !!meta.signedIn);
       const rawSongs = signedIn && data && Array.isArray(data.songs) ? data.songs : [];
-      const songs = rawSongs.map((tr) => platformReco.trackOf(selectedId, tr));
+      const songs = rawSongs.map((tr) => {
+        const mapped = platformReco.trackOf(selectedId, tr);
+        const lc = findLocalTrack(libTracks, mapped);
+        return lc && lc.audioUrl
+          ? { ...lc, coverUrl: lc.coverUrl || mapped.coverUrl, platformId: mapped.platformId, provider: mapped.provider, sources: mapped.sources || lc.sources }
+          : mapped;
+      });
       const playlists = signedIn && data && Array.isArray(data.playlists) ? data.playlists : [];
       const busy = entry.status === 'loading' || !!entry.refreshing;
 
@@ -14955,7 +15320,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                 h(SongWall, {
                   className: 'dshm-preco-wall',
                   items: songs,
-                  t, likes, useLikes,
+                  t, likes, useLikes, useLibrary, download, useDownload, useIngest, localBadge: true,
                   onPlay: (tr) => {
                     const idx = songs.findIndex((x) => x.id === tr.id);
                     playPlatformFrom(idx >= 0 ? idx : 0);
@@ -14965,6 +15330,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                   isCurrent: (tr) => currentId === tr.id,
                   playing,
                   onQueue: (tr, where) => (where === 'end' ? player.queueEnd(tr) : player.playNext(tr)),
+                  /* 每日推荐里的歌：tooltip 说一句在不在本地（与在线歌单同一口径） */
+                  hintOf: (tr) => (isDownloadedTrack(libTracks, likesKeys, tr) ? t('localBadgeIn') : t('localBadgeOut')),
                 }))
             : null,
           caps.recommendedPlaylists && playlists.length
@@ -14997,7 +15364,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       }, bar, body);
     }
 
-    function RecoView({ t, reco, download, player, library, likes, preview, history, openArtistPage, warm, platformReco, usePlatformReco, openSettings, openOnlinePlaylist, useReco, useDownload, useLibrary, useLikes, usePlayer, useHistory, useWarm, arcRadius, openDetails, onStage }) {
+    function RecoView({ t, reco, download, player, library, likes, preview, history, openArtistPage, warm, platformReco, usePlatformReco, openSettings, openOnlinePlaylist, useReco, useDownload, useIngest, useLibrary, useLikes, usePlayer, useHistory, useWarm, arcRadius, openDetails, onStage }) {
       const s = useReco((st) => st);
       const ps = usePlatformReco
         ? usePlatformReco((st) => st)
@@ -15100,7 +15467,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       function songRows(list, showReason, queue = list) {
         if (!list.length) return h('div', { className: 'dshm-lyrics-hint' }, t('recoSectionEmpty'));
         return list.map((item, i) => h(SongRow, {
-          key: i, t, item, likes, useLikes,
+          key: i, t, item, likes, useLikes, useLibrary, download, useDownload, useIngest, localBadge: true,
           onPlay: (it) => playListFrom(queue, it),
           onToggle: () => player.toggle(),
           onOpenArtist: openArtistPage, showReason,
@@ -15127,7 +15494,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       }
       function wallOf(list, queue = list, tagOf) {
         return h(SongWall, {
-          items: list, tagOf, t, likes, useLikes,
+          items: list, tagOf, t, likes, useLikes, useLibrary, download, useDownload, useIngest, localBadge: true,
           onPlay: (it) => playListFrom(queue, it),
           onToggle: () => player.toggle(),
           onOpenArtist: openArtistPage,
@@ -15160,7 +15527,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           const pSongs = selSigned && selData && Array.isArray(selData.songs) ? selData.songs.map((tr) => platformReco.trackOf(selId, tr)) : [];
           const pVis = pSongs.slice(0, RECORD_PREVIEW_COUNT);
           const pRows = pVis.map((tr, idx) => h(SongRow, {
-            key: tr.id, t, item: tr, likes, useLikes,
+            key: tr.id, t, item: tr, likes, useLikes, useLibrary, download, useDownload, useIngest, localBadge: true,
             onPlay: () => player.playTracks(pSongs, idx, { source: { kind: 'platform-reco', provider: selId, title: platformName(t, selId) } }),
             onToggle: () => player.toggle(),
             onOpenArtist: openArtistPage, showReason: false,
@@ -15316,7 +15683,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         /* 平台推荐独立于本地推荐状态：即使本地处于冷启动 / 生成中 / 失败，切到「平台」也能直接收听。 */
         pageBody = h('div', { className: 'dshm-flow' },
           h(PlatformRecoSection, {
-            key: 'platform-reco', t, platformReco, usePlatformReco, player, usePlayer, likes, useLikes,
+            key: 'platform-reco', t, platformReco, usePlatformReco, player, usePlayer, likes, useLikes, useLibrary, download, useDownload, useIngest,
             openArtistPage, openSettings, openOnlinePlaylist,
           }));
       } else if (s.status === 'generating') {
@@ -15449,7 +15816,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
     /* ================================================================
      * 11a2. Artist page (V3): profile + songs, play/preview + like
      * ================================================================ */
-    function ArtistPageView({ t, reco, player, likes, preview, library, openView, openArtistPage, goBack, backLabel, artistImages, artistPage, warm, useUi, useLikes, useLibrary, usePlayer, useWarm, useArtistImages, useArtistPage }) {
+    function ArtistPageView({ t, reco, player, likes, preview, library, download, openView, openArtistPage, goBack, backLabel, artistImages, artistPage, warm, useUi, useLikes, useLibrary, usePlayer, useWarm, useArtistImages, useArtistPage, useDownload, useIngest }) {
       const name = useUi((s) => s.artistName);
       const tracks = useLibrary((st) => st.tracks);
       const currentId = usePlayer((st) => (st.track ? st.track.id : null));
@@ -15552,7 +15919,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                     ? h('div', { className: 'dshm-lyrics-hint' }, t('artistNoSongs'))
                     /* 三十二期：歌曲从文字行改成封面墙（与推荐页同一套 tile：点一下从这首起播、缓存中转圈、失败 ⚠） */
                     : h(SongWall, {
-                      items: songs, t, likes, useLikes, warm, useWarm, playing,
+                      items: songs, t, likes, useLikes, useLibrary, download, useDownload, useIngest, localBadge: true, warm, useWarm, playing,
                       isCurrent: (item) => isCur(item),
                       onPlay: (it) => playListFrom(songs, it),
                       onToggle: () => player.toggle(),
@@ -17188,10 +17555,17 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         return () => ui.set({ panelActive: false });
       }, [ui]);
 
+      /* 全局单曲下载的候选确认弹窗（在线歌单 / 平台推荐 / 播放栏 / 正在播放 / 迷你条等非喜欢页触发下载时使用） */
+      const dlPicker = useDownload ? useDownload((s) => s.picker || null) : null;
+      const dlPicking = useDownload ? useDownload((s) => !!s.picking) : false;
+      const dlPickerNode = dlPicker && download && typeof download.pickCandidate === 'function'
+        ? h(MatchPicker, { t, picker: dlPicker, busy: dlPicking, onPick: (c) => download.pickCandidate(c), onCancel: () => download.closePicker() })
+        : null;
+
       /* 底部播放栏：有已加载曲目就显示（暂停也显示，不随播放状态跳动）。设置页同样铺——
        * 悬浮条在面板内一律让位，这里若没有走带，设置页就成了唯一一处控制不了播放的地方。 */
       const bar = hasTrack
-        ? h(PlayBar, { t, player, lyrics, useLyrics, likes, useLikes, usePlayer, openNow: () => openView('now'), openLyricsFix: () => openView('now', { lyricsFix: true }), openArtistPage, miniHidden, setMiniHidden })
+        ? h(PlayBar, { t, player, lyrics, useLyrics, likes, useLikes, useLibrary, download, useDownload, useIngest, usePlayer, openNow: () => openView('now'), openLyricsFix: () => openView('now', { lyricsFix: true }), openArtistPage, miniHidden, setMiniHidden })
         : null;
 
       const settings = view === 'settings' ? h(SettingsView, {
@@ -17263,8 +17637,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       };
       const recoProps = { t, reco, platformReco, download, player, library, likes, preview, history, openArtistPage, warm,
         openSettings, openOnlinePlaylist,
-        useReco, usePlatformReco, useDownload, useLibrary, useLikes, usePlayer, useHistory, useWarm };
-      const nowProps = { t, player, lyrics, usePlayer, useLyrics, openView, openArtistPage, artistImages, useArtistImages, likes, useLikes, openSource, coverAccent };
+        useReco, usePlatformReco, useDownload, useIngest, useLibrary, useLikes, usePlayer, useHistory, useWarm };
+      const nowProps = { t, player, lyrics, usePlayer, useLyrics, useLibrary, download, useDownload, useIngest, openView, openArtistPage, artistImages, useArtistImages, likes, useLikes, openSource, coverAccent };
       const body = view === 'library'
         /* 三十六期：tabWish 之外再带专辑 / 搜索词两个愿望（返回时原样恢复）；onLocChange 收曲库「现在在哪」——离开时压栈，返回时从这里回到原位 */
         ? h(LibraryView, { ...libraryProps, tabWish: libTabWish, focusSearch: record && recordSearch,
@@ -17273,7 +17647,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         : view === 'reco'
           ? h(RecoView, { ...recoProps, onStage: record })
           : view === 'artist'
-            ? h(ArtistPageView, { t, reco, player, likes, preview, library, openView, openArtistPage, goBack, backLabel, artistImages, artistPage, warm, useUi, useLikes, useLibrary, usePlayer, useWarm, useArtistImages, useArtistPage })
+            ? h(ArtistPageView, { t, reco, player, likes, preview, library, download, openView, openArtistPage, goBack, backLabel, artistImages, artistPage, warm, useUi, useLikes, useLibrary, usePlayer, useWarm, useArtistImages, useArtistPage, useDownload, useIngest })
             : view === 'history'
               ? h(HistoryView, { t, history, player, openArtistPage, artistImages, likes, useHistory, useLibrary, useArtistImages, useLikes, usePlayer, warm, useWarm })
               : view === 'now' ? h(NowPlayingView, { ...nowProps, rightTabWish: record && recordQueue ? 'queue' : null, fixWish: !!lyricsFixWish, onFixWishDone: () => ui.set({ lyricsFix: false }) }) : null;
@@ -17308,6 +17682,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
               bar: view === 'now' ? null : bar,
             }, settings || body) : null),
           wechatNode,
+          dlPickerNode,
           toastNode);
       }
 
@@ -17341,6 +17716,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           h('div', { className: 'dshm-body', role: 'tabpanel' }, body),
           bar),
         wechatNode,
+        dlPickerNode,
         toastNode);
     }
 
@@ -17427,9 +17803,10 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         onClick: () => player.cycleSleep(),
       }, h(IconMoon, { size }));
     }
-    function PlayBar({ t, player, lyrics, useLyrics, likes, useLikes, usePlayer, openNow, openLyricsFix, openArtistPage, miniHidden, setMiniHidden }) {
+    function PlayBar({ t, player, lyrics, useLyrics, likes, useLikes, useLibrary, download, useDownload, useIngest, usePlayer, openNow, openLyricsFix, openArtistPage, miniHidden, setMiniHidden }) {
       const track = usePlayer((s) => s.track);
       const playing = usePlayer((s) => s.playing);
+      const loading = usePlayer((s) => !!s.loading);
       const position = usePlayer((s) => s.position);
       const seekVersion = usePlayer((s) => s.seekVersion);
       const duration = usePlayer((s) => s.duration);
@@ -17545,6 +17922,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                 className: 'dshm-playbar-badge dshm-playbar-fullbadge',
                 title: fmt(t('fullSwapBadgeTitle'), { to: platformName(t, track.fullFrom.provider) }),
               }, fmt(t('fullSwapBadge'), { to: platformName(t, track.fullFrom.provider) })) : null,
+              /* 任何在播曲目都标出是否已在本地下载：已下载 = 绿 ✓；未下载 = 可直接点 ⬇ 下载到本地 */
+              h(LocalBadge, { t, item: track, likes, useLikes, useLibrary, download, useDownload, useIngest }),
               /* §3.3 睡眠定时器：倒计时（或「播完这首停」）挂在歌名旁 */
               sleepText ? h('span', { className: 'dshm-playbar-badge dshm-playbar-sleepbadge', title: t('sleepTitle') }, sleepText) : null,
               resumeText ? h('span', { className: 'dshm-playbar-badge dshm-playbar-resumebadge', title: t('resumeAtTitle') }, resumeText) : null),
@@ -17566,7 +17945,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
               'aria-label': playing ? t('pause') : resumable ? t('resumePlay') : t('play'),
               title: playing ? t('pause') : resumable ? t('resumePlay') : t('play'),
               onClick: () => player.toggle(),
-            }, h(playing ? IconPause : IconPlay, { size: 16 })),
+            }, loading && !playing ? h(IconRefresh, { size: 15, className: 'dshm-spin' }) : h(playing ? IconPause : IconPlay, { size: 16 })),
             h(IconButton, { label: t('next'), onClick: () => player.next() }, h(IconNext, { size: 16 }))),
           h('div', { className: 'dshm-playbar-seek' },
             h('span', { className: 'dshm-time' }, formatTime(position)),
@@ -17608,11 +17987,12 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
     /* ================================================================
      * 14. Mini player (shell.overlay — mounted across navigation)
      * ================================================================ */
-    function MiniPlayer({ t, player, lyrics, artistImages, likes, useLikes, usePlayer, useUi, useLyrics, useArtistImages, openNow, openLyricsFix, openArtistPage, setMiniHidden, setMiniCollapsed, publishRect, coverAccent }) {
+    function MiniPlayer({ t, player, lyrics, artistImages, likes, useLikes, useLibrary, download, useDownload, useIngest, usePlayer, useUi, useLyrics, useArtistImages, openNow, openLyricsFix, openArtistPage, setMiniHidden, setMiniCollapsed, publishRect, coverAccent }) {
       const track = usePlayer((s) => s.track);
       /* §3.13：迷你条的底纹和进度条跟封面主色走；取不到回主题品牌色 */
       const coverAccentColor = useCoverAccent(coverAccent, track ? track.coverUrl : null);
       const playing = usePlayer((s) => s.playing);
+      const loading = usePlayer((s) => !!s.loading);
       const position = usePlayer((s) => s.position);
       const duration = usePlayer((s) => s.duration);
       const error = usePlayer((s) => s.error);
@@ -17930,11 +18310,13 @@ const DRAG_THRESHOLD = 4;
           },
             h(Cover, { track, size: 36 }),
             h('span', { className: 'dshm-mini-text' },
-              h('button', {
-                type: 'button', className: 'dshm-mini-titlebtn dshm-mini-title dshm-ellipsis',
-                onClick: (e) => { e.stopPropagation(); openNow(); },
-                title: t('openNow'), 'aria-label': t('openNow'),
-              }, track.title),
+              h('span', { className: 'dshm-mini-titlerow' },
+                h('button', {
+                  type: 'button', className: 'dshm-mini-titlebtn dshm-mini-title dshm-ellipsis',
+                  onClick: (e) => { e.stopPropagation(); openNow(); },
+                  title: t('openNow'), 'aria-label': t('openNow'),
+                }, track.title),
+                h(LocalBadge, { t, item: track, likes, useLikes, useLibrary, download, useDownload, useIngest, size: 11 })),
               artistBtn)),
           /* 只留 4 个高频核心控制：上一首 / 播放暂停 / 下一首 / ♥。
            * 播放模式、收起、隐藏这些低频「窗口与设定」动作收进 ··· 菜单，歌名区从 93px 回到 200px+。 */
@@ -17943,7 +18325,7 @@ const DRAG_THRESHOLD = 4;
             h(IconButton, {
               label: playing ? t('pause') : resumable ? t('resumePlay') : t('play'), className: 'dshm-mini-play',
               onClick: () => player.toggle(),
-            }, h(playing ? IconPause : IconPlay, { size: 16 })),
+            }, loading && !playing ? h(IconRefresh, { size: 15, className: 'dshm-spin' }) : h(playing ? IconPause : IconPlay, { size: 16 })),
             h(IconButton, { label: t('next'), onClick: () => player.next() }, h(IconNext, { size: 15 })),
             /* ♥：与曲库行、正在播放页同一套语义（喜欢才入库）。👎 不占条面（离「下一首」太近容易误触），收在 ··· 菜单里。 */
             likes ? h(LikeButton, { t, item: track, likes, useLikes, size: 14, className: 'dshm-mini-like' }) : null,
@@ -18436,6 +18818,9 @@ const DRAG_THRESHOLD = 4;
       let syncAfterDownload = null;
       const downloadService = createDownloadService(api, () => {
         if (syncAfterDownload) syncAfterDownload();
+      }, {
+        t,
+        toast: (text, kind) => { try { ui.set({ toast: { kind: kind || 'queue', text, at: Date.now() } }); } catch { /* ignore */ } },
       });
       const syncService = createSyncService(api);
       const historyService = createHistoryService(api);
@@ -18811,8 +19196,9 @@ const DRAG_THRESHOLD = 4;
         if (!box || typeof box.querySelector !== 'function') return false;
         return scrollRowIntoView(box.querySelector('.dshm-queue-list'), box.querySelector('.dshm-row-current'), true);
       }
-      function ComposerPopover({ t, player, usePlayer, id, style, anchor, track, playing, btnRef, popRef, onClose, lyrics, likes, useLyrics, useLikes, openNow, openLyricsFix, openArtistPage }) {
+      function ComposerPopover({ t, player, usePlayer, id, style, anchor, track, playing, btnRef, popRef, onClose, lyrics, likes, download, useLyrics, useLikes, useLibrary, useDownload, useIngest, openNow, openLyricsFix, openArtistPage }) {
         const resumable = usePlayer((s) => s.resumable); /* §3.2：摆回来的那一首，播放键叫「继续播放」 */
+        const loading = usePlayer((s) => !!s.loading);
         const duration = usePlayer((s) => s.duration) || 0;
         const position = usePlayer((s) => s.position) || 0;
         const volume = usePlayer((s) => s.volume);
@@ -18920,7 +19306,9 @@ const DRAG_THRESHOLD = 4;
               h('button', { type: 'button', className: 'dshm-pop-cover', title: t('openNow'), 'aria-label': t('openNow'), onClick: go(openNow) },
                 h(Cover, { track, size: 32 })),
               h('div', { className: 'dshm-pop-meta' },
-                h('button', { type: 'button', className: 'dshm-pop-title', title, onClick: go(openNow) }, title),
+                h('div', { className: 'dshm-pop-titlerow' },
+                  h('button', { type: 'button', className: 'dshm-pop-title', title, onClick: go(openNow) }, title),
+                  h(LocalBadge, { t, item: track, likes, useLikes, useLibrary, download, useDownload, useIngest, size: 11 })),
                 track.artist
                   ? h('button', { type: 'button', className: 'dshm-mini-artist', title: track.artist, onClick: go(() => openArtistPage(track.artist)) }, track.artist)
                   : null),
@@ -18983,7 +19371,7 @@ const DRAG_THRESHOLD = 4;
                   h(muted || !volume ? IconMute : IconVolume, { size: 15 })),
                 h(Slider, { value: muted ? 0 : volume, label: t('volume'), className: 'dshm-pop-vol', onChange: (v) => player.setVolume(v) }))))));
       }
-      function ComposerControls({ t, player, ui, usePlayer, useUi, lyrics, likes, useLyrics, useLikes, openNow, openLyricsFix, openArtistPage }) {
+      function ComposerControls({ t, player, ui, usePlayer, useUi, lyrics, likes, download, useLyrics, useLikes, useLibrary, useDownload, useIngest, openNow, openLyricsFix, openArtistPage }) {
         const on = useUi((s) => s.composerControls);
         const track = usePlayer((s) => s.track);
         const playing = usePlayer((s) => s.playing);
@@ -19015,7 +19403,7 @@ const DRAG_THRESHOLD = 4;
             ? h(ComposerPopover, {
               t, player, usePlayer, id: popId, style: pop ? pop.style : null, anchor: pop ? pop.anchor : null,
               track, playing, btnRef, popRef, onClose: () => setOpen(false),
-              lyrics, likes, useLyrics, useLikes, openNow, openLyricsFix, openArtistPage,
+              lyrics, likes, download, useLyrics, useLikes, useLibrary, useDownload, useIngest, openNow, openLyricsFix, openArtistPage,
             })
             : null);
       }
@@ -19042,9 +19430,12 @@ const DRAG_THRESHOLD = 4;
         try {
           return h(ComposerBoundary, null, h(ComposerControls, {
             t: props.t, player, ui, usePlayer, useUi,
-            lyrics: props.lyrics, likes: props.likes,
+            lyrics: props.lyrics, likes: props.likes, download: props.download,
             useLyrics: props.useLyrics || (typeof props.lyrics === 'function' ? props.lyrics : null),
             useLikes: props.useLikes || (typeof props.likes === 'function' ? props.likes : null),
+            useLibrary: props.useLibrary || (typeof props.library === 'function' ? props.library : null),
+            useDownload: props.useDownload || (typeof props.download === 'function' ? props.download : null),
+            useIngest: props.useIngest || (typeof props.ingest === 'function' ? props.ingest : null),
             openNow: props.openNow, openLyricsFix: props.openLyricsFix, openArtistPage: props.openArtistPage,
           }));
         } catch { return null; }
@@ -19147,14 +19538,14 @@ const DRAG_THRESHOLD = 4;
         id: 'dsh-music.mini-player',
         locale: NS,
         inject: () => ({
-          player, lyrics: lyricsService, artistImages: artistImageService, likes: likesService, setMiniHidden, setMiniCollapsed, goBack, openView,
+          player, lyrics: lyricsService, artistImages: artistImageService, likes: likesService, download: downloadService, setMiniHidden, setMiniCollapsed, goBack, openView,
           openNow: () => { openView('now'); ctx.layout.selectPanel(PANEL_ID); },
           /* 迷你条 ··· 里的「歌词不对」：迷你条在面板外，要先把音乐面板选中，再让「正在播放」把修正弹窗打开 */
           openLyricsFix: () => { openView('now', { lyricsFix: true }); ctx.layout.selectPanel(PANEL_ID); },
           openArtistPage: (name) => { if (!name) return; openArtistPage(name); ctx.layout.selectPanel(PANEL_ID); },
           publishRect: (rect) => ui.set({ miniRect: rect }),
           coverAccent, /* §3.13：迷你条的强调色跟封面走 */
-          hooks: { player: player.source, ui, lyrics: lyricsService.source, artistImages: artistImageService.source, likes: likesService.source },
+          hooks: { player: player.source, ui, lyrics: lyricsService.source, artistImages: artistImageService.source, likes: likesService.source, library: library.source, download: downloadService.source, ingest: ingestService.source },
         }),
       }, MiniPlayer)), 'dsh-music: mini player');
 
@@ -19176,12 +19567,12 @@ const DRAG_THRESHOLD = 4;
         id: 'dsh-music.composer-controls',
         locale: NS,
         inject: () => ({
-          player, lyrics: lyricsService, likes: likesService, ui,
+          player, lyrics: lyricsService, likes: likesService, download: downloadService, ui,
           /* 迷你页在面板外：去整页（正在播放 / 歌词修正 / 歌手页）要先把音乐面板选中，同迷你条的 inject */
           openNow: () => { openView('now'); ctx.layout.selectPanel(PANEL_ID); },
           openLyricsFix: () => { openView('now', { lyricsFix: true }); ctx.layout.selectPanel(PANEL_ID); },
           openArtistPage: (name) => { if (!name) return; openArtistPage(name); ctx.layout.selectPanel(PANEL_ID); },
-          hooks: { player: player.source, ui, lyrics: lyricsService.source, likes: likesService.source }, /* ui 本身就是 store（同 main / 迷你条的 inject） */
+          hooks: { player: player.source, ui, lyrics: lyricsService.source, likes: likesService.source, library: library.source, download: downloadService.source, ingest: ingestService.source }, /* ui 本身就是 store（同 main / 迷你条的 inject） */
         }),
       }, ComposerRoot)), 'dsh-music: composer controls');
 

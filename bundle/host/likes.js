@@ -176,14 +176,28 @@ export function createLikes({ storage, library, download, logger, history, platf
     const wasRemoved = Boolean(data.removed[key])
     if (wasRemoved) delete data.removed[key]
 
+    const extraSources = (() => {
+      if (!input.sources || typeof input.sources !== 'object' || Array.isArray(input.sources)) return null
+      const out = {}
+      for (const p of ['netease', 'qq', 'qishui']) {
+        const s = input.sources[p]
+        const id = s && typeof s === 'object' ? s.id : null
+        if (id != null && String(id).trim()) out[p] = { id: String(id).trim().slice(0, 64), likedAt: Date.now() }
+      }
+      return Object.keys(out).length ? out : null
+    })()
+
     if (local) {
-      if (!data.items[key]) data.items[key] = withIsrc({ key, artist, title, album, durationMs, likedAt: Date.now() }, isrc)
+      if (!data.items[key]) data.items[key] = withIsrc({ key, artist, title, album, durationMs, likedAt: Date.now(), ...(extraSources ? { sources: extraSources } : {}) }, isrc)
+      else if (extraSources) data.items[key].sources = { ...extraSources, ...(data.items[key].sources || {}) }
       await persist()
       return { key, liked: true, disliked: false, trackId: local.id, inLibrary: true, already: true }
     }
 
     // 不在曲库 → 喜欢才下载入库（需有效核实记录）
-    const entry = withIsrc({ key, artist, title, album, durationMs, likedAt: Date.now() }, isrc)
+    const prevSources = data.items[key] && data.items[key].sources && typeof data.items[key].sources === 'object' ? data.items[key].sources : null
+    const mergedSources = extraSources || prevSources ? { ...(extraSources || {}), ...(prevSources || {}) } : null
+    const entry = withIsrc({ key, artist, title, album, durationMs, likedAt: Date.now(), ...(mergedSources ? { sources: mergedSources } : {}) }, isrc)
     data.items[key] = entry
     await persist()
     const v = input.verification

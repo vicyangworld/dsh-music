@@ -131,8 +131,8 @@ export function apply(ctx, config = {}) {
   // §3.16 同时喂给 likes（playSource）：没有平台 id 的喜欢条目靠它到平台搜出播放 id 再直接播。
   const platformVerify = createPlatformVerifier({ providers: providerInstances, logger })
   const likes = createLikes({ storage, library, download, logger, history, platform: platformVerify })
-  // 十七期：导入曲目的「正宗音源」匹配器（结构化 MB 查询链 + 偏好原版评分 + 核实留档）；后台扫描与「入库」按钮/候选弹窗共用
-  const matcher = createMatch({ storage, likes, logger })
+  // 十七期：导入曲目的「正宗音源」匹配器（结构化 MB 查询链 + 偏好原版评分 + 核实留档）；后台扫描与「入库 / 下载」按钮/候选弹窗共用
+  const matcher = createMatch({ storage, likes, platform: platformVerify, logger })
   const sourceScan = createSourceScan({ likes, matcher, logger, storage, platform: platformVerify })
   // 十八期：喜欢列表「一键入库」任务（逐首核实音源 → 成批交给下载管线；一键入库 N 首 / 空态主按钮 / 点歌置顶共用）
   // 0.8.12 平台核实层：MB 没收录、但来自网易云 / QQ 导入的喜欢曲目，到自己平台的歌曲页核实（公开接口，不用登录态）；后台扫描与一键入库共用

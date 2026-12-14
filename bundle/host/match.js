@@ -198,8 +198,30 @@ export function sanitizeCandidate(hit, detail) {
   }
 }
 
-export function createMatch({ storage, likes, logger, now = () => Date.now(), fetchJson = mbJson } = {}) {
+const PLATFORM_KEYS = ['netease', 'qq', 'qishui']
+function sanitizeSources(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const out = {}
+  for (const p of PLATFORM_KEYS) {
+    const entry = raw[p]
+    const id = entry && typeof entry === 'object' ? entry.id : null
+    if (id != null && String(id).trim()) out[p] = { id: String(id).trim().slice(0, 64) }
+  }
+  return Object.keys(out).length ? out : null
+}
+
+export function createMatch({ storage, likes, platform = null, logger, now = () => Date.now(), fetchJson = mbJson } = {}) {
   const warn = (msg) => logger?.warn?.(msg)
+  /** 最近返回给弹窗的候选（在线歌单 / 平台推荐等未进 likes.json 的曲目也能走 pick 确认入库） */
+  const recentCandidates = new Map()
+  function rememberCandidates(list) {
+    for (const c of list || []) {
+      if (!c || !c.id || !c.verification) continue
+      recentCandidates.delete(c.id)
+      recentCandidates.set(c.id, c)
+    }
+    while (recentCandidates.size > 100) recentCandidates.delete(recentCandidates.keys().next().value)
+  }
 
   async function archive(items) {
     if (!storage) return
@@ -209,22 +231,40 @@ export function createMatch({ storage, likes, logger, now = () => Date.now(), fe
     }
   }
 
-  /** 当场匹配一首。opts: { deep, deepOnMiss, key, pick }。返回 { hit, candidates, level, query, searched }。
+  /** 当场匹配一首。opts: { deep, deepOnMiss, key, pick, tryPlatform }。返回 { hit, candidates, level, query, searched }。
+   *  - tryPlatform=true（交互式下载 / 入库路由）：若条目带平台来源 id（网易云 / QQ / 汽水），优先走平台公开歌曲页核实并留档，
+   *    没命中再回退 MusicBrainz 查询链——在线歌单 / 平台推荐里的华语新歌 / OST 也能直接核实入库。
    *  - deep=false 只走浅链；deepOnMiss=true 时浅链连「歌名对得上」的候选都没有（fallback 为空）才继续走 deep 级 ——
    *    浅链已有候选只是歌手对不上时不再多花 3 个请求（deep 级会带回同一批）。一键入库用它：不漏掉「MB 署名和平台不同」的歌。
    *  - 有 key：结果写回 likes.json 的 source（found 带 hit；none 带最接近的 candidates，供弹窗/下次直接用）。
-   *  - pick：用户在弹窗里选了某个候选 id → 从上次写回的候选里取，核实留档后写回 found。 */
-  async function match(item, { deep = true, deepOnMiss = false, key = null, pick = null } = {}) {
+   *  - pick：用户在弹窗里选了某个候选 id → 从上次写回的候选或近期缓存里取，核实留档后写回 found。 */
+  async function match(item, { deep = true, deepOnMiss = false, key = null, pick = null, tryPlatform = false } = {}) {
     const prev = key && likes ? await likes.get(key) : null
     const prevSource = prev && prev.source && typeof prev.source === 'object' ? prev.source : null
     if (pick) {
-      const pool = [prevSource && prevSource.hit, ...(prevSource && Array.isArray(prevSource.candidates) ? prevSource.candidates : [])]
+      const pool = [prevSource && prevSource.hit, ...(prevSource && Array.isArray(prevSource.candidates) ? prevSource.candidates : []), recentCandidates.get(pick)]
       const chosen = pool.find((c) => c && c.id === pick && c.verification && c.artist && c.title)
       if (!chosen) { const e = new Error('候选不存在或已过期，请重新搜索'); e.status = 404; throw e }
       await archive([chosen])
       const hit = sanitizeHit(chosen)
       if (key && likes) await likes.setSource(key, { status: 'found', checkedAt: now(), query: prevSource ? prevSource.query : null, level: 'pick', hit, v: SCAN_VERSION })
       return { hit, candidates: [], level: 'pick', query: prevSource ? prevSource.query : null, searched: [] }
+    }
+    if (tryPlatform && platform && typeof platform.verify === 'function') {
+      const sources = sanitizeSources(item && item.sources) || sanitizeSources(prev && prev.sources)
+      const candItem = sources ? { ...item, sources } : item
+      if (typeof platform.canVerify !== 'function' || platform.canVerify(candItem)) {
+        let pr = null
+        try { pr = await platform.verify(candItem) } catch (err) { warn(`dsh-music: 平台核实失败，回退 MusicBrainz: ${err.message}`) }
+        if (pr && pr.hit && pr.hit.verification) {
+          const hit = sanitizeHit(pr.hit)
+          await archive([hit])
+          if (key && likes) {
+            await likes.setSource(key, { status: 'found', checkedAt: now(), query: null, level: 'platform', hit, candidates: [], v: SCAN_VERSION })
+          }
+          return { hit, candidates: [], level: 'platform', query: null, searched: ['platform'] }
+        }
+      }
     }
     const chain = buildQueryChain(item)
     const searched = []
@@ -269,6 +309,7 @@ export function createMatch({ storage, likes, logger, now = () => Date.now(), fe
       query: chosen ? query : (fallbackDetails ? fallbackDetails.query : null),
       searched,
     }
+    rememberCandidates(out.candidates)
     if (key && likes) {
       await likes.setSource(key, {
         status: hit ? 'found' : 'none',
@@ -327,10 +368,12 @@ export function registerMatchRoutes(webServer, { match, logger }) {
           album: typeof body.album === 'string' ? body.album : null,
           durationMs: Number.isFinite(body.durationMs) ? body.durationMs : null,
           isrc: typeof body.isrc === 'string' ? body.isrc : null,
+          sources: sanitizeSources(body.sources),
         }, {
           deep: body.deep !== false,
           key: typeof body.key === 'string' && body.key ? body.key : null,
           pick: typeof body.pick === 'string' && body.pick ? body.pick : null,
+          tryPlatform: true,
         }))
       } catch (err) {
         if (err.status) return sendJson(res, err.status, { error: err.message })
