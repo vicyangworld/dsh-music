@@ -1,12 +1,46 @@
 /** 收听历史：append-only JSONL，仅存 ~/.dsh/dsh-music/history.jsonl，不上传。
  * 每条含 trackId/artist/title/timestamp/completion(0-1)/skipped/reason/durationSeconds。
  * trackId 必须存在于曲库索引（S1-003：不记录未知 id）。
- * 五期：GET /api/history/stats 只读聚合（totalSeconds 按 时长×完整度 估算）。 */
-import { appendFile, readFile } from 'node:fs/promises'
+ * 五期：GET /api/history/stats 只读聚合（totalSeconds 按 时长×完整度 估算）。
+ * 图表模式：同一接口带 range 时走 chartStats（按范围切窗 + 和上一周期对比），不带 range 的那份聚合原样不动；
+ * 口径见 docs/收听统计图表模式-设计方案.md。 */
+import { appendFile, readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { normalizeZh } from './t2s.js'
 
-export function createHistory({ storage, library, logger }) {
+/* ---- 图表模式（收听统计「图表」形态）----
+ * 范围：天数固定的三个是「含今天的 N 个自然日」；ytd = 今年 1 月 1 日至今；all = 记录起点至今（没有上一期）。
+ * 自然日按主机本地时区切；日与日之间一律用 Date 构造器加减，不用毫秒数加减（夏令时那天不是 24 小时）。 */
+export const CHART_RANGES = Object.freeze(['7d', '30d', '90d', 'ytd', 'all'])
+const CHART_DAYS = { '7d': 7, '30d': 30, '90d': 90 }
+const CHART_TOP = 20
+const CHART_SPARK = 30
+const DAY_MS = 86400000
+const pad2 = (n) => String(n).padStart(2, '0')
+export const isChartRange = (range) => typeof range === 'string' && CHART_RANGES.includes(range)
+const dayStartOf = (ts) => { const d = new Date(ts); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() }
+const addDays = (ts, n) => { const d = new Date(ts); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n).getTime() }
+const dateKeyOf = (ts) => { const d = new Date(ts); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}` }
+/* 这一天的序号（本地日历上相邻两天差 1）：拿「本地正午」换算，夏令时把零点挪走也不受影响 */
+const dayNumOf = (ts) => { const d = new Date(ts); return Math.round(new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12).getTime() / DAY_MS - 0.5) }
+/* 图表只算真实的播放：口味事件不算，冒烟测试写进来的事件（reason = smoke-test）也不算 */
+const isChartPlay = (e) => (e.type === undefined || e.type === 'play') && e.reason !== 'smoke-test'
+const tsOf = (e, fallback) => (Number.isFinite(e.timestamp) ? e.timestamp : fallback)
+const emptyTotals = () => ({ plays: 0, seconds: 0, songs: 0, artists: 0, listened: 0, earlySkips: 0 })
+/** 序列点数超过 maxPoints 时，从开头起每 ceil(N / maxPoints) 个并成一点求和。 */
+function bucketSeries(values, maxPoints) {
+  if (values.length <= maxPoints) return values.slice()
+  const size = Math.ceil(values.length / maxPoints)
+  const out = []
+  for (let i = 0; i < values.length; i += size) {
+    let sum = 0
+    for (let j = i; j < Math.min(i + size, values.length); j++) sum += values[j]
+    out.push(sum)
+  }
+  return out
+}
+
+export function createHistory({ storage, library, logger, io = { appendFile, readFile, stat } }) {
   const file = join(storage.dataDir, 'history.jsonl')
   let chain = Promise.resolve() // 串行化追加，避免并发写交错
 
@@ -36,7 +70,7 @@ export function createHistory({ storage, library, logger }) {
       durationSeconds: Number.isFinite(rec.meta.duration) ? Math.round(rec.meta.duration * 1000) / 1000 : null,
     }
     const line = JSON.stringify(entry) + '\n'
-    const write = chain.then(() => appendFile(file, line, 'utf8'))
+    const write = chain.then(() => io.appendFile(file, line, 'utf8'))
     chain = write.catch((err) => logger?.warn?.(`dsh-music: 写历史失败: ${err.message}`))
     await write
     return entry
@@ -69,7 +103,7 @@ export function createHistory({ storage, library, logger }) {
       reason: kind,
     }
     const line = JSON.stringify(entry) + '\n'
-    const write = chain.then(() => appendFile(file, line, 'utf8'))
+    const write = chain.then(() => io.appendFile(file, line, 'utf8'))
     chain = write.catch((err) => logger?.warn?.(`dsh-music: 写口味事件失败: ${err.message}`))
     await write
     return entry
@@ -90,11 +124,17 @@ export function createHistory({ storage, library, logger }) {
     }
   }
 
-  /** 读取全部事件（坏行跳过，不排序不截断）。 */
+  /** 读取全部事件（坏行跳过，不排序不截断）。解析结果按「文件大小 + 修改时间」缓存在内存里：
+   * 历史页每 15 秒轮询一次，不该每次都整文件重新解析。调用方只读，不要改返回的数组。 */
+  let parsed = { key: '', events: [] }
   async function readAll() {
+    let key = ''
     let text
     try {
-      text = await readFile(file, 'utf8')
+      const st = await io.stat(file)
+      key = `${st.size}:${st.mtimeMs}`
+      if (parsed.key === key) return parsed.events
+      text = await io.readFile(file, 'utf8')
     } catch {
       return []
     }
@@ -107,6 +147,7 @@ export function createHistory({ storage, library, logger }) {
         /* 坏行跳过 */
       }
     }
+    parsed = { key, events: out }
     return out
   }
 
@@ -188,7 +229,134 @@ export function createHistory({ storage, library, logger }) {
     }
   }
 
-  return { file, append, appendTaste, read, readAll, stats }
+  /** 一个窗口 [from, to) 的聚合。trimTo 之后的事件只进本窗，不进 base：
+   * 环比时两边都去掉最后一天（本期给 baseTotals，上一期给 prevTotals 和名次），免得「今天还没过完」把环比拉低。 */
+  function aggregate(events, from, to, trimTo) {
+    const days = Math.max(1, Math.round((to - from) / DAY_MS))
+    const make = () => ({ totals: emptyTotals(), songs: new Map(), artists: new Map(), albums: new Map() })
+    const cur = make(), base = make()
+    const daily = new Array(days).fill(0)
+    const hourGrid = Array.from({ length: 7 }, () => new Array(24).fill(0))
+    const bins = new Array(20).fill(0)
+    const metaCache = new Map() // trackId → { duration, album }：同一首在一个窗口里可能出现很多次
+    const hit = (map, key, init, ts, dayIdx, keepId) => {
+      let it = map.get(key)
+      if (!it) { it = init(); it.key = key; map.set(key, it) } // key 留在条目上：和上一期对账时靠它在上一期的表里找到同一条
+      it.plays++
+      it.days.push(dayIdx)
+      if (ts >= it.lastTs) { it.lastTs = ts; if (keepId) it.trackId = keepId }
+      return it
+    }
+    for (const e of events) {
+      const ts = tsOf(e, 0)
+      if (ts < from || ts >= to) continue
+      const completion = Number.isFinite(e.completion) ? Math.min(Math.max(e.completion, 0), 1) : 0
+      const d = new Date(ts)
+      const dayIdx = Math.min(days - 1, Math.max(0, Math.round((dayStartOf(ts) - from) / DAY_MS)))
+      if (!metaCache.has(e.trackId)) {
+        const rec = library.getRecord(e.trackId)
+        metaCache.set(e.trackId, { duration: Number(rec?.meta?.duration) || 0, album: typeof rec?.meta?.album === 'string' ? rec.meta.album.trim() : '', id: rec ? e.trackId : null })
+      }
+      const meta = metaCache.get(e.trackId)
+      const duration = Number(e.durationSeconds) > 0 ? Number(e.durationSeconds) : meta.duration
+      const artist = String(e.artist ?? '').trim()
+      const title = String(e.title ?? '').trim()
+      const artistKey = normalizeZh(artist)
+      daily[dayIdx]++
+      hourGrid[(d.getDay() + 6) % 7][d.getHours()]++
+      bins[Math.min(19, Math.floor(completion * 20))]++
+      for (const box of ts < trimTo ? [cur, base] : [cur]) {
+        box.totals.plays++
+        box.totals.seconds += duration * completion
+        if (completion >= 0.95) box.totals.listened++
+        if (completion < 0.2) box.totals.earlySkips++
+        hit(box.songs, artistKey + '::' + normalizeZh(title), () => ({ title, artist, trackId: null, plays: 0, lastTs: -Infinity, days: [] }), ts, dayIdx, meta.id)
+        hit(box.artists, artistKey, () => ({ name: artist, plays: 0, lastTs: -Infinity, days: [] }), ts, dayIdx)
+        // 专辑靠曲库反查；没有专辑标签的（或曲目已不在曲库的）不进专辑榜
+        if (meta.album) hit(box.albums, artistKey + '::' + normalizeZh(meta.album), () => ({ album: meta.album, artist, trackId: null, plays: 0, lastTs: -Infinity, days: [] }), ts, dayIdx, meta.id)
+      }
+    }
+    for (const box of [cur, base]) {
+      box.totals.seconds = Math.round(box.totals.seconds)
+      box.totals.songs = box.songs.size
+      box.totals.artists = box.artists.size
+    }
+    return { totals: cur.totals, daily, hourGrid, bins, songs: cur.songs, artists: cur.artists, albums: cur.albums, base }
+  }
+
+  /** 图表模式的聚合（只读本地）。口径（docs/收听统计图表模式-设计方案.md §5）：
+   *  - 本期 = [fromTs, toTs)，toTs 是明天零点；
+   *  - 上一期 = 本期之前紧邻的等长窗口；记录起点晚于它的起点就不算可比（prev = null）；all 没有上一期；
+   *  - prevDaily 是上一期整窗（给虚线对齐用）；
+   *  - 听歌时长 = 完整度 × 曲长逐条累加（估算）；听完 = 完整度 ≥ 0.95，前段就切 = < 0.20；
+   *  - 连续天数按全部记录算，今天没播放就数到昨天。 */
+  async function chartStats(range, { now = Date.now() } = {}) {
+    if (!isChartRange(range)) throw new Error('range 只支持 7d / 30d / 90d / ytd / all')
+    const plays = (await readAll()).filter(isChartPlay)
+    const today = new Date(now)
+    const todayStart = dayStartOf(now)
+    const toTs = addDays(todayStart, 1)
+    let firstTs = null
+    for (const e of plays) { const ts = tsOf(e, now); if (firstTs === null || ts < firstTs) firstTs = ts }
+    let fromTs
+    if (range === 'ytd') fromTs = new Date(today.getFullYear(), 0, 1).getTime()
+    else if (range === 'all') fromTs = firstTs === null ? todayStart : dayStartOf(firstTs)
+    else fromTs = addDays(toTs, -CHART_DAYS[range])
+    fromTs = Math.min(fromTs, todayStart)
+    const days = Math.round((toTs - fromTs) / DAY_MS)
+    const prevFromTs = addDays(fromTs, -days)
+    const comparable = range !== 'all' && firstTs !== null && firstTs < prevFromTs
+    const cur = aggregate(plays, fromTs, toTs, addDays(toTs, -1))
+    const prev = comparable ? aggregate(plays, prevFromTs, fromTs, addDays(fromTs, -1)) : null
+    const byPlays = (x, y) => y.plays - x.plays || y.lastTs - x.lastTs
+    const prevRank = (map) => new Map([...map.values()].sort(byPlays).slice(0, CHART_TOP).map((it, i) => [it.key, i]))
+    const topOf = (map, prevMap, shape) => {
+      const ranks = prevMap ? prevRank(prevMap) : null
+      return [...map.values()].sort(byPlays).slice(0, CHART_TOP).map((it, rank) => {
+        const before = prevMap ? prevMap.get(it.key) : null
+        const prevPlays = before ? before.plays : 0
+        const was = ranks ? ranks.get(it.key) : undefined
+        const spark = new Array(days).fill(0)
+        for (const i of it.days) spark[i]++
+        return {
+          ...shape(it), plays: it.plays, prevPlays,
+          move: !prevMap ? null : prevPlays === 0 ? 'new' : was === undefined || was > rank ? 'up' : was < rank ? 'down' : 'flat',
+          spark: bucketSeries(spark, CHART_SPARK),
+        }
+      })
+    }
+    /* 连续天数：按本地日历的「天序号」数 */
+    const active = new Set(plays.map((e) => dayNumOf(tsOf(e, now))))
+    const nums = [...active].sort((a, b) => a - b)
+    let longest = 0
+    for (let i = 0, run = 0; i < nums.length; i++) { run = i > 0 && nums[i] - nums[i - 1] === 1 ? run + 1 : 1; if (run > longest) longest = run }
+    const todayNum = dayNumOf(now)
+    let current = 0
+    for (let n = active.has(todayNum) ? todayNum : todayNum - 1; active.has(n); n--) current++
+    let activeDays = 0
+    for (let i = 0; i < days; i++) if (active.has(dayNumOf(addDays(fromTs, i)))) activeDays++
+    const series = (values, from) => values.map((plays, i) => ({ date: dateKeyOf(addDays(from, i)), plays })) // 逐日序列：日期从各自窗口的起点数
+    return {
+      range,
+      from: dateKeyOf(fromTs), to: dateKeyOf(toTs - 1),
+      fromTs, toTs, days,
+      prev: prev ? { from: dateKeyOf(prevFromTs), to: dateKeyOf(addDays(fromTs, -1)) } : null,
+      firstTs,
+      totals: cur.totals,
+      baseTotals: cur.base.totals,
+      prevTotals: prev ? prev.base.totals : null,
+      daily: series(cur.daily, fromTs),
+      prevDaily: prev ? series(prev.daily, prevFromTs) : null,
+      hourGrid: cur.hourGrid,
+      streak: { current, longest, activeDays },
+      completionBins: cur.bins,
+      topSongs: topOf(cur.songs, prev && prev.base.songs, (it) => ({ title: it.title, artist: it.artist, trackId: it.trackId })),
+      topArtists: topOf(cur.artists, prev && prev.base.artists, (it) => ({ name: it.name })),
+      topAlbums: topOf(cur.albums, prev && prev.base.albums, (it) => ({ album: it.album, artist: it.artist, trackId: it.trackId })),
+    }
+  }
+
+  return { file, append, appendTaste, read, readAll, stats, chartStats }
 }
 
 export function registerHistoryRoutes(webServer, { history, likes, logger }) {
@@ -255,7 +423,11 @@ export function registerHistoryRoutes(webServer, { history, likes, logger }) {
     path: '/dsh-music/api/history/stats',
     handler: async (req, res) => {
       if (req.method !== 'GET') return sendJson(res, 405, { error: '方法不允许' })
+      /* 带 range = 图表模式的载荷（chartStats）；不带 = 原来那份聚合，原样不动 */
+      const range = new URL(req.url ?? '/', 'http://dsh-music.local').searchParams.get('range')
+      if (range != null && !isChartRange(range)) return sendJson(res, 400, { error: 'range 只支持 7d / 30d / 90d / ytd / all' })
       try {
+        if (range != null) return sendJson(res, 200, await history.chartStats(range))
         const value = await history.stats()
         // 合并当前不喜欢清单摘要（八期④：不喜欢也进统计卡）
         if (likes && typeof likes.summary === 'function') {
