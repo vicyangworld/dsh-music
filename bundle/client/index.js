@@ -556,6 +556,9 @@ window.__ModuleLoader__.load({
       /* 二十五期：曲库行不再有 🗑，删文件挪到设置页的「已取消喜欢的歌 / 不喜欢的歌」名单里（主动点、二次确认） */
       deleteLocalBtn: '删除本地文件',
       deleteLocalTitle: '把这首歌的音频文件移入回收站（可在「设置 → 回收站」还原）；喜欢 / 不喜欢标记不受影响',
+      deleteNotDownloaded: '尚未下载到本地，暂无本地文件可删除',
+      deleteAppleDisabled: 'Apple Music 库文件请在 Apple Music 应用中管理',
+      deletedToTrash: '已将「{title}」移入回收站',
       /* 回收站：删掉的本地文件先挪到这里，设置页可还原 / 彻底删除（不自动清理） */
       trashEntry: '回收站',
       trashHint: '删除本地文件时先挪到这里，可随时还原或彻底删除；不会自动清理',
@@ -1570,6 +1573,9 @@ window.__ModuleLoader__.load({
       deleteFailed: 'Delete failed',
       deleteLocalBtn: 'Delete file',
       deleteLocalTitle: 'Move this song\'s audio file to the trash (restore it from Settings → Trash); like / dislike marks are unaffected',
+      deleteNotDownloaded: 'Not downloaded locally yet',
+      deleteAppleDisabled: 'Managed by Apple Music — delete it in the Apple Music app',
+      deletedToTrash: 'Moved "{title}" to Trash',
       trashEntry: 'Trash',
       trashHint: 'Deleted local files land here first; restore them or delete them for good. Nothing is cleaned up automatically',
       trashTitle: 'Trash',
@@ -3405,6 +3411,8 @@ window.__ModuleLoader__.load({
 .dshm-pop-main{display:flex;flex-direction:column;gap:3px;padding:8px 8px 2px 10px;flex:none;min-height:0;}
 .dshm-pop-head{display:flex;align-items:center;gap:8px;min-width:0;}
 .dshm-pop-head .dshm-iconbtn{width:26px;height:26px;}
+.dshm-pop-head-acts{display:flex;align-items:center;gap:2px;flex:none;}
+.dshm-pop-head .dshm-pop-dl{width:26px;height:26px;border-radius:8px;}
 .dshm-pop-cover{flex:none;width:32px;height:32px;padding:0;border:0;border-radius:7px;overflow:hidden;cursor:pointer;background:transparent;}
 .dshm-pop-meta{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:0;}
 .dshm-pop-title{max-width:100%;border:0;background:transparent;padding:0;font:inherit;font-size:12.5px;font-weight:600;line-height:16px;color:var(--dsw-alias-label-primary);text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;}
@@ -3788,12 +3796,12 @@ window.__ModuleLoader__.load({
 .dshm-localbadge-warn{color:var(--dsw-alias-state-warn-primary);border-style:solid;border-color:var(--dsw-alias-state-warn-primary);}
 .dshm-localbadge-pill{width:auto;height:24px;padding:0 9px;font-size:11.5px;font-weight:500;}
 .dshm-playbar .dshm-localbadge:not(.dshm-localbadge-pill){width:20px;height:20px;}
-.dshm-mini .dshm-localbadge:not(.dshm-localbadge-pill),.dshm-pop-head .dshm-localbadge:not(.dshm-localbadge-pill){width:18px;height:18px;}
+.dshm-mini .dshm-localbadge:not(.dshm-localbadge-pill){width:18px;height:18px;}
 .dshm-song-titlerow{display:flex;align-items:center;gap:4px;min-width:0;}
 .dshm-song-titlerow .dshm-srow-title{flex:1;min-width:0;}
 .dshm-song-titlerow .dshm-localbadge{width:18px;height:18px;}
-.dshm-mini-titlerow,.dshm-pop-titlerow{display:flex;align-items:center;gap:5px;min-width:0;}
-.dshm-mini-titlerow .dshm-mini-titlebtn,.dshm-pop-titlerow .dshm-pop-title{min-width:0;}
+.dshm-mini-titlerow{display:flex;align-items:center;gap:5px;min-width:0;}
+.dshm-mini-titlerow .dshm-mini-titlebtn{min-width:0;}
 .dshm-record-label-row{display:inline-flex;align-items:center;gap:5px;max-width:100%;}
 .dshm-record-label-row .dshm-localbadge{width:18px;height:18px;color:#d4c5bf;border-color:rgba(255,255,255,.32);}
 .dshm-record-label-row .dshm-localbadge-in{color:#8be9a8;border-color:rgba(139,233,168,.45);background:rgba(139,233,168,.14);}
@@ -18432,8 +18440,12 @@ const DRAG_THRESHOLD = 4;
         if (busy && !panel) ui.set({ downloadFloat: 'open' });
         return undefined;
       }, [busy, panel]);
-      if (!panel) return null;
-      if (!running && s.items.length === 0 && !s.error && !showIngest && matching.length === 0 && warmRows.length === 0) return null;
+      const panelActive = !!useUi((st) => st.panelActive);
+      const pickerNode = !panelActive && s.picker && download && typeof download.pickCandidate === 'function'
+        ? portalToBody(h(MatchPicker, { t, picker: s.picker, busy: !!s.picking, onPick: (c) => download.pickCandidate(c), onCancel: () => download.closePicker() }))
+        : null;
+      if (!panel) return pickerNode;
+      if (!running && s.items.length === 0 && !s.error && !showIngest && matching.length === 0 && warmRows.length === 0) return pickerNode;
       const items = s.items || [];
       /* 二十七期：浮层里只有试听行 → 标题 / 计数 / 进度条 / 底注都按试听说话（它不是入库） */
       const onlyPreview = warmRows.length > 0 && !running && items.length === 0 && !s.error && !showIngest && matching.length === 0;
@@ -18518,8 +18530,9 @@ const DRAG_THRESHOLD = 4;
           : st === 'fail' ? t('downloadFail')
             : st === 'mismatch' ? t('downloadMismatch')
               : st === 'downloading' ? rowProgressText(it || {}) : rowQueueText(it || {}));
+      const withPicker = (node) => (pickerNode ? h(React.Fragment, null, node, pickerNode) : node);
       if (panel === 'collapsed') {
-        return portalToBody(h('button', {
+        return withPicker(portalToBody(h('button', {
           type: 'button', className: 'dshm-dl-pill', style: floatStyle, title: t('downloadExpand'), 'aria-label': onlyPreview ? t('previewFloatTitle') : t('downloadTitle'),
           onClick: () => ui.set({ downloadFloat: 'open' }),
         },
@@ -18535,9 +18548,9 @@ const DRAG_THRESHOLD = 4;
               : (failN ? fmt(t('downloadPillDoneFail'), { ok: okN, fail: failN })
                 : okN ? fmt(t('downloadPillDone'), { ok: okN })
                   : (ingNone ? fmt(t('ingestPillNone'), { none: ingNone }) : fmt(t('downloadPillDone'), { ok: okN })))),
-          h('span', { className: 'dshm-dl-pill-bar', 'aria-hidden': true }, h('span', { style: { width: barPct + '%' } }))));
+          h('span', { className: 'dshm-dl-pill-bar', 'aria-hidden': true }, h('span', { style: { width: barPct + '%' } })))));
       }
-      return portalToBody(h('div', { className: 'dshm-dl-float', style: floatStyle, role: 'region', 'aria-label': onlyPreview ? t('previewFloatTitle') : t('downloadTitle') },
+      return withPicker(portalToBody(h('div', { className: 'dshm-dl-float', style: floatStyle, role: 'region', 'aria-label': onlyPreview ? t('previewFloatTitle') : t('downloadTitle') },
         h('div', { className: 'dshm-dl-head' },
           onlyPreview
             ? h(IconNote, { size: 14, className: warmLoading ? 'dshm-spin' : undefined, style: { color: 'var(--dsw-alias-brand-primary)' } })
@@ -18667,7 +18680,7 @@ const DRAG_THRESHOLD = 4;
             h('span', { className: cx('dshm-dl-sum', failN ? 'dshm-dl-sum-warn' : 'dshm-dl-sum-ok') },
               (failN ? fmt(t('downloadSummary'), { ok: okN, fail: failN }) : fmt(t('downloadSummaryAll'), { ok: okN })) + (cancelN ? ' · ' + fmt(t('downloadCancelledCount'), { n: cancelN }) : '')),
             h('button', { className: 'dshm-chipbtn', type: 'button', onClick: () => { close(); openLibrary(); } }, t('downloadOpenLibrary')))
-          : null));
+          : null)));
     }
 
     /* ================================================================
@@ -19196,7 +19209,7 @@ const DRAG_THRESHOLD = 4;
         if (!box || typeof box.querySelector !== 'function') return false;
         return scrollRowIntoView(box.querySelector('.dshm-queue-list'), box.querySelector('.dshm-row-current'), true);
       }
-      function ComposerPopover({ t, player, usePlayer, id, style, anchor, track, playing, btnRef, popRef, onClose, lyrics, likes, download, useLyrics, useLikes, useLibrary, useDownload, useIngest, openNow, openLyricsFix, openArtistPage }) {
+      function ComposerPopover({ t, player, usePlayer, id, style, anchor, track, playing, btnRef, popRef, onClose, lyrics, likes, library, download, ui, useLyrics, useLikes, useLibrary, useDownload, useIngest, openNow, openLyricsFix, openArtistPage }) {
         const resumable = usePlayer((s) => s.resumable); /* §3.2：摆回来的那一首，播放键叫「继续播放」 */
         const loading = usePlayer((s) => !!s.loading);
         const duration = usePlayer((s) => s.duration) || 0;
@@ -19207,9 +19220,13 @@ const DRAG_THRESHOLD = 4;
         const repeat = usePlayer((s) => s.repeat);
         const queue = usePlayer((s) => s.queue) || [];
         const queueIndex = usePlayer((s) => s.queueIndex);
+        const libTracks = useLibrary ? useLibrary((st) => st.tracks || []) : null;
         const lyrSnap = useLyrics ? useLyrics((s) => (s && s.trackId === track.id ? s : null)) : null;
         const [tab, setTab] = useState(composerPopTab);
         const [menuOpen, setMenuOpen] = useState(false);
+        const [deletingId, setDeletingId] = useState(null);
+        const [delErr, setDelErr] = useState('');
+        const [askConfirm, confirmDialog] = useConfirm(t);
         const menuRef = useRef(null);
         const menuOpenRef = useRef(false);
         menuOpenRef.current = menuOpen;
@@ -19218,6 +19235,38 @@ const DRAG_THRESHOLD = 4;
         const mode = modeMeta(t, shuffle, repeat);
         const title = track.title || t('untitled');
         const frac = duration > 0 ? Math.max(0, Math.min(1, position / duration)) : 0;
+        const localTrack = findLocalTrack(libTracks, track);
+        const localId = (localTrack && isLocalTrackId(localTrack.id)) ? localTrack.id : (isLocalTrackId(track.id) ? track.id : null);
+        const appleManaged = (localTrack && localTrack.source === 'apple-music') || track.source === 'apple-music';
+        const canDelete = Boolean(localId && !appleManaged && library && typeof library.remove === 'function');
+        const deleting = deletingId === localId && !!localId;
+        const deleteTitle = appleManaged ? t('deleteAppleDisabled') : localId ? t('deleteLocalTitle') : t('deleteNotDownloaded');
+        const handleDelete = safeCall(async () => {
+          if (!canDelete || deleting) return;
+          const isSpotify = (localTrack && localTrack.source === 'spotify-liked') || track.source === 'spotify-liked';
+          const ok = await askConfirm({
+            title: t('confirmDeleteTitle'),
+            body: fmt(t(isSpotify ? 'deleteLikedConfirm' : 'deleteConfirm'), { title }),
+            confirmLabel: t('confirmDeleteBtn'),
+            danger: true,
+          });
+          if (!ok) return;
+          setDelErr('');
+          setDeletingId(localId);
+          try {
+            await library.remove(localId, true);
+            if (likes && typeof likes.load === 'function') likes.load();
+            if (ui && typeof ui.set === 'function') ui.set({ toast: { kind: 'queue', text: fmt(t('deletedToTrash'), { title }), at: Date.now() } });
+            /* 正在放的就是刚删掉的本地音频文件 → 从队列移除并顺延下一首（单曲队列则自动停播） */
+            const playingLocal = track.id === localId || (typeof track.audioUrl === 'string' && track.audioUrl.indexOf('/dsh-music/audio/') === 0);
+            if (playingLocal && player && typeof player.removeFromQueue === 'function' && queueIndex >= 0) player.removeFromQueue(queueIndex);
+          } catch (err) {
+            setDelErr((err && err.message) || t('deleteFailed'));
+          } finally {
+            setDeletingId(null);
+          }
+        });
+        useEffect(() => { setDelErr(''); }, [track && track.id]);
         const pickTab = (next) => { composerPopTab = next; setTab(next); };
         /* 去面板里的整页（正在播放 / 歌词修正 / 歌手页）：先收起迷你页再过去 */
         const go = (fn) => () => { onClose(); safeCall(fn)(); };
@@ -19235,12 +19284,14 @@ const DRAG_THRESHOLD = 4;
         useEffect(() => { if (tab === 'queue') scrollQueueCurrent(popRef); }, [tab]);
         /* 关：点外面（图标自己除外——它的 click 负责切换）/ Esc / 视口尺寸变了（贴边位置会失效）。
          * 挂在 window 的捕获阶段：Esc 先于壳层输入框的快捷键拿到（同 ··· 菜单 / 弹窗的做法）。
-         * Esc 分层：面板里有模态弹窗（歌词修正等）开着 → 这一枪归弹窗；··· 菜单开着 → 先收菜单。 */
+         * Esc 分层：面板里有模态弹窗（删除确认 / 歌词修正等）开着 → 这一枪归弹窗；··· 菜单开着 → 先收菜单。 */
         useEffect(() => {
           if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return () => {};
           const inside = (ref, target) => !!(ref.current && typeof ref.current.contains === 'function' && target && ref.current.contains(target));
           const onDown = (e) => {
             const target = e ? e.target : null;
+            if (target && typeof target.closest === 'function' && target.closest('.dshm-modal-mask')) return;
+            if (typeof document !== 'undefined' && typeof document.querySelector === 'function' && document.querySelector('.dshm-modal-mask')) return;
             if (inside(popRef, target)) {
               if (menuOpenRef.current && !inside(menuRef, target)) setMenuOpen(false); /* 点在页里、菜单外：只收菜单 */
               return;
@@ -19286,6 +19337,7 @@ const DRAG_THRESHOLD = 4;
             key: (tr.id || '') + ':' + i, track: tr, index: i,
             isCurrent: i === queueIndex, playing: playing && i === queueIndex,
             onPlay: (_tr, idx) => player.jumpTo(idx), onToggle: player.toggle, onOpenArtist: openArtistPage, t,
+            useLikes, useLibrary, download, useDownload, useIngest, localBadge: true,
             coverSize: 32, /* 迷你页里封面跟页头一样 32，行高从 56 降到 40 */
             /* §3.4：正在放的那行没有「下一首播放」，已经是末行的不出「移到末尾」 */
             queueCtl: {
@@ -19297,81 +19349,90 @@ const DRAG_THRESHOLD = 4;
         const lyricsBody = lyrics && useLyrics && lyrSnap
           ? h(LyricsPanel, { t, lyrics, player, useLyrics, usePlayer, bare: true })
           : h('div', { className: 'dshm-pop-hint' }, t('lyricsLoading'));
-        return portalToBody(h('div', {
-          id, className: 'dshm-pop', role: 'dialog', 'aria-label': t('composerOpenAria', { title }), tabIndex: -1, ref: popRef, style,
-        },
-          /* 页头 = 封面 + 歌名 / 歌手 + 右端的 ···（打开正在播放 / 歌词不对 / 定时停止一组，向下展开） */
-          h('div', { className: 'dshm-pop-main' },
-            h('div', { className: 'dshm-pop-head' },
-              h('button', { type: 'button', className: 'dshm-pop-cover', title: t('openNow'), 'aria-label': t('openNow'), onClick: go(openNow) },
-                h(Cover, { track, size: 32 })),
-              h('div', { className: 'dshm-pop-meta' },
-                h('div', { className: 'dshm-pop-titlerow' },
+        return h(React.Fragment, null,
+          portalToBody(h('div', {
+            id, className: 'dshm-pop', role: 'dialog', 'aria-label': t('composerOpenAria', { title }), tabIndex: -1, ref: popRef, style,
+          },
+            /* 页头 = 封面 + 歌名 / 歌手 + 右端操作簇（下载到本地 / 删除本地文件 / ··· 更多） */
+            h('div', { className: 'dshm-pop-main' },
+              h('div', { className: 'dshm-pop-head' },
+                h('button', { type: 'button', className: 'dshm-pop-cover', title: t('openNow'), 'aria-label': t('openNow'), onClick: go(openNow) },
+                  h(Cover, { track, size: 32 })),
+                h('div', { className: 'dshm-pop-meta' },
                   h('button', { type: 'button', className: 'dshm-pop-title', title, onClick: go(openNow) }, title),
-                  h(LocalBadge, { t, item: track, likes, useLikes, useLibrary, download, useDownload, useIngest, size: 11 })),
-                track.artist
-                  ? h('button', { type: 'button', className: 'dshm-mini-artist', title: track.artist, onClick: go(() => openArtistPage(track.artist)) }, track.artist)
-                  : null),
-              h('div', { className: 'dshm-mini-more', ref: menuRef },
-                h(IconButton, {
-                  label: t('miniMore'), 'aria-haspopup': 'menu', 'aria-expanded': menuOpen,
-                  onClick: () => setMenuOpen((v) => !v),
-                }, h(IconMore, { size: 15 })),
-                menuOpen
-                  ? h('div', { className: 'dshm-mini-menu dshm-mini-menu-down', role: 'menu', 'aria-label': t('miniMore') },
-                    h('button', {
-                      type: 'button', role: 'menuitem', className: 'dshm-mini-menuitem', onClick: go(openNow),
-                    }, h(IconQueue, { size: 14 }), h('span', null, t('openNow'))),
-                    track && openLyricsFix
-                      ? h('button', {
-                        type: 'button', role: 'menuitem', className: 'dshm-mini-menuitem dshm-mini-menuitem-fix', title: t('lyricsFixOpen'),
-                        onClick: go(openLyricsFix),
-                      }, h(IconLyricFix, { size: 14 }), h('span', null, t('lyricsFixOpen')))
-                      : null,
-                    h(SleepMenuItems, { t, player, usePlayer, onPick: () => setMenuOpen(false) }))
-                  : null)),
-            h(PlayError, { t, player, usePlayer, className: 'dshm-pop-error' })),
-          h('div', { className: 'dshm-pop-tabs dshm-now-tabs', role: 'tablist', 'aria-label': t('composerOpen') },
-            tabBtn('lyrics', IconNote, t('lyricsTitle')),
-            tabBtn('queue', IconQueue, t('tabNowQueue'), queue.length)),
-          h('div', {
-            className: 'dshm-pop-body', role: 'tabpanel', id: id + '-panel', 'aria-labelledby': id + '-tab-' + tab, tabIndex: -1,
-          }, tab === 'queue' ? queueBody : lyricsBody),
-          /* 页底控制区（五次调整：工具行与走带行并成一行），两行——
-           * 进度（两端时刻）→ 一行摆满：左 喜欢 · 不喜欢 · 在播放列表中定位 · 定时停止 | 中 上一首 / 播放暂停 / 下一首 | 右 播放模式 · 静音 + 音量。
-           * 钮一律 26、图标一律 15（左右两组各 104px，走带正好居中） */
-          h('div', { className: 'dshm-pop-bar' },
-            h('div', { className: 'dshm-pop-seek' },
-              h('span', { className: 'dshm-time' }, formatTime(position)),
-              h(Slider, { value: frac, label: t('seekLabel'), disabled: !(duration > 0), onChange: (f) => player.seek(f * duration) }),
-              h('span', { className: 'dshm-time dshm-time-end' }, formatTime(duration))),
-            h('div', { className: 'dshm-pop-row' },
-              h('div', { className: 'dshm-pop-group' },
-                likes && useLikes ? h(LikeButton, { t, item: track, likes, useLikes, size: 15 }) : null,
-                likes && useLikes ? h(DislikeButton, { t, item: track, likes, useLikes, size: 15 }) : null,
-                h(IconButton, {
-                  label: t('composerLocate'),
-                  onClick: () => { if (tab === 'queue') scrollQueueCurrent(popRef); else pickTab('queue'); },
-                }, h(IconLocate, { size: 15 })),
-                h(SleepButton, { t, player, usePlayer, size: 15 })),
-              h('div', { className: 'dshm-pop-ctl' },
-                h(IconButton, { label: t('prev'), onClick: safeCall(() => player.prev()) }, h(IconPrev, { size: 15 })),
-                h('button', {
-                  type: 'button', className: 'dshm-playbtn dshm-pop-play',
-                  'aria-label': playing ? t('pause') : resumable ? t('resumePlay') : t('play'),
-                  onClick: safeCall(() => player.toggle()),
-                }, h(playing ? IconPause : IconPlay, { size: 15 })),
-                h(IconButton, { label: t('next'), onClick: safeCall(() => player.next()) }, h(IconNext, { size: 15 }))),
-              h('div', { className: 'dshm-pop-group dshm-pop-group-end' },
-                h(IconButton, {
-                  label: mode.label, title: mode.hint + ' · ' + t('modeCycleHint'), active: shuffle || repeat === 'one',
-                  onClick: safeCall(() => player.cycleMode()),
-                }, h(mode.icon, { size: 15 })),
-                h(IconButton, { label: muted ? t('unmute') : t('mute'), onClick: safeCall(() => player.toggleMute()) },
-                  h(muted || !volume ? IconMute : IconVolume, { size: 15 })),
-                h(Slider, { value: muted ? 0 : volume, label: t('volume'), className: 'dshm-pop-vol', onChange: (v) => player.setVolume(v) }))))));
+                  track.artist
+                    ? h('button', { type: 'button', className: 'dshm-mini-artist', title: track.artist, onClick: go(() => openArtistPage(track.artist)) }, track.artist)
+                    : null),
+                h('div', { className: 'dshm-pop-head-acts' },
+                  h(LocalBadge, { t, item: track, likes, useLikes, useLibrary, download, useDownload, useIngest, size: 15, className: 'dshm-pop-dl' }),
+                  h(IconButton, {
+                    label: t('deleteLocalBtn'), title: deleteTitle,
+                    disabled: !canDelete || deleting,
+                    className: 'dshm-pop-del dshm-iconbtn-danger',
+                    onClick: handleDelete,
+                  }, deleting ? h(IconRefresh, { size: 15, className: 'dshm-spin' }) : h(IconTrash, { size: 15 })),
+                  h('div', { className: 'dshm-mini-more', ref: menuRef },
+                    h(IconButton, {
+                      label: t('miniMore'), 'aria-haspopup': 'menu', 'aria-expanded': menuOpen,
+                      onClick: () => setMenuOpen((v) => !v),
+                    }, h(IconMore, { size: 15 })),
+                    menuOpen
+                      ? h('div', { className: 'dshm-mini-menu dshm-mini-menu-down', role: 'menu', 'aria-label': t('miniMore') },
+                        h('button', {
+                          type: 'button', role: 'menuitem', className: 'dshm-mini-menuitem', onClick: go(openNow),
+                        }, h(IconQueue, { size: 14 }), h('span', null, t('openNow'))),
+                        track && openLyricsFix
+                          ? h('button', {
+                            type: 'button', role: 'menuitem', className: 'dshm-mini-menuitem dshm-mini-menuitem-fix', title: t('lyricsFixOpen'),
+                            onClick: go(openLyricsFix),
+                          }, h(IconLyricFix, { size: 14 }), h('span', null, t('lyricsFixOpen')))
+                          : null,
+                        h(SleepMenuItems, { t, player, usePlayer, onPick: () => setMenuOpen(false) }))
+                      : null))),
+              delErr ? h('span', { className: 'dshm-errorline dshm-pop-error', role: 'alert' }, delErr) : null,
+              h(PlayError, { t, player, usePlayer, className: 'dshm-pop-error' })),
+            h('div', { className: 'dshm-pop-tabs dshm-now-tabs', role: 'tablist', 'aria-label': t('composerOpen') },
+              tabBtn('lyrics', IconNote, t('lyricsTitle')),
+              tabBtn('queue', IconQueue, t('tabNowQueue'), queue.length)),
+            h('div', {
+              className: 'dshm-pop-body', role: 'tabpanel', id: id + '-panel', 'aria-labelledby': id + '-tab-' + tab, tabIndex: -1,
+            }, tab === 'queue' ? queueBody : lyricsBody),
+            /* 页底控制区（五次调整：工具行与走带行并成一行），两行——
+             * 进度（两端时刻）→ 一行摆满：左 喜欢 · 不喜欢 · 在播放列表中定位 · 定时停止 | 中 上一首 / 播放暂停 / 下一首 | 右 播放模式 · 静音 + 音量。
+             * 钮一律 26、图标一律 15（左右两组各 104px，走带正好居中） */
+            h('div', { className: 'dshm-pop-bar' },
+              h('div', { className: 'dshm-pop-seek' },
+                h('span', { className: 'dshm-time' }, formatTime(position)),
+                h(Slider, { value: frac, label: t('seekLabel'), disabled: !(duration > 0), onChange: (f) => player.seek(f * duration) }),
+                h('span', { className: 'dshm-time dshm-time-end' }, formatTime(duration))),
+              h('div', { className: 'dshm-pop-row' },
+                h('div', { className: 'dshm-pop-group' },
+                  likes && useLikes ? h(LikeButton, { t, item: track, likes, useLikes, size: 15 }) : null,
+                  likes && useLikes ? h(DislikeButton, { t, item: track, likes, useLikes, size: 15 }) : null,
+                  h(IconButton, {
+                    label: t('composerLocate'),
+                    onClick: () => { if (tab === 'queue') scrollQueueCurrent(popRef); else pickTab('queue'); },
+                  }, h(IconLocate, { size: 15 })),
+                  h(SleepButton, { t, player, usePlayer, size: 15 })),
+                h('div', { className: 'dshm-pop-ctl' },
+                  h(IconButton, { label: t('prev'), onClick: safeCall(() => player.prev()) }, h(IconPrev, { size: 15 })),
+                  h('button', {
+                    type: 'button', className: 'dshm-playbtn dshm-pop-play',
+                    'aria-label': playing ? t('pause') : resumable ? t('resumePlay') : t('play'),
+                    onClick: safeCall(() => player.toggle()),
+                  }, loading && !playing ? h(IconRefresh, { size: 15, className: 'dshm-spin' }) : h(playing ? IconPause : IconPlay, { size: 15 })),
+                  h(IconButton, { label: t('next'), onClick: safeCall(() => player.next()) }, h(IconNext, { size: 15 }))),
+                h('div', { className: 'dshm-pop-group dshm-pop-group-end' },
+                  h(IconButton, {
+                    label: mode.label, title: mode.hint + ' · ' + t('modeCycleHint'), active: shuffle || repeat === 'one',
+                    onClick: safeCall(() => player.cycleMode()),
+                  }, h(mode.icon, { size: 15 })),
+                  h(IconButton, { label: muted ? t('unmute') : t('mute'), onClick: safeCall(() => player.toggleMute()) },
+                    h(muted || !volume ? IconMute : IconVolume, { size: 15 })),
+                  h(Slider, { value: muted ? 0 : volume, label: t('volume'), className: 'dshm-pop-vol', onChange: (v) => player.setVolume(v) })))))),
+          confirmDialog ? portalToBody(confirmDialog) : null);
       }
-      function ComposerControls({ t, player, ui, usePlayer, useUi, lyrics, likes, download, useLyrics, useLikes, useLibrary, useDownload, useIngest, openNow, openLyricsFix, openArtistPage }) {
+      function ComposerControls({ t, player, ui, usePlayer, useUi, lyrics, likes, library, download, useLyrics, useLikes, useLibrary, useDownload, useIngest, openNow, openLyricsFix, openArtistPage }) {
         const on = useUi((s) => s.composerControls);
         const track = usePlayer((s) => s.track);
         const playing = usePlayer((s) => s.playing);
@@ -19403,7 +19464,7 @@ const DRAG_THRESHOLD = 4;
             ? h(ComposerPopover, {
               t, player, usePlayer, id: popId, style: pop ? pop.style : null, anchor: pop ? pop.anchor : null,
               track, playing, btnRef, popRef, onClose: () => setOpen(false),
-              lyrics, likes, download, useLyrics, useLikes, useLibrary, useDownload, useIngest, openNow, openLyricsFix, openArtistPage,
+              lyrics, likes, library, download, ui, useLyrics, useLikes, useLibrary, useDownload, useIngest, openNow, openLyricsFix, openArtistPage,
             })
             : null);
       }
@@ -19430,7 +19491,7 @@ const DRAG_THRESHOLD = 4;
         try {
           return h(ComposerBoundary, null, h(ComposerControls, {
             t: props.t, player, ui, usePlayer, useUi,
-            lyrics: props.lyrics, likes: props.likes, download: props.download,
+            lyrics: props.lyrics, likes: props.likes, library: props.library, download: props.download,
             useLyrics: props.useLyrics || (typeof props.lyrics === 'function' ? props.lyrics : null),
             useLikes: props.useLikes || (typeof props.likes === 'function' ? props.likes : null),
             useLibrary: props.useLibrary || (typeof props.library === 'function' ? props.library : null),
@@ -19567,7 +19628,7 @@ const DRAG_THRESHOLD = 4;
         id: 'dsh-music.composer-controls',
         locale: NS,
         inject: () => ({
-          player, lyrics: lyricsService, likes: likesService, download: downloadService, ui,
+          player, lyrics: lyricsService, likes: likesService, library, download: downloadService, ui,
           /* 迷你页在面板外：去整页（正在播放 / 歌词修正 / 歌手页）要先把音乐面板选中，同迷你条的 inject */
           openNow: () => { openView('now'); ctx.layout.selectPanel(PANEL_ID); },
           openLyricsFix: () => { openView('now', { lyricsFix: true }); ctx.layout.selectPanel(PANEL_ID); },

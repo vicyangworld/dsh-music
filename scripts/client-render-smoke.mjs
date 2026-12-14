@@ -139,7 +139,7 @@ const React = {
     /* 十七期 test hook: 预置「音源候选弹窗」状态（setter 是 noop，异步 setState 后树不会自己变） */
     if (v === null && pickerDefault) v = pickerDefault;
     /* 设置页自己那个 useConfirm 的格子不算进名单（下面 §4.2 的钩子专管它），免得抢走弹窗那一串里的一个 */
-    const dataConfirmSlot = v === null && /at useConfirm \([^\n]*\n\s*at (Object\.)?(SettingsView|DataManageModal)\b/.test(new Error().stack || '');
+    const dataConfirmSlot = v === null && /at useConfirm \([^\n]*\n\s*at (Object\.)?(SettingsView|DataManageModal|ComposerPopover)\b/.test(new Error().stack || '');
     /* 九期 test hook：按顺序把前几个 useState(null) 换成 listModalPlan 里的值（跳过 listModalSkip 个），
      * 让设置页的名单弹窗（及其列表数据）在没有真 setState 的 harness 里也能渲染出来。 */
     if (v === null && listModalPlan.length && !dataConfirmSlot) {
@@ -8352,13 +8352,78 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       const gR = groups4[2] === 'dshm-pop-group dshm-pop-group-end' ? row4.children[2] : null;
       const labels4 = (node) => (node ? walk(node).filter((nd) => nd.type === 'button').map((b) => b.props['aria-label'] || ('[' + cls(b) + ']')) : []);
       const slidersIn = (node) => (node ? walk(node).filter((nd) => nd.type && nd.type.name === 'Slider').length : -1);
-      check('§3.7 改版（五）：工具行与走带行并成一行——页头 = 封面 / 歌名 / 歌手 + 右端 ···；那一行从左到右三组：喜欢 · 不喜欢 · 在播放列表中定位 · 定时停止 | 上一首 · 播放暂停 · 下一首 | 播放模式 · 静音 + 音量条（整行只有这一根滑杆）',
-        !!head4 && labels4(head4).join(',') === 'openNow,[dshm-pop-title],[dshm-mini-artist],miniMore'
+      check('§3.7 改版（五）：工具行与走带行并成一行——页头 = 封面 / 歌名 / 歌手 + 右端操作簇（下载状态 / 删除本地文件 / ···）；那一行从左到右三组：喜欢 · 不喜欢 · 在播放列表中定位 · 定时停止 | 上一首 · 播放暂停 · 下一首 | 播放模式 · 静音 + 音量条（整行只有这一根滑杆）',
+        !!head4 && labels4(head4).join(',') === 'openNow,[dshm-pop-title],[dshm-mini-artist],deleteLocalBtn,miniMore'
+        && has(head4, (nd) => cls(nd).split(' ').includes('dshm-pop-dl'))
         && !!row4 && (row4.children || []).length === 3
         && labels4(gL).join(',') === 'likeBtn,dislikeBtn,composerLocate,sleepTitle' && slidersIn(gL) === 0
         && labels4(gC).join(',') === 'prev,pause,next' && slidersIn(gC) === 0
         && labels4(gR).join(',') === 'modeOne,mute' && slidersIn(gR) === 1 && slidersIn(row4) === 1,
         JSON.stringify({ head: labels4(head4), groups: groups4, left: labels4(gL), mid: labels4(gC), right: labels4(gR), sliders: [slidersIn(gL), slidersIn(gC), slidersIn(gR)] }));
+      { /* 迷你页页头：下载按钮 + 删除本地文件按钮（在线曲目可点下载、删除禁用；本地曲目显示已下载 ✓、删除走二次确认并移入回收站 + 移出当前播放队列；Apple Music 禁用删除） */
+        const onlinePopTr = { id: 'online:netease:888', title: '在线曲', artist: '歌手乙', album: '', duration: 200, audioUrl: '/dsh-music/stream?provider=netease&id=888', sources: { netease: { id: '888' } } };
+        const localPopTr = { id: 'abcdef0123456789', title: '本地曲', artist: '歌手甲', album: '', duration: 200, audioUrl: '/dsh-music/audio/abcdef0123456789', source: 'dsh-music' };
+        const applePopTr = { id: 'fedcba9876543210', title: '苹果曲', artist: '歌手丙', album: '', duration: 200, audioUrl: '/dsh-music/audio/fedcba9876543210', source: 'apple-music' };
+        const dlHits = [];
+        const rmHits = [];
+        const qRmHits = [];
+        const likeReloads = [];
+        const dlStub = { downloadTrack: (it, o) => { dlHits.push([it.id, o]); return Promise.resolve({}); } };
+        const libStub = { remove: async (id, c) => { rmHits.push([id, c]); } };
+        const likesStub = { ...miniSvc.likes, load: () => { likeReloads.push(1); } };
+        const useLibPop = (sel) => sel({ status: 'ready', tracks: [localPopTr, applePopTr], error: null });
+        const useDlPop = (sel) => sel({ running: false, total: 0, done: 0, items: [], matching: [], error: null, finishedAt: 0 });
+        const popOn = ctlRender(withOn, { ...playerState, track: onlinePopTr, queue: [onlinePopTr], queueIndex: 0 },
+          { download: dlStub, library: libStub, likes: likesStub, useLibrary: useLibPop, useDownload: useDlPop });
+        const dlBtnOn = walk(popOn).find((nd) => nd.type === 'button' && cls(nd).split(' ').includes('dshm-pop-dl'));
+        const delBtnOn = walk(popOn).find((nd) => nd.type === 'button' && cls(nd).split(' ').includes('dshm-pop-del'));
+        if (dlBtnOn) dlBtnOn.props.onClick({ stopPropagation: noop });
+        check('§3.7 迷你页下载 & 删除（在线曲目）：下载钮可点（调 downloadTrack 置顶下载），删除钮可见但禁用（提示未下载到本地）',
+          !!dlBtnOn && dlBtnOn.props['aria-label'] === 'localBadgeOut' && dlHits.length === 1 && dlHits[0][0] === 'online:netease:888' && dlHits[0][1] && dlHits[0][1].front === true
+          && !!delBtnOn && delBtnOn.props.disabled === true && delBtnOn.props.title === 'deleteNotDownloaded',
+          JSON.stringify({ dl: dlBtnOn && dlBtnOn.props['aria-label'], dlHits, del: delBtnOn && [delBtnOn.props.disabled, delBtnOn.props.title] }));
+
+        const popApple = ctlRender(withOn, { ...playerState, track: applePopTr, queue: [applePopTr], queueIndex: 0 },
+          { download: dlStub, library: libStub, likes: likesStub, useLibrary: useLibPop, useDownload: useDlPop });
+        const delBtnApple = walk(popApple).find((nd) => nd.type === 'button' && cls(nd).split(' ').includes('dshm-pop-del'));
+        check('§3.7 迷你页删除（Apple Music）：删除钮禁用并提示在 Apple Music 应用中管理',
+          !!delBtnApple && delBtnApple.props.disabled === true && delBtnApple.props.title === 'deleteAppleDisabled',
+          JSON.stringify(delBtnApple && [delBtnApple.props.disabled, delBtnApple.props.title]));
+
+        /* 本地曲目：下载位显示绿 ✓「已下载」，删除钮可点；点删除弹出确认框，确认后调 library.remove(id, true) + likes.load + player.removeFromQueue */
+        const popLoc = ctlRender(withOn, { ...playerState, track: localPopTr, queue: [localPopTr], queueIndex: 0 },
+          { download: dlStub, library: libStub, likes: likesStub, useLibrary: useLibPop, useDownload: useDlPop,
+            player: { ...ctlSvc.player, removeFromQueue: (idx) => { qRmHits.push(idx); return true; } } });
+        const dlBadgeLoc = walk(popLoc).find((nd) => cls(nd).split(' ').includes('dshm-pop-dl'));
+        const delBtnLoc = walk(popLoc).find((nd) => nd.type === 'button' && cls(nd).split(' ').includes('dshm-pop-del'));
+        check('§3.7 迷你页下载 & 删除（本地曲目）：下载位显示绿 ✓「已下载」；删除钮可点且带危险样式',
+          !!dlBadgeLoc && cls(dlBadgeLoc).includes('dshm-localbadge-in') && dlBadgeLoc.props['aria-label'] === 'localBadgeIn'
+          && !!delBtnLoc && !delBtnLoc.props.disabled && cls(delBtnLoc).includes('dshm-iconbtn-danger') && delBtnLoc.props.title === 'deleteLocalTitle',
+          JSON.stringify({ dl: dlBadgeLoc && cls(dlBadgeLoc), del: delBtnLoc && [delBtnLoc.props.disabled, cls(delBtnLoc)] }));
+        /* 验证二次确认流程：拦截 useConfirm 的 setReq 并模拟点击「移入回收站」 */
+        const mDel = setCalls.length;
+        const delPromise = delBtnLoc.props.onClick({});
+        const reqConfirm = setCalls.slice(mDel).find((v) => v && typeof v === 'object' && v.confirmLabel === 'confirmDeleteBtn');
+        check('§3.7 迷你页删除：点击删除钮先弹二次确认框（移入回收站，不直接删文件）',
+          !!reqConfirm && reqConfirm.title === 'confirmDeleteTitle' && reqConfirm.danger === true && rmHits.length === 0,
+          JSON.stringify({ reqConfirm, rmHits }));
+        /* 预置 useConfirm 的 req（同一棵树里既有删除钮又有确认框，同设置页名单弹窗的测法）：点删除 → 点「移入回收站」→ 调 library.remove + likes.load + player.removeFromQueue */
+        dataConfirmDefault = { title: 'confirmDeleteTitle', body: 'deleteConfirm', confirmLabel: 'confirmDeleteBtn', danger: true };
+        const popConfirm = ctlRender(withOn, { ...playerState, track: localPopTr, queue: [localPopTr], queueIndex: 0 },
+          { download: dlStub, library: libStub, likes: likesStub, ui: uiStore, useLibrary: useLibPop, useDownload: useDlPop,
+            player: { ...ctlSvc.player, removeFromQueue: (idx) => { qRmHits.push(idx); return true; } } });
+        const delBtnC = walk(popConfirm).find((nd) => nd.type === 'button' && cls(nd).split(' ').includes('dshm-pop-del'));
+        const capturedDialog = walk(popConfirm).find((nd) => nd.props && nd.props.role === 'alertdialog');
+        const confirmBtn = capturedDialog ? walk(capturedDialog).find((nd) => nd.type === 'button' && cls(nd).includes('dshm-wbtn-danger')) : null;
+        const runConfirm = delBtnC ? delBtnC.props.onClick({}) : null;
+        const rmBefore = rmHits.length;
+        if (confirmBtn) confirmBtn.props.onClick();
+        if (runConfirm) await runConfirm;
+        check('§3.7 迷你页删除：确认框点「移入回收站」→ 确认前不删，确认后调 library.remove(localId, true) + likes.load() + player.removeFromQueue(0)',
+          rmBefore === 0 && !!capturedDialog && !!confirmBtn && rmHits.length === 1 && rmHits[0][0] === 'abcdef0123456789' && rmHits[0][1] === true
+          && likeReloads.length === 1 && qRmHits.length === 1 && qRmHits[0] === 0,
+          JSON.stringify({ rmBefore, dlg: !!capturedDialog, rmHits, likeReloads, qRmHits }));
+      }
       { const hit4 = { like: [], dis: [], cycle: 0 };
         const sp4 = ctlRender(withOn, playerState, { likes: { toggle: (tr, v) => hit4.like.push([tr.id, v]), setDislike: (tr, v) => hit4.dis.push([tr.id, v]) }, player: { cycleSleep: () => { hit4.cycle += 1; } } });
         const byLabel = (l) => walk(sp4).find((nd) => nd.type === 'button' && nd.props['aria-label'] === l);
@@ -8434,6 +8499,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       const esc = () => key.fn({ key: 'Escape', stopPropagation: () => { stopped += 1; }, preventDefault: noop });
       down.fn({ target: inside }); /* 页里：不关 */
       down.fn({ target: btnEl }); /* 图标自己：不关（交给它的 click 切换） */
+      down.fn({ target: { closest: (sel) => (sel === '.dshm-modal-mask' ? {} : null) } }); /* 确认弹窗里：不关（避免把刚打开的删除确认框一起卸载） */
       down.fn({ target: outside }); /* 外面：关 */
       key.fn({ key: 'Enter' });
       esc();
@@ -8532,11 +8598,15 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     const keepUiOn = realUi.getSnapshot().composerControls;
     realUi.set({ composerControls: true });
     const wiredTree = (extra) => expand(ctlComp({ t: (k) => k, ...wired, ...(extra || {}) }));
-    check('§3.7 真接线：inject() 的 hooks 键齐（player / ui / lyrics / likes 各是一个 store）+ 三个去整页的入口，照壳层规矩拆成 useX 后图标渲染出来（页没点开不出现）',
-      ['player', 'ui', 'lyrics', 'likes'].every((k) => !!(ctlSvc.hooks && ctlSvc.hooks[k] && typeof ctlSvc.hooks[k].getSnapshot === 'function'))
+    check('§3.7 真接线：inject() 的 hooks 键齐（player / ui / lyrics / likes / library / download / ingest 各是一个 store）+ library / download 服务 + 三个去整页的入口，照壳层规矩拆成 useX 后图标渲染出来（页没点开不出现）',
+      ['player', 'ui', 'lyrics', 'likes', 'library', 'download', 'ingest'].every((k) => !!(ctlSvc.hooks && ctlSvc.hooks[k] && typeof ctlSvc.hooks[k].getSnapshot === 'function'))
+      && !!(ctlSvc.library && typeof ctlSvc.library.remove === 'function')
+      && !!(ctlSvc.download && typeof ctlSvc.download.downloadTrack === 'function')
       && ['openNow', 'openLyricsFix'].every((k) => typeof ctlSvc[k] === 'function') && typeof ctlSvc.openArtistPage === 'function'
       && !!ciOf(wiredTree()) && !dlgOf(wiredTree()) && !walk(wiredTree()).some((nd) => nd.props && nd.props.role === 'tab'),
       'hooks=' + Object.keys(ctlSvc.hooks || {}).join(','));
+    check('locale: 迷你页删除相关文案 key 中英各一份', ['deleteNotDownloaded', 'deleteAppleDisabled', 'deletedToTrash']
+      .every((k) => (src.match(new RegExp('\\b' + k + ": '[^']+'", 'g')) || []).length === 2));
     { /* 点开：页在真 store 上也立得住（歌词区是 LyricsPanel 或加载占位，不是一片空白）；走带钮点下去走到播放器服务 */
       composerPopDefault = true;
       const wp = wiredTree();
