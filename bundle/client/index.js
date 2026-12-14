@@ -3386,8 +3386,10 @@ window.__ModuleLoader__.load({
  * 所以焦点环、--dshm-* 变量、字号、行高都自己带一份；宽 min(320, 视口 - 16)、高 360（不够高时按剩余空间压）。
  * 从上到下：页头 →「歌词 / 播放列表」页签 + 内容（页内滚）→ 走带条贴底。整页按「紧凑」排（当天三次调整：第一版 340×420 显得稀疏）：
  * 留白一律 2–8px、圆钮 26、播放键 32、音量条 52、字号 10.5–12.5；歌词行 / 播放列表行仍是面板里那两套组件
- * （LyricsPanel / TrackRow），用 .dshm-pop 作用域把行高、内边距、字号各收一档。 */
-.dshm-pop{--dshm-love:#e5485b;--dshm-brand:#1a5bf6;position:fixed;z-index:1200;display:flex;flex-direction:column;height:360px;min-height:0;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);border-radius:12px;box-shadow:0 14px 40px var(--dsw-alias-bg-mask-2);color:var(--dsw-alias-label-primary);font-size:13px;line-height:1.45;animation:dshm-pop .18s ease-out;}
+ * （LyricsPanel / TrackRow），用 .dshm-pop 作用域把行高、内边距、字号各收一档。
+ * 裁切是双保险（0.8.30）：页与内容区各自 overflow:hidden 当硬边界，页内歌词滚动框的 min-height 从面板的 120 归零——
+ * 以前只有最里层的滚动框会裁，flex 链任一环在真机里不收缩，歌词就整列盖到走带条上、穿出页底（2026-12-14 真机截图）。 */
+.dshm-pop{--dshm-love:#e5485b;--dshm-brand:#1a5bf6;position:fixed;z-index:1200;display:flex;flex-direction:column;height:360px;min-height:0;overflow:hidden;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);border-radius:12px;box-shadow:0 14px 40px var(--dsw-alias-bg-mask-2);color:var(--dsw-alias-label-primary);font-size:13px;line-height:1.45;animation:dshm-pop .18s ease-out;}
 .dshm-pop:focus{outline:none;}
 .dshm-pop :is(button,[role="button"],[role="slider"],[tabindex]):focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;}
 /* 页头：32 像素封面 + 歌名 / 歌手两行（12.5 / 11.5）——控制都在页底控制区 */
@@ -3408,18 +3410,18 @@ window.__ModuleLoader__.load({
 .dshm-pop-tabs{flex:none;margin:0 10px 4px;padding:2px;}
 .dshm-pop-tabs .dshm-now-tab{padding:2px 9px;font-size:11.5px;gap:4px;border-radius:6px;}
 .dshm-pop-tabs .dshm-now-tab .dshm-count{font-size:10.5px;}
-.dshm-pop-body{flex:1;min-height:0;display:flex;flex-direction:column;padding:0 2px 2px;}
+.dshm-pop-body{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;padding:0 2px 2px;}
 .dshm-pop-hint{flex:1;display:flex;align-items:center;justify-content:center;color:var(--dsw-alias-label-tertiary);font-size:12px;}
 /* 歌词页签里的行 = 面板 LyricsPanel 同一套，行高 / 内边距 / 字号各收一档（面板 14px·1.6·上下 6px、当前句 17 → 这里 13px·1.45·上下 3px、当前句 15） */
-.dshm-pop .dshm-lyrics{gap:2px;}
+.dshm-pop .dshm-lyrics{gap:2px;min-height:0;overflow:hidden;}
 .dshm-pop .dshm-lyrics-head{min-height:18px;font-size:11px;gap:4px;}
 .dshm-pop .dshm-lyrics-head .dshm-source-chip{padding:0 7px;font-size:10.5px;line-height:15px;}
 .dshm-pop .dshm-lyricsfix-open{font-size:10.5px;line-height:15px;padding:0 7px;}
 .dshm-pop .dshm-lyrics-hint{font-size:10.5px;}
-.dshm-pop .dshm-lyrics-scroll{padding:4px 0;gap:0;mask-image:linear-gradient(180deg,transparent,#000 18px,#000 calc(100% - 18px),transparent);}
+.dshm-pop .dshm-lyrics-scroll{padding:4px 0;gap:0;min-height:0;mask-image:linear-gradient(180deg,transparent,#000 18px,#000 calc(100% - 18px),transparent);}
 .dshm-pop .dshm-lyric-line{padding:3px 8px;border-radius:6px;font-size:13px;line-height:1.45;}
 .dshm-pop .dshm-lyric-line-active{font-size:15px;}
-.dshm-pop .dshm-plain-lyrics{padding:2px 6px;font-size:12.5px;line-height:1.6;}
+.dshm-pop .dshm-plain-lyrics{flex:1;min-height:0;overflow:auto;padding:2px 6px;font-size:12.5px;line-height:1.6;}
 /* 播放列表页签里的行 = TrackRow：内边距与行尾钮各收一档（320 宽里歌名才放得下） */
 .dshm-pop .dshm-row{padding:4px 6px;gap:8px;border-radius:8px;}
 .dshm-pop .dshm-row-actions .dshm-iconbtn{width:24px;height:24px;}
