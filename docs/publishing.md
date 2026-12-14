@@ -673,4 +673,18 @@ CI 结果（14:56）：`check` **pass**，耗时 59 分 03 秒（13:56:43 → 14
 | 目录 PR（原地更新） | ✅ | #22942（0.8.29）仍 `OPEN` / 未合并 → 直接原地更新：基于 `upstream/main`（`5395713`）单 commit `2b32b5a9`「Update dsh-music to 0.8.30」，仅改 `data/plugins/vicyangworld__dsh-music--bundle.yml` 的 `tarball` 至 `v0.8.30` 并在中英描述追加 0.8.30 段（英文无 `'`）；`GITHUB_TOKEN=$(gh auth token) node scripts/check-submission.mjs --base upstream/main` → `checking 1 entry … ok … all checked entries pass`；带 `--force-with-lease=refs/heads/bump-dsh-music-0.8.29:a9037ad0…` 强推并更新 PR 标题与正文 → https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/22942 （`OPEN / MERGEABLE / 1 commit`，CI `check` 运行中） |
 | 本机 profile | ✅ | `desktop` profile 为 `link:` 链接安装（`node_modules/@vicyangorg/dsh-music` → 仓库 `bundle/`，已解析为 `0.8.30`）；本会话 `tool-plugin-manager` 处于禁用态，未手改 profile；因 0.8.30 含 Host 模块改动（`match.js` / `likes.js` / `main.js`），需在 DSH 插件页关闭再开启「音乐」插件或重启 DSH 生效，客户端刷新即生效 |
 
+## 43. v0.8.31 实际发布记录（2026-12-14）
+
+本期包含 v0.8.30 之后的一笔功能/修复提交：`d146a31`（聊天输入框迷你播放页页头新增「下载到本地 / 已下载 ✓」与「删除本地文件」两颗钮——删除仅对已下载到本地曲目可点、二次确认后移入回收站并自动从队列移除当前被删曲目，未下载与 Apple Music 禁用说明；确认框开着时不连带收起迷你页；面板未挂载时多候选确认弹窗由右下角浮层兜底渲染；队列行同步带下载状态标记；播放键加载中显示转圈）。
+
+| 通道 | 状态 | 说明 |
+|---|---|---|
+| 发版提交 | ✅ | `9bde88b` `chore(release): 0.8.31 —— 版本号与发布文档`（5 文件：`bundle/package.json` 0.8.31、`README.md`、`bundle/README.md`、`bundle/docs/DETAIL.md`、`docs/publishing.md`）；本地非插件目录均未入库 |
+| 门禁 | ✅ | `node scripts/verify-all.mjs` **29/29 全绿（0 失败）**：`node --test tests/*.test.mjs` 34 文件 351/351、`client-render-smoke` 1707/1707、`packaging-check` 16/16、`cold-install-smoke` 20/20；`npm pack ./bundle --pack-destination dist` → `dist/vicyangorg-dsh-music-0.8.31.tgz`（109 文件，1298443 B，解包 3140151 B，sha1 `4cdb50f25c32e1fb58fd83a5232aa97b1e077405`，sha256 `09aa9bf2ca47b91a9a6fbe55c8a3b42e4afed45cf831489b0d21004c5de1350e`），对真实 tgz 解包复跑 `cold-install-smoke` 20/20 通过 |
+| GitHub | ✅ | `git push origin main --tags`（`9e37c90..9bde88b`），附注 tag `v0.8.31` → `9bde88b`；Release https://github.com/vicyangworld/dsh-music/releases/tag/v0.8.31 （published `2026-12-14T13:19:00Z`），资产 `vicyangorg-dsh-music-0.8.31.tgz`（1298443 B，API digest `sha256:09aa9bf2…` 与本地一致） |
+| npm | ✅ | `npm publish ./dist/vicyangorg-dsh-music-0.8.31.tgz --access public` → `+ @vicyangorg/dsh-music@0.8.31`；立即上线，`dist-tags.latest = 0.8.31`，`dist.fileCount = 109`，`dist.shasum = 4cdb50f2…`；`npm pack @vicyangorg/dsh-music@0.8.31 --prefer-online` 回下 tarball 的 sha256 与 `cmp` 结果与本地 `dist/` 及 GitHub Release 三方逐字节一致 |
+| 目录 PR（原地更新） | ✅ | #22942 仍 `OPEN` / 未合并 → 直接原地更新：基于 `upstream/main`（`5395713`）单 commit `1c50fc3b`「Update dsh-music to 0.8.31」，仅改 `data/plugins/vicyangworld__dsh-music--bundle.yml` 的 `tarball` 至 `v0.8.31` 并在中英描述追加 0.8.31 段（英文无 `'`）；`GITHUB_TOKEN=$(gh auth token) node scripts/check-submission.mjs --base upstream/main` → `checking 1 entry … ok … all checked entries pass`；带 `--force-with-lease=refs/heads/bump-dsh-music-0.8.29:2b32b5a9…` 强推并更新 PR 标题与正文 → https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/22942 （`OPEN / MERGEABLE / 1 commit`，CI `check` 运行中） |
+| 本机 profile | ✅ | 0.8.31 仅客户端变更（`bundle/client/index.js`），`desktop` profile 为 `link:` 开发链接安装，刷新页面即生效 |
+
+
 
