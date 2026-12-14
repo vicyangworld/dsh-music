@@ -3143,6 +3143,9 @@ window.__ModuleLoader__.load({
 .dshm-listbar .dshm-chipbtn{height:32px;border-radius:8px;}
 .dshm-listbar-quiet{border-color:transparent;background:transparent;color:var(--dsw-alias-label-secondary);padding:0 8px;font-variant-numeric:tabular-nums;}
 .dshm-listbar-quiet:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);}
+/* 四十一期：曲库四个 tab 右上角同一簇——子区上报的动作（歌单：生成 / 新建）与模式键 / 正在播放键同款 32px 幽灵图标钮，图标 15px */
+.dshm-listbar-acts{display:flex;align-items:center;gap:2px;flex:none;margin-left:auto;}
+.dshm-listbar .dshm-chipbtn-icon.dshm-listbar-act{width:32px;height:32px;padding:0;border-radius:8px;}
 .dshm-libtabs-btn{appearance:none;border:1px solid transparent;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12.5px;padding:5px 12px;border-radius:8px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:background .12s,color .12s,border-color .12s;white-space:nowrap;}
 .dshm-libtabs-btn:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);}
 .dshm-libtabs-btn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-1px;}
@@ -4409,7 +4412,9 @@ window.__ModuleLoader__.load({
 .dshm-plgen-field{display:flex;flex-direction:column;gap:6px;}
 .dshm-plgen-chips{display:flex;flex-wrap:wrap;gap:6px;}
 .dshm-plgen .dshm-errorline{margin-top:2px;padding:8px 10px;}
-.dshm-pltoolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px var(--dshm-pad) 10px;width:100%;max-width:var(--dshm-axis);margin:0 auto;box-sizing:border-box;flex:none;}
+/* 三十三期：歌单 tab 工具条下的那行提示（「正在播哪张 · 第几首」/ 一句说明）。四十一期起右端的「生成歌单 / 新建歌单」上收到 ListBar，
+ * 这里只剩左侧提示语，不再 space-between；与 ListBar 同一条 1px 分隔线上下对齐 */
+.dshm-pltoolbar{display:flex;align-items:center;gap:12px;padding:6px var(--dshm-pad) 2px;width:100%;max-width:var(--dshm-axis);margin:0 auto;box-sizing:border-box;flex:none;}
 .dshm-pltoolbar-hint{font-size:12px;color:var(--dsw-alias-label-tertiary);line-height:1.5;min-width:0;}
 .dshm-pltoolbar-hint-on{display:inline-flex;align-items:center;gap:7px;color:var(--dsw-alias-label-secondary);}
 /* 三十三期⑤：工具条右端「正在播放」入口——封面缩略键，在播时封面底部一条半透明均衡器 */
@@ -4419,8 +4424,7 @@ window.__ModuleLoader__.load({
 .dshm-nowkey-eq .dshm-eq{height:9px;gap:2px;}
 .dshm-nowkey-eq .dshm-eq i{background:var(--dsw-alias-label-primary-inverted);height:100%;}
 .dshm-pltoolbar-eq{flex:none;}
-/* 三十四期：手动歌单——工具条右端「＋ 新建歌单」；「添加歌曲」弹窗（搜索 + 多选曲库曲目） */
-.dshm-pltoolbar-acts{display:flex;align-items:center;gap:8px;flex:none;margin-left:auto;}
+/* 三十四期：手动歌单——「添加歌曲」弹窗（搜索 + 多选曲库曲目） */
 .dshm-pladd{width:min(540px,calc(100% - 32px));}
 .dshm-pladd .dshm-modal-body{display:flex;flex-direction:column;gap:10px;min-height:0;}
 .dshm-pladd .dshm-search{max-width:none;min-width:0;width:100%;}
@@ -12613,6 +12617,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           })),
         /* 三十二期：曲目单 / 封面墙形态切换（曲库页与「我喜欢」页都有；记住上次的选择） */
         listMode ? h(ListModeToggle, { t, listMode, onToggle: onToggleListMode }) : null,
+        /* 四十一期：子区上报的工具条动作（歌单 tab 的「生成歌单 / 新建歌单」）——与模式键同一簇、同一套 32px 幽灵钮，贴在计数之前 */
         tools || null,
         /* 搜索时右侧给「匹配 X / 总数」；「我喜欢」页不搜索时页头已有「N 首」，不再重复 */
         count ? h('span', { className: 'dshm-count dshm-listbar-count' }, count) : null,
@@ -12931,7 +12936,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 
     /* 歌单区：列表 ⇄ 详情；详情里的行 = 曲库行（trackId 回查曲库拿 audioUrl，文件没了的行置灰）+ 每行一句「为什么是它」
      * 播放用 playTracks(…, { shuffle:false })：歌单的价值就在编排顺序，不跟随随机模式 */
-    function PlaylistsSection({ t, playlists, usePlaylists, player, usePlayer, tracks, likes, useLikes, openArtistPage, genWish, onGenWishDone, listMode, openWish, onOpenWishDone, onOpenIdChange, online, useOnline, onOpenOnline }) {
+    function PlaylistsSection({ t, playlists, usePlaylists, player, usePlayer, tracks, likes, useLikes, openArtistPage, genWish, onGenWishDone, listMode, openWish, onOpenWishDone, onOpenIdChange, online, useOnline, onOpenOnline, gen, creating, onGenChange, onCreatingChange }) {
       const status = usePlaylists((s) => s.status);
       const list = usePlaylists((s) => s.playlists);
       const loadError = usePlaylists((s) => s.error);
@@ -12945,8 +12950,10 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const [open, setOpen] = useState(null); // { id, data }
       const [detailError, setDetailError] = useState('');
       const [rowError, setRowError] = useState('');
-      const [gen, setGen] = useState(false);
-      const [creating, setCreating] = useState(false); // 三十四期：手动建单弹窗
+      /* 四十一期：「生成歌单 / 新建歌单」两个弹窗的开关提升到 LibraryView（工具条右端那两枚动作由父级直接算出、零额外重渲）；
+       * 弹窗仍在这里挂载——onDone 要用本区的 setOpen / setRowError。老入口（genWish / 空态 CTA）照旧经 onGenChange(true) */
+      const setGen = (v) => onGenChange(v);
+      const setCreating = (v) => onCreatingChange(v); // 三十四期：手动建单弹窗
       const [adding, setAdding] = useState(false); // 三十四期：往当前歌单加歌的弹窗
       const [editing, setEditing] = useState(false);
       const [draft, setDraft] = useState('');
@@ -13240,19 +13247,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             playingP
               ? [h('span', { key: 'eq', className: 'dshm-pltoolbar-eq' }, h(EqBars, { playing })), fmt(t('playlistPlayingHint'), { title: playingP.title, i: playingPos, n: playingP.trackIds.length })]
               : t('playlistsHint')),
-          /* 三十四期：工具条右端「＋ 新建歌单」（列表视图；详情页的动作在自己的页头里）。
-           * 三十六期：「✨ 生成歌单」从横幅挪到这里，排在新建前面（主键样式）；曲库空时禁用 */
-          !open && status === 'ready'
-            ? h('div', { className: 'dshm-pltoolbar-acts' },
-                h('button', {
-                  type: 'button', className: 'dshm-chipbtn dshm-chipbtn-primary', title: t('playlistGen'), 'aria-label': t('playlistGen'),
-                  disabled: tracks.length === 0, onClick: () => setGen(true),
-                }, h(IconSparkles, { size: 14 }), t('playlistGen')),
-                h('button', {
-                  type: 'button', className: 'dshm-chipbtn', title: t('playlistNew'), 'aria-label': t('playlistNew'),
-                  onClick: () => setCreating(true),
-                }, h(IconPlus, { size: 14 }), t('playlistNew')))
-            : null),
+          /* 三十四期 / 三十六期：「＋ 新建歌单」「✨ 生成歌单」已上收到 ListBar 右端（onToolbarActs），这里只剩提示语 */),
         content,
         gen ? h(PlaylistGenDialog, {
           t, playlists, usePlaylists, onClose: () => setGen(false),
@@ -13335,7 +13330,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             sub ? h('span', { className: 'dshm-hero-sub' }, sub) : null)));
     }
 
-    function LibraryView({ t, player, library, sync, download, preview, likes, openArtistPage, artistImages, likedSync, openSettings, ingest, warm, useWarm, useSync, useDownload, useLibrary, usePlayer, useLikes, useArtistImages, useIngest, tabWish, onTabWishDone, arcRadius, openDetails, focusSearch, playlists, usePlaylists, genWish, onGenWishDone, openWish, onOpenWishDone, openNow, history, useHistory, albumWish, queryWish, onLocChange, online, useOnline }) {
+    function LibraryView({ t, player, library, sync, download, preview, likes, openArtistPage, artistImages, likedSync, openSettings, ingest, warm, useWarm, useSync, useDownload, useLibrary, usePlayer, useLikes, useArtistImages, useIngest, tabWish, onTabWishDone, arcRadius, openDetails, focusSearch, playlists, usePlaylists, genWish, onGenWishDone, openWish, onOpenWishDone, openNow, history, useHistory, albumWish, queryWish, onLocChange, online, useOnline, useUi }) {
       const status = useLibrary((s) => s.status);
       const tracks = useLibrary((s) => s.tracks);
       const error = useLibrary((s) => s.error);
@@ -13644,6 +13639,12 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const entryPending = useRef(false);
       const mountedRef = useRef(false);
       const onlineOpen = useOnline ? useOnline((s) => s.open) : null; /* §3.17：点开的在线歌单 */
+      /* 四十一期：歌单 tab 的「生成歌单 / 新建歌单」收进 ListBar 右端那簇幽灵钮——两个弹窗的开关提升到这里，工具条动作由父级直接算出、零额外重渲 */
+      const [plGen, setPlGen] = useState(false);
+      const [plCreating, setPlCreating] = useState(false);
+      const playlistsReady = usePlaylists ? usePlaylists((s) => s.status === 'ready') : false;
+      /* 详情页开着时工具条那两枚不出（动作在详情页头里）：看本区上报的位置（libLoc.playlistId，与导航层同源） */
+      const playlistDetailOpen = !!(useUi && useUi((s) => !!(s.libLoc && s.libLoc.tab === 'playlists' && s.libLoc.playlistId)));
       const [curRowVisible, setCurRowVisible] = useState(true);
       /* 三十二期④：定位 / 可见性观察同时认曲目单的当前行和封面墙的当前 tile（.dshm-song-current）
        * 三十六期：页头横幅的封面键也渲染在 .dshm-list 里、在播时同样带 .dshm-song-current，且排在所有行之前——
@@ -14005,7 +14006,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
               if (el && online && typeof online.loadMore === 'function' && el.scrollTop + el.clientHeight >= el.scrollHeight - 240) online.loadMore();
             } }, h(OnlinePlaylistView, { t, online, useOnline, player, usePlayer, likes, useLikes, listMode, openArtistPage }))
           : h(PlaylistsSection, { t, playlists, usePlaylists, player, usePlayer, tracks, likes, useLikes, openArtistPage, genWish, onGenWishDone, listMode, openWish, onOpenWishDone,
-            online, useOnline,
+            online, useOnline, gen: plGen, creating: plCreating, onGenChange: setPlGen, onCreatingChange: setPlCreating,
             onOpenIdChange: (id) => { playlistIdRef.current = id || null; reportLoc(); } });
       } else if (libTab === 'likes') {
         /* 三十三期④：「我喜欢」是第四个 tab——封面横幅 + 完整喜欢列表（曲目单 / 封面墙跟随形态键）。
@@ -14240,6 +14241,18 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             segBtn('playlists', t('libPlaylists'), IconSparkles),
             segBtn('likes', t('libTabLikes'), IconHeart)),
           before: libTab === 'likes' && (likedMissing > 0 || pipelineRunning) && download && ingest ? ingestCta({ size: 12, quiet: true }) : null,
+          /* 四十一期：歌单 tab 的「生成歌单 / 新建歌单」——与模式键 / 正在播放键同一簇 32px 幽灵图标钮（曲库空时「生成」禁用；详情页开着时不出，动作在详情页头里） */
+          tools: libTab === 'playlists' && playlistsReady && !playlistDetailOpen
+            ? h('div', { className: 'dshm-listbar-acts', role: 'group', 'aria-label': t('libPlaylists') },
+                h('button', {
+                  type: 'button', className: 'dshm-chipbtn dshm-chipbtn-icon dshm-listbar-act', title: t('playlistGen'), 'aria-label': t('playlistGen'),
+                  disabled: tracks.length === 0, onClick: () => setPlGen(true),
+                }, h(IconSparkles, { size: 15 })),
+                h('button', {
+                  type: 'button', className: 'dshm-chipbtn dshm-chipbtn-icon dshm-listbar-act', title: t('playlistNew'), 'aria-label': t('playlistNew'),
+                  onClick: () => setPlCreating(true),
+                }, h(IconPlus, { size: 15 })))
+            : null,
         }),
         playNotice
           ? h('div', { className: 'dshm-mode-hint', style: { margin: '0 20px 6px', textAlign: 'right' }, role: 'status' }, playNotice)
@@ -17207,7 +17220,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 
       const openPlaylist = (id) => openView('library', { libTabWish: 'playlists', playlistOpenId: id }); // 在曲库页里调用时 navStack 不变（prev === view）
       const libraryProps = { t, player, library, sync, download, preview, likes, openArtistPage, artistImages, likedSync, openSettings, ingest, warm, useWarm,
-        useLikes, useSync, useDownload, useLibrary, usePlayer, useArtistImages, useLikedSync, useIngest, useOnline,
+        useLikes, useSync, useDownload, useLibrary, usePlayer, useArtistImages, useLikedSync, useIngest, useOnline, useUi,
         online,
         playlists, usePlaylists, genWish: playlistGenWish, onGenWishDone: () => ui.set({ playlistGenWish: false }),
         openNow: () => openView('now'), history, useHistory,

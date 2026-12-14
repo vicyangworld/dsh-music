@@ -48,6 +48,7 @@ let playlistsNewDefault = false; /* 三十四期 test hook：渲染歌单区时�
 let playlistsAddDefault = false; /* 三十四期 test hook：直接弹「添加歌曲」（第 3 个 useState(false) = adding；配合 playlistsOpenDefault） */
 let plNewTitle = null; /* 三十四期 test hook：预置新建歌单弹窗里的歌单名（setter 是 noop，输入框不会自己变） */
 let plFalseSeen = 0;
+let libFalseSeen = 0; /* 四十一期：LibraryView 里 useState(false) 的计数（plGen=1 plCreating=2 picking=3） */
 let albumOpenDefault = null; /* 三十二期⑥ test hook：曲库「专辑」视图里直接打开某张专辑（key = 专辑名小写） */
 let queryDefault = null; /* 三十二期⑥ test hook：LibraryView 的第一个 useState('') 是搜索词（consume-once） */
 let plAddQueryDefault = null; /* §3.12 test hook：PlaylistAddDialog 的第一个 useState('') 是搜索词（consume-once） */
@@ -63,6 +64,9 @@ let composerMenuDefault = false;
 let composerTabQueue = false;
 let composerAnchor = null;
 const hookCallerIs = (hook, name) => new RegExp('at (?:Object\\.)?' + hook + ' \\([^\\n]*\\n\\s*at (?:Object\\.)?' + name + '\\b').test(new Error().stack || ''); /* 这个 hook 是不是直接在某个组件里调的：看栈里紧挨着 hook 那一帧。帧的两种写法都要认（at useRef ( / at Object.useState (；组件那帧可能是 at Object.ComposerControls [as type] (） */
+const hookCallerRe = (hook, name) => new RegExp('at (?:Object\\.)?' + hook + ' \\([^\\n]*\\n\\s*at (?:Object\\.)?' + name + '\\b'); /* 同上，预编译给 useState 桩里每拍都要问的两个组件用（四十一期） */
+const RE_USESTATE_IN_LIBRARYVIEW = hookCallerRe('useState', 'LibraryView');
+const RE_USESTATE_IN_PLAYLISTS = hookCallerRe('useState', 'PlaylistsSection');
 /* 0.8.9 test hook: when set, the mini-bar root box reports this `top` (top < 180 ⇒ ··· menu opens downward) */
 let miniBoxTop = null;
 let playBarLyricFrame = null;
@@ -114,17 +118,22 @@ const React = {
     if (v === false && lyricsFixOpen) { lyricsFixOpen = false; v = true; }
     if (v && typeof v === 'object' && v.status === 'loading' && Array.isArray(v.list) && v.meta === null && lyricsFixCands) { v = lyricsFixCands; lyricsFixCands = null; }
     if (v === '' && lyricsFixInputs && lyricsFixInputs.pending.length) v = lyricsFixInputs.pending.shift();
-    /* 三十三期 test hooks：只对 PlaylistsSection 生效（栈里带组件名）；consume-once */
-    if (v === null && playlistsOpenDefault && /PlaylistsSection/.test(new Error().stack || '')) { v = playlistsOpenDefault; playlistsOpenDefault = null; }
-    if (v === false && playlistsGenDefault && /PlaylistsSection/.test(new Error().stack || '')) { playlistsGenDefault = false; v = true; }
-    /* 三十四期 test hooks：PlaylistsSection 里的 useState(null)（open）开头，数它后面第几个 useState(false)：2 = creating（新建歌单弹窗）3 = adding（添加歌曲弹窗） */
-    if (/PlaylistsSection/.test(new Error().stack || '')) {
-      if (v === null || (v && typeof v === 'object' && 'data' in v && 'id' in v)) plFalseSeen = 0; /* open（null 或被 playlistsOpenDefault 换成 { id, data }） */
-      if (v === false) {
-        plFalseSeen++;
-        if (plFalseSeen === 2 && playlistsNewDefault) { playlistsNewDefault = false; v = true; }
-        else if (plFalseSeen === 3 && playlistsAddDefault) { playlistsAddDefault = false; v = true; }
-      }
+    /* 三十三期 test hooks：只对 PlaylistsSection 生效（栈里紧挨着 useState 的那一帧是它）；consume-once。
+     * 四十一期：gen / creating 两个开关提升到了 LibraryView。两个组件各自直接调的 useState(false) 顺序是固定的（React 规则保证）——
+     * LibraryView: plGen(1) plCreating(2) picking(3)；PlaylistsSection: adding(1) editing(2)。按位置数、数到末位归零，跨渲染自动对齐。
+     * 只截一次栈、正则预编译（栈匹配要看紧挨着 useState 的那一帧，不能用 /LibraryView/——子组件调 useState 时父组件也在栈里） */
+    const useStateStack = new Error().stack || '';
+    const useStateInLibraryView = v === false && RE_USESTATE_IN_LIBRARYVIEW.test(useStateStack);
+    const useStateInPlaylists = RE_USESTATE_IN_PLAYLISTS.test(useStateStack);
+    if (v === null && playlistsOpenDefault && useStateInPlaylists) { v = playlistsOpenDefault; playlistsOpenDefault = null; }
+    if (useStateInLibraryView) {
+      libFalseSeen = libFalseSeen >= 3 ? 1 : libFalseSeen + 1;
+      if (libFalseSeen === 1 && playlistsGenDefault) { playlistsGenDefault = false; v = true; }
+      else if (libFalseSeen === 2 && playlistsNewDefault) { playlistsNewDefault = false; v = true; }
+    }
+    if (v === false && useStateInPlaylists) {
+      plFalseSeen = plFalseSeen >= 2 ? 1 : plFalseSeen + 1;
+      if (plFalseSeen === 1 && playlistsAddDefault) { playlistsAddDefault = false; v = true; }
     }
     if (v === '' && plNewTitle !== null && /PlaylistNewDialog/.test(new Error().stack || '')) { v = plNewTitle; plNewTitle = null; }
     /* 十七期 test hook: 预置「音源候选弹窗」状态（setter 是 noop，异步 setState 后树不会自己变） */
@@ -3334,6 +3343,11 @@ if (addBtn) {
     JSON.stringify(slice));
   ingestMock = { ...ingestMock, running: false, finishedAt: 2 };
   await services['music'].ingest.refresh();
+  /* 轮询链的最后一拍要到 1.5 s 后才来（它看到任务结束 → onChange → 重读曲库）：在这里等它落地（同上面入库进度那条的写法）。
+   * 以前不等，这一拍就漏进后面哪个用例窗口——渲染稍慢一点就落进「彻底删除不该重读曲库」那 30 ms 里，假红 */
+  const cEnd = fetchCalls.length;
+  for (let i = 0; i < 30 && !fetchCalls.slice(cEnd).some((u) => u.includes('/liked/ingest/status')); i++) await tick();
+  await tick(); await tick();
   const setN = setCalls.length;
   ctas.children[1].props.onClick();
   check('second CTA switches to the likes sub-page (setLibTab likes)', setCalls.slice(setN).includes('likes'));
@@ -6215,28 +6229,36 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     const plTree2 = expand(music({ ...realProps, useLibrary: libWith }));
     const plKey = coverKey(plTree2);
     const plBar = walk(plTree2).find((n) => cls(n) === 'dshm-pltoolbar');
-    const plActs = plBar && walk(plBar).find((n) => cls(n) === 'dshm-pltoolbar-acts');
-    const plGen = plActs && walk(plActs).find((n) => n.type === 'button' && (n.children || []).includes('playlistGen'));
-    const plNew = plActs && walk(plActs).find((n) => n.type === 'button' && (n.children || []).includes('playlistNew'));
-    check('歌单 tab: hero labelled libPlaylists above the cards — "playlistHeroTitle" / "playlistHeroSub", 4 cells (3 covers + 1 placeholder), one cover key (tooltip 随机播放一张歌单); toolbar = hint + [✨ 生成歌单 (primary)] [＋ 新建歌单]',
+    /* 四十一期：生成 / 新建 两枚动作从歌单自己的工具条上收到 ListBar 右端（.dshm-listbar-acts，32px 幽灵图标钮）——四个 tab 右上角同一簇 */
+    const plListBar = walk(plTree2).find((n) => cls(n) === 'dshm-listbar');
+    const plActs = plListBar && walk(plListBar).find((n) => cls(n) === 'dshm-listbar-acts');
+    const plActBtns = plActs ? walk(plActs).filter((n) => n.type === 'button') : [];
+    const plGen = plActs && plActBtns.find((n) => n.props['aria-label'] === 'playlistGen');
+    const plNew = plActs && plActBtns.find((n) => n.props['aria-label'] === 'playlistNew');
+    check('歌单 tab: hero labelled libPlaylists above the cards — "playlistHeroTitle" / "playlistHeroSub", 4 cells (3 covers + 1 placeholder), one cover key (tooltip 随机播放一张歌单); toolbar = hint only',
       heroLabel(plTree2) === 'libPlaylists' && has(heroOf(plTree2), (n) => cls(n) === 'dshm-hero-title' && textOf(n) === 'playlistHeroTitle')
       && has(heroOf(plTree2), (n) => cls(n) === 'dshm-hero-sub' && textOf(n) === 'playlistHeroSub')
       && heroCells(plTree2).length === 4 && heroCells(plTree2).filter((c) => walk(c).some((x) => x.type === 'img')).length === 2
       && isCoverKey(plKey) && heroBtns(plTree2).length === 1 && noChipRow(plTree2) && plKey.props.title === 'tabHeroPlayTip' && plKey.props.disabled === false
       && /play: \{\s*active: !!playSource, playing, scope: t\('tabHeroScopePlaylist'\), onToggle: player\.toggle,\s*onPlay: \(\) => \{ const p = list\[Math\.floor\(Math\.random\(\) \* list\.length\)\]; if \(p\) playPlaylist\(p\.id\); \},\s*\}/.test(src)
-      && has(plTree2, (n) => /\bdshm-pltoolbar-hint\b/.test(cls(n)) && textOf(n) === 'playlistsHint')
-      && !!plGen && /\bdshm-chipbtn-primary\b/.test(cls(plGen)) && plGen.props.title === 'playlistGen' && plGen.props['aria-label'] === 'playlistGen'
-      && plGen.props.disabled === false && has(plGen, (y) => y.type === 'svg')
-      && !!plNew && !/\bdshm-chipbtn-primary\b/.test(cls(plNew)) && plNew.props.title === 'playlistNew' && plNew.props['aria-label'] === 'playlistNew' && has(plNew, (y) => y.type === 'svg')
-      && !!plActs && walk(plActs).filter((n) => n.type === 'button').length === 2 && walk(plActs).indexOf(plGen) < walk(plActs).indexOf(plNew)
-      && !has(plTree2, (n) => n.type === 'button' && (n.props.title === 'playlistAddSongs' || n.props['aria-label'] === 'playlistRemoveTrack')),
-      JSON.stringify({ label: heroLabel(plTree2), btns: heroBtns(plTree2).length, key: keyState(plKey), gen: !!plGen, neu: !!plNew }));
+      && !!plBar && has(plBar, (n) => /\bdshm-pltoolbar-hint\b/.test(cls(n)) && textOf(n) === 'playlistsHint')
+      && walk(plBar).filter((n) => n.type === 'button').length === 0 && !has(plTree2, (n) => /\bdshm-pltoolbar-acts\b/.test(cls(n))),
+      JSON.stringify({ label: heroLabel(plTree2), btns: heroBtns(plTree2).length, key: keyState(plKey) }));
+    check('四十一期: 歌单 tab 的「生成歌单 / 新建歌单」在 ListBar 右端的同一簇里（.dshm-listbar-acts：两枚 32px 幽灵图标钮，生成在前、新建在后；生成在曲库有歌时可用）',
+      !!plActs && plActs.props.role === 'group' && plActBtns.length === 2
+      && plActBtns.every((b) => /(^| )dshm-chipbtn dshm-chipbtn-icon dshm-listbar-act( |$)/.test(cls(b)) && has(b, (y) => y.type === 'svg' && y.props.width === 15 && y.props.height === 15) && typeof b.props.onClick === 'function' && !/\bdshm-chipbtn-primary\b/.test(cls(b)))
+      && !!plGen && plGen.props.title === 'playlistGen' && plGen.props.disabled === false
+      && !!plNew && plNew.props.title === 'playlistNew' && plNew.props.disabled !== true
+      && plActBtns.indexOf(plGen) < plActBtns.indexOf(plNew)
+      && !!plListBar && (() => { const kids = walk(plListBar).filter((n) => n.type === 'button'); return kids.indexOf(plGen) < kids.findIndex((b) => /\bdshm-mode-cycle\b/.test(cls(b))); })(),
+      JSON.stringify(plActBtns.map((b) => cls(b) + ':' + b.props['aria-label'])));
     setCalls.length = 0;
     if (plGen) plGen.props.onClick();
     check('toolbar 「生成歌单」opens the generator dialog (setGen(true))', setCalls.length > 0 && setCalls[setCalls.length - 1] === true, JSON.stringify(setCalls.slice(-3)));
     const plEmptyLib = expand(music({ ...realProps, useLibrary: (sel) => sel({ status: 'ready', tracks: [], error: null }) }));
-    const plGenEmpty = (() => { const b = walk(plEmptyLib).find((n) => cls(n) === 'dshm-pltoolbar-acts'); return b ? walk(b).find((n) => n.type === 'button' && (n.children || []).includes('playlistGen')) : null; })();
-    check('empty library → toolbar 「生成歌单」is disabled (nothing to pick from), 新建歌单 still enabled', !!plGenEmpty && plGenEmpty.props.disabled === true, keyState(plGenEmpty));
+    const plGenEmpty = (() => { const b = walk(plEmptyLib).find((n) => cls(n) === 'dshm-listbar-acts'); return b ? walk(b).find((n) => n.type === 'button' && n.props['aria-label'] === 'playlistGen') : null; })();
+    check('empty library → toolbar 「生成歌单」is disabled (nothing to pick from), 新建歌单 still enabled', !!plGenEmpty && plGenEmpty.props.disabled === true
+      && (() => { const b = walk(plEmptyLib).find((n) => cls(n) === 'dshm-listbar-acts'); const nb = b && walk(b).find((n) => n.type === 'button' && n.props['aria-label'] === 'playlistNew'); return !!nb && nb.props.disabled !== true; })(), keyState(plGenEmpty));
     played2.length = 0; fetchCalls.length = 0;
     if (plKey) plKey.props.onClick();
     await new Promise((r) => setTimeout(r, 20)); /* fetch → json → request 三层 await，微任务等不够 */
