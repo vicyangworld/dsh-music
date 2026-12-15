@@ -4013,6 +4013,18 @@ window.__ModuleLoader__.load({
 .dshm-hskip{font-size:11px;color:var(--dsw-alias-label-tertiary);border:1px solid var(--dsw-alias-border-l2);border-radius:99px;padding:1px 7px;line-height:1.4;white-space:nowrap;}
 .dshm-hskip-off{visibility:hidden;}
 .dshm-htime{font-size:12px;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right;}
+/* 历史时间线：每日播放记录 = 时间线。
+ * 左栏是开始时刻（等宽数字），中间一根从第一颗节点渐入、到最后一颗渐出的细轴，节点按完成度三档着色。
+ * 时间线只是把原来的行重新排进「时刻 · 轴 · 内容」三列，不合并、不去重；hover / 键盘 / 点歌都不变。
+ * 竖轴只画在首末节点之间（行高 52 → 上 26 / 下 26），所以不会戳出列表头尾。 */
+.dshm-tl{list-style:none;margin:0;padding:0;position:relative;}
+.dshm-tl::before{content:'';position:absolute;left:62px;top:26px;bottom:26px;width:1px;z-index:0;pointer-events:none;
+  background:linear-gradient(to bottom,transparent,var(--dsw-alias-border-l2) 10px,var(--dsw-alias-border-l2) calc(100% - 10px),transparent);}
+.dshm-tl-row{display:grid;grid-template-columns:44px 16px 40px minmax(0,1fr) auto;column-gap:10px;align-items:center;padding:6px 10px 6px 0;}
+.dshm-tl-time{font-size:11.5px;line-height:1;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap;}
+.dshm-tl-node{justify-self:center;width:7px;height:7px;border-radius:50%;position:relative;z-index:1;box-sizing:border-box;background:var(--dsw-alias-label-secondary);}
+.dshm-tl-node-mid{background:var(--dsw-alias-state-warn-primary);}
+.dshm-tl-node-low{background:var(--dsw-alias-bg-base);border:1.5px solid var(--dsw-alias-label-tertiary);}
 .dshm-hlist{margin-top:22px;padding:0 0 24px;}
 .dshm-hlist .dshm-queue-head{padding:0 10px 10px;margin-bottom:4px;}
 .dshm-hlist .dshm-queue-head .dshm-col-play{margin-left:auto;}
@@ -5071,7 +5083,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         syncAvailability: (refresh) => request('/dsh-music/api/sync/availability' + (refresh ? '?refresh=1' : '')),
         syncAuthorize: () => request('/dsh-music/api/sync/authorize', { method: 'POST' }),
         syncAuthorizeCancel: () => request('/dsh-music/api/sync/authorize/cancel', { method: 'POST' }),
-        history: (limit) => request('/dsh-music/api/history?limit=' + (limit || 50)),
+        history: (limit, since) => request('/dsh-music/api/history?limit=' + (limit || 50) + (since ? '&since=' + encodeURIComponent(since) : '')),
         historyStats: () => request('/dsh-music/api/history/stats'),
         historyChart: (range) => request('/dsh-music/api/history/stats?range=' + range),
         /* 三十三期：歌单（曲库内智能歌单 + 手动歌单）。generate 的 body = { query, durationMin, language, maxPerArtist, exploreRatio, excludeArtists } */
@@ -6332,6 +6344,12 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       let lastLimit = 50;
       let lastSig = '';
       let refreshTimer = null;
+      /* 历史时间线：时间线要「今天一首都不少」。最新 50 条在一天听 50 首以上时会把当日更早的截掉，
+       * 所以再按本地零点取一次当日全量（since 按 startedAt 过滤），和最近 50 条去重合并。
+       * 当日列表在前、更早的在后（两条都已是新→旧）；载荷不变仍不通知订阅者。 */
+      const historyStartOfDay = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
+      const historyAt = (ev) => (Number.isFinite(ev && ev.startedAt) ? ev.startedAt : (Number.isFinite(ev && ev.timestamp) ? ev.timestamp : 0));
+      const historyKey = (ev) => (ev && ev.playId) || [ev && ev.timestamp, ev && ev.trackId, ev && ev.completion, ev && ev.skipped].join('|');
       async function load(limit) {
         lastLimit = limit || lastLimit;
         const cur = store.getSnapshot();
@@ -6341,10 +6359,29 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           ? api.historyStats().catch(() => null)
           : Promise.resolve(null);
         try {
-          const data = await api.history(lastLimit);
+          const dayStart = historyStartOfDay();
+          const [data, todayData] = await Promise.all([
+            api.history(lastLimit),
+            api.history(10000, dayStart).catch(() => null),
+          ]);
           const stats = await statsPromise;
+          const recent = (data && data.events) || [];
+          const events = [];
+          const seen = new Set();
+          for (const ev of ((todayData && todayData.events) || [])) {
+            if (historyAt(ev) < dayStart) continue; // 主机没认 since 时也不把旧记录混进当日
+            const k = historyKey(ev);
+            if (seen.has(k)) continue;
+            seen.add(k); events.push(ev);
+          }
+          for (const ev of recent) {
+            if (historyAt(ev) >= dayStart) continue;
+            const k = historyKey(ev);
+            if (seen.has(k)) continue;
+            seen.add(k); events.push(ev);
+          }
           const payload = {
-            events: (data && data.events) || [],
+            events,
             total: (data && data.total) || 0,
             stats,
           };
@@ -8363,17 +8400,52 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         return typeof id === 'string' && /^[0-9a-f]{8,}$/.test(id);
       }
 
-      function report(track, skipped) {
-        if (!track || !track.id || !isLibraryId(track.id)) return;
+      /* ── 收听历史（历史时间线）：按「真正开始出声」的时刻记。
+       * 一次播放 = 一个 playId：切歌 / 播完 / 停止 / 关页 用同一个 playId 上报，主机读时合并成一条。
+       * startPlaySession 在 audio 的 playing 事件里记下 startedAt，所以时间线里的时间是开始时刻而不是上报时刻。
+       * 在线曲（不在曲库）带一份 snapshot 落库；30 秒试听片段照旧不算。 */
+      let playSession = null;
+      let playSessionSeq = 0;
+      const newPlayId = () => 'p' + Date.now().toString(36) + '-' + (++playSessionSeq).toString(36);
+      function startPlaySession(track) {
+        if (!track || !track.id || track.preview) return null;
+        if (playSession && playSession.trackId === track.id && !playSession.ended) return playSession;
+        playSession = { playId: newPlayId(), trackId: track.id, startedAt: Date.now(), ended: false };
+        return playSession;
+      }
+      function report(track, skipped, opts) {
+        if (!track || !track.id) return;
+        if (track.preview) return;
         const s = snap();
         const completion = s.duration > 0
           ? Math.min(1, Math.max(0, s.position / s.duration))
           : 0;
+        const now = Date.now();
+        let session = playSession && playSession.trackId === track.id ? playSession : null;
+        /* 关页 / 停止才关心「这一首有没有出过声」：没出声的不凭空记一条 */
+        if (opts && opts.startedOnly && (!session || session.ended)) return;
+        if (!session) {
+          if (s.resumable) return;
+          /* 旧路径 / 恢复出来的状态：按「现在 − 已听时长」回推一个开始时刻 */
+          session = { playId: newPlayId(), trackId: track.id, startedAt: Math.max(0, now - Math.round((Number(s.duration) || 0) * completion * 1000)), ended: false };
+          playSession = session;
+        }
+        session.ended = true;
+        const body = { trackId: track.id, completion, skipped, playId: session.playId, startedAt: session.startedAt, endedAt: now };
+        if (opts && opts.reason) body.reason = opts.reason;
+        if (!isLibraryId(track.id)) {
+          body.origin = 'online';
+          body.snapshot = {
+            title: track.title || '', artist: track.artist || '', album: track.album || '',
+            coverUrl: track.coverUrl || null, duration: Number(track.duration) > 0 ? Number(track.duration) : 0,
+          };
+        }
         try {
           void fetch(resolveUrl('/dsh-music/api/history'), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ trackId: track.id, completion, skipped }),
+            body: JSON.stringify(body),
+            ...(opts && opts.keepalive ? { keepalive: true } : {}),
           }).then((res) => {
             /* 事件已落库 → 通知历史服务即时刷新统计/排行（best-effort）。 */
             if (res && res.ok && typeof onHistoryEvent === 'function') {
@@ -9698,7 +9770,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         if (!queue.length) return;
         if (!auto) clearSkip(); // 手动「下一首」
         if (auto && repeat === 'one') {
-          if (audio) { audio.currentTime = 0; const p = audio.play(); if (p && p.catch) p.catch(() => {}); }
+          if (audio) { audio.currentTime = 0; startPlaySession(snap().track); const p = audio.play(); if (p && p.catch) p.catch(() => {}); }
           return;
         }
         let next;
@@ -9762,7 +9834,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             const data = await api.playbackNext(cur.id);
             if (!data || !data.trackId) { set({ playing: false }); return; }
             if (data.reason === 'replay' || data.trackId === cur.id) {
-              if (audio) { audio.currentTime = 0; const p = audio.play(); if (p && p.catch) p.catch(() => {}); }
+              if (audio) { audio.currentTime = 0; startPlaySession(snap().track); const p = audio.play(); if (p && p.catch) p.catch(() => {}); }
               return;
             }
             if (playById(data.trackId, false, opts)) return;
@@ -9775,7 +9847,11 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         const { queue, queueIndex, shuffle, position } = snap();
         if (!queue.length) return;
         clearSkip();
-        if (position > 3 && audio) { audio.currentTime = 0; set({ position: 0 }); return; }
+        if (position > 3 && audio) {
+          audio.currentTime = 0; set({ position: 0 });
+          if (!playSession || playSession.ended || playSession.trackId !== snap().track.id) startPlaySession(snap().track);
+          return;
+        }
         report(snap().track, true);
         let index;
         if (shuffle && queue.length > 1) {
@@ -10045,7 +10121,12 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       }
       if (typeof window !== 'undefined' && window && typeof window.addEventListener === 'function') {
         /* 关页 / 刷新前报一次（keepalive 的请求不随页面一起被取消）；这个监听不属于某个 <audio>，换元素时不该被摘掉 */
-        const onHide = () => reportProgress(snap().playing ? 'playing' : 'paused', { keepalive: true });
+        const onHide = () => {
+          reportProgress(snap().playing ? 'playing' : 'paused', { keepalive: true });
+          /* 关页 / 刷新时把正在听的那一首补报掉：以前只存进度，这一首会从历史里整条消失 */
+          const cur = snap().track;
+          if (cur) report(cur, false, { reason: 'closed', keepalive: true, startedOnly: true });
+        };
         window.addEventListener('pagehide', onHide);
         cleanups.push(() => window.removeEventListener('pagehide', onHide));
       }
@@ -10105,6 +10186,9 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       }
 
       function stop() {
+        /* 清空队列 / 停掉播放时，这一首如果出过声也要进历史（以前直接丢了） */
+        const stopping = snap().track;
+        if (stopping) report(stopping, true, { reason: 'stopped', startedOnly: true });
         awaitingSrc = false;
         suppressPause = false;
         flushLoudness();
@@ -10152,7 +10236,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         }
         listen(el, 'play', () => { if (el !== audio || awaitingSrc) return; suppressPause = false; set({ playing: true, error: null }); loudOnPlay(); });
         listen(el, 'pause', () => { if (el !== audio || awaitingSrc || suppressPause) return; wantPlay = false; if (fade) stopFade(true); set({ playing: false }); flushLoudness(); stopProgress(); reportProgress('paused'); scheduleArm(); /* §3.9：暂停了就不留装着歌的备用元素 */ });
-        listen(el, 'playing', () => { if (el !== audio || awaitingSrc) return; suppressPause = false; failStreak = 0; set({ playing: true, loading: false, error: null, errorCase: null, soundSeq: (snap().soundSeq || 0) + 1 }); publishCard(); loudOnPlay(); startProgress(); reportProgress('playing'); }); /* 出声了：上一次的失败结论作废 */
+        listen(el, 'playing', () => { if (el !== audio || awaitingSrc) return; suppressPause = false; failStreak = 0; startPlaySession(snap().track); set({ playing: true, loading: false, error: null, errorCase: null, soundSeq: (snap().soundSeq || 0) + 1 }); publishCard(); loudOnPlay(); startProgress(); reportProgress('playing'); }); /* 出声了：上一次的失败结论作废；顺带记下这一段播放的开始时刻 */
         listen(el, 'waiting', () => { if (el !== audio) return; set({ loading: true }); });
         listen(el, 'canplay', () => { if (el !== audio || awaitingSrc) return; set({ loading: false }); });
         listen(el, 'ended', () => { if (el !== audio || awaitingSrc) return; wantPlay = false; flushLoudness(); advance(true); });
@@ -16808,7 +16892,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const stats = s.stats;
       const coverOf = (ev) => {
         const tr = ev.trackId && tracks.find((x) => x.id === ev.trackId);
-        return tr && tr.coverUrl ? tr.coverUrl : null;
+        /* 在线曲不在曲库：用它落库的封面快照兜底 */
+        return tr && tr.coverUrl ? tr.coverUrl : ((ev && ev.coverUrl) || null);
       };
       const trackForTop = (it) => (it && ((it.trackId && tracks.find((x) => x.id === it.trackId)) || (it.id && tracks.find((x) => x.id === it.id)))) || null;
       const topTracks = [];
@@ -16955,10 +17040,23 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       } else if (events.length === 0) {
         list = h(EmptyState, { icon: h(PluginLogo, { size: 44, alt: '' }), title: t('historyEmpty') });
       } else {
+        /* 历史时间线：时间线用「开始出声」的时刻分日 / 排序 / 显示。新记录带 startedAt；
+         * 旧记录没这个字段就按「上报时刻 − 已听时长」回推，和主机同一口径。 */
+        const playAt = (ev) => {
+          if (Number.isFinite(ev && ev.startedAt)) return ev.startedAt;
+          const ts = (ev && ev.timestamp) || Date.now();
+          const dur = Number(ev && ev.durationSeconds) || 0;
+          const c = Number.isFinite(ev && ev.completion) ? ev.completion : 0;
+          return dur > 0 && c > 0 ? ts - Math.round(dur * c * 1000) : ts;
+        };
+        const clockOf = (ts) => {
+          const d = new Date(ts);
+          return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+        };
         const groups = [];
         let last = null;
         for (const ev of events) {
-          const k = dayKeyOf(ev.timestamp || Date.now());
+          const k = dayKeyOf(playAt(ev));
           if (k !== last) { groups.push({ key: k, items: [] }); last = k; }
           groups[groups.length - 1].items.push(ev);
         }
@@ -16977,7 +17075,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         /* 三十八期：历史页的形态键放在列表头右侧（与曲库同一枚 ListModeToggle）；封面墙形态按天分成几面墙（SongTile，统一操作条） */
         const modeKey = h(ListModeToggle, { t, listMode, onToggle: setListMode });
         const groupHead = (g) => h('div', { className: 'dshm-hgroup-label' },
-          dayLabel(g.items[0].timestamp, t),
+          dayLabel(playAt(g.items[0]), t),
           h('span', { className: 'dshm-count' }, g.items.length + ' ' + t('playsUnit')));
         const dedupe = (items) => {
           const seen = new Set(); const out = [];
@@ -17018,45 +17116,51 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             modeKey),
           groups.map((g) => h('section', { className: 'dshm-hgroup', key: g.key },
             h('div', { className: 'dshm-hgroup-label' },
-              dayLabel(g.items[0].timestamp, t),
+              dayLabel(playAt(g.items[0]), t),
               h('span', { className: 'dshm-count' }, g.items.length + ' ' + t('playsUnit'))),
-            g.items.map((ev, i) => {
-              const pct = Math.round((ev.completion || 0) * 100);
-              const tone = pct >= 80 ? 'good' : pct >= 40 ? 'mid' : 'low';
-              const tr = trackById(ev);
-              return h('div', {
-                className: cx('dshm-hrow', tr && 'dshm-hrow-click'), key: i,
-                role: 'listitem',
-                onClick: tr ? () => playHistory(ev) : undefined,
-              },
-                tr
-                  ? h('button', {
-                    type: 'button', className: 'dshm-hrow-play',
-                    'aria-label': t('playTrack') + ': ' + (ev.title || t('untitled')),
-                    title: t('playTrack'),
-                    onClick: (e) => { e.stopPropagation(); playHistory(ev); },
-                  }, h(Thumb, { src: coverOf(ev), size: 40 }))
-                  : h(Thumb, { src: coverOf(ev), size: 40 }),
-                h('div', { className: 'dshm-row-info' },
-                  h('div', { className: 'dshm-row-title dshm-ellipsis' }, ev.title || ev.trackId || ''),
-                  ev.artist
+            /* 历史时间线：当日/每日播放记录 = 时间线。每条 = 开始时刻（等宽数字，放左边栏）+ 轴上的节点
+             * + 一首歌。节点颜色沿用完成度三档（听完/听到一半/前段就切）；行仍是原来的行，鼠标、键盘、
+             * 点歌、歌手入口都不变。时间线只是视觉重排，不合并、不去重——同一首播几次就画几个节点。 */
+            h('ol', { className: 'dshm-tl' },
+              g.items.map((ev, i) => {
+                const pct = Math.round((ev.completion || 0) * 100);
+                const tone = pct >= 80 ? 'good' : pct >= 40 ? 'mid' : 'low';
+                const tr = trackById(ev);
+                const at = playAt(ev);
+                const dur = Number(ev.durationSeconds) || Number(tr && tr.duration) || 0;
+                return h('li', {
+                  className: cx('dshm-hrow', 'dshm-tl-row', tr && 'dshm-hrow-click'), key: i,
+                  onClick: tr ? () => playHistory(ev) : undefined,
+                },
+                  h('time', { className: 'dshm-tl-time', dateTime: new Date(at).toISOString(), title: new Date(at).toLocaleString() }, clockOf(at)),
+                  h('span', { className: 'dshm-tl-node dshm-tl-node-' + tone, 'aria-hidden': true }),
+                  tr
                     ? h('button', {
-                        type: 'button', className: 'dshm-row-sub dshm-ellipsis dshm-row-sub-btn',
-                        title: t('artistOpen'), onClick: (e) => { e.stopPropagation(); openArtistPage(ev.artist); },
-                      },
-                        h(ArtistAvatar, { name: ev.artist, size: 16, service: artistImages, useArtistImages }),
-                        h('span', { className: 'dshm-ellipsis' }, ev.artist))
-                    : h('div', { className: 'dshm-row-sub dshm-ellipsis' }, '')),
-                h('div', { className: 'dshm-hrow-meta' },
-                  /* 三十二期：完成度改成一小段进度条（整段听完的占多数，不再满屏 100%）；没听完整的才把数字写出来（55% 值得注意，100% 不用）。
-                   * 四格都是固定列（跳过 / 进度条 / 百分比 / 时间）：没有的格也渲染占位（visibility:hidden 或空文本），进度条和数字才不会在行间左右跳 */
-                  h('span', { className: 'dshm-hskip' + (ev.skipped ? '' : ' dshm-hskip-off'), 'aria-hidden': ev.skipped ? undefined : true }, t('historySkipped')),
-                  h('span', { className: 'dshm-hbar dshm-hbar-' + tone, title: t('historyComplete') + ' ' + pct + '%', role: 'img', 'aria-label': t('historyComplete') + ' ' + pct + '%' },
-                    h('div', { style: { width: pct + '%' } })),
-                  h('span', { className: 'dshm-hbadge dshm-hbadge-' + tone }, pct < 80 ? pct + '%' : ''),
-                  h('span', { className: 'dshm-htime' },
-                    ev.timestamp ? new Date(ev.timestamp).toLocaleString(undefined, { hour: '2-digit', minute: '2-digit' }) : '')));
-            }))));
+                      type: 'button', className: 'dshm-hrow-play',
+                      'aria-label': t('playTrack') + ': ' + (ev.title || t('untitled')),
+                      title: t('playTrack'),
+                      onClick: (e) => { e.stopPropagation(); playHistory(ev); },
+                    }, h(Thumb, { src: coverOf(ev), size: 40 }))
+                    : h(Thumb, { src: coverOf(ev), size: 40 }),
+                  h('div', { className: 'dshm-row-info' },
+                    h('div', { className: 'dshm-row-title dshm-ellipsis' }, ev.title || ev.trackId || ''),
+                    ev.artist
+                      ? h('button', {
+                          type: 'button', className: 'dshm-row-sub dshm-ellipsis dshm-row-sub-btn',
+                          title: t('artistOpen'), onClick: (e) => { e.stopPropagation(); openArtistPage(ev.artist); },
+                        },
+                          h(ArtistAvatar, { name: ev.artist, size: 16, service: artistImages, useArtistImages }),
+                          h('span', { className: 'dshm-ellipsis' }, ev.artist))
+                      : h('div', { className: 'dshm-row-sub dshm-ellipsis' }, '')),
+                  h('div', { className: 'dshm-hrow-meta' },
+                    /* 三十二期：完成度是固定四格（跳过 / 进度条 / 百分比 / 时长）。
+                     * 历史时间线：开始时刻移到左边时间线上了，右边这格改放曲长（formatTime），信息不重复。 */
+                    h('span', { className: 'dshm-hskip' + (ev.skipped ? '' : ' dshm-hskip-off'), 'aria-hidden': ev.skipped ? undefined : true }, t('historySkipped')),
+                    h('span', { className: 'dshm-hbar dshm-hbar-' + tone, title: t('historyComplete') + ' ' + pct + '%', role: 'img', 'aria-label': t('historyComplete') + ' ' + pct + '%' },
+                      h('div', { style: { width: pct + '%' } })),
+                    h('span', { className: 'dshm-hbadge dshm-hbadge-' + tone }, pct < 80 ? pct + '%' : ''),
+                    h('span', { className: 'dshm-htime' }, dur > 0 ? formatTime(dur) : '')));
+              })))));
         }
       }
 

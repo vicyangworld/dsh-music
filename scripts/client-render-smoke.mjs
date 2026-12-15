@@ -200,11 +200,22 @@ let lyricsFixMock = { pick: { trackId: 't1', source: 'qq', picked: true }, edit:
 let histEventsMock = [];
 let histStatsMock = { totalPlays: 0, totalSeconds: 0, uniqueSongs: 0, uniqueArtists: 0, topSongs: [], topArtists: [], daily: [], skippedCount: 0, avgCompletion: 0 };
 const histAppendMock = (ev) => {
-  const entry = { trackId: ev.trackId, title: '测试歌曲', artist: '测试歌手', timestamp: Date.now(), completion: ev.completion, skipped: !!ev.skipped };
+  const entry = { trackId: ev.trackId, title: '测试歌曲', artist: '测试歌手', timestamp: Date.now(), completion: ev.completion, skipped: !!ev.skipped, ...(ev.startedAt ? { startedAt: ev.startedAt } : {}) };
   histEventsMock = [entry, ...histEventsMock];
   const plays = histStatsMock.totalPlays + 1;
   histStatsMock = { ...histStatsMock, totalPlays: plays, skippedCount: histStatsMock.skippedCount + (ev.skipped ? 1 : 0), topSongs: [{ title: '测试歌曲', artist: '测试歌手', trackId: ev.trackId, plays }], topArtists: [{ name: '测试歌手', plays }] };
   return entry;
+};
+/* 历史时间线：GET /api/history 的 mock 也要像主机一样认 since（按 startedAt）和 limit——历史服务靠它把「今天」取全 */
+const histListMock = (url) => {
+  let list = histEventsMock;
+  const sinceM = /[?&]since=([^&]+)/.exec(String(url || ''));
+  const since = sinceM ? Number(decodeURIComponent(sinceM[1])) : NaN;
+  if (Number.isFinite(since) && since > 0) list = list.filter((e) => (Number.isFinite(e.startedAt) ? e.startedAt : e.timestamp) >= since);
+  const limM = /[?&]limit=([^&]+)/.exec(String(url || ''));
+  const limit = limM ? Number(limM[1]) : 200;
+  if (Number.isFinite(limit) && limit > 0) list = list.slice(0, limit);
+  return { events: list, total: histEventsMock.length };
 };
 /* 收听统计图表模式：GET /dsh-music/api/history/stats?range=… 的回包。
  * histChartMock = null 时按范围现造一份（与主机 chartStats 同形，日期截至今天）；换成 (range) => payload 可以造空范围 / 空记录。
@@ -294,7 +305,7 @@ const setCalls = []; /* 十七期 test hook：记录每次 setState 的目标值
 function recordSet(next) { setCalls.push(typeof next === 'function' ? next : next); }
 const fetchMock = async (url, init) => {
   fetchCalls.push(url);
-  if (init && init.body != null) fetchBodies.push({ url: String(url), body: String(init.body) });
+  if (init && init.body != null) fetchBodies.push({ url: String(url), body: String(init.body), keepalive: !!(init && init.keepalive) });
   /* 收听统计图表：GET /dsh-music/api/history/stats?range=…（链外单独回：下面的三元链只出正文，这里要带失败和慢请求） */
   if (url.includes('/dsh-music/api/history/stats?range=')) {
     chartCalls.push(String(url));
@@ -496,7 +507,7 @@ const fetchMock = async (url, init) => {
                   : url.includes('/dsh-music/api/history')
                     ? (init && init.method === 'POST'
                       ? histAppendMock(JSON.parse(String(init.body)))
-                      : { events: histEventsMock, total: histEventsMock.length })
+                      : histListMock(url))
                     : { imageUrl: 'http://img/orig.jpg', thumbnailUrl: 'http://img/thumb.jpg' };
   if (tasteFailNext && tasteMock && init && init.method === 'POST' && /\/library\/(like|dislike)(\?|$)/.test(String(url))) {
     tasteFailNext = false;
@@ -826,6 +837,53 @@ check('history page root rendered with scroll class', has(hisTree, (n) => cls(n)
     && /\.dshm-trend-bars\{[^}]*repeating-linear-gradient\(to top,var\(--dsw-alias-border-l1\) 0 1px,transparent 1px 28px\);/.test(src)
     && /\.dshm-hist-big\{font-size:34px;font-weight:700;/.test(src)
     && /\.dshm-top-rank\{[^}]*border-radius:50%;/.test(src) && /\.dshm-top-rank-1\{background:var\(--dsw-alias-brand-primary\);/.test(src));
+  historyState = prev;
+}
+
+/* 历史时间线：历史列表 = 每日时间线（开始时刻 → 节点 → 歌曲）。不去重、不丢条；按开始时刻分日 */
+{
+  const prev = historyState;
+  const now = Date.now();
+  const todayStart = (() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); })();
+  const evStart = todayStart + 10 * 3600000;
+  const clock = (ts) => String(new Date(ts).getHours()).padStart(2, '0') + ':' + String(new Date(ts).getMinutes()).padStart(2, '0');
+  historyState = { ...prev, status: 'ready', error: null, events: [
+    { trackId: 't1', title: '测试歌曲', artist: '测试歌手', timestamp: evStart + 200000, startedAt: evStart, durationSeconds: 200, completion: 1, skipped: false, playId: 'p1' },
+    { trackId: 't1', title: '测试歌曲', artist: '测试歌手', timestamp: evStart + 500000, startedAt: evStart + 300000, durationSeconds: 200, completion: 0.5, skipped: true, playId: 'p2' },
+    { trackId: 't2', title: '另一首', artist: '别的歌手', timestamp: evStart + 900000, startedAt: evStart + 600000, durationSeconds: 180, completion: 0.2, skipped: false, playId: 'p3' },
+  ], total: 3 };
+  const tree = expand(music(baseProps));
+  const tl = walk(tree).find((n) => cls(n) === 'dshm-tl');
+  const rows = walk(tree).filter((n) => cls(n).split(' ').includes('dshm-tl-row'));
+  const times = rows.map((r) => { const el = walk(r).find((n) => cls(n) === 'dshm-tl-time'); return el ? textOf(el) : ''; });
+  check('历史时间线 时间线：同一首播两次就是两行（不去重），每行都有开始时刻与节点；用 ol > li 保留先后语义',
+    !!tl && rows.length === 3 && walk(tl).filter((n) => n.type === 'li').length === 3
+    && rows.every((r) => walk(r).some((n) => cls(n) === 'dshm-tl-time') && walk(r).some((n) => /dshm-tl-node-(good|mid|low)/.test(cls(n)))),
+    JSON.stringify({ tl: !!tl, rows: rows.length }));
+  check('历史时间线 时间线：左栏显示开始时刻（startedAt），不是上报时刻（timestamp）',
+    times[0] === clock(evStart) && times[1] === clock(evStart + 300000) && times[2] === clock(evStart + 600000), JSON.stringify(times));
+  check('历史时间线 时间线：节点按完成度三档着色；完成度进度条 / 跳过 / 曲长（原来右侧时间那格改显示曲长）都还在',
+    /dshm-tl-node-good/.test(cls(walk(rows[0]).find((n) => cls(n).includes('dshm-tl-node'))))
+    && /dshm-tl-node-mid/.test(cls(walk(rows[1]).find((n) => cls(n).includes('dshm-tl-node'))))
+    && /dshm-tl-node-low/.test(cls(walk(rows[2]).find((n) => cls(n).includes('dshm-tl-node'))))
+    && walk(rows[0]).filter((n) => cls(n).split(' ').includes('dshm-htime')).map(textOf).join('') === '3:20'
+    && walk(rows[1]).filter((n) => cls(n).split(' ').includes('dshm-hskip')).length === 1,
+    JSON.stringify({ durs: rows.map((r) => walk(r).filter((n) => cls(n).split(' ').includes('dshm-htime')).map(textOf).join('')) }));
+  check('历史时间线 时间线 CSS：首末节点之间渐隐的竖轴、三档节点、等宽开始时刻（亮暗主题都走现有 token）',
+    /\.dshm-tl\{list-style:none;/.test(src) && /\.dshm-tl::before\{[^}]*linear-gradient\(to bottom,transparent/.test(src)
+    && /\.dshm-tl-time\{[^}]*font-variant-numeric:tabular-nums;/.test(src)
+    && /\.dshm-tl-node-mid\{background:var\(--dsw-alias-state-warn-primary\);\}/.test(src)
+    && /\.dshm-tl-node-low\{[^}]*border:1\.5px solid var\(--dsw-alias-label-tertiary\);/.test(src));
+  /* 跨午夜：23:59 开始、次日 00:03 结束的那一首属于昨天（按 startedAt 分日，不按 timestamp） */
+  const midnight = (() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); })();
+  historyState = { ...prev, status: 'ready', error: null, events: [
+    { trackId: 't2', title: '今天', artist: '乙', timestamp: midnight + 7200000, startedAt: midnight + 7200000, durationSeconds: 100, completion: 1, skipped: false },
+    { trackId: 't1', title: '跨午夜', artist: '甲', timestamp: midnight + 60000, startedAt: midnight - 60000, durationSeconds: 100, completion: 1, skipped: false },
+  ] };
+  const mt = expand(music(baseProps));
+  const labels = walk(mt).filter((n) => cls(n) === 'dshm-hgroup-label').map((n) => textOf(n.children[0]));
+  check('历史时间线 按开始时刻分日：23:59 开始、次日 00:03 结束的歌归昨天，不按上报时刻算今天',
+    labels.length === 2 && labels[0] === 'dayToday' && labels[1] === 'dayYesterday', JSON.stringify(labels));
   historyState = prev;
 }
 
@@ -3916,18 +3974,66 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   check('leaderboard refreshes live (topSongs plays 5→6)', snap1.stats && snap1.stats.topSongs[0] && snap1.stats.topSongs[0].plays === 6,
     JSON.stringify(snap1.stats && snap1.stats.topSongs));
   check('timeline gains the new event without re-entering the view', snap1.events.length === 1 && snap1.total === 1, 'events=' + snap1.events.length);
+  {
+    const histPosts = fetchBodies.filter((x) => /\/dsh-music\/api\/history$/.test(x.url)).map((x) => JSON.parse(x.body));
+    const hp = histPosts[histPosts.length - 1];
+    check('历史时间线：播放上报带 startedAt（真正出声的时刻）/ endedAt / playId（同一次播放多次上报用同一个 id 合并）',
+      !!hp && Number.isFinite(hp.startedAt) && Number.isFinite(hp.endedAt) && hp.startedAt <= hp.endedAt
+      && typeof hp.playId === 'string' && hp.playId.length > 0,
+      JSON.stringify({ startedAt: hp && hp.startedAt, endedAt: hp && hp.endedAt, playId: hp && hp.playId }));
+  }
   /* 手动切歌 → 上一首按 skipped 上报 → skippedCount 也实时 +1 */
   realPlayTracks([{ ...track, id: 'bcd1234ef0' }], 0);
   await new Promise((r) => setTimeout(r, 450));
   const snap2 = histSvc.source.getSnapshot();
   check('manual switch reports a skip and refreshes stats live', snap2.stats.totalPlays === 7 && snap2.stats.skippedCount === 1,
     JSON.stringify({ plays: snap2.stats.totalPlays, skipped: snap2.stats.skippedCount }));
+  /* 历史时间线：在线曲（非曲库 id）也进历史：带 origin:online 与一份快照 */
+  {
+    const onlineTrack = { id: 'online:netease:777', title: '在线歌', artist: '在线歌手', coverUrl: 'https://img.example/online.jpg', duration: 180, audioUrl: '/dsh-music/stream/777' };
+    const start = fetchBodies.length;
+    realPlayTracks([onlineTrack], 0);
+    audio._emit('ended');
+    await new Promise((r) => setTimeout(r, 450));
+    const hit = fetchBodies.slice(start).filter((x) => /\/dsh-music\/api\/history$/.test(x.url)).map((x) => JSON.parse(x.body)).filter((b) => b.origin === 'online').pop();
+    check('历史时间线：在线曲也入历史（origin:online + 快照歌名 / 歌手 / 封面 / 时长），不再只记曲库 id',
+      !!hit && hit.trackId === 'online:netease:777' && hit.snapshot && hit.snapshot.title === '在线歌' && hit.snapshot.artist === '在线歌手'
+      && hit.snapshot.coverUrl === 'https://img.example/online.jpg' && hit.snapshot.duration === 180,
+      JSON.stringify(hit));
+  }
   /* 载荷不变 → 不通知订阅者（轮询/重复刷新不触发整页重渲染） */
   let notified = 0;
   const un = histSvc.source.subscribe(() => { notified++; });
   await histSvc.load(50);
   check('unchanged payload does not notify subscribers', notified === 0, 'notified=' + notified);
   un();
+  /* 历史时间线：当日 60 条播放，最近 50 条会截掉最早的 10 条；再按本地零点取一次当日全量并合并 → 60 条都在 */
+  {
+    const keepEv = histEventsMock, keepStats = histStatsMock;
+    const d0 = new Date(); d0.setHours(0, 0, 0, 0);
+    histEventsMock = Array.from({ length: 60 }, (_, i) => ({ trackId: 't1', title: '测试歌曲', artist: '测试歌手',
+      timestamp: d0.getTime() + 1000 + i * 1000, startedAt: d0.getTime() + 1000 + i * 1000, completion: 1, skipped: false, playId: 'dense' + i }));
+    histStatsMock = { ...keepStats, totalPlays: 60 };
+    await histSvc.load(50);
+    check('历史时间线：当日 60 条播放全部在时间线里（最近 50 条 + since=本地零点 的当日全量合并，不截断）',
+      histSvc.source.getSnapshot().events.length === 60, 'events=' + histSvc.source.getSnapshot().events.length);
+    histEventsMock = keepEv; histStatsMock = keepStats;
+    await histSvc.load(50);
+  }
+  /* 历史时间线：关页 / 刷新时把正在听的那一首补报掉（以前只报进度，这一首会从历史里消失） */
+  {
+    const before = fetchBodies.length;
+    realPlayTracks([{ ...track, id: 'cafe1234deadbeef' }], 0);
+    for (const l of windowListeners.filter((x) => x.type === 'pagehide')) l.fn();
+    await new Promise((r) => setTimeout(r, 20));
+    const hit = fetchBodies.slice(before)
+      .filter((x) => /\/dsh-music\/api\/history$/.test(x.url))
+      .map((x) => ({ body: JSON.parse(x.body), keepalive: x.keepalive }))
+      .filter((x) => x.body.reason === 'closed').pop();
+    check('历史时间线：pagehide 时补报正在听的那一首（reason:closed + keepalive），带 playId / startedAt',
+      !!hit && hit.keepalive === true && typeof hit.body.playId === 'string' && hit.body.playId
+      && Number.isFinite(hit.body.startedAt) && hit.body.startedAt <= hit.body.endedAt, JSON.stringify(hit && hit.body));
+  }
   store.set({ track: null, queue: [], queueIndex: -1, position: 0, duration: 0 });
   state.view = 'library';
 }

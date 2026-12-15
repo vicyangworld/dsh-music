@@ -752,6 +752,36 @@ test('收听统计图表：GET /dsh-music/api/history/stats?range=… 给图表�
   assert.ok(Array.isArray(legacy.body.topSongs) && Array.isArray(legacy.body.daily) && !('hourGrid' in legacy.body))
 })
 
+test('历史时间线数据：GET /api/history 认 since（按 startedAt 过滤）；POST 在线曲快照能落库', async (t) => {
+  const app = boot()
+  t.after(() => app.shutdown())
+  const now = Date.now()
+  const dayStart = new Date(); dayStart.setHours(0, 0, 0, 0)
+  const y = dayStart.getTime() - 86400000
+  const line = (title, startedAt, playId) => JSON.stringify({ trackId: 'a1b2c3d4e5', artist: '甲', title, timestamp: startedAt + 100000, startedAt, completion: 1, skipped: false, reason: 'ended', durationSeconds: 100, playId })
+  await writeFile(join(app.dataDir, 'history.jsonl'), [line('昨天', y, 'p-yesterday'), line('今天', dayStart.getTime() + 1000, 'p-today')].join('\n') + '\n')
+  const day = await app.call('GET', '/dsh-music/api/history?limit=10000&since=' + dayStart.getTime())
+  assert.equal(day.status, 200)
+  assert.deepEqual(day.body.events.map((e) => e.title), ['今天'], 'since 按 startedAt 过滤，昨天的不要')
+  assert.equal(day.body.events[0].playId, 'p-today', '读出来保留 playId')
+  const all = await app.call('GET', '/dsh-music/api/history?limit=2')
+  assert.equal(all.status, 200)
+  assert.equal(all.body.total, 2)
+  const post = await app.json('POST', '/dsh-music/api/history', {
+    trackId: 'online:netease:9', origin: 'online', completion: 0.5, skipped: true,
+    startedAt: now - 60000, endedAt: now, playId: 'p-online',
+    snapshot: { title: '在线歌', artist: '在线歌手', album: '在线专辑', duration: 180, coverUrl: 'https://img.example/c.jpg' },
+  })
+  assert.equal(post.status, 200)
+  assert.equal(post.body.origin, 'online')
+  assert.equal(post.body.title, '在线歌')
+  assert.equal(post.body.coverUrl, 'https://img.example/c.jpg')
+  const day2 = await app.call('GET', '/dsh-music/api/history?limit=10000&since=' + dayStart.getTime())
+  assert.ok(day2.body.events.some((e) => e.trackId === 'online:netease:9'), '在线曲也进当天的历史')
+  const bad = await app.json('POST', '/dsh-music/api/history', { trackId: 'not-in-library', completion: 1 })
+  assert.equal(bad.status, 404)
+})
+
 test('微信交流群二维码路由：GET/HEAD /dsh-music/wechat-qr 未放图回 404 JSON，非 GET/HEAD 回 405，不发外部请求', async (t) => {
   const app = boot()
   t.after(() => app.shutdown())

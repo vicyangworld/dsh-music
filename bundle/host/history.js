@@ -1,6 +1,8 @@
 /** 收听历史：append-only JSONL，仅存 ~/.dsh/dsh-music/history.jsonl，不上传。
- * 每条含 trackId/artist/title/timestamp/completion(0-1)/skipped/reason/durationSeconds。
- * trackId 必须存在于曲库索引（S1-003：不记录未知 id）。
+ * 每条含 trackId/artist/title/timestamp/completion(0-1)/skipped/reason/durationSeconds；
+ * 新记录另有 startedAt（开始出声的时刻）、endedAt、playId（同一次播放的多次上报按它合并）。
+ * 曲库曲的 trackId 必须存在于索引（S1-003）；在线曲（origin:'online'）没进曲库，
+ * 由客户端带一份 snapshot（title/artist/album/coverUrl/duration）落库。
  * 五期：GET /api/history/stats 只读聚合（totalSeconds 按 时长×完整度 估算）。
  * 图表模式：同一接口带 range 时走 chartStats（按范围切窗 + 和上一周期对比），不带 range 的那份聚合原样不动；
  * 口径见 docs/收听统计图表模式-设计方案.md。 */
@@ -44,10 +46,34 @@ export function createHistory({ storage, library, logger, io = { appendFile, rea
   const file = join(storage.dataDir, 'history.jsonl')
   let chain = Promise.resolve() // 串行化追加，避免并发写交错
 
+  /* 一条记录上的时间有了两种含义：startedAt 是真正开始出声的时刻（时间线按它分日/排序），
+   * timestamp 仍是最后一次上报的时刻（旧统计按天分桶沿用）。旧记录没有 startedAt，读的时候按
+   * 「上报时刻 − 已听时长」回推，不重写文件。
+   * 在线曲（不在曲库）没有可回查的元数据，由客户端带一份 snapshot 落库（origin: 'online'）。 */
+  const clip = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
+  const coverUrlOf = (v) => {
+    const s = typeof v === 'string' ? v.trim() : ''
+    return s.length <= 1000 && /^(https?:\/\/|\/dsh-music\/)/.test(s) ? s : null
+  }
+  const snapshotOf = (v) => {
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return null
+    const title = clip(v.title, 300)
+    if (!title) return null
+    const duration = Number(v.duration)
+    return {
+      title,
+      artist: clip(v.artist, 300) || '未知歌手',
+      album: clip(v.album, 300),
+      coverUrl: coverUrlOf(v.coverUrl),
+      duration: Number.isFinite(duration) && duration > 0 ? Math.round(duration * 1000) / 1000 : null,
+    }
+  }
+
   /** 追加一条播放事件；校验失败抛中文错误（路由转 400/404）。 */
   async function append(event = {}) {
     const rec = library.getRecord(event.trackId)
-    if (!rec) {
+    const snapshot = snapshotOf(event.snapshot)
+    if (!rec && !(event.origin === 'online' && snapshot)) {
       const err = new Error('trackId 不存在于曲库，请先重新扫描')
       err.code = 'UNKNOWN_TRACK'
       throw err
@@ -56,19 +82,36 @@ export function createHistory({ storage, library, logger, io = { appendFile, rea
     if (!Number.isFinite(completion) || completion < 0 || completion > 1) {
       throw new Error('completion 必须是 0~1 之间的数字（播放完整度）')
     }
+    const base = rec
+      ? {
+          trackId: rec.id || clip(event.trackId, 512),
+          artist: rec.meta.artist,
+          title: rec.meta.title,
+          // 五期统计：记录时长（秒），旧条目无此字段时回退曲库查询
+          durationSeconds: Number.isFinite(rec.meta.duration) ? Math.round(rec.meta.duration * 1000) / 1000 : null,
+        }
+      : {
+          trackId: clip(event.trackId, 512),
+          artist: snapshot.artist,
+          title: snapshot.title,
+          album: snapshot.album || null,
+          coverUrl: snapshot.coverUrl || null,
+          durationSeconds: snapshot.duration,
+          origin: 'online',
+        }
     const entry = {
-      trackId: rec.id,
-      artist: rec.meta.artist,
-      title: rec.meta.title,
+      ...base,
       timestamp: Number.isFinite(event.timestamp) ? event.timestamp : Date.now(),
       completion: Math.round(completion * 1000) / 1000,
       skipped: Boolean(event.skipped),
       reason: typeof event.reason === 'string' && event.reason
         ? event.reason.slice(0, 40)
         : (event.skipped ? 'skipped' : 'ended'),
-      // 五期统计：记录时长（秒），旧条目无此字段时回退曲库查询
-      durationSeconds: Number.isFinite(rec.meta.duration) ? Math.round(rec.meta.duration * 1000) / 1000 : null,
     }
+    if (Number.isFinite(event.startedAt)) entry.startedAt = event.startedAt
+    if (Number.isFinite(event.endedAt)) entry.endedAt = event.endedAt
+    const playId = clip(event.playId, 64)
+    if (playId) entry.playId = playId
     const line = JSON.stringify(entry) + '\n'
     const write = chain.then(() => io.appendFile(file, line, 'utf8'))
     chain = write.catch((err) => logger?.warn?.(`dsh-music: 写历史失败: ${err.message}`))
@@ -109,11 +152,47 @@ export function createHistory({ storage, library, logger, io = { appendFile, rea
     return entry
   }
 
+  /** 老记录没有 startedAt 时按「上报时刻 − 已听时长」回推开始时刻；没时长/完整度就退回上报时刻。 */
+  const startedAtOf = (e) => {
+    if (Number.isFinite(e.startedAt)) return e.startedAt
+    const ts = Number.isFinite(e.timestamp) ? e.timestamp : null
+    if (ts === null) return null
+    const completion = Number.isFinite(e.completion) ? Math.min(Math.max(e.completion, 0), 1) : 0
+    const duration = Number(e.durationSeconds) || Number(library.getRecord(e.trackId)?.meta?.duration) || 0
+    return completion > 0 && duration > 0 ? ts - Math.round(duration * completion * 1000) : ts
+  }
+  /** 同 playId 的多次上报合并成一条（后来的覆盖先来的，startedAt 保留最早的）。
+   * 旧记录没有 playId，原样保留——升级前后的历史能混在一条时间线里。 */
+  const foldByPlayId = (list) => {
+    const out = []
+    const slot = new Map()
+    for (const e of list) {
+      if (!e || typeof e !== 'object') continue
+      const playId = typeof e.playId === 'string' ? e.playId : ''
+      if (playId && slot.has(playId)) {
+        const i = slot.get(playId)
+        out[i] = { ...out[i], ...e, startedAt: out[i].startedAt ?? e.startedAt }
+        continue
+      }
+      if (playId) slot.set(playId, out.length)
+      out.push({ ...e })
+    }
+    for (const e of out) {
+      const at = startedAtOf(e)
+      if (at !== null) e.startedAt = at
+    }
+    return out
+  }
+
   /** 读取历史（ newest first ）。limit 上限 10000，供推荐引擎一次取全量。
-   * 默认只返回播放事件；includeTaste=true 时口味事件也返回（归一 type='play'）。 */
-  async function read({ limit = 200, offset = 0, includeTaste = false } = {}) {
+   * 默认只返回播放事件；includeTaste=true 时口味事件也返回（归一 type='play'）。
+   * since / until（毫秒，since 含、until 不含）按 startedAt 过滤——历史页用它把「今天」取全。 */
+  async function read({ limit = 200, offset = 0, includeTaste = false, since, until } = {}) {
     let events = await readAll()
     if (!includeTaste) events = events.filter((e) => e.type === undefined || e.type === 'play')
+    const at = (e) => (Number.isFinite(e.startedAt) ? e.startedAt : (Number.isFinite(e.timestamp) ? e.timestamp : 0))
+    if (Number.isFinite(since)) events = events.filter((e) => at(e) >= since)
+    if (Number.isFinite(until)) events = events.filter((e) => at(e) < until)
     const total = events.length
     const lim = Math.min(Math.max(Number(limit) || 200, 1), 10000)
     const off = Math.max(Number(offset) || 0, 0)
@@ -147,8 +226,8 @@ export function createHistory({ storage, library, logger, io = { appendFile, rea
         /* 坏行跳过 */
       }
     }
-    parsed = { key, events: out }
-    return out
+    parsed = { key, events: foldByPlayId(out) }
+    return parsed.events
   }
 
   /** 聚合统计（只读本地）：总播放/总时长(估算)/去重歌曲歌手/TOP/近7天/跳过/平均完整度。
@@ -392,7 +471,13 @@ export function registerHistoryRoutes(webServer, { history, likes, logger }) {
           const limit = url.searchParams.get('limit') ?? 200
           const offset = url.searchParams.get('offset') ?? 0
           const includeTaste = url.searchParams.get('includeTaste') === '1' || url.searchParams.get('includeTaste') === 'true'
-          return sendJson(res, 200, await history.read({ limit, offset, includeTaste }))
+          const num = (name) => {
+            const raw = url.searchParams.get(name)
+            if (raw == null || raw === '') return undefined
+            const n = Number(raw)
+            return Number.isFinite(n) ? n : undefined
+          }
+          return sendJson(res, 200, await history.read({ limit, offset, includeTaste, since: num('since'), until: num('until') }))
         }
         if (req.method === 'POST') {
           let event

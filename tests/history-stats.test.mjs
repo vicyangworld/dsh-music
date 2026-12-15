@@ -143,3 +143,83 @@ test('不带范围的 stats() / read() 不变：口味事件不计、smoke-test 
   await history.chartStats('7d', { now: NOW })
   assert.equal(calls.read, 2, '没再变就不重复解析')
 })
+
+/* ---- 历史时间线：按开始时刻记、按 playId 合并、当天取全、在线曲也能进历史 ---- */
+
+async function scratch() {
+  const dataDir = await mkdtemp(join(tmpdir(), 'dshm-history2-'))
+  const records = new Map()
+  records.set('a', { id: 'a', meta: { artist: '甲', title: '歌一', album: '专辑甲', duration: 200 } })
+  const history = createHistory({ storage: { dataDir }, library: { getRecord: (id) => records.get(id) || null }, io: { appendFile, readFile, stat } })
+  return { history, cleanup: () => rm(dataDir, { recursive: true, force: true }) }
+}
+
+test('playId：同一次播放的多次上报合并成一条（开始时刻保留最早的，完成度取最新）', async (t) => {
+  const { history, cleanup } = await scratch(); t.after(cleanup)
+  const start = at(2026, 12, 15, 10, 8)
+  await history.append({ trackId: 'a', completion: 0, skipped: false, startedAt: start, endedAt: start, playId: 'p1' })
+  await history.append({ trackId: 'a', completion: 0.6, skipped: false, startedAt: start, endedAt: start + 120000, playId: 'p1' })
+  const one = await history.read()
+  assert.equal(one.total, 1, '两次上报只算一次播放')
+  assert.equal(one.events[0].completion, 0.6)
+  assert.equal(one.events[0].startedAt, start)
+  assert.equal(one.events[0].endedAt, start + 120000)
+  assert.equal((await history.stats()).totalPlays, 1)
+  assert.equal((await history.chartStats('7d', { now: at(2026, 12, 15, 12) })).totals.plays, 1)
+  await history.append({ trackId: 'a', completion: 1, skipped: false, startedAt: start + 3600000, endedAt: start + 3760000, playId: 'p2' })
+  assert.equal((await history.read()).total, 2, '换一个 playId 就是下一次播放')
+})
+
+test('旧记录没有 startedAt：按上报时刻减已听时长回推（只影响读出来的值，不改文件）', async (t) => {
+  const { history, cleanup } = await scratch(); t.after(cleanup)
+  const ts = at(2026, 12, 15, 10, 12)
+  await history.append({ trackId: 'a', completion: 0.5, skipped: false, timestamp: ts, durationSeconds: 200 })
+  const ev = (await history.read()).events[0]
+  assert.equal(ev.startedAt, ts - 100000)
+  assert.equal(ev.timestamp, ts)
+  const raw = await readFile(join(history.file), 'utf8')
+  assert.ok(raw.includes('"timestamp":' + ts) && !raw.includes('"startedAt"'), '回推值不写回文件')
+})
+
+test('read 的 since / until 按 startedAt 过滤：当天全量不受 limit 截断', async (t) => {
+  const { history, cleanup } = await scratch(); t.after(cleanup)
+  const dayStart = at(2026, 12, 15, 0)
+  let ts = at(2026, 12, 14, 23, 50)
+  for (let i = 0; i < 3; i++) await history.append({ trackId: 'a', completion: 1, startedAt: ts + i * 60000, timestamp: ts + i * 60000, playId: 'old' + i })
+  for (let i = 0; i < 5; i++) await history.append({ trackId: 'a', completion: 1, startedAt: dayStart + 3600000 + i * 60000, timestamp: dayStart + 3540000 + i * 60000, playId: 'new' + i })
+  const day = await history.read({ limit: 10000, since: dayStart })
+  assert.equal(day.total, 5)
+  assert.ok(day.events.every((e) => e.startedAt >= dayStart))
+  const before = await history.read({ limit: 2, until: dayStart })
+  assert.equal(before.total, 3)
+  assert.equal(before.events.length, 2)
+  assert.ok(before.events.every((e) => e.startedAt < dayStart))
+})
+
+test('在线曲：带 snapshot 与 origin:online 可落库（不用在曲库）；没有 snapshot 的未知 id 依然拒绝', async (t) => {
+  const { history, cleanup } = await scratch(); t.after(cleanup)
+  const ts = at(2026, 12, 15, 11, 0)
+  const entry = await history.append({
+    trackId: 'online:netease:123', origin: 'online', completion: 1, skipped: false,
+    startedAt: ts, endedAt: ts + 200000, playId: 'p-online',
+    snapshot: { title: '在线歌', artist: '在线歌手', album: '在线专辑', coverUrl: 'https://img.example/x.jpg', duration: 200 },
+  })
+  assert.equal(entry.origin, 'online')
+  assert.equal(entry.title, '在线歌')
+  assert.equal(entry.durationSeconds, 200)
+  const ev = (await history.read()).events[0]
+  assert.equal(ev.coverUrl, 'https://img.example/x.jpg')
+  assert.equal((await history.stats()).totalPlays, 1, '在线播放也进统计')
+  await assert.rejects(
+    () => history.append({ trackId: 'not-in-library', completion: 1 }),
+    (err) => err.code === 'UNKNOWN_TRACK',
+  )
+  await assert.rejects(
+    () => history.append({ trackId: 'online:evil', origin: 'online', completion: 1 }),
+    (err) => err.code === 'UNKNOWN_TRACK', '没有 snapshot 不算合法在线曲',
+  )
+  const badCover = await history.append({
+    trackId: 'online:bad', origin: 'online', completion: 1, snapshot: { title: 'x', coverUrl: 'javascript:alert(1)' },
+  })
+  assert.equal(badCover.coverUrl, null, '非 http(s) / 本站的封面地址一律丢掉')
+})
