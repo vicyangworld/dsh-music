@@ -706,6 +706,63 @@ test('§4.5 停用：路由、工具、监视器、定时器一样不留，临�
   await assert.rejects(stat(app.root))
 })
 
+test('§4.5 桥接窗口：appleMusic 开着 → 插件自己监听一个回环端口（port 0 系统分配）；status.bridge 报端口；书签里嵌桥页地址；桥页要令牌 + CSP；停用后端口释放、不留定时器', async (t) => {
+  const app = boot({ appleMusic: true, appleAutoSyncHours: 0, appleWatchDownloads: false, appleBridgePort: 0 })
+  t.after(() => app.shutdown())
+  await app.addTrack()
+  await app.waitTracks(1) /* 曲库里有「测试歌手 - 测试歌曲」：导入同名的收藏就不会触发音源核实扫描（那会发外部请求） */
+  const st = (await app.json('GET', '/dsh-music/api/apple-music/status')).body
+  assert.equal(st.enabled, true)
+  assert.equal(st.bridge.enabled, true, '桥接在听')
+  assert.ok(st.bridge.port > 0, 'port 0 → 系统分配')
+  assert.equal(st.bridge.host, '127.0.0.1')
+  assert.equal(st.autoImport.enabled, false, '测试关了下载目录监视')
+  const sess = (await app.json('POST', '/dsh-music/api/apple-music/session', { kind: 'all', bookmarkOnly: true })).body
+  const decoded = decodeURIComponent(sess.bookmark.slice('javascript:'.length))
+  const cfg = JSON.parse(decoded.slice(decoded.lastIndexOf(')(') + 2, -1))
+  const expected = 'http://127.0.0.1:' + st.bridge.port + '/dsh-music/apple-bridge?token=' + encodeURIComponent(sess.token)
+  assert.equal(cfg.bridge, expected, '长期书签里嵌桥页地址（含令牌）')
+  assert.equal(cfg.origin, '', '书签仍不嵌 DSH 端口')
+  assert.ok(!decoded.includes('media-user-token') && !decoded.includes('developerToken'), '脚本不碰凭据')
+  const page = await fetch(expected)
+  assert.equal(page.status, 200)
+  assert.match(page.headers.get('content-security-policy') || '', /default-src 'none'/)
+  const html = await page.text()
+  assert.ok(html.includes('dshMusicBridge') && html.includes(sess.token))
+  assert.equal((await fetch('http://127.0.0.1:' + st.bridge.port + '/dsh-music/apple-bridge')).status, 403, '没令牌不给桥页')
+  assert.equal((await fetch('http://127.0.0.1:' + st.bridge.port + '/dsh-music/api/library')).status, 404, '本监听器不代理 DSH 的路由')
+  /* 同源 POST 真的导入：走 appleSync.run('file') */
+  const payload = JSON.stringify({ format: 'dsh-music-apple-music', version: 1, storefront: 'cn', exportedAt: new Date().toISOString(), token: sess.token,
+    favorites: { playlist: { id: 'pl.fav', name: '喜爱的歌曲' }, complete: true, count: 1, tracks: [{ platformId: 'i.rb1', title: '测试歌曲', artist: '测试歌手' }] }, playlists: [] })
+  const own = 'http://127.0.0.1:' + st.bridge.port
+  const bad = await fetch(own + '/dsh-music/apple-bridge/ingest', { method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://music.apple.com' }, body: payload })
+  assert.equal(bad.status, 403, '跨站 Origin 的 POST 被拒')
+  const ok = await fetch(own + '/dsh-music/apple-bridge/ingest', { method: 'POST', headers: { 'content-type': 'application/json', origin: own, 'sec-fetch-site': 'same-origin' }, body: payload })
+  assert.equal(ok.status, 200)
+  const j = await ok.json()
+  assert.equal(j.ok, true); assert.equal(j.result.added, 1)
+  const likes = (await app.json('GET', '/dsh-music/api/library/likes')).body
+  assert.ok((likes.items || []).some((e) => e.title === '测试歌曲' && e.sources.apple), '♥ 真的落盘')
+  const st2 = (await app.json('GET', '/dsh-music/api/apple-music/status')).body
+  assert.equal(st2.favorites.knownCount, 1); assert.equal(st2.favorites.source, 'file')
+  const port = st.bridge.port
+  const after = await app.shutdown()
+  assert.equal(after.timersLeft, 0, '停用后不留定时器')
+  await assert.rejects(fetch('http://127.0.0.1:' + port + '/dsh-music/apple-bridge?token=x'), '端口释放')
+})
+
+test('§4.5 appleBridge=false：不开端口，status.bridge 仍是 null、书签照旧只下载', async (t) => {
+  const app = boot({ appleMusic: true, appleAutoSyncHours: 0, appleWatchDownloads: false, appleBridge: false })
+  t.after(() => app.shutdown())
+  const st = (await app.json('GET', '/dsh-music/api/apple-music/status')).body
+  assert.equal(st.bridge, null)
+  const sess = (await app.json('POST', '/dsh-music/api/apple-music/session', { kind: 'all', bookmarkOnly: true })).body
+  const decoded = decodeURIComponent(sess.bookmark.slice('javascript:'.length))
+  const cfg = JSON.parse(decoded.slice(decoded.lastIndexOf(')(') + 2, -1))
+  assert.equal(cfg.bridge, '')
+  assert.equal(sess.bridge, null)
+})
+
 test('§4.5 新版本检查开着时：断网也安静——记下失败、不报有新版、停用后不留定时器', async (t) => {
   const app = boot({ updateCheck: true })
   t.after(() => app.shutdown())

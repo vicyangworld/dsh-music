@@ -5,9 +5,12 @@
  *  - 不读 cookie / 不碰 developerToken / media-user-token：请求由页面自己的 MusicKit 实例签名发出，脚本只拿 JSON；
  *  - 只 GET，不做任何写操作，不绕过登录（未登录就提示去登录）；
  *  - 连不上本地服务（端口变了 / 权限被拒）→ 退化为下载 JSON 文件，由用户在 dsh-music 里「导入文件」。
- * 这段代码会被 toString() 序列化进书签，所以只能引用页面全局（document / fetch / MusicKit …），配置经 cfg 注入。
- * 回传方式：cfg.token 存在 → 直接下载带令牌的 JSON（本机监视下载目录自动导入；apple 的 CSP 拦页内 fetch，这是唯一稳的路）；
- * 否则（旧书签）→ 先试页内 fetch 分批回传，连不上再下载（需手动导入）。 */
+ * 这段代码会被 toString() 序列化进书签，所以只能引用页面全局（document / fetch / MusicKit / window.open / postMessage …），配置经 cfg 注入。
+ * 回传方式（带令牌的长期书签 cfg.token）：
+ *  ① cfg.bridge 存在（本机桥接监听器在跑）→ 第一时间 window.open 本机桥页（顶层导航，不受 CSP connect-src 约束），
+ *     桥页回 ready 后把整份导出 postMessage 给它（postMessage 不是网络请求），由桥页同源交给 dsh-music 并回执——用户不用下载目录；
+ *  ② 弹窗被拦 / 桥页 5 秒没就绪 / 没回执 → 退回下载带令牌的 JSON（本机监视下载目录自动导入）；
+ *  ③ 旧书签（无令牌）→ 先试页内 fetch 分批回传，连不上再下载（需手动导入）。 */
 
 /* eslint-disable no-unused-expressions */
 function pageMain(cfg) {
@@ -34,15 +37,63 @@ function pageMain(cfg) {
   box.appendChild(line)
   box.appendChild(bar)
   document.body.appendChild(box)
+  /* ── 桥接窗口（cfg.bridge，带令牌的长期书签才有）：点书签的第一时间就把本机桥页开出来（要赶在用户手势有效期内），
+   *    桥页加载后回 ready，读完再 postMessage 整份导出给它；弹窗被拦 / 桥页没响应 → 退回「下载文件」模式。
+   *    postMessage 不是网络请求：Apple 页面 CSP 的 connect-src 与 DSH 的跨站 403 都管不到它。 ── */
+  let bridgeWin = null, bridgeOrigin = '', bridgeReady = false, bridgeDone = null, bridgeTimer = null, bridgeWaiter = null, bridgeReadyWaiter = null
+  const BRIDGE_READY_MS = 5000, BRIDGE_RESULT_MS = 120000
+  const bridgeTell = (type, extra) => {
+    if (!bridgeWin || !bridgeReady) return
+    try { bridgeWin.postMessage(Object.assign({ dshMusicBridge: 1, token: cfg.token, type: type }, extra || {}), bridgeOrigin) } catch (e) { /* 页面已关 */ }
+  }
+  const onBridgeMessage = (ev) => {
+    if (!bridgeWin || ev.source !== bridgeWin || ev.origin !== bridgeOrigin) return
+    const m = ev.data
+    if (!m || m.dshMusicBridge !== 1) return
+    if (m.ready && !bridgeReady) { bridgeReady = true; clearTimeout(bridgeTimer); bridgeTimer = null; bridgeTell('progress', { text: '正在连接 Apple Music…' }); if (bridgeReadyWaiter) { const w = bridgeReadyWaiter; bridgeReadyWaiter = null; w() } return }
+    if (m.type === 'result' && !bridgeDone) { bridgeDone = m; if (bridgeWaiter) { const w = bridgeWaiter; bridgeWaiter = null; w(m) } }
+  }
+  const bridgeOpen = () => {
+    if (!cfg.bridge || !cfg.token) return
+    try { bridgeOrigin = new URL(cfg.bridge).origin } catch (e) { return }
+    try { bridgeWin = window.open(cfg.bridge, '_blank') } catch (e) { bridgeWin = null }
+    if (!bridgeWin) { cfg.bridge = null; return }
+    window.addEventListener('message', onBridgeMessage)
+    /* 桥页 5 秒内没报 ready（DSH 没开 / 端口变了 / 导航被拦）：把它关掉，本次走下载 */
+    bridgeTimer = setTimeout(() => { if (!bridgeReady) { try { bridgeWin && bridgeWin.close() } catch (e) { /* ignore */ } bridgeWin = null } }, BRIDGE_READY_MS)
+  }
+  /* 读得比桥页加载还快（库很小 / 机器很快）时最多再等这么久，别为了一点延迟白白退回下载 */
+  const bridgeWaitReady = (ms) => new Promise((resolve) => {
+    if (bridgeReady || !bridgeWin) return resolve(bridgeReady)
+    bridgeReadyWaiter = () => resolve(true)
+    setTimeout(() => { bridgeReadyWaiter = null; resolve(bridgeReady) }, ms)
+  })
+  const bridgeClose = () => {
+    clearTimeout(bridgeTimer); bridgeTimer = null
+    window.removeEventListener('message', onBridgeMessage)
+    if (bridgeWin && !bridgeDone) bridgeTell('abort')
+    if (bridgeWin && !bridgeDone) { try { bridgeWin.close() } catch (e) { /* ignore */ } }
+    bridgeWin = null
+  }
+  /* 把整份导出交给桥页并等回执；桥不可用 / 超时 → null（调用方退回下载） */
+  const bridgeSend = (payload) => new Promise((resolve) => {
+    if (!bridgeWin || !bridgeReady) return resolve(null)
+    if (bridgeDone) return resolve(bridgeDone)
+    const timer = setTimeout(() => { bridgeWaiter = null; resolve(null) }, BRIDGE_RESULT_MS)
+    bridgeWaiter = (m) => { clearTimeout(timer); resolve(m) }
+    try { bridgeWin.postMessage({ dshMusicBridge: 1, token: cfg.token, type: 'payload', payload: payload }, bridgeOrigin) } catch (e) { clearTimeout(timer); bridgeWaiter = null; resolve(null) }
+  })
   let lastText = ''
   const say = (text, pct) => {
     if (text !== lastText) { line.textContent = text; lastText = text }
     fill.style.width = pct == null ? '4%' : Math.round(Math.max(0, Math.min(1, pct)) * 100) + '%'
+    if (bridgeReady) bridgeTell('progress', { text: text })
   }
   const finish = (text, ok) => {
     say(text)
     fill.style.width = '100%'
     fill.style.background = ok ? '#30d158' : '#ff9f0a'
+    if (bridgeWin && !bridgeDone) bridgeClose()
     setTimeout(() => box.remove(), ok ? 8000 : 30000)
   }
   /* ── 本地回传：失败一次就切到「下载文件」模式 ── */
@@ -128,6 +179,8 @@ function pageMain(cfg) {
       /* 带导出令牌（0.8.16 起的默认）：music.apple.com 的 CSP（connect-src 只放行 *.apple.com）会拦掉页内 fetch，
        * 所以不再尝试连本机，直接走「下载文件 → dsh-music 监视下载目录自动导入」；令牌写进文件让本机敢自动导入 */
       if (cfg.token) { local = false; cfg.collect = true }
+      /* 桥接窗口要在用户点击书签的手势有效期内开出来（Chrome 的瞬时激活只有几秒，读完资料库早就过了）——所以最先做 */
+      bridgeOpen()
       /* 旧书签（无令牌）：先向 dsh-music 申请本次会话；连不上就退化为下载文件（需手动导入） */
       if (local && !cfg.session) {
         say('正在连接 dsh-music…')
@@ -264,6 +317,16 @@ function pageMain(cfg) {
       /* ── 4. 收尾 ── */
       if (!local) {
         if (cfg.token) result.token = cfg.token
+        const summary = (result.favorites ? result.favorites.count + ' 首收藏' : '') + (wantPl ? (result.favorites ? '，' : '') + result.playlists.length + ' 个歌单' : '')
+        /* 桥页已就绪：整份导出 postMessage 过去，等 dsh-music 的回执（新页签里同步显示结果）；失败 / 没回执才退回下载 */
+        if (bridgeWin && !bridgeReady) await bridgeWaitReady(1500)
+        if (bridgeWin && bridgeReady) {
+          say('正在交给 dsh-music…')
+          const r = await bridgeSend(result)
+          if (r && r.ok) { bridgeWin = null; finish('已同步到 dsh-music：' + summary + '（新页签里可以看结果）', true); return }
+          if (r) { download(result); finish('dsh-music 没能导入（' + (r.error || '未知错误') + '）：已改为下载文件，可到「导入文件」里选择', false); return }
+          download(result); finish('已导出 ' + summary + '：dsh-music 没有及时回执，文件已下载、会自动导入', true); return
+        }
         download(result)
         finish(cfg.token
           ? '已导出 ' + (result.favorites ? result.favorites.count + ' 首收藏' : '') + (wantPl ? (result.favorites ? '，' : '') + result.playlists.length + ' 个歌单' : '') + '：dsh-music 会自动导入，不用再操作（没反应就到「导入文件」里选 Downloads 里的 apple-music-…json）'
@@ -280,9 +343,10 @@ function pageMain(cfg) {
   })()
 }
 
-/** 生成可直接放进书签的 javascript: URL（整体 encodeURIComponent，浏览器执行前会解码）。 */
-export function buildBookmarklet({ origin, session, kind = 'all', favoritesNames = [], token = '' }) {
-  const cfg = { origin: String(origin || '').replace(/\/+$/, ''), session: String(session || ''), kind, favoritesNames, token: String(token || ''), collect: false }
+/** 生成可直接放进书签的 javascript: URL（整体 encodeURIComponent，浏览器执行前会解码）。
+ *  bridge：本机桥页地址（含令牌，`http://127.0.0.1:<固定端口>/dsh-music/apple-bridge?token=…`）；传了就先走桥接窗口，没传只能下载文件。 */
+export function buildBookmarklet({ origin, session, kind = 'all', favoritesNames = [], token = '', bridge = '' }) {
+  const cfg = { origin: String(origin || '').replace(/\/+$/, ''), session: String(session || ''), kind, favoritesNames, token: String(token || ''), bridge: String(bridge || ''), collect: false }
   const code = '(' + pageMain.toString() + ')(' + JSON.stringify(cfg) + ')'
   return 'javascript:' + encodeURIComponent(code)
 }

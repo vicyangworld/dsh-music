@@ -281,6 +281,7 @@ let dataBusyMock = null;
 let dislikeMockCleared = false; /* 二十五期 test hook：/library/dislike mock 是否回报 clearedLike（👎 掉一首已 ♥ 的歌） */
 let applePlaylistsMock = { syncedAt: 1, playlists: [] }; /* Apple Music test hook：/apple-music/playlists 回包 */
 let featureOff = { liked: false, apple: false }; /* 主机关着的功能（config likedSync / appleMusic = false）：客户端一个多余请求都不发 */
+let appleStatusExtra = {}; /* Apple Music 宿主状态的可变附加字段（桥接窗口场景：bridge 开 / 关切换） */
 let previewMock = null; /* 二十七期 test hook：/library/preview 回包覆盖（{status:409,error} 模拟管线锁被占 → 试听失败行） */
 let previewHold = null; /* 下载最后兜底 test hook：下一次 POST /library/preview 的回包先等这个 promise（模拟下载慢），到了再回「已就绪 slow.m4a」；{ promise } */
 /* §3.16 test hook：按「歌手::歌名」控制 /library/play-source 的命中与 /stream-info 的回包形态。
@@ -384,7 +385,7 @@ const fetchMock = async (url, init) => {
       : url.includes('/apple-music/status')
         /* Apple Music 行的宿主状态 mock（macOS、Music 在跑、从未同步） */
         ? { enabled: !featureOff.apple, provider: 'apple', platform: 'darwin', busy: false, autoSyncHours: 6, native: { supported: true, platform: 'darwin', running: true, automation: true }, session: null,
-          favorites: { knownCount: 0, lastSyncAt: null, lastResult: null, lastError: null, source: null, complete: false }, playlists: { count: 0, trackCount: 0, lastSyncAt: null, lastResult: null, syncedAt: null } }
+          favorites: { knownCount: 0, lastSyncAt: null, lastResult: null, lastError: null, source: null, complete: false }, playlists: { count: 0, trackCount: 0, lastSyncAt: null, lastResult: null, syncedAt: null }, ...appleStatusExtra }
         : url.includes('/apple-music/session')
           ? (init && init.body && JSON.parse(String(init.body)).bookmarkOnly
             ? { session: null, kind: 'all', origin: 'http://127.0.0.1', expiresAt: null, bookmark: 'javascript:(function(){})()', source: null }
@@ -2333,7 +2334,7 @@ check('settings lists five provider rows (netease / qq / qishui / spotify / appl
   aTree = expand(music(appleProps));
   check('apple web step 2 hint: auto-import wording when the host reports a download watcher (mock locale returns keys, dir is interpolated at runtime)', has(rowOf(aTree, 'apple'), (n) => (n.children || []).includes('appleWebStep2HintAuto'))
     && !has(rowOf(aTree, 'apple'), (n) => (n.children || []).includes('appleWebStep2Hint'))
-    && /fmt\(t\(autoImport && autoImport\.enabled \? 'appleWebStep2HintAuto' : 'appleWebStep2Hint'\), \{ dir: autoImport && autoImport\.dir \? autoImport\.dir : '' \}\)/.test(src),
+    && /fmt\(t\(bridgeOn \? \(autoImport && autoImport\.enabled \? 'appleWebStep2HintBridge' : 'appleWebStep2HintBridgeOnly'\) : autoImport && autoImport\.enabled \? 'appleWebStep2HintAuto' : 'appleWebStep2Hint'\), \{ dir: autoImport && autoImport\.dir \? autoImport\.dir : '' \}\)/.test(src),
     walk(rowOf(aTree, 'apple')).filter((n) => cls(n) === 'dshm-imp-hint').map((n) => JSON.stringify(n.children)).join(' / ').slice(0, 300));
   svcApple.source.set({ notice: 'autoImported' });
   await tick();
@@ -2347,6 +2348,43 @@ check('settings lists five provider rows (netease / qq / qishui / spotify / appl
     && /\{h\}/.test(zhHint('appleNativeHintAuto')) && /\{h\}/.test(enHint('appleNativeHintAuto'))
     && !/Failed to fetch|CSP|connect-src/.test(zhHint('appleWebStep2HintAuto')),
     'zh=' + zhHint('appleWebStep2HintAuto').slice(0, 60));
+  /* 桥接窗口（原型）：主机报 bridge.enabled → 提示换成「经本机桥页直接导入」（下载目录作兜底）；监视关着 → 不提下载目录；桥没起来（端口被占）→ 回到下载文案 + 一行说明 */
+  const bridgeOnSt = { enabled: true, port: 43178, host: '127.0.0.1', url: 'http://127.0.0.1:43178/dsh-music/apple-bridge', error: null };
+  svcApple.source.set({ status: { ...svcApple.source.getSnapshot().status, bridge: bridgeOnSt } });
+  await tick();
+  aTree = expand(music(appleProps));
+  check('apple web step 2 hint: bridge wording when the host reports the bridge listening (download dir still mentioned as the fallback)', has(rowOf(aTree, 'apple'), (n) => (n.children || []).includes('appleWebStep2HintBridge'))
+    && !has(rowOf(aTree, 'apple'), (n) => (n.children || []).includes('appleWebStep2HintAuto')) && !has(rowOf(aTree, 'apple'), (n) => (n.children || []).includes('appleBridgeError')),
+    walk(rowOf(aTree, 'apple')).filter((n) => cls(n) === 'dshm-imp-hint').map((n) => JSON.stringify(n.children)).join(' / ').slice(0, 300));
+  svcApple.source.set({ status: { ...svcApple.source.getSnapshot().status, autoImport: { enabled: false, dir: null } } });
+  await tick();
+  aTree = expand(music(appleProps));
+  check('apple web step 2 hint: bridge wording without the download dir when the download watcher is off', has(rowOf(aTree, 'apple'), (n) => (n.children || []).includes('appleWebStep2HintBridgeOnly')) && !has(rowOf(aTree, 'apple'), (n) => (n.children || []).includes('appleWebStep2HintBridge')));
+  svcApple.source.set({ status: { ...svcApple.source.getSnapshot().status, bridge: { enabled: false, port: null, host: '127.0.0.1', url: null, error: 'EADDRINUSE' } } });
+  await tick();
+  aTree = expand(music(appleProps));
+  check('apple web step 2 hint: bridge failed (port taken) → back to the download wording + one warn line naming the error', has(rowOf(aTree, 'apple'), (n) => (n.children || []).includes('appleWebStep2Hint'))
+    && !has(rowOf(aTree, 'apple'), (n) => (n.children || []).includes('appleWebStep2HintBridge')) && has(rowOf(aTree, 'apple'), (n) => /\bdshm-imp-hint-warn\b/.test(cls(n)) && (n.children || []).includes('appleBridgeError')),
+    walk(rowOf(aTree, 'apple')).filter((n) => /dshm-imp-hint/.test(cls(n))).map((n) => cls(n) + '=' + JSON.stringify(n.children)).join(' / ').slice(0, 400));
+  check('bridge locale: zh+en keys exist; bridge hint carries {dir} only where the fallback dir is mentioned; error line carries {error} and {dir}', ['appleWebStep2HintBridge', 'appleWebStep2HintBridgeOnly', 'appleBridgeError'].every((k) => keyCount(k) === 2)
+    && /{dir}/.test(zhHint('appleWebStep2HintBridge')) && !/{dir}/.test(zhHint('appleWebStep2HintBridgeOnly')) && /{dir}/.test(enHint('appleWebStep2HintBridge')) && !/{dir}/.test(enHint('appleWebStep2HintBridgeOnly'))
+    && /{error}/.test(zhHint('appleBridgeError')) && /{dir}/.test(zhHint('appleBridgeError')) && /{error}/.test(enHint('appleBridgeError')) && /{dir}/.test(enHint('appleBridgeError'))
+    && !/CSP|connect-src|403/.test(zhHint('appleWebStep2HintBridge')));
+  /* 桥接开 / 关切换 → 手里的书签重取（嵌的是旧状态）；状态没变 → 不重取 */
+  const sessionsBeforeFlip = sessionCalls();
+  svcApple.source.set({ bookmark: 'javascript:stale' });
+  appleStatusExtra = { bridge: bridgeOnSt };
+  await svcApple.load();
+  await tick(); await tick(); /* ensureBookmark 是异步的：等会话 mock 回来 */
+  check('bridge flipped on after the bookmark was warmed → bookmark is re-fetched (the stale one keeps working via download)', sessionCalls() === sessionsBeforeFlip + 1 && svcApple.source.getSnapshot().bookmark === 'javascript:(function(){})()', 'calls=' + (sessionCalls() - sessionsBeforeFlip) + ' bookmark=' + String(svcApple.source.getSnapshot().bookmark).slice(0, 40) + ' bridge=' + JSON.stringify(svcApple.source.getSnapshot().status && svcApple.source.getSnapshot().status.bridge));
+  await svcApple.load();
+  check('bridge state unchanged → no extra bookmark fetch', sessionCalls() === sessionsBeforeFlip + 1);
+  appleStatusExtra = {};
+  await svcApple.load();
+  check('bridge flipped off → bookmark re-fetched once more', sessionCalls() === sessionsBeforeFlip + 2);
+  svcApple.source.set({ status: { ...svcApple.source.getSnapshot().status, autoImport: { enabled: true, dir: '/Users/me/Downloads' }, bridge: null } });
+  await tick();
+  aTree = expand(music(appleProps));
   svcApple.source.set({ notice: null });
   check('apple management actions present: playlists / clear cache / disconnect (never-connected wording)', has(rowOf(aTree, 'apple'), (n) => (n.children || []).includes('appleDisconnect'))
     && has(rowOf(aTree, 'apple'), (n) => (n.children || []).includes('appleClearCache')) && has(rowOf(aTree, 'apple'), (n) => (n.children || []).includes('applePlaylists')));

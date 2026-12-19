@@ -32,6 +32,7 @@ import { createControlQueue, createControlTool, registerControlRoutes } from './
 import { createAudioFocus, registerAudioFocusRoutes } from './audio-focus.js'
 import { createAppleSync, registerAppleSyncRoutes } from './apple-sync.js'
 import { createAppleImportWatcher } from './providers/apple-import-watcher.js'
+import { createAppleBridge } from './providers/apple-bridge.js'
 import { createProviders } from './providers/index.js'
 import { createQishuiSigner, DEVICE_FILE as QISHUI_DEVICE_FILE } from './providers/qishui-signer.js'
 import { createStreamService, registerStreamRoutes } from './stream.js'
@@ -215,6 +216,12 @@ export function apply(ctx, config = {}) {
   // config.appleWatchDownloads=false 关掉，config.appleDownloadsDir 指定目录（默认自己找系统的「下载」文件夹：
   // Windows 注册表已知文件夹 / Linux xdg / macOS ~/Downloads，见 apple-import-watcher.js 的 resolveDownloadsDir）。
   const appleWatcher = appleSync ? createAppleImportWatcher({ appleSync, storage, logger, dir: config.appleDownloadsDir, enabled: config.appleWatchDownloads !== false }) : null
+  // 桥接窗口（原型）：书签先 window.open 本机桥页、postMessage 回传，不再依赖下载目录；弹窗被拦 / 桥没响应时书签自己回退下载模式。
+  // 必须自己监听一个固定回环端口——DSH 的 webServer 对跨站请求一律 403。config.appleBridge=false 关掉，
+  // config.appleBridgePort 改端口（默认 43178；端口被占 → 面板显示、书签走下载）。见 providers/apple-bridge.js。
+  const appleBridge = appleSync && config.appleBridge !== false ? createAppleBridge({ appleSync, port: config.appleBridgePort, logger }) : null
+  if (appleSync) appleSync.setBridge(appleBridge)
+  if (appleBridge) appleBridge.start()
 
   /* 清单 §4.4 环境自检：数据目录 / 剩余空间 / 曲库根 / 上次扫描 / 三个二进制 / 平台登录态 / 媒体路由 / 跨源规则，一项一行。
    * 启动后首扫完记一次；模型经 music_diagnostics 的 probe 动作随时现查（现查才数磁盘上的文件）。 */
@@ -269,6 +276,7 @@ export function apply(ctx, config = {}) {
       control.dispose()
       qishuiSigner.dispose()
       if (appleWatcher) appleWatcher.dispose()
+      if (appleBridge) appleBridge.stop().catch((err) => logger.warn?.(`dsh-music: 关闭 Apple Music 桥接失败: ${err.message}`))
       if (appleSync) appleSync.dispose()
       sourceScan.dispose()
       ingest.dispose()

@@ -83,7 +83,7 @@ plugin_manager install_bundle  target=@vicyangorg/dsh-music
 - 导入结果：一行「已导入 N 首到「我喜欢」：新增 a，之前已有 b」；只有出现异常（云端已移除 / 已下架 / 本地 👎 跳过）才追加提示 chip，云端移除仅提示、不取消本地 ♥。再次导入只处理差异；老用户还可以点「查看「我喜欢」」直接跳过去。
 - 全程**只读**：不改云端账号、不下载、不从两家取音频。登录态存本机 `~/.dsh/dsh-music/accounts.json`（权限 0600），「断开连接」即删除。
 - **Apple Music（0.8.16 起，第四行）**：零成本、不申请开发者账号、不碰你的 Apple ID。三种方式按平台自动择优（macOS 默认 Music.app，其它平台默认网页书签），行头直接写状态：
-  - **网页导入（macOS / Windows / Linux 通用，推荐）**：①把「导入 Apple Music」按钮拖到浏览器书签栏（或复制脚本）→ ②在已登录的 `music.apple.com` 页面点一下这个书签 → 页面右下角出现进度浮层，脚本在**页面自己的登录态里**读取「喜爱的歌曲」与个人歌单（含曲目顺序、专辑、时长、Apple Music 链接，并补齐 ISRC），下载一个带本机导出令牌的 `apple-music-日期.dsh-music.json` 到浏览器默认下载目录（dsh-music 自己找系统的「下载」文件夹：Windows 读注册表里的已知文件夹位置，用户把它移到 D 盘也找得到；Linux 读 `~/.config/user-dirs.dirs` 的 `XDG_DOWNLOAD_DIR`，中文桌面就是 `~/下载`；macOS 是 `~/Downloads`；面板里显示实际监视的目录），dsh-music 监视该目录、**自动导入**并把文件挪进自己的数据目录，面板里直接显示结果——点一下书签就结束。为什么要绕下载：music.apple.com 的内容安全策略不允许页面脚本连本机（Chrome / Safari / Firefox 一视同仁）。脚本不读取 cookie、不取 token、不发请求到 Apple 以外的地方；dsh-music 只自动导入令牌与本机书签一致的文件，别的网页诱导下载同名文件不会动你的 ♥（也可到「导入文件」手动选）。**书签长期有效、不含端口**，DSH 重启不用重拖；`config.appleWatchDownloads=false` 可关掉自动导入、`config.appleDownloadsDir` 改目录。
+  - **网页导入（macOS / Windows / Linux 通用，推荐）**：①把「导入 Apple Music」按钮拖到浏览器书签栏（或复制脚本）→ ②在已登录的 `music.apple.com` 页面点一下这个书签 → 页面右下角出现进度浮层，脚本在**页面自己的登录态里**读取「喜爱的歌曲」与个人歌单（含曲目顺序、专辑、时长、Apple Music 链接，并补齐 ISRC），**本机桥页直接交给 dsh-music**（原型）：书签点下的第一时间在新页签打开 `http://127.0.0.1:43178/dsh-music/apple-bridge`——那是 dsh-music 自己监听的一个固定回环端口（`config.appleBridgePort` 可改），桥页向书签报 ready 后，脚本把整份导出用 `postMessage` 交给它，桥页再同源交给 dsh-music、显示「已同步 N 首」并自动关闭，不用下载目录。浏览器拦截弹窗 / 桥页 5 秒没响应 / 没回执时书签自动退回**下载文件**模式：下载一个带本机导出令牌的 `apple-music-日期.dsh-music.json` 到浏览器默认下载目录（dsh-music 自己找系统的「下载」文件夹：Windows 读注册表里的已知文件夹位置，用户把它移到 D 盘也找得到；Linux 读 `~/.config/user-dirs.dirs` 的 `XDG_DOWNLOAD_DIR`，中文桌面就是 `~/下载`；macOS 是 `~/Downloads`；面板里显示实际监视的目录），dsh-music 监视该目录、**自动导入**并把文件挪进自己的数据目录。面板里直接显示结果——点一下书签就结束。为什么要绕：music.apple.com 的内容安全策略不允许页面脚本连本机（Chrome / Safari / Firefox 一视同仁），DSH 自己的端口也对跨站请求一律 403，只有顶层导航、下载和跨窗口 `postMessage` 不受限。端口被别的程序占用时面板会写明原因并走下载模式。脚本不读取 cookie、不取 token、不发请求到 Apple 以外的地方；dsh-music 只自动导入令牌与本机书签一致的文件，别的网页诱导下载同名文件不会动你的 ♥（也可到「导入文件」手动选）。**书签长期有效、不含端口**，DSH 重启不用重拖；`config.appleWatchDownloads=false` 可关掉自动导入、`config.appleDownloadsDir` 改目录。
   - **Music.app 自动同步（仅 macOS，零操作）**：通过系统自带的 AppleScript 接口读取资料库里 ♥ 标记的曲目与全部歌单（不登录、不联网，首次需在系统设置里允许 DSH 控制 Music）。DSH 启动后 15 秒内若从未同步 / 已到期就自动同步一次；Music 没开或失败则每 10 分钟补试直到成功；之后每 6 小时一次，重启不清零（`config.appleAutoSyncHours=0` 关闭）。也可随时点「立即同步」。
   - **导入文件（全平台兜底）**：到 [privacy.apple.com](https://privacy.apple.com) 申请「复制数据」，拿到 `Apple Music Likes and Dislikes.csv`（或本插件导出的 `.dsh-music.json`），在行内选择文件即可；只有播放历史没有点赞记录的导出会被明确拒绝，不会把历史当成收藏。
   - 收藏识别不依赖语言/地区：网页走 Apple 自己打的 `favorited` 标签，Music.app 走曲目的 `favorited` 属性，再辅以 20 多种语言的「喜爱的歌曲」歌单名。收藏但没加进资料库的歌也能抓到（网页 / 文件两条路都读的是收藏列表本身，不是资料库）。
@@ -200,7 +200,7 @@ plugin_manager install_bundle  target=@vicyangorg/dsh-music
   - **npm / npmmirror**：只查本包的最新版本号（`@vicyangorg/dsh-music`，只发包名、不发任何本机信息；一天最多一次，设置里可关；0.8.29）
   - **YouTube**：试听 / 下载音源（上限 YT Music 约 128k AAC）
   - **网易云音乐 / QQ 音乐 / 汽水音乐**：仅在你主动连接后读取喜欢列表、平台推荐与在线歌单，以及在点击在线曲目时按需向平台申请临时播放流与原平台歌词（只读，不写账号、不落盘入库；不连接时不发账号请求）
-  - **Apple Music**：插件主机自己**从不**连 Apple——网页导入是你在 `music.apple.com` 页面里点书签，脚本在页面内用它自己的登录态读列表，下载成文件交给本机 dsh-music 自动导入（Apple 页面策略不允许脚本直连本机）；macOS 自动同步走本机 Music.app 的 AppleScript，不联网
+  - **Apple Music**：插件主机自己**从不**连 Apple——网页导入是你在 `music.apple.com` 页面里点书签，脚本在页面内用它自己的登录态读列表，经 dsh-music 自己监听的本机桥页（`127.0.0.1:43178`，只绑回环、要令牌）或下载成文件交给本机 dsh-music 自动导入（Apple 页面策略与 DSH 的跨站拦截都不允许脚本直连本机）；macOS 自动同步走本机 Music.app 的 AppleScript，不联网
 
 ---
 
@@ -248,7 +248,7 @@ plugin_manager install_bundle  target=@vicyangorg/dsh-music
 说明本机没检测到 `spotify-sync`。这是可选功能，不影响本地播放、搜索、试听与推荐。
 
 **Q：Apple Music 书签点了没反应 / 提示连不上 dsh-music？**
-书签要在 `music.apple.com` 的页面里点（不是别的网站），而且要先登录 Apple Music；提示连不上时检查 DSH 是否在运行，脚本会改为下载一个 `.dsh-music.json` 文件，到「导入文件」里选它即可。浏览器若拦截了 `javascript:` 书签（少见），改用「复制脚本」粘到地址栏回车。
+书签要在 `music.apple.com` 的页面里点（不是别的网站），而且要先登录 Apple Music。正常情况会先弹出一个 dsh-music 的新页签（本机桥页）并显示「已同步 N 首」后自动关闭；如果浏览器拦截了弹窗、或那个页签一直停在「正在等待」、或提示端口被占用，脚本会改为下载一个 `.dsh-music.json` 文件到下载目录由 dsh-music 自动导入（也可到「导入文件」里手动选）。桥接端口可用 `config.appleBridgePort` 换一个。浏览器若拦截了 `javascript:` 书签（少见），改用「复制脚本」粘到地址栏回车。
 
 **Q：Apple Music 的歌能直接在插件里播吗？**
 不能完整播放（DRM）。同步只搬收藏与元数据；想听就在「我喜欢」行尾点「入库」，走和网易云 / QQ 导入一样的音源核实与下载流程。

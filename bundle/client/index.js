@@ -1035,6 +1035,9 @@ window.__ModuleLoader__.load({
       appleWebStep2Title: '打开 music.apple.com 登录，然后点书签栏里的它',
       appleWebStep2Hint: '脚本在页面内读取「喜爱的歌曲」与歌单，下载一个 apple-music-日期.dsh-music.json 到 {dir}；Apple 页面的安全策略不允许脚本直接连本机，所以请回到「导入文件」里选它。',
       appleWebStep2HintAuto: '点完就结束：脚本在页面内读取「喜爱的歌曲」与歌单，下载到 {dir}，dsh-music 会自动导入（只认自己书签导出的文件），结果会显示在这里。',
+      appleWebStep2HintBridge: '点完就结束：脚本在页面内读取「喜爱的歌曲」与歌单，经 dsh-music 的本机桥页（新开的页签）直接导入，不用下载目录；浏览器拦截弹窗或桥页没响应时，会自动改为下载到 {dir} 由 dsh-music 自动导入。',
+      appleWebStep2HintBridgeOnly: '点完就结束：脚本在页面内读取「喜爱的歌曲」与歌单，经 dsh-music 的本机桥页（新开的页签）直接导入；浏览器拦截弹窗或桥页没响应时会改为下载文件，请到「导入文件」里选择。',
+      appleBridgeError: '本机桥接没有启动（{error}）：书签会改为下载文件到 {dir}，dsh-music 仍会自动导入；可用 config.appleBridgePort 换个端口。',
       appleAutoImported: '已自动导入刚才下载的 Apple Music 文件。',
       appleWebBookmarkLabel: 'Apple Music → dsh-music',
       appleWebDragTitle: '按住拖到浏览器书签栏（Safari 为「个人收藏」栏）',
@@ -2040,6 +2043,9 @@ window.__ModuleLoader__.load({
       appleWebStep2Title: 'Sign in at music.apple.com, then click it in the bookmarks bar',
       appleWebStep2Hint: 'The script reads Favorite Songs and your playlists inside the page and downloads apple-music-<date>.dsh-music.json to {dir}; Apple’s page policy forbids the script from connecting to this computer directly, so pick that file in “Import file”.',
       appleWebStep2HintAuto: 'That is all: the script reads Favorite Songs and your playlists inside the page, downloads to {dir}, and dsh-music imports it automatically (only files its own bookmark exported). The result shows up here.',
+      appleWebStep2HintBridge: 'That is all: the script reads Favorite Songs and your playlists inside the page and hands them to dsh-music through a local bridge tab, so no download folder is needed. If the browser blocks the popup or the bridge does not answer, it falls back to downloading to {dir} for dsh-music to import automatically.',
+      appleWebStep2HintBridgeOnly: 'That is all: the script reads Favorite Songs and your playlists inside the page and hands them to dsh-music through a local bridge tab. If the browser blocks the popup or the bridge does not answer, it downloads a file instead: pick it under Import file.',
+      appleBridgeError: 'The local bridge is not running ({error}): the bookmark downloads a file to {dir} instead and dsh-music still imports it; set config.appleBridgePort to another port.',
       appleAutoImported: 'Imported the Apple Music file you just downloaded.',
       appleWebBookmarkLabel: 'Apple Music → dsh-music',
       appleWebDragTitle: 'Drag onto the browser bookmarks bar (Favorites bar in Safari)',
@@ -6717,6 +6723,10 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         const session = status && status.session ? status.session : null
         const patch = { status, loaded: true, enabled: !status || status.enabled !== false }
         /* 主机侧自己完成了一次同步（启动自动同步 / 下载目录自动导入）：lastSyncAt 往前走了就把结果摆出来、刷新 ♥ 列表 */
+        /* 桥接开 / 关切换了：手里的长期书签嵌的是旧状态（有桥 / 无桥），重新预热一份；老书签照常能用，只是走下载 */
+        const prevBridge = prev.status && prev.status.bridge ? prev.status.bridge.enabled : false
+        const bridgeFlipped = !!prev.status && prevBridge !== !!(status && status.bridge && status.bridge.enabled)
+        if (bridgeFlipped) patch.bookmark = null
         const prevSyncAt = prev.status && prev.status.favorites ? prev.status.favorites.lastSyncAt || 0 : 0
         const nextSyncAt = status && status.favorites ? status.favorites.lastSyncAt || 0 : 0
         if (prev.status && nextSyncAt > prevSyncAt) {
@@ -6739,6 +6749,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           stopPoll()
         }
         set(patch)
+        if (bridgeFlipped) ensureBookmark()
       }
       const load = async () => {
         try { applyStatus(await api.appleStatus()) } catch (err) { set({ loaded: true, error: err.message }) }
@@ -6883,6 +6894,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       let webBody = null
       if (method === 'web') {
         const autoImport = st.autoImport || null
+        const bridgeOn = !!(st.bridge && st.bridge.enabled)
         const st1 = s.bookmark ? 'done' : 'active'
         const receiving = !!s.session && (total > 0 || (s.session.batches || 0) > 0)
         const st2 = receiving ? 'active' : fav.lastSyncAt ? 'done' : s.bookmark ? 'active' : 'todo'
@@ -6905,7 +6917,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                 ? chip(t('appleCopyScript'), () => appleSync.copyScript(), { icon: s.copied ? h(IconCheck, { size: 13 }) : undefined, disabled: s.copying })
                 : chip(t('appleGenScript'), () => appleSync.prepareWeb('all'), { primary: true, disabled: s.copying }))),
           h(Step, { n: 2, state: st2, title: t('appleWebStep2Title') },
-            h('p', { className: 'dshm-imp-hint' }, fmt(t(autoImport && autoImport.enabled ? 'appleWebStep2HintAuto' : 'appleWebStep2Hint'), { dir: autoImport && autoImport.dir ? autoImport.dir : '' })),
+            h('p', { className: 'dshm-imp-hint' }, fmt(t(bridgeOn ? (autoImport && autoImport.enabled ? 'appleWebStep2HintBridge' : 'appleWebStep2HintBridgeOnly') : autoImport && autoImport.enabled ? 'appleWebStep2HintAuto' : 'appleWebStep2Hint'), { dir: autoImport && autoImport.dir ? autoImport.dir : '' })),
+            st.bridge && !bridgeOn && st.bridge.error ? h('p', { className: 'dshm-imp-hint dshm-imp-hint-warn', role: 'status' }, fmt(t('appleBridgeError'), { error: st.bridge.error, dir: autoImport && autoImport.dir ? autoImport.dir : '' })) : null,
             h('div', { className: 'dshm-imp-actions' }, chip(t('appleOpenSite'), () => appleSync.openSite(), { icon: h(IconExternal, { size: 12 }) })),
             s.notice === 'autoImported' ? h('p', { className: 'dshm-imp-hint dshm-imp-ok', role: 'status' }, t('appleAutoImported')) : null,
             progLine))

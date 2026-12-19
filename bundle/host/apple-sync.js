@@ -122,6 +122,11 @@ export function createAppleSync(params) {
   let nativeStatusCache = null
   let exportToken = null
   let autoImport = null
+  /* 桥接窗口监听器（main.js 挂的 providers/apple-bridge.js）：在听时长期书签里嵌桥页地址，脚本先走桥、再回退下载 */
+  let bridge = null
+  const bridgePageUrl = () => {
+    try { return bridge && typeof bridge.status === 'function' && bridge.status().enabled && typeof bridge.pageUrl === 'function' ? bridge.pageUrl() : null } catch { return null }
+  }
   const sessions = new Map()
 
   const emptyState = () => ({
@@ -187,8 +192,13 @@ export function createAppleSync(params) {
     const base = String(origin || '').replace(/\/+$/, '')
     const token = bookmarkOnly ? ensureExportToken() : ''
     const cfg = { origin: base, kind, favoritesNames: FAVORITE_PLAYLIST_NAMES, token }
-    /* 长期书签在令牌模式下不连本机，所以书签里不放端口（DSH 每次启动端口都会变）——真正与实例无关、永久有效 */
-    if (bookmarkOnly) return { session: null, kind, origin: base, expiresAt: null, bookmark: buildBookmarklet({ ...cfg, session: '', origin: '' }), token, source: null }
+    /* 长期书签在令牌模式下不连 DSH 的端口（DSH 每次启动端口都会变）——真正与实例无关、永久有效。
+     * 桥接窗口监听器（插件自己的固定回环端口）在听时，把桥页地址（含令牌）嵌进书签：脚本先 window.open 桥页、postMessage 回传，
+     * 弹窗被拦 / 桥没响应再退回下载。端口固定所以书签仍长期有效；端口变了或没在听，老书签照旧走下载，不用重拖。 */
+    if (bookmarkOnly) {
+      const cfgB = { ...cfg, session: '', origin: '', bridge: bridgePageUrl() || '' }
+      return { session: null, kind, origin: base, expiresAt: null, bookmark: buildBookmarklet(cfgB), token, source: null, bridge: bridgePageUrl() ? bridge.status() : null }
+    }
     const code = randomBytes(16).toString('hex')
     const session = { code, kind, origin: base, createdAt: now(), expiresAt: now() + SESSION_TTL_MS, favorites: new Map(), playlists: [], progress: { favorites: null, playlists: null }, doneAt: null, error: null, result: null, batches: 0 }
     sessions.set(code, session)
@@ -476,6 +486,15 @@ export function createAppleSync(params) {
   /* 下载目录监视器（main.js 挂的）把自己的状态登记进来，面板据此提示「导出后会自动导入」 */
   function setAutoImport(info) { autoImport = info || null }
 
+  /* 桥接窗口监听器登记：status() 报给面板（不含令牌），createSession 据此决定书签里嵌不嵌桥页地址 */
+  function setBridge(info) { bridge = info || null }
+  function bridgeStatus() {
+    let st = null
+    try { st = bridge && typeof bridge.status === 'function' ? bridge.status() : null } catch { st = null }
+    if (!st) return null
+    return { enabled: !!st.enabled, port: st.port || null, host: st.host || null, url: st.enabled ? st.url : null, error: st.error || null }
+  }
+
   async function status() {
     const st = await loadState()
     pruneSessions()
@@ -496,6 +515,7 @@ export function createAppleSync(params) {
       busy,
       autoSyncHours,
       autoImport,
+      bridge: bridgeStatus(),
       native: nativeStatus,
       session: session ? { kind: session.kind, createdAt: session.createdAt, expiresAt: session.expiresAt, batches: session.batches, received: session.favorites.size, progress: session.progress } : null,
       favorites: { knownCount: f.ids.length, lastSyncAt: f.lastSyncAt, lastResult: f.lastResult, lastError: f.lastError, source: f.source, complete: f.complete },
@@ -550,7 +570,7 @@ export function createAppleSync(params) {
   }
 
   schedule()
-  return { SOURCE, native, status, createSession, ingest, checkOrigin, syncNative, importFiles, applySnapshot, run, refresh, getPlaylists, clearCache, disconnect, setAutoImport, exportToken: () => ensureExportToken(), isBusy, forget, stateFile, playlistsFile, dispose() { disposed = true; clearTimer(timer); sessions.clear() } }
+  return { SOURCE, native, status, createSession, ingest, checkOrigin, syncNative, importFiles, applySnapshot, run, refresh, getPlaylists, clearCache, disconnect, setAutoImport, setBridge, exportToken: () => ensureExportToken(), isBusy, forget, stateFile, playlistsFile, dispose() { disposed = true; clearTimer(timer); sessions.clear() } }
 }
 
 /** HTTP 路由。ingest 路由单独处理 CORS / OPTIONS / Origin 校验（书签脚本来自 https://music.apple.com）。 */

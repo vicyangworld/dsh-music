@@ -26,6 +26,7 @@ import { createStorage } from '../bundle/host/storage.js';
 import { createLikes } from '../bundle/host/likes.js';
 import { createAppleSync, registerAppleSyncRoutes } from '../bundle/host/apple-sync.js';
 import { createAppleImportWatcher, defaultDownloadsDir, resolveDownloadsDir, parseWindowsDownloadsQuery, parseXdgDownloads, parseCodePage, WINDOWS_DOWNLOADS_KEY } from '../bundle/host/providers/apple-import-watcher.js';
+import { createAppleBridge } from '../bundle/host/providers/apple-bridge.js';
 
 let passed = 0, failed = 0;
 async function test(name, fn) {
@@ -507,6 +508,156 @@ console.log('4. 书签：javascript: URL 解码 → 可编译 → vm 里真实 f
       assert.equal((await likes.list()).items.filter((e) => e.sources.apple).length, 2, '下载模式不写入任何数据');
     });
   } finally { await srv.close(); sync.dispose(); }
+}
+
+console.log('4b. 桥接窗口：书签 window.open 本机桥页（真 HTTP 监听）→ ready → postMessage 整份导出 → 桥页同源 POST 落盘 → 回执；弹窗被拦 / 桥没就绪 / 回执失败 → 回退下载；未登录 → abort + 关窗');
+{
+  const dirB = fs.mkdtempSync(path.join(os.tmpdir(), 'dshm-br-'));
+  const storageB = createStorage({ dataDir: dirB });
+  const likes = createLikes({ storage: storageB, library: fakeLibrary, download: { core: {}, enqueue: null, start: null }, logger: null, history: null });
+  const sync = createAppleSync({ likes, storage: storageB, native: { supported: false, status: async () => ({ supported: false, running: false }) }, autoSyncHours: 0 });
+  const bridge = createAppleBridge({ appleSync: sync, port: 0, logger: { warn: () => {}, info: () => {} } });
+  sync.setBridge(bridge);
+  const bst = await bridge.start();
+  const bridgeOrigin = 'http://127.0.0.1:' + bst.port;
+  const realFetch = fetch;
+  const el = () => ({ style: {}, children: [], textContent: '', appendChild(c) { this.children.push(c); }, remove() {}, click() {}, set href(v) { this._h = v; }, get href() { return this._h; } });
+  const latency = () => new Promise((r) => setTimeout(r, 8)) /* 假装网络：真 MusicKit 每次调用都要几十毫秒，桥页（本机）在这期间就 ready 了 */
+  const mkApiOk = {
+    get: async (p) => {
+      await latency();
+      if (p === '/v1/me') return { data: { id: 'me' } };
+      if (p.startsWith('/v1/me/library/playlists?')) return { data: [{ id: 'pl.fav', type: 'library-playlists', attributes: { name: '任何名字', tags: ['favorited'] } }, { id: 'pl.run', type: 'library-playlists', attributes: { name: '夜跑' } }] };
+      if (p.startsWith('/v1/me/library/playlists/pl.fav/tracks')) return { data: [{ id: 'i.w1', attributes: { name: 'Web One', artistName: 'WA', albumName: 'AL', durationInMillis: 1000 } }], meta: { total: 1 } };
+      if (p.startsWith('/v1/me/library/playlists/pl.run/tracks')) return { data: [{ id: 'i.r1', attributes: { name: 'Run Web', artistName: 'WR', durationInMillis: 3000 } }] };
+      throw Object.assign(new Error('unexpected ' + p), { status: 404 });
+    },
+  };
+  /* 沙箱里的 URL：书签要 new URL(cfg.bridge).origin，下载要 URL.createObjectURL——子类两样都有，不污染全局 */
+  const mkURL = (blobs) => class FakeURL extends URL { static createObjectURL(b) { blobs.push(b); return 'blob:b' } static revokeObjectURL() {} };
+  /* 假 window：open 返回假桥页窗口；桥页的 ready / result 消息由测试经 emit 送回书签脚本的 message 监听 */
+  function makeWindow({ ready = true, onPayload = null } = {}) {
+    const listeners = new Set();
+    const win = { opened: [], open(url, target) { win.opened.push({ url, target }); if (ready) setTimeout(() => emit({ source: w, origin: bridgeOrigin, data: { dshMusicBridge: 1, ready: true } }), 0); return w },
+      addEventListener(type, fn) { if (type === 'message') listeners.add(fn) }, removeEventListener(type, fn) { listeners.delete(fn) } };
+    const w = { closed: false, posted: [], postMessage(msg, origin) { w.posted.push({ msg, origin }); if (msg && msg.type === 'payload' && onPayload) onPayload(msg) }, close() { w.closed = true } };
+    const emit = (ev) => { for (const fn of [...listeners]) fn(ev) };
+    return { win, w, emit };
+  }
+  const sessB = sync.createSession({ kind: 'all', bookmarkOnly: true });
+  const decodedB = decodeURIComponent(sessB.bookmark.slice('javascript:'.length));
+  const cfgB = JSON.parse(decodedB.slice(decodedB.lastIndexOf(')(') + 2, -1));
+  const pageMainB = vm.runInNewContext(decodedB.slice(0, decodedB.lastIndexOf(')(')) + ')');
+  const runBookmark = async (sb, cfgB) => {
+    sb.globalThis = sb; vm.createContext(sb);
+    await vm.runInContext('(' + pageMainB.toString() + ')(' + JSON.stringify(cfgB) + ')', sb);
+  };
+  try {
+    const sess = sync.createSession({ kind: 'all', bookmarkOnly: true });
+    assert.equal(sess.bridge.enabled, true, 'createSession 回执里带桥接状态');
+    await test('带桥接的长期书签：cfg.bridge = 桥页地址（含令牌）；页面先 window.open 桥页、收到 ready 后把整份导出 postMessage（带令牌、目标 origin = 桥）→ 桥页 POST 落盘 → 回执 ok → 浮层报已同步；全程 0 次 fetch、0 次下载', async () => {
+      assert.equal(cfgB.bridge, bridge.pageUrl());
+      assert.ok(cfgB.bridge.startsWith(bridgeOrigin + '/dsh-music/apple-bridge?token='));
+      assert.equal(cfgB.origin, '', '书签仍不嵌 DSH 端口');
+      let pagePost = null;
+      const postLikeBridgePage = (msg, fw) => {
+        /* 假桥页：像真桥页那样同源 POST 到监听器，再把回执送回书签 */
+        realFetch(bridgeOrigin + '/dsh-music/apple-bridge/ingest', { method: 'POST', headers: { 'content-type': 'application/json', origin: bridgeOrigin, 'sec-fetch-site': 'same-origin' }, body: JSON.stringify(msg.payload) })
+          .then((r) => r.json().then((j) => ({ ok: r.ok, j })))
+          .then((r) => { pagePost = r; fw.emit({ source: fw.w, origin: bridgeOrigin, data: Object.assign({ dshMusicBridge: 1, type: 'result' }, r.ok && r.j.ok ? { ok: true, result: r.j.result } : { ok: false, error: r.j && r.j.error }) }) })
+          .catch((err) => fw.emit({ source: fw.w, origin: bridgeOrigin, data: { dshMusicBridge: 1, type: 'result', ok: false, error: String(err && err.message || err) } }))
+      }
+      const fw = makeWindow({ onPayload: (msg) => postLikeBridgePage(msg, fw) });
+      let downloaded = null; const said = [];
+      const body = el(); body.appendChild = (c) => { if (c && c.download) downloaded = c; };
+      const sb = { document: { createElement: () => { const e = el(); return e }, body }, setTimeout, clearTimeout, console, Date, Promise, Map, Set, Array, Object, String, Number, Math, JSON, Error, RegExp, encodeURIComponent, URL, Blob: class { constructor(p) { this.p = p; } },
+        MusicKit: { getInstance: () => ({ api: mkApiOk, storefrontId: 'cn' }) }, window: fw.win,
+        fetch: async (u) => { throw new Error('桥接模式不该发任何 fetch: ' + u) } };
+      /* 记浮层文案：createElement 返回的元素里 textContent 会被 say 改——抓 body 里 appendChild 的 box */
+      sb.document.createElement = () => { const e = el(); return e };
+      await runBookmark(sb, cfgB);
+      assert.equal(fw.win.opened.length, 1); assert.equal(fw.win.opened[0].url, bridge.pageUrl()); assert.equal(fw.win.opened[0].target, '_blank');
+      const kinds = fw.w.posted.map((p) => p.msg.type);
+      assert.ok(kinds.includes('progress'), '桥页同步显示进度');
+      assert.ok(kinds.includes('payload'), '整份导出 postMessage 给桥页');
+      const payloadMsg = fw.w.posted.find((p) => p.msg.type === 'payload');
+      assert.equal(payloadMsg.origin, bridgeOrigin, '目标 origin 写死为桥页来源');
+      assert.equal(payloadMsg.msg.token, cfgB.token, '消息带令牌');
+      assert.equal(payloadMsg.msg.payload.format, 'dsh-music-apple-music');
+      assert.equal(payloadMsg.msg.payload.favorites.count, 1);
+      assert.ok(pagePost && pagePost.ok && pagePost.j.ok, '桥页真的 POST 到监听器并拿到 ok');
+      assert.equal(downloaded, null, '桥接成功就不下载');
+      const items = (await likes.list()).items;
+      assert.equal(items.filter((e) => e.sources.apple).length, 1, '♥ 落盘');
+      assert.equal((await sync.status()).favorites.source, 'file', '与手动导入同一条路');
+      assert.equal(fw.w.closed, false, '成功的桥页由它自己关，书签不关');
+    });
+    await test('弹窗被拦截（window.open 返回 null）→ 退回下载带令牌的文件；不再碰桥', async () => {
+      const fw = makeWindow({ ready: false });
+      fw.win.open = () => null;
+      let downloaded = null; const blobs = [];
+      const body = el(); body.appendChild = (c) => { if (c && c.download) downloaded = c; };
+      const sb = { document: { createElement: () => el(), body }, setTimeout, clearTimeout, console, Date, Promise, Map, Set, Array, Object, String, Number, Math, JSON, Error, RegExp, encodeURIComponent,
+        URL: mkURL(blobs), Blob: class { constructor(p) { this.p = p; } },
+        MusicKit: { getInstance: () => ({ api: mkApiOk, storefrontId: 'cn' }) }, window: fw.win, fetch: async () => { throw new Error('不该 fetch'); } };
+      await runBookmark(sb, cfgB);
+      assert.ok(downloaded, '应下载');
+      assert.equal(JSON.parse(blobs[0].p[0]).token, cfgB.token);
+    });
+    await test('桥页没就绪（DSH 没开 / 端口变了 / 导航被拦）→ 最多等 1.5 秒就下载兜底，不傻等 5 秒；没就绪就不往桥页发消息，收尾即关窗', async () => {
+      const fw = makeWindow({ ready: false });
+      let downloaded = null; const blobs = [];
+      const body = el(); body.appendChild = (c) => { if (c && c.download) downloaded = c; };
+      const sb = { document: { createElement: () => el(), body }, setTimeout, clearTimeout, console, Date, Promise, Map, Set, Array, Object, String, Number, Math, JSON, Error, RegExp, encodeURIComponent,
+        URL: mkURL(blobs), Blob: class { constructor(p) { this.p = p; } },
+        MusicKit: { getInstance: () => ({ api: mkApiOk, storefrontId: 'cn' }) }, window: fw.win, fetch: async () => { throw new Error('不该 fetch'); } };
+      const t0 = Date.now();
+      await runBookmark(sb, cfgB);
+      assert.ok(Date.now() - t0 < 3000, '桥没就绪不阻塞：读完资料库直接下载，不等 5 秒');
+      assert.ok(downloaded);
+      assert.equal(fw.w.posted.length, 0, '没就绪就不往桥页发任何消息');
+      assert.equal(fw.w.closed, true, '收尾时就把没就绪的桥窗关掉，不等 5 秒定时器');
+    });
+    await test('桥页回执失败（主机 409 忙）→ 仍下载文件兜底，浮层写明没能导入；回执里的错误原样带出', async () => {
+      const orig = sync.run;
+      sync.run = async () => { throw Object.assign(new Error('Apple Music 同步已在进行中，请稍候'), { status: 409, code: 'EBUSY' }) };
+      const fw = makeWindow({ onPayload: () => fw.emit({ source: fw.w, origin: bridgeOrigin, data: { dshMusicBridge: 1, type: 'result', ok: false, error: 'Apple Music 同步已在进行中，请稍候', code: 'EBUSY' } }) });
+      let downloaded = null; const blobs = [];
+      const body = el(); body.appendChild = (c) => { if (c && c.download) downloaded = c; };
+      const sb = { document: { createElement: () => el(), body }, setTimeout, clearTimeout, console, Date, Promise, Map, Set, Array, Object, String, Number, Math, JSON, Error, RegExp, encodeURIComponent,
+        URL: mkURL(blobs), Blob: class { constructor(p) { this.p = p; } },
+        MusicKit: { getInstance: () => ({ api: mkApiOk, storefrontId: 'cn' }) }, window: fw.win, fetch: async () => { throw new Error('不该 fetch'); } };
+      await runBookmark(sb, cfgB);
+      sync.run = orig;
+      assert.ok(downloaded, '回执失败 → 下载兜底');
+      assert.equal(JSON.parse(blobs[0].p[0]).token, cfgB.token);
+      assert.ok(fw.w.posted.some((p) => p.msg.type === 'payload'));
+    });
+    await test('未登录（/v1/me 401）→ 浮层提示登录，向桥页发 abort 并关窗，不读任何列表、不下载', async () => {
+      const api401 = { get: async (p) => { await latency(); if (p === '/v1/me') throw Object.assign(new Error('UNAUTHORIZED'), { status: 401 }); throw new Error('must not read ' + p) } };
+      const fw = makeWindow({ ready: true });
+      let downloaded = null;
+      const body = el(); body.appendChild = (c) => { if (c && c.download) downloaded = c; };
+      const sb = { document: { createElement: () => el(), body }, setTimeout, clearTimeout, console, Date, Promise, Map, Set, Array, Object, String, Number, Math, JSON, Error, RegExp, encodeURIComponent, URL, Blob: class { constructor(p) { this.p = p; } },
+        MusicKit: { getInstance: () => ({ api: api401, storefrontId: 'cn' }) }, window: fw.win, fetch: async () => { throw new Error('不该 fetch'); } };
+      await runBookmark(sb, cfgB);
+      assert.equal(downloaded, null);
+      const kinds = fw.w.posted.map((p) => p.msg.type);
+      assert.ok(kinds.includes('abort'), 'abort 送到了桥页: ' + kinds.join(','));
+      assert.equal(fw.w.closed, true, '桥窗关掉');
+      assert.ok(!kinds.includes('payload'));
+    });
+    await test('桥没在听（setBridge(null)）→ 书签 cfg.bridge 为空，照旧走下载；老书签不用重拖', async () => {
+      sync.setBridge(null);
+      const sess2 = sync.createSession({ kind: 'all', bookmarkOnly: true });
+      assert.equal(sess2.bridge, null);
+      const d2 = decodeURIComponent(sess2.bookmark.slice('javascript:'.length));
+      const c2 = JSON.parse(d2.slice(d2.lastIndexOf(')(') + 2, -1));
+      assert.equal(c2.bridge, '');
+      assert.equal((await sync.status()).bridge, null);
+      sync.setBridge(bridge);
+    });
+  } finally { await bridge.stop(); sync.dispose(); fs.rmSync(dirB, { recursive: true, force: true }); }
 }
 
 console.log('5. 文件导入（真实文件读盘 → POST /sync）');
