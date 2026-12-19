@@ -32,7 +32,7 @@ macOS 上默认落在 **Music.app**（零操作，数据也最全）；Windows /
 - 为什么是「下载文件」而不是直接回传：music.apple.com 的内容安全策略只允许页面连 Apple 自己的域名，脚本在页面里发往本机（127.0.0.1）的请求会被浏览器直接拦掉（开发期版本的「连不上 dsh-music（Failed to fetch）」就是这个原因）。所以脚本改为下载一个 `apple-music-日期.dsh-music.json` 到浏览器默认下载目录（一般是「下载」），dsh-music 盯着这个目录，文件一落盘就自动导入，再把文件挪到 `~/.dsh/dsh-music/apple-music/imports/`，不会在下载目录留垃圾。
 - 安全边界：dsh-music 只自动导入**自己书签导出**的文件（文件里带本机的导出令牌）。别的网页诱导你下载一个同名文件也不会动你的「我喜欢」。
 - 浏览器设置了「每次下载都问我存到哪」：选到默认下载目录即可，或者在 dsh-music 里用「导入文件」手动选。
-- 不想开自动导入：`config.appleWatchDownloads = false`；下载目录不是默认位置：`config.appleDownloadsDir = "<目录>"`。
+- 不想开自动导入：`config.appleWatchDownloads = false`。下载目录不用设：dsh-music 自己找系统的「下载」文件夹（Windows 读注册表里的已知文件夹，移到 D 盘也找得到；Linux 读 xdg 的 `~/下载` 这类本地化目录；macOS 是 `~/Downloads`），面板里写着实际监视的是哪个目录；浏览器另设了下载位置、或想换个目录：`config.appleDownloadsDir = "<目录>"`。
 
 ### 3. 导入文件（全平台兜底 / 自动导入没生效时）
 

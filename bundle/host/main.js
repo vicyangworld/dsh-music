@@ -212,7 +212,8 @@ export function apply(ctx, config = {}) {
     onImported: () => { sourceScan.scheduleMissing().catch((err) => logger.warn?.(`dsh-music: 音源扫描排队失败: ${err.message}`)) },
   })
   // 网页脚本的回传：apple 页面 CSP 拦页内 fetch，脚本改为下载带令牌的 JSON；这里监视下载目录自动导入。
-  // config.appleWatchDownloads=false 关掉，config.appleDownloadsDir 指定目录（默认 ~/Downloads）。
+  // config.appleWatchDownloads=false 关掉，config.appleDownloadsDir 指定目录（默认自己找系统的「下载」文件夹：
+  // Windows 注册表已知文件夹 / Linux xdg / macOS ~/Downloads，见 apple-import-watcher.js 的 resolveDownloadsDir）。
   const appleWatcher = appleSync ? createAppleImportWatcher({ appleSync, storage, logger, dir: config.appleDownloadsDir, enabled: config.appleWatchDownloads !== false }) : null
 
   /* 清单 §4.4 环境自检：数据目录 / 剩余空间 / 曲库根 / 上次扫描 / 三个二进制 / 平台登录态 / 媒体路由 / 跨源规则，一项一行。

@@ -11,6 +11,8 @@
  *     打到真实服务器：无会话书签自动申请会话 → progress / batch / done → 落盘 + ♥
  *  5. 文件导入：真实 CSV 文件读盘 → POST /sync → complete:false 不删任何东西；播放历史拒绝 400
  *  6. 不完整快照不解除关系；取消收藏只解绑 apple；clearCache / disconnect 落盘
+ *  8b. 系统下载目录解析：Windows 注册表已知文件夹（假 reg.exe / chcp.com 字节，含 GBK 中文路径与存在性检查）/ Linux xdg / macOS，
+ *      以及监视器改盯解析出来的目录、解析失败回退、resolve:false、enabled:false
  *
  * 运行：node tests/apple-sync-realfs-test.mjs   （exit 0 = 全部通过）
  */
@@ -23,7 +25,7 @@ import assert from 'node:assert/strict';
 import { createStorage } from '../bundle/host/storage.js';
 import { createLikes } from '../bundle/host/likes.js';
 import { createAppleSync, registerAppleSyncRoutes } from '../bundle/host/apple-sync.js';
-import { createAppleImportWatcher, defaultDownloadsDir } from '../bundle/host/providers/apple-import-watcher.js';
+import { createAppleImportWatcher, defaultDownloadsDir, resolveDownloadsDir, parseWindowsDownloadsQuery, parseXdgDownloads, parseCodePage, WINDOWS_DOWNLOADS_KEY } from '../bundle/host/providers/apple-import-watcher.js';
 
 let passed = 0, failed = 0;
 async function test(name, fn) {
@@ -823,6 +825,121 @@ console.log('8. 下载目录监视：书签导出文件落盘 → 自动导入 �
       fs.unlinkSync(f);
     });
   } finally { watcher.dispose(); fs.rmSync(dl, { recursive: true, force: true }); fs.rmSync(dir2, { recursive: true, force: true }); }
+}
+
+console.log('8b. 系统下载目录解析：Windows 注册表已知文件夹 / Linux xdg / macOS ~/Downloads；监视器改盯解析出来的目录');
+{
+  const dirB = fs.mkdtempSync(path.join(os.tmpdir(), 'dshm-wb-'));
+  const storageB = createStorage({ dataDir: dirB });
+  const realDl = fs.mkdtempSync(path.join(os.tmpdir(), 'dshm-dlb-'));
+  const warnings = [], infos = [];
+  const loggerB = { warn: (m) => warnings.push(m), info: (m) => infos.push(m) };
+  const likes = createLikes({ storage: storageB, library: fakeLibrary, download: { core: {}, enqueue: null, start: null }, logger: null, history: null });
+  const sync = createAppleSync({ likes, storage: storageB, native, autoSyncHours: 0 });
+  const token = sync.exportToken();
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const payload = (extra) => JSON.stringify({ format: 'dsh-music-apple-music', version: 1, storefront: 'cn', exportedAt: '2026-12-19T08:00:00.000Z', token, ...extra });
+  /* 假的 reg.exe / chcp.com：记下调用、按脚本回字节 */
+  const regOut = (type, value) => Buffer.concat([Buffer.from('HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\User Shell Folders\r\n', 'latin1'), Buffer.from('    ' + WINDOWS_DOWNLOADS_KEY + '    ' + type + '    ' + value + '\r\n\r\n', 'latin1')]);
+  const winRun = (output, cp = 437) => { const calls = []; const run = async (file, args) => { calls.push([file, args]); if (file.endsWith('chcp.com')) return cp == null ? Buffer.alloc(0) : Buffer.from('Active code page: ' + cp + '\r\n'); if (output instanceof Error) throw output; return output; }; return { run, calls }; };
+  const winEnv = { USERPROFILE: 'C:\\Users\\me', SystemRoot: 'C:\\Windows' };
+  const dirOk = async () => ({ isDirectory: () => true });
+  let watcher = null;
+  try {
+    await test('Windows：注册表 REG_EXPAND_SZ 的 %USERPROFILE%\\Downloads 展开；用户移到 D 盘的 REG_SZ 字面路径直接用；先问 chcp 再查 reg', async () => {
+      const a = winRun(regOut('REG_EXPAND_SZ', '%USERPROFILE%\\Downloads'));
+      assert.equal(await resolveDownloadsDir({ platform: 'win32', env: winEnv, home: 'C:\\Users\\me', run: a.run, stat: dirOk }), 'C:\\Users\\me\\Downloads');
+      assert.equal(a.calls[0][0], 'C:\\Windows\\System32\\chcp.com'); assert.deepEqual(a.calls[0][1], []);
+      assert.equal(a.calls[1][0], 'C:\\Windows\\System32\\reg.exe');
+      assert.deepEqual(a.calls[1][1], ['query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\User Shell Folders', '/v', WINDOWS_DOWNLOADS_KEY]);
+      const b = winRun(regOut('REG_SZ', 'D:\\Downloads'));
+      assert.equal(await resolveDownloadsDir({ platform: 'win32', env: winEnv, home: 'C:\\Users\\me', run: b.run, stat: dirOk }), 'D:\\Downloads');
+    });
+    await test('Windows：中文路径（GBK 字节 + chcp 936）解得出来；代码页未知时解出的乱码路径被「必须真实存在」拦下 → 回退', async () => {
+      const gbk = Buffer.concat([regOut('REG_SZ', 'D:\\').subarray(0, regOut('REG_SZ', 'D:\\').length - 4), Buffer.from([0xCF, 0xC2, 0xD4, 0xD8]), Buffer.from('\r\n\r\n', 'latin1')]);
+      const a = winRun(gbk, 936);
+      assert.equal(await resolveDownloadsDir({ platform: 'win32', env: winEnv, home: 'C:\\Users\\me', run: a.run, stat: dirOk }), 'D:\\下载');
+      const b = winRun(gbk, null); /* 没有 chcp */
+      const seen = [];
+      assert.equal(await resolveDownloadsDir({ platform: 'win32', env: winEnv, home: 'C:\\Users\\me', run: b.run, stat: async (p) => { seen.push(p); throw new Error('ENOENT'); } }), 'C:\\Users\\me\\Downloads');
+      assert.equal(seen.length, 1); assert.notEqual(seen[0], 'D:\\下载'); assert.equal(/[?\uFFFD]/.test(seen[0]), false, '1252 乱码没有 ? 和 U+FFFD，所以得靠存在性检查');
+    });
+    await test('Windows：reg 失败 / 值不存在 / 路径不存在（盘拔了）/ 没有 USERPROFILE → 回退 Downloads', async () => {
+      assert.equal(await resolveDownloadsDir({ platform: 'win32', env: winEnv, home: 'C:\\Users\\me', run: winRun(new Error('reg exploded')).run }), 'C:\\Users\\me\\Downloads');
+      assert.equal(await resolveDownloadsDir({ platform: 'win32', env: winEnv, home: 'C:\\Users\\me', run: winRun(Buffer.from('ERROR: The system was unable to find the specified registry key or value.\r\n')).run, stat: dirOk }), 'C:\\Users\\me\\Downloads');
+      assert.equal(await resolveDownloadsDir({ platform: 'win32', env: winEnv, home: 'C:\\Users\\me', run: winRun(regOut('REG_SZ', 'D:\\Downloads')).run, stat: async () => null }), 'C:\\Users\\me\\Downloads', '注册表指向的目录不存在 → 回退');
+      assert.equal(await resolveDownloadsDir({ platform: 'win32', env: { SystemRoot: 'C:\\Windows' }, home: 'C:\\Users\\me', run: winRun(new Error('x')).run }), 'C:\\Users\\me\\Downloads', '没有 USERPROFILE 用 home');
+    });
+    await test('Linux：~/.config/user-dirs.dirs 的 XDG_DOWNLOAD_DIR="$HOME/下载" → /home/u/下载；$XDG_CONFIG_HOME 指到别处也从那里读，相对值按规范忽略', async () => {
+      const seen = [];
+      const readFile = async (f) => { seen.push(f); return '# This file is written by xdg-user-dirs-update\nXDG_DESKTOP_DIR="$HOME/桌面"\nXDG_DOWNLOAD_DIR="$HOME/下载"\n'; };
+      assert.equal(await resolveDownloadsDir({ platform: 'linux', env: { HOME: '/home/u' }, home: '/home/u', readFile }), '/home/u/下载');
+      assert.deepEqual(seen, ['/home/u/.config/user-dirs.dirs']);
+      assert.equal(await resolveDownloadsDir({ platform: 'linux', env: { HOME: '/home/u', XDG_CONFIG_HOME: '/cfg' }, home: '/home/u', readFile }), '/home/u/下载');
+      assert.equal(seen[1], '/cfg/user-dirs.dirs');
+      await resolveDownloadsDir({ platform: 'linux', env: { HOME: '/home/u', XDG_CONFIG_HOME: 'relative' }, home: '/home/u', readFile });
+      assert.equal(seen[2], '/home/u/.config/user-dirs.dirs');
+    });
+    await test('Linux：disabled / "$HOME/" / 相对路径 / 文件缺失 / 只有别的键 → 回退 ~/Downloads', async () => {
+      for (const text of ['XDG_DOWNLOAD_DIR="disabled"\n', 'XDG_DOWNLOAD_DIR="$HOME/"\n', 'XDG_DOWNLOAD_DIR="dl"\n', 'XDG_DESKTOP_DIR="$HOME/桌面"\n', '']) {
+        assert.equal(await resolveDownloadsDir({ platform: 'linux', env: { HOME: '/home/u' }, home: '/home/u', readFile: async () => text }), '/home/u/Downloads', JSON.stringify(text));
+      }
+      assert.equal(await resolveDownloadsDir({ platform: 'linux', env: { HOME: '/home/u' }, home: '/home/u', readFile: async () => { throw new Error('ENOENT'); } }), '/home/u/Downloads');
+    });
+    await test('macOS / 其它平台：~/Downloads；纯函数：解析 chcp、%VAR% 展开（env 没有的原样保留）、xdg 的 ${VAR} 与单引号', async () => {
+      assert.equal(await resolveDownloadsDir({ platform: 'darwin', env: { HOME: '/Users/u' }, home: '/Users/u' }), '/Users/u/Downloads');
+      assert.equal(await resolveDownloadsDir({ platform: 'freebsd', env: { HOME: '/Users/u' }, home: '/Users/u' }), '/Users/u/Downloads');
+      assert.equal(parseCodePage('Active code page: 437\r\n'), 437); assert.equal(parseCodePage('活动代码页: 65001'), 65001); assert.equal(parseCodePage(''), null);
+      assert.equal(parseWindowsDownloadsQuery(regOut('REG_EXPAND_SZ', '%USERPROFILE%\\%UNSET_VAR%\\Downloads').toString('latin1'), winEnv), 'C:\\Users\\me\\%UNSET_VAR%\\Downloads');
+      assert.equal(parseWindowsDownloadsQuery('    ' + WINDOWS_DOWNLOADS_KEY + '    REG_SZ    D:\\???\r\n', winEnv), null, '问号 = 解不出来的路径 → 当作没有');
+      assert.equal(parseXdgDownloads('XDG_DOWNLOAD_DIR="${XDG_DATA_HOME}/dl"', { XDG_DATA_HOME: '/x' }, '/home/u'), '/x/dl');
+      assert.equal(parseXdgDownloads("XDG_DOWNLOAD_DIR='/opt/dl'", {}, '/home/u'), '/opt/dl');
+    });
+    await test('监视器：resolve 返回别的目录 → status.autoImport.dir 改成它、真的盯上它（文件落盘自动导入）、watcher.dir 同步', async () => {
+      watcher = createAppleImportWatcher({ appleSync: sync, storage: storageB, logger: loggerB, resolve: async () => realDl, settleMs: 120 });
+      await waitFor(async () => (await sync.status()).autoImport.dir === realDl, 'autoImport.dir 换成解析出的目录');
+      assert.equal(watcher.dir, realDl);
+      await sleep(250); /* fs.watch 异步启动 */
+      const f = path.join(realDl, 'apple-music-2026-12-19.dsh-music.json');
+      fs.writeFileSync(f, payload({ favorites: { playlist: { id: 'pl.fav', name: '喜爱的歌曲' }, complete: true, count: 1, tracks: [{ platformId: 'i.r1', title: 'Resolved One', artist: 'RA', likedAt: '2026-12-19T08:00:00.000Z' }] }, playlists: [] }));
+      await waitFor(async () => (await sync.status()).favorites.knownCount === 1, '解析出的目录里落盘 → 自动导入');
+      await waitFor(() => !fs.existsSync(f), '导入后挪走');
+      assert.ok(infos.some((m) => m.includes('系统下载目录是') && m.includes(realDl)), infos.join('|'));
+    });
+    await test('监视器：resolve reject → 记 warn、盯回退目录；resolve:false → 不解析直接盯回退目录；enabled:false → 哪个都不盯', async () => {
+      watcher.dispose(); watcher = null;
+      /* 回退目录 = $HOME/Downloads：把 HOME 指到临时目录，不碰真的 ~/Downloads（os.homedir() 在 POSIX 上现读 $HOME） */
+      const savedHome = process.env.HOME;
+      process.env.HOME = dirB;
+      try {
+        fs.mkdirSync(path.join(dirB, 'Downloads'), { recursive: true });
+        warnings.length = 0;
+        watcher = createAppleImportWatcher({ appleSync: sync, storage: storageB, logger: loggerB, resolve: async () => { throw new Error('lookup failed'); }, settleMs: 120 });
+        assert.equal(watcher.dir, path.join(dirB, 'Downloads'), '解析前先按回退值报状态');
+        await waitFor(() => warnings.some((m) => m.includes('解析系统下载目录失败') && m.includes('lookup failed')), '解析失败的 warn');
+        await sleep(250);
+        const f = path.join(dirB, 'Downloads', 'apple-music-2026-12-20.dsh-music.json');
+        fs.writeFileSync(f, payload({ favorites: { complete: true, count: 2, tracks: [{ platformId: 'i.r1', title: 'Resolved One', artist: 'RA' }, { platformId: 'i.r2', title: 'Fallback Two', artist: 'FB' }] }, playlists: [] }));
+        await waitFor(async () => (await sync.status()).favorites.knownCount === 2, '回退目录也真的在盯');
+        await waitFor(() => !fs.existsSync(f), '挪走');
+        watcher.dispose(); watcher = null;
+        const f2 = path.join(dirB, 'Downloads', 'apple-music-2026-12-21.dsh-music.json');
+        fs.writeFileSync(f2, payload({ favorites: { complete: true, count: 3, tracks: [{ platformId: 'i.r1', title: 'Resolved One', artist: 'RA' }, { platformId: 'i.r2', title: 'Fallback Two', artist: 'FB' }, { platformId: 'i.r3', title: 'No Resolve Three', artist: 'NR' }] }, playlists: [] }));
+        warnings.length = 0;
+        watcher = createAppleImportWatcher({ appleSync: sync, storage: storageB, logger: loggerB, resolve: false, settleMs: 120 });
+        assert.equal(watcher.dir, path.join(dirB, 'Downloads'), 'resolve:false 时就是回退目录');
+        await waitFor(async () => (await sync.status()).favorites.knownCount === 3, '启动扫目录：resolve:false 直接盯回退目录');
+        await waitFor(() => !fs.existsSync(f2), '挪走');
+        assert.equal(warnings.some((m) => m.includes('解析系统下载目录失败')), false);
+        watcher.dispose(); watcher = null;
+        watcher = createAppleImportWatcher({ appleSync: sync, storage: storageB, logger: loggerB, resolve: async () => { throw new Error('不该解析'); }, enabled: false });
+        await sleep(150);
+        assert.deepEqual((await sync.status()).autoImport, { enabled: false, dir: null });
+        assert.equal(watcher.dir, null);
+        assert.equal(warnings.some((m) => m.includes('不该解析')), false, '关着就不去解析');
+      } finally { if (savedHome === undefined) delete process.env.HOME; else process.env.HOME = savedHome; }
+    });
+  } finally { watcher?.dispose(); sync.dispose(); fs.rmSync(realDl, { recursive: true, force: true }); fs.rmSync(dirB, { recursive: true, force: true }); }
 }
 
 console.log('9. 启动自动同步（macOS 零操作）：从未同步 → 启动 15 s 内同步；Music.app 没开 → 每 10 分钟补试；成功后按 N 小时；0 = 关闭');

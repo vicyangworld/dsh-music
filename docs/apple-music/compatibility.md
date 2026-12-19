@@ -8,7 +8,7 @@
 |---|---|---|---|
 | 网页书签导入（收藏 + 歌单 + ISRC） | ✓（脚本 vm 沙箱 + 下载目录监视器真实落盘导入） | △ 同一页面脚本；0.8.16 起不连本机（Apple CSP），改为下载 → 监视下载目录导入，无平台分支 | △ 同左 |
 | 一次性脚本（30 分钟会话） | ✓ | △ | △ |
-| 下载目录自动导入（默认 ~/Downloads，可配 `appleDownloadsDir`；`appleWatchDownloads=false` 关闭） | ✓（macOS 实机 Chrome 158 验证 CSP 拦截 + 文件下载） | △ Windows 取 `%USERPROFILE%\Downloads` | △ |
+| 下载目录自动导入（默认 = 系统的「下载」文件夹：macOS `~/Downloads`、Windows 注册表已知文件夹、Linux `XDG_DOWNLOAD_DIR`；可配 `appleDownloadsDir`；`appleWatchDownloads=false` 关闭） | ✓（macOS 实机 Chrome 158 验证 CSP 拦截 + 文件下载） | △ 读注册表 `User Shell Folders\{374DE290-123F-4565-9164-39C4925E467B}` 的「下载」已知文件夹（用户移到 D 盘也对），查不到 / 目录不存在回退 `%USERPROFILE%\Downloads`；**未实机验证**（解析器用假 `reg.exe` / `chcp.com` 输出测过，含中文路径） | △ 读 `~/.config/user-dirs.dirs`（`~/下载`、`~/Téléchargements`…），没写回退 `~/Downloads`；**未实机验证** |
 | 文件导入（privacy.apple.com CSV / 本插件 JSON） | ✓ | ✓ 纯 Node 解析，无平台分支 | ✓ |
 | Music.app 自动同步（启动 15 s 内 + 每 6 h，未开则每 10 min 补试）+ 手动 | ✓（本机未订阅资料库；订阅账号 ?） | ✗ 客户端无公开脚本接口（? 有无其它方式） | ✗ 无官方客户端 |
 | 自动同步展示 | 面板显示「Music.app」页签 | 面板隐藏 Music.app 页签、显示「此平台仅支持网页 / 文件导入」 | 同左 |
