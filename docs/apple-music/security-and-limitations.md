@@ -20,7 +20,7 @@
 
 - **下载目录自动导入的边界**（`bundle/host/providers/apple-import-watcher.js`）：只看文件名以 `.dsh-music.json` 结尾的文件；只读内容为 `format: dsh-music-apple-music` 且 `token` 与本机一致的；其它文件连内容都不碰，令牌不符只记一条日志。导入走与手动「导入文件」完全相同的 `run('file')`。处理过的文件挪到 `~/.dsh/dsh-music/apple-music/imports/`，下载目录不留副本。令牌不是秘密（apple 页面里的脚本能看到），它只证明「这个文件是本机书签导出的」，防止任意网页诱导浏览器下载一个同名文件就改写「我喜欢」（一个伪造的 `complete:true` 快照会解除现有 Apple 来源关系）。可用 `config.appleWatchDownloads=false` 关闭，`config.appleDownloadsDir` 指定目录。
 - **自动同步**（macOS）：启动后 15 s 若从未同步 / 已到期就同步一次；Music.app 没开或失败则每 10 分钟补试直到成功；成功后按「上次成功 + autoSyncHours」定时（不随重启清零）。只在 `native.supported && running` 时读 Music.app，仍只经 AppleScript 读元数据。
-- **Origin 白名单**：`/dsh-music/api/apple-music/ingest` 与 `/session` 只接受 `Origin: https://music.apple.com`（可配置 `allowedOrigins`）；其它 Origin → 403，且**不回显** `Access-Control-Allow-Origin`。`/session` 允许无 Origin（面板自己的同源调用），`ingest` 必须带 Origin。
+- **Origin 白名单**：`/dsh-music/api/apple-music/ingest` 与 `/session` 只接受 `Origin: https://music.apple.com`（可配置 `allowedOrigins`）；其它 Origin → 403，且**不回显** `Access-Control-Allow-Origin`。`/session` 另放行面板自己的调用：无 Origin（桌面版 dsh-app 协议转发会摘掉 Origin），或 http(s) 且 **host 等于本次请求的 Host** 的同源 Origin（网页版 DSH 的浏览器同源 POST 会带宿主自己的 Origin，如 `http://127.0.0.1:3080`——只认这个宿主来源，别的回环端口不放行）；`ingest` 仍必须带白名单 Origin。
 - **会话票据**：一次性脚本携带 `randomBytes(16)` 的会话 id，30 分钟过期；长期书签的 `session` 为空串，点击时先向本机申请一个会话。未知/过期会话 → 401。
 - **Private Network Access**：预检回复 `Access-Control-Allow-Private-Network: true`、`Access-Control-Allow-Methods: POST, OPTIONS`、`Access-Control-Allow-Headers: content-type`、`Max-Age: 600`。
 - **体积与类型限制**：ingest body 上限 48 MB（> 200 000 首即 413），必须 `application/json`，坏 JSON → 400。

@@ -604,7 +604,7 @@ export function registerAppleSyncRoutes(webServer, { appleSync, logger }) {
   }
 
   // 书签脚本相关路由：跨源（music.apple.com → 127.0.0.1），需要 CORS + Private Network Access 头
-  /* 只回显已经通过白名单的 Origin；同源/无 Origin 的本机调用不带 CORS 头（ACAO 回显一个请求没发的 Origin 是错的） */
+  /* 只回显已经放行的 Origin（白名单跨源 / 面板同源）；无 Origin 的本机调用不带 CORS 头（ACAO 回显一个请求没发的 Origin 是错的） */
   const corsHeaders = (origin) => (origin ? {
     'access-control-allow-origin': origin,
     'access-control-allow-methods': 'POST, OPTIONS',
@@ -613,15 +613,32 @@ export function registerAppleSyncRoutes(webServer, { appleSync, logger }) {
     'access-control-max-age': '600',
     vary: 'Origin',
   } : { vary: 'Origin' })
-  // allowNoOrigin：面板自己的同源调用（浏览器对同源 POST 也会带 Origin，但不带也应放行——它不可能是跨站页面）；
+  /* 面板同源调用：网页版 DSH 的面板与宿主同一个来源（http://127.0.0.1:<端口>），浏览器对同源 POST 也会带 Origin，
+   * 值就是这个宿主自己的来源——它不是 music.apple.com 白名单（默认 allowedOrigins）里的来源，但确实是宿主自己的页面。
+   * 判法与 data-map 的清数据门一致：http(s) 且 Origin 的 host 等于本次请求的 Host 才是自己人；其它回环端口 / 外站仍交回白名单。
+   * 桌面版 dsh-app://app 的请求经协议转发时 Origin 已被摘掉，仍走无 Origin 那条路。
+   * （0.8.16 起这里以为同源 POST 不带 Origin，网页版 DSH 里点「生成脚本」就 403 EORIGIN。） */
+  const isOwnHostOrigin = (req, origin) => {
+    if (!origin) return false
+    try {
+      const url = new URL(origin)
+      if (url.protocol !== 'http:' && url.protocol !== 'https:') return false
+      return url.host === String(req.headers?.host ?? '').toLowerCase()
+    } catch {
+      return false
+    }
+  }
+  // allowNoOrigin：面板自己的同源调用（桌面版 / 不带 Origin 的调用不带 Origin 也放行——它不可能是跨站页面）；
+  // 网页版面板的同源 POST 带着宿主自己的 Origin，由 isOwnHostOrigin 放行。
   // ingest 不放行：跨源 POST 浏览器必带 Origin，缺 Origin 说明不是页面脚本发来的。
   const corsRoute = (method, path, fn, { allowNoOrigin = false } = {}) => webServer.register({
     kind: 'exact', path, handler: async (req, res) => {
       const origin = req.headers.origin ? String(req.headers.origin).replace(/\/+$/, '') : null
-      const check = () => { if (origin || !allowNoOrigin) appleSync.checkOrigin(origin) }
+      const own = isOwnHostOrigin(req, origin)
+      const check = () => { if (!own && (origin || !allowNoOrigin)) appleSync.checkOrigin(origin) }
       if (req.method === 'OPTIONS') {
         // Origin 不在白名单：拒绝且不回 Access-Control-Allow-Origin（浏览器会拦下响应，页面脚本读不到内容）
-        try { appleSync.checkOrigin(origin) } catch (err) { json(res, 403, { error: err.message, code: err.code }); return }
+        try { if (!own) appleSync.checkOrigin(origin) } catch (err) { json(res, 403, { error: err.message, code: err.code }); return }
         json(res, 204, null, corsHeaders(origin)); return
       }
       if (req.method !== method) { json(res, 405, { error: 'method not allowed' }, corsHeaders(origin)); return }

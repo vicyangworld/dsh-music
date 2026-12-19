@@ -8,7 +8,7 @@
  *  3. 书签脚本：生成物可解析；在 vm 沙箱里用假 MusicKit 跑一遍 → 回传消息序列正确（progress / batch / done）、未登录报错、无会话自动申请
  *  4. 同步编排（真实 likes + 内存 storage）：去重、重复同步零新增、不完整快照不删、取消收藏只解绑 apple 来源不误删其他平台、
  *     断开只解来源关系、清缓存、状态；10000 首规模
- *  5. HTTP 路由：405 / OPTIONS+CORS / 非白名单 Origin 403 / 无 Origin 403 / 会话过期 401 / 超限 413
+ *  5. HTTP 路由：405 / OPTIONS+CORS / 非白名单 Origin 403 / 无 Origin 403 / 面板同源 Origin（Origin = Host）200 / 会话过期 401 / 超限 413
  *  6. 客户端服务状态机（真实 bundle/client/index.js，vm 沙箱）
  *
  * 运行：node tests/apple-sync-test.mjs   （exit 0 = 全部通过）
@@ -571,6 +571,32 @@ console.log('5. HTTP 路由');
     assert.equal(r2.headers['access-control-allow-origin'], undefined);
     const st = await call('GET', '/dsh-music/api/apple-music/status');
     assert.equal(st.json.session, null);
+  });
+  await test('POST /session 带宿主同源 Origin（网页版 DSH 面板：Origin = 这次请求的 Host）→ 200，回显 ACAO；别的回环端口 / 别的 Host 仍 403', async () => {
+    const own = await call('POST', '/dsh-music/api/apple-music/session', { kind: 'all', bookmarkOnly: true }, { origin: 'http://127.0.0.1:65459' });
+    assert.equal(own.status, 200, own.raw);
+    assert.equal(own.json.session, null);
+    assert.ok(own.json.bookmark.startsWith('javascript:'));
+    assert.equal(own.headers['access-control-allow-origin'], 'http://127.0.0.1:65459');
+    /* 同源 OPTIONS（浏览器其实不会为同源 POST 预检）：照样答 204 */
+    const pre = await call('OPTIONS', '/dsh-music/api/apple-music/session', null, { origin: 'http://127.0.0.1:65459', 'access-control-request-method': 'POST' });
+    assert.equal(pre.status, 204);
+    assert.equal(pre.headers['access-control-allow-origin'], 'http://127.0.0.1:65459');
+    /* 同一台机器的另一个回环端口不是宿主自己：不因为「回环」就放行 */
+    const otherPort = await call('POST', '/dsh-music/api/apple-music/session', { kind: 'all', bookmarkOnly: true }, { origin: 'http://127.0.0.1:65460' });
+    assert.equal(otherPort.status, 403);
+    assert.equal(otherPort.json.code, 'EORIGIN');
+    assert.equal(otherPort.headers['access-control-allow-origin'], undefined);
+    /* Origin 的 host 与本次请求的 Host 对不上（DNS 再绑定 / 反代串写）→ 403 */
+    const otherHost = await call('POST', '/dsh-music/api/apple-music/session', { kind: 'all', bookmarkOnly: true }, { origin: 'http://localhost:65459' });
+    assert.equal(otherHost.status, 403);
+    assert.equal(otherHost.json.code, 'EORIGIN');
+    /* 同源放行只属于 /session；/ingest 仍然只认白名单 */
+    const ing = await call('POST', '/dsh-music/api/apple-music/ingest', { session: 'x', type: 'progress' }, { origin: 'http://127.0.0.1:65459' });
+    assert.equal(ing.status, 403);
+    assert.equal(ing.json.code, 'EORIGIN');
+    const preIng = await call('OPTIONS', '/dsh-music/api/apple-music/ingest', null, { origin: 'http://127.0.0.1:65459', 'access-control-request-method': 'POST' });
+    assert.equal(preIng.status, 403);
   });
   await test('书签端到端：POST session（跨源）→ 批量回传 → done 200 带 ACAO → ♥ 列表有数据', async () => {
     const s = await call('POST', '/dsh-music/api/apple-music/session', { kind: 'all' }, { origin: 'https://music.apple.com' });

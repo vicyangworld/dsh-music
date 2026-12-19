@@ -6,7 +6,7 @@
  * 这边用真实 createStorage（临时目录）+ 真实 node:http 走完整路由栈，覆盖前者测不到的东西：
  *  1. 首次写入子目录 apple-music/（回归：storage.writeJson 曾不建父目录 → 干净数据目录下所有同步 ENOENT 500）
  *  2. 进程重启模拟（dispose 后用同一 dataDir 重建）：差分状态 / createdKeys / 歌单快照从磁盘恢复
- *  3. 真实 HTTP 上的 CORS 响应头、超大 body 413、非白名单 Origin
+ *  3. 真实 HTTP 上的 CORS 响应头、超大 body 413、非白名单 Origin、面板同源 Origin（网页版 DSH 的 POST 会带宿主自己的 Origin）
  *  4. 书签：javascript: URL 解码 → 可编译 → 在 vm 里用真实 fetch（补 Origin，模拟浏览器跨源）
  *     打到真实服务器：无会话书签自动申请会话 → progress / batch / done → 落盘 + ♥
  *  5. 文件导入：真实 CSV 文件读盘 → POST /sync → complete:false 不删任何东西；播放历史拒绝 400
@@ -286,6 +286,17 @@ console.log('3. 真实 HTTP：CORS / Origin / 405 / 413 / 坏 JSON');
       const b = await post(srv.origin, api + '/session', { kind: 'all', bookmarkOnly: true });
       assert.equal(b.status, 200);
       assert.equal(b.headers.get('access-control-allow-origin'), null);
+    });
+    await test('POST /session 带宿主同源 Origin（网页版 DSH 面板，Origin = 服务器自己）→ 200；别的回环端口 Origin → 403 EORIGIN', async () => {
+      const own = await post(srv.origin, api + '/session', { kind: 'all', bookmarkOnly: true }, { origin: srv.origin });
+      assert.equal(own.status, 200);
+      assert.equal(own.headers.get('access-control-allow-origin'), srv.origin);
+      assert.ok((await own.json()).bookmark.startsWith('javascript:'));
+      const other = 'http://127.0.0.1:' + (Number(new URL(srv.origin).port) + 1);
+      const r = await post(srv.origin, api + '/session', { kind: 'all', bookmarkOnly: true }, { origin: other });
+      assert.equal(r.status, 403);
+      assert.equal((await r.json()).code, 'EORIGIN');
+      assert.equal(r.headers.get('access-control-allow-origin'), null);
     });
     await test('GET /sync → 405；PUT /ingest → 405（带 ACAO）', async () => {
       assert.equal((await get(srv.origin, api + '/sync')).status, 405);

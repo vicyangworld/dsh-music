@@ -157,8 +157,9 @@ async function scratch() {
 test('playId：同一次播放的多次上报合并成一条（开始时刻保留最早的，完成度取最新）', async (t) => {
   const { history, cleanup } = await scratch(); t.after(cleanup)
   const start = at(2026, 12, 15, 10, 8)
-  await history.append({ trackId: 'a', completion: 0, skipped: false, startedAt: start, endedAt: start, playId: 'p1' })
-  await history.append({ trackId: 'a', completion: 0.6, skipped: false, startedAt: start, endedAt: start + 120000, playId: 'p1' })
+  /* 带上报时刻（timestamp）：append 不传会落到真实 Date.now()，chartStats 的「现在」是固定 12-15，过了 12-16 就红 */
+  await history.append({ trackId: 'a', completion: 0, skipped: false, timestamp: start, startedAt: start, endedAt: start, playId: 'p1' })
+  await history.append({ trackId: 'a', completion: 0.6, skipped: false, timestamp: start + 120000, startedAt: start, endedAt: start + 120000, playId: 'p1' })
   const one = await history.read()
   assert.equal(one.total, 1, '两次上报只算一次播放')
   assert.equal(one.events[0].completion, 0.6)
