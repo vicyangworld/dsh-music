@@ -11023,6 +11023,24 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     && s10[0].props['aria-label'] === '31 Hz 这一段的增益' && s10[9].props['aria-label'] === '16 kHz 这一段的增益' && s10[0].props['aria-valuetext'] === '+5 dB' && s10[4].props['aria-valuetext'] === '-2 dB'
     && s10[0].props['aria-orientation'] === 'vertical' && s10[0].props.tabIndex === 0,
     s10.map((s) => s.props['aria-label']).join(' | '));
+  /* 显示 bug 回归：编辑区那一块的类名不能与 EqBars 小图标（.dshm-eq：inline-flex、12px 高，样式表里写在后面）同名——
+   * 同名会被图标规则盖掉，整块缩成一行、曲线和滑条往上溢到「响度均衡」「曲间衔接」两行上。编辑区用 .dshm-eq-panel 竖排。 */
+  const parentOfNode = (tree, child) => (child ? walk(tree).find((nd) => Array.isArray(nd.children) && nd.children.includes(child)) || null : null);
+  const presetLabelNode = walk(eqOnTree).find((nd) => (nd.props || {}).id === 'dshm-set-eqpreset-label');
+  const eqPanelNode = parentOfNode(eqOnTree, presetLabelNode);
+  const eqPanelKids = eqPanelNode ? eqPanelNode.children.filter(Boolean).map(cls) : [];
+  check('§3.10 设置页：开着 → 预设标签 / 预设芯片 / 编辑区按序装在 .dshm-eq-panel 里，不再借用小图标的 .dshm-eq 类名',
+    !!eqPanelNode && cls(eqPanelNode) === 'dshm-eq-panel' && eqPanelKids.join(' ') === 'dshm-wlabel dshm-wchips dshm-eq-editor'
+    && !walk(eqOnTree).some((nd) => cls(nd) === 'dshm-eq'),
+    eqPanelNode ? eqPanelKids.join(' ') : '(没找到预设标签的父节点)');
+  check('§3.10 样式：行首的裸 .dshm-eq 规则只剩小图标那一条（inline-flex、12px 高；.dshm-ci .dshm-eq 这类后代选择器另算）；编辑区 .dshm-eq-panel 竖排、间距 14、预设标签不带下边距；旧的 .dshm-set-row .dshm-eq{margin:0} 已删；JS 里没有裸的 className \'dshm-eq\'',
+    (src.match(/(^|\n)\.dshm-eq\{/g) || []).length === 1
+    && /(^|\n)\.dshm-eq\{display:inline-flex;align-items:flex-end;gap:2px;height:12px;flex:none;\}/.test(src)
+    && /\.dshm-eq-panel\{display:flex;flex-direction:column;gap:14px;\}/.test(src)
+    && /\.dshm-eq-panel>\.dshm-wlabel\{margin-bottom:0;\}/.test(src)
+    && !/dshm-set-row \.dshm-eq\{/.test(src)
+    && !/className: 'dshm-eq'/.test(src),
+    'bare .dshm-eq{ x' + (src.match(/(^|\n)\.dshm-eq\{/g) || []).length);
   /* 曲线画的是十段合起来的频响本身（不带余量）：y = 32 − 响应 × 30 / 12。摇滚：两端抬（约 +5.5 dB → y ≈ 18）、中频挖（约 −2.2 dB → y ≈ 37.5）；
    * 带余量画的话最高点会压到中线（y = 32）——所以断言最高点明显高于中线 */
   const gridDb = svc.player.rules.EQ_CURVE_HZ.filter((_, i) => i % 4 === 0).map((hz) => svc.player.rules.eqResponseDb(eqRock, hz));

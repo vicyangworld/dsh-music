@@ -3101,7 +3101,10 @@ window.__ModuleLoader__.load({
 .dshm-winput:focus{border-color:var(--dsw-alias-brand-primary);}
 .dshm-winput::placeholder{color:var(--dsw-alias-label-secondary);}
 .dshm-whint-err{color:var(--dsw-alias-state-error-primary);}
-.dshm-eq{margin:14px 0 0;}
+/* 设置里均衡器那一块（预设标签 / 预设芯片 / 曲线与十段 / 旁路提示）竖着排。类名特意不叫 .dshm-eq——那是 EqBars 三根柱的小图标
+ * （下面另有 .dshm-eq 的规则：inline-flex、12px 高），同名会被它盖掉：整块缩成 12px 高的一行、内容往上溢到前几行上（曾是显示 bug）。 */
+.dshm-eq-panel{display:flex;flex-direction:column;gap:14px;}
+.dshm-eq-panel>.dshm-wlabel{margin-bottom:0;}
 .dshm-eq-curve{display:block;width:100%;height:64px;border-radius:10px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);}
 .dshm-eq-grid{stroke:var(--dsw-alias-border-l2);stroke-width:1;}
 .dshm-eq-mid{stroke:var(--dsw-alias-border-l3);stroke-width:1;}
@@ -3975,7 +3978,6 @@ window.__ModuleLoader__.load({
 .dshm-mini-menuitem:disabled:hover{background:transparent;}
 .dshm-settings-returning .dshm-set-row .dshm-wgroup,.dshm-settings-returning .dshm-set-row .dshm-whint{margin:0;}
 .dshm-settings-returning .dshm-set-row .dshm-wpath{margin-top:0;}
-.dshm-settings-returning .dshm-set-row .dshm-eq{margin:0;}
 .dshm-settings-returning .dshm-bg-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;}
 .dshm-settings-returning .dshm-bg-tilebtn{width:100%;padding:8px 8px 9px;gap:7px;transition:border-color .15s,background .15s;}
 .dshm-settings-returning .dshm-bg-tilebtn:hover{background:var(--dsw-alias-interactive-bg-hover);}
@@ -12086,7 +12088,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                 labelledBy: 'dshm-set-eq-label',
                 onChange: (val) => { player.setEqOn(val); },
               }),
-            }, eqOn ? h('div', { className: 'dshm-eq' },
+            }, eqOn ? h('div', { className: 'dshm-eq-panel' },
               h('div', { className: 'dshm-wlabel', id: 'dshm-set-eqpreset-label' }, t('setEqPresetLabel')),
               h('div', { className: 'dshm-wchips', role: 'radiogroup', 'aria-labelledby': 'dshm-set-eqpreset-label' },
                 Object.keys(EQ_PRESETS).map((id) => eqPresetChip(id, t(EQ_PRESET_LABEL_KEY(id)))),
