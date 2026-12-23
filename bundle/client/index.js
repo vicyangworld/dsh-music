@@ -960,6 +960,22 @@ window.__ModuleLoader__.load({
       statChartError: '图表加载失败',
       statScope: '时长按「完整度 × 曲长」估算 · 只含本地曲库 · 环比不含最后一天 · 记录自 {since}',
       statScopeEmpty: '时长按「完整度 × 曲长」估算 · 只含本地曲库 · 还没有播放记录',
+      /* 四十二期（高粘玩法一期）：听歌头衔 / 那年今日 / 音乐盲盒 */
+      statTitles: '这段时间的你',
+      titleCompletist: '完整主义者', titleCompletistDetail: '听完率 {p}%',
+      titleSkipper: '跳歌船长', titleSkipperDetail: '{p}% 前段就切',
+      titleOwl: '夜猫听众', titleOwlDetail: '{p}% 在凌晨 0–6 点',
+      titleWanderer: '漫游者', titleWandererDetail: '{p}% 的播放不重复',
+      titleLoyalist: '单曲循环党', titleLoyalistDetail: '同一首占 {p}%',
+      titleMarathon: '连听不断', titleMarathonDetail: '最长连听 {n} 天',
+      memTitle: '那年今日',
+      memYearAgo1: '一年前的今天', memYearsAgo: '{n} 年前的今天',
+      memMonthAgo1: '一个月前的今天', memHalfYearAgo: '半年前的今天',
+      memReplay: '重听这天的歌', memMore: '那天还听了 {n} 首', memPlays: '{n} 次',
+      memDone: '听完', memMid: '听到一半', memEarly: '前段就切',
+      blindBoxTitle: '神秘歌曲', blindBoxClue: '风格不设限 · 点封面揭晓', blindBoxTag: '盲盒',
+      blindBoxHint: '盲盒：点了从这首起播，才知道它是什么歌', blindToggleHint: '盲盒：把「意外之喜」遮起来，点了才揭晓',
+      playgroundBoxHint: '推荐页的「意外之喜」遮住歌名，点了才揭晓',
       statWeekdays: '周一,周二,周三,周四,周五,周六,周日',
       statWeekdaysShort: '一,二,三,四,五,六,日',
       statMonthNames: '1月,2月,3月,4月,5月,6月,7月,8月,9月,10月,11月,12月',
@@ -1973,6 +1989,22 @@ window.__ModuleLoader__.load({
       statChartError: 'Charts failed to load',
       statScope: 'Listening time is estimated as completion × track length · local library only · comparisons leave out the last day · recording since {since}',
       statScopeEmpty: 'Listening time is estimated as completion × track length · local library only · no plays recorded yet',
+      /* 四十二期（高粘玩法一期）：听歌头衔 / 那年今日 / 音乐盲盒 */
+      statTitles: 'You, in this period',
+      titleCompletist: 'Completist', titleCompletistDetail: '{p}% listened through',
+      titleSkipper: 'Skip Captain', titleSkipperDetail: '{p}% skipped early',
+      titleOwl: 'Night Owl', titleOwlDetail: '{p}% between midnight and 6 am',
+      titleWanderer: 'Wanderer', titleWandererDetail: '{p}% of plays were different songs',
+      titleLoyalist: 'On Repeat', titleLoyalistDetail: 'one song took {p}%',
+      titleMarathon: 'Unbroken', titleMarathonDetail: 'longest streak {n} days',
+      memTitle: 'On this day',
+      memYearAgo1: 'A year ago today', memYearsAgo: '{n} years ago today',
+      memMonthAgo1: 'A month ago today', memHalfYearAgo: 'Half a year ago today',
+      memReplay: 'Replay that day', memMore: '{n} more songs that day', memPlays: '{n} plays',
+      memDone: 'listened through', memMid: 'halfway', memEarly: 'skipped early',
+      blindBoxTitle: 'Mystery track', blindBoxClue: 'Any style · tap to reveal', blindBoxTag: 'Blind box',
+      blindBoxHint: 'Blind box: press play and it starts — only then do you learn what it is', blindToggleHint: 'Blind box: hide the wildcard pick until you play it',
+      playgroundBoxHint: 'The wildcard pick on the Recommend page hides its name until you play it',
       statWeekdays: 'Mon,Tue,Wed,Thu,Fri,Sat,Sun',
       statWeekdaysShort: 'Mon,Tue,Wed,Thu,Fri,Sat,Sun',
       statMonthNames: 'Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec',
@@ -2615,6 +2647,37 @@ window.__ModuleLoader__.load({
         return () => { listModeListeners.delete(setMode); };
       }, []);
       return [mode, writeListMode];
+    }
+    /* 四十二期：音乐盲盒——推荐页「意外之喜」位遮面（封面模糊、不露歌名歌手），点了才揭晓。开关和「今天揭过哪些」
+     * 都记在 dsh-music.prefs 的 blindBox 里，不新增存储键；推荐批次本来就按天固化，日期一换揭晓记录自然清零。 */
+    function readBlindBox() {
+      const b = readPrefs().blindBox;
+      const today = fmtDay(Date.now());
+      return {
+        enabled: !(b && b.enabled === false),
+        date: today,
+        revealed: b && b.date === today && Array.isArray(b.revealed) ? b.revealed.filter((k) => typeof k === 'string').slice(-50) : [],
+      };
+    }
+    const blindBoxListeners = new Set();
+    function writeBlindBox(patch) {
+      const next = { ...readBlindBox(), ...patch };
+      writePrefs({ blindBox: next });
+      for (const fn of blindBoxListeners) { try { fn(next); } catch { /* ignore */ } }
+      return next;
+    }
+    function useBlindBox() {
+      const [bb, setBb] = useState(readBlindBox);
+      useEffect(() => {
+        blindBoxListeners.add(setBb);
+        setBb(readBlindBox());
+        return () => { blindBoxListeners.delete(setBb); };
+      }, []);
+      return [bb, writeBlindBox];
+    }
+    /* 这一首现在是不是「还遮着」：开关开着 + 是意外之喜位 + 今天还没揭晓过 */
+    function isMysteryOf(bb, item) {
+      return !!(bb && bb.enabled && item && whyOf(item).kind === 'surprise' && !bb.revealed.includes(likeKey(item)));
     }
 
     /** Minimal observable store: getSnapshot + subscribe, immutable updates. */
@@ -4097,6 +4160,15 @@ window.__ModuleLoader__.load({
 /* 正在播放页（.dshm-now 里的队列墙）保持原样：已表态的 ♥ / 👎 让操作条常驻，其余仍只认悬浮 / 聚焦 */
 .dshm-now .dshm-song-acts:has(.dshm-like-btn-on),.dshm-now .dshm-song-acts:has(.dshm-dislike-btn-on){opacity:1;transform:translateY(0);}
 .dshm-song:hover .dshm-song-tag,.dshm-song:focus-within .dshm-song-tag{opacity:0;}
+/* 四十二期：音乐盲盒——遮面：封面模糊只剩色块、问号浮在上面；盲盒标不随 hover 消失；开关选中态用品牌色 */
+.dshm-song-mystery .dshm-tile img,.dshm-srow-mystery .dshm-tile img,.dshm-hero-mystery .dshm-hero-cover img{filter:blur(16px) saturate(1.2);transform:scale(1.18);}
+.dshm-mystery-q{display:flex;align-items:center;justify-content:center;width:100%;height:100%;font-size:22px;font-weight:700;color:var(--dsw-alias-label-secondary);}
+.dshm-mystery-mark{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:700;color:#fff;text-shadow:0 1px 10px rgba(0,0,0,.6);pointer-events:none;}
+.dshm-srow-mystery .dshm-mystery-mark{font-size:18px;}
+.dshm-song-mystery .dshm-mystery-q{font-size:34px;}
+.dshm-song.dshm-song-mystery:hover .dshm-song-tag,.dshm-song.dshm-song-mystery:focus-within .dshm-song-tag{opacity:1;}
+.dshm-song-mystery .dshm-song-text,.dshm-srow-mystery .dshm-srow-main{cursor:pointer;}
+.dshm-blind-toggle[aria-pressed="true"]{color:var(--dsw-alias-brand-primary);border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 45%,transparent);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,transparent);}
 .dshm-song-acts .dshm-like-btn,.dshm-song-acts .dshm-dislike-btn,.dshm-song-acts .dshm-song-queue{width:24px;height:24px;color:#fff;}
 .dshm-song-acts .dshm-song-queue:hover,.dshm-song-acts .dshm-like-btn:hover,.dshm-song-acts .dshm-dislike-btn:hover{background:rgba(255,255,255,.18);}
 .dshm-song-acts .dshm-like-btn-on{color:#ff6b81;}
@@ -4746,6 +4818,33 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 .dshm-st-spark-line{fill:none;stroke:var(--dsw-alias-brand-primary);stroke-width:1.3;stroke-linejoin:round;}
 .dshm-st-note{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-radius:12px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 66%,transparent);border:1px solid var(--dsw-alias-border-l1);font-size:12.5px;color:var(--dsw-alias-label-secondary);}
 .dshm-st-scope{margin:2px 4px 0;font-size:12px;line-height:1.6;color:var(--dsw-alias-label-tertiary);}
+/* 四十二期：听歌头衔（图表形态，指标卡下面一行）*/
+.dshm-st-titles{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;margin:-2px 0 0;}
+.dshm-st-titles-label{font-size:12px;color:var(--dsw-alias-label-tertiary);margin-right:2px;}
+.dshm-st-title{display:inline-flex;align-items:center;gap:6px;padding:4px 10px 4px 8px;border-radius:99px;font-size:12px;font-weight:600;color:var(--dsw-alias-label-primary);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 66%,transparent);border:1px solid var(--dsw-alias-border-l1);}
+.dshm-st-title-dot{display:inline-block;flex:none;width:7px;height:7px;border-radius:50%;background:var(--dsw-alias-brand-primary);}
+.dshm-st-title-skipper .dshm-st-title-dot{background:#e0813a;}
+.dshm-st-title-owl .dshm-st-title-dot{background:#5b6bd6;}
+.dshm-st-title-wanderer .dshm-st-title-dot{background:#2f9e78;}
+.dshm-st-title-loyalist .dshm-st-title-dot{background:#d4488b;}
+.dshm-st-title-marathon .dshm-st-title-dot{background:#c99a2e;}
+.dshm-st-title-detail{font-style:normal;font-weight:500;font-size:11.5px;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums;}
+/* 四十二期：那年今日（历史页统计区下面的回响带）：每组「标签列 + 歌曲列」 */
+.dshm-mem{display:flex;flex-direction:column;gap:8px;margin:14px 0 0;padding:12px 14px;border-radius:16px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 66%,transparent);border:1px solid var(--dsw-alias-border-l1);}
+.dshm-mem-head{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--dsw-alias-label-primary);}
+.dshm-mem-group{display:grid;grid-template-columns:170px minmax(0,1fr);gap:4px 14px;align-items:start;}
+.dshm-mem-label{display:flex;align-items:center;gap:6px;min-width:0;padding-top:5px;font-size:12px;color:var(--dsw-alias-label-secondary);}
+.dshm-mem-label>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.dshm-mem-label .dshm-chipbtn{flex:none;width:24px;height:24px;padding:0;border-radius:50%;}
+.dshm-mem-items{display:flex;flex-direction:column;gap:2px;margin:0;padding:0;list-style:none;min-width:0;}
+.dshm-mem-item{display:flex;align-items:center;gap:9px;min-height:36px;}
+.dshm-mem-play{flex:none;padding:0;border:0;background:none;cursor:pointer;border-radius:8px;}
+.dshm-mem-text{display:flex;flex-direction:column;min-width:0;}
+.dshm-mem-name{font-size:13px;color:var(--dsw-alias-label-primary);}
+.dshm-mem-sub{font-size:11.5px;color:var(--dsw-alias-label-tertiary);}
+.dshm-mem-item:not(.dshm-mem-item-play) .dshm-mem-name{color:var(--dsw-alias-label-secondary);}
+.dshm-mem-more{font-size:11.5px;color:var(--dsw-alias-label-tertiary);padding-left:45px;}
+@container (max-width:680px){.dshm-mem-group{grid-template-columns:1fr;}.dshm-mem-label{padding-top:0;}}
 @container (max-width:860px){
   .dshm-st-kpis{grid-template-columns:repeat(3,minmax(0,1fr));}
 }
@@ -5094,6 +5193,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         history: (limit, since) => request('/dsh-music/api/history?limit=' + (limit || 50) + (since ? '&since=' + encodeURIComponent(since) : '')),
         historyStats: () => request('/dsh-music/api/history/stats'),
         historyChart: (range) => request('/dsh-music/api/history/stats?range=' + range),
+        historyMemories: () => request('/dsh-music/api/history/memories'),
         /* 三十三期：歌单（曲库内智能歌单 + 手动歌单）。generate 的 body = { query, durationMin, language, maxPerArtist, exploreRatio, excludeArtists } */
         playlists: () => request('/dsh-music/api/playlists'),
         playlist: (id) => request('/dsh-music/api/playlists/' + encodeURIComponent(id)),
@@ -6345,7 +6445,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
     }
 
     function createHistoryService(api) {
-      const store = createStore({ status: 'idle', events: [], total: 0, stats: null, error: null, chart: { status: 'idle', range: null, data: null, error: null, loading: false } });
+      const store = createStore({ status: 'idle', events: [], total: 0, stats: null, memories: null, error: null, chart: { status: 'idle', range: null, data: null, error: null, loading: false } });
       /* 实时刷新：播放事件落库后 player 调 refreshSoon（300ms 防抖合并连跳），
        * 历史页驻留时另有低频轮询兜底（覆盖其它窗口写入的事件）。
        * 载荷未变化时不通知 store，避免无意义的整页重渲染。 */
@@ -6365,6 +6465,10 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         if (cur.status !== wantStatus || cur.error != null) store.set({ status: wantStatus, error: null });
         const statsPromise = api.historyStats
           ? api.historyStats().catch(() => null)
+          : Promise.resolve(null);
+        /* 四十二期：那年今日跟着同一次 load 取（失败就当没有：这一块只是情感彩蛋，不能拖垮历史页） */
+        const memoriesPromise = api.historyMemories
+          ? api.historyMemories().then((m) => (m && Array.isArray(m.groups) ? m : null)).catch(() => null)
           : Promise.resolve(null);
         try {
           const dayStart = historyStartOfDay();
@@ -6392,6 +6496,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             events,
             total: (data && data.total) || 0,
             stats,
+            memories: await memoriesPromise,
           };
           const sig = JSON.stringify(payload);
           if (sig !== lastSig || store.getSnapshot().status !== 'ready') {
@@ -10967,14 +11072,20 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           h(RecoView, { ...recoProps, arcRadius: radius, openDetails: () => openView('reco') }),
           h('footer', { className: 'dshm-record-playground' },
             h('div', null, h(IconSparkles, { size: 15 }), h('strong', null, 'Playground'), h('span', null, t('playgroundComing'))),
-            /* 三十三期：「AI 歌单」已落地（曲库内智能歌单）→ 真按钮，进曲库·歌单子页并直接弹生成表单；其余三项仍是占位 */
+            /* 三十三期：「AI 歌单」已落地（曲库内智能歌单）→ 真按钮，进曲库·歌单子页并直接弹生成表单；
+             * 四十二期：「音乐盲盒」落地（推荐页意外之喜遮面）→ 真按钮：打开盲盒开关、去推荐页，主打横幅就是今天那只；其余两项仍是占位 */
             h('ul', null, ['playgroundLab', 'playgroundPlaylist', 'playgroundBox', 'playgroundStory'].map((key) => h('li', { key },
               key === 'playgroundPlaylist'
                 ? h('button', {
                     type: 'button', className: 'dshm-record-link', title: t('playgroundPlaylistHint'),
                     onClick: () => openView('library', { libTabWish: 'playlists', playlistGenWish: true }),
                   }, t(key), ' ›')
-                : h('span', null, t(key))))))));
+                : key === 'playgroundBox'
+                  ? h('button', {
+                      type: 'button', className: 'dshm-record-link', title: t('playgroundBoxHint'),
+                      onClick: () => { writeBlindBox({ enabled: true }); openView('reco'); },
+                    }, t(key), ' ›')
+                  : h('span', null, t(key))))))));
     }
 
     function RecordSheet({ t, label, children, onClose, settings, bar }) {
@@ -15036,13 +15147,16 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       return { key, pending, failed, pendingLabel, failLabel, statusText };
     }
 
-    function SongRow({ t, item, likes, useLikes, useLibrary, download, useDownload, useIngest, localBadge, onPlay, onToggle, onOpenArtist, isCurrent, playing, showReason, warm, useWarm, onQueue }) {
+    function SongRow({ t, item, likes, useLikes, useLibrary, download, useDownload, useIngest, localBadge, onPlay, onToggle, onOpenArtist, isCurrent, playing, showReason, warm, useWarm, onQueue, mystery }) {
       const liked = useLikes((st) => !!st.keys[likeKey(item)]);
       /* 十期② / 三十期：这一行的缓存状态（转圈、排队、失败提示）来自 warm store，见 useWarmState。 */
       const { pending, failed, pendingLabel, failLabel, statusText } = useWarmState(item, warm, useWarm, t);
-      /* 「下一首播放 / 加入播放列表末尾」：行尾 ♥ 前两颗，悬停才显；缓存中禁用 */
-      const queueBtns = onQueue ? queueButtons(t, onQueue, item, !!pending) : null;
+      /* 「下一首播放 / 加入播放列表末尾」：行尾 ♥ 前两颗，悬停才显；缓存中禁用（四十二期：盲盒遮面时行尾整个不渲染） */
+      const queueBtns = onQueue && !mystery ? queueButtons(t, onQueue, item, !!pending) : null;
       const playLabel = pending ? pendingLabel : failed ? failLabel : (isCurrent && playing ? t('pause') : t('previewLabel'));
+      /* 四十二期：盲盒遮面——歌名 / 歌手 / 推荐理由一概不露（理由里带歌名），封面模糊只剩色块 */
+      const rowTitle = mystery ? t('blindBoxTitle') : (item.title || t('untitled'));
+      const rowLabel = mystery ? t('blindBoxHint') : playLabel;
       /* 二十八期：点歌除了原来的提示，被点的这一行也要闪一下（见 flashRow）；连点同一行会重播。 */
       const handleRowPlay = (e) => {
         flashRow(e);
@@ -15050,44 +15164,48 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         else onPlay(item);
       };
       /* 播放键隐入封面：整行不再以实心黑圆结尾，封面 hover / 当前播放时才浮出播放标。 */
-      return h('div', { className: cx('dshm-srow', isCurrent && 'dshm-row-current', pending && 'dshm-srow-busy', failed && 'dshm-srow-fail') },
+      return h('div', { className: cx('dshm-srow', isCurrent && 'dshm-row-current', pending && 'dshm-srow-busy', failed && 'dshm-srow-fail', mystery && 'dshm-srow-mystery') },
         h('button', {
           type: 'button', className: cx('dshm-playcover', pending && 'dshm-playround-busy'),
           'data-on': isCurrent && playing ? 'true' : undefined,
           'data-state': pending ? 'busy' : failed ? 'error' : undefined,
-          'aria-label': playLabel,
+          'aria-label': rowLabel,
           'aria-busy': pending ? 'true' : undefined,
           disabled: !!pending,
-          title: playLabel,
+          title: rowLabel,
           onClick: handleRowPlay,
         },
-          h(Thumb, { src: item.coverUrl, size: 40 }),
+          h(Thumb, { src: item.coverUrl, size: 40, glyph: mystery ? h('span', { className: 'dshm-mystery-q', 'aria-hidden': true }, '?') : undefined }),
           pending
             ? h('span', { className: 'dshm-spin', 'aria-hidden': true })
-            : h('span', { className: 'dshm-playcover-ico', 'aria-hidden': true }, h(failed ? IconAlert : isCurrent && playing ? IconPause : IconPlay, { size: 16 }))),
+            : mystery && !failed
+              ? h('span', { className: 'dshm-mystery-mark', 'aria-hidden': true }, '?')
+              : h('span', { className: 'dshm-playcover-ico', 'aria-hidden': true }, h(failed ? IconAlert : isCurrent && playing ? IconPause : IconPlay, { size: 16 }))),
         h('div', {
           className: 'dshm-srow-main', role: 'group',
-          'aria-label': (item.title || t('untitled')) + (item.artist ? ' · ' + item.artist : ''),
+          'aria-label': mystery ? rowTitle : (item.title || t('untitled')) + (item.artist ? ' · ' + item.artist : ''),
           onClick: handleRowPlay,
         },
-          h('span', { className: 'dshm-srow-title dshm-ellipsis' }, item.title || t('untitled')),
-          h('span', { className: 'dshm-srow-sub dshm-ellipsis' },
-            onOpenArtist && item.artist
-              ? h('button', {
-                  type: 'button', className: 'dshm-srow-artist',
-                  title: t('artistOpen'), 'aria-label': t('artistOpen'),
-                  onClick: (e) => { e.stopPropagation(); onOpenArtist(item.artist); },
-                }, item.artist)
-              : (item.artist || t('unknownArtist')),
-            item.album ? ' · ' + item.album : ''),
-          showReason && item.reason || statusText
+          h('span', { className: 'dshm-srow-title dshm-ellipsis' }, rowTitle),
+          mystery
+            ? h('span', { className: 'dshm-srow-sub dshm-ellipsis' }, t('blindBoxClue'))
+            : h('span', { className: 'dshm-srow-sub dshm-ellipsis' },
+              onOpenArtist && item.artist
+                ? h('button', {
+                    type: 'button', className: 'dshm-srow-artist',
+                    title: t('artistOpen'), 'aria-label': t('artistOpen'),
+                    onClick: (e) => { e.stopPropagation(); onOpenArtist(item.artist); },
+                  }, item.artist)
+                : (item.artist || t('unknownArtist')),
+              item.album ? ' · ' + item.album : ''),
+          !mystery && (showReason && item.reason || statusText)
             ? h('span', { className: 'dshm-srow-slot' },
                 showReason && item.reason
                   ? h('span', { className: 'dshm-srow-reason', style: statusText ? { visibility: 'hidden' } : undefined }, item.reason)
                   : null,
                 statusText ? h('span', { className: 'dshm-srow-status', title: statusText }, statusText) : null)
             : null),
-        h('span', { className: 'dshm-srow-tail' },
+        mystery ? null : h('span', { className: 'dshm-srow-tail' },
           localBadge ? h(LocalBadge, { t, item, likes, useLikes, useLibrary, download, useDownload, useIngest }) : null,
           queueBtns,
           h('button', {
@@ -15138,58 +15256,66 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
      * 封面即按钮（点 = 从这首起播整列；缓存中转圈、失败 ⚠ 可重试），下面一行歌名 + 歌手；
      * 悬停浮出统一操作条（队列 | 喜欢四钮，见 SongCardActions）；正在播放 = 品牌色环 + 左下角均衡器；
      * 探索类推荐在左上角挂场景标签。 */
-    function SongTile({ t, item, likes, useLikes, useLibrary, download, useDownload, useIngest, localBadge, onPlay, onToggle, onOpenArtist, isCurrent, playing, warm, useWarm, tag, onQueue, hintOf }) {
+    function SongTile({ t, item, likes, useLikes, useLibrary, download, useDownload, useIngest, localBadge, onPlay, onToggle, onOpenArtist, isCurrent, playing, warm, useWarm, tag, onQueue, hintOf, mystery }) {
       const { pending, failed, pendingLabel, failLabel, statusText } = useWarmState(item, warm, useWarm, t);
       const playLabel = pending ? pendingLabel : failed ? failLabel : (isCurrent && playing ? t('pause') : t('previewLabel'));
       const hint = hintOf ? hintOf(item) : '';
-      const fullName = (item.title || t('untitled')) + (item.artist ? ' · ' + item.artist : '') + (item.album ? ' · ' + item.album : '');
+      /* 四十二期：盲盒遮面——歌名 / 歌手 / 专辑一概不露，封面模糊只剩色块；aria 与 title 也只说「神秘歌曲」 */
+      const fullName = mystery ? t('blindBoxTitle') : (item.title || t('untitled')) + (item.artist ? ' · ' + item.artist : '') + (item.album ? ' · ' + item.album : '');
       const handlePlay = (e) => {
         flashRow(e);
         if (isCurrent && onToggle) onToggle();
         else onPlay(item);
       };
       return h('div', {
-        className: cx('dshm-song', isCurrent && 'dshm-song-current', pending && 'dshm-song-busy', failed && 'dshm-song-fail'),
+        className: cx('dshm-song', isCurrent && 'dshm-song-current', pending && 'dshm-song-busy', failed && 'dshm-song-fail', mystery && 'dshm-song-mystery'),
         role: 'listitem', 'aria-current': isCurrent ? 'true' : undefined,
       },
         h('button', {
           type: 'button', className: cx('dshm-song-cover', pending && 'dshm-playround-busy'),
           'data-on': isCurrent && playing ? 'true' : undefined,
           'data-state': pending ? 'busy' : failed ? 'error' : undefined,
-          'aria-label': playLabel, 'aria-busy': pending ? 'true' : undefined,
-          disabled: !!pending, title: (hint ? hint + ' · ' : '') + playLabel + ' · ' + fullName,
+          'aria-label': mystery ? t('blindBoxHint') : playLabel, 'aria-busy': pending ? 'true' : undefined,
+          disabled: !!pending, title: mystery ? t('blindBoxHint') : (hint ? hint + ' · ' : '') + playLabel + ' · ' + fullName,
           onClick: handlePlay,
         },
-          h(Thumb, { src: item.coverUrl, size: 120, glyph: IconNote, style: { width: '100%', height: '100%', borderRadius: 0, border: 0, background: 'transparent' } }),
-          tag && !pending && !failed ? h('span', { className: 'dshm-song-tag' }, tag) : null,
+          h(Thumb, { src: item.coverUrl, size: 120, glyph: mystery ? h('span', { className: 'dshm-mystery-q', 'aria-hidden': true }, '?') : IconNote, style: { width: '100%', height: '100%', borderRadius: 0, border: 0, background: 'transparent' } }),
+          mystery ? h('span', { className: 'dshm-song-tag' }, tag || t('blindBoxTag')) : tag && !pending && !failed ? h('span', { className: 'dshm-song-tag' }, tag) : null,
           pending
             ? h('span', { className: 'dshm-spin', 'aria-hidden': true })
-            : h('span', { className: 'dshm-song-ico', 'aria-hidden': true }, h(failed ? IconAlert : isCurrent && playing ? IconPause : IconPlay, { size: 18 })),
+            : mystery && !failed
+              ? h('span', { className: 'dshm-mystery-mark', 'aria-hidden': true }, '?')
+              : h('span', { className: 'dshm-song-ico', 'aria-hidden': true }, h(failed ? IconAlert : isCurrent && playing ? IconPause : IconPlay, { size: 18 })),
           isCurrent && playing ? h('span', { className: 'dshm-song-eq', 'aria-hidden': true }, h('span', { className: 'dshm-eq dshm-eq-on' }, h('i'), h('i'), h('i'))) : null),
-        h('div', { className: 'dshm-song-text', role: 'group', 'aria-label': fullName, onClick: handlePlay },
-          localBadge
-            ? h('span', { className: 'dshm-song-titlerow' },
-                h('span', { className: 'dshm-srow-title dshm-ellipsis' }, item.title || t('untitled')),
-                h(LocalBadge, { t, item, likes, useLikes, useLibrary, download, useDownload, useIngest, size: 11 }))
-            : h('span', { className: 'dshm-srow-title dshm-ellipsis' }, item.title || t('untitled')),
-          h('span', { className: 'dshm-srow-sub dshm-ellipsis' },
-            onOpenArtist && item.artist
-              ? h('button', {
-                  type: 'button', className: 'dshm-srow-artist',
-                  title: t('artistOpen'), 'aria-label': t('artistOpen'),
-                  onClick: (e) => { e.stopPropagation(); onOpenArtist(item.artist); },
-                }, item.artist)
-              : (item.artist || t('unknownArtist'))),
-          statusText ? h('span', { className: 'dshm-song-status', title: statusText }, statusText) : null),
-        h(SongCardActions, { t, item, likes, useLikes, onQueue, pending }));
+        mystery
+          ? h('div', { className: 'dshm-song-text', role: 'group', 'aria-label': fullName, onClick: handlePlay },
+              h('span', { className: 'dshm-srow-title dshm-ellipsis' }, fullName),
+              h('span', { className: 'dshm-srow-sub dshm-ellipsis' }, t('blindBoxClue')))
+          : h('div', { className: 'dshm-song-text', role: 'group', 'aria-label': fullName, onClick: handlePlay },
+            localBadge
+              ? h('span', { className: 'dshm-song-titlerow' },
+                  h('span', { className: 'dshm-srow-title dshm-ellipsis' }, item.title || t('untitled')),
+                  h(LocalBadge, { t, item, likes, useLikes, useLibrary, download, useDownload, useIngest, size: 11 }))
+              : h('span', { className: 'dshm-srow-title dshm-ellipsis' }, item.title || t('untitled')),
+            h('span', { className: 'dshm-srow-sub dshm-ellipsis' },
+              onOpenArtist && item.artist
+                ? h('button', {
+                    type: 'button', className: 'dshm-srow-artist',
+                    title: t('artistOpen'), 'aria-label': t('artistOpen'),
+                    onClick: (e) => { e.stopPropagation(); onOpenArtist(item.artist); },
+                  }, item.artist)
+                : (item.artist || t('unknownArtist'))),
+            statusText ? h('span', { className: 'dshm-song-status', title: statusText }, statusText) : null),
+        mystery ? null : h(SongCardActions, { t, item, likes, useLikes, onQueue, pending }));
     }
 
-    /* 一面墙：role=list 的网格，tagOf 给探索类推荐挂场景标签；isCurrent 可传函数（按 item / 下标判断当前播放）。 */
-    function SongWall({ items, tagOf, isCurrent, className, ...rest }) {
+    /* 一面墙：role=list 的网格，tagOf 给探索类推荐挂场景标签；mysteryOf 给意外之喜位遮面（四十二期盲盒）；
+     * isCurrent 可传函数（按 item / 下标判断当前播放）。 */
+    function SongWall({ items, tagOf, mysteryOf, isCurrent, className, ...rest }) {
       return h('div', { className: cx('dshm-wall', className), role: 'list' },
         (items || []).map((it, i) => h(SongTile, {
           key: (it.platform && it.platform.id) || likeKey(it) + ':' + i,
-          item: it, tag: tagOf ? tagOf(it) : null, isCurrent: typeof isCurrent === 'function' ? isCurrent(it, i) : isCurrent, ...rest,
+          item: it, tag: tagOf ? tagOf(it) : null, mystery: mysteryOf ? mysteryOf(it) : undefined, isCurrent: typeof isCurrent === 'function' ? isCurrent(it, i) : isCurrent, ...rest,
         })));
     }
 
@@ -15232,14 +15358,16 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 
     /* 紧凑主打横幅：与曲库 TabHero 同款比例（.dshm-hero-compact），封面本身就是播放键（.dshm-alb-hero-play），
      * 预热中转圈禁用、失败变红 ⚠ 可重试；歌单太少（< 3 首）时不做横幅，直接上墙。 */
-    function RecoHero({ t, item, dateLabel, onPlay, onToggle, isCurrent, playing, busy }) {
-      const kickerText = t('colToday') + (dateLabel ? ' · ' + dateLabel : '');
+    function RecoHero({ t, item, dateLabel, onPlay, onToggle, isCurrent, playing, busy, mystery }) {
+      const kickerText = (mystery ? t('blindBoxTag') + ' · ' : '') + t('colToday') + (dateLabel ? ' · ' + dateLabel : '');
       const pending = !!(busy && busy.pending);
       const failed = !!(busy && busy.failed);
       const on = !!(isCurrent && playing);
       const playLabel = pending ? busy.pendingLabel : failed ? busy.failLabel : (on ? t('pause') : t('heroPlay'));
-      const sub = [item.artist, item.album].filter(Boolean).join(' · ');
-      return h('section', { className: 'dshm-hero dshm-hero-compact dshm-reco-hero', 'aria-label': kickerText },
+      /* 四十二期：盲盒遮面——不露歌名 / 歌手 / 专辑，封面模糊只剩色块；背景本来就糊成一片，不用动 */
+      const sub = mystery ? t('blindBoxClue') : [item.artist, item.album].filter(Boolean).join(' · ');
+      const coverLabel = mystery ? t('blindBoxHint') : playLabel;
+      return h('section', { className: cx('dshm-hero dshm-hero-compact dshm-reco-hero', mystery && 'dshm-hero-mystery'), 'aria-label': mystery ? t('blindBoxHint') : kickerText },
         h('div', { className: 'dshm-hero-bg', style: item.coverUrl ? { backgroundImage: 'url("' + imgUrl(item.coverUrl) + '")' } : undefined, 'aria-hidden': true }),
         h('div', { className: 'dshm-hero-in' },
           h('button', {
@@ -15249,18 +15377,20 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             'data-state': pending ? 'busy' : failed ? 'error' : undefined,
             disabled: pending,
             'aria-busy': pending ? 'true' : undefined,
-            'aria-label': playLabel,
-            title: playLabel,
+            'aria-label': coverLabel,
+            title: coverLabel,
             onClick: () => { if (isCurrent && onToggle) onToggle(); else onPlay(item); },
           },
-            h(Thumb, { src: item.coverUrl, glyph: IconNote, style: { width: '100%', height: '100%', borderRadius: 0, border: 0, background: 'transparent' } }),
+            h(Thumb, { src: item.coverUrl, glyph: mystery ? h('span', { className: 'dshm-mystery-q', 'aria-hidden': true }, '?') : IconNote, style: { width: '100%', height: '100%', borderRadius: 0, border: 0, background: 'transparent' } }),
             pending
               ? h('span', { className: 'dshm-spin', 'aria-hidden': true })
-              : h('span', { className: 'dshm-song-ico', 'aria-hidden': true }, h(failed ? IconAlert : on ? IconPause : IconPlay, { size: 22 })),
+              : mystery && !failed
+                ? h('span', { className: 'dshm-mystery-mark', 'aria-hidden': true }, '?')
+                : h('span', { className: 'dshm-song-ico', 'aria-hidden': true }, h(failed ? IconAlert : on ? IconPause : IconPlay, { size: 22 })),
             on ? h('span', { className: 'dshm-song-eq', 'aria-hidden': true }, h('span', { className: 'dshm-eq dshm-eq-on' }, h('i'), h('i'), h('i'))) : null),
           h('div', { className: 'dshm-hero-text' },
             h('span', { className: 'dshm-hero-kicker' }, kickerText),
-            h('h2', { className: 'dshm-hero-title' }, item.title || t('untitled')),
+            h('h2', { className: 'dshm-hero-title' }, mystery ? t('blindBoxTitle') : (item.title || t('untitled'))),
             sub ? h('span', { className: 'dshm-hero-sub' }, sub) : null)));
     }
 
@@ -15487,6 +15617,11 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const [styleQ, setStyleQ] = useState('');
       const IDLE_STYLE = { status: 'idle', q: '', items: [], interpretedTags: [], fallback: false, message: null, error: null };
       const [styleState, setStyleState] = useState(IDLE_STYLE);
+      /* 四十二期：音乐盲盒——「意外之喜」位遮面，点了（起播）才揭晓；揭晓过的按天记在偏好里，跨天批次一换自然重置 */
+      const [blind, setBlind] = useBlindBox();
+      const mysteryOf = (it) => isMysteryOf(blind, it);
+      /* 揭晓记录每次从偏好里现读再追加：「播放本栏」会在同一个 tick 里连揭两只（配额里意外之喜有 2 位），用闭包里的旧列表会把前一只丢掉 */
+      const reveal = (it) => { if (isMysteryOf(blind, it)) setBlind({ revealed: [...readBlindBox().revealed, likeKey(it)] }); };
       function runStyle() {
         const q = styleQ.trim();
         if (!q || styleState.status === 'loading') return;
@@ -15526,6 +15661,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
        * and jumps straight to the clicked song; preview-only items fall back
        * to the single-song preview flow. */
       function playListFrom(list, item) {
+        if (item) reveal(item);
         if (item && !findLocal(item)) {
           onPlay(item);
           return;
@@ -15542,8 +15678,9 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         else if (list.length) onPlay(item || list[0]);
       }
       /* 「播放本栏」：本地命中的立即入队，未入库的整栏一起转圈、串行预热，
-       * 就绪一首追加一首（首首就绪即开播）。 */
+       * 就绪一首追加一首（首首就绪即开播）。整栏都会响，盲盒也就一并揭晓。 */
       function playColumn(list) {
+        for (const it of list) reveal(it);
         if (!warm) { playListFrom(list, null); return; }
         warm.playList(list, findLocal).then((res) => {
           if (res && res.busy) setNotice(t('previewBusy'));
@@ -15578,7 +15715,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           onPlay: (it) => playListFrom(queue, it),
           onToggle: () => player.toggle(),
           onOpenArtist: openArtistPage, showReason,
-          isCurrent: isCur(item), playing, warm, useWarm, onQueue: onQueueSong,
+          isCurrent: isCur(item), playing, warm, useWarm, onQueue: onQueueSong, mystery: mysteryOf(item),
         }));
       }
       function colRefresh(targetAxis) {
@@ -15601,7 +15738,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       }
       function wallOf(list, queue = list, tagOf) {
         return h(SongWall, {
-          items: list, tagOf, t, likes, useLikes, useLibrary, download, useDownload, useIngest, localBadge: true,
+          items: list, tagOf, mysteryOf, t, likes, useLikes, useLibrary, download, useDownload, useIngest, localBadge: true,
           onPlay: (it) => playListFrom(queue, it),
           onToggle: () => player.toggle(),
           onOpenArtist: openArtistPage,
@@ -15749,6 +15886,15 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           : null,
         showLocalTools && localReady && activeAxis === 'today' ? playAllBtn(today) : null,
         showLocalTools && localReady && activeAxis === 'new' ? playAllBtn(fresh) : null,
+        /* 四十二期：盲盒开关——今天这批里有「意外之喜」位才出现；关掉就原样显示歌名 */
+        showLocalTools && localReady && today.some((it) => whyOf(it).kind === 'surprise')
+          ? h('button', {
+              type: 'button', className: cx('dshm-chipbtn dshm-blind-toggle', blind.enabled && 'dshm-blind-on'),
+              'aria-pressed': blind.enabled ? 'true' : 'false', 'aria-label': t('blindToggleHint'), title: t('blindToggleHint'),
+              'data-blind-box': blind.enabled ? 'on' : 'off',
+              onClick: () => setBlind({ enabled: !blind.enabled }),
+            }, t('blindBoxTag'))
+          : null,
         showLocalTools && localReady ? colRefresh(activeAxis) : null,
         showLocalTools
           ? h('button', {
@@ -15829,7 +15975,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                         key: 'hero', t, item: heroPick, dateLabel,
                         onPlay: (it) => playListFrom(today, it),
                         onToggle: () => player.toggle(),
-                        isCurrent: isCur(heroPick), playing, busy: heroWarm,
+                        isCurrent: isCur(heroPick), playing, busy: heroWarm, mystery: mysteryOf(heroPick),
                       })
                     : null,
                   wallItems.length ? wallOf(wallItems, today, exploreTag) : null))
@@ -16702,6 +16848,23 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         h('span', { className: cx('dshm-st-kpi-delta', x.delta.trend && 'dshm-st-delta-' + x.delta.trend) }, x.delta.text))));
     }
 
+    /* 四十二期（高粘玩法一期）：听歌头衔——主机 chartStats.titles 按窗口里的真实数据判出来的几枚（完整主义者 / 跳歌船长 /
+     * 夜猫听众 / 漫游者 / 单曲循环党 / 连听不断），这里只负责翻译和排出；每枚带算它的那个数（如「听完率 92%」），不是空徽章。 */
+    const TITLE_KEYS = { completist: 'titleCompletist', skipper: 'titleSkipper', owl: 'titleOwl', wanderer: 'titleWanderer', loyalist: 'titleLoyalist', marathon: 'titleMarathon' };
+    function TitlesRow({ t, titles }) {
+      const list = (titles || []).filter((x) => x && TITLE_KEYS[x.key]);
+      if (!list.length) return null;
+      return h('div', { className: 'dshm-st-titles', role: 'list', 'aria-label': t('statTitles') },
+        h('span', { className: 'dshm-st-titles-label' }, t('statTitles')),
+        list.map((x, i) => {
+          const detail = fmt(t(TITLE_KEYS[x.key] + 'Detail'), { p: x.pct, n: x.days });
+          return h('span', { key: i, role: 'listitem', className: 'dshm-st-title dshm-st-title-' + x.key, title: detail },
+            h('i', { className: 'dshm-st-title-dot', 'aria-hidden': true }),
+            t(TITLE_KEYS[x.key]),
+            h('em', { className: 'dshm-st-title-detail' }, detail));
+        }));
+    }
+
     function AreaChart({ t, daily, prevDaily, todayKey }) {
       const [ref, width] = useMeasure(520);
       const days = daily.length;
@@ -16872,11 +17035,56 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         empty ? h('div', { className: 'dshm-st-note' }, t(emptyAll ? 'statEmptyAll' : 'statNoData')) : null,
         h('div', { className: chart.loading ? 'dshm-st-stale' : undefined },
           h(KpiTiles, { t, data }),
+          data.titles && data.titles.length ? h(TitlesRow, { t, titles: data.titles }) : null,
           h(AreaChart, { t, daily: data.daily || [], prevDaily: data.prevTotals ? data.prevDaily : null, todayKey: data.to }),
           h(Treemap, { t, items: data.topSongs, plays: tot.plays, coverOf, playable: (id) => !!trackById(id), onPick: playFrom }),
           h(RankList, { t, data, openArtistPage, artistImages, useArtistImages, coverOf, onPick: playFrom, onAlbum: playAlbum,
             onPlayAll: () => player.playTracks(topTracks, 0), canPlayAll: topTracks.length > 0 })),
         h('p', { className: 'dshm-st-scope' }, fmt(t(emptyAll ? 'statScopeEmpty' : 'statScope'), { since: fmtDay(data.firstTs) })));
+    }
+
+    /* 四十二期（高粘玩法一期）：那年今日——历史页统计区下面一条「回响」带：N 年前 / 一个月前 / 半年前的今天听过的歌。
+     * 数据来自 GET /dsh-music/api/history/memories（主机 memories()）；没有回响就整块不渲染。
+     * 每组最多 3 首（主机已排好：先听完的）；还在曲库的能点着重听；组头一枚播放键把这天的歌一次排进去。 */
+    function MemoriesBlock({ t, memories, tracks, player, onNotice }) {
+      const groups = (memories && Array.isArray(memories.groups)) ? memories.groups : [];
+      if (!groups.length) return null;
+      const trackOf = (it) => (it && it.trackId ? tracks.find((x) => x.id === it.trackId) || null : null);
+      const labelOf = (g) => (g.kind === 'year'
+        ? (g.ago === 1 ? t('memYearAgo1') : fmt(t('memYearsAgo'), { n: g.ago }))
+        : (g.ago === 1 ? t('memMonthAgo1') : t('memHalfYearAgo')));
+      const toneOf = (it) => { const p = Math.round((it.completion || 0) * 100); return p >= 80 ? t('memDone') : p >= 40 ? t('memMid') : t('memEarly'); };
+      const play = (it) => {
+        const tr = trackOf(it);
+        if (!tr) { onNotice(t('topUnplayable')); return; }
+        player.playTracks([tr], 0);
+      };
+      const replayGroup = (g) => {
+        const list = g.items.map(trackOf).filter(Boolean);
+        if (list.length) player.playTracks(list, 0);
+      };
+      return h('section', { className: 'dshm-mem', 'aria-label': t('memTitle') },
+        h('div', { className: 'dshm-mem-head' }, h(IconSparkles, { size: 13 }), h('span', { className: 'dshm-mem-title' }, t('memTitle'))),
+        groups.map((g, i) => h('div', { key: i, className: 'dshm-mem-group', 'data-kind': g.kind },
+          h('div', { className: 'dshm-mem-label' },
+            h('span', null, labelOf(g), ' · ', dayLabel(new Date(g.date + 'T12:00:00').getTime(), t)),
+            g.items.some((it) => trackOf(it))
+              ? h('button', { type: 'button', className: 'dshm-chipbtn dshm-col-play', title: t('memReplay'), 'aria-label': t('memReplay'), onClick: () => replayGroup(g) }, h(IconPlay, { size: 12 }))
+              : null),
+          h('ol', { className: 'dshm-mem-items' },
+            g.items.map((it, j) => {
+              const tr = trackOf(it);
+              const cover = (tr && tr.coverUrl) || it.coverUrl || null;
+              return h('li', { key: j, className: cx('dshm-mem-item', tr && 'dshm-mem-item-play') },
+                tr
+                  ? h('button', { type: 'button', className: 'dshm-mem-play', title: t('playTrack'), 'aria-label': t('playTrack') + ': ' + it.title, onClick: () => play(it) }, h(Thumb, { src: cover, size: 36 }))
+                  : h(Thumb, { src: cover, size: 36 }),
+                h('div', { className: 'dshm-mem-text' },
+                  h('span', { className: 'dshm-mem-name dshm-ellipsis' }, it.title || t('untitled')),
+                  h('span', { className: 'dshm-mem-sub dshm-ellipsis' },
+                    (it.artist || t('unknownArtist')) + ' · ' + toneOf(it) + (it.plays > 1 ? ' · ' + fmt(t('memPlays'), { n: it.plays }) : ''))));
+            }),
+            g.songs > g.items.length ? h('li', { className: 'dshm-mem-more' }, fmt(t('memMore'), { n: g.songs - g.items.length })) : null))));
     }
 
     function HistoryView({ t, history, player, openArtistPage, artistImages, likes, useHistory, useLibrary, useArtistImages, useLikes, usePlayer, warm, useWarm }) {
@@ -17191,6 +17399,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
               ? h(StatsCharts, { t, chart, tracks, player, openArtistPage, artistImages, useArtistImages, onNotice: setNotice, onRetry: () => history.useChart(statPrefs.range) })
               : statsBlock)
           : statsBlock,
+        h(MemoriesBlock, { t, memories: s.memories, tracks, player, onNotice: setNotice }),
         list);
     }
 

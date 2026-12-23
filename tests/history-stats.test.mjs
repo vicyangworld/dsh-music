@@ -224,3 +224,31 @@ test('在线曲：带 snapshot 与 origin:online 可落库（不用在曲库）�
   })
   assert.equal(badCover.coverUrl, null, '非 http(s) / 本站的封面地址一律丢掉')
 })
+
+/* ---- 四十二期（高粘玩法一期）：听歌头衔 chartStats.titles ---- */
+
+test('听歌头衔：按窗口里的真实数据判，每条带算它的那个数；听完率 / 夜猫 / 漫游 / 连听同时成立就一起给', async (t) => {
+  const { history, cleanup } = await scratch(); t.after(cleanup)
+  /* 12 次播放、11 首不同的歌（最后一条重复歌10）、11 次听完（第一条只听了一半）、其中 4 次在凌晨 1 点、12 天天天有播放 */
+  const lines = []
+  for (let i = 0; i < 11; i++) lines.push(play('a', '甲', '歌' + i, at(2026, 12, 1 + i, i < 4 ? 1 : 10), { completion: i === 0 ? 0.5 : 1 }))
+  lines.push(play('a', '甲', '歌10', at(2026, 12, 12, 10)))
+  await writeFile(history.file, lines.join('\n') + '\n')
+  const r = await history.chartStats('30d', { now: NOW })
+  assert.deepEqual(r.titles, [
+    { key: 'completist', pct: 92 }, { key: 'owl', pct: 33 }, { key: 'wanderer', pct: 92 }, { key: 'marathon', days: 12 },
+  ])
+  assert.deepEqual((await history.chartStats('all', { now: NOW })).titles, r.titles, '全部：同一份数据同样的头衔')
+  assert.deepEqual((await history.chartStats('7d', { now: NOW })).titles, [], '近 7 天窗口里没有播放')
+})
+
+test('听歌头衔：跳歌船长 + 单曲循环党互不打架；播放不足 10 次不判', async (t) => {
+  const { history, cleanup } = await scratch(); t.after(cleanup)
+  /* 同一首 12 次，其中 4 次前段就切；全在同一天（不构成连听） */
+  const lines = []
+  for (let i = 0; i < 12; i++) lines.push(play('a', '甲', '歌一', at(2026, 12, 10, 8 + (i % 3)), i % 3 === 0 ? { completion: 0.1, skipped: true, reason: 'skipped' } : {}))
+  await writeFile(history.file, lines.slice(0, 9).join('\n') + '\n')
+  assert.deepEqual((await history.chartStats('30d', { now: NOW })).titles, [], '9 次：不到门槛')
+  await writeFile(history.file, lines.join('\n') + '\n')
+  assert.deepEqual((await history.chartStats('30d', { now: NOW })).titles, [{ key: 'skipper', pct: 33 }, { key: 'loyalist', pct: 100 }])
+})

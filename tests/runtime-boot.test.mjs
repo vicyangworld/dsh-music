@@ -47,7 +47,7 @@ const MUST_HAVE = [
   ['exact', '/dsh-music/api/library/trash/restore'], ['exact', '/dsh-music/api/library/reveal'],
   // 播放 / 队列 / 历史 / 歌单 / 歌词
   ['exact', '/dsh-music/api/playback'], ['exact', '/dsh-music/api/playback/next'], ['exact', '/dsh-music/api/history'],
-  ['exact', '/dsh-music/api/history/stats'], ['prefix', '/dsh-music/api/playlists'], ['exact', '/dsh-music/api/lyrics'],
+  ['exact', '/dsh-music/api/history/stats'], ['exact', '/dsh-music/api/history/memories'], ['prefix', '/dsh-music/api/playlists'], ['exact', '/dsh-music/api/lyrics'],
   ['exact', '/dsh-music/api/lyrics/candidates'], ['prefix', '/dsh-music/cover'], ['exact', '/dsh-music/api/artist'],
   // 下载 / 试听 / 入库 / 流代理
   ['exact', '/dsh-music/api/download'], ['exact', '/dsh-music/api/download/status'], ['exact', '/dsh-music/api/download/cancel'],
@@ -807,6 +807,26 @@ test('收听统计图表：GET /dsh-music/api/history/stats?range=… 给图表�
   assert.equal(legacy.body.totalPlays, 2, '不带 range 的那份照旧把 smoke-test 算进去')
   assert.equal(legacy.body.range, undefined)
   assert.ok(Array.isArray(legacy.body.topSongs) && Array.isArray(legacy.body.daily) && !('hourGrid' in legacy.body))
+})
+
+test('高粘玩法一期：GET /dsh-music/api/history/memories 给「那年今日」（一年前的今天那组、今天的、冒烟测试的不算）；非 GET 回 405；图表载荷多带 titles 数组', async (t) => {
+  const app = boot()
+  t.after(() => app.shutdown())
+  const fmtKey = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0')
+  const now = new Date()
+  const yearAgo = new Date(now.getFullYear() - 1, now.getMonth(), now.getDate(), 20).getTime()
+  const line = (title, startedAt, reason = 'ended') => JSON.stringify({ trackId: 'a1b2c3d4e5', artist: '甲', title, timestamp: startedAt + 100000, startedAt, completion: 1, skipped: false, reason, durationSeconds: 100, playId: 'p-' + title })
+  await writeFile(join(app.dataDir, 'history.jsonl'), [line('一年前', yearAgo), line('今天', now.getTime() - 60000), line('冒烟', yearAgo + 60000, 'smoke-test')].join('\n') + '\n')
+  const mem = await app.call('GET', '/dsh-music/api/history/memories')
+  assert.equal(mem.status, 200)
+  assert.equal(mem.body.today, fmtKey(now))
+  assert.deepEqual(mem.body.groups.map((g) => [g.kind, g.ago, g.date, g.songs, g.plays]), [['year', 1, fmtKey(new Date(yearAgo)), 1, 1]])
+  assert.equal(mem.body.groups[0].items[0].title, '一年前')
+  const post = await app.json('POST', '/dsh-music/api/history/memories', {})
+  assert.equal(post.status, 405)
+  const chart = await app.call('GET', '/dsh-music/api/history/stats?range=30d')
+  assert.ok(Array.isArray(chart.body.titles), '图表载荷带 titles（这里是空数组：窗口里播放不到 10 次）')
+  assert.deepEqual(chart.body.titles, [])
 })
 
 test('历史时间线数据：GET /api/history 认 since（按 startedAt 过滤）；POST 在线曲快照能落库', async (t) => {

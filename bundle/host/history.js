@@ -5,7 +5,10 @@
  * 由客户端带一份 snapshot（title/artist/album/coverUrl/duration）落库。
  * 五期：GET /api/history/stats 只读聚合（totalSeconds 按 时长×完整度 估算）。
  * 图表模式：同一接口带 range 时走 chartStats（按范围切窗 + 和上一周期对比），不带 range 的那份聚合原样不动；
- * 口径见 docs/收听统计图表模式-设计方案.md。 */
+ * 口径见 docs/收听统计图表模式-设计方案.md。
+ * 四十二期（高粘玩法一期）：chartStats 多带 titles（听歌头衔：完整主义者 / 跳歌船长 / 夜猫听众……按窗口里的真实数据判，
+ * 每条带算它的那个数，客户端只负责翻译）；GET /api/history/memories 给「那年今日」（N 年前 / 1 个、6 个月前的今天听过的歌）。
+ * 两者都只读本地、不落盘，数据地图不用改。 */
 import { appendFile, readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { normalizeZh } from './t2s.js'
@@ -18,6 +21,12 @@ const CHART_DAYS = { '7d': 7, '30d': 30, '90d': 90 }
 const CHART_TOP = 20
 const CHART_SPARK = 30
 const DAY_MS = 86400000
+/* 那年今日：往回找几个「N 年前的今天」（最近 3 个）、哪几个「N 个月前的今天」（1 个、6 个）；每组最多给几首 */
+const MEMORY_YEARS = 3
+const MEMORY_MONTHS = [1, 6]
+const MEMORY_ITEMS = 3
+/* 听歌头衔的门槛：窗口里播放不足这么多次不判（新用户第一天不该收获一堆头衔） */
+const TITLE_MIN_PLAYS = 10
 const pad2 = (n) => String(n).padStart(2, '0')
 export const isChartRange = (range) => typeof range === 'string' && CHART_RANGES.includes(range)
 const dayStartOf = (ts) => { const d = new Date(ts); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() }
@@ -39,6 +48,28 @@ function bucketSeries(values, maxPoints) {
     for (let j = i; j < Math.min(i + size, values.length); j++) sum += values[j]
     out.push(sum)
   }
+  return out
+}
+/** 听歌头衔（纯函数，chartStats 用）：按窗口里的聚合判，每条带算它的那个数（pct / days），文案由客户端按 key 翻译。
+ *  规则两两互斥（听完率 ≥ 90% 和前段就切 ≥ 30% 不可能同时成立；很少重复和单曲循环也不），所以一次给出的头衔不打架。
+ *  marathon（连听不断）按窗口里的逐日序列数最长连续有播放的天数，不是全部记录的纪录。 */
+function titlesOf(cur) {
+  const t = cur.totals
+  const out = []
+  if (t.plays < TITLE_MIN_PLAYS) return out
+  const pct = (n) => Math.round((n / t.plays) * 100)
+  if (t.listened / t.plays >= 0.9) out.push({ key: 'completist', pct: pct(t.listened) }) // 听完率九成以上
+  if (t.earlySkips / t.plays >= 0.3) out.push({ key: 'skipper', pct: pct(t.earlySkips) }) // 三成以上前段就切
+  let night = 0 // 夜猫：0–5 点的播放占三成以上（hourGrid 行 = 周一..周日，列 = 0..23 时）
+  for (const row of cur.hourGrid) for (let h = 0; h < 6; h++) night += row[h]
+  if (night / t.plays >= 0.3) out.push({ key: 'owl', pct: pct(night) })
+  if (cur.songs.size / t.plays >= 0.7) out.push({ key: 'wanderer', pct: pct(cur.songs.size) }) // 七成播放是不同的歌：很少重复
+  let top = 0
+  for (const s of cur.songs.values()) if (s.plays > top) top = s.plays
+  if (top >= 5 && top / t.plays >= 0.25) out.push({ key: 'loyalist', pct: pct(top) }) // 同一首占四分之一以上
+  let run = 0, longest = 0
+  for (const n of cur.daily) { run = n > 0 ? run + 1 : 0; if (run > longest) longest = run }
+  if (longest >= 7) out.push({ key: 'marathon', days: longest })
   return out
 }
 
@@ -429,13 +460,67 @@ export function createHistory({ storage, library, logger, io = { appendFile, rea
       hourGrid: cur.hourGrid,
       streak: { current, longest, activeDays },
       completionBins: cur.bins,
+      titles: titlesOf(cur),
       topSongs: topOf(cur.songs, prev && prev.base.songs, (it) => ({ title: it.title, artist: it.artist, trackId: it.trackId })),
       topArtists: topOf(cur.artists, prev && prev.base.artists, (it) => ({ name: it.name })),
       topAlbums: topOf(cur.albums, prev && prev.base.albums, (it) => ({ album: it.album, artist: it.artist, trackId: it.trackId })),
     }
   }
 
-  return { file, append, appendTaste, read, readAll, stats, chartStats }
+  /** 那年今日（记忆回响，只读本地、不落盘）：按本地日历找「N 年前的今天」（最近 MEMORY_YEARS 个）和
+   *  「1 / 6 个月前的今天」听过的歌。口径：只算真实播放（口味事件与 smoke-test 不算，同图表）；日子按 startedAt 的本地日历
+   *  （2 月 29 日只在闰年对得上）；同一天同一首歌播几次合成一条（plays 计数、completion 取最高、startedAt 取最近一次）；
+   *  每组最多给 perGroup 首（先按听完程度、再按次数），songs 给当天去重总数；今年今天的不算。
+   *  trackId 和 stats 同一规矩：不在曲库的置 null，客户端按不可播处理。 */
+  async function memories({ now = Date.now(), perGroup = MEMORY_ITEMS } = {}) {
+    const plays = (await readAll()).filter(isChartPlay)
+    const today = new Date(now)
+    const groups = new Map() // `${kind}:${ago}` → { kind, ago, date, songs: Map }
+    for (const e of plays) {
+      const at = startedAtOf(e)
+      if (at === null) continue
+      const d = new Date(at)
+      if (d.getDate() !== today.getDate()) continue
+      const months = (today.getFullYear() - d.getFullYear()) * 12 + (today.getMonth() - d.getMonth())
+      const kind = months > 0 && months % 12 === 0 && months / 12 <= MEMORY_YEARS ? 'year' : MEMORY_MONTHS.includes(months) ? 'month' : null
+      if (!kind) continue
+      const ago = kind === 'year' ? months / 12 : months
+      const key = `${kind}:${ago}`
+      const g = groups.get(key) || { kind, ago, date: dateKeyOf(at), songs: new Map() }
+      const songKey = normalizeZh(String(e.artist ?? '未知歌手')) + '::' + normalizeZh(String(e.title ?? '未知标题'))
+      const completion = Number.isFinite(e.completion) ? Math.min(Math.max(e.completion, 0), 1) : 0
+      const it = g.songs.get(songKey)
+      if (it) {
+        it.plays++
+        if (completion > it.completion) it.completion = completion
+        if (at > it.startedAt) it.startedAt = at
+      } else {
+        g.songs.set(songKey, {
+          trackId: typeof e.trackId === 'string' && e.trackId ? e.trackId : null,
+          title: String(e.title ?? ''), artist: String(e.artist ?? ''),
+          coverUrl: coverUrlOf(e.coverUrl), completion, plays: 1, startedAt: at,
+          durationSeconds: Number.isFinite(Number(e.durationSeconds)) && Number(e.durationSeconds) > 0 ? Number(e.durationSeconds) : null,
+        })
+      }
+      groups.set(key, g)
+    }
+    const rank = { year: 0, month: 1 }
+    return {
+      today: dateKeyOf(now),
+      groups: [...groups.values()]
+        .sort((a, b) => rank[a.kind] - rank[b.kind] || a.ago - b.ago)
+        .map((g) => {
+          const list = [...g.songs.values()].sort((a, b) => b.completion - a.completion || b.plays - a.plays || b.startedAt - a.startedAt)
+          return {
+            kind: g.kind, ago: g.ago, date: g.date,
+            plays: list.reduce((n, it) => n + it.plays, 0), songs: list.length,
+            items: list.slice(0, Math.max(1, perGroup)).map((it) => ({ ...it, trackId: it.trackId && library.getRecord(it.trackId) ? it.trackId : null })),
+          }
+        }),
+    }
+  }
+
+  return { file, append, appendTaste, read, readAll, stats, chartStats, memories }
 }
 
 export function registerHistoryRoutes(webServer, { history, likes, logger }) {
@@ -500,6 +585,19 @@ export function registerHistoryRoutes(webServer, { history, likes, logger }) {
       } catch (err) {
         warn(`dsh-music: 历史服务错误: ${err.message}`)
         return sendJson(res, 500, { error: '收听历史服务内部错误' })
+      }
+    },
+  }))
+  disposers.push(webServer.register({
+    kind: 'exact',
+    path: '/dsh-music/api/history/memories',
+    handler: async (req, res) => {
+      if (req.method !== 'GET') return sendJson(res, 405, { error: '方法不允许' })
+      try {
+        return sendJson(res, 200, await history.memories())
+      } catch (err) {
+        warn(`dsh-music: 那年今日错误: ${err.message}`)
+        return sendJson(res, 500, { error: '那年今日服务内部错误' })
       }
     },
   }))

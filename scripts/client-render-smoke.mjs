@@ -199,6 +199,8 @@ let lyricsFixMock = { pick: { trackId: 't1', source: 'qq', picked: true }, edit:
 /* 5z3：可变历史 mock —— POST 追加事件并同步更新统计，验证「播放事件落库 → 统计/排行实时刷新」 */
 let histEventsMock = [];
 let histStatsMock = { totalPlays: 0, totalSeconds: 0, uniqueSongs: 0, uniqueArtists: 0, topSongs: [], topArtists: [], daily: [], skippedCount: 0, avgCompletion: 0 };
+/* 四十二期：GET /dsh-music/api/history/memories 的回包（与主机 memories() 同形）；默认没有回响 */
+let histMemoriesMock = { today: '2026-12-23', groups: [] };
 const histAppendMock = (ev) => {
   const entry = { trackId: ev.trackId, title: '测试歌曲', artist: '测试歌手', timestamp: Date.now(), completion: ev.completion, skipped: !!ev.skipped, ...(ev.startedAt ? { startedAt: ev.startedAt } : {}) };
   histEventsMock = [entry, ...histEventsMock];
@@ -503,6 +505,8 @@ const fetchMock = async (url, init) => {
                       ? { items: [], total: 0, removedCount: 1 }
                       : url.includes('/library/preview')
                 ? { status: 'ready', audioUrl: '/dsh-music/preview/abc.m4a' }
+                : url.includes('/dsh-music/api/history/memories')
+                  ? histMemoriesMock /* 四十二期：那年今日（默认没有回响 → 历史页不出这一块） */
                 : url.includes('/dsh-music/api/history/stats')
                   ? histStatsMock
                   : url.includes('/dsh-music/api/history')
@@ -3562,7 +3566,7 @@ if (addBtn) {
   check('…the count sits in the toolbar count slot as plain text (the title / count are no longer jump buttons)', has(shelfTree, (n) => cls(n).split(' ').includes('dshm-listbar-count') && textOf(n) === '1 tracksUnit')
     && !has(shelfTree, (n) => /dshm-favs-jump/.test(cls(n) || '')));
   check('muted 我喜欢 tiles are clickable and say so (tooltip = 入库 hint, not “unplayable”): 三十八期 tile 没有单独的 muted 外形，只在提示里讲清',
-    src.includes("hintOf: (tr) => (tr.audioUrl ? '' : t('favsCardMuted'))") && src.includes("title: (hint ? hint + ' · ' : '') + playLabel + ' · ' + fullName")
+    src.includes("hintOf: (tr) => (tr.audioUrl ? '' : t('favsCardMuted'))") && src.includes("title: mystery ? t('blindBoxHint') : (hint ? hint + ' · ' : '') + playLabel + ' · ' + fullName")
     && src.includes("favsCardMuted: '还没入库 · 点击会先联网核实音源再下载，完成后播放'"));
   check('the dead shelf CSS is gone (only the tile dim rule survives)', !/\.dshm-favs-head\{|\.dshm-favcard\{|\.dshm-favcard-more\{|\.dshm-favs-rail\{/.test(src));
   const noMissing = (sel) => sel({ keys: {}, dislikes: {}, error: null, loaded: true, items: [
@@ -5498,8 +5502,8 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   check('row state is wired in SongRow AND the wall tile through one shared hook useWarmState: warm status read by likeKey (queued before loading, else the kept row), error text via previewNotice, ⚠ icon when failed',
     /function useWarmState\(item, warm, useWarm, t\) \{\s*const key = item \? likeKey\(item\) : '';[\s\S]{0,420}if \(st\.pending && st\.pending\[key\]\) return row && row\.status === 'queued' \? 'queued' : 'loading';\s*return row \? row\.status : null;/.test(src)
     && /const failLabel = previewNotice\(t, failNote\);/.test(src)
-    && /className: cx\('dshm-srow', isCurrent && 'dshm-row-current', pending && 'dshm-srow-busy', failed && 'dshm-srow-fail'\)/.test(src)
-    && /className: cx\('dshm-song', isCurrent && 'dshm-song-current', pending && 'dshm-song-busy', failed && 'dshm-song-fail'\)/.test(src)
+    && /className: cx\('dshm-srow', isCurrent && 'dshm-row-current', pending && 'dshm-srow-busy', failed && 'dshm-srow-fail', mystery && 'dshm-srow-mystery'\)/.test(src)
+    && /className: cx\('dshm-song', isCurrent && 'dshm-song-current', pending && 'dshm-song-busy', failed && 'dshm-song-fail', mystery && 'dshm-song-mystery'\)/.test(src)
     && /function SongRow\([\s\S]{0,400}useWarmState\(item, warm, useWarm, t\)/.test(src) && /function SongTile\([\s\S]{0,400}useWarmState\(item, warm, useWarm, t\)/.test(src)
     && /h\(failed \? IconAlert : isCurrent && playing \? IconPause : IconPlay, \{ size: 18 \}\)/.test(src));
   /* 回归（搜「摇篮」本地零命中 → 渲染网络结果墙 → 整页报 useWarm is not defined）：视图里用到的每个 prop，参数表都得解构出来，调用处也得传进去。 */
@@ -5570,6 +5574,9 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
 {
   const warmSvc = (services['music'] || {}).warm;
   const savedReco = recoState;
+  /* 四十二期起「意外之喜」默认是盲盒（遮面，见 5zz-c）；这一块验的是横幅本身，先把盲盒关掉 */
+  const savedPrefsBlind = localStorage.getItem('dsh-music.prefs');
+  localStorage.setItem('dsh-music.prefs', JSON.stringify({ ...(JSON.parse(savedPrefsBlind || '{}')), blindBox: { enabled: false } }));
   warmSvc.source.set({ rows: [], pending: {}, running: false });
   const mk = (title, artist, reason, coverUrl) => ({ title, artist, coverUrl: coverUrl || null, reason, verification: { ok: true } });
   const today = [
@@ -5669,7 +5676,143 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     keepKeys.every((k) => keyCount(k) === 2) && dropKeys.every((k) => keyCount(k) === 0),
     JSON.stringify([keepKeys.map((k) => [k, keyCount(k)]), dropKeys.map((k) => [k, keyCount(k)])]));
   recoState = savedReco;
+  if (savedPrefsBlind == null) localStorage.removeItem('dsh-music.prefs'); else localStorage.setItem('dsh-music.prefs', savedPrefsBlind);
   uiStore.set({ view: 'library', artistName: null, downloadFloat: null, navStack: [] });
+}
+/* 5zz-c) 四十二期：音乐盲盒——推荐页「意外之喜」位默认遮面（封面模糊 + 问号、歌名歌手推荐理由一概不露、aria/title 只说「神秘歌曲」，
+ *     行尾的队列 / ♥ / 👎 不渲染）；点了起播就揭晓并写进偏好（按天记、跨天清零），重新渲染露出真名；开关（顶栏「盲盒」键）关掉就原样显示；
+ *     今天这批没有意外之喜位时开关不出现；唱片模式右翼的行同样遮面；页脚「音乐盲盒」是真按钮。
+ *     （mock React 的 setter 不生效：揭晓靠「点后看偏好 + 用偏好重新渲染」验证。） */
+{
+  const P = '音乐盲盒：';
+  const warmSvc = (services['music'] || {}).warm;
+  const savedReco = recoState;
+  const savedPrefs = localStorage.getItem('dsh-music.prefs');
+  const prefs = () => JSON.parse(localStorage.getItem('dsh-music.prefs') || '{}');
+  const mk = (title, artist, reason, coverUrl) => ({ title, artist, coverUrl: coverUrl || null, reason, verification: { ok: true } });
+  const surprise = mk('大風吹', '草東沒有派對', '意外之喜：草東沒有派對《大風吹》，风格不设限，也许正合你意', 'https://img.test/wind.jpg');
+  const plain = [mk('海阔天空', 'Beyond', '相近：您常听 Beyond，这首同风格作品延续您的口味'), mk('黄昏', '周傳雄', '相近：您常听 周傳雄，这首同风格作品延续您的口味')];
+  warmSvc.source.set({ rows: [], pending: {}, running: false });
+  const renderReco = (over) => { uiStore.set({ view: 'reco', theme: 'classic', artistName: null, toast: null, downloadFloat: null, navStack: [] }); return expand(music({ ...baseProps, useUi: (sel) => sel(uiStore.getSnapshot()), ...over })); };
+  const heroOf = (tree) => walk(tree).find((n) => /\bdshm-reco-hero\b/.test(cls(n)));
+  const texts = (node) => (node ? walk(node).map(textOf).filter(Boolean) : []);
+  const noLeak = (node) => !texts(node).some((s) => s.includes('大風吹') || s.includes('草東') || s.includes('意外之喜：'));
+  try {
+    localStorage.setItem('dsh-music.prefs', '{}');
+    recoState = { ...recoState, status: 'ready', generatedAt: 1794000000000, sections: { today: [surprise, ...plain], artist: [], new: [] } };
+    /* 1) 默认开着：主打横幅就是那只盲盒——遮面 */
+    let tree = renderReco();
+    let hero = heroOf(tree);
+    const heroPlay = hero && walk(hero).find((n) => n.type === 'button' && /\bdshm-reco-hero-play\b/.test(cls(n)));
+    check(P + '默认开着：主打横幅（意外之喜）遮面——类名、问号、只说「神秘歌曲」+ 线索，歌名 / 歌手 / 推荐理由一个字都不露',
+      !!hero && /\bdshm-hero-mystery\b/.test(cls(hero)) && has(hero, (n) => cls(n) === 'dshm-mystery-mark' && textOf(n) === '?')
+      && has(hero, (n) => n.type === 'h2' && textOf(n) === 'blindBoxTitle') && has(hero, (n) => cls(n) === 'dshm-hero-sub' && textOf(n) === 'blindBoxClue')
+      && has(hero, (n) => cls(n) === 'dshm-hero-kicker' && /^blindBoxTag · colToday/.test(textOf(n))) && noLeak(hero)
+      && hero.props['aria-label'] === 'blindBoxHint',
+      hero ? JSON.stringify(texts(hero)) : 'no hero');
+    check(P + '…横幅的封面键：title / aria-label 都是盲盒提示（不是 heroPlay）',
+      !!heroPlay && heroPlay.props.title === 'blindBoxHint' && heroPlay.props['aria-label'] === 'blindBoxHint', heroPlay ? JSON.stringify([heroPlay.props.title, heroPlay.props['aria-label']]) : 'no key');
+    /* 2) 顶栏出现「盲盒」开关（aria-pressed=true）；点一下写偏好 enabled:false，重新渲染就露出真名 */
+    const toggle = walk(tree).find((n) => /\bdshm-blind-toggle\b/.test(cls(n)));
+    check(P + '顶栏有「盲盒」开关，选中态 aria-pressed=true',
+      !!toggle && toggle.props['aria-pressed'] === 'true' && textOf(toggle) === 'blindBoxTag' && toggle.props.title === 'blindToggleHint');
+    if (toggle) toggle.props.onClick();
+    check(P + '…点开关 → 偏好 blindBox.enabled=false', prefs().blindBox && prefs().blindBox.enabled === false, JSON.stringify(prefs().blindBox));
+    tree = renderReco();
+    hero = heroOf(tree);
+    const toggle2 = walk(tree).find((n) => /\bdshm-blind-toggle\b/.test(cls(n)));
+    check(P + '关掉后：横幅露出真名（h2=大風吹、歌手行、kicker 从 colToday 开始），开关还在、aria-pressed=false',
+      !!hero && !/\bdshm-hero-mystery\b/.test(cls(hero)) && has(hero, (n) => n.type === 'h2' && textOf(n) === '大風吹')
+      && has(hero, (n) => cls(n) === 'dshm-hero-sub' && textOf(n) === '草東沒有派對') && has(hero, (n) => cls(n) === 'dshm-hero-kicker' && /^colToday · /.test(textOf(n)))
+      && !!toggle2 && toggle2.props['aria-pressed'] === 'false',
+      hero ? JSON.stringify(texts(hero)) : 'no hero');
+    /* 3) 重新打开 → 点横幅封面 = 起播 + 揭晓：偏好里记下这首歌；重新渲染露出真名（这一天不再遮） */
+    localStorage.setItem('dsh-music.prefs', '{}');
+    tree = renderReco();
+    const heroPlay2 = walk(heroOf(tree)).find((n) => n.type === 'button' && /\bdshm-reco-hero-play\b/.test(cls(n)));
+    heroPlay2.props.onClick();
+    /* key 是 likeKey 归一化后的「歌手::歌名」（繁体在这里会被归成简体），所以按结尾匹配、并要求和预热用的是同一个 key */
+    const revealedKey = () => { const r = prefs().blindBox && prefs().blindBox.revealed; return Array.isArray(r) ? r[0] : null; };
+    check(P + '点遮面的封面 → 偏好 blindBox.revealed 记下这首歌（key = 歌手::歌名，和预热同一个 key）、date 是今天；同时真的去预热这首歌',
+      !!revealedKey() && /::大风吹$/.test(revealedKey()) && prefs().blindBox.revealed.length === 1
+      && /^\d{4}-\d{2}-\d{2}$/.test(prefs().blindBox.date || '') && Object.keys(warmSvc.source.getSnapshot().pending).includes(revealedKey()),
+      JSON.stringify({ blind: prefs().blindBox, pending: Object.keys(warmSvc.source.getSnapshot().pending) }));
+    for (let i = 0; i < 30 && warmSvc.source.getSnapshot().running; i++) await tick();
+    warmSvc.source.set({ rows: [], pending: {}, running: false });
+    tree = renderReco();
+    hero = heroOf(tree);
+    check(P + '揭晓后重新渲染：横幅露出真名，开关仍是选中（还开着，只是这首已经揭过）',
+      !!hero && !/\bdshm-hero-mystery\b/.test(cls(hero)) && has(hero, (n) => n.type === 'h2' && textOf(n) === '大風吹')
+      && walk(tree).find((n) => /\bdshm-blind-toggle\b/.test(cls(n))).props['aria-pressed'] === 'true');
+    /* 4) 日期不是今天的揭晓记录不算数（跨天批次一换自然重置） */
+    localStorage.setItem('dsh-music.prefs', JSON.stringify({ blindBox: { enabled: true, date: '2000-01-01', revealed: ['x::y'] } }));
+    check(P + '偏好里是别的日子揭的 → 今天重新遮面', /\bdshm-hero-mystery\b/.test(cls(heroOf(renderReco())) || ''));
+    /* 5) 墙上的意外之喜位也遮面：歌名 / 歌手 / 操作条都不渲染，tag 是「盲盒」；别的 tile 原样 */
+    localStorage.setItem('dsh-music.prefs', '{}');
+    recoState = { ...recoState, sections: { today: [plain[0], surprise], artist: [], new: [] } }; /* 只有 2 首 → 不做横幅，意外之喜落在墙上 */
+    tree = renderReco();
+    const tiles = walk(tree).filter((n) => cls(n).split(' ').includes('dshm-song'));
+    const myTile = tiles.find((tl) => cls(tl).split(' ').includes('dshm-song-mystery'));
+    check(P + '墙上（不做横幅时）意外之喜 tile 遮面：类名、tag=盲盒、歌名=神秘歌曲、线索、无操作条 / 无歌手键 / 无入库标；别的 tile 原样',
+      tiles.length === 2 && !!myTile && has(myTile, (n) => cls(n) === 'dshm-song-tag' && textOf(n) === 'blindBoxTag')
+      && has(myTile, (n) => cls(n).split(' ').includes('dshm-srow-title') && textOf(n) === 'blindBoxTitle') && has(myTile, (n) => cls(n).split(' ').includes('dshm-srow-sub') && textOf(n) === 'blindBoxClue')
+      && !has(myTile, (n) => cls(n) === 'dshm-song-acts') && !has(myTile, (n) => cls(n) === 'dshm-srow-artist') && noLeak(myTile)
+      && tiles.filter((tl) => tl !== myTile).every((tl) => has(tl, (n) => cls(n) === 'dshm-song-acts') && has(tl, (n) => cls(n).split(' ').includes('dshm-srow-title') && textOf(n) === '海阔天空')),
+      JSON.stringify({ tiles: tiles.length, mystery: myTile ? texts(myTile) : null }));
+    const coverOf = (tl) => walk(tl).find((n) => cls(n) === 'dshm-song-cover');
+    check(P + '…遮面 tile 的封面键 title/aria 是盲盒提示；点文字块同样走揭晓',
+      coverOf(myTile).props.title === 'blindBoxHint' && coverOf(myTile).props['aria-label'] === 'blindBoxHint'
+      && walk(myTile).find((n) => cls(n) === 'dshm-song-text').props['aria-label'] === 'blindBoxTitle');
+    walk(myTile).find((n) => cls(n) === 'dshm-song-text').props.onClick({ stopPropagation: noop, currentTarget: { closest: () => null } });
+    check(P + '…点遮面 tile 的文字块 → 揭晓写偏好 + 预热', !!revealedKey() && /::大风吹$/.test(revealedKey()) && Object.keys(warmSvc.source.getSnapshot().pending).includes(revealedKey()),
+      JSON.stringify({ blind: prefs().blindBox, pending: Object.keys(warmSvc.source.getSnapshot().pending) }));
+    for (let i = 0; i < 30 && warmSvc.source.getSnapshot().running; i++) await tick();
+    warmSvc.source.set({ rows: [], pending: {}, running: false });
+    /* 5b) 一批里两只意外之喜（配额里 wildcard 有 2 位）：点顶栏「播放本栏」一次揭两只，前一只不能被后一只覆盖掉 */
+    localStorage.setItem('dsh-music.prefs', '{}');
+    const surprise2 = mk('第二只', '丑', '意外之喜：丑《第二只》，风格不设限，也许正合你意');
+    recoState = { ...recoState, sections: { today: [plain[0], surprise, plain[1], surprise2], artist: [], new: [] } };
+    tree = renderReco();
+    walk(tree).find((n) => n.type === 'button' && cls(n).split(' ').includes('dshm-col-play')).props.onClick();
+    check(P + '一批两只意外之喜：点「播放本栏」→ 偏好里两首都记下（同一个 tick 连揭不丢前一只）',
+      prefs().blindBox && Array.isArray(prefs().blindBox.revealed) && prefs().blindBox.revealed.length === 2
+      && prefs().blindBox.revealed.some((k) => /::大风吹$/.test(k)) && prefs().blindBox.revealed.some((k) => /::第二只$/.test(k)),
+      JSON.stringify(prefs().blindBox));
+    for (let i = 0; i < 30 && warmSvc.source.getSnapshot().running; i++) await tick();
+    warmSvc.source.set({ rows: [], pending: {}, running: false });
+    /* 6) 唱片模式右翼的行（SongRow）同样遮面 */
+    recoState = { ...recoState, sections: { today: [plain[0], surprise], artist: [], new: [] } };
+    uiStore.set({ view: 'record', theme: 'record', artistName: null, navStack: [], libTabWish: null, playlistGenWish: false });
+    localStorage.setItem('dsh-music.prefs', '{}');
+    const recTree = expand(music({ ...baseProps, useUi: (sel) => sel(uiStore.getSnapshot()) }));
+    const rows = walk(recTree).filter((n) => cls(n).split(' ').includes('dshm-srow'));
+    const myRow = rows.find((r) => cls(r).split(' ').includes('dshm-srow-mystery'));
+    check(P + '唱片模式右翼的行（SongRow）同样遮面：类名、歌名=神秘歌曲、线索、行尾（队列 / ♥ / 👎 / 入库标）不渲染、无理由行',
+      rows.length === 2 && !!myRow && has(myRow, (n) => cls(n).split(' ').includes('dshm-srow-title') && textOf(n) === 'blindBoxTitle')
+      && has(myRow, (n) => cls(n).split(' ').includes('dshm-srow-sub') && textOf(n) === 'blindBoxClue')
+      && !has(myRow, (n) => cls(n) === 'dshm-srow-tail') && !has(myRow, (n) => cls(n) === 'dshm-srow-slot') && noLeak(myRow),
+      JSON.stringify(rows.map((r) => cls(r))));
+    const coverRow = walk(myRow).find((n) => cls(n) === 'dshm-playcover');
+    check(P + '…行的封面键 title/aria 是盲盒提示', coverRow.props.title === 'blindBoxHint' && coverRow.props['aria-label'] === 'blindBoxHint');
+    /* 7) 今天这批没有意外之喜位 → 不遮面、也没有开关 */
+    uiStore.set({ view: 'reco', theme: 'classic', navStack: [] });
+    recoState = { ...recoState, sections: { today: plain, artist: [], new: [] } };
+    tree = renderReco();
+    check(P + '今天这批没有意外之喜位：没有遮面、顶栏没有「盲盒」开关',
+      !has(tree, (n) => /-mystery\b/.test(cls(n))) && !walk(tree).some((n) => /\bdshm-blind-toggle\b/.test(cls(n))));
+    /* 8) 文案键成对 + 遮面样式在 */
+    const keyCount = (name) => (src.match(new RegExp('\\b' + name + ':', 'g')) || []).length;
+    const keys = ['statTitles', 'titleCompletist', 'titleSkipper', 'titleOwl', 'titleWanderer', 'titleLoyalist', 'titleMarathon', 'memTitle', 'memYearAgo1', 'memYearsAgo', 'memMonthAgo1', 'memHalfYearAgo', 'memReplay', 'memMore', 'blindBoxTitle', 'blindBoxClue', 'blindBoxTag', 'blindBoxHint', 'blindToggleHint', 'playgroundBoxHint'];
+    check(P + '文案键 zh / en 成对齐全；遮面样式（封面模糊）在样式表里',
+      keys.every((k) => keyCount(k) === 2) && /\.dshm-song-mystery \.dshm-tile img,\.dshm-srow-mystery \.dshm-tile img,\.dshm-hero-mystery \.dshm-hero-cover img\{filter:blur\(16px\)/.test(src),
+      JSON.stringify(keys.map((k) => [k, keyCount(k)])));
+  } finally {
+    recoState = savedReco;
+    recoRecordAxisDefault = null;
+    if (savedPrefs == null) localStorage.removeItem('dsh-music.prefs'); else localStorage.setItem('dsh-music.prefs', savedPrefs);
+    warmSvc.source.set({ rows: [], pending: {}, running: false });
+    uiStore.set({ view: 'library', artistName: null, downloadFloat: null, navStack: [] });
+  }
 }
 /* 5x) 三十一期：平台卡片。品牌 logo（网易云 / QQ / 汽水 / Spotify 用平台原色标记，Apple 沿用苹果标）；
  *     点亮 = 已登录或已授权且同步过 → 原色 logo + 右上角绿勾；没点亮 = 灰 logo、无角标（取码 / 检测 / 同步中给转圈）。
@@ -6320,15 +6463,26 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   libTabDefault = 'library';
   uiStore.set({ ...uiStore.getSnapshot(), view: 'record', theme: 'record', navStack: [], libTabWish: null, playlistGenWish: false });
   const recTree = expand(music(realProps));
-  const link = walk(recTree).find((n) => cls(n) === 'dshm-record-link');
+  const links = walk(recTree).filter((n) => cls(n) === 'dshm-record-link');
+  const link = links[0];
   const footerLis = walk(recTree).filter((n) => n.type === 'li' && /^(playgroundLab|playgroundPlaylist|playgroundBox|playgroundStory)( ›)?$/.test(textOf(n)));
-  check('record-stage Playground footer: 「AI 歌单」 is a real button (dshm-record-link + › + hint), the other three stay plain text',
-    !!link && link.type === 'button' && textOf(link) === 'playgroundPlaylist ›' && link.props.title === 'playgroundPlaylistHint'
-    && footerLis.length === 4 && footerLis.filter((li) => has({ children: [li] }, (x) => x.type === 'button')).length === 1);
+  check('record-stage Playground footer: 「AI 歌单」 and 「音乐盲盒」（四十二期） are real buttons (dshm-record-link + › + hint), the other two stay plain text',
+    links.length === 2 && links.map((l) => textOf(l)).join('|') === 'playgroundPlaylist ›|playgroundBox ›'
+    && link.type === 'button' && link.props.title === 'playgroundPlaylistHint' && links[1].props.title === 'playgroundBoxHint'
+    && footerLis.length === 4 && footerLis.filter((li) => has({ children: [li] }, (x) => x.type === 'button')).length === 2,
+    JSON.stringify(links.map((l) => [textOf(l), l.props.title])));
   link.props.onClick();
   const after = uiStore.getSnapshot();
   check('clicking it opens 曲库·歌单 and asks for the generate dialog (ui: view=library, libTabWish=playlists, playlistGenWish=true)',
     after.view === 'library' && after.libTabWish === 'playlists' && after.playlistGenWish === true, JSON.stringify({ view: after.view, tab: after.libTabWish, gen: after.playlistGenWish }));
+  /* 四十二期：点「音乐盲盒」= 打开盲盒开关（写偏好）+ 去推荐页（主打横幅就是今天那只） */
+  localStorage.setItem('dsh-music.prefs', JSON.stringify({ blindBox: { enabled: false, date: '2000-01-01', revealed: ['a::b'] } }));
+  links[1].props.onClick();
+  const afterBox = uiStore.getSnapshot();
+  const boxPrefs = JSON.parse(localStorage.getItem('dsh-music.prefs') || '{}').blindBox;
+  check('clicking 「音乐盲盒」 turns the blind box on in prefs (keeps what was revealed today) and opens the reco page (view=reco)',
+    afterBox.view === 'reco' && !!boxPrefs && boxPrefs.enabled === true && JSON.stringify(boxPrefs.revealed) === '[]',
+    JSON.stringify({ view: afterBox.view, prefs: boxPrefs }));
   libTabDefault = 'library';
   uiStore.set({ view: 'library', libTabWish: null, playlistGenWish: false, theme: 'classic', navStack: [] });
   check('CSS: playlist pieces exist and use theme tokens only (no hard-coded hex except the record link accent var)',
@@ -11953,8 +12107,66 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     check(P + '样式：树图里没封面的块垫一层浅墨（亮色主题三层底色都是白的，不垫会隐身）',
       /\.dshm-st-leaf\{[^}]*background:color-mix\(in srgb,var\(--dsw-alias-label-primary\) 8%,transparent\);/.test(src)
       && /\.dshm-st-leaf-txt-plain\{padding:4px 6px;background:none;\}/.test(src), '');
+    /* 11) 四十二期：听歌头衔——图表载荷带 titles 时指标卡下面出一行（色点 + 名字 + 算它的那个数）；不认识的 key 不渲染；空数组不出这一行 */
+    histChartMock = null; /* 先用默认 mock 造一份基础载荷（histChartMock 是函数时 chartMockOf 会回调它，不能在函数里再调 chartMockOf） */
+    const base7 = chartMockOf('http://x/dsh-music/api/history/stats?range=7d');
+    const withTitles = (titles) => ({ ...base7, titles });
+    histChartMock = () => withTitles([{ key: 'completist', pct: 92 }, { key: 'owl', pct: 33 }, { key: 'bogus', pct: 1 }, { key: 'marathon', days: 12 }]);
+    await histSvc.useChart('7d');
+    tree = render();
+    const chips = find(tree, 'dshm-st-title');
+    check(P + '听歌头衔：titles 有几枚就排几枚（不认识的 key 丢掉），在指标卡和面积图之间；每枚 = 色点 + 名字 + 明细，title 属性是明细',
+      one(tree, 'dshm-st-titles') === 1 && chips.map(textOf).join('|') === 'titleCompletisttitleCompletistDetail|titleOwltitleOwlDetail|titleMarathontitleMarathonDetail'
+      && chips.every((c) => has(c, (n) => cls(n) === 'dshm-st-title-dot') && c.props.title === textOf(walk(c).find((n) => cls(n) === 'dshm-st-title-detail')))
+      && walk(tree).find((n) => Array.isArray(n.children) && n.children.some((c) => c && cls(c) === 'dshm-st-kpis')).children.map(cls).join(',') === 'dshm-st-kpis,dshm-st-titles,dshm-st-card,dshm-st-card,dshm-st-card',
+      JSON.stringify({ chips: chips.map(textOf), flow: walk(tree).find((n) => Array.isArray(n.children) && n.children.some((c) => c && cls(c) === 'dshm-st-kpis'))?.children.map(cls) }));
+    histChartMock = () => withTitles([]);
+    await histSvc.useChart('7d');
+    tree = render();
+    check(P + '听歌头：titles 为空 → 不出这一行，版式和原来一样', one(tree, 'dshm-st-titles') === 0 && one(tree, 'dshm-st-kpis') === 1 && one(tree, 'dshm-st-card') === 3);
+    /* 12) 四十二期：那年今日——主机 memories 给几组就渲染几组（标签 = 一年前的今天 / 一个月前的今天 / 半年前的今天 + 日期）；
+     *     还在曲库的歌能点着重听（playTracks 单首），组头播放键把这天的歌一次排进去；不在曲库的灰着不能点；没有回响 / 回包不合法整块不渲染 */
+    histMemoriesMock = { today: '2026-12-23', groups: [
+      { kind: 'year', ago: 1, date: '2025-12-23', plays: 4, songs: 4, items: [
+        { trackId: 't1', title: '测试歌曲', artist: '测试歌手', completion: 1, plays: 2, startedAt: 1, coverUrl: null, durationSeconds: 200 },
+        { trackId: null, title: '已下架的歌', artist: '旧歌手', completion: 0.5, plays: 1, startedAt: 2, coverUrl: 'https://img.example/c.jpg', durationSeconds: null },
+        { trackId: 't3', title: '第三首', artist: '测试歌手', completion: 0.1, plays: 1, startedAt: 3, coverUrl: null, durationSeconds: 100 }] },
+      { kind: 'month', ago: 1, date: '2026-11-23', plays: 1, songs: 1, items: [{ trackId: null, title: '云端的歌', artist: '云歌手', completion: 1, plays: 1, startedAt: 4, coverUrl: null, durationSeconds: 180 }] },
+      { kind: 'month', ago: 6, date: '2026-06-23', plays: 1, songs: 1, items: [{ trackId: 't2', title: '另一首', artist: '别的歌手', completion: 1, plays: 1, startedAt: 5, coverUrl: null, durationSeconds: 180 }] },
+    ] };
+    await histSvc.load(50);
+    check(P + '那年今日：历史服务 load() 顺带取回 memories 放进 store', histSvc.source.getSnapshot().memories === histMemoriesMock);
+    tree = render();
+    const mem = walk(tree).find((n) => cls(n) === 'dshm-mem');
+    const memGroups = find(tree, 'dshm-mem-group');
+    const memLabels = find(tree, 'dshm-mem-label').map((l) => textOf(walk(l).find((x) => x.type === 'span')));
+    const memItems = find(tree, 'dshm-mem-item');
+    const memPlays = find(tree, 'dshm-mem-play');
+    check(P + '那年今日：统计区下面一条回响带——标题 + 三组，组标签是「N 前 · 日期」，每组一个播放键（这天还有能播的才有）',
+      !!mem && textOf(walk(mem).find((n) => cls(n) === 'dshm-mem-title')) === 'memTitle' && memGroups.length === 3
+      && memLabels[0].startsWith('memYearAgo1 · ') && memLabels[1].startsWith('memMonthAgo1 · ') && memLabels[2].startsWith('memHalfYearAgo · ')
+      && find(memGroups[0], 'dshm-col-play').length === 1 && find(memGroups[1], 'dshm-col-play').length === 0 && find(memGroups[2], 'dshm-col-play').length === 1,
+      JSON.stringify({ labels: memLabels, groups: memGroups.length }));
+    check(P + '…条目：在曲库的能点（封面键 + -play 类）、不在曲库的没有键；副行 = 歌手 · 听完程度（听完 / 听到一半 / 前段就切）· 次数；主机只给了 3 首而那天有 4 首 → 写「那天还听了 N 首」',
+      memItems.length === 5 && memPlays.length === 3 && cls(memItems[0]).includes('dshm-mem-item-play') && !cls(memItems[1]).includes('dshm-mem-item-play')
+      && textOf(memItems[0]).includes('memDone') && textOf(memItems[0]).includes('memPlays') && textOf(memItems[1]).includes('memMid') && textOf(memItems[2]).includes('memEarly')
+      && find(tree, 'dshm-mem-more').length === 1 && textOf(find(tree, 'dshm-mem-more')[0]) === 'memMore',
+      JSON.stringify(memItems.map(textOf)));
+    played.length = 0;
+    memPlays[0].props.onClick();
+    check(P + '…点一首 → playTracks([这一首], 0)', played.length === 1 && played[0][0] === 't1' && played[0][1] === 0, JSON.stringify(played));
+    find(memGroups[0], 'dshm-col-play')[0].props.onClick();
+    check(P + '…点组头播放键 → 这天还能播的按名次一次排进去（跳过不在曲库的）', played.length === 2 && played[1][0] === 't1,t3' && played[1][1] === 0, JSON.stringify(played));
+    histMemoriesMock = { today: '2026-12-23', groups: [] };
+    await histSvc.load(50);
+    check(P + '…没有回响 → 整块不渲染', one(render(), 'dshm-mem') === 0);
+    histMemoriesMock = { nope: true };
+    await histSvc.load(50);
+    check(P + '…回包不合法（没有 groups 数组）→ 当作没有，不报错', histSvc.source.getSnapshot().memories === null && one(render(), 'dshm-mem') === 0);
+    histMemoriesMock = { today: '2026-12-23', groups: [] };
   } finally {
     playerSvc.playTracks = keep.play; libState = keep.lib; histStatsMock = keep.stats; histEventsMock = keep.events;
+    histMemoriesMock = { today: '2026-12-23', groups: [] };
     histChartMock = null; chartFailNext = false; chartGate = null; rankTabDefault = null;
     if (keep.prefs == null) localStorage.removeItem('dsh-music.prefs'); else localStorage.setItem('dsh-music.prefs', keep.prefs);
     state.view = keep.view;
