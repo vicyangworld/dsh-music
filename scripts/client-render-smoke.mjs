@@ -781,7 +781,7 @@ check('now-playing artist opens artist page (button present)', has(nowTree, (n) 
 state.view = 'history';
 const hisTree = expand(music(baseProps));
 check('history renders', !!hisTree);
-check('history has play-list button', has(hisTree, (n) => cls(n).includes('dshm-col-play') && typeof n.props.onClick === 'function'), 'nodes=' + walk(hisTree).filter((n) => cls(n).includes('chipbtn')).length);
+check('history stats area is the chart form only: toolbar with the range keys, no 简洁 overview band (简洁形态已删)', has(hisTree, (n) => cls(n) === 'dshm-st-bar') && !has(hisTree, (n) => cls(n).includes('dshm-hist-hero')), 'nodes=' + walk(hisTree).filter((n) => cls(n).includes('chipbtn')).length);
 check('history row is clickable', has(hisTree, (n) => /dshm-hrow-click/.test(cls(n)) && typeof n.props.onClick === 'function'));
 check('history row artist clickable', has(hisTree, (n) => /dshm-row-sub-btn/.test(cls(n))));
 /* 历史页必须自己是滚动容器：.dshm-body 不滚动，缺 flex:1;min-height:0;overflow-y:auto 长历史会被裁掉滚不动 */
@@ -792,6 +792,9 @@ check('history page root rendered with scroll class', has(hisTree, (n) => cls(n)
   const hw = withWallMode(() => expand(music(baseProps)));
   check('三十九期 baseline: the 收听历史 wall is made of compact walls and every card is SongTile + the 4-button pill (下一首播放 | 加入末尾 | ♥ | 👎) over the play-key cover',
     sameWallAsHistory(hw) && tilesOf(hw).length >= 2, JSON.stringify({ walls: compactWalls(hw).length, pills: tilesOf(hw).map(pillLabels) }));
+  const hwHead = walk(hw).find((n) => cls(n) === 'dshm-queue-head');
+  const hwPlay = hwHead && walk(hwHead).find((n) => n.type === 'button' && cls(n).split(' ').includes('dshm-col-play'));
+  check('三十九期: the wall header keeps its「播放该列表」button (the 简洁 stats cards it used to sit beside are gone)', !!hwPlay && typeof hwPlay.props.onClick === 'function');
 }
 /* 三十二期：历史行精简——完成度是一小段进度条（role=img + aria-label「听完 n%」），只有没听完整的（<80%）才把数字写出来；日期分组头带细线 */
 {
@@ -814,35 +817,6 @@ check('history page root rendered with scroll class', has(hisTree, (n) => cls(n)
   check('history day heads carry a hairline rule and the time stays on one line (CSS)',
     /\.dshm-hgroup-label::after\{content:'';flex:1;height:1px;background:var\(--dsw-alias-border-l1\);\}/.test(src)
     && /\.dshm-htime\{[^}]*white-space:nowrap;/.test(src) && /\.dshm-hbar\{display:inline-block;width:30px;height:4px;/.test(src));
-}
-/* 三十二期 ⑤：历史统计卡——总览带与双榜单统一成 66% 卡片语言；趋势图带参考线、横轴写周几（今天写 dayToday）；
- * 榜单前三名的名次变成奖牌圆点（dshm-top-rank-1/2/3） */
-{
-  const prev = historyState;
-  const localDay = (k) => { const d = new Date(Date.now() - k * 86400000); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
-  historyState = { ...prev, status: 'ready', error: null, stats: { ...prev.stats, totalPlays: 106, totalSeconds: 20000,
-    daily: [7, 12, 0, 18, 25, 20, 24].map((n, i) => ({ date: localDay(6 - i), plays: n })) } };
-  const tree = expand(music(baseProps));
-  const bars = walk(tree).filter((n) => cls(n).split(' ').includes('dshm-bar-col'));
-  const labels = walk(tree).filter((n) => cls(n).split(' ').includes('dshm-bar-label'));
-  check('trend chart: one column per day, today highlighted and labelled dayToday, the other six are weekday names (not MM-DD)',
-    bars.length === 7 && labels.length === 7 && /\bdshm-bar-col-today\b/.test(cls(bars[6])) && /\bdshm-bar-label-today\b/.test(cls(labels[6])) && labels[6].children[0] === 'dayToday'
-    && labels.slice(0, 6).every((l) => typeof l.children[0] === 'string' && l.children[0] && !/-/.test(l.children[0]) && !/^\d{1,2}$/.test(l.children[0])),
-    JSON.stringify(labels.map((l) => l.children[0])));
-  check('…a zero-play day still gets a column: value reads – and the bar is the stub (dshm-bar-zero)',
-    bars[2].children[0].children[0] === '–' && /\bdshm-bar-zero\b/.test(cls(bars[2].children[1])) && /\bdshm-bar-today\b/.test(cls(bars[6].children[1])), JSON.stringify(bars.map((b) => b.children[1].props.style)));
-  const topRows = walk(tree).filter((n) => /\bdshm-top-row\b/.test(cls(n)));
-  const rankOf = (row) => walk(row).find((n) => /\bdshm-top-rank\b/.test(cls(n)));
-  check('top rows: the first three ranks in each list are medallions (dshm-top-rank-1/2/3), nothing beyond the third',
-    topRows.length === 4 && /\bdshm-top-rank-1\b/.test(cls(rankOf(topRows[0]))) && /\bdshm-top-rank-2\b/.test(cls(rankOf(topRows[1]))) && /\bdshm-top-rank-3\b/.test(cls(rankOf(topRows[2])))
-    && /\bdshm-top-rank-1\b/.test(cls(rankOf(topRows[3]))) && !/dshm-top-rank-[4-9]/.test(src), JSON.stringify(topRows.map((r) => cls(rankOf(r)))));
-  check('history stats cards: 66% card language on the overview band and both lists, gridlines behind the bars, 34px headline, round medallion (CSS)',
-    /\.dshm-hist-hero\{[^}]*background:color-mix\(in srgb,var\(--dsw-alias-bg-layer-1\) 66%,transparent\);/.test(src)
-    && /\.dshm-top-col\{[^}]*background:color-mix\(in srgb,var\(--dsw-alias-bg-layer-1\) 66%,transparent\);/.test(src)
-    && /\.dshm-trend-bars\{[^}]*repeating-linear-gradient\(to top,var\(--dsw-alias-border-l1\) 0 1px,transparent 1px 28px\);/.test(src)
-    && /\.dshm-hist-big\{font-size:34px;font-weight:700;/.test(src)
-    && /\.dshm-top-rank\{[^}]*border-radius:50%;/.test(src) && /\.dshm-top-rank-1\{background:var\(--dsw-alias-brand-primary\);/.test(src));
-  historyState = prev;
 }
 
 /* 历史时间线：历史列表 = 每日时间线（开始时刻 → 节点 → 歌曲）。不去重、不丢条；按开始时刻分日 */
@@ -1183,27 +1157,6 @@ check('history has 2 clickable rows', hisRows.length === 2, 'count=' + hisRows.l
 hisRows[1].props.onClick();
 check('history row 2 queues history list at index 1', plays.length === 2 && plays[1].len === 2 && plays[1].idx === 1,
   JSON.stringify(plays[plays.length - 1]));
-const hisPlayBtn = walk(expand(music(baseProps))).find((n) => cls(n).includes('dshm-col-play') && typeof n.props.onClick === 'function');
-hisPlayBtn.props.onClick();
-check('history play-list button starts at 0', plays.length === 3 && plays[2].idx === 0 && plays[2].len === 2,
-  JSON.stringify(plays[plays.length - 1]));
-
-state.view = 'history';
-const topRows = walk(expand(music(baseProps))).filter((n) => /dshm-top-row-click/.test(cls(n)));
-check('top songs rows are clickable', topRows.length === 2, 'count=' + topRows.length);
-topRows[1].props.onClick();
-check('top songs row queues the chart and jumps to that row', plays.length === 4 && plays[3].len === 2 && plays[3].idx === 1,
-  JSON.stringify(plays[plays.length - 1]));
-
-state.view = 'history';
-const offRows = walk(expand(music(baseProps))).filter((n) => /dshm-top-row-off/.test(cls(n)));
-check('top song missing from library is greyed, not hidden', offRows.length === 1 && offRows[0].props['aria-disabled'] === true,
-  'count=' + offRows.length);
-const beforeOff = plays.length;
-offRows[0].props.onClick();
-check('clicking an unplayable top song does not start playback', plays.length === beforeOff,
-  'plays=' + plays.length);
-
 /* 4c) 十三期修复：随机态下点某一首必须从这一首开始（只打乱后面的队列）；
  * 只有 playAll（shuffleStart）才随机起播；调用方列表里无音频项不能让起点漂移 */
 {
@@ -1495,8 +1448,8 @@ check('floating badge hides the bar controls', !has(collapsedTree, (n) => cls(n)
   check('dot-matrix (plain) preset is fully removed: no CSS rule, no preset entry, no locale key',
     !/data-dshm-bg="plain"\]/.test(src) && !/id: 'plain'/.test(src) && !/bgPlain/.test(src)
     && /const BG_PRESETS = \[\s*\{ id: 'logo', nameKey: 'bgLogo' \},\s*\{ id: 'mist', nameKey: 'bgMist' \},\s*\{ id: 'dune', nameKey: 'bgDune' \},\s*\{ id: 'vinyl', nameKey: 'bgVinyl' \},\s*\];/.test(src));
-  check('history cards transparent (border only) so the wash runs through; other big surfaces 66%; sticky heads frosted',
-    /\.dshm-dislikes\{background:transparent;\}/.test(src) && !/\.dshm-hist-hero,\.dshm-top-col/.test(src)
+  check('other big surfaces 66%; sticky heads frosted (the transparent history stats cards of the removed 简洁形态 are gone)',
+    !/\.dshm-hist-hero|\.dshm-tops\b|\.dshm-dislikes\{/.test(src)
     && /\.dshm-reco-card,\.dshm-acard,\.dshm-prv,\.dshm-prv-body,\.dshm-sync,\.dshm-dl,\.dshm-wcard\{background:color-mix\(in srgb,var\(--dsw-alias-bg-layer-1\) 66%,transparent\);\}/.test(src)
     && /\.dshm-hgroup-label\{background:color-mix\(in srgb,var\(--dsw-alias-bg-base\) 46%,transparent\);backdrop-filter:blur\(12px\);-webkit-backdrop-filter:blur\(12px\);\}/.test(src)
     && /\.dshm-group-head,\.dshm-set-foot\{background:color-mix\(in srgb,var\(--dsw-alias-bg-base\) 82%,transparent\);backdrop-filter:blur\(10px\);-webkit-backdrop-filter:blur\(10px\);\}/.test(src));
@@ -2191,9 +2144,6 @@ dislikeMockCleared = false;
 const bUndo2 = fetchBodies.length;
 await svc.likes.setDislike({ artist: '甲', title: '乙' }, false);
 check('…undoing a dislike leaves an undislike notice', (() => { const n = svc.likes.source.getSnapshot().notice; return !!n && n.kind === 'undislike'; })());
-historyState = { ...historyState, stats: { ...historyState.stats, dislikes: { count: 1, events: 1, songs: [{ title: '不喜欢歌', artist: '某歌手', dislikedAt: Date.now(), inLibrary: true }] } } };
-const histTree = expand(music({ ...realProps, useUi: (sel) => sel({ ...uiStore.getSnapshot(), view: 'history' }) }));
-check('history stats shows the dislike summary block', has(histTree, (n) => cls(n) === 'dshm-dislike-row'));
 
 /* 5w) 喜欢列表同步（设置页）：网易云 / QQ 音乐 / Spotify 三行手风琴 + 新用户分步引导；
  *     连接成功即自动导入；结果 = 一行主结论 + 异常 chip；错误按行归属；「入库」走核实下载。 */
@@ -11908,17 +11858,16 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     delete windowMock.matchMedia;
   }
 }
-/* 5t-a) 收听统计图表：历史服务这一侧（界面在 5t-b）。useChart(range) 记住范围并取数；历史页停在图表形态时 load() 顺带刷新它；
+/* 5t-a) 收听统计图表：历史服务这一侧（界面在 5t-b）。useChart(range) 记住范围并取数；历史页驻留时 load() 顺带刷新它；
  * 切范围期间旧数据留着（loading）；慢的旧请求后到不覆盖；失败进 error；载荷不变不通知。 */
 {
   const P = '收听统计服务：';
   const histSvc = (services['music'] || {}).history;
   const chart = () => histSvc.source.getSnapshot().chart;
-  check(P + '主机有图表接口才开放图表', histSvc.canChart === true, 'canChart=' + histSvc.canChart);
   await histSvc.useChart(null);
   const callsBefore = chartCalls.length;
   await histSvc.load(50);
-  check(P + '简洁形态（useChart(null)）：轮询不取图表', chartCalls.length === callsBefore, JSON.stringify(chartCalls.slice(callsBefore)));
+  check(P + 'useChart(null)：轮询不取图表', chartCalls.length === callsBefore, JSON.stringify(chartCalls.slice(callsBefore)));
   await histSvc.useChart('30d');
   check(P + 'useChart(range)：ready、记住范围、按范围取数', chart().status === 'ready' && chart().range === '30d' && chart().data && chart().data.range === '30d' && chart().loading === false
     && chartCalls.at(-1).includes('range=30d'), JSON.stringify({ status: chart().status, range: chart().range, url: chartCalls.at(-1) }));
@@ -11927,7 +11876,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   await histSvc.useChart('30d');
   await histSvc.load(50);
   un();
-  check(P + '载荷不变不通知订阅者；图表形态下 load() 顺带刷新图表', notified === 0 && chartCalls.at(-1).includes('range=30d'), 'notified=' + notified);
+  check(P + '载荷不变不通知订阅者；驻留时 load() 顺带刷新图表', notified === 0 && chartCalls.at(-1).includes('range=30d'), 'notified=' + notified);
   const before = chart().data;
   const pending = histSvc.useChart('7d');
   check(P + '切范围：旧数据先留着并标 loading（不闪空）', chart().loading === true && chart().data === before && chart().range === '7d', JSON.stringify({ loading: chart().loading, range: chart().range }));
@@ -11948,10 +11897,10 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   await histSvc.useChart(null);
 }
 
-/* 5t-b) 收听统计图表：历史页统计区的第二种形态。默认简洁、内容不变，只多一条工具栏（简洁｜图表；图表形态下多一组时间范围）；
- * 切到图表后七样东西都渲染；形态与范围记在 dsh-music.prefs；切范围写偏好、以新参数取数，新数据到之前旧图压暗继续显示；
- * 失败可重试；空范围 / 空记录各有提示；宿主没有图表接口时不出「图表」。
- * （mock React 的 setter 不生效：形态靠偏好 + 重新渲染验证，点击只验「写进了偏好」。） */
+/* 5t-b) 收听统计图表：历史页统计区只有图表这一种形态（原「简洁」卡片形态与形态开关已删，偏好里不再有 statMode）：
+ * 工具栏只剩时间范围键；七样东西都渲染；范围记在 dsh-music.prefs；切范围写偏好、以新参数取数，新数据到之前旧图压暗继续显示；
+ * 失败可重试；空范围 / 空记录各有提示。
+ * （mock React 的 setter 不生效：范围靠偏好 + 重新渲染验证，点击只验「写进了偏好」。） */
 {
   const P = '收听统计图表：';
   const histSvc = (services['music'] || {}).history;
@@ -11975,25 +11924,26 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     histStatsMock = { totalPlays: 1, totalSeconds: 200, uniqueSongs: 1, uniqueArtists: 1, topSongs: [{ title: '测试歌曲', artist: '测试歌手', trackId: 't1', plays: 1 }], topArtists: [{ name: '测试歌手', plays: 1 }], daily: [], skippedCount: 0, avgCompletion: 0.9 };
     histChartMock = null; chartFailNext = false; chartGate = null;
     localStorage.setItem('dsh-music.prefs', '{}');
-    /* 1) 默认简洁：统计区还是原来那一套 */
+    /* 1) 统计区固定为图表形态：工具栏只有时间范围键（没存过 = 近 30 天选中），没有形态键、没有简洁形态的总览带 */
     let tree = render();
-    const mode = segOf(tree, 'statModeLabel');
-    check(P + '默认简洁：有工具栏和形态键（「简洁」选中），统计区还是原来那一套（总览带在、图表不在），没有时间范围键',
-      one(tree, 'dshm-st-bar') === 1 && !!mode && mode.children.map((b) => b.props.children + (b.props['aria-checked'] ? '*' : '')).join(',') === 'statModeSimple*,statModeChart'
-      && one(tree, 'dshm-hist-hero') === 1 && one(tree, 'dshm-st-charts') === 0 && !segOf(tree, 'statRangeLabel'),
-      JSON.stringify(mode && mode.children.map((b) => [b.props.children, b.props['aria-checked']])));
-    /* 2) 点「图表」→ 写偏好 */
-    mode.children[1].props.onClick();
-    check(P + '点「图表」记进偏好', prefs().statMode === 'chart', JSON.stringify(prefs()));
+    const range0 = segOf(tree, 'statRangeLabel');
+    check(P + '默认：工具栏 + 时间范围键（5 档，近 30 天选中），没有形态键、没有简洁形态的总览带，偏好里不写形态',
+      one(tree, 'dshm-st-bar') === 1 && !segOf(tree, 'statModeLabel') && !!range0 && range0.children.length === 5
+      && range0.children.filter((b) => b.props['aria-checked']).map((b) => b.props.children).join(',') === 'statRange30d'
+      && one(tree, 'dshm-hist-hero') === 0 && prefs().statMode === undefined,
+      JSON.stringify(range0 && range0.children.map((b) => [b.props.children, b.props['aria-checked']])));
+    check(P + '简洁形态删干净：源码里没有形态开关、总览带、趋势柱、常听卡、不喜欢卡的类名 / 文案键 / 偏好键，也没有 canChart 退路',
+      !/statMode|statsBlock|dshm-hist-hero|dshm-hist-big|dshm-trend-|dshm-bar-col|dshm-bar-val|dshm-tops\b|dshm-top-col\b|dshm-top-title|dshm-top-meter|dshm-top-row-click|dshm-top-row-off|dshm-top-row-artist|dshm-dislikes\b|dshm-dislike-undo|histSummary|statDaily|canChart/.test(src), '');
+    /* 2) 按偏好里的范围取数（没存过 = 近 30 天） */
     await histSvc.useChart('30d');
     await tick();
     tree = render();
     const payload = snap().data;
     const kpis = find(tree, 'dshm-st-kpi');
-    check(P + '图表形态按偏好里的范围取数（没存过 = 近 30 天）', snap().status === 'ready' && !!payload && payload.range === '30d' && chartCalls.at(-1).includes('range=30d')
+    check(P + '按偏好里的范围取数（没存过 = 近 30 天）', snap().status === 'ready' && !!payload && payload.range === '30d' && chartCalls.at(-1).includes('range=30d')
       && prefs().statRange === undefined, JSON.stringify({ status: snap().status, prefs: prefs() }));
     /* 3) 四样东西 */
-    check(P + '四样东西都渲染：6 张指标卡 / 面积图 / 树图 / 榜单；节律格 / 年历 / 直方图已移除；简洁形态的总览带让位',
+    check(P + '四样东西都渲染：6 张指标卡 / 面积图 / 树图 / 榜单；节律格 / 年历 / 直方图已移除；简洁形态的总览带不再出现',
       kpis.length === 6 && one(tree, 'dshm-st-area') === 1 && one(tree, 'dshm-st-heat-grid') === 0 && one(tree, 'dshm-st-cal-grid') === 0
       && one(tree, 'dshm-st-tree') === 1 && one(tree, 'dshm-st-hist') === 0 && find(tree, 'dshm-st-rank-row').length === payload.topSongs.length
       && one(tree, 'dshm-hist-hero') === 0 && !noteOf(tree),
@@ -12024,9 +11974,13 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       && leaves.filter((l) => l.props.disabled).length === payload.topSongs.filter((x) => !x.trackId).length
       && leaves.filter((l) => l.props.disabled).every((l) => !cls(l).includes('dshm-st-leaf-cover') && one(l, 'dshm-st-leaf-txt-plain') === 1 && one(l, 'dshm-st-leaf-name') === 1),
       JSON.stringify({ n: leaves.length, area: Math.round(leafArea) }));
-    /* 4) 点树图的块、点榜单行 = 从这首开始播放本榜 */
+    /* 4)「播放本榜」、点树图的块、点榜单行 = 从这首开始播放本榜 */
     libState = { status: 'ready', tracks: [T1, T2], error: null };
     tree = render();
+    const playAll = walk(find(tree, 'dshm-st-charts')[0]).find((n) => n.type === 'button' && cls(n).split(' ').includes('dshm-col-play'));
+    playAll.props.onClick();
+    check(P + '榜单的「播放本榜」键：榜单里能播的按名次排成队列、从第一首开始', played.length === 1 && played[0][0] === 't1,t2' && played[0][1] === 0, JSON.stringify(played));
+    played.length = 0;
     find(tree, 'dshm-st-leaf').find((l) => !l.props.disabled).props.onClick();
     const rows = find(tree, 'dshm-st-rank-row');
     rows[0].props.onClick();
@@ -12036,7 +11990,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       && textOf(rows[0]).includes('statMoveNew') && textOf(rows[0]).includes('9 playsUnit') && textOf(rows[1]).includes('▼'), JSON.stringify(rows.map(textOf)));
     /* 5) 切范围 */
     const range = segOf(tree, 'statRangeLabel');
-    check(P + '图表形态有时间范围键（5 档），当前档选中', !!range && range.children.length === 5 && range.children.filter((b) => b.props['aria-checked']).map((b) => b.props.children).join(',') === 'statRange30d',
+    check(P + '有时间范围键（5 档），当前档选中', !!range && range.children.length === 5 && range.children.filter((b) => b.props['aria-checked']).map((b) => b.props.children).join(',') === 'statRange30d',
       JSON.stringify(range && range.children.map((b) => [b.props.children, b.props['aria-checked']])));
     range.children[0].props.onClick();
     const pending = histSvc.useChart(prefs().statRange);
@@ -12045,8 +11999,8 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     await pending;
     await tick();
     tree = render();
-    check(P + '新数据到了：图跟着换、不再压暗；形态与范围都记在 dsh-music.prefs', snap().data.range === '7d' && one(tree, 'dshm-st-kpi') === 6 && one(tree, 'dshm-st-stale') === 0
-      && chartCalls.at(-1).includes('range=7d') && prefs().statMode === 'chart' && prefs().statRange === '7d', JSON.stringify({ range: snap().data.range, prefs: prefs() }));
+    check(P + '新数据到了：图跟着换、不再压暗；范围记在 dsh-music.prefs、不写形态', snap().data.range === '7d' && one(tree, 'dshm-st-kpi') === 6 && one(tree, 'dshm-st-stale') === 0
+      && chartCalls.at(-1).includes('range=7d') && prefs().statRange === '7d' && prefs().statMode === undefined, JSON.stringify({ range: snap().data.range, prefs: prefs() }));
     /* 6) 失败与重试（先等上一次渲染带起来的后台刷新落定：它晚一步启动的话会把这次布置的失败顶掉） */
     await tick();
     /* 和偏好里同一个范围：渲染时副作用会按偏好再取一次，换了范围就把失败状态冲掉了 */
@@ -12072,11 +12026,8 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     tree = render();
     check(P + '记录为空：提示「还没有播放记录」，口径行不写记录起点',
       textOf(noteOf(tree)) === 'statEmptyAll' && textOf(walk(tree).find((n) => cls(n) === 'dshm-st-scope')) === 'statScopeEmpty', JSON.stringify({ note: textOf(noteOf(tree)) }));
-    /* 8) 宿主没有图表接口 */
+    /* 8)（原「宿主没有图表接口只能简洁」的退路随简洁形态一起删除：统计区只有图表一种形态，api.historyChart 随包恒在） */
     histChartMock = null;
-    tree = render({ history: { ...histSvc, canChart: false, useChart: undefined } });
-    check(P + '宿主没有图表接口：没有形态键，偏好里存着图表也按简洁显示',
-      !segOf(tree, 'statModeLabel') && one(tree, 'dshm-hist-hero') === 1 && one(tree, 'dshm-st-charts') === 0 && one(tree, 'dshm-st-bar') === 1, JSON.stringify({ hero: one(tree, 'dshm-hist-hero'), charts: one(tree, 'dshm-st-charts') }));
     /* 9) 榜单的另两个页签 */
     await histSvc.useChart('7d');
     libState = { status: 'ready', tracks: [T1, T2, T3], error: null };
@@ -12093,7 +12044,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     check(P + '榜单「歌手」页签：按歌手排，行里是头像 + sparkline', find(tree, 'dshm-st-rank-row').length === payload.topArtists.length && textOf(find(tree, 'dshm-st-rank-row')[0]).includes('测试歌手')
       && one(tree, 'dshm-st-move-flat') >= 1, JSON.stringify(find(tree, 'dshm-st-rank-row').map(textOf)));
     /* 10) 文案与样式 */
-    const keys = ['statTitle', 'statModeLabel', 'statModeSimple', 'statModeChart', 'statRangeLabel', 'statRange7d', 'statRange30d', 'statRange90d', 'statRangeYtd', 'statRangeAll',
+    const keys = ['statTitle', 'statRangeLabel', 'statRange7d', 'statRange30d', 'statRange90d', 'statRangeYtd', 'statRangeAll',
       'statListened', 'statStreak', 'statDayUnit', 'statStreakLongest', 'statDeltaHint', 'statDeltaPp', 'statDeltaFlat', 'statCardDaily', 'statCardTreemap',
       'statCardRank', 'statRankLabel', 'statTabSongs', 'statTabArtists', 'statTabAlbums', 'statKeyCur', 'statKeyPrev', 'statKeyAvg', 'statPartial', 'statReadDay',
       'statPrevPlays', 'statReadLeaf', 'statTreeSummary', 'statAreaSummary', 'statUnknownAlbum',

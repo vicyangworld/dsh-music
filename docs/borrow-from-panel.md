@@ -245,7 +245,7 @@
 
 **panel 怎么做**：`listeningRank(range)` + `reportPlayback` 播放上报。
 
-**本项目做法**：没有另写「上报」——主机直接聚合收听历史（`bundle/host/history.js:176-181`，`GET /dsh-music/api/history/stats` 给 `topSongs` / `topArtists` 各 10 个），数据来源只有 `history.jsonl` 一份；历史页把它做成「常听歌曲 / 常听歌手」两栏，前三名带奖牌名次。
+**本项目做法**：没有另写「上报」——主机直接聚合收听历史（`bundle/host/history.js:176-181`，`GET /dsh-music/api/history/stats` 给 `topSongs` / `topArtists` 各 10 个），数据来源只有 `history.jsonl` 一份；历史页把它做成「常听歌曲 / 常听歌手」两栏，前三名带奖牌名次（0.8.29 起统计区换成图表形态，榜单复用同一套名次样式；原「简洁」两栏卡片形态已删）。
 
 ### 14. 对话输入框里的播放控制 — 已落地（2026-12-10，`7bfd944`；边界与接线修复 `c897429`；2026-12-11 改版成一枚图标 + 迷你播放页；四次调整：页底控制区摆满；五次调整：并成一行）
 

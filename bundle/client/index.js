@@ -352,7 +352,6 @@ window.__ModuleLoader__.load({
       dislikeBtn: '不喜欢',
       undislikeBtn: '取消不喜欢',
       undislikedBtn: '已标记不喜欢，点击取消',
-      statDislikes: '不喜欢',
       dislikesTitle: '不喜欢的歌',
       dislikesEmpty: '还没有标记不喜欢的歌',
       /* 九期：名单入口与弹窗（取消喜欢名单 / 不喜欢名单） */
@@ -535,9 +534,7 @@ window.__ModuleLoader__.load({
       statSkipped: '跳过次数',
       statCompletion: '平均完整度',
       trendTitle: '近 7 天',
-      topSongs: '常听歌曲',
       topUnplayable: '该歌曲当前不在曲库，无法播放',
-      topArtists: '常听歌手',
       playsUnit: '次',
       modeOne: '单曲循环',
       modeOrder: '顺序播放',
@@ -905,11 +902,7 @@ window.__ModuleLoader__.load({
       historySkipped: '跳过',
       historyComplete: '完整度',
       verified: '已核实',
-      statDaily: '最近 7 天播放',
       statTitle: '统计',
-      statModeLabel: '统计的显示方式',
-      statModeSimple: '简洁',
-      statModeChart: '图表',
       statRangeLabel: '统计的时间范围',
       statRange7d: '近 7 天',
       statRange30d: '近 30 天',
@@ -1029,9 +1022,6 @@ window.__ModuleLoader__.load({
       lyricsClickHint: '点击歌词跳转',
       tabNowQueue: '接下来播放',
       searchMatchedCount: '匹配 {shown} / {total} 首',
-      histSummaryFoot: '{songs} 首歌 · {artists} 位歌手 · 平均完整度 {pct}%',
-      histSummarySkip: '{n} 次跳过',
-      histSummaryDislike: '{n} 首不喜欢',
       panelCrashedTitle: '音乐面板出了点问题',
       panelCrashedBody: '这一页渲染时出错，已在这里兜住：其他页面和迷你播放条不受影响。',
       panelCrashedReset: '回到曲库',
@@ -1394,7 +1384,6 @@ window.__ModuleLoader__.load({
       dislikeBtn: 'Dislike',
       undislikeBtn: 'Undo dislike',
       undislikedBtn: 'Marked as disliked — click to undo',
-      statDislikes: 'Disliked',
       dislikesTitle: 'Disliked songs',
       dislikesEmpty: 'Nothing disliked yet',
       dislikesEntry: 'Disliked songs ({n})',
@@ -1572,9 +1561,7 @@ window.__ModuleLoader__.load({
       statSkipped: 'Skipped',
       statCompletion: 'Avg completion',
       trendTitle: 'Last 7 days',
-      topSongs: 'Most played songs',
       topUnplayable: 'This song is not in your library right now',
-      topArtists: 'Most played artists',
       playsUnit: 'plays',
       modeOne: 'Repeat one',
       modeOrder: 'In order',
@@ -1934,11 +1921,7 @@ window.__ModuleLoader__.load({
       historySkipped: 'Skipped',
       historyComplete: 'Completion',
       verified: 'Verified',
-      statDaily: 'Plays in the last 7 days',
       statTitle: 'Stats',
-      statModeLabel: 'How stats are shown',
-      statModeSimple: 'Simple',
-      statModeChart: 'Charts',
       statRangeLabel: 'Stats time range',
       statRange7d: 'Last 7 days',
       statRange30d: 'Last 30 days',
@@ -2054,9 +2037,6 @@ window.__ModuleLoader__.load({
       lyricsClickHint: 'Click a line to seek',
       tabNowQueue: 'Up next',
       searchMatchedCount: '{shown} / {total} matched',
-      histSummaryFoot: '{songs} songs · {artists} artists · {pct}% avg completion',
-      histSummarySkip: '{n} skipped',
-      histSummaryDislike: '{n} disliked',
       panelCrashedTitle: 'The music panel hit an error',
       panelCrashedBody: 'This view failed to render. It was caught here, so the other pages and the mini player keep working.',
       panelCrashedReset: 'Back to library',
@@ -4319,12 +4299,10 @@ window.__ModuleLoader__.load({
 .dshm-dislike-btn-on,.dshm-dislike-btn-on:hover{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-active);}
 .dshm-removed-del{color:var(--dsw-alias-state-error-primary);}
 .dshm-removed-del:hover:not(:disabled){color:var(--dsw-alias-state-error-primary);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 10%,transparent);}
-.dshm-dislikes{margin-top:16px;padding:14px 12px 10px;border-radius:14px;background:var(--dsw-alias-bg-base);border:1px solid var(--dsw-alias-border-l1);}
 .dshm-dislike-row{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:9px;font-size:12.5px;color:var(--dsw-alias-label-secondary);}
 .dshm-dislike-row:hover{background:var(--dsw-alias-interactive-bg-hover);}
 .dshm-dislike-name{flex:1;min-width:0;color:var(--dsw-alias-label-primary);}
 .dshm-dislike-date{flex:none;font-variant-numeric:tabular-nums;}
-.dshm-dislike-undo{flex:none;}
 .dshm-playround{appearance:none;border:0;width:30px;height:30px;border-radius:50%;background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-inverted);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0;flex:none;transition:background .13s,transform .1s;}
 .dshm-playround:hover{background:var(--dsw-alias-button-primary-hover);transform:scale(1.06);}
 .dshm-playround:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;}
@@ -4384,47 +4362,9 @@ window.__ModuleLoader__.load({
 /* 历史页自己就是滚动容器（同 reco/apage）：.dshm-body 不滚动，缺了这条长历史会被裁掉且滚不动；
    日期分组标签的 position:sticky 也依赖这个容器才能吸顶 */
 .dshm-history-page{flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--dsw-alias-scrollbar-bg-l2) transparent;width:100%;max-width:var(--dshm-axis);margin:0 auto;padding:0 0 28px;}
-/* 顶部留白放在 hero 的 margin 上而不是滚动容器 padding-top：否则吸顶的日期标签会停在
+/* 顶部留白放在统计工具栏的 margin 上而不是滚动容器 padding-top：否则吸顶的日期标签会停在
    padding 下缘、上方露出一条滚动中的行 */
-.dshm-hist-hero{display:grid;grid-template-columns:minmax(260px,1fr) minmax(300px,420px);gap:20px 32px;align-items:stretch;margin:16px 0 0;padding:22px 26px;border-radius:16px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 66%,transparent);border:1px solid var(--dsw-alias-border-l1);}
-.dshm-hist-hero-solo{grid-template-columns:1fr;}
-.dshm-hist-overview{display:flex;flex-direction:column;justify-content:space-between;min-width:0;}
-.dshm-hist-main{display:flex;align-items:flex-end;gap:36px;flex-wrap:wrap;}
-.dshm-hist-big-item{display:flex;flex-direction:column;gap:5px;}
-.dshm-hist-big-label{font-size:12px;font-weight:500;letter-spacing:0;color:var(--dsw-alias-label-tertiary);}
-.dshm-hist-big{font-size:34px;font-weight:700;letter-spacing:-.6px;color:var(--dsw-alias-label-primary);font-variant-numeric:tabular-nums;line-height:1.05;display:inline-flex;align-items:baseline;}
-.dshm-hist-big-unit{font-size:13.5px;font-weight:500;letter-spacing:0;color:var(--dsw-alias-label-secondary);margin:0 6px 0 3px;}
-.dshm-hist-big-unit:last-child{margin-right:0;}
-.dshm-hist-foot{font-size:12.5px;color:var(--dsw-alias-label-secondary);margin:14px 0 0;line-height:1.5;}
-.dshm-hist-foot b{font-weight:600;color:var(--dsw-alias-label-primary);}
-.dshm-trend-wrap{display:flex;flex-direction:column;min-width:0;}
-.dshm-trend-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:10px;}
-.dshm-trend-title{font-size:12px;font-weight:500;color:var(--dsw-alias-label-tertiary);}
-.dshm-trend-sum{font-size:12px;color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums;}
-.dshm-trend-bars{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;height:84px;align-items:end;border-bottom:1px solid var(--dsw-alias-border-l1);background-image:repeating-linear-gradient(to top,var(--dsw-alias-border-l1) 0 1px,transparent 1px 28px);}
-.dshm-bar-col{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%;min-width:0;}
-.dshm-bar-val{font-size:11px;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums;line-height:1;}
-.dshm-bar-col-today .dshm-bar-val{color:var(--dsw-alias-brand-primary);font-weight:600;}
-.dshm-bar{width:26px;max-width:100%;border-radius:6px 6px 0 0;background:color-mix(in srgb,var(--dsw-alias-label-primary) 24%,transparent);min-height:4px;transition:background .15s,height .15s;}
-.dshm-bar-col:hover .dshm-bar{background:color-mix(in srgb,var(--dsw-alias-label-primary) 46%,transparent);}
-.dshm-bar-today,.dshm-bar-col:hover .dshm-bar-today{background:var(--dsw-alias-brand-primary);}
-.dshm-bar-zero{background:var(--dsw-alias-border-l2);opacity:1;min-height:2px;height:2px!important;}
-.dshm-trend-axis{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin-top:6px;}
-.dshm-bar-label{font-size:11px;color:var(--dsw-alias-label-tertiary);text-align:center;font-variant-numeric:tabular-nums;}
-.dshm-bar-label-today{color:var(--dsw-alias-brand-primary);font-weight:600;}
-.dshm-tops{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px;}
-.dshm-top-col{display:flex;flex-direction:column;gap:2px;min-width:0;padding:16px 14px 12px;border-radius:16px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 66%,transparent);border:1px solid var(--dsw-alias-border-l1);}
-.dshm-top-title{height:28px;font-size:13px;font-weight:600;color:var(--dsw-alias-label-primary);padding:0 6px;margin-bottom:6px;display:flex;align-items:center;gap:6px;}
-.dshm-top-title .dshm-col-play{margin-left:auto;}
 .dshm-top-row{display:flex;align-items:center;gap:10px;height:46px;padding:0 8px;border-radius:10px;font-size:13px;min-width:0;outline:none;}
-.dshm-top-row-click{cursor:pointer;}
-.dshm-top-row-click:hover{background:var(--dsw-alias-interactive-bg-hover);}
-.dshm-top-row-click:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px;}
-.dshm-top-row-artist{appearance:none;border:0;background:transparent;font:inherit;color:inherit;text-align:left;width:100%;cursor:pointer;outline:none;}
-.dshm-top-row-artist:hover{background:var(--dsw-alias-interactive-bg-hover);}
-.dshm-top-row-artist:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px;}
-.dshm-top-row-off{opacity:.55;cursor:not-allowed;}
-.dshm-top-row-off:hover{background:transparent;}
 .dshm-top-row:hover{background:var(--dsw-alias-interactive-bg-hover);}
 .dshm-top-rank{width:22px;height:22px;flex:none;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;font-size:11.5px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-tertiary);}
 .dshm-top-rank-hi{color:var(--dsw-alias-label-secondary);}
@@ -4432,12 +4372,8 @@ window.__ModuleLoader__.load({
 .dshm-top-rank-2,.dshm-top-rank-3{background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-primary);}
 .dshm-top-info{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:1px;}
 .dshm-top-name{color:var(--dsw-alias-label-primary);font-weight:500;line-height:1.25;}
-.dshm-top-row-artist .dshm-top-name{flex:1;min-width:0;}
 .dshm-top-sub{color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:1.25;}
-.dshm-top-meter{width:52px;height:5px;border-radius:99px;background:var(--dsw-alias-bg-layer-3);overflow:hidden;flex:none;}
-.dshm-top-meter>span{display:block;height:100%;border-radius:99px;background:color-mix(in srgb,var(--dsw-alias-label-primary) 52%,transparent);}
 .dshm-top-row .dshm-count{margin-left:auto;min-width:44px;text-align:right;flex:none;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-tertiary);}
-.dshm-top-meter+.dshm-count{margin-left:0;}
 .dshm-hgroup{margin-top:14px;}
 /* 三十二期：按日分组头 = 日期 + 数量 + 一条细线（与封面墙的组头同一语言），仍吸顶 */
 .dshm-hgroup-label{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--dsw-alias-bg-base);margin-bottom:2px;font-size:12.5px;font-weight:620;color:var(--dsw-alias-label-secondary);}
@@ -4447,12 +4383,7 @@ window.__ModuleLoader__.load({
 .dshm-hbadge-mid{color:var(--dsw-alias-state-warn-primary);font-weight:500;}
 .dshm-hbadge-low{color:var(--dsw-alias-label-tertiary);}
 .dshm-hrow-info{flex:1;min-width:0;}
-@media (max-width:860px){
-  .dshm-hist-hero{grid-template-columns:1fr;padding:16px 18px;}
-  .dshm-top-meter{display:none;}
-}
 @media (max-width:680px){
-  .dshm-tops{grid-template-columns:1fr;}
   .dshm-hrow .dshm-hskip,.dshm-hrow .dshm-htime{display:none;}
   .dshm-hrow-meta{grid-template-columns:30px 38px;}
 }
@@ -4720,9 +4651,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
    sticky heads frost instead of going solid. Floating UI (toast/menu/modal/drawer)
    stays opaque on purpose. */
 .dshm-reco-card,.dshm-acard,.dshm-prv,.dshm-prv-body,.dshm-sync,.dshm-dl,.dshm-wcard{background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 66%,transparent);}
-/* 历史页：统计卡 / 常听卡 / 不喜欢卡全部只留描边不铺底，背景整片透出来；
-   sticky 日期头不能全透明（滚动时行会透进文字），改成 46% 底色 + 12px 磨砂。 */
-.dshm-dislikes{background:transparent;}
+/* 历史页 sticky 日期头不能全透明（滚动时行会透进文字），改成 46% 底色 + 12px 磨砂。 */
 .dshm-hgroup-label{background:color-mix(in srgb,var(--dsw-alias-bg-base) 46%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);}
 .dshm-group-head,.dshm-set-foot{background:color-mix(in srgb,var(--dsw-alias-bg-base) 82%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);}
 @media (prefers-reduced-motion:reduce){
@@ -4755,11 +4684,10 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
   box-shadow:0 3px 8px #22232a44;
 }
 
-/* 收听统计图表模式（简洁形态的规则不动）：工具栏、指标卡、面积图、树图、榜单。颜色只用现有令牌 */
+/* 收听统计图表：工具栏、指标卡、面积图、树图、榜单。颜色只用现有令牌 */
 .dshm-st-bar{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;margin:16px 2px 12px;}
 .dshm-st-bar-title{font-size:13px;font-weight:600;color:var(--dsw-alias-label-primary);}
 .dshm-st-bar-ctl{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
-.dshm-st-body>.dshm-hist-hero{margin-top:0;}
 .dshm-st-charts{display:flex;flex-direction:column;gap:12px;min-width:0;}
 .dshm-st-stale{opacity:.45;transition:opacity .18s;}
 .dshm-st-kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;}
@@ -6513,11 +6441,10 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         if (refreshTimer) return;
         refreshTimer = setTimeout(() => { refreshTimer = null; load(lastLimit); }, 300);
       }
-      /* 收听统计图表模式。历史页停在「图表」形态时 useChart(range) 记下当前范围，之后每次 load() 顺带刷新它——
-       * 15 秒轮询和播放事件触发的 refreshSoon 都走 load，不另起定时器；切回简洁时 useChart(null) 就不再取。
+      /* 收听统计图表。历史页驻留期间 useChart(range) 记下当前范围，之后每次 load() 顺带刷新它——
+       * 15 秒轮询和播放事件触发的 refreshSoon 都走 load，不另起定时器；离开历史页时 useChart(null) 就不再取。
        * 切范围期间旧数据留在 store 里（loading = true，界面压暗继续显示），新数据到了再换；
        * 请求带序号，慢的旧请求后到时不覆盖新范围的数据；载荷没变不通知（和 events / stats 同一条规矩）。 */
-      const canChart = typeof api.historyChart === 'function';
       let chartRange = null;
       let chartSeq = 0;
       let chartSig = null;
@@ -6544,11 +6471,11 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         store.set({ chart: { status: 'ready', range, data, error: null, loading: false } });
       }
       function useChart(range) {
-        chartRange = canChart && range ? range : null;
+        chartRange = range || null;
         return chartRange ? loadChart(chartRange) : Promise.resolve();
       }
       function dispose() { if (refreshTimer) { clearTimeout(refreshTimer); refreshTimer = null; } }
-      return { source: store, load, refreshSoon, dispose, useChart, canChart };
+      return { source: store, load, refreshSoon, dispose, useChart };
     }
 
     /* ================================================================
@@ -16672,7 +16599,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
     }
 
     /* ================================================================
-     * 11a-bis. 收听统计图表模式（历史页统计区的第二种形态；简洁形态见 HistoryView 的 statsBlock，不动）
+     * 11a-bis. 收听统计图表（历史页统计区的唯一形态；原「简洁」卡片形态与形态开关已删）
      * 数据来自 GET /dsh-music/api/history/stats?range=…（主机 chartStats）。四样东西全部手写，不引图表库：
      * 指标卡 / 面积图 / 矩形树图 / 榜单（条形 + sparkline + 名次变动）。
      * 规矩：本期只用品牌色和灰；悬停或键盘聚焦只更新本卡的读数行，不出浮动气泡；
@@ -16681,10 +16608,10 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
     const STAT_RANGES = ['7d', '30d', '90d', 'ytd', 'all'];
     const STAT_RANGE_KEYS = { '7d': 'statRange7d', '30d': 'statRange30d', '90d': 'statRange90d', ytd: 'statRangeYtd', all: 'statRangeAll' };
 
-    /* 形态（简洁 / 图表）与时间范围记在 dsh-music.prefs 里，不新增存储键；默认简洁、近 30 天 */
-    function readStatPrefs() {
+    /* 时间范围记在 dsh-music.prefs 里，不新增存储键；默认近 30 天 */
+    function readStatRange() {
       const p = readPrefs();
-      return { mode: p.statMode === 'chart' ? 'chart' : 'simple', range: STAT_RANGES.indexOf(p.statRange) >= 0 ? p.statRange : '30d' };
+      return STAT_RANGES.indexOf(p.statRange) >= 0 ? p.statRange : '30d';
     }
     const statInt = (n) => String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
     /* 「某天本地正午」的时间戳当这一天的记号：加减天数一律走 Date 构造器，夏令时那天也认得出是同一天 */
@@ -16806,15 +16733,11 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         h('i', { className: cx('dshm-st-key', it.kind && 'dshm-st-key-' + it.kind) }), it.label)));
     }
 
-    function StatToolbar({ t, mode, range, canChart, onMode, onRange }) {
+    function StatToolbar({ t, range, onRange }) {
       return h('div', { className: 'dshm-st-bar' },
         h('span', { className: 'dshm-st-bar-title' }, t('statTitle')),
-        canChart ? h('div', { className: 'dshm-st-bar-ctl' },
-          mode === 'chart'
-            ? h(SettingSegmented, { ariaLabel: t('statRangeLabel'), value: range, onChange: onRange, options: STAT_RANGES.map((r) => ({ value: r, label: t(STAT_RANGE_KEYS[r]) })) })
-            : null,
-          h(SettingSegmented, { ariaLabel: t('statModeLabel'), value: mode, onChange: onMode,
-            options: [{ value: 'simple', label: t('statModeSimple') }, { value: 'chart', label: t('statModeChart') }] })) : null);
+        h('div', { className: 'dshm-st-bar-ctl' },
+          h(SettingSegmented, { ariaLabel: t('statRangeLabel'), value: range, onChange: onRange, options: STAT_RANGES.map((r) => ({ value: r, label: t(STAT_RANGE_KEYS[r]) })) })));
     }
 
     function KpiTiles({ t, data }) {
@@ -17094,11 +17017,10 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const playing = usePlayer ? usePlayer((st) => !!st.playing) : false;
       const currentId = usePlayer ? usePlayer((st) => (st.track && st.track.id) || null) : null;
       const tracks = useLibrary ? useLibrary((st) => st.tracks) : [];
-      /* 收听统计图表模式：形态与范围记在偏好里（默认简洁）；宿主没有图表接口时只能简洁 */
-      const [statPrefs, setStatPrefs] = useState(readStatPrefs);
-      const chartMode = history.canChart === true && statPrefs.mode === 'chart';
+      /* 收听统计图表：统计区只有图表这一种形态，时间范围记在偏好里（默认近 30 天） */
+      const [statRange, setStatRange] = useState(readStatRange);
       const chart = s.chart || { status: 'idle', range: null, data: null, error: null, loading: false };
-      const chooseStat = (patch) => { writePrefs(patch); setStatPrefs(readStatPrefs()); };
+      const chooseRange = (next) => { writePrefs({ statRange: next }); setStatRange(readStatRange()); };
       /* 进页即拉取；驻留期间 15s 低频轮询兜底（本机播放事件另由 report→refreshSoon 即时推送，
        * 轮询只为覆盖其它窗口写入的事件；载荷不变时 store 不通知，无重渲染开销）。 */
       useEffect(() => {
@@ -17106,149 +17028,16 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         const timer = setInterval(() => history.load(50), 15000);
         return () => clearInterval(timer);
       }, []);
-      /* 停在「图表」形态时告诉历史服务当前范围（之后每次 load() 顺带刷新图表）；离开图表形态就不再取 */
+      /* 把当前范围告诉历史服务（之后每次 load() 顺带刷新图表）；离开历史页就不再取 */
       useEffect(() => {
-        if (typeof history.useChart !== 'function') return undefined;
-        history.useChart(chartMode ? statPrefs.range : null);
+        history.useChart(statRange);
         return () => history.useChart(null);
-      }, [chartMode, statPrefs.range]);
-      const stats = s.stats;
+      }, [statRange]);
       const coverOf = (ev) => {
         const tr = ev.trackId && tracks.find((x) => x.id === ev.trackId);
         /* 在线曲不在曲库：用它落库的封面快照兜底 */
         return tr && tr.coverUrl ? tr.coverUrl : ((ev && ev.coverUrl) || null);
       };
-      const trackForTop = (it) => (it && ((it.trackId && tracks.find((x) => x.id === it.trackId)) || (it.id && tracks.find((x) => x.id === it.id)))) || null;
-      const topTracks = [];
-      for (const it of (stats && stats.topSongs) || []) {
-        const tr = trackForTop(it);
-        if (tr && !topTracks.some((x) => x.id === tr.id)) topTracks.push(tr);
-      }
-      const playTopSong = (it) => {
-        const tr = trackForTop(it);
-        if (!tr) return;
-        const idx = topTracks.findIndex((x) => x.id === tr.id);
-        player.playTracks(topTracks, idx >= 0 ? idx : 0);
-      };
-      const daily = (stats && stats.daily) || [];
-      const maxDaily = Math.max(1, ...daily.map((d) => d.plays || 0));
-      const dailySum = daily.reduce((acc, d) => acc + (d.plays || 0), 0);
-      /* 宿主 /history/stats 的真实字段 */
-      const plays = (stats && stats.totalPlays) || 0;
-      const totalSeconds = (stats && stats.totalSeconds) || 0;
-      const songs = (stats && stats.uniqueSongs) || 0;
-      const artists = (stats && stats.uniqueArtists) || 0;
-      const skipped = (stats && stats.skippedCount) || 0;
-      const completion = Math.round(((stats && stats.avgCompletion) || 0) * 100);
-      const dislikes = (stats && stats.dislikes && stats.dislikes.songs) || [];
-      const maxTopSong = Math.max(1, ...((stats && stats.topSongs) || []).map((x) => x.plays || 0));
-      const maxTopArtist = Math.max(1, ...((stats && stats.topArtists) || []).map((x) => x.plays || 0));
-      const showPlaysUnit = t('playsUnit') && t('playsUnit').toLowerCase() !== String(t('statPlays') || '').toLowerCase();
-      const renderDuration = (sec) => fmtDuration(sec, t).split(/(\d+)/).map((part, idx) => {
-        if (!part) return null;
-        if (/^\d+$/.test(part)) return part;
-        const unit = part.trim();
-        return unit ? h('span', { key: idx, className: 'dshm-hist-big-unit' }, unit) : null;
-      });
-      const todayKey = fmtDay(Date.now());
-      const weekdayOf = (iso) => {
-        const dt = new Date(iso + 'T00:00:00');
-        if (Number.isNaN(dt.getTime())) return iso.slice(5);
-        return dt.toLocaleDateString(undefined, { weekday: 'short' });
-      };
-
-      /* 三幕结构：顶部浅底总览带（左主角数字 + 右 7 天趋势）→ 等高双卡排行 → 账本式对齐时间线 */
-      const statsBlock = stats ? h(React.Fragment, null,
-        h('section', { className: cx('dshm-hist-hero', !daily.length && 'dshm-hist-hero-solo') },
-          h('div', { className: 'dshm-hist-overview' },
-            h('div', { className: 'dshm-hist-main' },
-              h('div', { className: 'dshm-hist-big-item' },
-                h('span', { className: 'dshm-hist-big-label' }, t('statPlays')),
-                h('span', { className: 'dshm-hist-big' }, String(plays), showPlaysUnit ? h('span', { className: 'dshm-hist-big-unit' }, t('playsUnit')) : null)),
-              h('div', { className: 'dshm-hist-big-item' },
-                h('span', { className: 'dshm-hist-big-label' }, t('statSeconds')),
-                h('span', { className: 'dshm-hist-big' }, renderDuration(totalSeconds)))),
-            h('p', { className: 'dshm-hist-foot' },
-              fmt(t('histSummaryFoot'), { songs, artists, pct: completion }),
-              skipped ? ' · ' + fmt(t('histSummarySkip'), { n: skipped }) : '',
-              dislikes.length ? ' · ' + fmt(t('histSummaryDislike'), { n: dislikes.length }) : '')),
-          daily.length ? h('div', { className: 'dshm-trend-wrap', role: 'img', 'aria-label': t('statDaily') || '7 days' },
-            h('div', { className: 'dshm-trend-head' },
-              h('span', { className: 'dshm-trend-title' }, t('statDaily')),
-              h('span', { className: 'dshm-trend-sum' }, dailySum + ' ' + t('playsUnit'))),
-            h('div', { className: 'dshm-trend-bars' },
-              daily.map((d) => {
-                const n = d.plays || 0;
-                const isToday = d.date === todayKey;
-                return h('div', { key: d.date, className: cx('dshm-bar-col', isToday && 'dshm-bar-col-today'), title: d.date + ' · ' + n },
-                  h('span', { className: 'dshm-bar-val' }, n ? String(n) : '–'),
-                  h('div', { className: cx('dshm-bar', isToday && 'dshm-bar-today', !n && 'dshm-bar-zero'), style: n ? { height: Math.max(4, Math.round((n / maxDaily) * 58)) + 'px' } : undefined }));
-              })),
-            h('div', { className: 'dshm-trend-axis' },
-              daily.map((d) => {
-                const isToday = d.date === todayKey;
-                return h('span', { key: d.date, className: cx('dshm-bar-label', isToday && 'dshm-bar-label-today') }, isToday ? t('dayToday') : weekdayOf(d.date));
-              }))) : null),
-        h('div', { className: 'dshm-tops' },
-          h('div', { className: 'dshm-top-col' },
-            h('div', { className: 'dshm-top-title' }, t('topSongs'),
-              h('button', {
-                type: 'button', className: 'dshm-chipbtn dshm-col-play',
-                disabled: topTracks.length === 0, title: t('playList'), 'aria-label': t('playList'),
-                onClick: () => player.playTracks(topTracks, 0),
-              }, h(IconPlay, { size: 13 }))),
-            ((stats.topSongs || []).length
-              ? stats.topSongs.map((it, i) => {
-                  const tr = trackForTop(it);
-                  const play = () => { setNotice(''); playTopSong(it); };
-                  const explain = () => setNotice(t('topUnplayable'));
-                  const ratio = Math.max(6, Math.round(((it.plays || 0) / maxTopSong) * 100));
-                  return h('div', {
-                    className: cx('dshm-top-row', tr ? 'dshm-top-row-click' : 'dshm-top-row-off'), key: i,
-                    role: 'button', tabIndex: 0,
-                    'aria-disabled': tr ? undefined : true,
-                    title: tr ? t('playTrack') : t('topUnplayable'),
-                    onClick: tr ? play : explain,
-                    onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (tr) play(); else explain(); } },
-                  },
-                    h('span', { className: cx('dshm-top-rank', i < 3 && 'dshm-top-rank-hi', i < 3 && 'dshm-top-rank-' + (i + 1)) }, String(i + 1)),
-                    h(Thumb, { src: tr && tr.coverUrl ? tr.coverUrl : null, size: 30 }),
-                    h('div', { className: 'dshm-top-info' },
-                      h('span', { className: 'dshm-top-name dshm-ellipsis' }, it.title || t('untitled')),
-                      it.artist ? h('span', { className: 'dshm-top-sub dshm-ellipsis' }, it.artist) : null),
-                    h('span', { className: 'dshm-top-meter', 'aria-hidden': true }, h('span', { style: { width: ratio + '%' } })),
-                    h('span', { className: 'dshm-count' }, (it.plays || 0) + ' ' + t('playsUnit')));
-                })
-              : h('div', { className: 'dshm-lyrics-hint' }, t('noSection')))),
-          h('div', { className: 'dshm-top-col' },
-            h('div', { className: 'dshm-top-title' }, t('topArtists')),
-            ((stats.topArtists || []).length
-              ? stats.topArtists.map((it, i) => {
-                  const ratio = Math.max(6, Math.round(((it.plays || 0) / maxTopArtist) * 100));
-                  return h('button', {
-                    key: i, type: 'button', className: 'dshm-top-row dshm-top-row-artist',
-                    title: t('artistOpen'), onClick: () => openArtistPage(it.name || ''),
-                  },
-                    h('span', { className: cx('dshm-top-rank', i < 3 && 'dshm-top-rank-hi', i < 3 && 'dshm-top-rank-' + (i + 1)) }, String(i + 1)),
-                    h(ArtistAvatar, { name: it.name || '', size: 30, service: artistImages, useArtistImages }),
-                    h('span', { className: 'dshm-top-name dshm-ellipsis' }, it.name || ''),
-                    h('span', { className: 'dshm-top-meter', 'aria-hidden': true }, h('span', { style: { width: ratio + '%' } })),
-                    h('span', { className: 'dshm-count' }, (it.plays || 0) + ' ' + t('playsUnit')));
-                })
-              : h('div', { className: 'dshm-lyrics-hint' }, t('noSection'))))),
-        dislikes.length ? h('div', { className: 'dshm-dislikes' },
-          h('div', { className: 'dshm-top-title' }, t('dislikesTitle')),
-          dislikes.map((it, i) => h('div', { className: 'dshm-dislike-row', key: i },
-            h('span', { className: 'dshm-ellipsis dshm-dislike-name' },
-              (it.title || '') + (it.artist ? ' · ' + it.artist : '')),
-            h('span', { className: 'dshm-count dshm-dislike-date' }, it.dislikedAt ? fmtDay(it.dislikedAt) : ''),
-            likes ? h('button', {
-              type: 'button', className: 'dshm-chipbtn dshm-dislike-undo',
-              title: t('undislikeBtn'),
-              onClick: () => likes.setDislike({ artist: it.artist, title: it.title }, false),
-            }, t('undislikeBtn')) : null))) : null)
-        : null;
-
       let list;
       const events = s.events || [];
       if (s.status === 'loading' && events.length === 0) {
@@ -17387,18 +17176,10 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         }
       }
 
-      const statTools = stats || chartMode
-        ? h(StatToolbar, { t, mode: chartMode ? 'chart' : 'simple', range: statPrefs.range, canChart: history.canChart === true,
-          onMode: (next) => chooseStat({ statMode: next }), onRange: (next) => chooseStat({ statRange: next }) })
-        : null;
       return h('div', { className: 'dshm-history-page' },
         notice ? h('div', { className: 'dshm-mode-hint', role: 'status', style: { margin: '6px 8px 0' } }, notice) : null,
-        statTools
-          ? h('div', { className: 'dshm-st-body' }, statTools,
-            chartMode
-              ? h(StatsCharts, { t, chart, tracks, player, openArtistPage, artistImages, useArtistImages, onNotice: setNotice, onRetry: () => history.useChart(statPrefs.range) })
-              : statsBlock)
-          : statsBlock,
+        h(StatToolbar, { t, range: statRange, onRange: chooseRange }),
+        h(StatsCharts, { t, chart, tracks, player, openArtistPage, artistImages, useArtistImages, onNotice: setNotice, onRetry: () => history.useChart(statRange) }),
         h(MemoriesBlock, { t, memories: s.memories, tracks, player, onNotice: setNotice }),
         list);
     }
