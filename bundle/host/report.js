@@ -13,10 +13,34 @@ export const REPORT_KINDS = Object.freeze(['year', 'week'])
 export const REPORT_MIN_PLAYS = 30
 /* 故事线（设计稿 §4）：year = 第 1–11、14 卡；week「本周回声」= 3 卡子集。客户端按 kind 翻译、按这个顺序翻页。 */
 const STORY = Object.freeze({
-  year: ['cover', 'hours', 'bookends', 'artist', 'song', 'rhythm', 'dayslice', 'craziest', 'reach', 'streak', 'playlist'],
+  year: ['cover', 'hours', 'bookends', 'artist', 'song', 'rhythm', 'dayslice', 'craziest', 'reach', 'streak', 'sign', 'playlist'],
   week: ['hours', 'artist', 'rhythm'],
 })
 const PLAYLIST_MAX = 20
+/* ---- 十二耳相（设计稿 §3.2）：头衔是可叠加的徽章，耳相是十二选一的身份 ----
+ * 每个相量一个数（value）对一个门槛（threshold），全部算出来，取「相对超出量」最大的那个：比例类 (v − t) / (1 − t)、
+ * 计数类 (v − t) / t 封顶 1；并列按表序。其余命中的降为修饰词（最多两个）；一个都没命中 → 取离门槛最近的并标 near
+ * （客户端说「偏向」不说「是」）。门槛是初稿，在本机真实历史上校准过一轮（见 docs/耳朵年鉴-听歌报告设计方案.md §3.2）。
+ * 播放不足 EAR_SIGN_MIN_PLAYS 次不判——和 titles 的 TITLE_MIN_PLAYS 是两个常数，别合并（头衔测试盯的是 10）。 */
+export const EAR_SIGN_MIN_PLAYS = 30
+/* 返：两次播放之间隔了这么多天才算「老友重逢」 */
+const RETURN_GAP_DAYS = 30
+/* 猎：窗口之前至少要有这么多天记录才量首听——记录太短，「首听」只是采集的产物 */
+const HUNT_BASE_DAYS = 30
+/* 广：窗口里至少这么多位歌手有缓存标签才判（两位歌手凑不出「杂食」） */
+const RANGE_MIN_TAGGED = 3
+/* 集：专辑至少这么多首才算一张专辑（两首的 EP 听穿不算集邮） */
+const COLLECT_MIN_TRACKS = 3
+const DAY_MS = 86400000
+/* 流派大类：MB 标签里宽泛的那批（与 reco/discover.js 的 GENERIC_TAGS 同口径；不引它是为了不让报告模块背上发现服务的依赖图） */
+const TAG_CATEGORIES = new Set(['rock', 'pop', 'hip hop', 'electronic', 'edm', 'folk', 'country', 'jazz', 'metal', 'dance', 'punk', 'indie', 'alternative', 'soul', 'blues', 'reggae', 'latin', 'rnb', 'rap', 'classical', 'soundtrack'])
+export const EAR_SIGNS = Object.freeze([
+  { key: 'loop', char: '循', threshold: 0.25 }, { key: 'skip', char: '跳', threshold: 0.3 }, { key: 'whole', char: '全', threshold: 0.9 },
+  { key: 'night', char: '夜', threshold: 0.3 }, { key: 'dawn', char: '晨', threshold: 0.3 }, { key: 'streak', char: '恒', threshold: 14 },
+  { key: 'roam', char: '游', threshold: 0.7 }, { key: 'hunt', char: '猎', threshold: 0.5 }, { key: 'focus', char: '专', threshold: 0.3 },
+  { key: 'return', char: '返', threshold: 0.3 }, { key: 'range', char: '广', threshold: 4 }, { key: 'collect', char: '集', threshold: 3 },
+].map(Object.freeze))
+const COUNT_SIGNS = new Set(['streak', 'range', 'collect'])
 
 const pad2 = (n) => String(n).padStart(2, '0')
 const dayStartOf = (ts) => { const d = new Date(ts); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() }
@@ -29,6 +53,9 @@ const completionOf = (e) => (Number.isFinite(e.completion) ? Math.min(Math.max(e
 const durationOf = (e, library) => (Number(e.durationSeconds) > 0 ? Number(e.durationSeconds) : Number(library?.getRecord?.(e.trackId)?.meta?.duration) || 0)
 /* trackId 和 stats 同一规矩：不在曲库的置 null（客户端按不可播处理） */
 const trackIdOf = (e, library) => (typeof e.trackId === 'string' && e.trackId && library?.getRecord?.(e.trackId) ? e.trackId : null)
+/* 没标签的文件按「未知歌手」入库（parseFileName 的兜底）——它不能当年度歌手 */
+const UNKNOWN_ARTISTS = new Set(['', '未知歌手', '未知', 'unknown', 'unknown artist', 'various artists', 'va'])
+const isKnownArtist = (name) => typeof name === 'string' && !UNKNOWN_ARTISTS.has(normalizeZh(name.trim().toLowerCase()))
 const fnv1a = (s) => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0 } return h >>> 0 }
 
 /** 按听完的秒数排（完整度 × 曲长逐条累加，同 chartStats 的时长口径）；同秒数按次数、再按歌名。
@@ -67,6 +94,142 @@ export function libraryReach(plays, library) {
   }
   const total = Array.isArray(library?.snapshot?.()?.tracks) ? library.snapshot().tracks.length : 0
   return { played: inLibrary.size, online: online.size, total, pct: total > 0 ? Math.round((inLibrary.size / total) * 1000) / 10 : null }
+}
+
+/** 每首歌第一次出声的时刻（按全部记录算、不限窗口）。旧记录没有 startedAt 时 readAll 已回推；直接喂原始事件就退回 timestamp。 */
+export function firstHeardBySong(plays) {
+  const out = new Map()
+  for (const e of plays) {
+    const at = startedOf(e)
+    if (at === null) continue
+    const key = songKeyOf(e)
+    const cur = out.get(key)
+    if (cur === undefined || at < cur) out.set(key, at)
+  }
+  return out
+}
+
+/** 窗口里最长的逐日连续（和 titles 的 marathon 同一数法，只是按窗口的 daily 数）。 */
+function longestRun(daily) {
+  let run = 0, longest = 0
+  for (const d of daily || []) { run = d.plays > 0 ? run + 1 : 0; if (run > longest) longest = run }
+  return longest
+}
+
+/** 返：窗口里的每首歌，任意相邻两次播放隔了 ≥ RETURN_GAP_DAYS 天、且后一次落在窗口里 → 重逢；占窗口里去重歌曲的比例。 */
+function returningShare(win, plays) {
+  const inWin = new Set(win)
+  const bySong = new Map()
+  for (const e of plays) {
+    const k = songKeyOf(e)
+    if (bySong.has(k)) bySong.get(k).push(e); else bySong.set(k, [e])
+  }
+  let songs = 0, returned = 0
+  for (const list of bySong.values()) {
+    if (!list.some((e) => inWin.has(e))) continue
+    songs++
+    if (list.length < 2) continue
+    list.sort((a, b) => startedOf(a) - startedOf(b))
+    for (let i = 1; i < list.length; i++) {
+      if (inWin.has(list[i]) && dayStartOf(startedOf(list[i])) - dayStartOf(startedOf(list[i - 1])) >= RETURN_GAP_DAYS * DAY_MS) { returned++; break }
+    }
+  }
+  return { share: songs ? returned / songs : 0, returned, songs }
+}
+
+/** 集：曲库里的专辑（≥ COLLECT_MIN_TRACKS 首，归并键同 chartStats 的专辑榜）里，窗口内听过 ≥ 60% 曲目的有几张。 */
+function collectedAlbums(win, library) {
+  const groups = new Map()
+  for (const tr of library?.snapshot?.()?.tracks ?? []) {
+    const album = String(tr.album ?? library?.getRecord?.(tr.id)?.meta?.album ?? '').trim()
+    if (!album) continue
+    const k = normalizeZh(String(tr.artist ?? '')) + '::' + normalizeZh(album)
+    if (groups.has(k)) groups.get(k).add(tr.id); else groups.set(k, new Set([tr.id]))
+  }
+  const played = new Set(win.map((e) => e.trackId))
+  let count = 0, albums = 0
+  for (const ids of groups.values()) {
+    if (ids.size < COLLECT_MIN_TRACKS) continue
+    albums++
+    let n = 0
+    for (const id of ids) if (played.has(id)) n++
+    if (n / ids.size >= 0.6) count++
+  }
+  return { count, albums }
+}
+
+/** 广：窗口里播过的歌手（键 = 小写 + 简繁归一），有缓存标签的覆盖了几个流派大类；有标签的不足 RANGE_MIN_TAGGED 位就量不出。 */
+function tagCoverage(win, artistTags) {
+  const artists = new Set(win.map((e) => normalizeZh(String(e.artist ?? '').trim().toLowerCase())))
+  const categories = new Set()
+  let tagged = 0
+  for (const a of artists) {
+    const tags = typeof artistTags?.get === 'function' ? artistTags.get(a) : null
+    if (!Array.isArray(tags) || !tags.length) continue
+    tagged++
+    const cat = tags.map((x) => String(x ?? '').trim().toLowerCase()).find((x) => TAG_CATEGORIES.has(x))
+    if (cat) categories.add(cat)
+  }
+  return { categories: categories.size, tagged, eligible: tagged >= RANGE_MIN_TAGGED, names: [...categories].sort() }
+}
+
+const round3 = (v) => Math.round(v * 1000) / 1000
+/** 十二个相各量一个数（探针 / 测试 / 卡片脚注都看这张表）：value 原始值、threshold 门槛、hit 命中、eligible 量不量得出、excess 相对超出量。
+ *  猎（首听）只在窗口之前就有记录时才量：记录本身从窗口里才开始的话，每首歌都是「首听」——那是采集的产物，不是听歌的行为。 */
+export function earSignTable({ stats, win, plays, library, artistTags }) {
+  const t = stats.totals || {}
+  const P = t.plays || 0
+  const ratio = (n) => (P ? n / P : 0)
+  const first = firstHeardBySong(plays)
+  let firstHeard = 0
+  for (const e of win) if ((first.get(songKeyOf(e)) ?? -Infinity) >= stats.fromTs) firstHeard++
+  const hours = (lo, hi) => (stats.hourGrid || []).reduce((n, row) => n + row.slice(lo, hi).reduce((a, b) => a + (b || 0), 0), 0)
+  const topSong = (stats.topSongs || [])[0]?.plays || 0
+  const returned = returningShare(win, plays)
+  const range = tagCoverage(win, artistTags)
+  const collect = collectedAlbums(win, library)
+  const measures = {
+    loop: { value: ratio(topSong), eligible: true },
+    skip: { value: ratio(t.earlySkips), eligible: true },
+    whole: { value: ratio(t.listened), eligible: true },
+    night: { value: ratio(hours(0, 6)), eligible: true },
+    dawn: { value: ratio(hours(6, 11)), eligible: true },
+    streak: { value: longestRun(stats.daily), eligible: true },
+    roam: { value: ratio(t.songs), eligible: true },
+    hunt: { value: ratio(firstHeard), eligible: stats.firstTs != null && stats.firstTs <= stats.fromTs - HUNT_BASE_DAYS * DAY_MS },
+    focus: { value: ratio((stats.topArtists || [])[0]?.plays || 0), eligible: true },
+    return: { value: returned.share, eligible: (t.songs || 0) > 0 },
+    range: { value: range.categories, eligible: range.eligible },
+    collect: { value: collect.count, eligible: true },
+  }
+  return EAR_SIGNS.map((s) => {
+    const m = measures[s.key]
+    const hit = m.eligible && m.value >= s.threshold
+    const count = COUNT_SIGNS.has(s.key)
+    const excess = m.eligible ? Math.min(1, count ? (m.value - s.threshold) / s.threshold : (m.value - s.threshold) / (1 - s.threshold)) : null
+    const of = { streak: stats.days, range: range.tagged, collect: collect.albums, return: t.songs || 0 }[s.key] ?? P
+    return { key: s.key, char: s.char, value: round3(m.value), of, threshold: s.threshold, eligible: m.eligible, hit, excess: excess === null ? null : round3(excess) }
+  })
+}
+
+const byTableOrder = (a, b) => EAR_SIGNS.findIndex((s) => s.key === a.key) - EAR_SIGNS.findIndex((s) => s.key === b.key)
+const bestOf = (list, score) => list.slice().sort((a, b) => score(b) - score(a) || byTableOrder(a, b))[0] || null
+
+/** 十二选一：播放不足 EAR_SIGN_MIN_PLAYS 次 → null；命中的里取 excess 最大的（并列按表序），其余命中的降为修饰词（最多两个）；
+ *  一个都没命中 → 取离门槛最近的（value / threshold 最大）并标 near。table 整张带回，客户端的脚注 / 仪表读数用。 */
+export function earSign(ctx) {
+  const t = ctx.stats?.totals
+  if (!t || (t.plays || 0) < EAR_SIGN_MIN_PLAYS) return null
+  const table = earSignTable(ctx)
+  const eligible = table.filter((r) => r.eligible)
+  const hits = eligible.filter((r) => r.hit)
+  const best = hits.length
+    ? { ...bestOf(hits, (r) => r.excess), near: false }
+    : eligible.length ? { ...bestOf(eligible, (r) => r.value / r.threshold), near: true } : null
+  if (!best) return null
+  const modifiers = hits.filter((r) => r.key !== best.key).sort((a, b) => b.excess - a.excess || byTableOrder(a, b)).slice(0, 2)
+    .map(({ key, char, value, threshold }) => ({ key, char, value, threshold }))
+  return { key: best.key, char: best.char, value: best.value, threshold: best.threshold, near: best.near, modifiers, table }
 }
 
 /** 节律：hourGrid（周一..周日 × 0..23 时）压成 24 格；峰值并列取更早的小时；night = 0–5 点（同 titles 的夜猫口径）。 */
@@ -121,11 +284,11 @@ function openerOf(plays, library) {
 /** 先猜后揭的候选：真第一名（按次数）+ 最多三个干扰项（先按次数顺延，不够再按听完秒数补），去重；
  *  顺序按「名字 + 盐」的 FNV-1a 散列排——同一个人同一年每次打开都一样，但真第一名不总在头一个。 */
 function artistGuess(stats, byTime, salt) {
-  const top = (stats.topArtists || []).filter((a) => a && a.name)
+  const top = (stats.topArtists || []).filter((a) => a && isKnownArtist(a.name))
   if (!top.length) return null
   const names = []
   for (const a of top) if (names.length < 4 && !names.includes(a.name)) names.push(a.name)
-  for (const it of byTime) if (names.length < 4 && it.artist && !names.includes(it.artist)) names.push(it.artist)
+  for (const it of byTime) if (names.length < 4 && isKnownArtist(it.artist) && !names.includes(it.artist)) names.push(it.artist)
   const score = (s) => fnv1a(s + '|' + salt)
   const candidates = names.slice().sort((a, b) => score(a) - score(b) || (a < b ? -1 : 1))
   const total = stats.totals?.plays || 0
@@ -134,7 +297,7 @@ function artistGuess(stats, byTime, salt) {
 
 /** 把 chartStats 的载荷编成故事卡。plays = readAll() 过滤 isChartPlay 后的全部播放（不限窗口），stats = chartStats(range)。
  *  每张卡 { kind, ...数字 }，文案由客户端按 kind 翻译——Host 只出数字，文案不可能和数字对不上（设计稿 §8.3）。 */
-export function buildReport({ kind, now = Date.now(), library, stats, plays }) {
+export function buildReport({ kind, now = Date.now(), library, stats, plays, artistTags = null }) {
   if (!STORY[kind]) throw Object.assign(new Error('kind 只支持 year / week'), { code: 'EINVAL' })
   const t = stats.totals || {}
   const meta = {
@@ -176,6 +339,9 @@ export function buildReport({ kind, now = Date.now(), library, stats, plays }) {
     } else if (k === 'streak') {
       const opener = openerOf(win, library)
       cards.push({ kind: k, longest: stats.streak?.longest || 0, activeDays: stats.streak?.activeDays || 0, days: stats.days, opener: opener ? { title: opener.title, artist: opener.artist, trackId: opener.trackId, days: opener.days } : null })
+    } else if (k === 'sign') {
+      const sign = earSign({ stats, win, plays, library, artistTags })
+      if (sign) cards.push({ kind: k, ...sign })
     } else if (k === 'playlist') {
       const items = []
       for (const s of stats.topSongs || []) {

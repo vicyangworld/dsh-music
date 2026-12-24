@@ -76,7 +76,7 @@ function titlesOf(cur) {
   return out
 }
 
-export function createHistory({ storage, library, logger, io = { appendFile, readFile, stat } }) {
+export function createHistory({ storage, library, logger, io = { appendFile, readFile, stat }, discover = null }) {
   const file = join(storage.dataDir, 'history.jsonl')
   let chain = Promise.resolve() // 串行化追加，避免并发写交错
 
@@ -523,6 +523,26 @@ export function createHistory({ storage, library, logger, io = { appendFile, rea
     }
   }
 
+  /* 「广」相的歌手标签：只读本地缓存（discover.findArtistCached 不出网、过期也算有），窗口里播过的歌手按次数排、最多查 REPORT_TAG_ARTISTS 位 */
+  const REPORT_TAG_ARTISTS = 80
+  async function artistTagsOf(win) {
+    if (typeof discover?.findArtistCached !== 'function') return null
+    const counts = new Map() // 小写 + 简繁归一的键 → { raw: 原名, n: 次数 }
+    for (const e of win) {
+      const raw = String(e.artist ?? '').trim()
+      if (!raw) continue
+      const k = normalizeZh(raw.toLowerCase())
+      const it = counts.get(k) ?? { raw, n: 0 }
+      it.n++
+      counts.set(k, it)
+    }
+    const out = new Map()
+    for (const [k, { raw }] of [...counts].sort((a, b) => b[1].n - a[1].n).slice(0, REPORT_TAG_ARTISTS)) {
+      const a = await discover.findArtistCached(raw).catch(() => null)
+      if (a && Array.isArray(a.tags) && a.tags.length) out.set(k, a.tags)
+    }
+    return out
+  }
   /** 耳朵年鉴 P0（report.js）：kind = year（年鉴）| week（本周回声）；range 缺省按 kind 取 ytd / 7d，给了不认得的一律 400。
    *  数字全部来自 chartStats(range)（与图表页同一份）；等曲库首扫完成再算（专辑归并、曲库覆盖、歌单封面都要它）。 */
   async function report({ range, kind = 'year', now = Date.now() } = {}) {
@@ -531,7 +551,9 @@ export function createHistory({ storage, library, logger, io = { appendFile, rea
     if (!isChartRange(r)) throw Object.assign(new Error('range 只支持 7d / 30d / 90d / ytd / all'), { code: 'EINVAL' })
     await library?.ensureScanned?.()
     const stats = await chartStats(r, { now }) // 内部已 readAll()；紧接着再读命中解析缓存，不重复读文件
-    return buildReport({ kind, now, library, stats, plays: (await readAll()).filter(isChartPlay) })
+    const plays = (await readAll()).filter(isChartPlay)
+    const win = plays.filter((e) => tsOf(e, 0) >= stats.fromTs && tsOf(e, 0) < stats.toTs)
+    return buildReport({ kind, now, library, stats, plays, artistTags: await artistTagsOf(win) })
   }
 
   return { file, append, appendTaste, read, readAll, stats, chartStats, memories, report }

@@ -24,6 +24,7 @@ import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import * as entry from '../bundle/index.js'
 import * as hostMain from '../bundle/host/main.js'
+import { EAR_SIGNS } from '../bundle/host/report.js'
 
 const ORIGIN = 'http://127.0.0.1:3080'
 const TRACK_FILE = '测试歌手 - 测试歌曲.wav'
@@ -855,8 +856,12 @@ test('耳朵年鉴 P0：GET /dsh-music/api/history/report 给故事卡（year �
   assert.equal(year.status, 200)
   assert.equal(year.body.meta.range, 'ytd', 'year 缺省今年')
   assert.equal(year.body.meta.kind, 'year')
-  /* 曲库里一首歌都没有 → 年度歌单没有可收的歌，那张卡不出；其余 10 张都在 */
-  assert.deepEqual(year.body.cards.map((c) => c.kind), ['cover', 'hours', 'bookends', 'artist', 'song', 'rhythm', 'dayslice', 'craziest', 'reach', 'streak'])
+  /* 曲库里一首歌都没有 → 年度歌单没有可收的歌，那张卡不出；其余 11 张都在，耳相卡带 12 行的表 */
+  assert.deepEqual(year.body.cards.map((c) => c.kind), ['cover', 'hours', 'bookends', 'artist', 'song', 'rhythm', 'dayslice', 'craziest', 'reach', 'streak', 'sign'])
+  const sign = year.body.cards.find((c) => c.kind === 'sign')
+  assert.equal(sign.char, EAR_SIGNS.find((x) => x.key === sign.key).char)
+  assert.equal(sign.table.length, 12)
+  assert.equal(sign.near, false, '40 次全听完 100% → 「全」稳稳命中')
   assert.equal(year.body.cards[0].coverTrackId, null)
   assert.equal((await app.call('GET', '/dsh-music/api/history/report?kind=month')).status, 400)
   assert.match((await app.call('GET', '/dsh-music/api/history/report?kind=month')).body.error, /kind/)

@@ -116,7 +116,9 @@ export function apply(ctx, config = {}) {
     lastPlayback = state
     if (change) diagnostics.info('播放状态', change)
   }))
-  const history = createHistory({ storage, library, logger })
+  // 歌手发现（MusicBrainz 标签 / 发行）：历史（耳朵年鉴「广」相只读它的缓存）与下面的智能歌单共用同一个实例
+  const discover = createDiscover({ storage, logger })
+  const history = createHistory({ storage, library, logger, discover })
   const download = createDownload({ storage, library, config, logger })
   const sync = createSync({ library, config, logger })
   /* 回收站：「删除本地文件」先进 ~/.dsh/dsh-music/trash/，设置页可还原 / 彻底删除；不自动清理 */
@@ -146,7 +148,7 @@ export function apply(ctx, config = {}) {
   const reco = createReco({ history, library, storage, config, logger, platforms: config.recoCharts === false ? {} : { netease: providerInstances.netease } })
   // 二十七期：曲库内智能歌单（方案 A）。候选 100% 来自本地曲库（零幻觉、立即可播），排序走 reco/sequence.js；
   // discover 只用来取歌手 MB 标签做流派匹配（与推荐共用 ~/.dsh/dsh-music/cache 缓存；整体限时，失败退回字串匹配）。
-  const playlists = createPlaylists({ storage, library, history, logger, discover: createDiscover({ storage, logger }) })
+  const playlists = createPlaylists({ storage, library, history, logger, discover })
   const starter = createStarter({ storage, library, config, logger })
   const onboarding = createOnboarding({ storage, library, starter, config, logger })
   // QQ 音乐 / 网易云 / 汽水音乐喜欢列表只读导入：默认开启但完全被动（不登录、不同步就不发任何请求）；config.likedSync=false 关闭。

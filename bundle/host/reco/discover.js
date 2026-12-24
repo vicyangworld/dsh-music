@@ -121,6 +121,13 @@ export function createDiscover({ storage, logger } = {}) {
     return artist
   }
 
+  /** 只查本地缓存、不出网，缓存过期也算有（标签不会变）：听歌报告「广」相这类必须瞬时、离线的聚合用。 */
+  async function findArtistCached(name) {
+    const key = `artist-${createHash('sha1').update(normText(name)).digest('hex').slice(0, 16)}.json`
+    const saved = await readJsonWithBackup(join(dir, key), null)
+    return saved?.artist ?? null
+  }
+
   /** browse recordings by artist：返回 [{artist, title, durationMs}]（过滤视频）。
    * browse 默认不带 artist-credit，必须 inc=artist-credits；另以种子歌手名兜底。 */
   async function browseRecordings(mbid, fallbackArtist) {
@@ -793,5 +800,5 @@ export function createDiscover({ storage, logger } = {}) {
     return out.slice(0, limit + 8)
   }
 
-  return { findArtist, artistInfo, searchArtistsByTag, buildArtistList, browseRecordings, relatedArtists, searchByTag, searchRecordings, buildSimilarCandidates, buildExploreCandidates, browseReleaseGroups, recordingsFromReleaseGroup, recentReleaseRecordings, searchRecentReleaseGroups, buildArtistCandidates, buildNewCandidates }
+  return { findArtist, findArtistCached, artistInfo, searchArtistsByTag, buildArtistList, browseRecordings, relatedArtists, searchByTag, searchRecordings, buildSimilarCandidates, buildExploreCandidates, browseReleaseGroups, recordingsFromReleaseGroup, recentReleaseRecordings, searchRecentReleaseGroups, buildArtistCandidates, buildNewCandidates }
 }

@@ -7,7 +7,7 @@ import { appendFile, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/prom
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createHistory } from '../bundle/host/history.js'
-import { buildReport, craziestDay, libraryReach, listenTimeRank, REPORT_KINDS, REPORT_MIN_PLAYS } from '../bundle/host/report.js'
+import { buildReport, craziestDay, earSign, earSignTable, firstHeardBySong, libraryReach, listenTimeRank, EAR_SIGNS, REPORT_KINDS, REPORT_MIN_PLAYS } from '../bundle/host/report.js'
 
 /* 固定「现在」：2026-12-23 10:00（本地时间）。 */
 const at = (y, m, d, h = 10, min = 0, sec = 0) => new Date(y, m - 1, d, h, min, sec).getTime()
@@ -42,7 +42,7 @@ const LINES = [
   JSON.stringify({ type: 'dislike', artist: '己', title: '歌六', timestamp: D(5, 13), reason: 'dislike' }),
   play('a', '甲', '冒烟', D(5, 14), { reason: 'smoke-test' }),
 ]
-const YEAR_KINDS = ['cover', 'hours', 'bookends', 'artist', 'song', 'rhythm', 'dayslice', 'craziest', 'reach', 'streak', 'playlist']
+const YEAR_KINDS = ['cover', 'hours', 'bookends', 'artist', 'song', 'rhythm', 'dayslice', 'craziest', 'reach', 'streak', 'sign', 'playlist']
 
 async function setup(lines, { withSnapshot = true } = {}) {
   const dataDir = await mkdtemp(join(tmpdir(), 'dshm-report-'))
@@ -107,6 +107,111 @@ test('耳朵年鉴（year，默认 ytd）：meta、11 张卡按故事线排、�
     ['a', '歌一', 200000, '/dsh-music/cover/a'], ['b', '歌二', 200000, null], ['c', '歌三', 200000, null], ['d', '歌四', 2000000, '/dsh-music/cover/d'], ['e', '歌五', 200000, null],
   ])
   assert.equal(pl.items[0].album, '专辑甲')
+})
+
+/* ---- 十二耳相（设计稿 §3.2）---- */
+
+test('十二耳相：fixture 上是「全」（听完率 97%），修饰词按超出量取前两个「晨」「循」；表里 12 行各带 value / of / threshold / hit；猎在记录始于窗口内时量不出', async (t) => {
+  const { history, cleanup } = await setup(LINES); t.after(cleanup)
+  const sign = (await history.report({ now: NOW })).cards.find((c) => c.kind === 'sign')
+  assert.equal(sign.key, 'whole'); assert.equal(sign.char, '全'); assert.equal(sign.near, false)
+  assert.equal(sign.value, 0.973); assert.equal(sign.threshold, 0.9)
+  assert.deepEqual(sign.modifiers.map((m) => [m.key, m.char, m.value]), [['dawn', '晨', 0.622], ['loop', '循', 0.351]], '命中的还有专（0.351 ≥ 0.3）但超出量最小，挤不进前两')
+  assert.deepEqual(sign.table.map((x) => x.key), EAR_SIGNS.map((x) => x.key), '表序 = 设计稿 §3.2 的表序')
+  const row = (k) => sign.table.find((x) => x.key === k)
+  assert.deepEqual(row('focus'), { key: 'focus', char: '专', value: 0.351, of: 37, threshold: 0.3, eligible: true, hit: true, excess: 0.073 })
+  assert.deepEqual(row('hunt'), { key: 'hunt', char: '猎', value: 1, of: 37, threshold: 0.5, eligible: false, hit: false, excess: null }, '记录从 12-01 才开始（窗口内）→ 首听是采集产物，不量')
+  assert.deepEqual(row('collect'), { key: 'collect', char: '集', value: 0, of: 0, threshold: 3, eligible: true, hit: false, excess: -1 }, '曲库里没有 ≥3 首的专辑')
+  assert.equal(row('streak').value, 12); assert.equal(row('streak').of, 357)
+  assert.equal(row('range').eligible, false, '没有标签缓存就不判「广」')
+  assert.equal(row('return').value, 0)
+})
+
+test('耳相选法：并列按表序（夜在晨前）；一个都没命中 → 取离门槛最近的并标 near；播放不足 30 次 → null', () => {
+  const mk = ({ plays, listened, earlySkips, songs, topSong, topArtist, hours, daily, firstTs }) => {
+    const grid = Array.from({ length: 7 }, () => new Array(24).fill(0))
+    for (const [h, n] of Object.entries(hours)) grid[0][h] = n
+    const stats = { fromTs: at(2026, 1, 1), toTs: at(2026, 2, 1), from: '2026-01-01', to: '2026-01-31', range: 'all', days: 31, firstTs,
+      totals: { plays, listened, earlySkips, songs }, hourGrid: grid, daily: daily.map((n) => ({ plays: n })),
+      topSongs: [{ title: 't', artist: 'a', plays: topSong }], topArtists: [{ name: 'a', plays: topArtist }] }
+    return { stats, win: [], plays: [], library: null }
+  }
+  /* 夜 12/40 = 晨 12/40 = 30%：都命中、超出量都是 0 → 表序取夜 */
+  const tie = earSign(mk({ plays: 40, listened: 20, earlySkips: 0, songs: 10, topSong: 2, topArtist: 10, hours: { 2: 12, 8: 12, 14: 16 }, daily: new Array(10).fill(4), firstTs: at(2026, 1, 5) }))
+  assert.equal(tie.key, 'night'); assert.equal(tie.near, false)
+  assert.deepEqual(tie.modifiers.map((m) => m.key), ['dawn'])
+  /* 都没命中：全 75%/90% = 0.83 最近 → near */
+  const near = earSign(mk({ plays: 40, listened: 30, earlySkips: 5, songs: 20, topSong: 3, topArtist: 8, hours: { 2: 4, 8: 6, 14: 30 }, daily: new Array(8).fill(5), firstTs: at(2026, 1, 5) }))
+  assert.equal(near.key, 'whole'); assert.equal(near.near, true); assert.deepEqual(near.modifiers, [])
+  /* 修饰词最多两个：全 100%、游 100%、恒 31 天、专 100% 同时命中 → 全（excess 1，表序最前），修饰词按表序取两个 */
+  const many = earSign(mk({ plays: 40, listened: 40, earlySkips: 0, songs: 40, topSong: 2, topArtist: 40, hours: { 14: 40 }, daily: new Array(31).fill(1), firstTs: at(2026, 1, 5) }))
+  assert.equal(many.key, 'whole')
+  assert.deepEqual(many.modifiers.map((m) => m.key), ['streak', 'roam'], '恒 / 游 / 专 都 excess 1 → 按表序：恒 游 专 → 取前两个')
+  /* 不足 30 次：null */
+  assert.equal(earSign(mk({ plays: 29, listened: 29, earlySkips: 0, songs: 29, topSong: 1, topArtist: 1, hours: { 14: 29 }, daily: [29], firstTs: null })), null)
+  assert.equal(earSign({ stats: {} }), null)
+})
+
+test('猎 / 返：窗口前有 ≥30 天记录才量首听；隔 ≥30 天再听的歌算重逢（占去重歌曲的比例）', async (t) => {
+  const lines = []
+  for (let i = 0; i < 10; i++) lines.push(play('a', '甲', '歌一', at(2026, 10, 1 + i, 9))) /* 10-01 ~ 10-10：窗口之前 */
+  for (let i = 0; i < 10; i++) lines.push(play('a', '甲', '歌一', at(2026, 12, 1, 8 + i), { completion: 0.5 })) /* 12-01 再听：与 10-10 隔 52 天 → 重逢，不算首听 */
+  for (let i = 0; i < 20; i++) lines.push(play('bcd'[i % 3], '乙丙丁'[i % 3], '新歌' + (i % 3), at(2026, 12, 2, 14, i))) /* 3 首新歌 → 首听 20 次 */
+  const { history, cleanup } = await setup(lines); t.after(cleanup)
+  /* 近 30 天 = 11-24 ~ 12-23：窗口里 30 次（歌一 ×10 + 新歌 ×20） */
+  const r = await history.report({ range: '30d', now: NOW })
+  const sign = r.cards.find((c) => c.kind === 'sign')
+  const row = (k) => sign.table.find((x) => x.key === k)
+  assert.equal(r.meta.plays, 30)
+  assert.equal(row('hunt').eligible, true, '10-01 起有记录，窗口 11-24 起：前置 54 天 ≥ 30')
+  assert.deepEqual([row('hunt').value, row('hunt').hit], [0.667, true])
+  assert.deepEqual([row('return').value, row('return').of], [0.25, 4], '窗口里 4 首歌：歌一重逢 1 / 4')
+  assert.equal(sign.key, 'hunt', '猎 0.667（excess 0.33）压过循 0.333（excess 0.11）')
+  assert.deepEqual(sign.modifiers.map((m) => m.key), ['loop', 'focus'])
+  /* 把记录起点挪进窗口内（10 月那批删掉）→ 猎量不出 */
+  const { history: h2, cleanup: c2 } = await setup(lines.slice(10)); t.after(c2)
+  assert.equal((await h2.report({ range: '30d', now: NOW })).cards.find((c) => c.kind === 'sign').table.find((x) => x.key === 'hunt').eligible, false)
+})
+
+test('集 / 广：≥3 首的专辑听过 ≥60% 才算一张（2 首的不算）；广只数有缓存标签的歌手、覆盖的大类数；不足 3 位有标签就不判', () => {
+  const tracks = []
+  const album = (name, n) => { for (let i = 0; i < n; i++) tracks.push({ id: name + i, artist: '甲', album: name }) }
+  album('大碟', 3); album('小碟', 2); album('冷门', 4)
+  const library = { getRecord: () => null, snapshot: () => ({ tracks }) }
+  const ev = (trackId, artist, ts) => ({ trackId, artist, title: trackId, timestamp: ts, startedAt: ts, completion: 1 })
+  const win = [ev('大碟0', '甲', 1), ev('大碟1', '甲', 2), ev('小碟0', '甲', 3), ev('小碟1', '甲', 4), ev('冷门0', '甲', 5), ev('冷门1', '甲', 6)]
+  const stats = { fromTs: 0, toTs: 100, firstTs: 0, totals: { plays: 6, songs: 6, listened: 6, earlySkips: 0 }, hourGrid: [], daily: [], topSongs: [], topArtists: [] }
+  const tags = new Map([['甲', ['Rock', 'seen live']]])
+  const table = earSignTable({ stats, win, plays: win, library, artistTags: tags })
+  const row = (k) => table.find((x) => x.key === k)
+  assert.deepEqual([row('collect').value, row('collect').of, row('collect').hit], [1, 2, false], '大碟 2/3 = 67% ✓、冷门 2/4 = 50% ✗；合格专辑 2 张（小碟只有 2 首不算）')
+  assert.deepEqual([row('range').value, row('range').tagged ?? row('range').of, row('range').eligible], [1, 1, false], '只有 1 位歌手有标签 → 量不出；rock 算一个大类，seen live 不算')
+  const five = ['甲', '乙', '丙', '丁', '戊'].map((a, i) => ev('x' + i, a, i))
+  const four = earSignTable({ stats: { ...stats, totals: { ...stats.totals, plays: 5 } }, win: five, plays: five, library, artistTags: new Map([['甲', ['pop']], ['乙', ['rock']], ['丙', ['jazz']], ['丁', ['folk']], ['戊', [' Mandopop ']]]) })
+  const r4 = four.find((x) => x.key === 'range')
+  assert.deepEqual([r4.value, r4.of, r4.eligible, r4.hit], [4, 5, true, true], '5 位有标签、4 个大类（mandopop 不是大类）→ 命中')
+})
+
+test('firstHeardBySong：每首歌取最早的开始时刻；没有 startedAt 的退回上报时刻；一个时间都没有的跳过', () => {
+  const first = firstHeardBySong([
+    { artist: '甲', title: 'A', startedAt: 300, timestamp: 400 },
+    { artist: '甲', title: 'A', timestamp: 100 },
+    { artist: '甲', title: 'A', startedAt: 200, timestamp: 250 },
+    { artist: '甲', title: 'B' },
+    { artist: '乙', title: 'A', startedAt: 50 },
+  ])
+  assert.deepEqual([...first], [['甲::a', 100], ['乙::a', 50]], 'normalizeZh 把拉丁字母小写')
+})
+
+test('年度歌手跳过「未知歌手」：没标签的文件按未知歌手入库，不能当年度歌手，候选项里也不出现', async (t) => {
+  const lines = []
+  for (let i = 0; i < 15; i++) lines.push(play('a', '未知歌手', '文件' + i, at(2026, 12, 1, 8, i)))
+  for (let i = 0; i < 8; i++) lines.push(play('b', '乙', '歌二', at(2026, 12, 2, 9, i)))
+  for (let i = 0; i < 7; i++) lines.push(play('c', '丙', '歌三', at(2026, 12, 3, 10, i)))
+  const { history, cleanup } = await setup(lines); t.after(cleanup)
+  const artist = (await history.report({ range: 'all', now: NOW })).cards.find((c) => c.kind === 'artist')
+  assert.equal(artist.answer, '乙'); assert.equal(artist.plays, 8)
+  assert.deepEqual([...artist.candidates].sort(), ['丙', '乙'])
 })
 
 test('范围与 kind：range=all 同一份故事；week 是 3 卡子集、默认 7d；kind / range 不认得的一律 EINVAL', async (t) => {
