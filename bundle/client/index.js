@@ -1086,7 +1086,7 @@ window.__ModuleLoader__.load({
       rptOpenTitle: '打开今年的听歌报告',
       rptClose: '关闭报告',
       rptPrev: '上一页',
-      rptNext: '下一页',
+      rptNext: '下一张',
       rptSkin: '皮肤',
       rptSkinAlmanac: '年鉴',
       rptSkinTerminal: '终端',
@@ -1149,6 +1149,7 @@ window.__ModuleLoader__.load({
       rptPlMake: '生成年度歌单', rptPlMakeWeek: '生成本周歌单', rptPlTitle: '{year} 年度歌单', rptPlTitleWeek: '本周歌单 · {date}', rptPlDesc: '{year} 年听得最多的 {n} 首（耳朵年鉴）', rptPlOpen: '去看歌单', rptPlFail: '歌单没生成：{msg}',
       rptWeekChip: '本周回声', rptWeekChipTitle: '周一了，看看这一周听了什么',
       rptDaysLabel: '窗口天数', rptActiveLabel: '有播放的日子', rptWeekdays: '一二三四五六日', rptPeakLabel: '峰值', rptLibraryLabel: '曲库', rptPlayedLabel: '响过',
+      rptShelfKicker: '耳朵年鉴 · {year}', rptShelfTitle: '你的 {year} 已经装订好了', rptShelfSub: '12 张卡 · 年度字 · 年度歌单 · 本地生成 · 0 字节上传', rptShelfOpen: '拆封', rptShelfOpenDone: '翻开', rptNew: '上新', rptSealedHint: '点一下拆封 · 限定 001 份', rptBackToCover: '回到封面',
       rptShare: '分享文案', rptShareText: '{year} 我听了 {h} 小时，是「{char}」。你的年度字是什么？#耳朵年鉴', rptShared: '文案已复制',
       rptExportPng: '存 PNG', rptCopy: '复制图片', rptCopied: '已复制，去粘贴吧', rptSaved: '已存成 PNG', rptCopyFail: '这里不支持复制图片，已改为下载', rptExportFail: '导出失败：{msg}',
     };
@@ -2172,7 +2173,7 @@ window.__ModuleLoader__.load({
       rptOpenTitle: 'Open this year’s listening report',
       rptClose: 'Close report',
       rptPrev: 'Previous',
-      rptNext: 'Next',
+      rptNext: 'Next card',
       rptSkin: 'Skin',
       rptSkinAlmanac: 'Almanac',
       rptSkinTerminal: 'Terminal',
@@ -2235,6 +2236,7 @@ window.__ModuleLoader__.load({
       rptPlMake: 'Make the yearly playlist', rptPlMakeWeek: 'Make the weekly playlist', rptPlTitle: '{year} Yearly Playlist', rptPlTitleWeek: 'Weekly Echo · {date}', rptPlDesc: 'Most played of {year} — {n} tracks (Ear Almanac)', rptPlOpen: 'Open playlist', rptPlFail: 'Playlist failed: {msg}',
       rptWeekChip: 'Weekly echo', rptWeekChipTitle: 'It’s Monday — see what this week sounded like',
       rptDaysLabel: 'window days', rptActiveLabel: 'days with plays', rptWeekdays: 'MTWTFSS', rptPeakLabel: 'peak', rptLibraryLabel: 'library', rptPlayedLabel: 'played',
+      rptShelfKicker: 'Ear Almanac · {year}', rptShelfTitle: 'Your {year} is bound and ready', rptShelfSub: '12 cards · yearly character · playlist · generated locally · 0 bytes uploaded', rptShelfOpen: 'Unseal', rptShelfOpenDone: 'Open', rptNew: 'NEW', rptSealedHint: 'Tap to unseal · limited to 001', rptBackToCover: 'Back to cover',
       rptShare: 'Share text', rptShareText: 'In {year} I listened for {h} hours — I am “{char}”. What is your character? #EarAlmanac', rptShared: 'Text copied',
       rptExportPng: 'Save PNG', rptCopy: 'Copy image', rptCopied: 'Copied — paste away', rptSaved: 'PNG saved', rptCopyFail: 'Clipboard images unsupported here — downloaded instead', rptExportFail: 'Export failed: {msg}',
     };
@@ -4853,8 +4855,41 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 .dshm-rpt-guess-n{font-family:Menlo,Consolas,monospace;font-size:12px;color:var(--dsw-alias-label-secondary);margin-right:10px;}
 .dshm-rpt-pl{display:flex;align-items:center;gap:10px;margin-top:10px;}
 .dshm-rpt-dots{display:flex;justify-content:center;gap:8px;padding:8px 0 12px;}
-.dshm-rpt-dot{width:7px;height:7px;border-radius:50%;border:0;padding:0;background:var(--dsw-alias-border-l2);cursor:pointer;}
-.dshm-rpt-dot-on{background:var(--dsw-alias-brand-primary);}
+.dshm-rpt-nav{display:flex;align-items:center;justify-content:center;gap:10px;padding:4px 16px 14px;}
+.dshm-rpt-nav .dshm-rpt-page{min-width:56px;text-align:center;}
+.dshm-rpt-primary{height:32px;padding:0 14px 0 16px;border-radius:999px;border:0;display:inline-flex;align-items:center;gap:4px;background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary-inverted);font-size:13px;font-weight:600;cursor:pointer;}
+.dshm-rpt-primary:disabled{opacity:.45;cursor:default;}
+.dshm-rpt-acts{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin-top:8px;}
+.dshm-rpt-dot{width:12px;height:14px;border-radius:3px;border:0;padding:0;background:var(--dsw-alias-border-l2);cursor:pointer;transition:height .15s ease,background .15s ease;}
+.dshm-rpt-dot-on{height:22px;background:var(--dsw-alias-brand-primary);}
+.dshm-rpt-dot:disabled{cursor:default;}
+/* 上新：封条盖着封面（底下的卡虚一点），点一下封条断开滑走、印章弹一下 */
+.dshm-rpt-stage{position:relative;}
+.dshm-rpt-stage.dshm-rpt-sealed .dshm-rpt-card{filter:blur(5px) saturate(.9);transform:scale(.985);transition:filter .5s ease .15s,transform .5s ease .15s;}
+.dshm-rpt-seal{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;border:0;background:transparent;cursor:pointer;color:#fff;font:inherit;padding:0;}
+.dshm-rpt-seal-band{position:absolute;left:0;right:0;top:50%;height:92px;margin-top:-46px;background:linear-gradient(180deg,rgba(179,38,30,.94),rgba(142,27,21,.94));box-shadow:0 10px 30px rgba(0,0,0,.35);}
+.dshm-rpt-seal-stamp{position:relative;width:76px;height:76px;border-radius:10px;background:#b3261e;border:3px solid rgba(255,255,255,.85);display:flex;align-items:center;justify-content:center;font-size:42px;font-weight:700;font-family:'Songti SC','Noto Serif CJK SC','Source Han Serif SC',Georgia,serif;transform:rotate(-8deg);}
+.dshm-rpt-seal-hint{position:absolute;left:0;right:0;top:calc(50% + 62px);text-align:center;font-size:13px;text-shadow:0 1px 2px rgba(0,0,0,.5);}
+.dshm-rpt-unsealing .dshm-rpt-seal-band{animation:dshm-rpt-band .6s ease-in forwards;}
+.dshm-rpt-unsealing .dshm-rpt-seal-stamp{animation:dshm-rpt-stamp .5s ease-in forwards;}
+.dshm-rpt-unsealing .dshm-rpt-seal-hint{opacity:0;transition:opacity .2s;}
+.dshm-rpt-stage.dshm-rpt-unsealing .dshm-rpt-card{filter:none;transform:none;}
+@keyframes dshm-rpt-band{to{transform:scaleY(0);opacity:0}}
+@keyframes dshm-rpt-stamp{40%{transform:rotate(-8deg) scale(1.25);opacity:1}to{transform:rotate(-8deg) scale(1.6);opacity:0}}
+/* 首页上架卡 */
+.dshm-rpt-shelf{position:relative;display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:12px 14px;margin:0 0 12px;border-radius:14px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);cursor:pointer;overflow:hidden;}
+.dshm-rpt-shelf-covers{display:grid;grid-template-columns:1fr 1fr;gap:2px;width:54px;height:54px;border-radius:8px;overflow:hidden;flex:none;background:var(--dsw-alias-bg-layer-3);}
+.dshm-rpt-shelf-covers i{display:block;background-size:cover;background-position:center;background-color:var(--dsw-alias-bg-layer-3);}
+.dshm-rpt-shelf-text{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1;}
+.dshm-rpt-shelf-kicker{display:flex;align-items:center;gap:8px;font-size:11px;letter-spacing:.08em;color:var(--dsw-alias-label-secondary);}
+.dshm-rpt-shelf-new{font-style:normal;font-size:10px;font-weight:700;letter-spacing:.06em;padding:1px 6px;border-radius:999px;background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary-inverted);}
+.dshm-rpt-shelf-title{font-size:15px;font-weight:600;font-family:'Songti SC','Noto Serif CJK SC','Source Han Serif SC',Georgia,serif;}
+.dshm-rpt-shelf-sub{font-size:12px;color:var(--dsw-alias-label-secondary);}
+.dshm-rpt-shelf-cta{flex:none;font-size:13px;font-weight:600;color:var(--dsw-alias-brand-primary);}
+.dshm-rpt-shelf-fresh{border-color:var(--dsw-alias-brand-primary);}
+.dshm-rpt-shelf-fresh::after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.35) 50%,transparent 70%);transform:translateX(-100%);animation:dshm-rpt-shine 3.2s ease-in-out infinite;}
+@keyframes dshm-rpt-shine{0%,55%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
+@media (prefers-reduced-motion:reduce){.dshm-rpt-unsealing .dshm-rpt-seal-band,.dshm-rpt-unsealing .dshm-rpt-seal-stamp{animation:none;}.dshm-rpt-shelf-fresh::after{animation:none;display:none;}.dshm-rpt-dot{transition:none;}}
 @keyframes dshm-rpt-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.dshm-rpt-card{animation:none;}}
 .dshm-st-charts{display:flex;flex-direction:column;gap:12px;min-width:0;}
@@ -11199,8 +11234,10 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             h('div', null, h(IconSparkles, { size: 15 }), h('strong', null, 'Playground'), h('span', null, t('playgroundComing'))),
             /* 三十三期：「AI 歌单」已落地（曲库内智能歌单）→ 真按钮，进曲库·歌单子页并直接弹生成表单；
              * 四十二期：「音乐盲盒」落地（推荐页意外之喜遮面）→ 真按钮：打开盲盒开关、去推荐页，主打横幅就是今天那只；其余两项仍是占位 */
-            h('ul', null, ['playgroundLab', 'playgroundPlaylist', 'playgroundBox', 'playgroundStory'].map((key) => h('li', { key },
-              key === 'playgroundPlaylist'
+            h('ul', null, ['playgroundLab', 'playgroundPlaylist', 'playgroundBox', 'rptTitle', 'playgroundStory'].map((key) => h('li', { key },
+              key === 'rptTitle'
+                ? h('button', { type: 'button', className: 'dshm-record-link', title: t('rptOpenTitle'), onClick: () => openView('report', { reportKind: 'year' }) }, t(key), ' ›')
+                : key === 'playgroundPlaylist'
                 ? h('button', {
                     type: 'button', className: 'dshm-record-link', title: t('playgroundPlaylistHint'),
                     onClick: () => openView('library', { libTabWish: 'playlists', playlistGenWish: true }),
@@ -14031,7 +14068,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             sub ? h('span', { className: 'dshm-hero-sub' }, sub) : null)));
     }
 
-    function LibraryView({ t, player, library, sync, download, preview, likes, openArtistPage, artistImages, likedSync, openSettings, ingest, warm, useWarm, useSync, useDownload, useLibrary, usePlayer, useLikes, useArtistImages, useIngest, tabWish, onTabWishDone, arcRadius, openDetails, focusSearch, playlists, usePlaylists, genWish, onGenWishDone, openWish, onOpenWishDone, openNow, history, useHistory, albumWish, queryWish, onLocChange, online, useOnline, useUi }) {
+    function LibraryView({ t, player, library, sync, download, preview, likes, openArtistPage, artistImages, likedSync, openSettings, ingest, warm, useWarm, useSync, useDownload, useLibrary, usePlayer, useLikes, useArtistImages, useIngest, tabWish, onTabWishDone, arcRadius, openDetails, focusSearch, playlists, usePlaylists, genWish, onGenWishDone, openWish, onOpenWishDone, openNow, history, useHistory, albumWish, queryWish, onLocChange, online, useOnline, useUi, openView }) {
       const status = useLibrary((s) => s.status);
       const tracks = useLibrary((s) => s.tracks);
       const error = useLibrary((s) => s.error);
@@ -14679,6 +14716,10 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const remoteList = searching && searchState.status === 'ready' ? searchState.remote : [];
       /* 三十三期⑥：歌曲 tab 顶部挂曲库横幅（和「我喜欢」tab 的横幅同一个位置、同一套骨架）；搜索时让位给结果。
        * 三十六期：封面即播放键——「随机播放整个曲库」（playAll 随机起点）；当前曲在列表里 → 暂停 / 继续 */
+      /* 耳朵年鉴上架：今年记录够厚（≥ 30 次）就在首页横幅上面摆一本；没拆过带「上新」角标 */
+      const rptHead = libTab === 'songs' && !searching && openView && histStats && (histStats.totalPlays || 0) >= 30 /* histStats = 历史页那份统计（上面已取） */
+        ? h(ReportShelf, { t, covers: libCovers, year: rptYear(), fresh: !rptOpened(rptYear()), onOpen: () => openView('report', { reportKind: 'year' }) })
+        : null;
       const libHead = libTab === 'songs' && !searching && tracks.length > 0
         ? h('div', { className: 'dshm-tabhero' }, h(TabHero, {
             t, label: t('tabLibrary'), covers: libCovers,
@@ -14882,6 +14923,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           locatePill);
       } else if (listMode === 'wall') {
         content = h('div', { className: 'dshm-list dshm-list-wall', ref: listRef },
+          rptHead,
           libHead,
           wallTracks(shownList, playFromFiltered),
           remoteList.length > 0
@@ -14899,6 +14941,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           locatePill);
       } else {
         content = h('div', { className: 'dshm-list', ref: listRef },
+          rptHead,
           libHead,
           shownList.map((tr, i) => renderRow(tr, i)),
           remoteList.length > 0
@@ -17484,6 +17527,21 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       return o.join('');
     }
 
+    /* 首页「上架」卡：今年的年鉴装订好了就摆在曲库首页横幅上面——没拆过带「上新」角标和一道流光，拆过就安静成一本书。
+     * 「拆没拆」记在 dsh-music.prefs.report.openedYear（不新增存储键）；记录不够厚（< 30 次）不上架。 */
+    const rptYear = () => new Date().getFullYear();
+    const rptOpened = (year) => { try { return (readPrefs().report || {}).openedYear === year; } catch { return false; } };
+    function ReportShelf({ t, onOpen, fresh, covers, year }) {
+      const cells = [0, 1, 2, 3].map((i) => (covers && covers[i] && covers[i].coverUrl) || null);
+      return h('button', { type: 'button', className: cx('dshm-rpt-shelf', fresh && 'dshm-rpt-shelf-fresh'), onClick: onOpen, title: t('rptOpenTitle'), 'data-dshm-fresh': fresh ? 'true' : undefined },
+        h('span', { className: 'dshm-rpt-shelf-covers', 'aria-hidden': true }, cells.map((u, i) => h('i', { key: i, style: u ? { backgroundImage: 'url("' + imgUrl(u) + '")' } : undefined }))),
+        h('span', { className: 'dshm-rpt-shelf-text' },
+          h('span', { className: 'dshm-rpt-shelf-kicker' }, fmt(t('rptShelfKicker'), { year }), fresh ? h('em', { className: 'dshm-rpt-shelf-new' }, t('rptNew')) : null),
+          h('strong', { className: 'dshm-rpt-shelf-title' }, fmt(t('rptShelfTitle'), { year })),
+          h('span', { className: 'dshm-rpt-shelf-sub' }, t('rptShelfSub'))),
+        h('span', { className: 'dshm-rpt-shelf-cta' }, t(fresh ? 'rptShelfOpen' : 'rptShelfOpenDone'), ' ›'));
+    }
+
     /* 翻页 / 皮肤 / 加载态 / 低数据态。←/→ 翻页由这里的 window 监听管（面板的全局快捷键在报告视图里让路）；Esc 回退走全局那条。 */
     function ReportView({ t, history, useHistory, goBack, kind, playlists, openView, coverAccent }) {
       const r = (useHistory && useHistory((st) => st.report)) || { status: 'idle', data: null, error: null };
@@ -17494,6 +17552,9 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const [guess, setGuess] = useState(null); /* 先猜后揭：年鉴的年度歌手卡点了候选才揭晓（本周回声不猜） */
       const [pl, setPl] = useState(false); /* 歌单卡：false 没生成 | 'busy' | { id } 已生成 | { error } */
       const [covers, setCovers] = useState([]); /* 封面拼贴的 data URL（取不到就空） */
+      const [sealed, setSealed] = useState(() => kind === 'year' && !rptOpened(rptYear())); /* 上新：今年的年鉴没拆过 → 封条盖着封面，点了才拆 */
+      const [unsealing, setUnsealing] = useState(0);
+      const wheelAt = useRef(0);
       useEffect(() => { history.loadReport({ range, kind }); }, [range, kind]);
       const data = r.data && !r.data.thin ? r.data : null;
       const total = data ? data.cards.length : 0;
@@ -17512,17 +17573,35 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const svg = card && !guessing ? cardSvg(card, { skin, t, page: idx + 1, total, meta: data.meta, kind, guess: guess ? (guess.pick === card.answer ? 'right' : 'wrong') : null, accent: accentColor, covers }) : '';
       const next = () => setPage((p) => Math.min(Math.max(0, total - 1), p + 1));
       const prev = () => setPage((p) => Math.max(0, p - 1));
+      /* 拆封：封条从中间断开滑走、印章弹一下（reduced-motion 下直接拿掉），同时记下「今年拆过了」 */
+      const unseal = () => {
+        if (!sealed || unsealing) return;
+        setUnsealing(1);
+        try { writePrefs({ report: { ...(readPrefs().report || {}), openedAt: Date.now(), openedYear: data ? data.meta.year : rptYear() } }); } catch { /* 偏好写不进去不影响看 */ }
+        if (reducedMotion()) { setSealed(false); setUnsealing(0); return; }
+        setTimeout(() => { setSealed(false); setUnsealing(0); }, 650);
+      };
+      const onWheel = (e) => {
+        if (sealed || !total || Math.abs(e.deltaY) < 12) return;
+        const now = Date.now();
+        if (now - wheelAt.current < 450) return;
+        wheelAt.current = now;
+        if (e.deltaY > 0) next(); else prev();
+      };
       useEffect(() => {
         if (typeof window === 'undefined') return undefined;
         const onKey = (e) => {
           const el = e.target && e.target.tagName;
-          if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el)) return;
-          if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); next(); }
+          if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el) || (sealed && e.key !== 'Escape')) return;
+          if (e.key === ' ' && el === 'BUTTON') return; /* 键上的空格是点击 */
+          if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); next(); }
           else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); prev(); }
+          else if (e.key === 'Home') { e.preventDefault(); setPage(0); }
+          else if (e.key === 'End') { e.preventDefault(); setPage(Math.max(0, total - 1)); }
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
-      }, [total]);
+      }, [total, sealed]);
       /* 生成年度 / 本周歌单：主机侧封卷（source: story + frozen），同一份报告重复点找回已有的 */
       const makePlaylist = async () => {
         if (!card || !playlists) return;
@@ -17558,21 +17637,29 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           setNotice(fmt(t('rptExportFail'), { msg: (err && err.message) || String(err) }));
         }
       };
-      const nav = total > 1 ? [
-        h('button', { key: 'p', type: 'button', className: 'dshm-chipbtn dshm-chipbtn-icon', title: t('rptPrev'), 'aria-label': t('rptPrev'), disabled: idx === 0, onClick: prev }, h(IconChevronLeft, { size: 15 })),
-        h('button', { key: 'n', type: 'button', className: 'dshm-chipbtn dshm-chipbtn-icon', title: t('rptNext'), 'aria-label': t('rptNext'), disabled: idx >= total - 1, onClick: next }, h(IconChevronRight, { size: 15 })),
-      ] : null;
+      /* 页眉只留关闭 / 刊名 / 提示 / 皮肤；翻页和操作都在卡片周围（眼睛在中间，手也在中间） */
       const bar = h('div', { className: 'dshm-rpt-bar' },
         h('button', { type: 'button', className: 'dshm-chipbtn dshm-chipbtn-icon', title: t('rptClose'), 'aria-label': t('rptClose'), onClick: goBack }, h(IconClose, { size: 16 })),
         h('span', { className: 'dshm-rpt-bar-title' }, kind === 'week' ? t('rptTitleWeek') : t('rptTitle')),
         h('span', { className: 'dshm-rpt-bar-spacer' }),
-        total ? h('span', { className: 'dshm-rpt-page' }, fmt(t('rptPage'), { i: idx + 1, n: total })) : null,
-        nav,
-        card && !guessing ? h('button', { type: 'button', className: 'dshm-chipbtn dshm-rpt-export', title: t('rptExportPng'), onClick: () => exportCard(false) }, h(IconDownload, { size: 13 }), t('rptExportPng')) : null,
-        card && !guessing ? h('button', { type: 'button', className: 'dshm-chipbtn dshm-rpt-copy', onClick: () => exportCard(true) }, t('rptCopy')) : null,
-        data && data.cards.some((c) => c.kind === 'sign') ? h('button', { type: 'button', className: 'dshm-chipbtn dshm-rpt-share', onClick: shareText }, t('rptShare')) : null,
         notice ? h('span', { className: 'dshm-rpt-notice', role: 'status' }, notice) : null,
         h(SettingSegmented, { ariaLabel: t('rptSkin'), value: skin, onChange: setSkin, options: [{ value: 'almanac', label: t('rptSkinAlmanac') }, { value: 'terminal', label: t('rptSkinTerminal') }] }));
+      const last = idx >= total - 1;
+      /* 卡片下的操作行：存图 / 复制 / 分享文案（拆封前不出） */
+      const acts = card && !guessing && !sealed ? h('div', { className: 'dshm-rpt-acts' },
+        h('button', { type: 'button', className: 'dshm-chipbtn dshm-rpt-export', title: t('rptExportPng'), onClick: () => exportCard(false) }, h(IconDownload, { size: 13 }), t('rptExportPng')),
+        h('button', { type: 'button', className: 'dshm-chipbtn dshm-rpt-copy', onClick: () => exportCard(true) }, t('rptCopy')),
+        data.cards.some((c) => c.kind === 'sign') ? h('button', { type: 'button', className: 'dshm-chipbtn dshm-rpt-share', onClick: shareText }, t('rptShare')) : null) : null;
+      /* 底部：‹ 短杠页控件 读数 › + 主按钮「下一张」（末张变「回到封面」）；拆封中全部让路 */
+      const nav = total ? h('div', { className: 'dshm-rpt-nav' },
+        h('button', { type: 'button', className: 'dshm-chipbtn dshm-chipbtn-icon', title: t('rptPrev'), 'aria-label': t('rptPrev'), disabled: idx === 0 || sealed, onClick: prev }, h(IconChevronLeft, { size: 15 })),
+        h('div', { className: 'dshm-rpt-dots', role: 'tablist', 'aria-label': t('rptPage') }, data.cards.map((c, i) => h('button', {
+          key: i, type: 'button', role: 'tab', 'aria-selected': i === idx, className: cx('dshm-rpt-dot', i === idx && 'dshm-rpt-dot-on'), disabled: sealed,
+          'aria-label': fmt(t('rptPage'), { i: i + 1, n: total }), onClick: () => setPage(i),
+        }))),
+        h('button', { type: 'button', className: 'dshm-chipbtn dshm-chipbtn-icon', title: t('rptNext'), 'aria-label': t('rptNext'), disabled: last || sealed, onClick: next }, h(IconChevronRight, { size: 15 })),
+        h('span', { className: 'dshm-rpt-page' }, fmt(t('rptPage'), { i: idx + 1, n: total })),
+        h('button', { type: 'button', className: 'dshm-rpt-primary', disabled: sealed, onClick: last ? () => setPage(0) : next }, last ? t('rptBackToCover') : t('rptNext'))) : null;
       let body;
       if (r.status === 'error') {
         body = h(EmptyState, { icon: h(IconAlert, { size: 30 }), tone: 'error', title: t('rptError'), body: r.error || '' },
@@ -17587,9 +17674,14 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           h('div', { className: 'dshm-rpt-guess-list' }, (card.candidates || []).map((name, i) => h('button', { key: name, type: 'button', className: 'dshm-chipbtn dshm-rpt-guess-btn', onClick: () => setGuess({ pick: name }) },
             h('span', { className: 'dshm-rpt-guess-n', 'aria-hidden': true }, pad2(i + 1)), name))));
       } else {
-        body = h('div', { className: 'dshm-rpt-stage', onClick: next },
+        body = h('div', { className: cx('dshm-rpt-stage', sealed && 'dshm-rpt-sealed', unsealing && 'dshm-rpt-unsealing'), onClick: sealed ? unseal : next, onWheel },
           h('div', { className: 'dshm-rpt-card', role: 'img', 'aria-label': reportFootnote(card, t, data.meta), dangerouslySetInnerHTML: { __html: svg } }),
+          sealed ? h('button', { type: 'button', className: 'dshm-rpt-seal', 'aria-label': t('rptSealedHint'), onClick: (e) => { e.stopPropagation(); unseal(); } },
+            h('span', { className: 'dshm-rpt-seal-band', 'aria-hidden': true }),
+            h('span', { className: 'dshm-rpt-seal-stamp', 'aria-hidden': true }, '耳'),
+            h('span', { className: 'dshm-rpt-seal-hint' }, t('rptSealedHint'))) : null,
           h('p', { className: 'dshm-rpt-foot' }, reportFootnote(card, t, data.meta)),
+          acts,
           /* 歌单卡：生成 → 去看（点卡片是翻页，这两颗键要拦住冒泡） */
           card.kind === 'playlist' && playlists ? h('div', { className: 'dshm-rpt-pl' },
             pl && pl.id
@@ -17598,11 +17690,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             pl && pl.error ? h('span', { className: 'dshm-rpt-notice', role: 'alert' }, fmt(t('rptPlFail'), { msg: pl.error })) : null)
           : null);
       }
-      return h('div', { className: 'dshm-rpt', 'data-dshm-view': 'report' }, bar, body,
-        total ? h('div', { className: 'dshm-rpt-dots', role: 'tablist' }, data.cards.map((c, i) => h('button', {
-          key: i, type: 'button', role: 'tab', 'aria-selected': i === idx, className: cx('dshm-rpt-dot', i === idx && 'dshm-rpt-dot-on'),
-          'aria-label': fmt(t('rptPage'), { i: i + 1, n: total }), onClick: () => setPage(i),
-        }))) : null);
+      return h('div', { className: 'dshm-rpt', 'data-dshm-view': 'report' }, bar, body, nav);
     }
 
     function HistoryView({ t, history, player, openArtistPage, artistImages, likes, useHistory, useLibrary, useArtistImages, useLikes, usePlayer, warm, useWarm, openView }) {
@@ -18331,7 +18419,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         useLikes, useSync, useDownload, useLibrary, usePlayer, useArtistImages, useLikedSync, useIngest, useOnline, useUi,
         online,
         playlists, usePlaylists, genWish: playlistGenWish, onGenWishDone: () => ui.set({ playlistGenWish: false }),
-        openNow: () => openView('now'), history, useHistory,
+        openNow: () => openView('now'), history, useHistory, openView,
         openWish: playlistOpenWish, onOpenWishDone: () => ui.set({ playlistOpenId: null }),
         openPlaylist };
       /* 三十三期④：正在播放页的「来自歌单 / 来自我喜欢」胶囊 → 回到那张列表；从正在播放页过去时带返回栈（返回键回到正在播放）。 */

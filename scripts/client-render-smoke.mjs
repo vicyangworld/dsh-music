@@ -6459,11 +6459,11 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   const recTree = expand(music(realProps));
   const links = walk(recTree).filter((n) => cls(n) === 'dshm-record-link');
   const link = links[0];
-  const footerLis = walk(recTree).filter((n) => n.type === 'li' && /^(playgroundLab|playgroundPlaylist|playgroundBox|playgroundStory)( ›)?$/.test(textOf(n)));
-  check('record-stage Playground footer: 「AI 歌单」 and 「音乐盲盒」（四十二期） are real buttons (dshm-record-link + › + hint), the other two stay plain text',
-    links.length === 2 && links.map((l) => textOf(l)).join('|') === 'playgroundPlaylist ›|playgroundBox ›'
-    && link.type === 'button' && link.props.title === 'playgroundPlaylistHint' && links[1].props.title === 'playgroundBoxHint'
-    && footerLis.length === 4 && footerLis.filter((li) => has({ children: [li] }, (x) => x.type === 'button')).length === 2,
+  const footerLis = walk(recTree).filter((n) => n.type === 'li' && /^(playgroundLab|playgroundPlaylist|playgroundBox|rptTitle|playgroundStory)( ›)?$/.test(textOf(n)));
+  check('record-stage Playground footer: 「AI 歌单」「音乐盲盒」「耳朵年鉴」 are real buttons (dshm-record-link + › + hint), the other two stay plain text',
+    links.length === 3 && links.map((l) => textOf(l)).join('|') === 'playgroundPlaylist ›|playgroundBox ›|rptTitle ›'
+    && link.type === 'button' && link.props.title === 'playgroundPlaylistHint' && links[1].props.title === 'playgroundBoxHint' && links[2].props.title === 'rptOpenTitle'
+    && footerLis.length === 5 && footerLis.filter((li) => has({ children: [li] }, (x) => x.type === 'button')).length === 3,
     JSON.stringify(links.map((l) => [textOf(l), l.props.title])));
   link.props.onClick();
   const after = uiStore.getSnapshot();
@@ -12186,8 +12186,11 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   const rep = () => histSvc.source.getSnapshot().report;
   const tick = () => new Promise((r) => setTimeout(r, 0));
   const strip = (svg) => svg.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  const keepPrefs = localStorage.getItem('dsh-music.prefs');
   try {
     state.view = 'history'; state.reportKind = null; histReportMock = null; reportFailNext = false;
+    /* 以下场景默认「今年的年鉴已经拆过」（prefs.report.openedYear = 今年）：拆封态另测 */
+    localStorage.setItem('dsh-music.prefs', JSON.stringify({ ...(JSON.parse(keepPrefs || '{}')), report: { openedYear: new Date().getFullYear() } }));
     /* 1) 历史页统计工具栏的「年鉴」入口 → openView('report', { reportKind: 'year' }) → ui 置 view=report */
     let tree = render();
     const openBtn = find(tree, 'dshm-rpt-open')[0];
@@ -12253,7 +12256,11 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     const press = (key, code) => { for (const l of fresh) l.fn({ key, code, target: { tagName: 'DIV' }, preventDefault: noop }); };
     uiStore.set({ view: 'report', navStack: [{ view: 'history' }], reportKind: 'year' });
     press('ArrowRight', 'ArrowRight'); press(' ', 'Space'); press('ArrowLeft', 'ArrowLeft');
-    check(P + '→ 与 ← 翻页、空格不切播放、不快进（全局快捷键让路）', fresh.length >= 2 && seekCalls.length === 0 && toggles === 0 && setCalls.filter((v) => typeof v === 'function').length === 2, JSON.stringify({ listeners: fresh.length, seek: seekCalls.length, toggles, sets: setCalls.length }));
+    check(P + '→ / 空格 = 下一张、← = 上一张；空格不切播放、方向键不快进（全局快捷键让路）', fresh.length >= 2 && seekCalls.length === 0 && toggles === 0 && setCalls.filter((v) => typeof v === 'function').length === 3, JSON.stringify({ listeners: fresh.length, seek: seekCalls.length, toggles, sets: setCalls.length }));
+    setCalls.length = 0; press('Home', 'Home'); press('End', 'End');
+    check(P + 'Home → 第 1 张、End → 末张', setCalls.includes(0) && setCalls.includes(11) && setCalls.filter((v) => typeof v === 'number').length === 2, JSON.stringify(setCalls));
+    setCalls.length = 0; find(tree, 'dshm-rpt-stage')[0].props.onWheel({ deltaY: 120 }); find(tree, 'dshm-rpt-stage')[0].props.onWheel({ deltaY: 120 });
+    check(P + '滚轮下一翻（450ms 内只认一次）', setCalls.filter((v) => typeof v === 'function').length === 1, JSON.stringify(setCalls));
     press('Escape', 'Escape');
     check(P + 'Esc → 回退到导航栈顶（history）', uiStore.getSnapshot().view === 'history', 'view=' + uiStore.getSnapshot().view);
     playerSvc.seek = keepSeek; playerSvc.toggle = keepToggle;
@@ -12399,14 +12406,66 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     } finally {
       sandbox.document.createElement = keep2.ce; sandbox.document.body = keep2.body; sandbox.Image = keep2.img; sandbox.ClipboardItem = keep2.ci; sandbox.navigator = keep2.nav;
     }
+    /* 14) 导航重排：页眉只剩关闭 / 刊名 / 皮肤；底部 ‹ 短杠页控件（12 根，当前那根高） 读数 › + 主按钮「下一张」（末张变「回到封面」）；操作行在卡片下 */
+    state.view = 'report'; state.reportKind = 'year'; rptPageDefault = 0;
+    await histSvc.loadReport({ range: 'ytd', kind: 'year' });
+    tree = render();
+    const barNode = find(tree, 'dshm-rpt-bar')[0];
+    check(P + '导航：页眉只有关闭 / 刊名 / 皮肤（没有翻页 / 导出键）；底部 12 根短杠 + 读数 + 主按钮「下一张」；操作行在卡片下（存 PNG / 复制 / 分享）',
+      !!barNode && find(barNode, 'dshm-rpt-bar-title').length === 1 && find(barNode, 'dshm-rpt-export').length === 0 && find(barNode, 'dshm-rpt-share').length === 0 && find(barNode, 'dshm-rpt-prev').length === 0 && !!walk(barNode).find((n) => cls(n) === 'dshm-set-seg' && n.props['aria-label'] === 'rptSkin')
+      && find(tree, 'dshm-rpt-nav').length === 1 && find(tree, 'dshm-rpt-dot').length === 12 && find(tree, 'dshm-rpt-dot-on').length === 1 && text1(tree, 'dshm-rpt-page') === 'rptPage'
+      && text1(tree, 'dshm-rpt-primary') === 'rptNext' && navBtn(tree, 'rptPrev').props.disabled === true && navBtn(tree, 'rptNext').props.disabled === false
+      && find(tree, 'dshm-rpt-acts').length === 1 && find(tree, 'dshm-rpt-export').length === 1 && find(tree, 'dshm-rpt-copy').length === 1 && find(tree, 'dshm-rpt-share').length === 1 && one(tree, 'dshm-rpt-seal') === 0,
+      JSON.stringify({ primary: text1(tree, 'dshm-rpt-primary'), dots: find(tree, 'dshm-rpt-dot').length, acts: find(tree, 'dshm-rpt-acts').length }));
+    setCalls.length = 0; find(tree, 'dshm-rpt-primary')[0].props.onClick(); find(tree, 'dshm-rpt-dot')[6].props.onClick();
+    check(P + '…主按钮 = 下一张；点短杠直达第 7 张', setCalls.filter((v) => typeof v === 'function').length === 1 && setCalls.includes(6), JSON.stringify(setCalls));
+    rptPageDefault = 11; tree = render();
+    check(P + '…末张：主按钮变「回到封面」，› 禁用、‹ 可用', text1(tree, 'dshm-rpt-primary') === 'rptBackToCover' && navBtn(tree, 'rptNext').props.disabled === true && navBtn(tree, 'rptPrev').props.disabled === false);
+    setCalls.length = 0; find(tree, 'dshm-rpt-primary')[0].props.onClick();
+    check(P + '…点「回到封面」→ 第 1 张', setCalls.includes(0), JSON.stringify(setCalls));
+    /* 15) 上新：没拆过 → 封条盖着封面（底下的卡虚着）、导航与操作行全部让路；点封条 → 拆（setUnsealing）并记 prefs.report.openedYear；拆过 → 直接翻 */
+    localStorage.setItem('dsh-music.prefs', JSON.stringify({ ...(JSON.parse(keepPrefs || '{}')) }));
+    rptPageDefault = 0; tree = render();
+    const sealBtn = find(tree, 'dshm-rpt-seal')[0];
+    check(P + '上新：今年的年鉴没拆过 → 封条（带印章 + 提示）盖着，卡片虚着；‹ › 短杠 主按钮全禁用、没有操作行',
+      !!sealBtn && find(tree, 'dshm-rpt-sealed').length === 1 && textOf(sealBtn).includes('rptSealedHint') && navBtn(tree, 'rptNext').props.disabled === true && navBtn(tree, 'rptPrev').props.disabled === true && find(tree, 'dshm-rpt-primary')[0].props.disabled === true && find(tree, 'dshm-rpt-acts').length === 0,
+      textOf(sealBtn));
+    setCalls.length = 0; sealBtn.props.onClick({ stopPropagation: noop });
+    const openedPref = JSON.parse(localStorage.getItem('dsh-music.prefs') || '{}').report || {};
+    check(P + '…点封条 → setUnsealing(1)、prefs.report 记下 openedYear / openedAt（不新增存储键）', setCalls.includes(1) && openedPref.openedYear === new Date().getFullYear() && openedPref.openedAt > 0 && JSON.stringify(Object.keys(openedPref)).includes('openedYear'), JSON.stringify({ sets: setCalls, pref: openedPref }));
+    await new Promise((r) => setTimeout(r, 700));
+    check(P + '…650ms 后封条拿掉（setSealed(false)）、setUnsealing(0)', setCalls.includes(false) && setCalls.filter((v) => v === 0).length >= 1, JSON.stringify(setCalls));
+    localStorage.setItem('dsh-music.prefs', JSON.stringify({ ...(JSON.parse(keepPrefs || '{}')), report: { openedYear: new Date().getFullYear() } }));
+    /* 16) 首页上架卡：记录够厚（≥ 30 次）就在曲库首页横幅上面；没拆过带「上新」角标；拆过安静；点 → 年鉴；记录不够厚不上架 */
+    const keepLib = { tab: libTabDefault, stats: histSvc.source.getSnapshot().stats };
+    try {
+      histSvc.source.set({ stats: { ...keepLib.stats, totalPlays: 1774 } }); /* LibraryView 读的是历史服务 store 里的 stats */
+      libTabDefault = 'songs'; state.view = 'library';
+      localStorage.setItem('dsh-music.prefs', JSON.stringify({ ...(JSON.parse(keepPrefs || '{}')) }));
+      tree = render();
+      const shelfFresh = find(tree, 'dshm-rpt-shelf')[0];
+      const shelfPos = shelfFresh ? walk(tree).find((n) => n.children && n.children.includes(shelfFresh)) : null;
+      check(P + '首页上架卡：曲库首页横幅上面一张「你的 2026 已经装订好了」（2×2 封面 + 刊名 + 副题 + 「拆封 ›」），没拆过带「上新」角标（-fresh）',
+        !!shelfFresh && cls(shelfFresh).includes('dshm-rpt-shelf-fresh') && find(shelfFresh, 'dshm-rpt-shelf-new').length === 1 && textOf(shelfFresh).includes('rptShelfTitle') && textOf(shelfFresh).includes('rptShelfOpen') && find(shelfFresh, 'dshm-rpt-shelf-covers')[0].children.length === 4
+        && !!shelfPos && shelfPos.children.indexOf(shelfFresh) < shelfPos.children.findIndex((c) => c && find({ children: [c] }, 'dshm-tabhero').length),
+        shelfFresh ? textOf(shelfFresh) : 'no shelf');
+      shelfFresh.props.onClick();
+      check(P + '…点击 → view=report、reportKind=year', uiStore.getSnapshot().view === 'report' && uiStore.getSnapshot().reportKind === 'year');
+      localStorage.setItem('dsh-music.prefs', JSON.stringify({ ...(JSON.parse(keepPrefs || '{}')), report: { openedYear: new Date().getFullYear() } }));
+      tree = render();
+      check(P + '…拆过：没有角标、文案变「翻开」', !!find(tree, 'dshm-rpt-shelf')[0] && !cls(find(tree, 'dshm-rpt-shelf')[0]).includes('dshm-rpt-shelf-fresh') && find(tree, 'dshm-rpt-shelf-new').length === 0 && textOf(find(tree, 'dshm-rpt-shelf')[0]).includes('rptShelfOpenDone'));
+      histSvc.source.set({ stats: { ...keepLib.stats, totalPlays: 12 } });
+      check(P + '…记录不够厚（< 30 次）不上架', one(render(), 'dshm-rpt-shelf') === 0);
+    } finally { libTabDefault = keepLib.tab; histSvc.source.set({ stats: keepLib.stats }); }
     /* 13) 中英文案键成对（含 12 相名 + 12 相脚注） */
     const keys = ['loop', 'skip', 'whole', 'night', 'dawn', 'streak', 'roam', 'hunt', 'focus', 'return', 'range', 'collect'];
-    const rk = ['rptTitle', 'rptTitleWeek', 'rptThinBody', 'rptSignNear', 'rptSignYou', 'rptFootCover', 'rptFooter', 'rptHoursUnit', 'rptOpener', 'rptMore', 'rptExportPng', 'rptCopy', 'rptCopied', 'rptCopyFail', 'rptGuessTitle', 'rptGuessRight', 'rptGuessWrong', 'rptPlMake', 'rptPlTitle', 'rptPlOpen', 'rptPlFail', 'rptWeekChip', 'rptShare', 'rptShareText', 'rptShared', 'rptDaysLabel', 'rptActiveLabel', 'rptWeekdays', 'rptPeakLabel', 'rptLibraryLabel', 'rptPlayedLabel'];
+    const rk = ['rptTitle', 'rptTitleWeek', 'rptThinBody', 'rptSignNear', 'rptSignYou', 'rptFootCover', 'rptFooter', 'rptHoursUnit', 'rptOpener', 'rptMore', 'rptExportPng', 'rptCopy', 'rptCopied', 'rptCopyFail', 'rptGuessTitle', 'rptGuessRight', 'rptGuessWrong', 'rptPlMake', 'rptPlTitle', 'rptPlOpen', 'rptPlFail', 'rptWeekChip', 'rptShare', 'rptShareText', 'rptShared', 'rptDaysLabel', 'rptActiveLabel', 'rptWeekdays', 'rptPeakLabel', 'rptLibraryLabel', 'rptPlayedLabel', 'rptShelfTitle', 'rptShelfOpen', 'rptNew', 'rptSealedHint', 'rptBackToCover'];
     check(P + '中英文案键成对齐全（含 12 相名 + 12 相脚注）', rk.every((k) => keyCount(k) === 2) && keys.every((k) => keyCount('rptSign_' + k) === 2 && keyCount('rptSignFoot_' + k) === 2),
       rk.filter((k) => keyCount(k) !== 2).concat(keys.filter((k) => keyCount('rptSign_' + k) !== 2 || keyCount('rptSignFoot_' + k) !== 2)).join(','));
   } finally {
     state.view = keep.view; state.reportKind = keep.kind; histReportMock = null; reportFailNext = false; rptPageDefault = null; rptSkinDefault = false; rptGuessDefault = null; rptPlDefault = null;
     uiStore.set({ ...keep.ui });
+    if (keepPrefs == null) localStorage.removeItem('dsh-music.prefs'); else localStorage.setItem('dsh-music.prefs', keepPrefs);
   }
 }
 
