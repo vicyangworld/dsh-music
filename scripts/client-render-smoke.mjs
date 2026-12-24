@@ -6459,11 +6459,11 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   const recTree = expand(music(realProps));
   const links = walk(recTree).filter((n) => cls(n) === 'dshm-record-link');
   const link = links[0];
-  const footerLis = walk(recTree).filter((n) => n.type === 'li' && /^(playgroundLab|playgroundPlaylist|playgroundBox|rptTitle|playgroundStory)( ›)?$/.test(textOf(n)));
-  check('record-stage Playground footer: 「AI 歌单」「音乐盲盒」「耳朵年鉴」 are real buttons (dshm-record-link + › + hint), the other two stay plain text',
-    links.length === 3 && links.map((l) => textOf(l)).join('|') === 'playgroundPlaylist ›|playgroundBox ›|rptTitle ›'
-    && link.type === 'button' && link.props.title === 'playgroundPlaylistHint' && links[1].props.title === 'playgroundBoxHint' && links[2].props.title === 'rptOpenTitle'
-    && footerLis.length === 5 && footerLis.filter((li) => has({ children: [li] }, (x) => x.type === 'button')).length === 3,
+  const footerLis = walk(recTree).filter((n) => n.type === 'li' && /^(playgroundLab|playgroundPlaylist|playgroundBox|playgroundStory)( ›)?$/.test(textOf(n)));
+  check('record-stage Playground footer: 「AI 歌单」「音乐盲盒」 are real buttons (dshm-record-link + › + hint), the other two stay plain text; the almanac moved to the history-page door',
+    links.length === 2 && links.map((l) => textOf(l)).join('|') === 'playgroundPlaylist ›|playgroundBox ›'
+    && link.type === 'button' && link.props.title === 'playgroundPlaylistHint' && links[1].props.title === 'playgroundBoxHint'
+    && footerLis.length === 4 && footerLis.filter((li) => has({ children: [li] }, (x) => x.type === 'button')).length === 2,
     JSON.stringify(links.map((l) => [textOf(l), l.props.title])));
   link.props.onClick();
   const after = uiStore.getSnapshot();
@@ -12169,9 +12169,10 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   }
 }
 
-/* 5u) 耳朵年鉴（听歌报告 P0）：历史页「年鉴」入口 → ui 置 view=report；服务 loadReport；报告层：页眉 / 翻页 / 皮肤 / 每类卡的 SVG 内容 /
- *     脚注 + 页脚 / 薄报告 / 失败重试 / 周报 / 键盘（←/→ 归报告，空格与快进不抢，Esc 回退）/ 中英键成对。
- *     （mock React 的 setter 不生效：页码与皮肤靠 test hook 注入初值；点击只验「调了 setter」。） */
+/* 5u) 耳朵年鉴（听歌报告 · 三版）：历史页顶上的「册子」是正门 → ui 置 view=report；服务 loadReport；报告层：纸 + 顶部关闭 / 刊名 / ⋯菜单 + 底部进度条 /
+ *     每类卡的 HTML 书页（<svg><foreignObject>，必须是合法 XML——导出走 <img>）/ 脚注 + 页脚 / 薄报告 / 失败重试 / 周报 / 先猜后揭（data-pick 委托 + 数字键）/
+ *     键盘（←/→ 归报告，空格与快进不抢，Esc 回退）/ 导出预览 = 导出 / 年度歌单 / 拆封 / 首页季节上架 / 中英键成对。
+ *     （mock React 的 setter 不生效：页码 / 皮肤 / 猜 / 歌单状态靠 test hook 注入初值；点击只验「调了 setter」。） */
 {
   const P = '耳朵年鉴：';
   const histSvc = (services['music'] || {}).history;
@@ -12181,70 +12182,90 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   const find = (tr, c) => walk(tr).filter((n) => cls(n).split(' ').includes(c));
   const one = (tr, c) => find(tr, c).length;
   const text1 = (tr, c) => { const n = find(tr, c)[0]; return n ? textOf(n) : ''; };
-  const svgOf = (tr) => { const box = find(tr, 'dshm-rpt-card')[0]; return box && box.props.dangerouslySetInnerHTML ? String(box.props.dangerouslySetInnerHTML.__html) : ''; }; /* 二版起卡片是内联 SVG（dangerouslySetInnerHTML） */
+  const htmlOf = (tr) => { const box = find(tr, 'dshm-rpt-card')[0]; return box && box.props.dangerouslySetInnerHTML ? String(box.props.dangerouslySetInnerHTML.__html) : ''; };
   const navBtn = (tr, key) => walk(tr).find((n) => n.props && n.props['aria-label'] === key);
+  const menuItem = (tr, c) => find(tr, 'dshm-rpt-menu')[0] ? find(find(tr, 'dshm-rpt-menu')[0], c)[0] : null;
   const rep = () => histSvc.source.getSnapshot().report;
   const tick = () => new Promise((r) => setTimeout(r, 0));
-  const strip = (svg) => svg.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  const strip = (s) => s.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  /* 书页必须是合法 XML（导出：同一串 → <img> → canvas）：标签配对、没有裸的 & < >、属性都带引号 */
+  const wellFormed = (svg) => {
+    const stack = []; const re = /<(\/?)([a-zA-Z][\w:-]*)((?:\s+[\w:-]+="[^"]*")*)\s*(\/?)>/g; let m, last = 0;
+    while ((m = re.exec(svg))) {
+      const between = svg.slice(last, m.index).replace(/&(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);/g, '');
+      if (/[&<>]/.test(between)) return 'bad text: ' + between.slice(0, 40);
+      last = re.lastIndex;
+      if (m[1]) { if (stack.pop() !== m[2]) return 'mismatch ' + m[2]; } else if (!m[4]) stack.push(m[2]);
+    }
+    return stack.length ? 'unclosed ' + stack.join(',') : '';
+  };
   const keepPrefs = localStorage.getItem('dsh-music.prefs');
   try {
     state.view = 'history'; state.reportKind = null; histReportMock = null; reportFailNext = false;
     /* 以下场景默认「今年的年鉴已经拆过」（prefs.report.openedYear = 今年）：拆封态另测 */
     localStorage.setItem('dsh-music.prefs', JSON.stringify({ ...(JSON.parse(keepPrefs || '{}')), report: { openedYear: new Date().getFullYear() } }));
-    /* 1) 历史页统计工具栏的「年鉴」入口 → openView('report', { reportKind: 'year' }) → ui 置 view=report */
+    /* 1) 正门：历史页顶上一行「册子」（刊名 + 年份 / 副题 / 翻开 ›），统计工具栏里不再有「年鉴」chip */
     let tree = render();
-    const openBtn = find(tree, 'dshm-rpt-open')[0];
-    check(P + '历史页统计工具栏有「年鉴」入口（图标 + 文案 rptOpen、title 说明）', !!openBtn && textOf(openBtn).includes('rptOpen') && openBtn.props.title === 'rptOpenTitle' && one(tree, 'dshm-st-bar') === 1, textOf(openBtn));
-    openBtn.props.onClick();
+    const entry = find(tree, 'dshm-rpt-entry')[0];
+    check(P + '历史页顶上有「册子」入口（rptEntryTitle / 副题 rptEntrySubHist / 翻开 › / title 说明），拆过没有小圆点；工具栏里没有旧的「年鉴」chip',
+      !!entry && cls(entry).includes('dshm-rpt-entry-hist') && textOf(entry).includes('rptEntryTitle') && textOf(entry).includes('rptEntrySubHist') && textOf(entry).includes('rptShelfOpenDone') && find(entry, 'dshm-rpt-entry-dot').length === 0 && entry.props.title === 'rptOpenTitle' && one(tree, 'dshm-rpt-open') === 0 && one(tree, 'dshm-rpt-entry') === 1 && find(tree, 'dshm-history-page')[0].children[0] === entry,
+      textOf(entry));
+    entry.props.onClick();
     check(P + '…点击 → ui.view=report、reportKind=year、导航栈压入来处', uiStore.getSnapshot().view === 'report' && uiStore.getSnapshot().reportKind === 'year' && (uiStore.getSnapshot().navStack || []).length === (keep.ui.navStack || []).length + 1, JSON.stringify({ view: uiStore.getSnapshot().view, kind: uiStore.getSnapshot().reportKind }));
     /* 2) 服务：loadReport 带 range / kind 取数 → ready 进 store */
     const c0 = reportCalls.length;
     await histSvc.loadReport({ range: 'ytd', kind: 'year' });
     check(P + 'loadReport：GET report?range=ytd&kind=year → ready，12 张卡、meta 带年份 / 记录起点', rep().status === 'ready' && reportCalls.length === c0 + 1 && reportCalls.at(-1).includes('range=ytd') && reportCalls.at(-1).includes('kind=year') && rep().data.cards.length === 12 && rep().data.meta.year === 2026 && rep().data.meta.since === '2026-11-12', JSON.stringify({ status: rep().status, url: reportCalls.at(-1) }));
-    /* 3) 报告层铺满面板：页眉 / 封面卡 / 进度点；页眉页签与播放栏都不铺 */
+    /* 3) 报告层铺满面板：顶部关闭 / 刊名 / ⋯（菜单先收着）；底部进度条 12 段；页眉页签与播放栏都不铺；卡片是一页合法 XML 的书页 */
     state.view = 'report'; state.reportKind = 'year'; rptPageDefault = 0; rptSkinDefault = false;
     tree = render();
-    let svg = svgOf(tree);
-    check(P + '报告层：页眉有关闭 / 标题 rptTitle / 页码 1 / 12 / 皮肤键；没有面板页眉、页签、播放栏',
-      one(tree, 'dshm-rpt') === 1 && text1(tree, 'dshm-rpt-bar-title') === 'rptTitle' && text1(tree, 'dshm-rpt-page') === 'rptPage' && svg.includes('>01 — 12<') && !!navBtn(tree, 'rptClose') && !!walk(tree).find((n) => cls(n) === 'dshm-set-seg' && n.props['aria-label'] === 'rptSkin') && one(tree, 'dshm-header') === 0 && one(tree, 'dshm-tabs') === 0,
-      text1(tree, 'dshm-rpt-bar'));
-    check(P + '封面卡：内联 SVG 里有大年份 2026、刊名、记录自、1,774 次播放、限定编号、脚注（窗口）与页脚（本地生成 · 0 字节上传）；没有封面图时是纯底（无 <image>）；12 个进度点、第 1 个亮',
-      svg.startsWith('<svg') && svg.includes('>2026<') && svg.includes('rptTitle') && svg.includes('rptSince') && svg.includes('1,774') && svg.includes('rptLimited') && svg.includes('rptFootCover') && svg.includes('rptFooter') && !svg.includes('<image') && svg.includes('id="rpt-rough"') && find(tree, 'dshm-rpt-dot').length === 12 && find(tree, 'dshm-rpt-dot-on').length === 1 && text1(tree, 'dshm-rpt-foot').includes('rptFootCover'),
-      strip(svg).slice(0, 200));
-    check(P + '关闭键 → goBack', (() => { const v = uiStore.getSnapshot().view; navBtn(tree, 'rptClose').props.onClick(); return uiStore.getSnapshot().view !== 'report' || v !== 'report'; })(), 'view=' + uiStore.getSnapshot().view);
-    /* 4) 翻页：每张卡的关键内容（文案键 + 主机给的数字） */
+    let html = htmlOf(tree);
+    const menuBtn = walk(tree).find((n) => n.type === 'button' && n.props && n.props['aria-haspopup'] === 'menu');
+    const menu = find(tree, 'dshm-rpt-menu')[0];
+    check(P + '报告层：顶部关闭键 / 刊名「耳朵年鉴 2026」/ ⋯ 菜单键（菜单在 DOM 里但 hidden）；底部 12 段进度条（第 1 段亮）+ 下一张；没有面板页眉、页签、播放栏',
+      one(tree, 'dshm-rpt') === 1 && !!navBtn(tree, 'rptClose') && text1(tree, 'dshm-rpt-title') === 'rptTitle 2026' && !!menuBtn && menuBtn.props['aria-expanded'] === false && !!menu && menu.props.hidden === true && menu.props.role === 'menu' && find(tree, 'dshm-rpt-seg').length === 12 && find(tree, 'dshm-rpt-seg-on').length === 1 && text1(tree, 'dshm-rpt-primary') === 'rptNext' && one(tree, 'dshm-header') === 0 && one(tree, 'dshm-tabs') === 0,
+      text1(tree, 'dshm-rpt-top') + '|' + text1(tree, 'dshm-rpt-nav'));
+    check(P + '封面卡（没有封面图 → 平装）：<svg><foreignObject> 里的 .dshm-rptk 书页、平装类、大年份 2026、刊名、记录自、1,774 次播放、页脚 rptFooter / rptBrand；没有 <img>；是合法 XML；卡片 role=img 带 aria-label',
+      html.startsWith('<svg') && html.includes('<foreignObject') && html.includes('class="dshm-rptk dshm-rptk-k-cover dshm-rptk-flat"') && html.includes('>2026<') && html.includes('rptTitle') && html.includes('rptSince') && html.includes('1,774') && html.includes('rptFooter') && html.includes('rptBrand') && !html.includes('<img') && wellFormed(html) === '' && find(tree, 'dshm-rpt-card')[0].props.role === 'img' && String(find(tree, 'dshm-rpt-card')[0].props['aria-label']).includes('rptFootCover'),
+      wellFormed(html) || strip(html).slice(0, 200));
+    check(P + '⋯ 菜单里：存 PNG / 复制图片 / 分享文案 / 皮肤两项（当前年鉴 aria-pressed）', !!menuItem(tree, 'dshm-rpt-export') && !!menuItem(tree, 'dshm-rpt-copy') && !!menuItem(tree, 'dshm-rpt-share') && textOf(menuItem(tree, 'dshm-rpt-export')).includes('rptExportPng') && menuItem(tree, 'dshm-rpt-skin-almanac').props['aria-pressed'] === true && menuItem(tree, 'dshm-rpt-skin-terminal').props['aria-pressed'] === false, textOf(menu));
+    check(P + '关闭键 → goBack', (() => { navBtn(tree, 'rptClose').props.onClick(); return uiStore.getSnapshot().view !== 'report'; })(), 'view=' + uiStore.getSnapshot().view);
+    /* 4) 翻页：每页的关键内容（文案键 + 主机给的数字）；每页都是合法 XML；页脚每页都有 */
     const pages = [
-      [1, ['rptHoursUnit', '>94<', 'rptHoursHook', 'rptFootHours']],
-      [2, ['rptBookendsOpen', '20:08', '开年的歌', 'rptBookendsClose', '23:51', '收尾的歌', 'rptFootBookends']],
-      [3, ['rptArtistLabel', '测试歌手', 'rptArtistPlays', 'rptFootArtist', 'rptGuessRight']], /* 年度歌手卡先猜后揭：循环里先替它猜对 */
-      [4, ['rptSongByPlays', '播放最多的歌', 'rptSongTimes', 'rptSongByTime', '听完最久的歌', 'rptSongMins', 'rptFootSong']],
-      [5, ['rptRhythmLabel', 'rptRhythmHook', 'rptRhythmNight', 'rptFootRhythm']],
-      [6, ['rptSliceLabel', 'rptSliceHook', 'rptFootSlice']],
-      [7, ['rptCraziestLabel', '>138<', 'playsUnit', 'rptCraziestHook', 'rptFootCraziest', 'data-rpt-count="138"']], /* 次数与单位分两个 <text>：数字滚动只改数字 */
-      [8, ['rptReachLabel', '72.2%', 'rptReachHook', 'rptReachOnline', 'rptFootReach']],
+      [1, ['rptHoursUnit', '>94<', 'rptHoursHook', 'rptFootHours', 'data-rpt-count="94"']],
+      [2, ['20:08', '开年的歌', '23:51', '收尾的歌', 'rptBookendsHook', 'rptFootBookends']],
+      [3, ['测试歌手', 'rptArtistPlays', 'rptFootArtist', 'rptGuessRight']], /* 年度歌手卡先猜后揭：循环里先替它猜对 */
+      [4, ['播放最多的歌', 'rptSongTimes', '听完最久的歌', 'rptSongMins', 'rptSongHook', 'rptFootSong']],
+      [5, ['rptRhythmHook', 'rptRhythmNight', 'rptFootRhythm', 'dshm-rptk-grid', 'dshm-rptk-ticks']],
+      [6, ['rptSliceHook', 'rptFootSlice', 'dshm-rptk-bars', 'dshm-rptk-bticks']],
+      [7, ['>138<', 'playsUnit', 'rptCraziestHook', 'rptFootCraziest', 'data-rpt-count="138"']],
+      [8, ['>72.2%<', 'rptReachHook', 'rptReachOnline', 'rptFootReach', 'data-rpt-count="72.2"', 'data-rpt-suffix="%"']],
       [9, ['rptStreakHook', 'rptStreakSub', 'rptOpener', 'rptFootStreak']],
-      [10, ['rptSign_streak', '>恒<', 'rptSignMod', 'rptSignFoot_streak', 'rptSignYou']], /* 修饰词包在 {mods} 占位里，mock 的 t 不插值：只验键 */
-      [11, ['rptPlaylistLabel', '歌单一', '测试歌手', 'rptFootPlaylist']],
+      [10, ['>恒<', 'rptSignMod', 'rptSignFoot_streak', 'rptSignYou']], /* 修饰词包在 {mods} 占位里，mock 的 t 不插值：只验键 */
+      [11, ['歌单一', '测试歌手', 'rptFootPlaylist', 'rptPlaylistHook']],
     ];
     for (const [page, must] of pages) {
-      rptPageDefault = page; if (page === 3) rptGuessDefault = { pick: '测试歌手' }; tree = render(); svg = svgOf(tree);
-      const ok = text1(tree, 'dshm-rpt-page') === 'rptPage' && svg.includes('>' + String(page + 1).padStart(2, '0') + ' — 12<') && must.every((m) => svg.includes(m)) && svg.includes('rptFooter') && text1(tree, 'dshm-rpt-foot').length > 0;
-      check(P + `第 ${page + 1} 张卡渲染：${must.join(' · ')}`, ok, ok ? '' : strip(svg).slice(0, 260));
+      rptPageDefault = page; if (page === 3) rptGuessDefault = { pick: '测试歌手' }; tree = render(); html = htmlOf(tree);
+      const ok = html.includes('dshm-rptk-k-' + (page === 11 ? 'playlist' : '')) && must.every((m) => html.includes(m)) && html.includes('rptFooter') && wellFormed(html) === '' && find(tree, 'dshm-rpt-seg-on').length === 1 && find(tree, 'dshm-rpt-seg-on')[0] === find(tree, 'dshm-rpt-seg')[page];
+      check(P + `第 ${page + 1} 张卡渲染：${must.join(' · ')}`, ok, ok ? '' : (wellFormed(html) || strip(html).slice(0, 260)));
     }
-    /* 5) 翻页键 / 进度点 / 点卡片：最后一页下一页禁用；三个入口都调 setPage */
+    /* 5) 翻页键 / 进度段 / 点卡片：最后一页下一页禁用；三个入口都调 setPage */
     rptPageDefault = 11; tree = render();
-    check(P + '最后一页：下一页键禁用、上一页键可用', navBtn(tree, 'rptNext').props.disabled === true && navBtn(tree, 'rptPrev').props.disabled === false);
+    check(P + '最后一页是歌单卡：› 禁用、‹ 可用，右侧那格是「生成年度歌单」（没有下一张）', navBtn(tree, 'rptNext').props.disabled === true && navBtn(tree, 'rptPrev').props.disabled === false && one(tree, 'dshm-rpt-primary') === 0 && one(tree, 'dshm-rpt-pl-make') === 1);
     setCalls.length = 0;
-    navBtn(tree, 'rptPrev').props.onClick(); find(tree, 'dshm-rpt-dot')[3].props.onClick(); find(tree, 'dshm-rpt-stage')[0].props.onClick();
-    check(P + '…上一页 / 进度点 / 点卡片都调了 setPage（进度点直达第 4 张）', setCalls.filter((v) => typeof v === 'function').length === 2 && setCalls.includes(3), JSON.stringify(setCalls.map((v) => typeof v)));
+    navBtn(tree, 'rptPrev').props.onClick(); find(tree, 'dshm-rpt-seg')[3].props.onClick();
+    check(P + '…上一页 / 进度段都调了 setPage（进度段直达第 4 张）', setCalls.filter((v) => typeof v === 'function').length === 1 && setCalls.includes(3), JSON.stringify(setCalls.map((v) => typeof v)));
+    rptPageDefault = 5; tree = render(); setCalls.length = 0;
+    find(tree, 'dshm-rpt-stage')[0].props.onClick({ target: { closest: () => null } });
+    check(P + '…点卡片 = 下一张（dir=1）', setCalls.includes(1) && setCalls.filter((v) => typeof v === 'function').length === 1, JSON.stringify(setCalls));
     rptPageDefault = 0; tree = render();
     check(P + '第一页：上一页键禁用', navBtn(tree, 'rptPrev').props.disabled === true && navBtn(tree, 'rptNext').props.disabled === false);
-    /* 6) 皮肤：终端 → 黑底、提示符页眉、无朱红印章；切换键两项、当前选中 */
-    rptPageDefault = 10; rptSkinDefault = true; tree = render(); svg = svgOf(tree);
-    const seg = walk(tree).find((n) => cls(n) === 'dshm-set-seg' && n.props['aria-label'] === 'rptSkin');
-    check(P + '终端皮肤：黑底 #0b0f0c、$ dsh-music year 2026 页眉、没有纸纹与朱红印章', svg.includes('fill="#0b0f0c"') && svg.includes('$ dsh-music year 2026') && !svg.includes('#b3261e') && !svg.includes('<pattern'), strip(svg).slice(0, 160));
-    check(P + '皮肤切换键：年鉴 / 终端两项，当前终端', !!seg && seg.children.map((b) => b.props.children).join(',') === 'rptSkinAlmanac,rptSkinTerminal' && seg.children[1].props['aria-checked'] === true, seg && seg.children.map((b) => [b.props.children, b.props['aria-checked']]).join('|'));
-    rptSkinDefault = false;
+    /* 6) 皮肤：终端 → 黑底、$ 提示符页眉、等宽；菜单里两项切换 */
+    rptPageDefault = 10; rptSkinDefault = true; tree = render(); html = htmlOf(tree);
+    check(P + '终端皮肤：黑底 #0b0e0d、$ dsh-music year 2026 页眉、终端类名', html.includes('--bg:#0b0e0d') && html.includes('$ dsh-music year 2026') && html.includes('dshm-rptk-term') && html.includes('ui-monospace') && wellFormed(html) === '', strip(html).slice(0, 160));
+    rptSkinDefault = false; rptPageDefault = 0; tree = render(); setCalls.length = 0;
+    menuItem(tree, 'dshm-rpt-skin-terminal').props.onClick();
+    check(P + '…点「终端」→ setSkin(terminal)', setCalls.includes('terminal'), JSON.stringify(setCalls));
     /* 7) 键盘：ReportView 注册 keydown；面板全局快捷键在报告里让路（→ 不快进、空格不切播放）；Esc 回退 */
     const before = windowListeners.length;
     setCalls.length = 0;
@@ -12264,12 +12285,12 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     press('Escape', 'Escape');
     check(P + 'Esc → 回退到导航栈顶（history）', uiStore.getSnapshot().view === 'history', 'view=' + uiStore.getSnapshot().view);
     playerSvc.seek = keepSeek; playerSvc.toggle = keepToggle;
-    /* 8) 薄报告：cards 空 → 一页说明，没有卡片 / 进度点 / 翻页键；没有记录 → 另一句；加载中 */
+    /* 8) 薄报告：cards 空 → 一页说明，没有卡片 / 进度段 / 翻页键；菜单里的导出两键禁用；没有记录 → 另一句；加载中 */
     histReportMock = (range, kind) => ({ meta: { range, kind, from: '2026-01-01', to: '2026-12-24', year: 2026, firstTs: 1, since: '2026-12-20', plays: 12, scope: 'all' }, thin: true, cards: [] });
     state.view = 'report'; state.reportKind = 'year'; rptPageDefault = null;
     await histSvc.loadReport({ range: 'ytd', kind: 'year' }); /* 先把薄报告取进 store：render() 的 effect 会再取一次，但树是渲染那一刻的快照 */
     tree = render();
-    check(P + '薄报告：EmptyState 标题 rptThinTitle + 说明 rptThinBody，没有卡片 / 进度点 / 翻页键 / 导出键', rep().data && rep().data.thin === true && one(tree, 'dshm-rpt-card') === 0 && one(tree, 'dshm-rpt-dot') === 0 && !navBtn(tree, 'rptNext') && one(tree, 'dshm-rpt-export') === 0 && textOf(tree).includes('rptThinTitle') && textOf(tree).includes('rptThinBody'), '');
+    check(P + '薄报告：EmptyState 标题 rptThinTitle + 说明 rptThinBody，没有卡片 / 进度段 / 翻页键，导出两键禁用', rep().data && rep().data.thin === true && one(tree, 'dshm-rpt-card') === 0 && one(tree, 'dshm-rpt-seg') === 0 && !navBtn(tree, 'rptNext') && menuItem(tree, 'dshm-rpt-export').props.disabled === true && menuItem(tree, 'dshm-rpt-copy').props.disabled === true && textOf(tree).includes('rptThinTitle') && textOf(tree).includes('rptThinBody'), '');
     histReportMock = (range, kind) => ({ meta: { range, kind, year: 2026, firstTs: null, since: null, plays: 0 }, thin: true, cards: [] });
     await histSvc.loadReport({ range: 'ytd', kind: 'year' });
     tree = render();
@@ -12286,26 +12307,36 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     check(P + '取数失败：store 进 error（带原因）；EmptyState（rptError + 原因）带重试键', errSnap.status === 'error' && errSnap.error === '听歌报告服务内部错误' && textOf(tree).includes('rptError') && textOf(tree).includes('听歌报告服务内部错误') && !!retry, JSON.stringify(errSnap));
     const cRetry = reportCalls.length; if (retry) retry.props.onClick();
     check(P + '…点重试 → 再取一次', reportCalls.length === cRetry + 1, 'calls=' + (reportCalls.length - cRetry));
-    /* 10) 周报：reportKind=week → 标题 / 歌手卡标签换周报口径，取 range=7d&kind=week，3 张卡 */
-    state.view = 'report'; state.reportKind = 'week'; rptPageDefault = 1;
+    /* 10) 周报：reportKind=week → 刊名 rptTitleWeek，取 range=7d&kind=week，3 段进度条（时长 / 歌手 / 节律）、歌手卡不猜直接揭晓、没有分享文案 */
+    state.view = 'report'; state.reportKind = 'week'; rptPageDefault = 1; rptGuessDefault = null;
     await histSvc.loadReport({ range: '7d', kind: 'week' });
-    tree = render(); svg = svgOf(tree);
-    check(P + '本周回声：页眉 rptTitleWeek、取 range=7d&kind=week、3 张卡（时长 / 歌手 / 节律）、歌手卡用周报标签、页码 2 / 3',
-      text1(tree, 'dshm-rpt-bar-title') === 'rptTitleWeek' && one(tree, 'dshm-rpt-share') === 0 && reportCalls.at(-1).includes('range=7d') && reportCalls.at(-1).includes('kind=week') && find(tree, 'dshm-rpt-dot').length === 3 && one(tree, 'dshm-rpt-guess-btn') === 0 && svg.includes('rptArtistLabelWeek') && svg.includes('>02 — 03<') && text1(tree, 'dshm-rpt-page') === 'rptPage', JSON.stringify({ url: reportCalls.at(-1), page: text1(tree, 'dshm-rpt-page') }));
-    /* 12b) 先猜后揭：年鉴的年度歌手卡先出四选一（不出 SVG、无导出键），点了才揭晓并把「猜对了 / 猜错了」印上卡；周报不猜 */
+    tree = render(); html = htmlOf(tree);
+    check(P + '本周回声：刊名 rptTitleWeek、取 range=7d&kind=week、3 段进度条、歌手卡直接出答案（不猜）、没有分享文案',
+      text1(tree, 'dshm-rpt-title') === 'rptTitleWeek' && one(tree, 'dshm-rpt-share') === 0 && reportCalls.at(-1).includes('range=7d') && reportCalls.at(-1).includes('kind=week') && find(tree, 'dshm-rpt-seg').length === 3 && find(tree, 'dshm-rpt-seg-on')[0] === find(tree, 'dshm-rpt-seg')[1] && html.includes('>测试歌手<') && !html.includes('data-pick') && !cls(find(tree, 'dshm-rpt-stage')[0]).includes('dshm-rpt-ask'), JSON.stringify({ url: reportCalls.at(-1) }));
+    rptPageDefault = 2; tree = render(); setCalls.length = 0;
+    const backBtn = find(tree, 'dshm-rpt-primary')[0];
+    check(P + '…周报末页（不是歌单卡）：右侧变「回到封面」，点它回第 1 张', textOf(backBtn) === 'rptBackToCover' && (backBtn.props.onClick(), setCalls.includes(0)), textOf(backBtn));
+    rptPageDefault = null;
+    /* 12b) 先猜后揭：年鉴的年度歌手卡先出四选一（这一页就是问题：四个 data-pick 候选），点了才揭晓并把「猜对了 / 猜错了」印上卡；周报不猜 */
     state.view = 'report'; state.reportKind = 'year'; rptGuessDefault = null; rptSkinDefault = false;
     await histSvc.loadReport({ range: 'ytd', kind: 'year' }); /* 上一节留下的是周报数据，先把年鉴取回来 */
-    rptPageDefault = 3; tree = render();
-    const gBtns = find(tree, 'dshm-rpt-guess-btn');
-    check(P + '先猜后揭：年度歌手卡先出四选一（标题 / 带序号的 4 个候选 / 没有卡片与导出键）', gBtns.length === 4 && gBtns.map((b) => b.props.children[1]).join(',') === '别的歌手,测试歌手,旧歌手,第三人' && textOf(tree).includes('rptGuessTitle') && one(tree, 'dshm-rpt-card') === 0 && one(tree, 'dshm-rpt-export') === 0, gBtns.map((b) => b.props.children).join(','));
-    setCalls.length = 0; gBtns[1].props.onClick();
-    check(P + '…点一个候选 → setGuess({ pick: 候选名 })', setCalls.some((v) => v && typeof v === 'object' && v.pick === '测试歌手'), JSON.stringify(setCalls));
-    rptPageDefault = 3; rptGuessDefault = { pick: '测试歌手' }; tree = render(); svg = svgOf(tree);
-    check(P + '…猜对：卡片印「rptGuessRight」+ 年度歌手，导出键回来', svg.includes('rptGuessRight') && svg.includes('测试歌手') && !svg.includes('rptGuessWrong') && one(tree, 'dshm-rpt-export') === 1 && one(tree, 'dshm-rpt-guess-btn') === 0);
-    rptPageDefault = 3; rptGuessDefault = { pick: '别的歌手' }; tree = render(); svg = svgOf(tree);
-    check(P + '…猜错：卡片印「rptGuessWrong」', svg.includes('rptGuessWrong') && !svg.includes('rptGuessRight'));
+    const before3 = windowListeners.length;
+    rptPageDefault = 3; tree = render(); html = htmlOf(tree);
+    const stage3 = find(tree, 'dshm-rpt-stage')[0];
+    check(P + '先猜后揭：年度歌手卡先出四选一（问题 rptGuessTitle + 带序号的 4 个 data-pick 候选）；舞台是「问」态、卡片不当图片；导出两键禁用',
+      html.includes('rptGuessTitle') && (html.match(/data-pick="/g) || []).length === 4 && html.includes('data-pick="别的歌手"') && html.includes('data-pick="第三人"') && html.includes('class="dshm-rptk-opt"') && cls(stage3).includes('dshm-rpt-ask') && find(tree, 'dshm-rpt-card')[0].props.role === undefined && menuItem(tree, 'dshm-rpt-export').props.disabled === true && !html.includes('rptGuessRight'), strip(html).slice(0, 200));
+    setCalls.length = 0; stage3.props.onClick({ target: { closest: (sel) => (sel === '[data-pick]' ? { getAttribute: () => '测试歌手' } : null) } });
+    check(P + '…点一个候选 → setGuess({ pick: 候选名 })，不翻页', setCalls.some((v) => v && typeof v === 'object' && v.pick === '测试歌手') && setCalls.filter((v) => typeof v === 'function').length === 0, JSON.stringify(setCalls));
+    setCalls.length = 0; stage3.props.onClick({ target: { closest: () => null } });
+    check(P + '…问的页面上点空白处不翻页', setCalls.length === 0, JSON.stringify(setCalls));
+    setCalls.length = 0; for (const l of windowListeners.slice(before3)) if (l.type === 'keydown') l.fn({ key: '2', target: { tagName: 'DIV' }, preventDefault: noop });
+    check(P + '…数字键 2 → 选第二个候选', setCalls.some((v) => v && typeof v === 'object' && v.pick === '测试歌手'), JSON.stringify(setCalls));
+    rptPageDefault = 3; rptGuessDefault = { pick: '测试歌手' }; tree = render(); html = htmlOf(tree);
+    check(P + '…猜对：卡片印「rptGuessRight」+ 年度歌手，导出键回来', html.includes('rptGuessRight') && html.includes('测试歌手') && !html.includes('rptGuessWrong') && !html.includes('data-pick') && menuItem(tree, 'dshm-rpt-export').props.disabled === false && wellFormed(html) === '');
+    rptPageDefault = 3; rptGuessDefault = { pick: '别的歌手' }; tree = render(); html = htmlOf(tree);
+    check(P + '…猜错：卡片印「rptGuessWrong」', html.includes('rptGuessWrong') && !html.includes('rptGuessRight'));
     rptGuessDefault = null;
-    /* 12e) 分享文案：年鉴有年度字卡时页眉出「分享文案」→ 写一句带 {year} / 小时 / 年度字 / 话题标签的文案到剪贴板（writeText）；周报没有年度字卡不出 */
+    /* 12e) 分享文案：年鉴有年度字卡时菜单里出「分享文案」→ 写一句带 {year} / 小时 / 年度字 / 话题标签的文案到剪贴板（writeText）；失败一句 alert */
     const keepNav = sandbox.navigator;
     const writes = [];
     sandbox.navigator = { clipboard: { writeText: async (text) => { writes.push(text); } } };
@@ -12313,40 +12344,41 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       state.view = 'report'; state.reportKind = 'year'; rptPageDefault = 0;
       await histSvc.loadReport({ range: 'ytd', kind: 'year' });
       tree = render();
-      const shareBtn = find(tree, 'dshm-rpt-share')[0];
-      check(P + '分享文案：年鉴页眉有「分享文案」键', !!shareBtn && textOf(shareBtn) === 'rptShare');
+      const shareBtn = menuItem(tree, 'dshm-rpt-share');
+      check(P + '分享文案：菜单里有「分享文案」键', !!shareBtn && textOf(shareBtn) === 'rptShare');
       setCalls.length = 0; shareBtn.props.onClick(); await tick();
       check(P + '…点 → writeText 一句（预填文案键；mock 的 t 不插值），提示 rptShared', writes.length === 1 && writes[0] === 'rptShareText' && setCalls.includes('rptShared'), JSON.stringify({ writes, sets: setCalls }));
     } finally { sandbox.navigator = keepNav; }
     tree = render();
-    check(P + '…没有剪贴板：报 rptExportFail，不抛', (() => { setCalls.length = 0; find(tree, 'dshm-rpt-share')[0].props.onClick(); return true; })() && (await tick()) === undefined && setCalls.includes('rptExportFail'), JSON.stringify(setCalls));
-    /* 12d) 周一「本周回声」入口：只在周一出（历史页统计工具栏、范围键左边）；点 → view=report + reportKind=week；周中不出、不落存储 */
+    setCalls.length = 0; menuItem(tree, 'dshm-rpt-share').props.onClick(); await tick();
+    check(P + '…没有剪贴板：一句 alert（rptExportFail），不抛', setCalls.some((v) => v && typeof v === 'object' && v.alert === true && v.text === 'rptExportFail'), JSON.stringify(setCalls));
+    /* 12d) 周一「本周回声」：只在周一出（历史页统计工具栏、范围键左边，纯文字 chip）；点 → view=report + reportKind=week；周中不出、不落存储 */
     const RealDate = Date; /* 上下文里的 Date 是内建的（不是 sandbox 自有属性）：从外层继承一个假日期盖上去，用完 delete 还原 */
     try {
       sandbox.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [new RealDate(2026, 11, 28, 9).getTime()])); } static now() { return new RealDate(2026, 11, 28, 9).getTime(); } }; /* 2026-12-28 周一 */
       state.view = 'history'; tree = render();
       const weekBtn = find(tree, 'dshm-rpt-week')[0];
-      check(P + '周一：统计工具栏有「本周回声」键（范围键左边、title 说明）', !!weekBtn && textOf(weekBtn) === 'rptWeekChip' && weekBtn.props.title === 'rptWeekChipTitle' && find(tree, 'dshm-st-bar-ctl')[0].children[0] === weekBtn, textOf(weekBtn));
+      check(P + '周一：统计工具栏有「本周回声」键（纯文字、范围键左边、title 说明）；正门那行「册子」还在', !!weekBtn && textOf(weekBtn) === 'rptWeekChip' && weekBtn.props.title === 'rptWeekChipTitle' && find(tree, 'dshm-st-bar-ctl')[0].children[0] === weekBtn && one(tree, 'dshm-rpt-entry') === 1, textOf(weekBtn));
       weekBtn.props.onClick();
       check(P + '…点击 → view=report、reportKind=week', uiStore.getSnapshot().view === 'report' && uiStore.getSnapshot().reportKind === 'week', JSON.stringify({ view: uiStore.getSnapshot().view, kind: uiStore.getSnapshot().reportKind }));
     } finally { delete sandbox.Date; }
     tree = render();
-    check(P + '周中（真实日期）：不出「本周回声」键', one(tree, 'dshm-rpt-week') === 0 && one(tree, 'dshm-rpt-open') === 1);
-    /* 12c) 年度歌单：歌单卡下「生成年度歌单」→ POST playlists（source story、frozen、params.key、items = 卡上的歌）→ 「去看歌单」→ 曲库·歌单子页并打开它；
-     *     同一份报告重复点按 params.key 找回已有的、不再 POST；失败在卡片下说一句；非歌单卡没有这颗键 */
+    check(P + '周中（真实日期）：不出「本周回声」键', one(tree, 'dshm-rpt-week') === 0 && one(tree, 'dshm-rpt-entry') === 1);
+    /* 12c) 年度歌单：歌单卡时底部右侧那颗变「生成年度歌单」→ POST playlists（source story、frozen、params.key、items = 卡上的歌）→ 「去看歌单」→ 曲库·歌单子页并打开它；
+     *     同一份报告重复点按 params.key 找回已有的、不再 POST；失败在页眉说一句 alert、键仍是「生成」；非歌单卡那颗是「下一张」 */
     const plSvc = (services['music'] || {}).playlists;
-    const keepPl = { list: playlistsMock.list, seq: playlistsMock.seq };
+    const keepPl = { list: playlistsMock.list, seq: playlistsMock.seq, createStory: plSvc.createStory };
     try {
       playlistsMock = { seq: 1, list: [], tracks: [] };
       state.view = 'report'; state.reportKind = 'year'; rptGuessDefault = null; rptSkinDefault = false; rptPlDefault = null;
       await plSvc.load();
       rptPageDefault = 4; tree = render();
-      check(P + '年度歌单：非歌单卡没有「生成」键', one(tree, 'dshm-rpt-pl-make') === 0);
+      check(P + '年度歌单：非歌单卡右侧是「下一张」，没有「生成」键', one(tree, 'dshm-rpt-pl-make') === 0 && text1(tree, 'dshm-rpt-primary') === 'rptNext');
       rptPageDefault = 11; tree = render();
       const makeBtn = find(tree, 'dshm-rpt-pl-make')[0];
-      check(P + '…歌单卡下有「生成年度歌单」键（图标 + 文案）', !!makeBtn && textOf(makeBtn).includes('rptPlMake') && makeBtn.props.disabled === false, textOf(makeBtn));
+      check(P + '…歌单卡右侧变「生成年度歌单」（图标 + 文案）', !!makeBtn && textOf(makeBtn).includes('rptPlMake') && makeBtn.props.disabled === false && one(tree, 'dshm-rpt-primary') === 0, textOf(makeBtn));
       const bPl = fetchBodies.length;
-      makeBtn.props.onClick({ stopPropagation: noop });
+      makeBtn.props.onClick();
       await tick(); await tick();
       const req = fetchBodies.slice(bPl).find((x) => x.url.includes('/dsh-music/api/playlists'));
       const body = req ? JSON.parse(req.body) : null;
@@ -12357,27 +12389,30 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       rptPageDefault = 11; rptPlDefault = { id: 'pl1' }; tree = render();
       const openBtn = find(tree, 'dshm-rpt-pl-open')[0];
       check(P + '…已生成 → 「去看歌单」键替代「生成」', !!openBtn && textOf(openBtn) === 'rptPlOpen' && one(tree, 'dshm-rpt-pl-make') === 0);
-      openBtn.props.onClick({ stopPropagation: noop });
+      openBtn.props.onClick();
       check(P + '…点「去看歌单」→ 曲库·歌单子页并打开这张（playlistOpenId）', uiStore.getSnapshot().view === 'library' && uiStore.getSnapshot().libTabWish === 'playlists' && uiStore.getSnapshot().playlistOpenId === 'pl1', JSON.stringify({ view: uiStore.getSnapshot().view, tab: uiStore.getSnapshot().libTabWish, open: uiStore.getSnapshot().playlistOpenId }));
-      rptPageDefault = 11; rptPlDefault = { error: '磁盘满了' }; tree = render();
-      check(P + '…失败 → 卡片下一句 rptPlFail（role=alert），仍是「生成」键', textOf(tree).includes('rptPlFail') && !!walk(tree).find((n) => n.props && n.props.role === 'alert') && one(tree, 'dshm-rpt-pl-make') === 1);
+      plSvc.createStory = async () => { throw new Error('磁盘满了'); };
+      setCalls.length = 0;
+      rptPageDefault = 11; rptPlDefault = null; tree = render();
+      find(tree, 'dshm-rpt-pl-make')[0].props.onClick(); await tick(); await tick();
+      check(P + '…失败 → 页眉一句 alert（rptPlFail），键仍是「生成」', setCalls.some((v) => v && typeof v === 'object' && v.alert === true && v.text === 'rptPlFail') && setCalls.includes(false) && one(tree, 'dshm-rpt-pl-make') === 1, JSON.stringify(setCalls));
       const bAgain = fetchBodies.length;
-      const again = await plSvc.createStory({ title: 'x', items: [], source: 'story', frozen: true, params: { report: 'year', key: '2026' } });
+      const again = await keepPl.createStory.call(plSvc, { title: 'x', items: [], source: 'story', frozen: true, params: { report: 'year', key: '2026' } });
       check(P + '…同一份报告再点：按 params.key 找回已有的 story 歌单，不再 POST', again && again.id === 'pl1' && fetchBodies.slice(bAgain).every((x) => !x.url.includes('/dsh-music/api/playlists')), JSON.stringify({ id: again && again.id }));
     } finally {
-      playlistsMock = keepPl; await plSvc.load();
+      plSvc.createStory = keepPl.createStory; playlistsMock = { ...keepPl, list: keepPl.list, seq: keepPl.seq }; await plSvc.load();
     }
-    /* 12) 导出：预览 = 导出（喂给 Image 的就是 <img src> 那一串）；PNG 画到 2x canvas 再下载；复制走 ClipboardItem（Blob 的 promise，Safari 手势规矩）；
-     *     没有 ClipboardItem → 退回下载并提示；沙箱没有 document → 两键只报一句失败 */
+    /* 12) 导出：预览 = 导出（喂给 Image 的就是卡片里那串）；PNG 画到 2x canvas 再下载；复制走 ClipboardItem（Blob 的 promise，Safari 手势规矩）；
+     *     没有 ClipboardItem → 退回下载并提示；沙箱没有 document → 两键只报一句 alert */
     state.view = 'report'; state.reportKind = 'year'; rptPageDefault = 0;
     await histSvc.loadReport({ range: 'ytd', kind: 'year' });
     tree = render();
-    const pngBtn = find(tree, 'dshm-rpt-export')[0]; const copyBtn = find(tree, 'dshm-rpt-copy')[0];
-    const imgSrc = find(tree, 'dshm-rpt-card')[0].props.dangerouslySetInnerHTML.__html;
-    check(P + '有卡片时页眉有「存 PNG」「复制图片」两键', !!pngBtn && !!copyBtn && textOf(pngBtn).includes('rptExportPng') && textOf(copyBtn) === 'rptCopy', textOf(pngBtn) + '|' + textOf(copyBtn));
+    const pngBtn = menuItem(tree, 'dshm-rpt-export'); const copyBtn = menuItem(tree, 'dshm-rpt-copy');
+    const imgSrc = htmlOf(tree);
+    check(P + '菜单里有「存 PNG」「复制图片」两键', !!pngBtn && !!copyBtn && textOf(pngBtn).includes('rptExportPng') && textOf(copyBtn) === 'rptCopy', textOf(pngBtn) + '|' + textOf(copyBtn));
     setCalls.length = 0;
     pngBtn.props.onClick(); await tick(); copyBtn.props.onClick(); await tick();
-    check(P + '沙箱没有 Image（画不了 canvas）：两键都只报 rptExportFail（setNotice），不抛', setCalls.filter((v) => typeof v === 'string').length === 2 && setCalls.filter((v) => typeof v === 'string').every((v) => v === 'rptExportFail'), JSON.stringify(setCalls));
+    check(P + '沙箱没有 Image（画不了 canvas）：两键都只报一句 alert（rptExportFail），不抛；菜单顺带收起', setCalls.filter((v) => v === false).length === 2 && setCalls.filter((v) => v && typeof v === 'object' && v.alert && v.text === 'rptExportFail').length === 2, JSON.stringify(setCalls));
     /* 装上假 DOM：客户端跑在 vm 上下文里，全局就是 sandbox——往它上面装 Image / navigator / ClipboardItem，临时换 createElement（canvas / <a>） */
     const keep2 = { ce: sandbox.document.createElement, body: sandbox.document.body, img: sandbox.Image, ci: sandbox.ClipboardItem, nav: sandbox.navigator };
     const canvases = []; const downloads = []; const imgs = []; const clips = [];
@@ -12391,7 +12426,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     try {
       setCalls.length = 0;
       pngBtn.props.onClick(); await tick(); await tick();
-      check(P + '存 PNG：喂给 Image 的就是 <img> 那一串（预览 = 导出）；canvas 2x = 2160×2700 并 drawImage；文件名 dsh-music-year-2026-01.png；点了一次下载；提示 rptSaved',
+      check(P + '存 PNG：喂给 Image 的就是卡片里那一串（预览 = 导出）；canvas 2x = 2160×2700 并 drawImage；文件名 dsh-music-year-2026-01.png；点了一次下载；提示 rptSaved',
         decodeURIComponent(String(imgs[0]).replace(/^data:image\/svg\+xml;charset=utf-8,/, '')) === imgSrc && !!canvases[0] && canvases[0].width === 2160 && canvases[0].height === 2700 && canvases[0].drawn && canvases[0].drawn[0] === 2160 && canvases[0].drawn[1] === 2700 && downloads[0] === 'dsh-music-year-2026-01.png' && downloads[1] === 'click:blob:' && setCalls.includes('rptSaved'),
         JSON.stringify({ same: imgs.length > 0, canvas: canvases[0] && [canvases[0].width, canvases[0].height, canvases[0].drawn], downloads, sets: setCalls }));
       copyBtn.props.onClick(); await tick(); await tick();
@@ -12402,36 +12437,27 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
         JSON.stringify({ clips: clips.length, blob: blob && blob.type, sets: setCalls }));
       sandbox.ClipboardItem = undefined; setCalls.length = 0; const dl0 = downloads.length;
       copyBtn.props.onClick(); await tick(); await tick();
-      check(P + '…没有 ClipboardItem → 退回下载，提示 rptCopyFail（不算失败）', downloads.length === dl0 + 2 && setCalls.includes('rptCopyFail') && !setCalls.includes('rptExportFail'), JSON.stringify({ downloads: downloads.slice(dl0), sets: setCalls }));
+      check(P + '…没有 ClipboardItem → 退回下载，提示 rptCopyFail（不算失败）', downloads.length === dl0 + 2 && setCalls.includes('rptCopyFail') && !setCalls.some((v) => v && typeof v === 'object' && v.alert), JSON.stringify({ downloads: downloads.slice(dl0), sets: setCalls }));
     } finally {
       sandbox.document.createElement = keep2.ce; sandbox.document.body = keep2.body; sandbox.Image = keep2.img; sandbox.ClipboardItem = keep2.ci; sandbox.navigator = keep2.nav;
     }
-    /* 14) 导航重排：页眉只剩关闭 / 刊名 / 皮肤；底部 ‹ 短杠页控件（12 根，当前那根高） 读数 › + 主按钮「下一张」（末张变「回到封面」）；操作行在卡片下 */
+    /* 14) 导航：顶部只有关闭 / 刊名 / ⋯；底部 ‹ 12 段进度 › + 下一张（末张变「回到封面」）；拆封前全部禁用 */
     state.view = 'report'; state.reportKind = 'year'; rptPageDefault = 0;
     await histSvc.loadReport({ range: 'ytd', kind: 'year' });
     tree = render();
-    const barNode = find(tree, 'dshm-rpt-bar')[0];
-    check(P + '导航：页眉只有关闭 / 刊名 / 皮肤（没有翻页 / 导出键）；底部 12 根短杠 + 读数 + 主按钮「下一张」；操作行在卡片下（存 PNG / 复制 / 分享）',
-      !!barNode && find(barNode, 'dshm-rpt-bar-title').length === 1 && find(barNode, 'dshm-rpt-export').length === 0 && find(barNode, 'dshm-rpt-share').length === 0 && find(barNode, 'dshm-rpt-prev').length === 0 && !!walk(barNode).find((n) => cls(n) === 'dshm-set-seg' && n.props['aria-label'] === 'rptSkin')
-      && find(tree, 'dshm-rpt-nav').length === 1 && find(tree, 'dshm-rpt-dot').length === 12 && find(tree, 'dshm-rpt-dot-on').length === 1 && text1(tree, 'dshm-rpt-page') === 'rptPage'
-      && text1(tree, 'dshm-rpt-primary') === 'rptNext' && navBtn(tree, 'rptPrev').props.disabled === true && navBtn(tree, 'rptNext').props.disabled === false
-      && find(tree, 'dshm-rpt-acts').length === 1 && find(tree, 'dshm-rpt-export').length === 1 && find(tree, 'dshm-rpt-copy').length === 1 && find(tree, 'dshm-rpt-share').length === 1 && one(tree, 'dshm-rpt-seal') === 0,
-      JSON.stringify({ primary: text1(tree, 'dshm-rpt-primary'), dots: find(tree, 'dshm-rpt-dot').length, acts: find(tree, 'dshm-rpt-acts').length }));
-    setCalls.length = 0; find(tree, 'dshm-rpt-primary')[0].props.onClick(); find(tree, 'dshm-rpt-dot')[6].props.onClick();
-    check(P + '…主按钮 = 下一张；点短杠直达第 7 张', setCalls.filter((v) => typeof v === 'function').length === 1 && setCalls.includes(6), JSON.stringify(setCalls));
+    const top = find(tree, 'dshm-rpt-top')[0];
+    check(P + '导航：顶部只有关闭 / 刊名 / ⋯（导出 / 分享 / 皮肤都在菜单里）；底部 12 段进度条 + 下一张；没有重复的脚注和页码读数',
+      !!top && find(top, 'dshm-rpt-export').length === 1 && find(top, 'dshm-rpt-share').length === 1 && one(tree, 'dshm-rpt-nav') === 1 && find(tree, 'dshm-rpt-seg').length === 12 && find(tree, 'dshm-rpt-seg-on').length === 1 && text1(tree, 'dshm-rpt-primary') === 'rptNext' && navBtn(tree, 'rptPrev').props.disabled === true && navBtn(tree, 'rptNext').props.disabled === false && one(tree, 'dshm-rpt-acts') === 0 && one(tree, 'dshm-rpt-foot') === 0 && one(tree, 'dshm-rpt-page') === 0 && one(tree, 'dshm-rpt-seal') === 0,
+      JSON.stringify({ primary: text1(tree, 'dshm-rpt-primary'), segs: find(tree, 'dshm-rpt-seg').length }));
+    setCalls.length = 0; find(tree, 'dshm-rpt-primary')[0].props.onClick(); find(tree, 'dshm-rpt-seg')[6].props.onClick();
+    check(P + '…「下一张」= 下一张；点进度段直达第 7 张', setCalls.filter((v) => typeof v === 'function').length === 1 && setCalls.includes(6), JSON.stringify(setCalls));
     rptPageDefault = 11; tree = render();
-    check(P + '…末张：主按钮变「回到封面」，› 禁用、‹ 可用', text1(tree, 'dshm-rpt-primary') === 'rptBackToCover' && navBtn(tree, 'rptNext').props.disabled === true && navBtn(tree, 'rptPrev').props.disabled === false);
-    setCalls.length = 0; find(tree, 'dshm-rpt-primary')[0].props.onClick();
-    check(P + '…点「回到封面」→ 第 1 张', setCalls.includes(0), JSON.stringify(setCalls));
-    /* 14b) 动效钩子：大数字带 data-rpt-count（滚动只改 textContent）；年度字 / 印章 / 名字 / 封面年份带类名（元素动效）；卡片按页码重挂；拖拽 > 60px 翻页、否则回弹 */
-    rptPageDefault = 1; tree = render(); svg = svgOf(tree);
-    check(P + '动效钩子：时长卡的大数字带 data-rpt-count="94"、data-rpt-dec="0"', svg.includes('data-rpt-count="94"') && svg.includes('data-rpt-dec="0"'), svg.slice(svg.indexOf('data-rpt'), svg.indexOf('data-rpt') + 80));
-    rptPageDefault = 8; tree = render(); svg = svgOf(tree);
-    check(P + '…曲库覆盖的百分数带 data-rpt-count="72.2" dec=1 suffix=%', svg.includes('data-rpt-count="72.2"') && svg.includes('data-rpt-suffix="%"'), '');
-    rptPageDefault = 10; tree = render(); svg = svgOf(tree);
-    check(P + '…年度字卡：大字 .rpt-sign-char、印章内层 .rpt-sign-seal（外层定位）、名字 / 修饰词 .rpt-sign-name / .rpt-sign-mod', svg.includes('class="rpt-sign-char"') && svg.includes('class="rpt-sign-seal"') && svg.includes('class="rpt-sign-name"') && svg.includes('class="rpt-sign-mod"') && /<g transform="translate\([^)]*\) rotate\(-8\)"><g class="rpt-sign-seal"/.test(svg), '');
-    rptPageDefault = 0; tree = render(); svg = svgOf(tree);
-    check(P + '…封面年份带 .rpt-cover-year；卡片按页码 / 皮肤重挂（key）', svg.includes('class="rpt-cover-year"') && /^\d+:almanac:0$/.test(String(find(tree, 'dshm-rpt-card')[0].props.key)), String(find(tree, 'dshm-rpt-card')[0].props.key));
+    check(P + '…末页是歌单卡：右侧那格给「生成年度歌单」（没有下一张），› 禁用、‹ 可用', one(tree, 'dshm-rpt-primary') === 0 && one(tree, 'dshm-rpt-pl-make') === 1 && navBtn(tree, 'rptNext').props.disabled === true && navBtn(tree, 'rptPrev').props.disabled === false);
+    setCalls.length = 0; find(tree, 'dshm-rpt-stage')[0].props.onClick({ target: { closest: () => null } });
+    check(P + '…末页点卡片 → 回到封面（setPage(0)）', setCalls.includes(0), JSON.stringify(setCalls));
+    /* 14b) 动效钩子：大数字带 data-rpt-count（滚动只改 textContent）；年度字 / 印章 / 名字 / 修饰词带类名（面板样式表里的 keyframes）；卡片按页码重挂；拖拽 > 60px 翻页、否则回弹 */
+    rptPageDefault = 10; tree = render(); html = htmlOf(tree);
+    check(P + '年度字卡：大字 .rpt-sign-char、印章 .rpt-sign-seal、名字 .rpt-sign-name / 修饰词 .rpt-sign-mod；卡片按页码 / 皮肤 / 猜没猜重挂（key）', html.includes('rpt-sign-char') && html.includes('rpt-sign-seal') && html.includes('rpt-sign-name') && html.includes('rpt-sign-mod') && /^\d+:almanac:0$/.test(String(find(tree, 'dshm-rpt-card')[0].props.key)), String(find(tree, 'dshm-rpt-card')[0].props.key));
     const stage = find(tree, 'dshm-rpt-stage')[0];
     check(P + '拖拽：舞台有 pointerdown / move / up', typeof stage.props.onPointerDown === 'function' && typeof stage.props.onPointerMove === 'function' && typeof stage.props.onPointerUp === 'function');
     setCalls.length = 0; stage.props.onPointerDown({ button: 0, clientX: 200 }); stage.props.onPointerMove({ clientX: 60 }); stage.props.onPointerUp();
@@ -12440,45 +12466,51 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     check(P + '…往右拖 60px（不到门槛）→ 不翻页', setCalls.length === 0, JSON.stringify(setCalls));
     setCalls.length = 0; stage.props.onPointerDown({ button: 0, clientX: 60 }); stage.props.onPointerMove({ clientX: 140 }); stage.props.onPointerUp();
     check(P + '…往右拖 80px → 上一张（dir=-1）', setCalls.includes(-1) && setCalls.filter((v) => typeof v === 'function').length === 1, JSON.stringify(setCalls));
-    /* 15) 上新：没拆过 → 封条盖着封面（底下的卡虚着）、导航与操作行全部让路；点封条 → 拆（setUnsealing）并记 prefs.report.openedYear；拆过 → 直接翻 */
+    /* 15) 拆封：没拆过 → 印章盖着封面（底下的页虚着）、导航与导出全部让路；点印章 → 拆（setUnsealing）并记 prefs.report.openedYear；拆过 → 直接翻 */
     localStorage.setItem('dsh-music.prefs', JSON.stringify({ ...(JSON.parse(keepPrefs || '{}')) }));
     rptPageDefault = 0; tree = render();
     const sealBtn = find(tree, 'dshm-rpt-seal')[0];
-    check(P + '上新：今年的年鉴没拆过 → 封条（带印章 + 提示）盖着，卡片虚着；‹ › 短杠 主按钮全禁用、没有操作行',
-      !!sealBtn && find(tree, 'dshm-rpt-sealed').length === 1 && textOf(sealBtn).includes('rptSealedHint') && navBtn(tree, 'rptNext').props.disabled === true && navBtn(tree, 'rptPrev').props.disabled === true && find(tree, 'dshm-rpt-primary')[0].props.disabled === true && find(tree, 'dshm-rpt-acts').length === 0,
+    check(P + '拆封前：印章（耳 + 提示）盖着，页面虚着；‹ › 进度段 下一张全禁用，导出禁用',
+      !!sealBtn && textOf(sealBtn).includes('耳') && textOf(sealBtn).includes('rptSealedHint') && find(tree, 'dshm-rpt-sealed').length === 1 && navBtn(tree, 'rptNext').props.disabled === true && navBtn(tree, 'rptPrev').props.disabled === true && find(tree, 'dshm-rpt-primary')[0].props.disabled === true && find(tree, 'dshm-rpt-seg')[0].props.disabled === true && menuItem(tree, 'dshm-rpt-export').props.disabled === true,
       textOf(sealBtn));
     setCalls.length = 0; sealBtn.props.onClick({ stopPropagation: noop });
     const openedPref = JSON.parse(localStorage.getItem('dsh-music.prefs') || '{}').report || {};
-    check(P + '…点封条 → setUnsealing(1)、prefs.report 记下 openedYear / openedAt（不新增存储键）', setCalls.includes(1) && openedPref.openedYear === new Date().getFullYear() && openedPref.openedAt > 0 && JSON.stringify(Object.keys(openedPref)).includes('openedYear'), JSON.stringify({ sets: setCalls, pref: openedPref }));
-    await new Promise((r) => setTimeout(r, 700));
-    check(P + '…650ms 后封条拿掉（setSealed(false)）、setUnsealing(0)', setCalls.includes(false) && setCalls.filter((v) => v === 0).length >= 1, JSON.stringify(setCalls));
+    check(P + '…点印章 → setUnsealing(1)、prefs.report 记下 openedYear / openedAt（不新增存储键）', setCalls.includes(1) && openedPref.openedYear === new Date().getFullYear() && openedPref.openedAt > 0 && JSON.stringify(Object.keys(openedPref)).includes('openedYear'), JSON.stringify({ sets: setCalls, pref: openedPref }));
+    await new Promise((r) => setTimeout(r, 600));
+    check(P + '…520ms 后印章拿掉（setSealed(false)）、setUnsealing(0)', setCalls.includes(false) && setCalls.filter((v) => v === 0).length >= 1, JSON.stringify(setCalls));
     localStorage.setItem('dsh-music.prefs', JSON.stringify({ ...(JSON.parse(keepPrefs || '{}')), report: { openedYear: new Date().getFullYear() } }));
-    /* 16) 首页上架卡：记录够厚（≥ 30 次）就在曲库首页横幅上面；没拆过带「上新」角标；拆过安静；点 → 年鉴；记录不够厚不上架 */
+    /* 16) 首页上架：只在年末年初（12 月 1 日 – 1 月 14 日）且记录够厚（≥ 30 次）时出现在曲库首页横幅上面；没拆过带小圆点、文案「拆封」；拆过「翻开」；六月不上架（历史页正门仍在） */
     const keepLib = { tab: libTabDefault, stats: histSvc.source.getSnapshot().stats };
+    const RealDate2 = Date;
     try {
       histSvc.source.set({ stats: { ...keepLib.stats, totalPlays: 1774 } }); /* LibraryView 读的是历史服务 store 里的 stats */
       libTabDefault = 'songs'; state.view = 'library';
+      sandbox.Date = class extends RealDate2 { constructor(...a) { super(...(a.length ? a : [new RealDate2(2026, 11, 24, 9).getTime()])); } static now() { return new RealDate2(2026, 11, 24, 9).getTime(); } }; /* 2026-12-24：上架季 */
       localStorage.setItem('dsh-music.prefs', JSON.stringify({ ...(JSON.parse(keepPrefs || '{}')) }));
       tree = render();
-      const shelfFresh = find(tree, 'dshm-rpt-shelf')[0];
+      const shelfFresh = find(tree, 'dshm-rpt-entry')[0];
       const shelfPos = shelfFresh ? walk(tree).find((n) => n.children && n.children.includes(shelfFresh)) : null;
-      check(P + '首页上架卡：曲库首页横幅上面一张「你的 2026 已经装订好了」（2×2 封面 + 刊名 + 副题 + 「拆封 ›」），没拆过带「上新」角标（-fresh）',
-        !!shelfFresh && cls(shelfFresh).includes('dshm-rpt-shelf-fresh') && find(shelfFresh, 'dshm-rpt-shelf-new').length === 1 && textOf(shelfFresh).includes('rptShelfTitle') && textOf(shelfFresh).includes('rptShelfOpen') && find(shelfFresh, 'dshm-rpt-shelf-covers')[0].children.length === 4
+      check(P + '十二月：曲库首页横幅上面一行「册子」（封面或书脊 + 刊名 + 副题 rptEntrySub + 拆封 ›），没拆过带小圆点；没有流光、没有「上新」',
+        !!shelfFresh && cls(shelfFresh).includes('dshm-rpt-entry-home') && find(shelfFresh, 'dshm-rpt-entry-dot').length === 1 && textOf(shelfFresh).includes('rptEntryTitle') && textOf(shelfFresh).includes('rptEntrySub') && textOf(shelfFresh).includes('rptShelfOpen') && (find(shelfFresh, 'dshm-rpt-entry-covers')[0] ? find(shelfFresh, 'dshm-rpt-entry-covers')[0].children.length === 4 : String(textOf(find(shelfFresh, 'dshm-rpt-entry-spine')[0])) === String(new Date().getFullYear()).slice(2)) /* 有封面 = 2×2 封面，没有 = 书脊「26」 */ && !cls(shelfFresh).includes('dshm-rpt-shelf-fresh')
         && !!shelfPos && shelfPos.children.indexOf(shelfFresh) < shelfPos.children.findIndex((c) => c && find({ children: [c] }, 'dshm-tabhero').length),
         shelfFresh ? textOf(shelfFresh) : 'no shelf');
       shelfFresh.props.onClick();
       check(P + '…点击 → view=report、reportKind=year', uiStore.getSnapshot().view === 'report' && uiStore.getSnapshot().reportKind === 'year');
       localStorage.setItem('dsh-music.prefs', JSON.stringify({ ...(JSON.parse(keepPrefs || '{}')), report: { openedYear: new Date().getFullYear() } }));
       tree = render();
-      check(P + '…拆过：没有角标、文案变「翻开」', !!find(tree, 'dshm-rpt-shelf')[0] && !cls(find(tree, 'dshm-rpt-shelf')[0]).includes('dshm-rpt-shelf-fresh') && find(tree, 'dshm-rpt-shelf-new').length === 0 && textOf(find(tree, 'dshm-rpt-shelf')[0]).includes('rptShelfOpenDone'));
+      check(P + '…拆过：没有小圆点、文案变「翻开」', !!find(tree, 'dshm-rpt-entry')[0] && find(tree, 'dshm-rpt-entry-dot').length === 0 && textOf(find(tree, 'dshm-rpt-entry')[0]).includes('rptShelfOpenDone'));
       histSvc.source.set({ stats: { ...keepLib.stats, totalPlays: 12 } });
-      check(P + '…记录不够厚（< 30 次）不上架', one(render(), 'dshm-rpt-shelf') === 0);
-    } finally { libTabDefault = keepLib.tab; histSvc.source.set({ stats: keepLib.stats }); }
-    /* 13) 中英文案键成对（含 12 相名 + 12 相脚注） */
+      check(P + '…记录不够厚（< 30 次）不上架', one(render(), 'dshm-rpt-entry') === 0);
+      histSvc.source.set({ stats: { ...keepLib.stats, totalPlays: 1774 } });
+      sandbox.Date = class extends RealDate2 { constructor(...a) { super(...(a.length ? a : [new RealDate2(2026, 5, 15, 9).getTime()])); } static now() { return new RealDate2(2026, 5, 15, 9).getTime(); } }; /* 2026-06-15：不在上架季 */
+      check(P + '…六月不上架；历史页的正门仍在', one(render(), 'dshm-rpt-entry') === 0 && one((state.view = 'history', render()), 'dshm-rpt-entry-hist') === 1);
+    } finally { delete sandbox.Date; libTabDefault = keepLib.tab; histSvc.source.set({ stats: keepLib.stats }); }
+    /* 13) 中英文案键成对（含 12 相名 + 12 相脚注）；二版的键（居中打字那套）已删干净 */
     const keys = ['loop', 'skip', 'whole', 'night', 'dawn', 'streak', 'roam', 'hunt', 'focus', 'return', 'range', 'collect'];
-    const rk = ['rptTitle', 'rptTitleWeek', 'rptThinBody', 'rptSignNear', 'rptSignYou', 'rptFootCover', 'rptFooter', 'rptHoursUnit', 'rptOpener', 'rptMore', 'rptExportPng', 'rptCopy', 'rptCopied', 'rptCopyFail', 'rptGuessTitle', 'rptGuessRight', 'rptGuessWrong', 'rptPlMake', 'rptPlTitle', 'rptPlOpen', 'rptPlFail', 'rptWeekChip', 'rptShare', 'rptShareText', 'rptShared', 'rptDaysLabel', 'rptActiveLabel', 'rptWeekdays', 'rptPeakLabel', 'rptLibraryLabel', 'rptPlayedLabel', 'rptShelfTitle', 'rptShelfOpen', 'rptNew', 'rptSealedHint', 'rptBackToCover'];
-    check(P + '中英文案键成对齐全（含 12 相名 + 12 相脚注）', rk.every((k) => keyCount(k) === 2) && keys.every((k) => keyCount('rptSign_' + k) === 2 && keyCount('rptSignFoot_' + k) === 2),
-      rk.filter((k) => keyCount(k) !== 2).concat(keys.filter((k) => keyCount('rptSign_' + k) !== 2 || keyCount('rptSignFoot_' + k) !== 2)).join(','));
+    const rk = ['rptTitle', 'rptTitleWeek', 'rptOpenTitle', 'rptClose', 'rptPrev', 'rptNext', 'rptPage', 'rptBackToCover', 'rptMenu', 'rptSkin', 'rptSkinAlmanac', 'rptSkinTerminal', 'rptThinBody', 'rptThinTitle', 'rptThinEmpty', 'rptRetry', 'rptLoading', 'rptError', 'rptSince', 'rptPlaysUnit', 'rptHoursUnit', 'rptHoursHook', 'rptBookendsHook', 'rptBookendsSame', 'rptArtistPlays', 'rptGuessTitle', 'rptGuessRight', 'rptGuessWrong', 'rptSongTimes', 'rptSongMins', 'rptSongSame', 'rptSongHook', 'rptRhythmHook', 'rptRhythmNight', 'rptSliceHook', 'rptCraziestHook', 'rptReachHook', 'rptReachOnline', 'rptStreakHook', 'rptStreakSub', 'rptOpener', 'rptSignNear', 'rptSignMod', 'rptSignJoin', 'rptSignYou', 'rptSignFootHow', 'rptFootCover', 'rptFootHours', 'rptFootBookends', 'rptFootArtist', 'rptFootSong', 'rptFootRhythm', 'rptFootSlice', 'rptFootCraziest', 'rptFootReach', 'rptFootStreak', 'rptFootPlaylist', 'rptFooter', 'rptBrand', 'rptDaysLabel', 'rptActiveLabel', 'rptWeekdays', 'rptPeakLabel', 'rptPlaylistHook', 'rptPlaylistHookWeek', 'rptMore', 'rptPlMake', 'rptPlMakeWeek', 'rptPlTitle', 'rptPlTitleWeek', 'rptPlDesc', 'rptPlOpen', 'rptPlFail', 'rptWeekChip', 'rptWeekChipTitle', 'rptEntryTitle', 'rptEntrySub', 'rptEntrySubHist', 'rptShelfOpen', 'rptShelfOpenDone', 'rptSealedHint', 'rptShare', 'rptShareText', 'rptShared', 'rptExportPng', 'rptCopy', 'rptCopied', 'rptSaved', 'rptCopyFail', 'rptExportFail'];
+    const gone = ['rptOpen', 'rptLimited', 'rptNew', 'rptShelfKicker', 'rptShelfTitle', 'rptShelfSub', 'rptArtistLabel', 'rptArtistLabelWeek', 'rptBookendsOpen', 'rptBookendsClose', 'rptSongByPlays', 'rptSongByTime', 'rptSliceLabel', 'rptCraziestLabel', 'rptReachLabel', 'rptRhythmLabel', 'rptPlaylistLabel', 'rptLibraryLabel', 'rptPlayedLabel'];
+    check(P + '中英文案键成对齐全（含 12 相名 + 12 相脚注）；二版的 19 个键已删', rk.every((k) => keyCount(k) === 2) && keys.every((k) => keyCount('rptSign_' + k) === 2 && keyCount('rptSignFoot_' + k) === 2) && gone.every((k) => keyCount(k) === 0),
+      rk.filter((k) => keyCount(k) !== 2).concat(keys.filter((k) => keyCount('rptSign_' + k) !== 2 || keyCount('rptSignFoot_' + k) !== 2)).concat(gone.filter((k) => keyCount(k) !== 0)).join(','));
   } finally {
     state.view = keep.view; state.reportKind = keep.kind; histReportMock = null; reportFailNext = false; rptPageDefault = null; rptSkinDefault = false; rptGuessDefault = null; rptPlDefault = null;
     uiStore.set({ ...keep.ui });
