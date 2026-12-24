@@ -12257,7 +12257,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     state.view = 'report'; state.reportKind = 'year'; rptPageDefault = null;
     await histSvc.loadReport({ range: 'ytd', kind: 'year' }); /* 先把薄报告取进 store：render() 的 effect 会再取一次，但树是渲染那一刻的快照 */
     tree = render();
-    check(P + '薄报告：EmptyState 标题 rptThinTitle + 说明 rptThinBody，没有卡片 / 进度点 / 翻页键', rep().data && rep().data.thin === true && one(tree, 'dshm-rpt-card') === 0 && one(tree, 'dshm-rpt-dot') === 0 && !navBtn(tree, 'rptNext') && textOf(tree).includes('rptThinTitle') && textOf(tree).includes('rptThinBody'), '');
+    check(P + '薄报告：EmptyState 标题 rptThinTitle + 说明 rptThinBody，没有卡片 / 进度点 / 翻页键 / 导出键', rep().data && rep().data.thin === true && one(tree, 'dshm-rpt-card') === 0 && one(tree, 'dshm-rpt-dot') === 0 && !navBtn(tree, 'rptNext') && one(tree, 'dshm-rpt-export') === 0 && textOf(tree).includes('rptThinTitle') && textOf(tree).includes('rptThinBody'), '');
     histReportMock = (range, kind) => ({ meta: { range, kind, year: 2026, firstTs: null, since: null, plays: 0 }, thin: true, cards: [] });
     await histSvc.loadReport({ range: 'ytd', kind: 'year' });
     tree = render();
@@ -12280,9 +12280,49 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     tree = render(); svg = svgOf(tree);
     check(P + '本周回声：页眉 rptTitleWeek、取 range=7d&kind=week、3 张卡（时长 / 歌手 / 节律）、歌手卡用周报标签、页码 2 / 3',
       text1(tree, 'dshm-rpt-bar-title') === 'rptTitleWeek' && reportCalls.at(-1).includes('range=7d') && reportCalls.at(-1).includes('kind=week') && find(tree, 'dshm-rpt-dot').length === 3 && svg.includes('rptArtistLabelWeek') && svg.includes('>02 / 03<') && text1(tree, 'dshm-rpt-page') === 'rptPage', JSON.stringify({ url: reportCalls.at(-1), page: text1(tree, 'dshm-rpt-page') }));
-    /* 11) 中英文案键成对（含 12 相名 + 12 相脚注） */
+    /* 12) 导出：预览 = 导出（喂给 Image 的就是 <img src> 那一串）；PNG 画到 2x canvas 再下载；复制走 ClipboardItem（Blob 的 promise，Safari 手势规矩）；
+     *     没有 ClipboardItem → 退回下载并提示；沙箱没有 document → 两键只报一句失败 */
+    state.view = 'report'; state.reportKind = 'year'; rptPageDefault = 0;
+    await histSvc.loadReport({ range: 'ytd', kind: 'year' });
+    tree = render();
+    const pngBtn = find(tree, 'dshm-rpt-export')[0]; const copyBtn = find(tree, 'dshm-rpt-copy')[0];
+    const imgSrc = find(tree, 'dshm-rpt-card')[0].props.src;
+    check(P + '有卡片时页眉有「存 PNG」「复制图片」两键', !!pngBtn && !!copyBtn && textOf(pngBtn).includes('rptExportPng') && textOf(copyBtn) === 'rptCopy', textOf(pngBtn) + '|' + textOf(copyBtn));
+    const tick = () => new Promise((r) => setTimeout(r, 0));
+    setCalls.length = 0;
+    pngBtn.props.onClick(); await tick(); copyBtn.props.onClick(); await tick();
+    check(P + '沙箱没有 Image（画不了 canvas）：两键都只报 rptExportFail（setNotice），不抛', setCalls.filter((v) => typeof v === 'string').length === 2 && setCalls.filter((v) => typeof v === 'string').every((v) => v === 'rptExportFail'), JSON.stringify(setCalls));
+    /* 装上假 DOM：客户端跑在 vm 上下文里，全局就是 sandbox——往它上面装 Image / navigator / ClipboardItem，临时换 createElement（canvas / <a>） */
+    const keep2 = { ce: sandbox.document.createElement, body: sandbox.document.body, img: sandbox.Image, ci: sandbox.ClipboardItem, nav: sandbox.navigator };
+    const canvases = []; const downloads = []; const imgs = []; const clips = [];
+    sandbox.Image = class { set src(v) { imgs.push(v); setTimeout(() => this.onload && this.onload(), 0); } };
+    sandbox.document.body = { appendChild: noop };
+    sandbox.document.createElement = (tag) => (tag === 'canvas'
+      ? (() => { const c = { width: 0, height: 0, getContext: () => ({ drawImage: (im, x, y, w, hh) => { c.drawn = [w, hh]; } }), toBlob: (cb) => cb(new Blob(['png'], { type: 'image/png' })) }; canvases.push(c); return c; })()
+      : { set href(v) { this._h = v; }, set download(v) { downloads.push(v); }, click() { downloads.push('click:' + String(this._h).slice(0, 5)); }, remove() {} });
+    sandbox.ClipboardItem = class { constructor(map) { this.map = map; } };
+    sandbox.navigator = { clipboard: { write: async (items) => { clips.push(items); } } };
+    try {
+      setCalls.length = 0;
+      pngBtn.props.onClick(); await tick(); await tick();
+      check(P + '存 PNG：喂给 Image 的就是 <img> 那一串（预览 = 导出）；canvas 2x = 2160×2700 并 drawImage；文件名 dsh-music-year-2026-01.png；点了一次下载；提示 rptSaved',
+        imgs[0] === imgSrc && !!canvases[0] && canvases[0].width === 2160 && canvases[0].height === 2700 && canvases[0].drawn && canvases[0].drawn[0] === 2160 && canvases[0].drawn[1] === 2700 && downloads[0] === 'dsh-music-year-2026-01.png' && downloads[1] === 'click:blob:' && setCalls.includes('rptSaved'),
+        JSON.stringify({ same: imgs[0] === imgSrc, canvas: canvases[0] && [canvases[0].width, canvases[0].height, canvases[0].drawn], downloads, sets: setCalls }));
+      copyBtn.props.onClick(); await tick(); await tick();
+      const pngPromise = clips[0] && clips[0][0].map['image/png'];
+      let blob = null; try { blob = await pngPromise; } catch (e) { blob = null; }
+      check(P + '复制图片：clipboard.write 收到一个 ClipboardItem，image/png 是 Blob 的 promise；提示 rptCopied；没走下载',
+        clips.length === 1 && !!pngPromise && typeof pngPromise.then === 'function' && blob instanceof Blob && blob.type === 'image/png' && setCalls.includes('rptCopied') && downloads.length === 2,
+        JSON.stringify({ clips: clips.length, blob: blob && blob.type, sets: setCalls }));
+      sandbox.ClipboardItem = undefined; setCalls.length = 0; const dl0 = downloads.length;
+      copyBtn.props.onClick(); await tick(); await tick();
+      check(P + '…没有 ClipboardItem → 退回下载，提示 rptCopyFail（不算失败）', downloads.length === dl0 + 2 && setCalls.includes('rptCopyFail') && !setCalls.includes('rptExportFail'), JSON.stringify({ downloads: downloads.slice(dl0), sets: setCalls }));
+    } finally {
+      sandbox.document.createElement = keep2.ce; sandbox.document.body = keep2.body; sandbox.Image = keep2.img; sandbox.ClipboardItem = keep2.ci; sandbox.navigator = keep2.nav;
+    }
+    /* 13) 中英文案键成对（含 12 相名 + 12 相脚注） */
     const keys = ['loop', 'skip', 'whole', 'night', 'dawn', 'streak', 'roam', 'hunt', 'focus', 'return', 'range', 'collect'];
-    const rk = ['rptTitle', 'rptTitleWeek', 'rptThinBody', 'rptSignNear', 'rptSignYou', 'rptFootCover', 'rptFooter', 'rptHoursUnit', 'rptOpener', 'rptMore'];
+    const rk = ['rptTitle', 'rptTitleWeek', 'rptThinBody', 'rptSignNear', 'rptSignYou', 'rptFootCover', 'rptFooter', 'rptHoursUnit', 'rptOpener', 'rptMore', 'rptExportPng', 'rptCopy', 'rptCopied', 'rptCopyFail'];
     check(P + '中英文案键成对齐全（含 12 相名 + 12 相脚注）', rk.every((k) => keyCount(k) === 2) && keys.every((k) => keyCount('rptSign_' + k) === 2 && keyCount('rptSignFoot_' + k) === 2),
       rk.filter((k) => keyCount(k) !== 2).concat(keys.filter((k) => keyCount('rptSign_' + k) !== 2 || keyCount('rptSignFoot_' + k) !== 2)).join(','));
   } finally {

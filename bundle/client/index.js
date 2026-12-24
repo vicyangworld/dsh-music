@@ -1145,6 +1145,7 @@ window.__ModuleLoader__.load({
       rptFootPlaylist: '窗口内播放最多、仍在曲库的歌，最多 20 首',
       rptFooter: '本地生成 · 0 字节上传 · Generated with dsh-music · github.com/vicyangworld/dsh-music',
       rptHoursUnit: '小时', rptReachLabel: '曲库覆盖', rptPlaylistLabel: '年度歌单', rptRhythmLabel: '节律', rptMore: '还有 {n} 首',
+      rptExportPng: '存 PNG', rptCopy: '复制图片', rptCopied: '已复制，去粘贴吧', rptSaved: '已存成 PNG', rptCopyFail: '这里不支持复制图片，已改为下载', rptExportFail: '导出失败：{msg}',
     };
     const en = {
       themeTitle: 'Theme',
@@ -2225,6 +2226,7 @@ window.__ModuleLoader__.load({
       rptFootPlaylist: 'most played in the window and still in the library, up to 20',
       rptFooter: 'Generated locally · 0 bytes uploaded · Generated with dsh-music · github.com/vicyangworld/dsh-music',
       rptHoursUnit: 'hours', rptReachLabel: 'Library reach', rptPlaylistLabel: 'Playlist of the year', rptRhythmLabel: 'Rhythm', rptMore: '{n} more',
+      rptExportPng: 'Save PNG', rptCopy: 'Copy image', rptCopied: 'Copied — paste away', rptSaved: 'PNG saved', rptCopyFail: 'Clipboard images unsupported here — downloaded instead', rptExportFail: 'Export failed: {msg}',
     };
 
     /* ================================================================
@@ -4830,6 +4832,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 .dshm-rpt-card{display:block;max-width:100%;max-height:calc(100% - 44px);width:auto;height:auto;border-radius:10px;box-shadow:0 18px 50px var(--dsw-alias-bg-mask-2);animation:dshm-rpt-in .35s ease-out;}
 .dshm-rpt-foot{margin:10px 0 0;font-size:12px;line-height:1.5;color:var(--dsw-alias-label-secondary);text-align:center;max-width:720px;}
 .dshm-rpt-loading{color:var(--dsw-alias-label-secondary);font-size:13px;}
+.dshm-rpt-notice{font-size:12px;color:var(--dsw-alias-label-secondary);}
 .dshm-rpt-dots{display:flex;justify-content:center;gap:8px;padding:8px 0 12px;}
 .dshm-rpt-dot{width:7px;height:7px;border-radius:50%;border:0;padding:0;background:var(--dsw-alias-border-l2);cursor:pointer;}
 .dshm-rpt-dot-on{background:var(--dsw-alias-brand-primary);}
@@ -17223,6 +17226,41 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
     /* 朱红印章：斜 8°，双框，一个字 */
     const rptSeal = (x, y, ch, color, size = 120) => `<g transform="translate(${x} ${y}) rotate(-8)"><rect width="${size}" height="${size}" rx="8" fill="${color}"/><rect x="7" y="7" width="${size - 14}" height="${size - 14}" rx="5" fill="none" stroke="#fff" stroke-width="3" opacity=".85"/><text x="${size / 2}" y="${size / 2 + size * 0.36}" font-family="${RPT_SERIF}" font-size="${Math.round(size * 0.72)}" font-weight="700" fill="#fff" text-anchor="middle">${escXml(ch)}</text></g>`;
 
+    /* 导出（设计稿 §6.3 / §9.2）：同一个 SVG 字符串画到 canvas（2x）出 PNG——预览 = 导出，不写两套渲染。
+     * 剪贴板走 ClipboardItem；Safari 要求 clipboard.write 在手势里同步发起，所以把 Blob 的 promise 直接塞进去，不先 await。
+     * 没有 ClipboardItem / clipboard → 退回下载并提示。只在浏览器里跑；smoke 沙箱没有 document，两个键点了只报一句。 */
+    const svgToPngBlob = (svg, scale = 2) => new Promise((resolve, reject) => {
+      if (typeof document === 'undefined' || typeof Image === 'undefined') { reject(new Error('no DOM')); return; }
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const canvas = document.createElement('canvas');
+          canvas.width = RPT_W * scale; canvas.height = RPT_H * scale;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('toBlob'))), 'image/png');
+        } catch (err) { reject(err); }
+      };
+      img.onerror = () => reject(new Error('SVG decode'));
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    });
+    const downloadBlob = (blob, name) => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    };
+    const copySvg = async (svg) => {
+      if (typeof ClipboardItem === 'undefined' || typeof navigator === 'undefined' || !navigator.clipboard || !navigator.clipboard.write) {
+        throw Object.assign(new Error('no ClipboardItem'), { fallback: true });
+      }
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': svgToPngBlob(svg) })]);
+    };
+    const exportName = (meta, idx, kind) => 'dsh-music-' + kind + '-' + (meta.year || '') + '-' + String(idx + 1).padStart(2, '0') + '.png';
+
     /** 一张卡的 SVG。数字全部来自 card（主机）；文案全部走 t()；同一串既显示也导出。 */
     function cardSvg(card, { skin = 'almanac', t, page = 1, total = 1, meta = {}, kind = 'year' } = {}) {
       const p = RPT_SKINS[skin] || RPT_SKINS.almanac;
@@ -17357,10 +17395,26 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const range = kind === 'week' ? '7d' : 'ytd';
       const [page, setPage] = useState(0);
       const [skin, setSkin] = useState('almanac');
+      const [notice, setNotice] = useState('');
       useEffect(() => { history.loadReport({ range, kind }); }, [range, kind]);
       const data = r.data && !r.data.thin ? r.data : null;
       const total = data ? data.cards.length : 0;
       const idx = Math.min(page, Math.max(0, total - 1));
+      const card = data ? data.cards[idx] : null;
+      const svg = card ? cardSvg(card, { skin, t, page: idx + 1, total, meta: data.meta, kind }) : '';
+      /* 导出当前卡：copy = 写剪贴板（不支持就退回下载）；否则下载 PNG。结果 / 失败原因在页眉说一句 */
+      const exportCard = async (copy) => {
+        if (!card) return;
+        try {
+          if (copy) await copySvg(svg); else downloadBlob(await svgToPngBlob(svg), exportName(data.meta, idx, kind));
+          setNotice(t(copy ? 'rptCopied' : 'rptSaved'));
+        } catch (err) {
+          if (copy && err && err.fallback) {
+            try { downloadBlob(await svgToPngBlob(svg), exportName(data.meta, idx, kind)); setNotice(t('rptCopyFail')); return; } catch (err2) { err = err2; }
+          }
+          setNotice(fmt(t('rptExportFail'), { msg: (err && err.message) || String(err) }));
+        }
+      };
       const next = () => setPage((p) => Math.min(Math.max(0, total - 1), p + 1));
       const prev = () => setPage((p) => Math.max(0, p - 1));
       useEffect(() => {
@@ -17384,6 +17438,9 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         h('span', { className: 'dshm-rpt-bar-spacer' }),
         total ? h('span', { className: 'dshm-rpt-page' }, fmt(t('rptPage'), { i: idx + 1, n: total })) : null,
         nav,
+        card ? h('button', { type: 'button', className: 'dshm-chipbtn dshm-rpt-export', title: t('rptExportPng'), onClick: () => exportCard(false) }, h(IconDownload, { size: 13 }), t('rptExportPng')) : null,
+        card ? h('button', { type: 'button', className: 'dshm-chipbtn dshm-rpt-copy', onClick: () => exportCard(true) }, t('rptCopy')) : null,
+        notice ? h('span', { className: 'dshm-rpt-notice', role: 'status' }, notice) : null,
         h(SettingSegmented, { ariaLabel: t('rptSkin'), value: skin, onChange: setSkin, options: [{ value: 'almanac', label: t('rptSkinAlmanac') }, { value: 'terminal', label: t('rptSkinTerminal') }] }));
       let body;
       if (r.status === 'error') {
@@ -17394,8 +17451,6 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       } else if (!data) {
         body = h(EmptyState, { icon: h(PluginLogo, { size: 44, alt: '' }), title: t('rptThinTitle'), body: r.data.meta.plays ? fmt(t('rptThinBody'), { since: r.data.meta.since, n: r.data.meta.plays }) : t('rptThinEmpty') });
       } else {
-        const card = data.cards[idx];
-        const svg = cardSvg(card, { skin, t, page: idx + 1, total, meta: data.meta, kind });
         body = h('div', { className: 'dshm-rpt-stage', onClick: next },
           h('img', { className: 'dshm-rpt-card', role: 'img', alt: reportFootnote(card, t, data.meta), src: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg) }),
           h('p', { className: 'dshm-rpt-foot' }, reportFootnote(card, t, data.meta)));
