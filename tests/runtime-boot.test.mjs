@@ -867,6 +867,12 @@ test('耳朵年鉴 P0：GET /dsh-music/api/history/report 给故事卡（year �
   assert.match((await app.call('GET', '/dsh-music/api/history/report?kind=month')).body.error, /kind/)
   assert.match((await app.call('GET', '/dsh-music/api/history/report?range=x')).body.error, /range/)
   assert.equal((await app.json('POST', '/dsh-music/api/history/report', {})).status, 405)
+  /* 年度歌单走同一条 POST /playlists：source story + frozen + params 原样落到主机，封卷后不可删 */
+  const pl = await app.json('POST', '/dsh-music/api/playlists', { title: '2026 年度歌单', desc: '耳朵年鉴', items: [{ trackId: 'a1b2c3d4e5', artist: '甲', title: '歌1', durationMs: 100000 }], source: 'story', frozen: true, params: { report: 'year', key: '2026' } })
+  assert.equal(pl.status, 200)
+  assert.equal(pl.body.source, 'story'); assert.equal(pl.body.frozen, true); assert.deepEqual(pl.body.params, { report: 'year', key: '2026' })
+  const del = await app.call('DELETE', '/dsh-music/api/playlists/' + pl.body.id)
+  assert.equal(del.status, 400); assert.match(del.body.error, /已封卷/)
   const after = await app.shutdown()
   assert.deepEqual(after.externalFetches, [])
   assert.equal(after.routes, 0, '停用后路由注销')
