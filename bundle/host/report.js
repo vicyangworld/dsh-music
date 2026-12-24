@@ -304,7 +304,8 @@ export function buildReport({ kind, now = Date.now(), library, stats, plays, art
     range: stats.range, kind, from: stats.from, to: stats.to,
     year: new Date(stats.fromTs).getFullYear(),
     firstTs: stats.firstTs ?? null, since: stats.firstTs != null ? dateKeyOf(stats.firstTs) : null,
-    plays: t.plays || 0, scope: 'all', generatedAt: now,
+    plays: t.plays || 0, artists: t.artists || 0, songs: t.songs || 0, days: stats.days, activeDays: stats.streak?.activeDays || 0,
+    scope: 'all', generatedAt: now,
   }
   if ((t.plays || 0) < REPORT_MIN_PLAYS) return { meta, thin: true, cards: [] }
   const win = plays.filter((e) => tsOf(e) >= stats.fromTs && tsOf(e) < stats.toTs)
@@ -312,8 +313,14 @@ export function buildReport({ kind, now = Date.now(), library, stats, plays, art
   const cards = []
   for (const k of STORY[kind]) {
     if (k === 'cover') {
-      const cover = (stats.topSongs || []).find((s) => s.trackId && library?.getRecord?.(s.trackId))
-      cards.push({ kind: k, year: meta.year, plays: t.plays, since: meta.since, from: stats.from, to: stats.to, coverTrackId: cover ? cover.trackId : null })
+      /* 封面拼贴 / 取色用：窗口内播放最多、仍在曲库且有封面的前 4 首（客户端取图 + coverAccent 取色，每人一套） */
+      const covers = []
+      for (const s of stats.topSongs || []) {
+        const rec = s.trackId ? library?.getRecord?.(s.trackId) : null
+        if (rec && rec.meta?.hasCover && !covers.includes(s.trackId)) covers.push(s.trackId)
+        if (covers.length >= 4) break
+      }
+      cards.push({ kind: k, year: meta.year, plays: t.plays, since: meta.since, from: stats.from, to: stats.to, covers })
     } else if (k === 'hours') {
       cards.push({ kind: k, seconds: t.seconds, hours: Math.round((t.seconds || 0) / 3600), daysEquiv: Math.round(((t.seconds || 0) / 86400) * 10) / 10 })
     } else if (k === 'bookends') {
@@ -329,7 +336,7 @@ export function buildReport({ kind, now = Date.now(), library, stats, plays, art
       const same = !!(byPlays && byTime && byTime.key === normalizeZh(String(byPlays.artist ?? '')) + '::' + normalizeZh(String(byPlays.title ?? '')))
       cards.push({ kind: k, same, byPlays: byPlays ? { title: byPlays.title, artist: byPlays.artist, plays: byPlays.plays, trackId: byPlays.trackId ?? null } : null, byTime })
     } else if (k === 'rhythm') {
-      cards.push({ kind: k, ...rhythmOf(stats.hourGrid) })
+      cards.push({ kind: k, ...rhythmOf(stats.hourGrid), grid: stats.hourGrid || [] })
     } else if (k === 'dayslice') {
       cards.push({ kind: k, ...daySliceOf(win) })
     } else if (k === 'craziest') {

@@ -1148,6 +1148,7 @@ window.__ModuleLoader__.load({
       rptGuessTitle: '猜猜谁霸占了你的 {year}？', rptGuessRight: '猜对了', rptGuessWrong: '猜错了',
       rptPlMake: '生成年度歌单', rptPlMakeWeek: '生成本周歌单', rptPlTitle: '{year} 年度歌单', rptPlTitleWeek: '本周歌单 · {date}', rptPlDesc: '{year} 年听得最多的 {n} 首（耳朵年鉴）', rptPlOpen: '去看歌单', rptPlFail: '歌单没生成：{msg}',
       rptWeekChip: '本周回声', rptWeekChipTitle: '周一了，看看这一周听了什么',
+      rptDaysLabel: '窗口天数', rptActiveLabel: '有播放的日子', rptWeekdays: '一二三四五六日', rptPeakLabel: '峰值', rptLibraryLabel: '曲库', rptPlayedLabel: '响过',
       rptShare: '分享文案', rptShareText: '{year} 我听了 {h} 小时，是「{char}」。你的年度字是什么？#耳朵年鉴', rptShared: '文案已复制',
       rptExportPng: '存 PNG', rptCopy: '复制图片', rptCopied: '已复制，去粘贴吧', rptSaved: '已存成 PNG', rptCopyFail: '这里不支持复制图片，已改为下载', rptExportFail: '导出失败：{msg}',
     };
@@ -2233,6 +2234,7 @@ window.__ModuleLoader__.load({
       rptGuessTitle: 'Who took over your {year}?', rptGuessRight: 'You got it', rptGuessWrong: 'Wrong guess',
       rptPlMake: 'Make the yearly playlist', rptPlMakeWeek: 'Make the weekly playlist', rptPlTitle: '{year} Yearly Playlist', rptPlTitleWeek: 'Weekly Echo · {date}', rptPlDesc: 'Most played of {year} — {n} tracks (Ear Almanac)', rptPlOpen: 'Open playlist', rptPlFail: 'Playlist failed: {msg}',
       rptWeekChip: 'Weekly echo', rptWeekChipTitle: 'It’s Monday — see what this week sounded like',
+      rptDaysLabel: 'window days', rptActiveLabel: 'days with plays', rptWeekdays: 'MTWTFSS', rptPeakLabel: 'peak', rptLibraryLabel: 'library', rptPlayedLabel: 'played',
       rptShare: 'Share text', rptShareText: 'In {year} I listened for {h} hours — I am “{char}”. What is your character? #EarAlmanac', rptShared: 'Text copied',
       rptExportPng: 'Save PNG', rptCopy: 'Copy image', rptCopied: 'Copied — paste away', rptSaved: 'PNG saved', rptCopyFail: 'Clipboard images unsupported here — downloaded instead', rptExportFail: 'Export failed: {msg}',
     };
@@ -4836,16 +4838,19 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 .dshm-rpt-bar-title{font-size:13px;font-weight:600;color:var(--dsw-alias-label-primary);}
 .dshm-rpt-bar-spacer{flex:1;}
 .dshm-rpt-page{font-family:Menlo,Consolas,monospace;font-size:12px;color:var(--dsw-alias-label-secondary);}
-.dshm-rpt-stage{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:14px 16px 4px;cursor:pointer;}
-.dshm-rpt-card{display:block;max-width:100%;max-height:calc(100% - 44px);width:auto;height:auto;border-radius:10px;box-shadow:0 18px 50px var(--dsw-alias-bg-mask-2);animation:dshm-rpt-in .35s ease-out;}
+.dshm-rpt-stage{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:18px 16px 4px;cursor:pointer;container-type:size;background:radial-gradient(120% 90% at 50% 0%,var(--dsw-alias-bg-layer-2),var(--dsw-alias-bg-base));}
+/* 卡片 = 一张纸：宽 = min(舞台宽, 舞台高 × 4/5)，不随舞台拉伸变形；纸边 + 双层投影让它浮在压暗的舞台底上 */
+.dshm-rpt-card{width:min(100%,calc(80cqh - 40px));aspect-ratio:4/5;border-radius:14px;overflow:hidden;box-shadow:0 1px 2px rgba(0,0,0,.1),0 24px 60px rgba(0,0,0,.24);outline:1px solid rgba(0,0,0,.06);animation:dshm-rpt-in .35s ease-out;}
+.dshm-rpt-card svg{display:block;width:100%;height:100%;}
 .dshm-rpt-foot{margin:10px 0 0;font-size:12px;line-height:1.5;color:var(--dsw-alias-label-secondary);text-align:center;max-width:720px;}
 .dshm-rpt-loading{color:var(--dsw-alias-label-secondary);font-size:13px;}
 .dshm-rpt-notice{font-size:12px;color:var(--dsw-alias-label-secondary);}
 /* 先猜后揭：四选一面板 */
 .dshm-rpt-guess{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:24px;}
-.dshm-rpt-guess-title{margin:0;font-size:22px;font-weight:600;text-align:center;}
+.dshm-rpt-guess-title{margin:0;font-size:28px;font-weight:600;text-align:center;font-family:'Songti SC','Noto Serif CJK SC','Source Han Serif SC',Georgia,serif;}
 .dshm-rpt-guess-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:min(520px,100%);}
-.dshm-rpt-guess-btn{justify-content:center;font-size:15px;padding:10px 14px;}
+.dshm-rpt-guess-btn{justify-content:flex-start;font-size:17px;padding:14px 16px;font-family:'Songti SC','Noto Serif CJK SC','Source Han Serif SC',Georgia,serif;}
+.dshm-rpt-guess-n{font-family:Menlo,Consolas,monospace;font-size:12px;color:var(--dsw-alias-label-secondary);margin-right:10px;}
 .dshm-rpt-pl{display:flex;align-items:center;gap:10px;margin-top:10px;}
 .dshm-rpt-dots{display:flex;justify-content:center;gap:8px;padding:8px 0 12px;}
 .dshm-rpt-dot{width:7px;height:7px;border-radius:50%;border:0;padding:0;background:var(--dsw-alias-border-l2);cursor:pointer;}
@@ -17208,24 +17213,58 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
     }
 
     /* ================================================================
-     * 11c. 耳朵年鉴（听歌报告 P0）：故事模式 + SVG 卡片模板
+     * 11c. 耳朵年鉴（听歌报告 P0 · 二版）：故事模式 + SVG 卡片模板
      * 数据来自 GET /dsh-music/api/history/report（主机 buildReport，数字与图表页同一份 chartStats）；Host 只出数字，这里只翻译。
-     * 一套模板两处用：故事模式直接显示这张 SVG，导出（P0 #4）把同一个字符串画到 canvas——预览 = 导出，不写两套渲染。
-     * 皮肤只是调色板 + 字体 + 两处花样（印章 / 终端提示符），不加数据不加逻辑；年鉴皮肤的颜色从主题令牌现读，明暗自然跟；
-     * 终端皮肤固定黑底绿字。SVG 走 <img src=data:>（样式隔离、导出同一串）。动效只有一帧淡入，prefers-reduced-motion 下关掉。
-     * 文案按 card.kind 拼键；每张卡带「怎么算的」脚注 + 固定页脚（口径诚实，设计稿 §8）。 */
+     * 一套模板两处用：故事模式内联显示这张 SVG，导出把同一个字符串画到 canvas——预览 = 导出，不写两套渲染。
+     * 视觉（设计稿 §6）：编辑网格而不是居中打字——左列眉题 / 大数字 / 钩子，右列等宽「读数」；强调色是用户自己的
+     * （封面取色 useCoverAccent，按底色校正到 ≥ 3:1），封面卡用 Top 4 封面满版拼贴 + 渐隐遮罩；印章带毛边（feTurbulence 位移）。
+     * 皮肤只是调色板 + 字体 + 页眉花样：年鉴跟主题令牌走（明暗自然跟），终端固定黑底绿字。
+     * 灰字一律主色加透明度（对比度从主题自己的主色推出来，不赌 secondary 够不够黑）；动效只有一帧淡入，reduced-motion 下关掉。 */
     const RPT_W = 1080, RPT_H = 1350 /* 4:5；导出按 2x 画到 canvas */
     const RPT_SERIF = "'Songti SC','Noto Serif CJK SC','Source Han Serif SC','STSong',Georgia,serif"
     const RPT_MONO = "'JetBrains Mono','SF Mono',Menlo,Consolas,'PingFang SC',monospace"
     const cssVar = (name, fb) => { try { if (typeof document === 'undefined') return fb; const v = getComputedStyle(document.documentElement).getPropertyValue(name); return (v && v.trim()) || fb; } catch { return fb; } };
-    const RPT_SKINS = {
-      almanac: { label: 'rptSkinAlmanac', serif: true, seal: '#b3261e', bg: () => cssVar('--dsw-alias-bg-layer-1', '#f5efe4'), ink: () => cssVar('--dsw-alias-label-primary', '#211c17'), dim: () => cssVar('--dsw-alias-label-secondary', '#7b6f62'), accent: () => cssVar('--dsw-alias-brand-primary', '#8a5a2b'), rule: () => cssVar('--dsw-alias-border-l1', '#d8cdbd') },
-      terminal: { label: 'rptSkinTerminal', serif: false, seal: '#5fe08a', bg: () => '#0b0f0c', ink: () => '#d9f3df', dim: () => '#6f9a7c', accent: () => '#5fe08a', rule: () => '#1f3327' },
+    const parseColor = (c) => {
+      const s = String(c || '').trim();
+      let m = /^#([0-9a-f]{3})$/i.exec(s);
+      if (m) return m[1].split('').map((x) => parseInt(x + x, 16));
+      m = /^#([0-9a-f]{6})$/i.exec(s);
+      if (m) return [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16));
+      m = /^rgba?\(\s*(\d+)\D+(\d+)\D+(\d+)/i.exec(s);
+      return m ? [+m[1], +m[2], +m[3]] : null;
     };
+    const lumOf = ([r, g, b]) => [r, g, b].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
+    const hslToRgb = (h, s, l) => { s /= 100; l /= 100; const k = (n) => (n + h / 30) % 12, a = s * Math.min(l, 1 - l), f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1))); return [f(0), f(8), f(4)].map((v) => Math.round(v * 255)); };
+    /* 强调色按底色校正亮度：和底色至少 3:1（大字 / 图形的标准）；底色亮就压暗、底色暗就提亮 */
+    const fitAccent = (accent, bg) => {
+      const m = /^hsl\((\d+)\s+([\d.]+)%\s+([\d.]+)%\)$/i.exec(String(accent || '')), bgRgb = parseColor(bg);
+      if (!m || !bgRgb) return accent;
+      const L = lumOf(bgRgb);
+      let [h, s, l] = [+m[1], +m[2], +m[3]];
+      for (let i = 0; i < 24; i++) {
+        const c = lumOf(hslToRgb(h, s, l));
+        if ((Math.max(c, L) + 0.05) / (Math.min(c, L) + 0.05) >= 3) break;
+        l = Math.max(10, Math.min(90, l + (L > 0.3 ? -4 : 4)));
+      }
+      return `hsl(${h} ${s}% ${l}%)`;
+    };
+    function rptPalette(skin, accent) {
+      if (skin === 'terminal') return { serif: false, bg: '#0b0f0c', bgRgb: [11, 15, 12], ink: '#d9f3df', accent: '#5fe08a', seal: '#5fe08a', rgba: (a) => `rgba(217,243,223,${a})`, tint: () => 'rgba(95,224,138,.08)' };
+      const bg = cssVar('--dsw-alias-bg-layer-1', '#f5efe4'), ink = cssVar('--dsw-alias-label-primary', '#211c17');
+      const bgRgb = parseColor(bg) || [245, 239, 228], inkRgb = parseColor(ink);
+      const fallback = cssVar('--dsw-alias-brand-primary', '#8a5a2b');
+      const ac = fitAccent(accent, bg) || fallback;
+      const am = /^hsl\((\d+)\s+([\d.]+)%\s+([\d.]+)%\)$/i.exec(ac);
+      return {
+        serif: true, bg, bgRgb, ink, accent: ac, seal: '#b3261e',
+        rgba: (a) => (inkRgb ? `rgba(${inkRgb.join(',')},${a})` : cssVar('--dsw-alias-label-secondary', '#7b6f62')),
+        tint: () => (am ? `hsla(${am[1]},${am[2]}%,${am[3]}%,.12)` : 'rgba(138,90,43,.12)'),
+      };
+    }
     const escXml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));
     /* 按字宽估算截断 / 折行：CJK 算 1 个字宽、其余 0.55 */
     const emWidth = (str) => [...str].reduce((w, ch) => w + (ch.codePointAt(0) > 0x2e7f ? 1 : 0.55), 0);
-    const clipText = (s, maxEm) => { const str = String(s ?? ''); if (emWidth(str) <= maxEm) return str; let out = ''; for (const ch of str) { if (emWidth(out + ch) > maxEm - 1) break; out += ch } return out + '…' };
+    const clipText = (s, maxEm) => { const str = String(s ?? ''); if (emWidth(str) <= maxEm) return str; let out = ''; for (const ch of str) { if (emWidth(out + ch) > maxEm - 1) break; out += ch } return out + '…'; };
     const wrapText = (s, maxEm, maxLines = 2) => {
       const out = [];
       let line = '';
@@ -17237,7 +17276,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       if (out.length === maxLines && emWidth(s) > maxEm * maxLines) out[maxLines - 1] = clipText(out[maxLines - 1], maxEm - 1);
       return out;
     };
-    const clockOf = (ts) => { const d = new Date(ts); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') };
+    const pad2 = (n) => String(n).padStart(2, '0');
+    const clockOf = (ts) => { const d = new Date(ts); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); };
     const mdOf = (dateKey, t) => (/^\d{4}-\d{2}-\d{2}$/.test(String(dateKey || '')) ? dayLabel(new Date(dateKey + 'T12:00:00').getTime(), t) : String(dateKey || ''));
     const RPT_FOOT = { cover: 'rptFootCover', hours: 'rptFootHours', bookends: 'rptFootBookends', artist: 'rptFootArtist', song: 'rptFootSong', rhythm: 'rptFootRhythm', dayslice: 'rptFootSlice', craziest: 'rptFootCraziest', reach: 'rptFootReach', streak: 'rptFootStreak', playlist: 'rptFootPlaylist' };
     const rptSignVal = (row) => (row.threshold <= 1 ? Math.round(row.value * 100) + '%' : String(row.value));
@@ -17249,12 +17289,11 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       }
       return fmt(t(RPT_FOOT[card.kind] || ''), { from: meta.from, to: meta.to, n: statInt(meta.plays) });
     }
-    /* 朱红印章：斜 8°，双框，一个字 */
-    const rptSeal = (x, y, ch, color, size = 120) => `<g transform="translate(${x} ${y}) rotate(-8)"><rect width="${size}" height="${size}" rx="8" fill="${color}"/><rect x="7" y="7" width="${size - 14}" height="${size - 14}" rx="5" fill="none" stroke="#fff" stroke-width="3" opacity=".85"/><text x="${size / 2}" y="${size / 2 + size * 0.36}" font-family="${RPT_SERIF}" font-size="${Math.round(size * 0.72)}" font-weight="700" fill="#fff" text-anchor="middle">${escXml(ch)}</text></g>`;
+    /* 朱红印章：斜 8°、双框、一个字；毛边靠 feTurbulence 位移（id 固定，defs 里声明一次） */
+    const rptSeal = (x, y, ch, color, size = 120, serif = true) => `<g transform="translate(${x} ${y}) rotate(-8)" filter="url(#rpt-rough)"><rect width="${size}" height="${size}" rx="6" fill="${color}"/><rect x="7" y="7" width="${size - 14}" height="${size - 14}" rx="4" fill="none" stroke="#fff" stroke-width="3" opacity=".8"/><text x="${size / 2}" y="${size / 2 + size * 0.36}" font-family="${serif ? RPT_SERIF : RPT_MONO}" font-size="${Math.round(size * 0.7)}" font-weight="700" fill="#fff" text-anchor="middle">${escXml(ch)}</text></g>`;
 
-    /* 导出（设计稿 §6.3 / §9.2）：同一个 SVG 字符串画到 canvas（2x）出 PNG——预览 = 导出，不写两套渲染。
-     * 剪贴板走 ClipboardItem；Safari 要求 clipboard.write 在手势里同步发起，所以把 Blob 的 promise 直接塞进去，不先 await。
-     * 没有 ClipboardItem / clipboard → 退回下载并提示。只在浏览器里跑；smoke 沙箱没有 document，两个键点了只报一句。 */
+    /* 导出：同一个 SVG 字符串画到 canvas（2x）出 PNG——预览 = 导出。剪贴板走 ClipboardItem；Safari 要求 clipboard.write 在手势里同步发起，
+     * 所以把 Blob 的 promise 直接塞进去。没有 ClipboardItem / clipboard → 退回下载并提示。只在浏览器里跑。 */
     const svgToPngBlob = (svg, scale = 2) => new Promise((resolve, reject) => {
       if (typeof document === 'undefined' || typeof Image === 'undefined') { reject(new Error('no DOM')); return; }
       const img = new Image();
@@ -17285,140 +17324,168 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       }
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': svgToPngBlob(svg) })]);
     };
-    const exportName = (meta, idx, kind) => 'dsh-music-' + kind + '-' + (meta.year || '') + '-' + String(idx + 1).padStart(2, '0') + '.png';
+    const exportName = (meta, idx, kind) => 'dsh-music-' + kind + '-' + (meta.year || '') + '-' + pad2(idx + 1) + '.png';
+    /* 封面拼贴：取封面 → 缩到 720px 内 → data URL 内联进 SVG（SVG 当图片用时不引外部图；导出同一串）。拿不到就返回 null，卡片退回纯色 */
+    const coverDataUrl = async (url) => {
+      const blob = await (await fetch(url)).blob();
+      const src = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('read')); r.readAsDataURL(blob); });
+      if (typeof document === 'undefined' || typeof Image === 'undefined') return src;
+      const img = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error('decode')); im.src = src; });
+      const s = Math.min(1, 720 / Math.max(img.width || 720, img.height || 720));
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round((img.width || 720) * s)); c.height = Math.max(1, Math.round((img.height || 720) * s));
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      return c.toDataURL('image/jpeg', 0.82);
+    };
 
     /** 一张卡的 SVG。数字全部来自 card（主机）；文案全部走 t()；同一串既显示也导出。 */
-    function cardSvg(card, { skin = 'almanac', t, page = 1, total = 1, meta = {}, kind = 'year', guess = null } = {}) {
-      const p = RPT_SKINS[skin] || RPT_SKINS.almanac;
-      const W = RPT_W, H = RPT_H, M = 72, cx = W / 2;
-      const bg = p.bg(), ink = p.ink(), dim = p.dim(), accent = p.accent(), rule = p.rule();
-      const font = p.serif ? RPT_SERIF : RPT_MONO;
+    function cardSvg(card, { skin = 'almanac', t, page = 1, total = 1, meta = {}, kind = 'year', guess = null, accent = null, covers = [] } = {}) {
+      const p = rptPalette(skin, accent);
+      const W = RPT_W, H = RPT_H, M = 84, R = W - M, cx = W / 2;
+      const serif = p.serif ? RPT_SERIF : RPT_MONO;
+      const ink = p.ink, dim = p.rgba(0.72), faint = p.rgba(0.62), rule = p.rgba(0.16), accentC = p.accent; /* 62% ≈ 4.9:1（小字下限 4.5），72% ≈ 6.3:1 */
+      const [br, bgc, bb] = p.bgRgb;
       const o = [];
-      const text = (x, y, str, { size = 28, fill = ink, anchor = 'start', weight = 400, family = font, spacing = 0 } = {}) => {
+      const text = (x, y, str, { size = 28, fill = ink, anchor = 'start', weight = 400, family = serif, spacing = 0 } = {}) => {
         if (str == null || str === '') return;
         o.push(`<text x="${x}" y="${y}" font-family="${family}" font-size="${size}" fill="${fill}" text-anchor="${anchor}" font-weight="${weight}"${spacing ? ` letter-spacing="${spacing}"` : ''}>${escXml(str)}</text>`);
       };
       const line = (x1, y1, x2, y2, stroke = rule, w = 2) => o.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${stroke}" stroke-width="${w}"/>`);
-      /* 24 根柱：最高的一根到 hMax；0 的画一根发丝 */
-      const bars = (arr, x, y, w, hMax) => {
-        const max = Math.max(1, ...(arr || []));
-        const bw = w / 24;
-        o.push(...(arr || []).map((v, i) => { const h = Math.round((v / max) * hMax); return `<rect x="${(x + i * bw + bw * 0.2).toFixed(1)}" y="${y + hMax - Math.max(v ? 2 : 0, h)}" width="${(bw * 0.6).toFixed(1)}" height="${Math.max(v ? 2 : 0, h)}" fill="${v ? accent : rule}" rx="2"/>` }));
-        line(x, y + hMax, x + w, y + hMax, rule, 1);
-        return [0, 6, 12, 18, 23].map((h) => text(x + (h + 0.5) * bw, y + hMax + 34, String(h).padStart(2, '0'), { size: 20, anchor: 'middle', family: RPT_MONO, fill: dim })).join('');
-      };
-      o.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`, `<rect width="${W}" height="${H}" fill="${bg}"/>`);
-      /* 年鉴皮肤铺一层极淡的发丝格（纸纹）；终端皮肤不铺 */
-      if (p.serif) o.push(`<defs><pattern id="gr" width="36" height="36" patternUnits="userSpaceOnUse"><path d="M36 0H0V36" fill="none" stroke="${rule}" stroke-width=".6" opacity=".35"/></pattern></defs>`, `<rect width="${W}" height="${H}" fill="url(#gr)"/>`);
-      const title = kind === 'week' ? t('rptTitleWeek') : t('rptTitle');
-      if (p.serif) { text(M, 104, title, { size: 30, spacing: 6, weight: 600 }); text(W - M, 104, meta.year ? String(meta.year) : '', { size: 30, anchor: 'end', family: RPT_MONO, fill: dim }); }
-      else text(M, 104, '$ dsh-music ' + kind + ' ' + (meta.year || ''), { size: 28, fill: accent });
-      line(M, 128, W - M, 128);
-      text(W - M, 170, `${String(page).padStart(2, '0')} / ${String(total).padStart(2, '0')}`, { size: 22, anchor: 'end', family: RPT_MONO, fill: dim });
-      const big = (str, y, size = 300, fill = ink) => text(cx, y, str, { size, anchor: 'middle', weight: 600, fill });
-      const label = (str, y) => text(cx, y, str, { size: 26, anchor: 'middle', fill: dim, spacing: p.serif ? 4 : 0 });
-      const hook = (str, y, fill = ink) => text(cx, y, str, { size: 34, anchor: 'middle', fill });
-      const sub = (str, y, fill = dim) => text(cx, y, str, { size: 28, anchor: 'middle', fill });
       const k = card.kind;
+      o.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`,
+        `<defs><filter id="rpt-rough" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".09" numOctaves="3" seed="7"/><feDisplacementMap in="SourceGraphic" scale="5" xChannelSelector="R" yChannelSelector="G"/></filter>`,
+        `<linearGradient id="rpt-st" x1="0" y1="0" x2="0" y2=".28"><stop offset="0" stop-color="rgb(${br},${bgc},${bb})" stop-opacity=".82"/><stop offset="1" stop-color="rgb(${br},${bgc},${bb})" stop-opacity="0"/></linearGradient>`,
+        `<linearGradient id="rpt-sb" x1="0" y1=".34" x2="0" y2="1"><stop offset="0" stop-color="rgb(${br},${bgc},${bb})" stop-opacity="0"/><stop offset=".6" stop-color="rgb(${br},${bgc},${bb})" stop-opacity=".92"/><stop offset="1" stop-color="rgb(${br},${bgc},${bb})" stop-opacity="1"/></linearGradient></defs>`,
+        `<rect width="${W}" height="${H}" fill="${p.bg}"/>`);
+      /* 底：封面卡 = Top 4 封面满版拼贴 + 上下渐隐遮罩；年度字卡 = 一层用户色的淡底；其余纯底 */
+      if (k === 'cover' && covers.length) {
+        (covers.length === 1 ? [covers[0], covers[0], covers[0], covers[0]] : covers.length < 4 ? [...covers, ...covers] : covers).slice(0, 4)
+          .forEach((u, i) => o.push(`<image href="${u}" x="${(i % 2) * (W / 2)}" y="${Math.floor(i / 2) * (H / 2)}" width="${W / 2}" height="${H / 2}" preserveAspectRatio="xMidYMid slice"/>`));
+        o.push(`<rect width="${W}" height="${H}" fill="url(#rpt-st)"/>`, `<rect width="${W}" height="${H}" fill="url(#rpt-sb)"/>`);
+      } else if (k === 'sign') o.push(`<rect width="${W}" height="${H}" fill="${p.tint()}"/>`);
+      /* 页眉：左 = 刊名（年鉴）/ 提示符（终端）；右 = 期号 */
+      text(M, 112, p.serif ? t(kind === 'week' ? 'rptTitleWeek' : 'rptTitle') : `$ dsh-music ${kind} ${meta.year || ''}`, { size: 28, weight: 600, spacing: p.serif ? 8 : 0, fill: accentC });
+      text(R, 112, `${pad2(page)} — ${pad2(total)}`, { size: 24, anchor: 'end', family: RPT_MONO, fill: dim });
+      line(M, 140, R, 140);
+      /* 编辑网格原语：眉题（左，强调色）/ 大数字（左，等宽）/ 钩子（衬线）/ 小字 / 读数列（右，等宽） */
+      const eyebrow = (s, y = 318) => text(M, y, s, { size: 30, weight: 600, spacing: p.serif ? 6 : 0, fill: accentC });
+      const figure = (s, y = 660, size = 320) => text(M, y, s, { size, weight: 600, family: RPT_MONO, spacing: -Math.round(size * 0.04) });
+      const unit = (s, digits, y, size = 320) => text(M + digits * size * 0.58 + 18, y, s, { size: 44, fill: dim });
+      const hook = (s, y) => text(M, y, s, { size: 44, weight: 600 });
+      const sub = (s, y, fill = dim) => text(M, y, s, { size: 28, fill });
+      const readout = (rows, y = 318) => rows.forEach(([lab, val], i) => {
+        text(R, y + i * 78, lab, { size: 18, anchor: 'end', family: RPT_MONO, fill: faint, spacing: 2 });
+        text(R, y + i * 78 + 32, val == null ? '—' : String(val), { size: 28, anchor: 'end', family: RPT_MONO, weight: 500 });
+      });
+      const ticks = (x, y, w) => [0, 6, 12, 18, 23].map((hh) => text(x + ((hh + 0.5) / 24) * w, y, pad2(hh), { size: 20, anchor: 'middle', family: RPT_MONO, fill: faint })).join('');
       if (k === 'cover') {
-        big(String(meta.year || ''), 600, 340);
-        text(cx, 690, title, { size: 44, anchor: 'middle', spacing: 18, weight: 600 });
-        line(cx - 120, 730, cx + 120, 730, accent, 3);
-        if (meta.since) sub(fmt(t('rptSince'), { since: mdOf(meta.since, t) }), 790);
-        sub(statInt(meta.plays) + ' ' + t('rptPlaysUnit'), 836);
-        text(cx, 960, t('rptLimited'), { size: 24, anchor: 'middle', family: RPT_MONO, fill: dim, spacing: 3 });
+        text(M, 1010, String(meta.year || ''), { size: 300, weight: 600, spacing: -8 });
+        text(M, 1082, t(kind === 'week' ? 'rptTitleWeek' : 'rptTitle'), { size: 40, weight: 600, spacing: 18, fill: accentC });
+        sub(fmt(t('rptSince'), { since: mdOf(meta.since, t) }) + ' · ' + statInt(meta.plays) + ' ' + t('rptPlaysUnit'), 1140);
+        text(R, 1140, t('rptLimited'), { size: 22, anchor: 'end', family: RPT_MONO, fill: dim, spacing: 3 });
       } else if (k === 'hours') {
-        label(t('statSeconds'), 380);
-        big(statInt(card.hours), 680, 320);
-        hook(t('rptHoursUnit'), 760);
-        sub(fmt(t('rptHoursHook'), { d: card.daysEquiv }), 840);
+        eyebrow(t('statSeconds'));
+        figure(statInt(card.hours));
+        unit(t('rptHoursUnit'), String(card.hours).length, 660);
+        hook(fmt(t('rptHoursHook'), { d: card.daysEquiv }), 760);
+        readout([[t('statPlays'), statInt(meta.plays)], [t('rptDaysLabel'), meta.days], [t('rptActiveLabel'), statInt(meta.activeDays)]]);
       } else if (k === 'bookends') {
         const block = (key, lab, y) => {
           const b = card[key];
-          label(lab, y);
-          text(cx, y + 70, b.startedAt != null ? clockOf(b.startedAt) : '', { size: 34, anchor: 'middle', family: RPT_MONO, fill: accent });
-          text(cx, y + 150, '《' + clipText(b.title, 14) + '》', { size: 52, anchor: 'middle', weight: 600 });
-          sub(clipText(b.artist, 20), y + 200);
+          eyebrow(lab, y);
+          text(M, y + 72, b.startedAt != null ? clockOf(b.startedAt) : '', { size: 40, family: RPT_MONO, weight: 500, fill: accentC });
+          text(M, y + 150, '《' + clipText(b.title, 15) + '》', { size: 60, weight: 600 });
+          sub(clipText(b.artist, 26), y + 198);
         };
-        block('first', t('rptBookendsOpen'), 340);
-        line(cx - 40, 620, cx + 40, 620);
-        block('last', t('rptBookendsClose'), 700);
-        if (card.first && card.last && card.first.title === card.last.title) text(cx, 990, t('rptBookendsSame'), { size: 24, anchor: 'middle', fill: dim });
+        block('first', t('rptBookendsOpen'), 300);
+        line(M, 560, R, 560);
+        block('last', t('rptBookendsClose'), 650);
+        if (card.first && card.last && card.first.title === card.last.title) sub(t('rptBookendsSame'), 980, accentC);
       } else if (k === 'artist') {
-        label(kind === 'week' ? t('rptArtistLabelWeek') : t('rptArtistLabel'), 400);
-        big(clipText(card.answer, 11), 640, 150);
-        hook(fmt(t('rptArtistPlays'), { n: statInt(card.plays), p: card.pct }), 740);
-        /* 先猜后揭的结果也印上卡（猜错比猜对更想发） */
-        if (guess) text(cx, 840, t(guess === 'right' ? 'rptGuessRight' : 'rptGuessWrong'), { size: 30, anchor: 'middle', fill: guess === 'right' ? accent : dim, spacing: p.serif ? 4 : 0 });
+        eyebrow(kind === 'week' ? t('rptArtistLabelWeek' ) : t('rptArtistLabel'), 300);
+        text(M, 560, clipText(card.answer, 10), { size: 150, weight: 600, spacing: -4 });
+        hook(fmt(t('rptArtistPlays'), { n: statInt(card.plays), p: card.pct }), 660);
+        if (guess) text(M, 740, t(guess === 'right' ? 'rptGuessRight' : 'rptGuessWrong'), { size: 32, fill: guess === 'right' ? accentC : dim, spacing: p.serif ? 4 : 0 });
+        readout([[t('statArtists'), statInt(meta.artists)], [t('statSongs'), statInt(meta.songs)]]);
       } else if (k === 'song') {
         const a = card.byPlays, b = card.byTime;
+        const block = (lab, s, y, val) => { eyebrow(lab, y); text(M, y + 72, '《' + clipText(s.title, 15) + '》', { size: 60, weight: 600 }); sub(clipText(s.artist, 26), y + 120); text(M, y + 180, val, { size: 34, family: RPT_MONO, weight: 500, fill: accentC }); };
         if (card.same || !b) {
-          label(t('rptSongSame'), 380);
-          text(cx, 580, '《' + clipText(a.title, 13) + '》', { size: 120, anchor: 'middle', weight: 600 });
-          sub(clipText(a.artist, 24), 660);
-          hook(fmt(t('rptSongTimes'), { n: statInt(a.plays) }), 760);
+          block(t('rptSongSame'), a, 300, fmt(t('rptSongTimes'), { n: statInt(a.plays) }));
+          readout([[t('rptSongByTime'), statInt(Math.round((a.plays * 200) / 60)) + ' ' + t('rptSongMins').replace(/\{m\}/g, '').trim()]]);
         } else {
-          label(t('rptSongByPlays'), 330);
-          text(cx, 420, '《' + clipText(a.title, 14) + '》', { size: 56, anchor: 'middle', weight: 600 });
-          sub(clipText(a.artist, 24), 470);
-          hook(fmt(t('rptSongTimes'), { n: statInt(a.plays) }), 540);
-          line(cx - 40, 610, cx + 40, 610);
-          label(t('rptSongByTime'), 700);
-          text(cx, 790, '《' + clipText(b.title, 14) + '》', { size: 56, anchor: 'middle', weight: 600 });
-          sub(clipText(b.artist, 24), 840);
-          hook(fmt(t('rptSongMins'), { m: statInt(Math.round((b.seconds || 0) / 60)) }), 910);
+          block(t('rptSongByPlays'), a, 290, fmt(t('rptSongTimes'), { n: statInt(a.plays) }));
+          line(M, 530, R, 530);
+          block(t('rptSongByTime'), b, 600, fmt(t('rptSongMins'), { m: statInt(Math.round((b.seconds || 0) / 60)) }));
         }
-      } else if (k === 'rhythm' || k === 'dayslice') {
-        label(k === 'rhythm' ? t('rptRhythmLabel') : t('rptSliceLabel') + ' · ' + mdOf(card.date, t), 360);
-        bars(card.byHour, M, 420, W - 2 * M, 360);
-        if (k === 'rhythm') {
-          hook(fmt(t('rptRhythmHook'), { h: card.peakHour }), 900);
-          if (card.night) sub(fmt(t('rptRhythmNight'), { n: statInt(card.night) }), 960);
-        } else hook(fmt(t('rptSliceHook'), { n: statInt(card.plays) }), 900);
-      } else if (k === 'craziest') {
-        label(t('rptCraziestLabel'), 400);
-        big(mdOf(card.date, t), 640, 200);
-        hook(statInt(card.plays) + ' ' + t('playsUnit'), 740);
-        sub(t('rptCraziestHook'), 840, accent);
-      } else if (k === 'reach') {
-        label(t('rptReachLabel'), 380);
-        big(card.pct == null ? '—' : card.pct + '%', 640, 260);
-        const trackY = 720, trackW = W - 2 * M;
-        o.push(`<rect x="${M}" y="${trackY}" width="${trackW}" height="18" rx="9" fill="${rule}"/>`);
-        if (card.pct > 0) o.push(`<rect x="${M}" y="${trackY}" width="${Math.max(18, Math.round((trackW * Math.min(100, card.pct)) / 100))}" height="18" rx="9" fill="${accent}"/>`);
-        hook(fmt(t('rptReachHook'), { total: statInt(card.total), played: statInt(card.played), pct: card.pct }), 820);
-        if (card.online) sub(fmt(t('rptReachOnline'), { n: statInt(card.online) }), 880);
-      } else if (k === 'streak') {
-        big(String(card.longest), 600, 320);
-        hook(fmt(t('rptStreakHook'), { n: card.longest }), 700);
-        sub(fmt(t('rptStreakSub'), { active: card.activeDays, days: card.days }), 770);
-        if (card.opener) sub(fmt(t('rptOpener'), { n: card.opener.days, title: clipText(card.opener.title, 12) }), 860, accent);
-      } else if (k === 'sign') {
-        big(card.char, 740, 520);
-        o.push(rptSeal(cx + 150, 560, card.char, p.seal, 130));
-        text(cx, 860, (card.near ? t('rptSignNear') + ' ' : '') + rptSignName(card.key, t), { size: 44, anchor: 'middle', weight: 600, spacing: p.serif ? 6 : 0 });
-        if (card.modifiers && card.modifiers.length) sub(fmt(t('rptSignMod'), { mods: card.modifiers.map((m) => rptSignName(m.key, t)).join(' · ') }), 930);
-      } else if (k === 'playlist') {
-        label(t('rptPlaylistLabel'), 340);
-        (card.items || []).slice(0, 8).forEach((it, i) => {
-          const y = 430 + i * 72;
-          text(M, y, String(i + 1).padStart(2, '0'), { size: 26, family: RPT_MONO, fill: accent });
-          text(M + 72, y, clipText(it.title, 18), { size: 34 });
-          text(M + 72, y + 32, clipText(it.artist, 28), { size: 22, fill: dim });
+      } else if (k === 'rhythm') {
+        eyebrow(t('rptRhythmLabel'), 290);
+        const gx = M + 44, gy = 330, cw = 34, ch = 26, g = 9, grid = card.grid || [];
+        const max = Math.max(1, ...grid.flat());
+        const days = (t('rptWeekdays') || '一二三四五六日');
+        [...days].slice(0, 7).forEach((d, r) => {
+          text(gx - 14, gy + r * (ch + g) + ch * 0.75, d, { size: 18, anchor: 'end', family: RPT_MONO, fill: faint });
+          for (let c = 0; c < 24; c++) { const v = (grid[r] || [])[c] || 0; o.push(`<rect x="${gx + c * (cw + g)}" y="${gy + r * (ch + g)}" width="${cw}" height="${ch}" rx="4" fill="${v ? accentC : rule}" opacity="${v ? 0.25 + (0.75 * v) / max : 1}"/>`); }
         });
-        if (card.items.length > 8) text(M + 72, 430 + 8 * 72, fmt(t('rptMore'), { n: card.items.length - 8 }), { size: 24, fill: dim });
+        ticks(gx, gy + 7 * (ch + g) + 24, 24 * (cw + g) - g);
+        hook(fmt(t('rptRhythmHook'), { h: card.peakHour }), 740);
+        if (card.night) sub(fmt(t('rptRhythmNight'), { n: statInt(card.night) }), 796);
+        readout([[t('rptPeakLabel'), pad2(card.peakHour) + ':00'], [t('statPlays'), statInt(card.total)]]);
+      } else if (k === 'dayslice') {
+        eyebrow(t('rptSliceLabel') + ' · ' + mdOf(card.date, t), 290);
+        const bx = M, by = 330, bw = (R - M) / 24, hMax = 300, arr = card.byHour || [], max = Math.max(1, ...arr);
+        o.push(...arr.map((v, i) => `<rect x="${(bx + i * bw + bw * 0.22).toFixed(1)}" y="${by + hMax - Math.max(v ? 3 : 0, Math.round((v / max) * hMax))}" width="${(bw * 0.56).toFixed(1)}" height="${Math.max(v ? 3 : 0, Math.round((v / max) * hMax))}" fill="${i === arr.indexOf(max) ? accentC : p.rgba(0.3)}" rx="3"/>`));
+        line(bx, by + hMax, R, by + hMax);
+        ticks(bx, by + hMax + 36, R - M);
+        hook(fmt(t('rptSliceHook'), { n: statInt(card.plays) }), 740);
+        readout([[t('rptActiveLabel'), statInt(card.activeDays)]]);
+      } else if (k === 'craziest') {
+        eyebrow(t('rptCraziestLabel'), 300);
+        text(M, 620, mdOf(card.date, t), { size: 200, weight: 600, spacing: -6 });
+        text(M, 720, statInt(card.plays) + ' ' + t('playsUnit'), { size: 80, family: RPT_MONO, weight: 600 });
+        sub(t('rptCraziestHook'), 800, accentC);
+        readout([[t('rptActiveLabel'), statInt(meta.activeDays)]]);
+      } else if (k === 'reach') {
+        eyebrow(t('rptReachLabel'), 300);
+        text(M, 640, card.pct == null ? '—' : card.pct + '%', { size: 280, weight: 600, family: RPT_MONO, spacing: -12 });
+        o.push(`<rect x="${M}" y="700" width="${R - M}" height="8" rx="4" fill="${rule}"/>`);
+        if (card.pct > 0) o.push(`<rect x="${M}" y="700" width="${Math.max(8, Math.round(((R - M) * Math.min(100, card.pct)) / 100))}" height="8" rx="4" fill="${accentC}"/>`);
+        hook(fmt(t('rptReachHook'), { total: statInt(card.total), played: statInt(card.played), pct: card.pct }), 790);
+        if (card.online) sub(fmt(t('rptReachOnline'), { n: statInt(card.online) }), 846);
+        readout([[t('rptLibraryLabel'), statInt(card.total)], [t('rptPlayedLabel'), statInt(card.played)]]);
+      } else if (k === 'streak') {
+        figure(String(card.longest));
+        unit(t('statDayUnit'), String(card.longest).length, 660);
+        hook(fmt(t('rptStreakHook'), { n: card.longest }), 760);
+        sub(fmt(t('rptStreakSub'), { active: card.activeDays, days: card.days }), 816);
+        if (card.opener) sub(fmt(t('rptOpener'), { n: card.opener.days, title: clipText(card.opener.title, 14) }), 880, accentC);
+        readout([[t('rptActiveLabel'), statInt(meta.activeDays)]]);
+      } else if (k === 'sign') {
+        text(cx, 760, card.char, { size: 560, weight: 600, anchor: 'middle', spacing: -20 });
+        o.push(rptSeal(cx + 160, 600, card.char, p.seal, 150, p.serif));
+        text(cx, 880, (card.near ? t('rptSignNear') + ' ' : '') + rptSignName(card.key, t), { size: 48, anchor: 'middle', weight: 600, spacing: p.serif ? 8 : 0, fill: accentC });
+        if (card.modifiers && card.modifiers.length) text(cx, 940, fmt(t('rptSignMod'), { mods: card.modifiers.map((m) => rptSignName(m.key, t)).join(' · ') }), { size: 30, anchor: 'middle', fill: dim });
+      } else if (k === 'playlist') {
+        eyebrow(t('rptPlaylistLabel'), 290);
+        (card.items || []).slice(0, 9).forEach((it, i) => {
+          const y = 370 + i * 78;
+          text(M, y, pad2(i + 1), { size: 22, family: RPT_MONO, fill: accentC });
+          text(M + 76, y, clipText(it.title, 18), { size: 36, weight: 600 });
+          text(M + 76, y + 32, clipText(it.artist, 28), { size: 22, fill: dim });
+        });
+        if (card.items.length > 9) text(M + 76, 370 + 9 * 78, fmt(t('rptMore'), { n: card.items.length - 9 }), { size: 24, fill: dim });
       }
       /* 脚注（最多两行）+ 页脚 + 小印 */
-      wrapText(reportFootnote(card, t, meta), 42).forEach((ln, i) => text(M, H - 168 + i * 30, ln, { size: 22, fill: dim, family: p.serif ? font : RPT_MONO }));
-      line(M, H - 104, W - M, H - 104);
-      text(M, H - 62, t('rptFooter'), { size: 20, fill: dim, family: RPT_MONO });
-      if (p.serif) o.push(rptSeal(W - M - 56, H - 128, '耳', p.seal, 56));
+      wrapText(reportFootnote(card, t, meta), 36).forEach((ln, i) => text(M, H - 166 + i * 32, ln, { size: 26, fill: dim, family: p.serif ? serif : RPT_MONO }));
+      line(M, H - 100, R, H - 100);
+      text(M, H - 58, t('rptFooter'), { size: 20, fill: faint, family: RPT_MONO });
+      if (p.serif) o.push(rptSeal(R - 56, H - 122, '耳', p.seal, 56, true));
       o.push('</svg>');
       return o.join('');
     }
 
     /* 翻页 / 皮肤 / 加载态 / 低数据态。←/→ 翻页由这里的 window 监听管（面板的全局快捷键在报告视图里让路）；Esc 回退走全局那条。 */
-    function ReportView({ t, history, useHistory, goBack, kind, playlists, openView }) {
+    function ReportView({ t, history, useHistory, goBack, kind, playlists, openView, coverAccent }) {
       const r = (useHistory && useHistory((st) => st.report)) || { status: 'idle', data: null, error: null };
       const range = kind === 'week' ? '7d' : 'ytd';
       const [page, setPage] = useState(0);
@@ -17426,13 +17493,36 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const [notice, setNotice] = useState('');
       const [guess, setGuess] = useState(null); /* 先猜后揭：年鉴的年度歌手卡点了候选才揭晓（本周回声不猜） */
       const [pl, setPl] = useState(false); /* 歌单卡：false 没生成 | 'busy' | { id } 已生成 | { error } */
+      const [covers, setCovers] = useState([]); /* 封面拼贴的 data URL（取不到就空） */
       useEffect(() => { history.loadReport({ range, kind }); }, [range, kind]);
       const data = r.data && !r.data.thin ? r.data : null;
       const total = data ? data.cards.length : 0;
       const idx = Math.min(page, Math.max(0, total - 1));
       const card = data ? data.cards[idx] : null;
+      const cover = data ? data.cards.find((c) => c.kind === 'cover') : null;
+      const coverUrl = cover && cover.covers && cover.covers[0] ? imgUrl('/dsh-music/cover/' + cover.covers[0]) : null;
+      const accentColor = coverAccent ? useCoverAccent(coverAccent, coverUrl) : null; /* 每人一套色：从第一张封面取（取过当场就有，没取过先空） */
+      useEffect(() => {
+        const list = (cover && cover.covers) || [];
+        let alive = true;
+        if (list.length) Promise.all(list.map((id) => coverDataUrl(imgUrl('/dsh-music/cover/' + id)).catch(() => null))).then((urls) => { if (alive) setCovers(urls.filter(Boolean)); });
+        return () => { alive = false; };
+      }, [cover]);
       const guessing = !!card && card.kind === 'artist' && kind === 'year' && !guess;
-      const svg = card && !guessing ? cardSvg(card, { skin, t, page: idx + 1, total, meta: data.meta, kind, guess: guess ? (guess.pick === card.answer ? 'right' : 'wrong') : null }) : '';
+      const svg = card && !guessing ? cardSvg(card, { skin, t, page: idx + 1, total, meta: data.meta, kind, guess: guess ? (guess.pick === card.answer ? 'right' : 'wrong') : null, accent: accentColor, covers }) : '';
+      const next = () => setPage((p) => Math.min(Math.max(0, total - 1), p + 1));
+      const prev = () => setPage((p) => Math.max(0, p - 1));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const onKey = (e) => {
+          const el = e.target && e.target.tagName;
+          if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el)) return;
+          if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); next(); }
+          else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); prev(); }
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+      }, [total]);
       /* 生成年度 / 本周歌单：主机侧封卷（source: story + frozen），同一份报告重复点找回已有的 */
       const makePlaylist = async () => {
         if (!card || !playlists) return;
@@ -17468,19 +17558,6 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           setNotice(fmt(t('rptExportFail'), { msg: (err && err.message) || String(err) }));
         }
       };
-      const next = () => setPage((p) => Math.min(Math.max(0, total - 1), p + 1));
-      const prev = () => setPage((p) => Math.max(0, p - 1));
-      useEffect(() => {
-        if (typeof window === 'undefined') return undefined;
-        const onKey = (e) => {
-          const el = e.target && e.target.tagName;
-          if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el)) return;
-          if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); next(); }
-          else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); prev(); }
-        };
-        window.addEventListener('keydown', onKey);
-        return () => window.removeEventListener('keydown', onKey);
-      }, [total]);
       const nav = total > 1 ? [
         h('button', { key: 'p', type: 'button', className: 'dshm-chipbtn dshm-chipbtn-icon', title: t('rptPrev'), 'aria-label': t('rptPrev'), disabled: idx === 0, onClick: prev }, h(IconChevronLeft, { size: 15 })),
         h('button', { key: 'n', type: 'button', className: 'dshm-chipbtn dshm-chipbtn-icon', title: t('rptNext'), 'aria-label': t('rptNext'), disabled: idx >= total - 1, onClick: next }, h(IconChevronRight, { size: 15 })),
@@ -17507,10 +17584,11 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       } else if (guessing) {
         body = h('div', { className: 'dshm-rpt-guess' },
           h('p', { className: 'dshm-rpt-guess-title' }, fmt(t('rptGuessTitle'), { year: data.meta.year })),
-          h('div', { className: 'dshm-rpt-guess-list' }, (card.candidates || []).map((name) => h('button', { key: name, type: 'button', className: 'dshm-chipbtn dshm-rpt-guess-btn', onClick: () => setGuess({ pick: name }) }, name))));
+          h('div', { className: 'dshm-rpt-guess-list' }, (card.candidates || []).map((name, i) => h('button', { key: name, type: 'button', className: 'dshm-chipbtn dshm-rpt-guess-btn', onClick: () => setGuess({ pick: name }) },
+            h('span', { className: 'dshm-rpt-guess-n', 'aria-hidden': true }, pad2(i + 1)), name))));
       } else {
         body = h('div', { className: 'dshm-rpt-stage', onClick: next },
-          h('img', { className: 'dshm-rpt-card', role: 'img', alt: reportFootnote(card, t, data.meta), src: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg) }),
+          h('div', { className: 'dshm-rpt-card', role: 'img', 'aria-label': reportFootnote(card, t, data.meta), dangerouslySetInnerHTML: { __html: svg } }),
           h('p', { className: 'dshm-rpt-foot' }, reportFootnote(card, t, data.meta)),
           /* 歌单卡：生成 → 去看（点卡片是翻页，这两颗键要拦住冒泡） */
           card.kind === 'playlist' && playlists ? h('div', { className: 'dshm-rpt-pl' },
@@ -18312,7 +18390,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       if (view === 'report') {
         return h('div', { className: 'dshm-panel', 'data-dshm-view': 'report' },
           h(BgLayer, { bg, kind: 'panel', plain: true }),
-          h(ReportView, { t, history, useHistory, goBack, kind: reportKind === 'week' ? 'week' : 'year', playlists, openView }),
+          h(ReportView, { t, history, useHistory, goBack, kind: reportKind === 'week' ? 'week' : 'year', playlists, openView, coverAccent }),
           wechatNode, toastNode);
       }
       if (record) {

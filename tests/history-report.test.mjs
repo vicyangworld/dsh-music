@@ -59,11 +59,12 @@ test('耳朵年鉴（year，默认 ytd）：meta、11 张卡按故事线排、�
   const { history, cleanup } = await setup(LINES); t.after(cleanup)
   const r = await history.report({ now: NOW })
   assert.equal(r.thin, false)
-  assert.deepEqual(r.meta, { range: 'ytd', kind: 'year', from: '2026-01-01', to: '2026-12-23', year: 2026, firstTs: D(1, 8), since: '2026-12-01', plays: 37, scope: 'all', generatedAt: NOW })
+  assert.deepEqual(r.meta, { range: 'ytd', kind: 'year', from: '2026-01-01', to: '2026-12-23', year: 2026, firstTs: D(1, 8), since: '2026-12-01', plays: 37, artists: 6, songs: 6, days: 357, activeDays: 12, scope: 'all', generatedAt: NOW })
   assert.deepEqual(r.cards.map((c) => c.kind), YEAR_KINDS)
   const card = (k) => r.cards.find((c) => c.kind === k)
   /* 封面：年份、次数、记录起点（今年的记录从 12-01 才开始——脚注要说的事）、底色取自第一首还在曲库的歌 */
-  assert.deepEqual(card('cover'), { kind: 'cover', year: 2026, plays: 37, since: '2026-12-01', from: '2026-01-01', to: '2026-12-23', coverTrackId: 'a' })
+  assert.deepEqual(card('cover'), { kind: 'cover', year: 2026, plays: 37, since: '2026-12-01', from: '2026-01-01', to: '2026-12-23', covers: ['a', 'd'] }, '封面：播放最多且有封面的曲库曲（歌一、歌四有封面；歌二 / 三 / 五没有）')
+  assert.deepEqual(card('rhythm').grid, (await history.chartStats('ytd', { now: NOW })).hourGrid, '节律卡带 7×24 的格 = chartStats 的 hourGrid（画热力格用）')
   /* 开场大数：16350 秒 = 4.54 小时 ≈ 5 小时 = 0.2 天不眠不休 */
   assert.deepEqual(card('hours'), { kind: 'hours', seconds: 16350, hours: 5, daysEquiv: 0.2 })
   /* 书挡：第一条与最后一条；最后一条是旧记录，开始时刻按已听时长回推 */
@@ -319,7 +320,7 @@ test('buildReport 直喂手造输入（纯函数、不要曲库）：每天开�
   assert.equal(card('song').same, true, '按次数与按秒数都是歌0')
   assert.equal(card('song').byTime.seconds, 100)
   assert.deepEqual(card('reach'), { kind: 'reach', played: 0, online: 30, total: 0, pct: null })
-  assert.equal(card('cover').coverTrackId, null)
+  assert.deepEqual(card('cover').covers, [])
   assert.equal(card('dayslice').date, '2026-01-01')
   assert.deepEqual([...card('artist').candidates].sort(), ['歌手0', '歌手1', '歌手2', '歌手3'], '四个候选（顺序散列）')
   assert.equal(new Set(card('artist').candidates).size, 4)

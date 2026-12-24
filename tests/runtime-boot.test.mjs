@@ -862,7 +862,7 @@ test('耳朵年鉴 P0：GET /dsh-music/api/history/report 给故事卡（year �
   assert.equal(sign.char, EAR_SIGNS.find((x) => x.key === sign.key).char)
   assert.equal(sign.table.length, 12)
   assert.equal(sign.near, false, '40 次全听完 100% → 「全」稳稳命中')
-  assert.equal(year.body.cards[0].coverTrackId, null)
+  assert.deepEqual(year.body.cards[0].covers, [], '曲库里没有歌 → 没有封面可拼')
   assert.equal((await app.call('GET', '/dsh-music/api/history/report?kind=month')).status, 400)
   assert.match((await app.call('GET', '/dsh-music/api/history/report?kind=month')).body.error, /kind/)
   assert.match((await app.call('GET', '/dsh-music/api/history/report?range=x')).body.error, /range/)

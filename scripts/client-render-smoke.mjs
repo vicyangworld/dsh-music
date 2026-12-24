@@ -244,7 +244,7 @@ const reportMockOf = (url) => {
   const range = (/range=([a-z]+)/.exec(String(url)) || [])[1];
   const kind = (/kind=([a-z]+)/.exec(String(url)) || [])[1] || 'year';
   if (typeof histReportMock === 'function') return histReportMock(range, kind);
-  const meta = { range, kind, from: '2026-01-01', to: '2026-12-24', year: 2026, firstTs: new Date(2026, 10, 12, 20, 8).getTime(), since: '2026-11-12', plays: 1774, scope: 'all', generatedAt: 1 };
+  const meta = { range, kind, from: '2026-01-01', to: '2026-12-24', year: 2026, firstTs: new Date(2026, 10, 12, 20, 8).getTime(), since: '2026-11-12', plays: 1774, artists: 261, songs: 439, days: 358, activeDays: 39, scope: 'all', generatedAt: 1 };
   const signTable = [['loop', '循', 0.032, 1774, 0.25], ['skip', '跳', 0.202, 1774, 0.3], ['whole', '全', 0.745, 1774, 0.9], ['night', '夜', 0.093, 1774, 0.3], ['dawn', '晨', 0.272, 1774, 0.3], ['streak', '恒', 24, 358, 14], ['roam', '游', 0.247, 1774, 0.7], ['hunt', '猎', 1, 1774, 0.5], ['focus', '专', 0.073, 1774, 0.3], ['return', '返', 0, 439, 0.3], ['range', '广', 6, 106, 4], ['collect', '集', 0, 1, 3]]
     .map(([key, char, value, of, threshold]) => ({ key, char, value, of, threshold, eligible: key !== 'hunt', hit: value >= threshold, excess: value >= threshold ? 0.5 : -0.5 }));
   const byHour = Array.from({ length: 24 }, (_, h) => (h === 10 ? 224 : h % 7));
@@ -12181,7 +12181,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   const find = (tr, c) => walk(tr).filter((n) => cls(n).split(' ').includes(c));
   const one = (tr, c) => find(tr, c).length;
   const text1 = (tr, c) => { const n = find(tr, c)[0]; return n ? textOf(n) : ''; };
-  const svgOf = (tr) => { const img = find(tr, 'dshm-rpt-card')[0]; return img ? decodeURIComponent(String(img.props.src).replace(/^data:image\/svg\+xml;charset=utf-8,/, '')) : ''; };
+  const svgOf = (tr) => { const box = find(tr, 'dshm-rpt-card')[0]; return box && box.props.dangerouslySetInnerHTML ? String(box.props.dangerouslySetInnerHTML.__html) : ''; }; /* 二版起卡片是内联 SVG（dangerouslySetInnerHTML） */
   const navBtn = (tr, key) => walk(tr).find((n) => n.props && n.props['aria-label'] === key);
   const rep = () => histSvc.source.getSnapshot().report;
   const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -12203,10 +12203,10 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     tree = render();
     let svg = svgOf(tree);
     check(P + '报告层：页眉有关闭 / 标题 rptTitle / 页码 1 / 12 / 皮肤键；没有面板页眉、页签、播放栏',
-      one(tree, 'dshm-rpt') === 1 && text1(tree, 'dshm-rpt-bar-title') === 'rptTitle' && text1(tree, 'dshm-rpt-page') === 'rptPage' && svg.includes('>01 / 12<') && !!navBtn(tree, 'rptClose') && !!walk(tree).find((n) => cls(n) === 'dshm-set-seg' && n.props['aria-label'] === 'rptSkin') && one(tree, 'dshm-header') === 0 && one(tree, 'dshm-tabs') === 0,
+      one(tree, 'dshm-rpt') === 1 && text1(tree, 'dshm-rpt-bar-title') === 'rptTitle' && text1(tree, 'dshm-rpt-page') === 'rptPage' && svg.includes('>01 — 12<') && !!navBtn(tree, 'rptClose') && !!walk(tree).find((n) => cls(n) === 'dshm-set-seg' && n.props['aria-label'] === 'rptSkin') && one(tree, 'dshm-header') === 0 && one(tree, 'dshm-tabs') === 0,
       text1(tree, 'dshm-rpt-bar'));
-    check(P + '封面卡：SVG 里有大年份 2026、刊名、记录自、1,774 次播放、限定编号、脚注（窗口）与页脚（本地生成 · 0 字节上传）；12 个进度点、第 1 个亮',
-      svg.startsWith('<svg') && svg.includes('>2026<') && svg.includes('rptTitle') && svg.includes('rptSince') && svg.includes('1,774') && svg.includes('rptLimited') && svg.includes('rptFootCover') && svg.includes('rptFooter') && find(tree, 'dshm-rpt-dot').length === 12 && find(tree, 'dshm-rpt-dot-on').length === 1 && text1(tree, 'dshm-rpt-foot').includes('rptFootCover'),
+    check(P + '封面卡：内联 SVG 里有大年份 2026、刊名、记录自、1,774 次播放、限定编号、脚注（窗口）与页脚（本地生成 · 0 字节上传）；没有封面图时是纯底（无 <image>）；12 个进度点、第 1 个亮',
+      svg.startsWith('<svg') && svg.includes('>2026<') && svg.includes('rptTitle') && svg.includes('rptSince') && svg.includes('1,774') && svg.includes('rptLimited') && svg.includes('rptFootCover') && svg.includes('rptFooter') && !svg.includes('<image') && svg.includes('id="rpt-rough"') && find(tree, 'dshm-rpt-dot').length === 12 && find(tree, 'dshm-rpt-dot-on').length === 1 && text1(tree, 'dshm-rpt-foot').includes('rptFootCover'),
       strip(svg).slice(0, 200));
     check(P + '关闭键 → goBack', (() => { const v = uiStore.getSnapshot().view; navBtn(tree, 'rptClose').props.onClick(); return uiStore.getSnapshot().view !== 'report' || v !== 'report'; })(), 'view=' + uiStore.getSnapshot().view);
     /* 4) 翻页：每张卡的关键内容（文案键 + 主机给的数字） */
@@ -12225,7 +12225,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     ];
     for (const [page, must] of pages) {
       rptPageDefault = page; if (page === 3) rptGuessDefault = { pick: '测试歌手' }; tree = render(); svg = svgOf(tree);
-      const ok = text1(tree, 'dshm-rpt-page') === 'rptPage' && svg.includes('>' + String(page + 1).padStart(2, '0') + ' / 12<') && must.every((m) => svg.includes(m)) && svg.includes('rptFooter') && text1(tree, 'dshm-rpt-foot').length > 0;
+      const ok = text1(tree, 'dshm-rpt-page') === 'rptPage' && svg.includes('>' + String(page + 1).padStart(2, '0') + ' — 12<') && must.every((m) => svg.includes(m)) && svg.includes('rptFooter') && text1(tree, 'dshm-rpt-foot').length > 0;
       check(P + `第 ${page + 1} 张卡渲染：${must.join(' · ')}`, ok, ok ? '' : strip(svg).slice(0, 260));
     }
     /* 5) 翻页键 / 进度点 / 点卡片：最后一页下一页禁用；三个入口都调 setPage */
@@ -12284,13 +12284,13 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     await histSvc.loadReport({ range: '7d', kind: 'week' });
     tree = render(); svg = svgOf(tree);
     check(P + '本周回声：页眉 rptTitleWeek、取 range=7d&kind=week、3 张卡（时长 / 歌手 / 节律）、歌手卡用周报标签、页码 2 / 3',
-      text1(tree, 'dshm-rpt-bar-title') === 'rptTitleWeek' && one(tree, 'dshm-rpt-share') === 0 && reportCalls.at(-1).includes('range=7d') && reportCalls.at(-1).includes('kind=week') && find(tree, 'dshm-rpt-dot').length === 3 && one(tree, 'dshm-rpt-guess-btn') === 0 && svg.includes('rptArtistLabelWeek') && svg.includes('>02 / 03<') && text1(tree, 'dshm-rpt-page') === 'rptPage', JSON.stringify({ url: reportCalls.at(-1), page: text1(tree, 'dshm-rpt-page') }));
+      text1(tree, 'dshm-rpt-bar-title') === 'rptTitleWeek' && one(tree, 'dshm-rpt-share') === 0 && reportCalls.at(-1).includes('range=7d') && reportCalls.at(-1).includes('kind=week') && find(tree, 'dshm-rpt-dot').length === 3 && one(tree, 'dshm-rpt-guess-btn') === 0 && svg.includes('rptArtistLabelWeek') && svg.includes('>02 — 03<') && text1(tree, 'dshm-rpt-page') === 'rptPage', JSON.stringify({ url: reportCalls.at(-1), page: text1(tree, 'dshm-rpt-page') }));
     /* 12b) 先猜后揭：年鉴的年度歌手卡先出四选一（不出 SVG、无导出键），点了才揭晓并把「猜对了 / 猜错了」印上卡；周报不猜 */
     state.view = 'report'; state.reportKind = 'year'; rptGuessDefault = null; rptSkinDefault = false;
     await histSvc.loadReport({ range: 'ytd', kind: 'year' }); /* 上一节留下的是周报数据，先把年鉴取回来 */
     rptPageDefault = 3; tree = render();
     const gBtns = find(tree, 'dshm-rpt-guess-btn');
-    check(P + '先猜后揭：年度歌手卡先出四选一（标题 / 4 个候选 / 没有卡片与导出键）', gBtns.length === 4 && gBtns.map((b) => b.props.children).join(',') === '别的歌手,测试歌手,旧歌手,第三人' && textOf(tree).includes('rptGuessTitle') && one(tree, 'dshm-rpt-card') === 0 && one(tree, 'dshm-rpt-export') === 0, gBtns.map((b) => b.props.children).join(','));
+    check(P + '先猜后揭：年度歌手卡先出四选一（标题 / 带序号的 4 个候选 / 没有卡片与导出键）', gBtns.length === 4 && gBtns.map((b) => b.props.children[1]).join(',') === '别的歌手,测试歌手,旧歌手,第三人' && textOf(tree).includes('rptGuessTitle') && one(tree, 'dshm-rpt-card') === 0 && one(tree, 'dshm-rpt-export') === 0, gBtns.map((b) => b.props.children).join(','));
     setCalls.length = 0; gBtns[1].props.onClick();
     check(P + '…点一个候选 → setGuess({ pick: 候选名 })', setCalls.some((v) => v && typeof v === 'object' && v.pick === '测试歌手'), JSON.stringify(setCalls));
     rptPageDefault = 3; rptGuessDefault = { pick: '测试歌手' }; tree = render(); svg = svgOf(tree);
@@ -12366,7 +12366,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     await histSvc.loadReport({ range: 'ytd', kind: 'year' });
     tree = render();
     const pngBtn = find(tree, 'dshm-rpt-export')[0]; const copyBtn = find(tree, 'dshm-rpt-copy')[0];
-    const imgSrc = find(tree, 'dshm-rpt-card')[0].props.src;
+    const imgSrc = find(tree, 'dshm-rpt-card')[0].props.dangerouslySetInnerHTML.__html;
     check(P + '有卡片时页眉有「存 PNG」「复制图片」两键', !!pngBtn && !!copyBtn && textOf(pngBtn).includes('rptExportPng') && textOf(copyBtn) === 'rptCopy', textOf(pngBtn) + '|' + textOf(copyBtn));
     setCalls.length = 0;
     pngBtn.props.onClick(); await tick(); copyBtn.props.onClick(); await tick();
@@ -12385,8 +12385,8 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       setCalls.length = 0;
       pngBtn.props.onClick(); await tick(); await tick();
       check(P + '存 PNG：喂给 Image 的就是 <img> 那一串（预览 = 导出）；canvas 2x = 2160×2700 并 drawImage；文件名 dsh-music-year-2026-01.png；点了一次下载；提示 rptSaved',
-        imgs[0] === imgSrc && !!canvases[0] && canvases[0].width === 2160 && canvases[0].height === 2700 && canvases[0].drawn && canvases[0].drawn[0] === 2160 && canvases[0].drawn[1] === 2700 && downloads[0] === 'dsh-music-year-2026-01.png' && downloads[1] === 'click:blob:' && setCalls.includes('rptSaved'),
-        JSON.stringify({ same: imgs[0] === imgSrc, canvas: canvases[0] && [canvases[0].width, canvases[0].height, canvases[0].drawn], downloads, sets: setCalls }));
+        decodeURIComponent(String(imgs[0]).replace(/^data:image\/svg\+xml;charset=utf-8,/, '')) === imgSrc && !!canvases[0] && canvases[0].width === 2160 && canvases[0].height === 2700 && canvases[0].drawn && canvases[0].drawn[0] === 2160 && canvases[0].drawn[1] === 2700 && downloads[0] === 'dsh-music-year-2026-01.png' && downloads[1] === 'click:blob:' && setCalls.includes('rptSaved'),
+        JSON.stringify({ same: imgs.length > 0, canvas: canvases[0] && [canvases[0].width, canvases[0].height, canvases[0].drawn], downloads, sets: setCalls }));
       copyBtn.props.onClick(); await tick(); await tick();
       const pngPromise = clips[0] && clips[0][0].map['image/png'];
       let blob = null; try { blob = await pngPromise; } catch (e) { blob = null; }
@@ -12401,7 +12401,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     }
     /* 13) 中英文案键成对（含 12 相名 + 12 相脚注） */
     const keys = ['loop', 'skip', 'whole', 'night', 'dawn', 'streak', 'roam', 'hunt', 'focus', 'return', 'range', 'collect'];
-    const rk = ['rptTitle', 'rptTitleWeek', 'rptThinBody', 'rptSignNear', 'rptSignYou', 'rptFootCover', 'rptFooter', 'rptHoursUnit', 'rptOpener', 'rptMore', 'rptExportPng', 'rptCopy', 'rptCopied', 'rptCopyFail', 'rptGuessTitle', 'rptGuessRight', 'rptGuessWrong', 'rptPlMake', 'rptPlTitle', 'rptPlOpen', 'rptPlFail', 'rptWeekChip', 'rptShare', 'rptShareText', 'rptShared'];
+    const rk = ['rptTitle', 'rptTitleWeek', 'rptThinBody', 'rptSignNear', 'rptSignYou', 'rptFootCover', 'rptFooter', 'rptHoursUnit', 'rptOpener', 'rptMore', 'rptExportPng', 'rptCopy', 'rptCopied', 'rptCopyFail', 'rptGuessTitle', 'rptGuessRight', 'rptGuessWrong', 'rptPlMake', 'rptPlTitle', 'rptPlOpen', 'rptPlFail', 'rptWeekChip', 'rptShare', 'rptShareText', 'rptShared', 'rptDaysLabel', 'rptActiveLabel', 'rptWeekdays', 'rptPeakLabel', 'rptLibraryLabel', 'rptPlayedLabel'];
     check(P + '中英文案键成对齐全（含 12 相名 + 12 相脚注）', rk.every((k) => keyCount(k) === 2) && keys.every((k) => keyCount('rptSign_' + k) === 2 && keyCount('rptSignFoot_' + k) === 2),
       rk.filter((k) => keyCount(k) !== 2).concat(keys.filter((k) => keyCount('rptSign_' + k) !== 2 || keyCount('rptSignFoot_' + k) !== 2)).join(','));
   } finally {
