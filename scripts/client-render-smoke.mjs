@@ -12284,7 +12284,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     await histSvc.loadReport({ range: '7d', kind: 'week' });
     tree = render(); svg = svgOf(tree);
     check(P + '本周回声：页眉 rptTitleWeek、取 range=7d&kind=week、3 张卡（时长 / 歌手 / 节律）、歌手卡用周报标签、页码 2 / 3',
-      text1(tree, 'dshm-rpt-bar-title') === 'rptTitleWeek' && reportCalls.at(-1).includes('range=7d') && reportCalls.at(-1).includes('kind=week') && find(tree, 'dshm-rpt-dot').length === 3 && one(tree, 'dshm-rpt-guess-btn') === 0 && svg.includes('rptArtistLabelWeek') && svg.includes('>02 / 03<') && text1(tree, 'dshm-rpt-page') === 'rptPage', JSON.stringify({ url: reportCalls.at(-1), page: text1(tree, 'dshm-rpt-page') }));
+      text1(tree, 'dshm-rpt-bar-title') === 'rptTitleWeek' && one(tree, 'dshm-rpt-share') === 0 && reportCalls.at(-1).includes('range=7d') && reportCalls.at(-1).includes('kind=week') && find(tree, 'dshm-rpt-dot').length === 3 && one(tree, 'dshm-rpt-guess-btn') === 0 && svg.includes('rptArtistLabelWeek') && svg.includes('>02 / 03<') && text1(tree, 'dshm-rpt-page') === 'rptPage', JSON.stringify({ url: reportCalls.at(-1), page: text1(tree, 'dshm-rpt-page') }));
     /* 12b) 先猜后揭：年鉴的年度歌手卡先出四选一（不出 SVG、无导出键），点了才揭晓并把「猜对了 / 猜错了」印上卡；周报不猜 */
     state.view = 'report'; state.reportKind = 'year'; rptGuessDefault = null; rptSkinDefault = false;
     await histSvc.loadReport({ range: 'ytd', kind: 'year' }); /* 上一节留下的是周报数据，先把年鉴取回来 */
@@ -12298,6 +12298,33 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     rptPageDefault = 3; rptGuessDefault = { pick: '别的歌手' }; tree = render(); svg = svgOf(tree);
     check(P + '…猜错：卡片印「rptGuessWrong」', svg.includes('rptGuessWrong') && !svg.includes('rptGuessRight'));
     rptGuessDefault = null;
+    /* 12e) 分享文案：年鉴有年度字卡时页眉出「分享文案」→ 写一句带 {year} / 小时 / 年度字 / 话题标签的文案到剪贴板（writeText）；周报没有年度字卡不出 */
+    const keepNav = sandbox.navigator;
+    const writes = [];
+    sandbox.navigator = { clipboard: { writeText: async (text) => { writes.push(text); } } };
+    try {
+      state.view = 'report'; state.reportKind = 'year'; rptPageDefault = 0;
+      await histSvc.loadReport({ range: 'ytd', kind: 'year' });
+      tree = render();
+      const shareBtn = find(tree, 'dshm-rpt-share')[0];
+      check(P + '分享文案：年鉴页眉有「分享文案」键', !!shareBtn && textOf(shareBtn) === 'rptShare');
+      setCalls.length = 0; shareBtn.props.onClick(); await tick();
+      check(P + '…点 → writeText 一句（预填文案键；mock 的 t 不插值），提示 rptShared', writes.length === 1 && writes[0] === 'rptShareText' && setCalls.includes('rptShared'), JSON.stringify({ writes, sets: setCalls }));
+    } finally { sandbox.navigator = keepNav; }
+    tree = render();
+    check(P + '…没有剪贴板：报 rptExportFail，不抛', (() => { setCalls.length = 0; find(tree, 'dshm-rpt-share')[0].props.onClick(); return true; })() && (await tick()) === undefined && setCalls.includes('rptExportFail'), JSON.stringify(setCalls));
+    /* 12d) 周一「本周回声」入口：只在周一出（历史页统计工具栏、范围键左边）；点 → view=report + reportKind=week；周中不出、不落存储 */
+    const RealDate = Date; /* 上下文里的 Date 是内建的（不是 sandbox 自有属性）：从外层继承一个假日期盖上去，用完 delete 还原 */
+    try {
+      sandbox.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [new RealDate(2026, 11, 28, 9).getTime()])); } static now() { return new RealDate(2026, 11, 28, 9).getTime(); } }; /* 2026-12-28 周一 */
+      state.view = 'history'; tree = render();
+      const weekBtn = find(tree, 'dshm-rpt-week')[0];
+      check(P + '周一：统计工具栏有「本周回声」键（范围键左边、title 说明）', !!weekBtn && textOf(weekBtn) === 'rptWeekChip' && weekBtn.props.title === 'rptWeekChipTitle' && find(tree, 'dshm-st-bar-ctl')[0].children[0] === weekBtn, textOf(weekBtn));
+      weekBtn.props.onClick();
+      check(P + '…点击 → view=report、reportKind=week', uiStore.getSnapshot().view === 'report' && uiStore.getSnapshot().reportKind === 'week', JSON.stringify({ view: uiStore.getSnapshot().view, kind: uiStore.getSnapshot().reportKind }));
+    } finally { delete sandbox.Date; }
+    tree = render();
+    check(P + '周中（真实日期）：不出「本周回声」键', one(tree, 'dshm-rpt-week') === 0 && one(tree, 'dshm-rpt-open') === 1);
     /* 12c) 年度歌单：歌单卡下「生成年度歌单」→ POST playlists（source story、frozen、params.key、items = 卡上的歌）→ 「去看歌单」→ 曲库·歌单子页并打开它；
      *     同一份报告重复点按 params.key 找回已有的、不再 POST；失败在卡片下说一句；非歌单卡没有这颗键 */
     const plSvc = (services['music'] || {}).playlists;
@@ -12374,7 +12401,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     }
     /* 13) 中英文案键成对（含 12 相名 + 12 相脚注） */
     const keys = ['loop', 'skip', 'whole', 'night', 'dawn', 'streak', 'roam', 'hunt', 'focus', 'return', 'range', 'collect'];
-    const rk = ['rptTitle', 'rptTitleWeek', 'rptThinBody', 'rptSignNear', 'rptSignYou', 'rptFootCover', 'rptFooter', 'rptHoursUnit', 'rptOpener', 'rptMore', 'rptExportPng', 'rptCopy', 'rptCopied', 'rptCopyFail', 'rptGuessTitle', 'rptGuessRight', 'rptGuessWrong', 'rptPlMake', 'rptPlTitle', 'rptPlOpen', 'rptPlFail'];
+    const rk = ['rptTitle', 'rptTitleWeek', 'rptThinBody', 'rptSignNear', 'rptSignYou', 'rptFootCover', 'rptFooter', 'rptHoursUnit', 'rptOpener', 'rptMore', 'rptExportPng', 'rptCopy', 'rptCopied', 'rptCopyFail', 'rptGuessTitle', 'rptGuessRight', 'rptGuessWrong', 'rptPlMake', 'rptPlTitle', 'rptPlOpen', 'rptPlFail', 'rptWeekChip', 'rptShare', 'rptShareText', 'rptShared'];
     check(P + '中英文案键成对齐全（含 12 相名 + 12 相脚注）', rk.every((k) => keyCount(k) === 2) && keys.every((k) => keyCount('rptSign_' + k) === 2 && keyCount('rptSignFoot_' + k) === 2),
       rk.filter((k) => keyCount(k) !== 2).concat(keys.filter((k) => keyCount('rptSign_' + k) !== 2 || keyCount('rptSignFoot_' + k) !== 2)).join(','));
   } finally {

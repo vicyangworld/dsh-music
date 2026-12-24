@@ -1147,6 +1147,8 @@ window.__ModuleLoader__.load({
       rptHoursUnit: '小时', rptReachLabel: '曲库覆盖', rptPlaylistLabel: '年度歌单', rptRhythmLabel: '节律', rptMore: '还有 {n} 首',
       rptGuessTitle: '猜猜谁霸占了你的 {year}？', rptGuessRight: '猜对了', rptGuessWrong: '猜错了',
       rptPlMake: '生成年度歌单', rptPlMakeWeek: '生成本周歌单', rptPlTitle: '{year} 年度歌单', rptPlTitleWeek: '本周歌单 · {date}', rptPlDesc: '{year} 年听得最多的 {n} 首（耳朵年鉴）', rptPlOpen: '去看歌单', rptPlFail: '歌单没生成：{msg}',
+      rptWeekChip: '本周回声', rptWeekChipTitle: '周一了，看看这一周听了什么',
+      rptShare: '分享文案', rptShareText: '{year} 我听了 {h} 小时，是「{char}」。你的年度字是什么？#耳朵年鉴', rptShared: '文案已复制',
       rptExportPng: '存 PNG', rptCopy: '复制图片', rptCopied: '已复制，去粘贴吧', rptSaved: '已存成 PNG', rptCopyFail: '这里不支持复制图片，已改为下载', rptExportFail: '导出失败：{msg}',
     };
     const en = {
@@ -2230,6 +2232,8 @@ window.__ModuleLoader__.load({
       rptHoursUnit: 'hours', rptReachLabel: 'Library reach', rptPlaylistLabel: 'Playlist of the year', rptRhythmLabel: 'Rhythm', rptMore: '{n} more',
       rptGuessTitle: 'Who took over your {year}?', rptGuessRight: 'You got it', rptGuessWrong: 'Wrong guess',
       rptPlMake: 'Make the yearly playlist', rptPlMakeWeek: 'Make the weekly playlist', rptPlTitle: '{year} Yearly Playlist', rptPlTitleWeek: 'Weekly Echo · {date}', rptPlDesc: 'Most played of {year} — {n} tracks (Ear Almanac)', rptPlOpen: 'Open playlist', rptPlFail: 'Playlist failed: {msg}',
+      rptWeekChip: 'Weekly echo', rptWeekChipTitle: 'It’s Monday — see what this week sounded like',
+      rptShare: 'Share text', rptShareText: 'In {year} I listened for {h} hours — I am “{char}”. What is your character? #EarAlmanac', rptShared: 'Text copied',
       rptExportPng: 'Save PNG', rptCopy: 'Copy image', rptCopied: 'Copied — paste away', rptSaved: 'PNG saved', rptCopyFail: 'Clipboard images unsupported here — downloaded instead', rptExportFail: 'Export failed: {msg}',
     };
 
@@ -16922,10 +16926,12 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         h('i', { className: cx('dshm-st-key', it.kind && 'dshm-st-key-' + it.kind) }), it.label)));
     }
 
-    function StatToolbar({ t, range, onRange, onReport }) {
+    function StatToolbar({ t, range, onRange, onReport, onWeek }) {
       return h('div', { className: 'dshm-st-bar' },
         h('span', { className: 'dshm-st-bar-title' }, t('statTitle')),
         h('div', { className: 'dshm-st-bar-ctl' },
+          /* 周一「本周回声」：高频触发（Wrapped 一年点一次，这个每周一都能点）；不落「看过」记录，周中不出 */
+          onWeek ? h('button', { type: 'button', className: 'dshm-chipbtn dshm-rpt-week', title: t('rptWeekChipTitle'), onClick: onWeek }, h(IconSparkles, { size: 13 }), t('rptWeekChip')) : null,
           h(SettingSegmented, { ariaLabel: t('statRangeLabel'), value: range, onChange: onRange, options: STAT_RANGES.map((r) => ({ value: r, label: t(STAT_RANGE_KEYS[r]) })) }),
           /* 耳朵年鉴：统计工具栏右侧的入口（年度报告与图表共用 chartStats 那份数字） */
           onReport ? h('button', { type: 'button', className: 'dshm-chipbtn dshm-rpt-open', title: t('rptOpenTitle'), onClick: onReport }, h(IconSparkles, { size: 13 }), t('rptOpen')) : null));
@@ -17440,6 +17446,15 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           setPl({ id: p.id });
         } catch (err) { setPl({ error: (err && err.message) || String(err) }); }
       };
+      /* 分享文案：预填一句 + 话题标签（年度字 + 小时数），只写字符串到剪贴板——分享是用户自己的动作，插件不代发 */
+      const shareText = () => {
+        const hours = data && data.cards.find((c) => c.kind === 'hours');
+        const sign = data && data.cards.find((c) => c.kind === 'sign');
+        if (!hours || !sign) return;
+        const text = fmt(t('rptShareText'), { year: data.meta.year, h: statInt(hours.hours), char: sign.char });
+        const write = typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(text) : Promise.reject(new Error('no clipboard'));
+        write.then(() => setNotice(t('rptShared')), (err) => setNotice(fmt(t('rptExportFail'), { msg: (err && err.message) || String(err) })));
+      };
       /* 导出当前卡：copy = 写剪贴板（不支持就退回下载）；否则下载 PNG。结果 / 失败原因在页眉说一句 */
       const exportCard = async (copy) => {
         if (!card) return;
@@ -17478,6 +17493,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         nav,
         card && !guessing ? h('button', { type: 'button', className: 'dshm-chipbtn dshm-rpt-export', title: t('rptExportPng'), onClick: () => exportCard(false) }, h(IconDownload, { size: 13 }), t('rptExportPng')) : null,
         card && !guessing ? h('button', { type: 'button', className: 'dshm-chipbtn dshm-rpt-copy', onClick: () => exportCard(true) }, t('rptCopy')) : null,
+        data && data.cards.some((c) => c.kind === 'sign') ? h('button', { type: 'button', className: 'dshm-chipbtn dshm-rpt-share', onClick: shareText }, t('rptShare')) : null,
         notice ? h('span', { className: 'dshm-rpt-notice', role: 'status' }, notice) : null,
         h(SettingSegmented, { ariaLabel: t('rptSkin'), value: skin, onChange: setSkin, options: [{ value: 'almanac', label: t('rptSkinAlmanac') }, { value: 'terminal', label: t('rptSkinTerminal') }] }));
       let body;
@@ -17679,7 +17695,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 
       return h('div', { className: 'dshm-history-page' },
         notice ? h('div', { className: 'dshm-mode-hint', role: 'status', style: { margin: '6px 8px 0' } }, notice) : null,
-        h(StatToolbar, { t, range: statRange, onRange: chooseRange, onReport: openView ? () => openView('report', { reportKind: 'year' }) : null }),
+        h(StatToolbar, { t, range: statRange, onRange: chooseRange, onReport: openView ? () => openView('report', { reportKind: 'year' }) : null, onWeek: openView && new Date().getDay() === 1 ? () => openView('report', { reportKind: 'week' }) : null }),
         h(StatsCharts, { t, chart, tracks, player, openArtistPage, artistImages, useArtistImages, onNotice: setNotice, onRetry: () => history.useChart(statRange) }),
         h(MemoriesBlock, { t, memories: s.memories, tracks, player, onNotice: setNotice }),
         list);
