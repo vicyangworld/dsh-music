@@ -47,7 +47,7 @@ const MUST_HAVE = [
   ['exact', '/dsh-music/api/library/trash/restore'], ['exact', '/dsh-music/api/library/reveal'],
   // 播放 / 队列 / 历史 / 歌单 / 歌词
   ['exact', '/dsh-music/api/playback'], ['exact', '/dsh-music/api/playback/next'], ['exact', '/dsh-music/api/history'],
-  ['exact', '/dsh-music/api/history/stats'], ['exact', '/dsh-music/api/history/memories'], ['prefix', '/dsh-music/api/playlists'], ['exact', '/dsh-music/api/lyrics'],
+  ['exact', '/dsh-music/api/history/stats'], ['exact', '/dsh-music/api/history/memories'], ['exact', '/dsh-music/api/history/report'], ['prefix', '/dsh-music/api/playlists'], ['exact', '/dsh-music/api/lyrics'],
   ['exact', '/dsh-music/api/lyrics/candidates'], ['prefix', '/dsh-music/cover'], ['exact', '/dsh-music/api/artist'],
   // 下载 / 试听 / 入库 / 流代理
   ['exact', '/dsh-music/api/download'], ['exact', '/dsh-music/api/download/status'], ['exact', '/dsh-music/api/download/cancel'],
@@ -827,6 +827,44 @@ test('高粘玩法一期：GET /dsh-music/api/history/memories 给「那年今�
   const chart = await app.call('GET', '/dsh-music/api/history/stats?range=30d')
   assert.ok(Array.isArray(chart.body.titles), '图表载荷带 titles（这里是空数组：窗口里播放不到 10 次）')
   assert.deepEqual(chart.body.titles, [])
+})
+
+test('耳朵年鉴 P0：GET /dsh-music/api/history/report 给故事卡（year 全线 / week 3 卡）；记录不足回 thin；kind / range 不合法 400；非 GET 405；不出网', async (t) => {
+  const app = boot()
+  t.after(() => app.shutdown())
+  /* 空数据目录：薄报告——cards 空、meta 仍给得出（客户端据此说「记录从 X 才开始」） */
+  const thin = await app.call('GET', '/dsh-music/api/history/report?range=all')
+  assert.equal(thin.status, 200)
+  assert.equal(thin.body.thin, true)
+  assert.deepEqual(thin.body.cards, [])
+  assert.equal(thin.body.meta.plays, 0)
+  assert.equal(thin.body.meta.since, null)
+  /* 直接往数据目录写 40 条（最近两天；主机只认曲库 id，这里只验聚合读得到，不经 POST） */
+  const now = Date.now()
+  const lines = []
+  for (let i = 0; i < 40; i++) lines.push(JSON.stringify({ trackId: 'a1b2c3d4e5', artist: '甲', title: '歌' + (i % 5), timestamp: now - 3600000 * (i % 48), startedAt: now - 3600000 * (i % 48), completion: 1, skipped: false, reason: 'ended', durationSeconds: 100, playId: 'p' + i }))
+  await writeFile(join(app.dataDir, 'history.jsonl'), lines.join('\n') + '\n')
+  const week = await app.call('GET', '/dsh-music/api/history/report?kind=week')
+  assert.equal(week.status, 200)
+  assert.equal(week.body.thin, false)
+  assert.equal(week.body.meta.range, '7d', 'week 缺省近 7 天')
+  assert.equal(week.body.meta.kind, 'week')
+  assert.deepEqual(week.body.cards.map((c) => c.kind), ['hours', 'artist', 'rhythm'])
+  assert.equal(week.body.cards[2].total, 40, '节律卡逐小时加起来 = 窗口内 40 次')
+  const year = await app.call('GET', '/dsh-music/api/history/report')
+  assert.equal(year.status, 200)
+  assert.equal(year.body.meta.range, 'ytd', 'year 缺省今年')
+  assert.equal(year.body.meta.kind, 'year')
+  /* 曲库里一首歌都没有 → 年度歌单没有可收的歌，那张卡不出；其余 10 张都在 */
+  assert.deepEqual(year.body.cards.map((c) => c.kind), ['cover', 'hours', 'bookends', 'artist', 'song', 'rhythm', 'dayslice', 'craziest', 'reach', 'streak'])
+  assert.equal(year.body.cards[0].coverTrackId, null)
+  assert.equal((await app.call('GET', '/dsh-music/api/history/report?kind=month')).status, 400)
+  assert.match((await app.call('GET', '/dsh-music/api/history/report?kind=month')).body.error, /kind/)
+  assert.match((await app.call('GET', '/dsh-music/api/history/report?range=x')).body.error, /range/)
+  assert.equal((await app.json('POST', '/dsh-music/api/history/report', {})).status, 405)
+  const after = await app.shutdown()
+  assert.deepEqual(after.externalFetches, [])
+  assert.equal(after.routes, 0, '停用后路由注销')
 })
 
 test('历史时间线数据：GET /api/history 认 since（按 startedAt 过滤）；POST 在线曲快照能落库', async (t) => {

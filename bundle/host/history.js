@@ -8,10 +8,13 @@
  * 口径见 docs/收听统计图表模式-设计方案.md。
  * 四十二期（高粘玩法一期）：chartStats 多带 titles（听歌头衔：完整主义者 / 跳歌船长 / 夜猫听众……按窗口里的真实数据判，
  * 每条带算它的那个数，客户端只负责翻译）；GET /api/history/memories 给「那年今日」（N 年前 / 1 个、6 个月前的今天听过的歌）。
- * 两者都只读本地、不落盘，数据地图不用改。 */
+ *  两者都只读本地、不落盘，数据地图不用改。
+ * 耳朵年鉴 P0：GET /api/history/report?range=ytd&kind=year 把 chartStats 的数字编成故事卡（report.js buildReport，纯函数）；
+ * 数字与图表页同一份，这里只做 I/O（readAll / chartStats / 等首扫），同样不落盘。 */
 import { appendFile, readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { normalizeZh } from './t2s.js'
+import { buildReport, REPORT_KINDS } from './report.js'
 
 /* ---- 图表模式（收听统计「图表」形态）----
  * 范围：天数固定的三个是「含今天的 N 个自然日」；ytd = 今年 1 月 1 日至今；all = 记录起点至今（没有上一期）。
@@ -520,7 +523,18 @@ export function createHistory({ storage, library, logger, io = { appendFile, rea
     }
   }
 
-  return { file, append, appendTaste, read, readAll, stats, chartStats, memories }
+  /** 耳朵年鉴 P0（report.js）：kind = year（年鉴）| week（本周回声）；range 缺省按 kind 取 ytd / 7d，给了不认得的一律 400。
+   *  数字全部来自 chartStats(range)（与图表页同一份）；等曲库首扫完成再算（专辑归并、曲库覆盖、歌单封面都要它）。 */
+  async function report({ range, kind = 'year', now = Date.now() } = {}) {
+    if (!REPORT_KINDS.includes(kind)) throw Object.assign(new Error('kind 只支持 year / week'), { code: 'EINVAL' })
+    const r = range == null ? (kind === 'week' ? '7d' : 'ytd') : range
+    if (!isChartRange(r)) throw Object.assign(new Error('range 只支持 7d / 30d / 90d / ytd / all'), { code: 'EINVAL' })
+    await library?.ensureScanned?.()
+    const stats = await chartStats(r, { now }) // 内部已 readAll()；紧接着再读命中解析缓存，不重复读文件
+    return buildReport({ kind, now, library, stats, plays: (await readAll()).filter(isChartPlay) })
+  }
+
+  return { file, append, appendTaste, read, readAll, stats, chartStats, memories, report }
 }
 
 export function registerHistoryRoutes(webServer, { history, likes, logger }) {
@@ -598,6 +612,21 @@ export function registerHistoryRoutes(webServer, { history, likes, logger }) {
       } catch (err) {
         warn(`dsh-music: 那年今日错误: ${err.message}`)
         return sendJson(res, 500, { error: '那年今日服务内部错误' })
+      }
+    },
+  }))
+  disposers.push(webServer.register({
+    kind: 'exact',
+    path: '/dsh-music/api/history/report',
+    handler: async (req, res) => {
+      if (req.method !== 'GET') return sendJson(res, 405, { error: '方法不允许' })
+      const q = new URL(req.url ?? '/', 'http://dsh-music.local').searchParams
+      try {
+        return sendJson(res, 200, await history.report({ range: q.get('range'), kind: q.get('kind') ?? 'year' }))
+      } catch (err) {
+        if (err.code === 'EINVAL') return sendJson(res, 400, { error: err.message })
+        warn(`dsh-music: 听歌报告错误: ${err.message}`)
+        return sendJson(res, 500, { error: '听歌报告服务内部错误' })
       }
     },
   }))
