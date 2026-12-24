@@ -77,6 +77,9 @@ let lyricsFixCands = null;
 let lyricsFixInputs = null; /* { pending: [...] } — 按顺序替换弹窗里 useState('') 的值（note, text） */
 /* 收听统计图表 test hook：榜单页签默认停在某一类（RankList 的第一个 useState('songs')；consume-once） */
 let rankTabDefault = null;
+/* 耳朵年鉴 test hooks：ReportView 的 useState(0) 页码 / useState('almanac') 皮肤初值（consume-once；mock 的 setter 不生效，靠它渲染第 N 页 / 另一种皮肤） */
+let rptPageDefault = null;
+let rptSkinDefault = false;
 /* 微信交流群弹窗 test hook：模拟二维码图片 404 触发 onError 后的占位态 */
 let wechatQrFailedDefault = false;
 /* 唱片模式推荐右翼 test hook：让 RecoView 的 recordAxis 默认切到指定分区（consume-once） */
@@ -112,6 +115,8 @@ const React = {
     if (v === false && composerMenuDefault && hookCallerIs('useState', 'ComposerPopover')) v = true;
     if (v === 'lyrics' && composerTabQueue && hookCallerIs('useState', 'ComposerPopover')) v = 'queue';
     if (v === 'songs' && rankTabDefault && hookCallerIs('useState', 'RankList')) { v = rankTabDefault; rankTabDefault = null; }
+    if (v === 0 && rptPageDefault != null && hookCallerIs('useState', 'ReportView')) { v = rptPageDefault; rptPageDefault = null; }
+    if (v === 'almanac' && rptSkinDefault && hookCallerIs('useState', 'ReportView')) { v = 'terminal'; rptSkinDefault = false; }
     if (v === false && wechatQrFailedDefault && hookCallerIs('useState', 'WechatGroupModal')) { v = true; wechatQrFailedDefault = false; }
     if (v === 'today' && recoRecordAxisDefault && hookCallerIs('useState', 'RecoView')) { v = recoRecordAxisDefault; recoRecordAxisDefault = null; }
     /* 0.8.23 test hooks (consume-once; only meaningful when the panel / dialog is rendered in isolation) */
@@ -226,6 +231,35 @@ let histChartMock = null;
 let chartFailNext = false;
 let chartGate = null;
 const chartCalls = [];
+/* 耳朵年鉴：GET /dsh-music/api/history/report?range=…&kind=… 的回包（与主机 buildReport 同形）。
+ * histReportMock = null 时按 kind 现造（year 12 卡 / week 3 卡）；换成 (range, kind) => payload 可造薄报告。reportFailNext = 下一次回 500。 */
+let histReportMock = null;
+let reportFailNext = false;
+const reportCalls = [];
+const reportMockOf = (url) => {
+  const range = (/range=([a-z]+)/.exec(String(url)) || [])[1];
+  const kind = (/kind=([a-z]+)/.exec(String(url)) || [])[1] || 'year';
+  if (typeof histReportMock === 'function') return histReportMock(range, kind);
+  const meta = { range, kind, from: '2026-01-01', to: '2026-12-24', year: 2026, firstTs: new Date(2026, 10, 12, 20, 8).getTime(), since: '2026-11-12', plays: 1774, scope: 'all', generatedAt: 1 };
+  const signTable = [['loop', '循', 0.032, 1774, 0.25], ['skip', '跳', 0.202, 1774, 0.3], ['whole', '全', 0.745, 1774, 0.9], ['night', '夜', 0.093, 1774, 0.3], ['dawn', '晨', 0.272, 1774, 0.3], ['streak', '恒', 24, 358, 14], ['roam', '游', 0.247, 1774, 0.7], ['hunt', '猎', 1, 1774, 0.5], ['focus', '专', 0.073, 1774, 0.3], ['return', '返', 0, 439, 0.3], ['range', '广', 6, 106, 4], ['collect', '集', 0, 1, 3]]
+    .map(([key, char, value, of, threshold]) => ({ key, char, value, of, threshold, eligible: key !== 'hunt', hit: value >= threshold, excess: value >= threshold ? 0.5 : -0.5 }));
+  const byHour = Array.from({ length: 24 }, (_, h) => (h === 10 ? 224 : h % 7));
+  const cards = [
+    { kind: 'cover', year: 2026, plays: 1774, since: '2026-11-12', from: meta.from, to: meta.to, coverTrackId: 't1' },
+    { kind: 'hours', seconds: 340049, hours: 94, daysEquiv: 3.9 },
+    { kind: 'bookends', first: { title: '开年的歌', artist: '测试歌手', startedAt: new Date(2026, 10, 12, 20, 8).getTime(), trackId: 't1' }, last: { title: '收尾的歌', artist: '别的歌手', startedAt: new Date(2026, 11, 23, 23, 51).getTime(), trackId: 't2' } },
+    { kind: 'artist', answer: '测试歌手', plays: 70, pct: 4, candidates: ['别的歌手', '测试歌手', '旧歌手', '第三人'] },
+    { kind: 'song', same: false, byPlays: { title: '播放最多的歌', artist: '测试歌手', plays: 56, trackId: 't1' }, byTime: { key: 'x', title: '听完最久的歌', artist: '别的歌手', trackId: 't2', seconds: 7190, plays: 5 } },
+    { kind: 'rhythm', byHour, peakHour: 10, peakPlays: 224, total: 1774, night: 165 },
+    { kind: 'dayslice', date: '2026-12-01', plays: 3, byHour: Array.from({ length: 24 }, (_, h) => (h === 8 ? 3 : 0)), activeDays: 39 },
+    { kind: 'craziest', date: '2026-12-06', plays: 138 },
+    { kind: 'reach', played: 317, online: 129, total: 439, pct: 72.2 },
+    { kind: 'streak', longest: 24, activeDays: 39, days: 358, opener: { title: '开机仪式歌', artist: '测试歌手', trackId: 't1', days: 4 } },
+    { kind: 'sign', key: 'streak', char: '恒', value: 24, threshold: 14, near: false, modifiers: [{ key: 'range', char: '广', value: 6, threshold: 4 }], table: signTable },
+    { kind: 'playlist', items: [{ trackId: 't1', artist: '测试歌手', title: '歌单一', album: '专辑', durationMs: 200000, coverUrl: '/dsh-music/cover/t1' }] },
+  ];
+  return { meta, thin: false, cards: kind === 'week' ? [cards[1], cards[3], cards[5]] : cards };
+};
 const chartEmptyMock = (range, noRecord) => {
   const days = { '7d': 7, '30d': 30, '90d': 90, ytd: 30, all: 30 }[range] || 30;
   const zero = { plays: 0, seconds: 0, songs: 0, artists: 0, listened: 0, earlySkips: 0 };
@@ -316,6 +350,12 @@ const fetchMock = async (url, init) => {
     const payload = chartMockOf(url);
     if (chartGate) { const gate = chartGate; chartGate = null; return gate.promise.then(() => ({ ok: true, json: async () => payload })); }
     return { ok: true, json: async () => payload };
+  }
+  /* 耳朵年鉴：GET /dsh-music/api/history/report（同上，带失败） */
+  if (url.includes('/dsh-music/api/history/report')) {
+    reportCalls.push(String(url));
+    if (reportFailNext) { reportFailNext = false; return { ok: false, status: 500, json: async () => ({ error: '听歌报告服务内部错误' }) }; }
+    return { ok: true, json: async () => reportMockOf(url) };
   }
   /* 三十三期：歌单路由 mock——GET 列表(摘要) / GET /{id} / POST /generate / DELETE /{id} / PATCH /{id}，与 bundle/host/playlists.js registerPlaylistRoutes 同口径 */
   if (url.includes('/dsh-music/api/playlists')) {
@@ -12122,6 +12162,132 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     if (keep.prefs == null) localStorage.removeItem('dsh-music.prefs'); else localStorage.setItem('dsh-music.prefs', keep.prefs);
     state.view = keep.view;
     await histSvc.useChart(null);
+  }
+}
+
+/* 5u) 耳朵年鉴（听歌报告 P0）：历史页「年鉴」入口 → ui 置 view=report；服务 loadReport；报告层：页眉 / 翻页 / 皮肤 / 每类卡的 SVG 内容 /
+ *     脚注 + 页脚 / 薄报告 / 失败重试 / 周报 / 键盘（←/→ 归报告，空格与快进不抢，Esc 回退）/ 中英键成对。
+ *     （mock React 的 setter 不生效：页码与皮肤靠 test hook 注入初值；点击只验「调了 setter」。） */
+{
+  const P = '耳朵年鉴：';
+  const histSvc = (services['music'] || {}).history;
+  const keyCount = (name) => (src.match(new RegExp('\\b' + name + ':', 'g')) || []).length;
+  const keep = { view: state.view, kind: state.reportKind, ui: { ...uiStore.getSnapshot() } };
+  const render = (over = {}) => expand(music({ ...baseProps, useHistory: (sel) => sel(histSvc.source.getSnapshot()), usePlayer: (sel) => sel(playerSvc.source.getSnapshot()), ...over }));
+  const find = (tr, c) => walk(tr).filter((n) => cls(n).split(' ').includes(c));
+  const one = (tr, c) => find(tr, c).length;
+  const text1 = (tr, c) => { const n = find(tr, c)[0]; return n ? textOf(n) : ''; };
+  const svgOf = (tr) => { const img = find(tr, 'dshm-rpt-card')[0]; return img ? decodeURIComponent(String(img.props.src).replace(/^data:image\/svg\+xml;charset=utf-8,/, '')) : ''; };
+  const navBtn = (tr, key) => walk(tr).find((n) => n.props && n.props['aria-label'] === key);
+  const rep = () => histSvc.source.getSnapshot().report;
+  const strip = (svg) => svg.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  try {
+    state.view = 'history'; state.reportKind = null; histReportMock = null; reportFailNext = false;
+    /* 1) 历史页统计工具栏的「年鉴」入口 → openView('report', { reportKind: 'year' }) → ui 置 view=report */
+    let tree = render();
+    const openBtn = find(tree, 'dshm-rpt-open')[0];
+    check(P + '历史页统计工具栏有「年鉴」入口（图标 + 文案 rptOpen、title 说明）', !!openBtn && textOf(openBtn).includes('rptOpen') && openBtn.props.title === 'rptOpenTitle' && one(tree, 'dshm-st-bar') === 1, textOf(openBtn));
+    openBtn.props.onClick();
+    check(P + '…点击 → ui.view=report、reportKind=year、导航栈压入来处', uiStore.getSnapshot().view === 'report' && uiStore.getSnapshot().reportKind === 'year' && (uiStore.getSnapshot().navStack || []).length === (keep.ui.navStack || []).length + 1, JSON.stringify({ view: uiStore.getSnapshot().view, kind: uiStore.getSnapshot().reportKind }));
+    /* 2) 服务：loadReport 带 range / kind 取数 → ready 进 store */
+    const c0 = reportCalls.length;
+    await histSvc.loadReport({ range: 'ytd', kind: 'year' });
+    check(P + 'loadReport：GET report?range=ytd&kind=year → ready，12 张卡、meta 带年份 / 记录起点', rep().status === 'ready' && reportCalls.length === c0 + 1 && reportCalls.at(-1).includes('range=ytd') && reportCalls.at(-1).includes('kind=year') && rep().data.cards.length === 12 && rep().data.meta.year === 2026 && rep().data.meta.since === '2026-11-12', JSON.stringify({ status: rep().status, url: reportCalls.at(-1) }));
+    /* 3) 报告层铺满面板：页眉 / 封面卡 / 进度点；页眉页签与播放栏都不铺 */
+    state.view = 'report'; state.reportKind = 'year'; rptPageDefault = 0; rptSkinDefault = false;
+    tree = render();
+    let svg = svgOf(tree);
+    check(P + '报告层：页眉有关闭 / 标题 rptTitle / 页码 1 / 12 / 皮肤键；没有面板页眉、页签、播放栏',
+      one(tree, 'dshm-rpt') === 1 && text1(tree, 'dshm-rpt-bar-title') === 'rptTitle' && text1(tree, 'dshm-rpt-page') === 'rptPage' && svg.includes('>01 / 12<') && !!navBtn(tree, 'rptClose') && !!walk(tree).find((n) => cls(n) === 'dshm-set-seg' && n.props['aria-label'] === 'rptSkin') && one(tree, 'dshm-header') === 0 && one(tree, 'dshm-tabs') === 0,
+      text1(tree, 'dshm-rpt-bar'));
+    check(P + '封面卡：SVG 里有大年份 2026、刊名、记录自、1,774 次播放、限定编号、脚注（窗口）与页脚（本地生成 · 0 字节上传）；12 个进度点、第 1 个亮',
+      svg.startsWith('<svg') && svg.includes('>2026<') && svg.includes('rptTitle') && svg.includes('rptSince') && svg.includes('1,774') && svg.includes('rptLimited') && svg.includes('rptFootCover') && svg.includes('rptFooter') && find(tree, 'dshm-rpt-dot').length === 12 && find(tree, 'dshm-rpt-dot-on').length === 1 && text1(tree, 'dshm-rpt-foot').includes('rptFootCover'),
+      strip(svg).slice(0, 200));
+    check(P + '关闭键 → goBack', (() => { const v = uiStore.getSnapshot().view; navBtn(tree, 'rptClose').props.onClick(); return uiStore.getSnapshot().view !== 'report' || v !== 'report'; })(), 'view=' + uiStore.getSnapshot().view);
+    /* 4) 翻页：每张卡的关键内容（文案键 + 主机给的数字） */
+    const pages = [
+      [1, ['rptHoursUnit', '>94<', 'rptHoursHook', 'rptFootHours']],
+      [2, ['rptBookendsOpen', '20:08', '开年的歌', 'rptBookendsClose', '23:51', '收尾的歌', 'rptFootBookends']],
+      [3, ['rptArtistLabel', '测试歌手', 'rptArtistPlays', 'rptFootArtist']],
+      [4, ['rptSongByPlays', '播放最多的歌', 'rptSongTimes', 'rptSongByTime', '听完最久的歌', 'rptSongMins', 'rptFootSong']],
+      [5, ['rptRhythmLabel', 'rptRhythmHook', 'rptRhythmNight', 'rptFootRhythm']],
+      [6, ['rptSliceLabel', 'rptSliceHook', 'rptFootSlice']],
+      [7, ['rptCraziestLabel', '138 playsUnit', 'rptCraziestHook', 'rptFootCraziest']],
+      [8, ['rptReachLabel', '72.2%', 'rptReachHook', 'rptReachOnline', 'rptFootReach']],
+      [9, ['rptStreakHook', 'rptStreakSub', 'rptOpener', 'rptFootStreak']],
+      [10, ['rptSign_streak', '>恒<', 'rptSignMod', 'rptSignFoot_streak', 'rptSignYou']], /* 修饰词包在 {mods} 占位里，mock 的 t 不插值：只验键 */
+      [11, ['rptPlaylistLabel', '歌单一', '测试歌手', 'rptFootPlaylist']],
+    ];
+    for (const [page, must] of pages) {
+      rptPageDefault = page; tree = render(); svg = svgOf(tree);
+      const ok = text1(tree, 'dshm-rpt-page') === 'rptPage' && svg.includes('>' + String(page + 1).padStart(2, '0') + ' / 12<') && must.every((m) => svg.includes(m)) && svg.includes('rptFooter') && text1(tree, 'dshm-rpt-foot').length > 0;
+      check(P + `第 ${page + 1} 张卡渲染：${must.join(' · ')}`, ok, ok ? '' : strip(svg).slice(0, 260));
+    }
+    /* 5) 翻页键 / 进度点 / 点卡片：最后一页下一页禁用；三个入口都调 setPage */
+    rptPageDefault = 11; tree = render();
+    check(P + '最后一页：下一页键禁用、上一页键可用', navBtn(tree, 'rptNext').props.disabled === true && navBtn(tree, 'rptPrev').props.disabled === false);
+    setCalls.length = 0;
+    navBtn(tree, 'rptPrev').props.onClick(); find(tree, 'dshm-rpt-dot')[3].props.onClick(); find(tree, 'dshm-rpt-stage')[0].props.onClick();
+    check(P + '…上一页 / 进度点 / 点卡片都调了 setPage（进度点直达第 4 张）', setCalls.filter((v) => typeof v === 'function').length === 2 && setCalls.includes(3), JSON.stringify(setCalls.map((v) => typeof v)));
+    rptPageDefault = 0; tree = render();
+    check(P + '第一页：上一页键禁用', navBtn(tree, 'rptPrev').props.disabled === true && navBtn(tree, 'rptNext').props.disabled === false);
+    /* 6) 皮肤：终端 → 黑底、提示符页眉、无朱红印章；切换键两项、当前选中 */
+    rptPageDefault = 10; rptSkinDefault = true; tree = render(); svg = svgOf(tree);
+    const seg = walk(tree).find((n) => cls(n) === 'dshm-set-seg' && n.props['aria-label'] === 'rptSkin');
+    check(P + '终端皮肤：黑底 #0b0f0c、$ dsh-music year 2026 页眉、没有纸纹与朱红印章', svg.includes('fill="#0b0f0c"') && svg.includes('$ dsh-music year 2026') && !svg.includes('#b3261e') && !svg.includes('<pattern'), strip(svg).slice(0, 160));
+    check(P + '皮肤切换键：年鉴 / 终端两项，当前终端', !!seg && seg.children.map((b) => b.props.children).join(',') === 'rptSkinAlmanac,rptSkinTerminal' && seg.children[1].props['aria-checked'] === true, seg && seg.children.map((b) => [b.props.children, b.props['aria-checked']]).join('|'));
+    rptSkinDefault = false;
+    /* 7) 键盘：ReportView 注册 keydown；面板全局快捷键在报告里让路（→ 不快进、空格不切播放）；Esc 回退 */
+    const before = windowListeners.length;
+    setCalls.length = 0;
+    const seekCalls = []; let toggles = 0;
+    const keepSeek = playerSvc.seek; const keepToggle = playerSvc.toggle;
+    playerSvc.seek = (v) => seekCalls.push(v); playerSvc.toggle = () => { toggles++; };
+    tree = render();
+    const fresh = windowListeners.slice(before).filter((l) => l.type === 'keydown');
+    const press = (key, code) => { for (const l of fresh) l.fn({ key, code, target: { tagName: 'DIV' }, preventDefault: noop }); };
+    uiStore.set({ view: 'report', navStack: [{ view: 'history' }], reportKind: 'year' });
+    press('ArrowRight', 'ArrowRight'); press(' ', 'Space'); press('ArrowLeft', 'ArrowLeft');
+    check(P + '→ 与 ← 翻页、空格不切播放、不快进（全局快捷键让路）', fresh.length >= 2 && seekCalls.length === 0 && toggles === 0 && setCalls.filter((v) => typeof v === 'function').length === 2, JSON.stringify({ listeners: fresh.length, seek: seekCalls.length, toggles, sets: setCalls.length }));
+    press('Escape', 'Escape');
+    check(P + 'Esc → 回退到导航栈顶（history）', uiStore.getSnapshot().view === 'history', 'view=' + uiStore.getSnapshot().view);
+    playerSvc.seek = keepSeek; playerSvc.toggle = keepToggle;
+    /* 8) 薄报告：cards 空 → 一页说明，没有卡片 / 进度点 / 翻页键；没有记录 → 另一句；加载中 */
+    histReportMock = (range, kind) => ({ meta: { range, kind, from: '2026-01-01', to: '2026-12-24', year: 2026, firstTs: 1, since: '2026-12-20', plays: 12, scope: 'all' }, thin: true, cards: [] });
+    state.view = 'report'; state.reportKind = 'year'; rptPageDefault = null;
+    await histSvc.loadReport({ range: 'ytd', kind: 'year' }); /* 先把薄报告取进 store：render() 的 effect 会再取一次，但树是渲染那一刻的快照 */
+    tree = render();
+    check(P + '薄报告：EmptyState 标题 rptThinTitle + 说明 rptThinBody，没有卡片 / 进度点 / 翻页键', rep().data && rep().data.thin === true && one(tree, 'dshm-rpt-card') === 0 && one(tree, 'dshm-rpt-dot') === 0 && !navBtn(tree, 'rptNext') && textOf(tree).includes('rptThinTitle') && textOf(tree).includes('rptThinBody'), '');
+    histReportMock = (range, kind) => ({ meta: { range, kind, year: 2026, firstTs: null, since: null, plays: 0 }, thin: true, cards: [] });
+    await histSvc.loadReport({ range: 'ytd', kind: 'year' });
+    tree = render();
+    check(P + '…没有记录 → rptThinEmpty', textOf(tree).includes('rptThinEmpty') && !textOf(tree).includes('rptThinBody'), '');
+    histReportMock = null;
+    histSvc.source.set({ report: { status: 'loading', range: 'ytd', kind: 'year', data: null, error: null, loading: true } });
+    check(P + '加载中：rptLoading', text1(render(), 'dshm-rpt-loading') === 'rptLoading');
+    /* 9) 失败：error 态 + 原因 + 重试键；点重试再取一次 */
+    reportFailNext = true;
+    await histSvc.loadReport({ range: 'ytd', kind: 'year' }); /* store → error；render() 的 effect 会再取一次（成功），但树快照停在 error 态 */
+    const errSnap = { status: rep().status, error: rep().error };
+    tree = render();
+    const retry = walk(tree).find((n) => cls(n) === 'dshm-chipbtn' && n.props.children === 'rptRetry');
+    check(P + '取数失败：store 进 error（带原因）；EmptyState（rptError + 原因）带重试键', errSnap.status === 'error' && errSnap.error === '听歌报告服务内部错误' && textOf(tree).includes('rptError') && textOf(tree).includes('听歌报告服务内部错误') && !!retry, JSON.stringify(errSnap));
+    const cRetry = reportCalls.length; if (retry) retry.props.onClick();
+    check(P + '…点重试 → 再取一次', reportCalls.length === cRetry + 1, 'calls=' + (reportCalls.length - cRetry));
+    /* 10) 周报：reportKind=week → 标题 / 歌手卡标签换周报口径，取 range=7d&kind=week，3 张卡 */
+    state.view = 'report'; state.reportKind = 'week'; rptPageDefault = 1;
+    await histSvc.loadReport({ range: '7d', kind: 'week' });
+    tree = render(); svg = svgOf(tree);
+    check(P + '本周回声：页眉 rptTitleWeek、取 range=7d&kind=week、3 张卡（时长 / 歌手 / 节律）、歌手卡用周报标签、页码 2 / 3',
+      text1(tree, 'dshm-rpt-bar-title') === 'rptTitleWeek' && reportCalls.at(-1).includes('range=7d') && reportCalls.at(-1).includes('kind=week') && find(tree, 'dshm-rpt-dot').length === 3 && svg.includes('rptArtistLabelWeek') && svg.includes('>02 / 03<') && text1(tree, 'dshm-rpt-page') === 'rptPage', JSON.stringify({ url: reportCalls.at(-1), page: text1(tree, 'dshm-rpt-page') }));
+    /* 11) 中英文案键成对（含 12 相名 + 12 相脚注） */
+    const keys = ['loop', 'skip', 'whole', 'night', 'dawn', 'streak', 'roam', 'hunt', 'focus', 'return', 'range', 'collect'];
+    const rk = ['rptTitle', 'rptTitleWeek', 'rptThinBody', 'rptSignNear', 'rptSignYou', 'rptFootCover', 'rptFooter', 'rptHoursUnit', 'rptOpener', 'rptMore'];
+    check(P + '中英文案键成对齐全（含 12 相名 + 12 相脚注）', rk.every((k) => keyCount(k) === 2) && keys.every((k) => keyCount('rptSign_' + k) === 2 && keyCount('rptSignFoot_' + k) === 2),
+      rk.filter((k) => keyCount(k) !== 2).concat(keys.filter((k) => keyCount('rptSign_' + k) !== 2 || keyCount('rptSignFoot_' + k) !== 2)).join(','));
+  } finally {
+    state.view = keep.view; state.reportKind = keep.kind; histReportMock = null; reportFailNext = false; rptPageDefault = null; rptSkinDefault = false;
+    uiStore.set({ ...keep.ui });
   }
 }
 

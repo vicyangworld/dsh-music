@@ -1079,6 +1079,72 @@ window.__ModuleLoader__.load({
       appleNoticeDisconnected: '已断开：Apple Music 来源关系与快照已清除；已导入的 ♥ 会保留，可在喜欢列表里手动取消',
       appleError: '操作失败：{msg}',
       closeBtn: '关闭',
+      /* 耳朵年鉴（听歌报告 P0）：故事卡的界面文案 / 钩子 / 口径脚注；周报「本周回声」同一套键按 kind 换称呼。耳相名与脚注按 key 拼（rptSign_loop / rptSignFoot_loop） */
+      rptTitle: '耳朵年鉴',
+      rptTitleWeek: '本周回声',
+      rptOpen: '年鉴',
+      rptOpenTitle: '打开今年的听歌报告',
+      rptClose: '关闭报告',
+      rptPrev: '上一页',
+      rptNext: '下一页',
+      rptSkin: '皮肤',
+      rptSkinAlmanac: '年鉴',
+      rptSkinTerminal: '终端',
+      rptLoading: '正在装订你的年鉴…',
+      rptError: '报告没装订出来',
+      rptThinTitle: '记录还不够厚',
+      rptThinBody: '记录从 {since} 才开始，只有 {n} 次播放——先看统计，明年再来。',
+      rptThinEmpty: '还没有播放记录。听几首歌，年鉴就有东西可写了。',
+      rptRetry: '再试一次',
+      rptSince: '记录自 {since}',
+      rptPlaysUnit: '次播放',
+      rptLimited: 'No. 001 · 限定 001 份',
+      rptHoursHook: '= {d} 天不眠不休',
+      rptBookendsOpen: '开年',
+      rptBookendsClose: '收尾',
+      rptBookendsSame: '第一首和最后一首都是它',
+      rptArtistLabel: '年度歌手',
+      rptArtistLabelWeek: '本周歌手',
+      rptArtistPlays: '{n} 次 · 占 {p}%',
+      rptSongByPlays: '播放最多',
+      rptSongByTime: '听完最久',
+      rptSongSame: '播放最多、也听得最久',
+      rptSongTimes: '× {n}',
+      rptSongMins: '{m} 分钟',
+      rptRhythmHook: '你最常在 {h} 点戴上耳机',
+      rptRhythmNight: '凌晨 0–5 点听了 {n} 次',
+      rptSliceLabel: '普通的一天',
+      rptSliceHook: '{n} 次 · 就这么过的',
+      rptCraziestLabel: '最疯的一天',
+      rptCraziestHook: '那天发生了什么？',
+      rptReachHook: '曲库 {total} 首，响了 {played} 首（{pct}%）',
+      rptReachOnline: '另有 {n} 次是云端在线曲，不算在曲库里',
+      rptStreakHook: '{n} 天连听不断',
+      rptStreakSub: '{active} / {days} 天有播放',
+      rptOpener: '{n} 天用《{title}》开的头——你的开机仪式',
+      rptSignNear: '偏向',
+      rptSignMod: '还沾一点{mods}',
+      rptSign_loop: '单曲循环党', rptSign_skip: '跳歌船长', rptSign_whole: '完整主义者', rptSign_night: '夜猫', rptSign_dawn: '早鸟', rptSign_streak: '连听不断',
+      rptSign_roam: '漫游者', rptSign_hunt: '探索者', rptSign_focus: '偏执粉', rptSign_return: '老友重逢', rptSign_range: '杂食动物', rptSign_collect: '专辑集邮',
+      rptSignFoot_loop: '最常听的一首占播放 ≥ 25%', rptSignFoot_skip: '前段就切（完整度 < 20%）占 ≥ 30%', rptSignFoot_whole: '听完（完整度 ≥ 95%）占 ≥ 90%',
+      rptSignFoot_night: '0–5 点的播放占 ≥ 30%', rptSignFoot_dawn: '6–10 点的播放占 ≥ 30%', rptSignFoot_streak: '窗口里逐日连续有播放 ≥ 14 天',
+      rptSignFoot_roam: '去重歌曲 / 播放 ≥ 70%', rptSignFoot_hunt: '窗口前有 ≥ 30 天记录时，首次听到的歌占播放 ≥ 50%', rptSignFoot_focus: '第一歌手占播放 ≥ 30%',
+      rptSignFoot_return: '隔 ≥ 30 天再听的歌占去重歌曲 ≥ 30%', rptSignFoot_range: '播过的歌手（≥ 3 位有标签）覆盖 ≥ 4 个流派大类', rptSignFoot_collect: '≥ 3 首的专辑里听过 ≥ 60% 曲目的 ≥ 3 张',
+      rptSignFootHow: '十二相各量一个数对一个门槛，取超出量最大的',
+      rptSignYou: '你：{v} / 门槛 {t}',
+      rptFootCover: '窗口 {from} → {to} · {n} 次播放（含在线曲）',
+      rptFootHours: '时长 = 完整度 × 曲长逐条累加（估算）',
+      rptFootBookends: '按开始时刻排；旧记录按上报时刻回推',
+      rptFootArtist: '窗口内播放最多的歌手；「未知歌手」不参评',
+      rptFootSong: '按次数 vs 按听完秒数（完整度 × 曲长）',
+      rptFootRhythm: '按上报时刻的本地小时计',
+      rptFootSlice: '有播放的日子里次数排中位数的那天（并列取最早）',
+      rptFootCraziest: '逐日播放次数的峰值（并列取最早）',
+      rptFootReach: '窗口内响过且仍在曲库的曲目 / 曲库总数',
+      rptFootStreak: '逐日序列里最长的一段连续有播放的天数',
+      rptFootPlaylist: '窗口内播放最多、仍在曲库的歌，最多 20 首',
+      rptFooter: '本地生成 · 0 字节上传 · Generated with dsh-music · github.com/vicyangworld/dsh-music',
+      rptHoursUnit: '小时', rptReachLabel: '曲库覆盖', rptPlaylistLabel: '年度歌单', rptRhythmLabel: '节律', rptMore: '还有 {n} 首',
     };
     const en = {
       themeTitle: 'Theme',
@@ -2093,6 +2159,72 @@ window.__ModuleLoader__.load({
       appleNoticeDisconnected: 'Disconnected: Apple Music source links and snapshot removed; imported ♥ stay in your likes list, remove them there if you want',
       appleError: 'Failed: {msg}',
       closeBtn: 'Close',
+      /* Ear Almanac (listening report P0): UI strings / hooks / method footnotes; the weekly echo reuses them by kind */
+      rptTitle: 'Ear Almanac',
+      rptTitleWeek: 'This week, echoing',
+      rptOpen: 'Almanac',
+      rptOpenTitle: 'Open this year’s listening report',
+      rptClose: 'Close report',
+      rptPrev: 'Previous',
+      rptNext: 'Next',
+      rptSkin: 'Skin',
+      rptSkinAlmanac: 'Almanac',
+      rptSkinTerminal: 'Terminal',
+      rptLoading: 'Binding your almanac…',
+      rptError: 'The report could not be bound',
+      rptThinTitle: 'Not enough pages yet',
+      rptThinBody: 'Records start on {since}, only {n} plays — see the stats for now and come back next year.',
+      rptThinEmpty: 'No plays yet. Listen to a few songs and the almanac has something to say.',
+      rptRetry: 'Try again',
+      rptSince: 'recorded since {since}',
+      rptPlaysUnit: 'plays',
+      rptLimited: 'No. 001 · limited to 001',
+      rptHoursHook: '= {d} days without sleep',
+      rptBookendsOpen: 'opened the year',
+      rptBookendsClose: 'closed the year',
+      rptBookendsSame: 'first and last were the same song',
+      rptArtistLabel: 'Artist of the year',
+      rptArtistLabelWeek: 'Artist of the week',
+      rptArtistPlays: '{n} plays · {p}%',
+      rptSongByPlays: 'most played',
+      rptSongByTime: 'most listened',
+      rptSongSame: 'most played and most listened',
+      rptSongTimes: '× {n}',
+      rptSongMins: '{m} min',
+      rptRhythmHook: 'you put headphones on most at {h}:00',
+      rptRhythmNight: '{n} plays between 0 and 5 am',
+      rptSliceLabel: 'an ordinary day',
+      rptSliceHook: '{n} plays · that is how it went',
+      rptCraziestLabel: 'the wildest day',
+      rptCraziestHook: 'what happened that day?',
+      rptReachHook: '{played} of {total} library tracks rang ({pct}%)',
+      rptReachOnline: '{n} more plays were online sources, outside the library',
+      rptStreakHook: '{n} days without a break',
+      rptStreakSub: 'plays on {active} / {days} days',
+      rptOpener: '{n} days opened with “{title}” — your boot ritual',
+      rptSignNear: 'leaning toward',
+      rptSignMod: 'with a touch of {mods}',
+      rptSign_loop: 'The Looper', rptSign_skip: 'The Skipper', rptSign_whole: 'The Completist', rptSign_night: 'Night Owl', rptSign_dawn: 'Early Bird', rptSign_streak: 'The Unbroken',
+      rptSign_roam: 'The Wanderer', rptSign_hunt: 'The Hunter', rptSign_focus: 'The Devotee', rptSign_return: 'The Returner', rptSign_range: 'The Omnivore', rptSign_collect: 'The Collector',
+      rptSignFoot_loop: 'one song takes ≥ 25% of plays', rptSignFoot_skip: 'skipped early (< 20%) on ≥ 30%', rptSignFoot_whole: 'finished (≥ 95%) on ≥ 90%',
+      rptSignFoot_night: '≥ 30% of plays between 0 and 5 am', rptSignFoot_dawn: '≥ 30% of plays between 6 and 10 am', rptSignFoot_streak: '≥ 14 consecutive days with plays in the window',
+      rptSignFoot_roam: 'distinct songs / plays ≥ 70%', rptSignFoot_hunt: 'with ≥ 30 days of records before the window, first-heard songs take ≥ 50%', rptSignFoot_focus: 'top artist takes ≥ 30% of plays',
+      rptSignFoot_return: 'songs returning after ≥ 30 days take ≥ 30% of distinct songs', rptSignFoot_range: 'played artists (≥ 3 tagged) span ≥ 4 genre families', rptSignFoot_collect: '≥ 3 albums of ≥ 3 tracks with ≥ 60% heard',
+      rptSignFootHow: 'twelve signs, one number vs one threshold each; largest excess wins',
+      rptSignYou: 'you: {v} / threshold {t}',
+      rptFootCover: 'window {from} → {to} · {n} plays (online included)',
+      rptFootHours: 'time = completion × track length, summed (an estimate)',
+      rptFootBookends: 'ordered by start time; old records back-dated from report time',
+      rptFootArtist: 'most plays in the window; “unknown artist” excluded',
+      rptFootSong: 'by play count vs by listened seconds (completion × length)',
+      rptFootRhythm: 'local hour of the report time',
+      rptFootSlice: 'median play count among days with plays (earliest on ties)',
+      rptFootCraziest: 'the peak of daily plays (earliest on ties)',
+      rptFootReach: 'tracks played and still in the library / library size',
+      rptFootStreak: 'longest run of consecutive days with plays',
+      rptFootPlaylist: 'most played in the window and still in the library, up to 20',
+      rptFooter: 'Generated locally · 0 bytes uploaded · Generated with dsh-music · github.com/vicyangworld/dsh-music',
+      rptHoursUnit: 'hours', rptReachLabel: 'Library reach', rptPlaylistLabel: 'Playlist of the year', rptRhythmLabel: 'Rhythm', rptMore: '{n} more',
     };
 
     /* ================================================================
@@ -4688,6 +4820,21 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 .dshm-st-bar{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;margin:16px 2px 12px;}
 .dshm-st-bar-title{font-size:13px;font-weight:600;color:var(--dsw-alias-label-primary);}
 .dshm-st-bar-ctl{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+/* 耳朵年鉴：铺满面板的故事层；卡片是一张 SVG（<img src=data:>），动效只有一帧淡入 */
+.dshm-rpt{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;background:var(--dsw-alias-bg-base);}
+.dshm-rpt-bar{display:flex;align-items:center;gap:8px;padding:10px 16px;border-bottom:1px solid var(--dsw-alias-border-l1);}
+.dshm-rpt-bar-title{font-size:13px;font-weight:600;color:var(--dsw-alias-label-primary);}
+.dshm-rpt-bar-spacer{flex:1;}
+.dshm-rpt-page{font-family:Menlo,Consolas,monospace;font-size:12px;color:var(--dsw-alias-label-secondary);}
+.dshm-rpt-stage{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:14px 16px 4px;cursor:pointer;}
+.dshm-rpt-card{display:block;max-width:100%;max-height:calc(100% - 44px);width:auto;height:auto;border-radius:10px;box-shadow:0 18px 50px var(--dsw-alias-bg-mask-2);animation:dshm-rpt-in .35s ease-out;}
+.dshm-rpt-foot{margin:10px 0 0;font-size:12px;line-height:1.5;color:var(--dsw-alias-label-secondary);text-align:center;max-width:720px;}
+.dshm-rpt-loading{color:var(--dsw-alias-label-secondary);font-size:13px;}
+.dshm-rpt-dots{display:flex;justify-content:center;gap:8px;padding:8px 0 12px;}
+.dshm-rpt-dot{width:7px;height:7px;border-radius:50%;border:0;padding:0;background:var(--dsw-alias-border-l2);cursor:pointer;}
+.dshm-rpt-dot-on{background:var(--dsw-alias-brand-primary);}
+@keyframes dshm-rpt-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.dshm-rpt-card{animation:none;}}
 .dshm-st-charts{display:flex;flex-direction:column;gap:12px;min-width:0;}
 .dshm-st-stale{opacity:.45;transition:opacity .18s;}
 .dshm-st-kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;}
@@ -5121,6 +5268,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         history: (limit, since) => request('/dsh-music/api/history?limit=' + (limit || 50) + (since ? '&since=' + encodeURIComponent(since) : '')),
         historyStats: () => request('/dsh-music/api/history/stats'),
         historyChart: (range) => request('/dsh-music/api/history/stats?range=' + range),
+        historyReport: (range, kind) => request('/dsh-music/api/history/report?range=' + encodeURIComponent(range) + '&kind=' + encodeURIComponent(kind)),
         historyMemories: () => request('/dsh-music/api/history/memories'),
         /* 三十三期：歌单（曲库内智能歌单 + 手动歌单）。generate 的 body = { query, durationMin, language, maxPerArtist, exploreRatio, excludeArtists } */
         playlists: () => request('/dsh-music/api/playlists'),
@@ -6373,7 +6521,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
     }
 
     function createHistoryService(api) {
-      const store = createStore({ status: 'idle', events: [], total: 0, stats: null, memories: null, error: null, chart: { status: 'idle', range: null, data: null, error: null, loading: false } });
+      const store = createStore({ status: 'idle', events: [], total: 0, stats: null, memories: null, error: null, chart: { status: 'idle', range: null, data: null, error: null, loading: false }, report: { status: 'idle', range: null, kind: null, data: null, error: null } });
       /* 实时刷新：播放事件落库后 player 调 refreshSoon（300ms 防抖合并连跳），
        * 历史页驻留时另有低频轮询兜底（覆盖其它窗口写入的事件）。
        * 载荷未变化时不通知 store，避免无意义的整页重渲染。 */
@@ -6474,8 +6622,26 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         chartRange = range || null;
         return chartRange ? loadChart(chartRange) : Promise.resolve();
       }
+      /* 耳朵年鉴：loadReport({ range, kind }) 打开报告时取一次（不轮询：故事线不该在翻页中间变）。失败进 error、整体能失败（彩蛋不拖垮面板）；
+       * 请求带序号，慢的旧请求后到不覆盖。 */
+      let reportSeq = 0
+      async function loadReport({ range, kind }) {
+        const seq = ++reportSeq
+        const cur = store.getSnapshot().report
+        if (!cur.data || cur.range !== range || cur.kind !== kind || cur.status !== 'ready') store.set({ report: { ...cur, status: cur.status === 'ready' ? 'ready' : 'loading', range, kind, loading: true, error: null } })
+        let data
+        try {
+          data = await api.historyReport(range, kind)
+        } catch (err) {
+          if (seq !== reportSeq) return
+          store.set({ report: { status: 'error', range, kind, data: null, error: (err && err.message) || String(err), loading: false } })
+          return
+        }
+        if (seq !== reportSeq) return
+        store.set({ report: { status: 'ready', range, kind, data, error: null, loading: false } })
+      }
       function dispose() { if (refreshTimer) { clearTimeout(refreshTimer); refreshTimer = null; } }
-      return { source: store, load, refreshSoon, dispose, useChart };
+      return { source: store, load, refreshSoon, dispose, useChart, loadReport };
     }
 
     /* ================================================================
@@ -13765,7 +13931,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 
     /* 三十六期：导航栈的一格 = 一个「能原样回到的位置」。纯函数（只看 ui 快照），MusicPanel 与导航层（openView / goBack / exitSettings）共用。
      * libLoc = LibraryView 上报的曲库位置 { tab, album, playlistId, query }；愿望 = LibraryView 挂载时消费的一次性值，只有对应 tab 上才有意义的那一层才给 */
-    const NAV_VIEWS = ['settings', 'artist', 'now', 'reco', 'library', 'history', 'record'];
+    const NAV_VIEWS = ['settings', 'artist', 'now', 'reco', 'library', 'history', 'record', 'report'];
     const navEntry = (cur) => {
       const entry = { view: cur.view, artistName: cur.artistName || null };
       if (cur.view === 'library' && cur.libLoc) entry.lib = cur.libLoc;
@@ -16733,11 +16899,13 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         h('i', { className: cx('dshm-st-key', it.kind && 'dshm-st-key-' + it.kind) }), it.label)));
     }
 
-    function StatToolbar({ t, range, onRange }) {
+    function StatToolbar({ t, range, onRange, onReport }) {
       return h('div', { className: 'dshm-st-bar' },
         h('span', { className: 'dshm-st-bar-title' }, t('statTitle')),
         h('div', { className: 'dshm-st-bar-ctl' },
-          h(SettingSegmented, { ariaLabel: t('statRangeLabel'), value: range, onChange: onRange, options: STAT_RANGES.map((r) => ({ value: r, label: t(STAT_RANGE_KEYS[r]) })) })));
+          h(SettingSegmented, { ariaLabel: t('statRangeLabel'), value: range, onChange: onRange, options: STAT_RANGES.map((r) => ({ value: r, label: t(STAT_RANGE_KEYS[r]) })) }),
+          /* 耳朵年鉴：统计工具栏右侧的入口（年度报告与图表共用 chartStats 那份数字） */
+          onReport ? h('button', { type: 'button', className: 'dshm-chipbtn dshm-rpt-open', title: t('rptOpenTitle'), onClick: onReport }, h(IconSparkles, { size: 13 }), t('rptOpen')) : null));
     }
 
     function KpiTiles({ t, data }) {
@@ -17010,7 +17178,236 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             g.songs > g.items.length ? h('li', { className: 'dshm-mem-more' }, fmt(t('memMore'), { n: g.songs - g.items.length })) : null))));
     }
 
-    function HistoryView({ t, history, player, openArtistPage, artistImages, likes, useHistory, useLibrary, useArtistImages, useLikes, usePlayer, warm, useWarm }) {
+    /* ================================================================
+     * 11c. 耳朵年鉴（听歌报告 P0）：故事模式 + SVG 卡片模板
+     * 数据来自 GET /dsh-music/api/history/report（主机 buildReport，数字与图表页同一份 chartStats）；Host 只出数字，这里只翻译。
+     * 一套模板两处用：故事模式直接显示这张 SVG，导出（P0 #4）把同一个字符串画到 canvas——预览 = 导出，不写两套渲染。
+     * 皮肤只是调色板 + 字体 + 两处花样（印章 / 终端提示符），不加数据不加逻辑；年鉴皮肤的颜色从主题令牌现读，明暗自然跟；
+     * 终端皮肤固定黑底绿字。SVG 走 <img src=data:>（样式隔离、导出同一串）。动效只有一帧淡入，prefers-reduced-motion 下关掉。
+     * 文案按 card.kind 拼键；每张卡带「怎么算的」脚注 + 固定页脚（口径诚实，设计稿 §8）。 */
+    const RPT_W = 1080, RPT_H = 1350 /* 4:5；导出按 2x 画到 canvas */
+    const RPT_SERIF = "'Songti SC','Noto Serif CJK SC','Source Han Serif SC','STSong',Georgia,serif"
+    const RPT_MONO = "'JetBrains Mono','SF Mono',Menlo,Consolas,'PingFang SC',monospace"
+    const cssVar = (name, fb) => { try { if (typeof document === 'undefined') return fb; const v = getComputedStyle(document.documentElement).getPropertyValue(name); return (v && v.trim()) || fb; } catch { return fb; } };
+    const RPT_SKINS = {
+      almanac: { label: 'rptSkinAlmanac', serif: true, seal: '#b3261e', bg: () => cssVar('--dsw-alias-bg-layer-1', '#f5efe4'), ink: () => cssVar('--dsw-alias-label-primary', '#211c17'), dim: () => cssVar('--dsw-alias-label-secondary', '#7b6f62'), accent: () => cssVar('--dsw-alias-brand-primary', '#8a5a2b'), rule: () => cssVar('--dsw-alias-border-l1', '#d8cdbd') },
+      terminal: { label: 'rptSkinTerminal', serif: false, seal: '#5fe08a', bg: () => '#0b0f0c', ink: () => '#d9f3df', dim: () => '#6f9a7c', accent: () => '#5fe08a', rule: () => '#1f3327' },
+    };
+    const escXml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));
+    /* 按字宽估算截断 / 折行：CJK 算 1 个字宽、其余 0.55 */
+    const emWidth = (str) => [...str].reduce((w, ch) => w + (ch.codePointAt(0) > 0x2e7f ? 1 : 0.55), 0);
+    const clipText = (s, maxEm) => { const str = String(s ?? ''); if (emWidth(str) <= maxEm) return str; let out = ''; for (const ch of str) { if (emWidth(out + ch) > maxEm - 1) break; out += ch } return out + '…' };
+    const wrapText = (s, maxEm, maxLines = 2) => {
+      const out = [];
+      let line = '';
+      for (const ch of String(s ?? '')) {
+        if (line && emWidth(line + ch) > maxEm) { out.push(line); line = ''; if (out.length === maxLines) break }
+        line += ch;
+      }
+      if (out.length < maxLines && line) out.push(line);
+      if (out.length === maxLines && emWidth(s) > maxEm * maxLines) out[maxLines - 1] = clipText(out[maxLines - 1], maxEm - 1);
+      return out;
+    };
+    const clockOf = (ts) => { const d = new Date(ts); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') };
+    const mdOf = (dateKey, t) => (/^\d{4}-\d{2}-\d{2}$/.test(String(dateKey || '')) ? dayLabel(new Date(dateKey + 'T12:00:00').getTime(), t) : String(dateKey || ''));
+    const RPT_FOOT = { cover: 'rptFootCover', hours: 'rptFootHours', bookends: 'rptFootBookends', artist: 'rptFootArtist', song: 'rptFootSong', rhythm: 'rptFootRhythm', dayslice: 'rptFootSlice', craziest: 'rptFootCraziest', reach: 'rptFootReach', streak: 'rptFootStreak', playlist: 'rptFootPlaylist' };
+    const rptSignVal = (row) => (row.threshold <= 1 ? Math.round(row.value * 100) + '%' : String(row.value));
+    const rptSignName = (key, t) => t('rptSign_' + key);
+    function reportFootnote(card, t, meta) {
+      if (card.kind === 'sign') {
+        const row = (card.table || []).find((r) => r.key === card.key) || card;
+        return t('rptSignFootHow') + '；' + t('rptSignFoot_' + card.key) + ' · ' + fmt(t('rptSignYou'), { v: rptSignVal(row), t: rptSignVal({ value: row.threshold, threshold: 0 }) });
+      }
+      return fmt(t(RPT_FOOT[card.kind] || ''), { from: meta.from, to: meta.to, n: statInt(meta.plays) });
+    }
+    /* 朱红印章：斜 8°，双框，一个字 */
+    const rptSeal = (x, y, ch, color, size = 120) => `<g transform="translate(${x} ${y}) rotate(-8)"><rect width="${size}" height="${size}" rx="8" fill="${color}"/><rect x="7" y="7" width="${size - 14}" height="${size - 14}" rx="5" fill="none" stroke="#fff" stroke-width="3" opacity=".85"/><text x="${size / 2}" y="${size / 2 + size * 0.36}" font-family="${RPT_SERIF}" font-size="${Math.round(size * 0.72)}" font-weight="700" fill="#fff" text-anchor="middle">${escXml(ch)}</text></g>`;
+
+    /** 一张卡的 SVG。数字全部来自 card（主机）；文案全部走 t()；同一串既显示也导出。 */
+    function cardSvg(card, { skin = 'almanac', t, page = 1, total = 1, meta = {}, kind = 'year' } = {}) {
+      const p = RPT_SKINS[skin] || RPT_SKINS.almanac;
+      const W = RPT_W, H = RPT_H, M = 72, cx = W / 2;
+      const bg = p.bg(), ink = p.ink(), dim = p.dim(), accent = p.accent(), rule = p.rule();
+      const font = p.serif ? RPT_SERIF : RPT_MONO;
+      const o = [];
+      const text = (x, y, str, { size = 28, fill = ink, anchor = 'start', weight = 400, family = font, spacing = 0 } = {}) => {
+        if (str == null || str === '') return;
+        o.push(`<text x="${x}" y="${y}" font-family="${family}" font-size="${size}" fill="${fill}" text-anchor="${anchor}" font-weight="${weight}"${spacing ? ` letter-spacing="${spacing}"` : ''}>${escXml(str)}</text>`);
+      };
+      const line = (x1, y1, x2, y2, stroke = rule, w = 2) => o.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${stroke}" stroke-width="${w}"/>`);
+      /* 24 根柱：最高的一根到 hMax；0 的画一根发丝 */
+      const bars = (arr, x, y, w, hMax) => {
+        const max = Math.max(1, ...(arr || []));
+        const bw = w / 24;
+        o.push(...(arr || []).map((v, i) => { const h = Math.round((v / max) * hMax); return `<rect x="${(x + i * bw + bw * 0.2).toFixed(1)}" y="${y + hMax - Math.max(v ? 2 : 0, h)}" width="${(bw * 0.6).toFixed(1)}" height="${Math.max(v ? 2 : 0, h)}" fill="${v ? accent : rule}" rx="2"/>` }));
+        line(x, y + hMax, x + w, y + hMax, rule, 1);
+        return [0, 6, 12, 18, 23].map((h) => text(x + (h + 0.5) * bw, y + hMax + 34, String(h).padStart(2, '0'), { size: 20, anchor: 'middle', family: RPT_MONO, fill: dim })).join('');
+      };
+      o.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`, `<rect width="${W}" height="${H}" fill="${bg}"/>`);
+      /* 年鉴皮肤铺一层极淡的发丝格（纸纹）；终端皮肤不铺 */
+      if (p.serif) o.push(`<defs><pattern id="gr" width="36" height="36" patternUnits="userSpaceOnUse"><path d="M36 0H0V36" fill="none" stroke="${rule}" stroke-width=".6" opacity=".35"/></pattern></defs>`, `<rect width="${W}" height="${H}" fill="url(#gr)"/>`);
+      const title = kind === 'week' ? t('rptTitleWeek') : t('rptTitle');
+      if (p.serif) { text(M, 104, title, { size: 30, spacing: 6, weight: 600 }); text(W - M, 104, meta.year ? String(meta.year) : '', { size: 30, anchor: 'end', family: RPT_MONO, fill: dim }); }
+      else text(M, 104, '$ dsh-music ' + kind + ' ' + (meta.year || ''), { size: 28, fill: accent });
+      line(M, 128, W - M, 128);
+      text(W - M, 170, `${String(page).padStart(2, '0')} / ${String(total).padStart(2, '0')}`, { size: 22, anchor: 'end', family: RPT_MONO, fill: dim });
+      const big = (str, y, size = 300, fill = ink) => text(cx, y, str, { size, anchor: 'middle', weight: 600, fill });
+      const label = (str, y) => text(cx, y, str, { size: 26, anchor: 'middle', fill: dim, spacing: p.serif ? 4 : 0 });
+      const hook = (str, y, fill = ink) => text(cx, y, str, { size: 34, anchor: 'middle', fill });
+      const sub = (str, y, fill = dim) => text(cx, y, str, { size: 28, anchor: 'middle', fill });
+      const k = card.kind;
+      if (k === 'cover') {
+        big(String(meta.year || ''), 600, 340);
+        text(cx, 690, title, { size: 44, anchor: 'middle', spacing: 18, weight: 600 });
+        line(cx - 120, 730, cx + 120, 730, accent, 3);
+        if (meta.since) sub(fmt(t('rptSince'), { since: mdOf(meta.since, t) }), 790);
+        sub(statInt(meta.plays) + ' ' + t('rptPlaysUnit'), 836);
+        text(cx, 960, t('rptLimited'), { size: 24, anchor: 'middle', family: RPT_MONO, fill: dim, spacing: 3 });
+      } else if (k === 'hours') {
+        label(t('statSeconds'), 380);
+        big(statInt(card.hours), 680, 320);
+        hook(t('rptHoursUnit'), 760);
+        sub(fmt(t('rptHoursHook'), { d: card.daysEquiv }), 840);
+      } else if (k === 'bookends') {
+        const block = (key, lab, y) => {
+          const b = card[key];
+          label(lab, y);
+          text(cx, y + 70, b.startedAt != null ? clockOf(b.startedAt) : '', { size: 34, anchor: 'middle', family: RPT_MONO, fill: accent });
+          text(cx, y + 150, '《' + clipText(b.title, 14) + '》', { size: 52, anchor: 'middle', weight: 600 });
+          sub(clipText(b.artist, 20), y + 200);
+        };
+        block('first', t('rptBookendsOpen'), 340);
+        line(cx - 40, 620, cx + 40, 620);
+        block('last', t('rptBookendsClose'), 700);
+        if (card.first && card.last && card.first.title === card.last.title) text(cx, 990, t('rptBookendsSame'), { size: 24, anchor: 'middle', fill: dim });
+      } else if (k === 'artist') {
+        label(kind === 'week' ? t('rptArtistLabelWeek') : t('rptArtistLabel'), 400);
+        big(clipText(card.answer, 11), 640, 150);
+        hook(fmt(t('rptArtistPlays'), { n: statInt(card.plays), p: card.pct }), 740);
+      } else if (k === 'song') {
+        const a = card.byPlays, b = card.byTime;
+        if (card.same || !b) {
+          label(t('rptSongSame'), 380);
+          text(cx, 580, '《' + clipText(a.title, 13) + '》', { size: 120, anchor: 'middle', weight: 600 });
+          sub(clipText(a.artist, 24), 660);
+          hook(fmt(t('rptSongTimes'), { n: statInt(a.plays) }), 760);
+        } else {
+          label(t('rptSongByPlays'), 330);
+          text(cx, 420, '《' + clipText(a.title, 14) + '》', { size: 56, anchor: 'middle', weight: 600 });
+          sub(clipText(a.artist, 24), 470);
+          hook(fmt(t('rptSongTimes'), { n: statInt(a.plays) }), 540);
+          line(cx - 40, 610, cx + 40, 610);
+          label(t('rptSongByTime'), 700);
+          text(cx, 790, '《' + clipText(b.title, 14) + '》', { size: 56, anchor: 'middle', weight: 600 });
+          sub(clipText(b.artist, 24), 840);
+          hook(fmt(t('rptSongMins'), { m: statInt(Math.round((b.seconds || 0) / 60)) }), 910);
+        }
+      } else if (k === 'rhythm' || k === 'dayslice') {
+        label(k === 'rhythm' ? t('rptRhythmLabel') : t('rptSliceLabel') + ' · ' + mdOf(card.date, t), 360);
+        bars(card.byHour, M, 420, W - 2 * M, 360);
+        if (k === 'rhythm') {
+          hook(fmt(t('rptRhythmHook'), { h: card.peakHour }), 900);
+          if (card.night) sub(fmt(t('rptRhythmNight'), { n: statInt(card.night) }), 960);
+        } else hook(fmt(t('rptSliceHook'), { n: statInt(card.plays) }), 900);
+      } else if (k === 'craziest') {
+        label(t('rptCraziestLabel'), 400);
+        big(mdOf(card.date, t), 640, 200);
+        hook(statInt(card.plays) + ' ' + t('playsUnit'), 740);
+        sub(t('rptCraziestHook'), 840, accent);
+      } else if (k === 'reach') {
+        label(t('rptReachLabel'), 380);
+        big(card.pct == null ? '—' : card.pct + '%', 640, 260);
+        const trackY = 720, trackW = W - 2 * M;
+        o.push(`<rect x="${M}" y="${trackY}" width="${trackW}" height="18" rx="9" fill="${rule}"/>`);
+        if (card.pct > 0) o.push(`<rect x="${M}" y="${trackY}" width="${Math.max(18, Math.round((trackW * Math.min(100, card.pct)) / 100))}" height="18" rx="9" fill="${accent}"/>`);
+        hook(fmt(t('rptReachHook'), { total: statInt(card.total), played: statInt(card.played), pct: card.pct }), 820);
+        if (card.online) sub(fmt(t('rptReachOnline'), { n: statInt(card.online) }), 880);
+      } else if (k === 'streak') {
+        big(String(card.longest), 600, 320);
+        hook(fmt(t('rptStreakHook'), { n: card.longest }), 700);
+        sub(fmt(t('rptStreakSub'), { active: card.activeDays, days: card.days }), 770);
+        if (card.opener) sub(fmt(t('rptOpener'), { n: card.opener.days, title: clipText(card.opener.title, 12) }), 860, accent);
+      } else if (k === 'sign') {
+        big(card.char, 740, 520);
+        o.push(rptSeal(cx + 150, 560, card.char, p.seal, 130));
+        text(cx, 860, (card.near ? t('rptSignNear') + ' ' : '') + rptSignName(card.key, t), { size: 44, anchor: 'middle', weight: 600, spacing: p.serif ? 6 : 0 });
+        if (card.modifiers && card.modifiers.length) sub(fmt(t('rptSignMod'), { mods: card.modifiers.map((m) => rptSignName(m.key, t)).join(' · ') }), 930);
+      } else if (k === 'playlist') {
+        label(t('rptPlaylistLabel'), 340);
+        (card.items || []).slice(0, 8).forEach((it, i) => {
+          const y = 430 + i * 72;
+          text(M, y, String(i + 1).padStart(2, '0'), { size: 26, family: RPT_MONO, fill: accent });
+          text(M + 72, y, clipText(it.title, 18), { size: 34 });
+          text(M + 72, y + 32, clipText(it.artist, 28), { size: 22, fill: dim });
+        });
+        if (card.items.length > 8) text(M + 72, 430 + 8 * 72, fmt(t('rptMore'), { n: card.items.length - 8 }), { size: 24, fill: dim });
+      }
+      /* 脚注（最多两行）+ 页脚 + 小印 */
+      wrapText(reportFootnote(card, t, meta), 42).forEach((ln, i) => text(M, H - 168 + i * 30, ln, { size: 22, fill: dim, family: p.serif ? font : RPT_MONO }));
+      line(M, H - 104, W - M, H - 104);
+      text(M, H - 62, t('rptFooter'), { size: 20, fill: dim, family: RPT_MONO });
+      if (p.serif) o.push(rptSeal(W - M - 56, H - 128, '耳', p.seal, 56));
+      o.push('</svg>');
+      return o.join('');
+    }
+
+    /* 翻页 / 皮肤 / 加载态 / 低数据态。←/→ 翻页由这里的 window 监听管（面板的全局快捷键在报告视图里让路）；Esc 回退走全局那条。 */
+    function ReportView({ t, history, useHistory, goBack, kind }) {
+      const r = (useHistory && useHistory((st) => st.report)) || { status: 'idle', data: null, error: null };
+      const range = kind === 'week' ? '7d' : 'ytd';
+      const [page, setPage] = useState(0);
+      const [skin, setSkin] = useState('almanac');
+      useEffect(() => { history.loadReport({ range, kind }); }, [range, kind]);
+      const data = r.data && !r.data.thin ? r.data : null;
+      const total = data ? data.cards.length : 0;
+      const idx = Math.min(page, Math.max(0, total - 1));
+      const next = () => setPage((p) => Math.min(Math.max(0, total - 1), p + 1));
+      const prev = () => setPage((p) => Math.max(0, p - 1));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const onKey = (e) => {
+          const el = e.target && e.target.tagName;
+          if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el)) return;
+          if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); next(); }
+          else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); prev(); }
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+      }, [total]);
+      const nav = total > 1 ? [
+        h('button', { key: 'p', type: 'button', className: 'dshm-chipbtn dshm-chipbtn-icon', title: t('rptPrev'), 'aria-label': t('rptPrev'), disabled: idx === 0, onClick: prev }, h(IconChevronLeft, { size: 15 })),
+        h('button', { key: 'n', type: 'button', className: 'dshm-chipbtn dshm-chipbtn-icon', title: t('rptNext'), 'aria-label': t('rptNext'), disabled: idx >= total - 1, onClick: next }, h(IconChevronRight, { size: 15 })),
+      ] : null;
+      const bar = h('div', { className: 'dshm-rpt-bar' },
+        h('button', { type: 'button', className: 'dshm-chipbtn dshm-chipbtn-icon', title: t('rptClose'), 'aria-label': t('rptClose'), onClick: goBack }, h(IconClose, { size: 16 })),
+        h('span', { className: 'dshm-rpt-bar-title' }, kind === 'week' ? t('rptTitleWeek') : t('rptTitle')),
+        h('span', { className: 'dshm-rpt-bar-spacer' }),
+        total ? h('span', { className: 'dshm-rpt-page' }, fmt(t('rptPage'), { i: idx + 1, n: total })) : null,
+        nav,
+        h(SettingSegmented, { ariaLabel: t('rptSkin'), value: skin, onChange: setSkin, options: [{ value: 'almanac', label: t('rptSkinAlmanac') }, { value: 'terminal', label: t('rptSkinTerminal') }] }));
+      let body;
+      if (r.status === 'error') {
+        body = h(EmptyState, { icon: h(IconAlert, { size: 30 }), tone: 'error', title: t('rptError'), body: r.error || '' },
+          h('button', { type: 'button', className: 'dshm-chipbtn', onClick: () => history.loadReport({ range, kind }) }, t('rptRetry')));
+      } else if (!r.data) {
+        body = h('div', { className: 'dshm-rpt-loading' }, t('rptLoading'));
+      } else if (!data) {
+        body = h(EmptyState, { icon: h(PluginLogo, { size: 44, alt: '' }), title: t('rptThinTitle'), body: r.data.meta.plays ? fmt(t('rptThinBody'), { since: r.data.meta.since, n: r.data.meta.plays }) : t('rptThinEmpty') });
+      } else {
+        const card = data.cards[idx];
+        const svg = cardSvg(card, { skin, t, page: idx + 1, total, meta: data.meta, kind });
+        body = h('div', { className: 'dshm-rpt-stage', onClick: next },
+          h('img', { className: 'dshm-rpt-card', role: 'img', alt: reportFootnote(card, t, data.meta), src: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg) }),
+          h('p', { className: 'dshm-rpt-foot' }, reportFootnote(card, t, data.meta)));
+      }
+      return h('div', { className: 'dshm-rpt', 'data-dshm-view': 'report' }, bar, body,
+        total ? h('div', { className: 'dshm-rpt-dots', role: 'tablist' }, data.cards.map((c, i) => h('button', {
+          key: i, type: 'button', role: 'tab', 'aria-selected': i === idx, className: cx('dshm-rpt-dot', i === idx && 'dshm-rpt-dot-on'),
+          'aria-label': fmt(t('rptPage'), { i: i + 1, n: total }), onClick: () => setPage(i),
+        }))) : null);
+    }
+
+    function HistoryView({ t, history, player, openArtistPage, artistImages, likes, useHistory, useLibrary, useArtistImages, useLikes, usePlayer, warm, useWarm, openView }) {
       const s = useHistory((st) => st);
       const [notice, setNotice] = useState('');
       const [listMode, setListMode] = useListMode();
@@ -17178,7 +17575,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 
       return h('div', { className: 'dshm-history-page' },
         notice ? h('div', { className: 'dshm-mode-hint', role: 'status', style: { margin: '6px 8px 0' } }, notice) : null,
-        h(StatToolbar, { t, range: statRange, onRange: chooseRange }),
+        h(StatToolbar, { t, range: statRange, onRange: chooseRange, onReport: openView ? () => openView('report', { reportKind: 'year' }) : null }),
         h(StatsCharts, { t, chart, tracks, player, openArtistPage, artistImages, useArtistImages, onNotice: setNotice, onRetry: () => history.useChart(statRange) }),
         h(MemoriesBlock, { t, memories: s.memories, tracks, player, onNotice: setNotice }),
         list);
@@ -17520,6 +17917,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const recordSearch = useUi((s) => s.recordSearch);
       const recordQueue = useUi((s) => s.recordQueue);
       const lyricsFixWish = useUi((s) => s.lyricsFix);
+      const reportKind = useUi((s) => s.reportKind);
       const settingsSection = useUi((s) => s.settingsSection);
       const libTabWish = useUi((s) => s.libTabWish);
       /* 三十六期：返回时原样恢复的专辑 / 搜索词（LibraryView 挂载时消费，与 tabWish 一起清）；firstRun = 首启流程未完成，导航全部锁住 */
@@ -17616,6 +18014,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             return;
           }
           if (typing && !(record && e.key === 'Escape')) return;
+          /* 耳朵年鉴：翻页键归 ReportView 自己的监听，这里只管 Esc 回退；空格 / 快进快退在报告里不抢 */
+          if (view === 'report') { if (e.key === 'Escape') { e.preventDefault(); goBack(); } return; }
           if (e.code === 'Space' || e.key === ' ') {
             /* 按钮与链接上的 Space 本身就是点击：不要劫持 */
             if (el && /^(BUTTON|A)$/.test(el.tagName)) return;
@@ -17766,7 +18166,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           : view === 'artist'
             ? h(ArtistPageView, { t, reco, player, likes, preview, library, download, openView, openArtistPage, goBack, backLabel, artistImages, artistPage, warm, useUi, useLikes, useLibrary, usePlayer, useWarm, useArtistImages, useArtistPage, useDownload, useIngest })
             : view === 'history'
-              ? h(HistoryView, { t, history, player, openArtistPage, artistImages, likes, useHistory, useLibrary, useArtistImages, useLikes, usePlayer, warm, useWarm })
+              ? h(HistoryView, { t, history, player, openArtistPage, artistImages, likes, useHistory, useLibrary, useArtistImages, useLikes, usePlayer, warm, useWarm, openView })
               : view === 'now' ? h(NowPlayingView, { ...nowProps, rightTabWish: record && recordQueue ? 'queue' : null, fixWish: !!lyricsFixWish, onFixWishDone: () => ui.set({ lyricsFix: false }) }) : null;
 
       const toastNode = toast
@@ -17788,6 +18188,13 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             }, h(IconClose, { size: 12 })))
         : null;
 
+      /* 耳朵年鉴：全屏故事层——铺满面板（页眉 / 页签 / 播放栏都不铺，唱片主题也不进抽屉），Esc / 关闭键回退 */
+      if (view === 'report') {
+        return h('div', { className: 'dshm-panel', 'data-dshm-view': 'report' },
+          h(BgLayer, { bg, kind: 'panel', plain: true }),
+          h(ReportView, { t, history, useHistory, goBack, kind: reportKind === 'week' ? 'week' : 'year' }),
+          wechatNode, toastNode);
+      }
       if (record) {
         const label = settings ? t('settingsTitle') : view === 'artist' ? t('artistPageTitle') : tabs.find((tab) => tab.id === view)?.label;
         return h(React.Fragment, null,
@@ -19069,6 +19476,8 @@ const DRAG_THRESHOLD = 4;
         miniRect: null,
         /* 0.8.23：播放栏 / 迷你条 ··· 里的「歌词不对」是面板外的入口——记一个愿望，切到「正在播放」后把修正弹窗直接打开（一次性） */
         lyricsFix: false,
+        /* 耳朵年鉴：报告是年鉴（year）还是本周回声（week）；打开报告时由 openView 带进来 */
+        reportKind: null,
         /* 二十六期：音乐面板是否正挂载（用户正开着它）。true 时悬浮迷你条让位、走带由面板底部播放栏接管；
          * 面板卸载（切到别的面板）自动还回来。由 MusicPanel 的挂载 effect 维护，不持久化。 */
         panelActive: false,
