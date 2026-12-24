@@ -12220,7 +12220,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       [4, ['rptSongByPlays', '播放最多的歌', 'rptSongTimes', 'rptSongByTime', '听完最久的歌', 'rptSongMins', 'rptFootSong']],
       [5, ['rptRhythmLabel', 'rptRhythmHook', 'rptRhythmNight', 'rptFootRhythm']],
       [6, ['rptSliceLabel', 'rptSliceHook', 'rptFootSlice']],
-      [7, ['rptCraziestLabel', '138 playsUnit', 'rptCraziestHook', 'rptFootCraziest']],
+      [7, ['rptCraziestLabel', '>138<', 'playsUnit', 'rptCraziestHook', 'rptFootCraziest', 'data-rpt-count="138"']], /* 次数与单位分两个 <text>：数字滚动只改数字 */
       [8, ['rptReachLabel', '72.2%', 'rptReachHook', 'rptReachOnline', 'rptFootReach']],
       [9, ['rptStreakHook', 'rptStreakSub', 'rptOpener', 'rptFootStreak']],
       [10, ['rptSign_streak', '>恒<', 'rptSignMod', 'rptSignFoot_streak', 'rptSignYou']], /* 修饰词包在 {mods} 占位里，mock 的 t 不插值：只验键 */
@@ -12258,7 +12258,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     press('ArrowRight', 'ArrowRight'); press(' ', 'Space'); press('ArrowLeft', 'ArrowLeft');
     check(P + '→ / 空格 = 下一张、← = 上一张；空格不切播放、方向键不快进（全局快捷键让路）', fresh.length >= 2 && seekCalls.length === 0 && toggles === 0 && setCalls.filter((v) => typeof v === 'function').length === 3, JSON.stringify({ listeners: fresh.length, seek: seekCalls.length, toggles, sets: setCalls.length }));
     setCalls.length = 0; press('Home', 'Home'); press('End', 'End');
-    check(P + 'Home → 第 1 张、End → 末张', setCalls.includes(0) && setCalls.includes(11) && setCalls.filter((v) => typeof v === 'number').length === 2, JSON.stringify(setCalls));
+    check(P + 'Home → 第 1 张、End → 末张（各带一次方向）', setCalls.includes(0) && setCalls.includes(11) && setCalls.filter((v) => v === 1).length === 2 && setCalls.filter((v) => typeof v === 'number').length === 4, JSON.stringify(setCalls));
     setCalls.length = 0; find(tree, 'dshm-rpt-stage')[0].props.onWheel({ deltaY: 120 }); find(tree, 'dshm-rpt-stage')[0].props.onWheel({ deltaY: 120 });
     check(P + '滚轮下一翻（450ms 内只认一次）', setCalls.filter((v) => typeof v === 'function').length === 1, JSON.stringify(setCalls));
     press('Escape', 'Escape');
@@ -12423,6 +12423,23 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     check(P + '…末张：主按钮变「回到封面」，› 禁用、‹ 可用', text1(tree, 'dshm-rpt-primary') === 'rptBackToCover' && navBtn(tree, 'rptNext').props.disabled === true && navBtn(tree, 'rptPrev').props.disabled === false);
     setCalls.length = 0; find(tree, 'dshm-rpt-primary')[0].props.onClick();
     check(P + '…点「回到封面」→ 第 1 张', setCalls.includes(0), JSON.stringify(setCalls));
+    /* 14b) 动效钩子：大数字带 data-rpt-count（滚动只改 textContent）；年度字 / 印章 / 名字 / 封面年份带类名（元素动效）；卡片按页码重挂；拖拽 > 60px 翻页、否则回弹 */
+    rptPageDefault = 1; tree = render(); svg = svgOf(tree);
+    check(P + '动效钩子：时长卡的大数字带 data-rpt-count="94"、data-rpt-dec="0"', svg.includes('data-rpt-count="94"') && svg.includes('data-rpt-dec="0"'), svg.slice(svg.indexOf('data-rpt'), svg.indexOf('data-rpt') + 80));
+    rptPageDefault = 8; tree = render(); svg = svgOf(tree);
+    check(P + '…曲库覆盖的百分数带 data-rpt-count="72.2" dec=1 suffix=%', svg.includes('data-rpt-count="72.2"') && svg.includes('data-rpt-suffix="%"'), '');
+    rptPageDefault = 10; tree = render(); svg = svgOf(tree);
+    check(P + '…年度字卡：大字 .rpt-sign-char、印章内层 .rpt-sign-seal（外层定位）、名字 / 修饰词 .rpt-sign-name / .rpt-sign-mod', svg.includes('class="rpt-sign-char"') && svg.includes('class="rpt-sign-seal"') && svg.includes('class="rpt-sign-name"') && svg.includes('class="rpt-sign-mod"') && /<g transform="translate\([^)]*\) rotate\(-8\)"><g class="rpt-sign-seal"/.test(svg), '');
+    rptPageDefault = 0; tree = render(); svg = svgOf(tree);
+    check(P + '…封面年份带 .rpt-cover-year；卡片按页码 / 皮肤重挂（key）', svg.includes('class="rpt-cover-year"') && /^\d+:almanac:0$/.test(String(find(tree, 'dshm-rpt-card')[0].props.key)), String(find(tree, 'dshm-rpt-card')[0].props.key));
+    const stage = find(tree, 'dshm-rpt-stage')[0];
+    check(P + '拖拽：舞台有 pointerdown / move / up', typeof stage.props.onPointerDown === 'function' && typeof stage.props.onPointerMove === 'function' && typeof stage.props.onPointerUp === 'function');
+    setCalls.length = 0; stage.props.onPointerDown({ button: 0, clientX: 200 }); stage.props.onPointerMove({ clientX: 60 }); stage.props.onPointerUp();
+    check(P + '…往左拖 140px → 下一张（dir=1）', setCalls.includes(1) && setCalls.filter((v) => typeof v === 'function').length === 1, JSON.stringify(setCalls));
+    setCalls.length = 0; stage.props.onPointerDown({ button: 0, clientX: 60 }); stage.props.onPointerMove({ clientX: 120 }); stage.props.onPointerUp();
+    check(P + '…往右拖 60px（不到门槛）→ 不翻页', setCalls.length === 0, JSON.stringify(setCalls));
+    setCalls.length = 0; stage.props.onPointerDown({ button: 0, clientX: 60 }); stage.props.onPointerMove({ clientX: 140 }); stage.props.onPointerUp();
+    check(P + '…往右拖 80px → 上一张（dir=-1）', setCalls.includes(-1) && setCalls.filter((v) => typeof v === 'function').length === 1, JSON.stringify(setCalls));
     /* 15) 上新：没拆过 → 封条盖着封面（底下的卡虚着）、导航与操作行全部让路；点封条 → 拆（setUnsealing）并记 prefs.report.openedYear；拆过 → 直接翻 */
     localStorage.setItem('dsh-music.prefs', JSON.stringify({ ...(JSON.parse(keepPrefs || '{}')) }));
     rptPageDefault = 0; tree = render();
