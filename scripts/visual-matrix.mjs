@@ -37,14 +37,12 @@ function findChrome() {
 }
 
 function resolveReactScripts() {
-  const umdReact = join(repo, 'stage-ui/node_modules/react/umd/react.production.min.js')
-  const umdDom = join(repo, 'stage-ui/node_modules/react-dom/umd/react-dom.production.min.js')
+  const umdReact = join(repo, 'scripts/.smoke/vendor/react.production.min.js')
+  const umdDom = join(repo, 'scripts/.smoke/vendor/react-dom.production.min.js')
   if (existsSync(umdReact) && existsSync(umdDom)) {
     return ['/vendor/react.js', '/vendor/react-dom.js']
   }
-  const smokeBundle = join(repo, 'scripts/.smoke/react-bundle.js')
-  if (existsSync(smokeBundle)) return ['/vendor/react-bundle.js']
-  throw new Error('未找到 React UMD 或 scripts/.smoke/react-bundle.js')
+  throw new Error('未找到 React UMD（期望 scripts/.smoke/vendor/react*.production.min.js）')
 }
 
 function buildSilentWav(seconds = 10, sampleRate = 8000) {
@@ -381,15 +379,11 @@ function startMockServer(reactScripts) {
     }
     if (p === '/vendor/react.js') {
       res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' })
-      return res.end(readFileSync(join(repo, 'stage-ui/node_modules/react/umd/react.production.min.js')))
+      return res.end(readFileSync(join(repo, 'scripts/.smoke/vendor/react.production.min.js')))
     }
     if (p === '/vendor/react-dom.js') {
       res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' })
-      return res.end(readFileSync(join(repo, 'stage-ui/node_modules/react-dom/umd/react-dom.production.min.js')))
-    }
-    if (p === '/vendor/react-bundle.js') {
-      res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' })
-      return res.end(readFileSync(join(repo, 'scripts/.smoke/react-bundle.js')))
+      return res.end(readFileSync(join(repo, 'scripts/.smoke/vendor/react-dom.production.min.js')))
     }
     if (p === '/bundle/client/index.js') {
       res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' })

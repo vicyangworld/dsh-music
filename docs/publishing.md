@@ -13,28 +13,15 @@
 - `cordis.patch.yml` 的插件行 `name` 同步为新包名，`id` 仍为 `dsh-music`。
 - 数据目录 `~/.dsh/dsh-music/` 与 HTTP 路径 `/dsh-music/api/*` 是硬编码内部标识，**不随改名变化**，老用户数据零迁移。
 
-## 0. 首次建仓（批5 发布前必做，P1）
+## 0. 仓库初始化（已完成，历史记录）
 
-当前项目目录尚不是 git 仓库。首次发布前按序完成（建远程仓库属外部动作，须用户凭据经 `request_secret` 注入后进行）：
+> 本节记录 `0.3.0` 首次建仓步骤（仓库已在 `https://github.com/vicyangworld/dsh-music` 上初始化并持续迭代至 `0.8.32+`，此记录仅作参考）。
 
 ```bash
 # 仓库根
 git init -b main
-cat > .gitignore <<'EOF'
-node_modules/
-dist/
-*.tgz
-.DS_Store
-EOF
-git add -A
-git status   # 人工确认：无 token、无用户数据（~/.dsh/、~/Music/ 本就在仓库外）、无测试产物
-git commit -m "dsh-music 0.3.0"
-# 在用户 GitHub vicyangworld 名下建公开空仓库 dsh-music（gh repo create 或网页）
 git remote add origin https://github.com/vicyangworld/dsh-music.git
-git push -u origin main
 ```
-
-随后在仓库 Settings 开启 Discussions（分类按 community-design.md §4：Show & Tell / 每周主题 / Ideas / Q&A），并附 CODE_OF_CONDUCT.md。
 
 ## 1. 仓库结构
 
@@ -44,41 +31,41 @@ dsh-music/                     # 仓库根（GitHub: vicyangworld/dsh-music）
 │   ├── package.json           # 清单：version / repository / files / dsh.bundle / dsh.client
 │   ├── index.js               # Host 入口：export { apply, inject }
 │   ├── host/                  # Host 服务与 HTTP 路由
-│   ├── client/index.js        # Client 产物（单文件，无构建步骤）
+│   ├── client/index.js        # Client 产物（单文件 UMD，不依赖外部打包器）
 │   ├── locale/*.json          # 8 语插件详情 meta
-│   ├── icon.svg               # 原创图标
+│   ├── icon.png               # 原创图标
 │   ├── README.md              # npm / 市场卡片文案
+│   ├── spotify-sync/          # 内置 spotify-sync 脚本与授权脚本
 │   └── docs/                  # DETAIL.md + assets/（随包发布，meta.detail 指向此处）
 ├── docs/                      # 仓库文档（不随 npm 包发布）
 │   ├── publishing.md          # 本文件
-│   └── community-design.md    # 社区功能设计稿（0.3，本期仅设计）
-├── tests/                     # 打包 / 冷装 / 冷启动自检（baseline/ 除外）
-├── scripts/                   # 各批次隔离测试与冒烟
+│   ├── borrow-from-panel.md   # 已借记录与许可证边界
+│   ├── dsh-music-panel-借鉴清单.md
+│   └── …                      # 设计、实施方案与跃迁路线图
+├── tests/                     # node:test 套件 + 打包 / 冷装 / 冷启动自检
+├── scripts/                   # verify-all.mjs、visual-matrix.mjs 与各类独立冒烟脚本
 ├── README.md / LICENSE / .gitignore
 ```
 
 要点：**npm 包根是 `bundle/`**，`package.json` 的 `files` 相对 `bundle/` 解析；仓库根 `docs/` 不进包。插件详情页正文是 `bundle/docs/DETAIL.md`（随包），由 `locale/*.json` 的 `meta.detail` 指向。
 
-**隐私排除（.gitignore，红线：历史/缓存仅存本地）**：验收证据 `docs/verification-*`、审计 `docs/distribution-*`、`docs/reco-diversity.md`、测试基线 `tests/baseline/`（用户真实曲库清单与 token 元数据快照）、内部团队文档 `GOAL/TEAM/HANDOFF/PRD/CONSTRAINTS.md`、`.memsearch/` 一律不进公开仓库——它们含用户收听数据、GUI 截图与本机路径。验收证据仍留本地供 group_goal 核查。
+**隐私排除（.gitignore，红线：历史/缓存仅存本地）**：`docs/verification-*`、`docs/distribution-*`、`docs/reco-diversity.md`、测试基线 `tests/baseline/`、`.memsearch/` 一律不进公开仓库。
 
 ## 2. 发布前检查（必须全绿）
 
 在仓库根执行：
 
 ```bash
-# 1) 包清单 / 详情页 / 图片 / README / 元数据
-node tests/packaging-check.mjs        # 期望 ALL PASS
+# 1) 唯一全量验证入口（含语法、import 图、拼音表一致性、node:test、client-render-smoke、packaging-check、cold-install-smoke）
+node scripts/verify-all.mjs
 
-# 2) Host 真实 import 图（34 模块）+ apply/inject
-node scripts/import-smoke.mjs         # 期望 OK
+# 2) 离线真实 Chrome 视觉矩阵巡检（12 帧 PNG + DOM 布局校验）
+node scripts/visual-matrix.mjs
 
-# 3) 冷装：对真实 tgz 解包目录做完整校验
+# 3) 独立包清单与冷装目录复核（如需单独验证 tgz）
 npm pack ./bundle --pack-destination /tmp/dshm-pack
-mkdir -p /tmp/dshm-cold && tar -xzf /tmp/dshm-pack/vicyangorg-dsh-music-0.3.0.tgz -C /tmp/dshm-cold
+mkdir -p /tmp/dshm-cold && tar -xzf /tmp/dshm-pack/vicyangorg-dsh-music-*.tgz -C /tmp/dshm-cold
 node tests/cold-install-smoke.mjs /tmp/dshm-cold/package   # 期望 ALL PASS
-
-# 4) 包内容确认（DETAIL + 4 图 + README + client）
-npm pack --dry-run --json ./bundle | head -40
 ```
 
 同时确认：`name=@vicyangorg/dsh-music` 且 `publishConfig.access=public`；版本号只在 `bundle/package.json`（`cordis.patch.yml` 不写版本）；`repository/homepage/bugs` 指向 `github.com/vicyangworld/dsh-music`；`private:false`、`license: MIT`、`engines.dsh` 仍与当前 DSH 兼容。

@@ -1,7 +1,7 @@
 /** 推荐引擎（传统算法版，用户 2026-11-12 拍板：彻底去掉 LLM，绕开配额/内容过滤）：
  * 收听历史+曲库画像 → MusicBrainz 候选发现（browse recordings / artist-rels / tag 检索 / 代表曲目池）
  * → 70/30 配额装配（7 相近 + 3 探索，探索轴轮换 + 意外之喜位）→ 逐首联网核实 → 自动补位 → 本地留档。
- * 不依赖任何 LLM 服务；llm.js 保留但不再被引用。
+ * 不依赖任何 LLM 服务（彻底无大模型逻辑）。
  * 推荐记录只存本地 ~/.dsh/dsh-music/reco-history.json；核实缓存 cache/verifications/；发现缓存 cache/reco/。
  * 导出：createReco({history, library, storage, config, logger, platforms}) + registerRecoRoutes()。
  * 磐石接线（bundle/host/main.js，属其写范围）：

@@ -6,9 +6,9 @@
  * 把「验证」集中在这里，是为了让「验证过再存档」有唯一入口：AGENTS.md 里只写这一条命令。
  *
  * 三档步骤：
- *   默认跑  —— 不依赖环境、不吃本机数据、期望不过时的全部测试
+ *   默认跑  —— 不依赖环境、不吃本机数据的全部测试
  *   --all   —— 连「吃本机数据」（scan-test / v2b3 的断言跟着 ~/Music 漂移）
- *              「期望过时待更新」（s4-d1d2 / v5-d1）「需要跑起来的 DSH」也一起跑
+ *              与「需要跑起来的 DSH」也一起跑
  *   --quick —— 跳过最慢的三道（打包自检、冷装冒烟、面板渲染冒烟）
  *   --with-routes —— 额外跑 scripts/verify-routes.sh（默认连 127.0.0.1:53079）
  *
@@ -25,7 +25,7 @@ const quick = process.argv.includes('--quick')
 const all = process.argv.includes('--all')
 const withRoutes = process.argv.includes('--with-routes')
 
-// 每步 = { name, cmd, args, slow?, data?, stale?, live? }；cmd 为 'node' 时统一补 npm 缓存目录（沙箱里 npm pack 要写 /tmp）
+// 每步 = { name, cmd, args, slow?, data?, live? }；cmd 为 'node' 时统一补 npm 缓存目录（沙箱里 npm pack 要写 /tmp）
 const env = { ...process.env, npm_config_cache: '/tmp/dshm-npm-cache', npm_config_logs_dir: '/tmp/dshm-npm-logs' }
 const nodeTests = readdirSync(join(repo, 'tests')).filter((f) => f.endsWith('.test.mjs'))
   .map((f) => join('tests', f))
@@ -48,11 +48,9 @@ const steps = [
     'v7b2-test', 'v7b2-starter-smoke', 'v8-taste-test',
   ].map((n) => ({ name: n, cmd: 'node', args: [join('scripts', n + '.mjs')] })),
 
-  // ---- 吃本机数据 / 期望过时 / 需要活体 DSH：默认跳过，--all 才跑 ----
+  // ---- 吃本机数据 / 需要活体 DSH：默认跳过，--all 才跑 ----
   { name: 'scan-test（断言跟着 ~/Music 漂移）', cmd: 'node', args: ['scripts/scan-test.mjs'], data: true },
   { name: 'v2b3-test（断言跟着 ~/Music 漂移）', cmd: 'node', args: ['scripts/v2b3-test.mjs'], data: true },
-  { name: 's4-d1d2-retest（期望过时 + 需活体 DSH）', cmd: 'node', args: ['tests/s4-d1d2-retest.mjs'], stale: true, live: true },
-  { name: 'v5-d1-playall-retest（期望过时：十三期已改随机起播语义）', cmd: 'node', args: ['tests/v5-d1-playall-retest.mjs'], stale: true },
 
   // ---- 最慢的三道：面板渲染冒烟、打包自检、冷装冒烟 ----
   { name: 'client-render-smoke', cmd: 'node', args: ['scripts/client-render-smoke.mjs'], slow: true },
@@ -67,7 +65,7 @@ const steps = [
 let pass = 0, fail = 0, skipped = 0
 const failures = []
 for (const step of steps) {
-  const skip = (step.slow && quick) || (step.data && !all) || (step.stale && !all) || (step.live && !all && !withRoutes)
+  const skip = (step.slow && quick) || (step.data && !all) || (step.live && !all && !withRoutes)
   if (skip) { console.log(`SKIP ${step.name}`); skipped++; continue }
   const label = step.name.padEnd(46, ' ')
   const t0 = Date.now()
@@ -87,6 +85,6 @@ for (const step of steps) {
   else { fail++; failures.push(step.name); console.log(`FAIL ${label} ${secs}s (exit ${r.status})`) }
 }
 
-console.log(`\n${fail === 0 ? '全部通过' : '有失败'}：通过 ${pass} · 失败 ${fail} · 跳过 ${skipped}${all ? '' : '（--all 连本机数据 / 过时 / 活体步骤一起跑）'}`)
+console.log(`\n${fail === 0 ? '全部通过' : '有失败'}：通过 ${pass} · 失败 ${fail} · 跳过 ${skipped}${all ? '' : '（--all 连本机数据 / 活体步骤一起跑）'}`)
 if (failures.length) console.log('失败步骤：\n  - ' + failures.join('\n  - '))
 process.exit(fail === 0 ? 0 : 1)

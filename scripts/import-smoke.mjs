@@ -22,7 +22,7 @@ if (entry) {
   if (!Array.isArray(entry.inject) || !entry.inject.includes('webServer')) failures.push('bundle/index.js 的 inject 未包含 webServer')
 }
 
-// host 根与子目录模块（排除测试/脚本类 .mjs：reco-test、diversity-report 等）
+// host 根与子目录模块（排除单独手跑的测试模块 reco-test.mjs）
 const modules = [
   'main.js', 'storage.js', 'library.js', 'playback.js', 'routes.js', 'history.js',
   'download.js', 'sync.js', 'manage.js', 'trash.js', 'search.js', 'likes.js', 'preview.js', 'playlists.js',

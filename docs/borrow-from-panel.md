@@ -214,7 +214,7 @@
 
 > 借鉴清单 §3.15。只借思路：「句子数据里保留词级时间，当前句按词亮」。对方的逐字解析（`src/client/utils/lyrics/**`）和歌词舞台来自 Folia（AGPL-3.0-only），一行没搬——TTML 解析和高亮都是自己写的。
 
-`bundle/host/metadata/amll.js` 把 TTML 解析成句子 + 词：每个带时间的 span 一个词 `{ t, d, text }`，和声容器不占词、翻译整段跟在前一个词后面、没时间的字借用外层的时间；句子文字与从前一致。`bundle/client/index.js` 里 `wordFill`（一个词唱了几成，纯规则，进 `player.rules`）、`useFinePosition`（播放位置两次更新之间按墙钟外推，60ms 一步，只在播放中且当前句带词时起定时器）、`LyricWords`（底字 + 盖在上面的「已唱」层，`clip-path` 按进度露出）。和对方的三处不同：① 对方有 17 种歌词舞台和用户可调的歌词偏移，这里只做面板 / 唱片主题里的逐字高亮；② 对方解析 YRC / QRC / TTML / KRC 四种格式，这里只有 AMLL 的 TTML 一种；③ 对方的扫词和行高亮共用一个偏移时钟，这里没有偏移这一层，词的进度直接由播放位置外推。
+`bundle/host/metadata/amll.js` 把 TTML 解析成句子 + 词：每个带时间的 span 一个词 `{ t, d, text }`，和声容器不占词、翻译整段跟在前一个词后面、没时间的字借用外层的时间；句子文字与从前一致。`bundle/client/index.js` 里 `wordFill`（一个词唱了几成，纯规则，进 `player.rules`）、`useFinePosition`（播放位置两次更新之间按墙钟外推，60ms 一步，只在播放中且当前句带词时起定时器）、`LyricWords`（底字 + 盖在上面的「已唱」层，`clip-path` 按进度露出）。和对方的三处不同：① 对方有 17 种歌词舞台和用户可调的歌词偏移，这里只做面板内的逐字高亮；② 对方解析 YRC / QRC / TTML / KRC 四种格式，这里只有 AMLL 的 TTML 一种；③ 对方的扫词和行高亮共用一个偏移时钟，这里没有偏移这一层，词的进度直接由播放位置外推。
 
 ### 33. 一键验证 + AGENTS.md（§4.3）— ✅ 已落地（2026-12-10，`68c426a`）
 

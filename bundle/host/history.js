@@ -4,8 +4,7 @@
  * 曲库曲的 trackId 必须存在于索引（S1-003）；在线曲（origin:'online'）没进曲库，
  * 由客户端带一份 snapshot（title/artist/album/coverUrl/duration）落库。
  * 五期：GET /api/history/stats 只读聚合（totalSeconds 按 时长×完整度 估算）。
- * 图表模式：同一接口带 range 时走 chartStats（按范围切窗 + 和上一周期对比），不带 range 的那份聚合原样不动；
- * 口径见 docs/收听统计图表模式-设计方案.md。
+ * 图表模式：同一接口带 range 时走 chartStats（按范围切窗 + 和上一周期对比），不带 range 的那份聚合原样不动。
  * 四十二期（高粘玩法一期）：chartStats 多带 titles（听歌头衔：完整主义者 / 跳歌船长 / 夜猫听众……按窗口里的真实数据判，
  * 每条带算它的那个数，客户端只负责翻译）；GET /api/history/memories 给「那年今日」（N 年前 / 1 个、6 个月前的今天听过的歌）。
  *  两者都只读本地、不落盘，数据地图不用改。
@@ -397,7 +396,7 @@ export function createHistory({ storage, library, logger, io = { appendFile, rea
     return { totals: cur.totals, daily, hourGrid, bins, songs: cur.songs, artists: cur.artists, albums: cur.albums, base }
   }
 
-  /** 图表模式的聚合（只读本地）。口径（docs/收听统计图表模式-设计方案.md §5）：
+  /** 图表模式的聚合（只读本地）。口径：
    *  - 本期 = [fromTs, toTs)，toTs 是明天零点；
    *  - 上一期 = 本期之前紧邻的等长窗口；记录起点晚于它的起点就不算可比（prev = null）；all 没有上一期；
    *  - prevDaily 是上一期整窗（给虚线对齐用）；

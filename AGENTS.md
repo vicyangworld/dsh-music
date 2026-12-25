@@ -9,7 +9,7 @@
 - **改哪类文件补哪类测试**：
   - `bundle/host/**` → 新增或扩 `tests/*.test.mjs`（node:test 风格）；
   - `bundle/host/main.js` 的装配 / 接线、新增路由或工具 → `tests/runtime-boot.test.mjs`（最小宿主里真调 `apply`：路由表、请求、停用清场；全程不出网）；
-  - `bundle/client/index.js` → `scripts/client-render-smoke.mjs` 加场景（该脚本 9800+ 行、1490 项，是客户端行为的唯一真凭据）；
+  - `bundle/client/index.js` → `scripts/client-render-smoke.mjs` 加场景（13000+ 行、1800+ 项，客户端核心渲染与状态回归；i18n 字典校验在 `tests/client-i18n.test.mjs`，视觉排版与截图标尺在 `scripts/visual-matrix.mjs`）；
   - `bundle/package.json` 的 `files` / `locale` / `docs/DETAIL.md` → `tests/packaging-check.mjs`；
   - 持久化存储加新文件 → 「清空插件数据」的地图（`bundle/host/data-map.js` 的 `HOST_PATHS` / `CLIENT_STORAGE` / `CLIENT_SESSION_KEYS`）+ 给对应 store 加只清内存的 `forget()`；漏了 `tests/data-map.test.mjs` 就红。
 - **许可证红线**：`dsh-music-panel/`（本地克隆）与其上游 Folia 是 AGPL-3.0-only，本插件 MIT——**只借思路、行为规格、常数、接口形状，代码自己写**；能照搬的唯一例外是登记过的镜像 / 适配层（见 `docs/borrow-from-panel.md`）。
@@ -19,13 +19,14 @@
 ## 验证命令
 
 ```bash
-node scripts/verify-all.mjs            # 全量（不含本机数据 / 活体 DSH / 过时步骤）
+node scripts/verify-all.mjs            # 全量（不含本机数据 / 活体 DSH）
 node scripts/verify-all.mjs --quick    # 跳过最慢的三道（打包自检、冷装冒烟、面板渲染冒烟）
-node scripts/verify-all.mjs --all      # 连「吃本机数据」「期望过时」「需活体 DSH」一起跑
+node scripts/verify-all.mjs --all      # 连「吃本机数据」「需活体 DSH」一起跑
 node scripts/verify-all.mjs --with-routes  # 额外跑 scripts/verify-routes.sh（要 DSH 在跑，默认 127.0.0.1:53079）
+node scripts/visual-matrix.mjs         # 离线真实 Chrome 视觉矩阵巡检（12 帧 PNG + DOM 布局校验）
 ```
 
-步骤分档的原因：`scan-test` / `v2b3-test` 的断言跟着 `~/Music` 漂移（本机多了歌就红），`s4-d1d2-retest` / `v5-d1-playall-retest` 的期望停在旧版本行为（活体端点也要跑起来的 DSH），`verify-routes.sh` 要 DSH 在跑——这三组不进默认全量，否则每次验证都「假红」。`cold-start-audit` 只审计不判失败（恒 exit 0）。
+步骤分档的原因：`scan-test` / `v2b3-test` 的断言跟着 `~/Music` 漂移（本机多了歌就红），`verify-routes.sh` 要 DSH 在跑——这两组不进默认全量，否则每次验证都「假红」。`cold-start-audit` 只审计不判失败（恒 exit 0）。
 
 ## 结构
 
@@ -34,13 +35,12 @@ bundle/            npm 包根（@vicyangorg/dsh-music，MIT，"type": "module"�
   package.json     版本号、files 白名单、engines.dsh
   index.js         Host 入口（Cordis 插件 name="music"）
   host/            Host：Node 侧——曲库扫描、标签、歌词、在线源、下载、诊断、HTTP 路由
-  client/index.js  Client：浏览器侧（单文件，16000+ 行；面板 / 播放器 / 歌词 / 设置）
+  client/index.js  Client：浏览器侧（单文件产物，20900+ 行；面板 / 播放器 / 歌词 / 设置）
   locale/*.json    八语插件元数据（meta.title/description/detail）
   docs/            随包的 DETAIL.md + 截图
-scripts/           构建与验证脚本（verify-all.mjs 是唯一验证入口；其余是被它的步骤）
+scripts/           构建与验证脚本（verify-all.mjs 是唯一验证入口，visual-matrix.mjs 为视觉回归）
 tests/             node:test 套件（*.test.mjs）+ 独立测试脚本 + 冷装/打包自检
-docs/              中文文档：借鉴清单、发布手册、验证记录（gitignored）等
-A_other/           非插件资料（设计、上游参照）
+docs/              中文文档：借鉴清单、发布手册、设计/实施方案与路线图（verification-* 为 gitignored）
 dsh-music-panel/   面板参照（AGPL，本地克隆，只读）
 ```
 
@@ -52,4 +52,4 @@ dsh-music-panel/   面板参照（AGPL，本地克隆，只读）
 - [借鉴清单](docs/dsh-music-panel-借鉴清单.md)（23 条，按先后排好）
 - [已借记录](docs/borrow-from-panel.md)（落地项 + 许可证提醒）
 - [发布流程](docs/publishing.md)
-- [CHANGELOG](CHANGELOG.md)
+- [品质与体验跃迁路线图](docs/品质与体验跃迁路线图.md)
