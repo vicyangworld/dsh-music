@@ -329,7 +329,25 @@ ${scriptTags}
           const r = c.getBoundingClientRect();
           return { cls: c.parentElement ? c.parentElement.className : '', w: c.width, h: c.height, rectW: Math.round(r.width), rectH: Math.round(r.height) };
         });
-        return { errors: window.__errors.slice(), brokenImgs, overflowX, canvases };
+        const layoutIssues = [];
+        for (const btn of document.querySelectorAll('.dshm-seg-btn')) {
+          const r = btn.getBoundingClientRect();
+          if (r.height > 32) layoutIssues.push('seg-btn wrap h=' + Math.round(r.height) + ' text=' + btn.textContent);
+          if (btn.scrollHeight > btn.clientHeight + 2) layoutIssues.push('seg-btn clip sh=' + btn.scrollHeight + ' ch=' + btn.clientHeight);
+        }
+        const cnt = document.querySelector('.dshm-listbar-count');
+        if (cnt && cnt.getBoundingClientRect().height > 26) {
+          layoutIssues.push('listbar-count wrap h=' + Math.round(cnt.getBoundingClientRect().height));
+        }
+        const lb = document.querySelector('.dshm-listbar');
+        if (lb && lb.getBoundingClientRect().height > 92) {
+          layoutIssues.push('listbar too tall h=' + Math.round(lb.getBoundingClientRect().height));
+        }
+        const pbTitle = document.querySelector('.dshm-playbar-title');
+        if (pbTitle && pbTitle.getBoundingClientRect().width < 24) {
+          layoutIssues.push('playbar-title squeezed w=' + Math.round(pbTitle.getBoundingClientRect().width));
+        }
+        return { errors: window.__errors.slice(), brokenImgs, overflowX, canvases, layoutIssues };
       },
     };
 
@@ -602,9 +620,9 @@ async function main() {
       const audit = await evalJs('window.__dshmVisual.audit()')
       const { data } = await cdp(ws, 'Page.captureScreenshot', { format: 'png' })
       writeFileSync(join(outDir, s.file), Buffer.from(data, 'base64'))
-      const ok = audit.errors.length === 0 && audit.brokenImgs.length === 0 && audit.overflowX <= 1
+      const ok = audit.errors.length === 0 && audit.brokenImgs.length === 0 && audit.overflowX <= 1 && (audit.layoutIssues || []).length === 0
       if (!ok) failed++
-      console.log(`${ok ? 'PASS' : 'FAIL'} ${s.file.padEnd(32, ' ')} overflowX=${audit.overflowX} imgsBad=${audit.brokenImgs.length} canvases=${audit.canvases.length} errs=${audit.errors.length}`)
+      console.log(`${ok ? 'PASS' : 'FAIL'} ${s.file.padEnd(32, ' ')} overflowX=${audit.overflowX} imgsBad=${audit.brokenImgs.length} canvases=${audit.canvases.length} layout=${(audit.layoutIssues || []).length} errs=${audit.errors.length}`)
       if (!ok) console.log('  DETAIL:', JSON.stringify(audit))
     }
     console.log(`\n视觉矩阵完成：共 ${shots.length} 帧，失败 ${failed} 帧 → ${outDir}`)

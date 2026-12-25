@@ -85,8 +85,8 @@ let rptGuessDefault = null; /* 先猜后揭：ReportView 的 useState(null) 换�
 let rptPlDefault = null; /* 歌单卡：ReportView 的 useState(false) 换成 { id } / { error }（consume-once） */
 /* 微信交流群弹窗 test hook：模拟二维码图片 404 触发 onError 后的占位态 */
 let wechatQrFailedDefault = false;
-/* 唱片模式推荐右翼 test hook：让 RecoView 的 recordAxis 默认切到指定分区（consume-once） */
-let recoRecordAxisDefault = null;
+/* 推荐页 test hook：让 RecoView 的 axis 默认切到指定分区（consume-once） */
+let recoAxisDefault = null;
 const React = {
   Fragment: 'Fragment',
   createElement: (type, props, ...children) => {
@@ -128,7 +128,7 @@ const React = {
     if (v === null && rptGuessDefault && hookCallerIs('useState', 'ReportView')) { v = rptGuessDefault; rptGuessDefault = null; }
     if (v === false && rptPlDefault && hookCallerIs('useState', 'ReportView')) { v = rptPlDefault; rptPlDefault = null; }
     if (v === false && wechatQrFailedDefault && hookCallerIs('useState', 'WechatGroupModal')) { v = true; wechatQrFailedDefault = false; }
-    if (v === 'today' && recoRecordAxisDefault && hookCallerIs('useState', 'RecoView')) { v = recoRecordAxisDefault; recoRecordAxisDefault = null; }
+    if (v === 'today' && recoAxisDefault && hookCallerIs('useState', 'RecoView')) { v = recoAxisDefault; recoAxisDefault = null; }
     /* 0.8.23 test hooks (consume-once; only meaningful when the panel / dialog is rendered in isolation) */
     if (v === false && lyricsFixOpen) { lyricsFixOpen = false; v = true; }
     if (v && typeof v === 'object' && v.status === 'loading' && Array.isArray(v.list) && v.meta === null && lyricsFixCands) { v = lyricsFixCands; lyricsFixCands = null; }
@@ -935,7 +935,7 @@ check('reco row artist clickable', has(recoTree, (n) => cls(n) === 'dshm-srow-ar
     segTabs.map((b) => b.props['data-reco-tab']).join(','));
 
   /* 新歌 tab 空态 → 统一 EmptyState + .dshm-reco-cta（点一下只刷 new 轴） */
-  recoRecordAxisDefault = 'new';
+  recoAxisDefault = 'new';
   const newEmptyTree = expand(music(baseProps));
   const newCta = byClass(newEmptyTree, 'dshm-reco-cta')[0];
   check('reco: empty new tab renders EmptyState with recoSectionEmpty and refresh CTA (no .dshm-col-end)',
@@ -954,14 +954,14 @@ check('reco row artist clickable', has(recoTree, (n) => cls(n) === 'dshm-srow-ar
   const savedRecoEnd = recoState;
   recoState = { ...recoState, sections: { ...recoState.sections,
     new: [{ title: '新曲', artist: '新歌手', coverUrl: null }, { title: '新曲2', artist: '新歌手', coverUrl: null }] } };
-  recoRecordAxisDefault = 'new';
+  recoAxisDefault = 'new';
   const newFilledTree = expand(music(baseProps));
   check('reco: populated new tab renders cover wall cleanly with no EmptyState or end zone',
     byClass(newFilledTree, 'dshm-song').length === 2 && !has(newFilledTree, (n) => cls(n) === 'dshm-state') && byClass(newFilledTree, 'dshm-col-end').length === 0);
   recoState = savedRecoEnd;
 
   /* 歌手 tab 有内容 → 圆形头像墙，无收口区 */
-  recoRecordAxisDefault = 'artist';
+  recoAxisDefault = 'artist';
   const artistTree = expand(music(baseProps));
   check('reco: artist tab renders avatar grid with no end zone',
     byClass(artistTree, 'dshm-ava').length === 1 && byClass(artistTree, 'dshm-col-end').length === 0);
@@ -1008,7 +1008,7 @@ const loaders = walk(spinColTree).filter((n) => cls(n) === 'dshm-col-loading');
 check('refreshing active tab shows its loader and disables its refresh button',
   loaders.length === 1 && walk(spinColTree).filter((n) => /dshm-col-refresh/.test(cls(n)) && n.props.disabled).length === 1,
   'count=' + loaders.length);
-recoRecordAxisDefault = 'artist';
+recoAxisDefault = 'artist';
 const otherTabTree = expand(music(baseProps));
 check('refreshing today keeps other tabs unaffected (no loader, refresh enabled)',
   walk(otherTabTree).filter((n) => cls(n) === 'dshm-col-loading').length === 0
@@ -1093,14 +1093,9 @@ check('hero shows title + first-run note + three selling points', has(firstTree,
 check('first-run foot: skip + finish', has(firstTree, (n) => cls(n) === 'dshm-wbtn dshm-wbtn-primary' && (n.children || []).includes('welcomeFinish'))
   && has(firstTree, (n) => cls(n) === 'dshm-wbtn' && (n.children || []).includes('welcomeSkip')));
 const sectionIds = walk(firstTree).filter((n) => cls(n) === 'dshm-set-section').map((n) => (n.props || {})['aria-label']);
-check('first-run sections in order: liked / taste / library (三十期：theme section closed by default — THEME_SETTINGS_OPEN=false)', JSON.stringify(sectionIds) === JSON.stringify(['setLikedTitle', 'setTasteTitle', 'setLibTitle'])
+check('first-run sections in order: liked / taste / library (no retired theme switcher)', JSON.stringify(sectionIds) === JSON.stringify(['setLikedTitle', 'setTasteTitle', 'setLibTitle'])
   && !has(firstTree, (n) => (n.props || {})['data-theme-choice']),
   JSON.stringify(sectionIds));
-const firstTreeOpen = expand(music({ ...baseProps, useOnboarding: (sel) => sel(firstRunSnap), themeSettingsOpen: true }));
-check('…with themeSettingsOpen=true the first-run page gains the theme section (4 sections, two swatches)', (() => {
-  const ids = walk(firstTreeOpen).filter((n) => cls(n) === 'dshm-set-section').map((n) => (n.props || {})['aria-label']);
-  return JSON.stringify(ids) === JSON.stringify(['setLikedTitle', 'setTasteTitle', 'setLibTitle', 'themeTitle']) && walk(firstTreeOpen).filter((n) => (n.props || {})['data-theme-choice']).length === 2;
-})(), JSON.stringify(walk(firstTreeOpen).filter((n) => cls(n) === 'dshm-set-section').map((n) => (n.props || {})['aria-label'])));
 check('liked section = five provider rows: 网易云 / QQ 音乐 / 汽水音乐 / Spotify / Apple Music', walk(firstTree).filter(isCard).map((n) => n.props['data-provider']).join(',') === 'netease,qq,qishui,spotify,apple',
   walk(firstTree).filter(isCard).map((n) => n.props['data-provider']).join(','));
 svc.likedSync.selectTab('spotify');
@@ -1828,7 +1823,9 @@ const uiStoreEarly = svc.hooks && svc.hooks.ui;
       && /\.dshm-playbar\{[^}]*animation:dshm-playbar-in \.22s ease-out;\}/.test(src)
       && /\.dshm-mini-fab,\.dshm-playbar,\.dshm-drawer/.test(src) && /\.dshm-playbtn,\.dshm-playbar-play,\.dshm-slider-thumb/.test(src)
       && !/#[0-9a-fA-F]{3,8}\b/.test(barRules)
-      && /@container \(max-width:560px\)\{\s*\.dshm-playbar\{height:84px;[^}]*grid-template-rows:minmax\(0,1fr\) 24px;/.test(src);
+      && /@container \(max-width:560px\)\{\s*\.dshm-playbar\{height:84px;[^}]*grid-template-rows:minmax\(0,1fr\) 24px;/.test(src)
+      && /\.dshm-playbar-info\{grid-column:1 \/ var\(--dshm-playbar-info-end,-1\);\}/.test(src)
+      && /--dshm-playbar-info-end:2;/.test(src);
   })());
   check('CSS: lyrics and controls are mutually exclusive on hover, keyboard focus and touch; control fade is opt-in and respects reduced motion', (() => {
     const r = src.slice(src.indexOf('@keyframes dshm-playbar-in'), src.indexOf('@container (max-width:760px)', src.indexOf('@keyframes dshm-playbar-in')));
@@ -2036,14 +2033,9 @@ check('方案 A 老用户设置页：左侧 5 项垂直导航（sync / library /
     setCalls.slice(navBefore).includes('library') && setCalls.slice(navBefore).includes('data') && setCalls.slice(navBefore).includes('playback'));
 }
 const appTabTree = renderRetTab('appearance');
-check('外观页签默认不渲染主题分节（THEME_SETTINGS_OPEN 关着）',
+check('外观页签不渲染已清退的界面主题分节，仅保留背景预设、天气与小蓝鱼',
   !has(appTabTree, (n) => (n.props || {})['data-theme-choice'] || (n.props || {})['aria-label'] === 'themeTitle')
   && has(appTabTree, (n) => (n.props || {})['aria-label'] === 'bgTitle'));
-const openSettingsTree = renderRetTab('appearance', { themeSettingsOpen: true });
-check('…with themeSettingsOpen=true 外观页签出现「界面主题」分组（经典默认选中）', (() => {
-  const sw = walk(openSettingsTree).filter((n) => (n.props || {})['data-theme-choice']);
-  return has(openSettingsTree, (n) => (n.props || {})['aria-label'] === 'themeTitle') && sw.length === 2 && sw[0].props['aria-checked'] === true;
-})());
 check('first-run wizard keeps the card/foot layout and only loses the icon chips', !/dshm-set-head-icon/.test(src)
   && /\.dshm-settings-first \.dshm-set-body\{display:contents;\}/.test(src));
 const backBtn = walk(realSettingsTree).find((n) => cls(n) === 'dshm-set-back');
@@ -2685,9 +2677,12 @@ check('likes tab renders the shared ListBar as a single row and none of the old 
   && inBar((n) => n.type === 'button' && cls(n).includes('dshm-mode-cycle'))
   && !inBar((n) => n.type === 'select'),
   JSON.stringify(likesBar ? walk(likesBar).filter((n) => n.type === 'button').map((b) => cls(b)) : null));
-check('ListBar CSS keeps one row (flex-wrap:nowrap), the ghost search flexes to fill the middle, chips are 32px tall (the group <select> is gone)',
+check('ListBar CSS keeps one row (flex-wrap:nowrap) on desktop, ghost search flexes, 32px chips, and wraps crisply with nowrap seg pills/count under 600px',
   /\.dshm-listbar\{[^}]*flex-wrap:nowrap/.test(src) && /\.dshm-listbar \.dshm-search\{[^}]*flex:1 1 120px/.test(src)
-  && /\.dshm-listbar \.dshm-search\{[^}]*background:transparent/.test(src) && /\.dshm-listbar \.dshm-chipbtn\{height:32px/.test(src) && !/\.dshm-select/.test(src));
+  && /\.dshm-listbar \.dshm-search\{[^}]*background:transparent/.test(src) && /\.dshm-listbar \.dshm-chipbtn\{height:32px/.test(src) && !/\.dshm-select/.test(src)
+  && /\.dshm-listbar-count\{white-space:nowrap;flex:none;\}/.test(src)
+  && /\.dshm-seg-btn\{[^}]*white-space:nowrap;flex:none;/.test(src)
+  && /@container \(max-width:600px\)\{\s*\.dshm-listbar\{flex-wrap:wrap;/.test(src));
 /* 顶栏设置已有「喜欢列表同步」一节：喜欢页头不再放齿轮（与顶栏设置重复，用户要求删除） */
 const likedEntry = walk(srcTree2).find((n) => n.type === 'button' && n.props['aria-label'] === 'setLikedTitle');
 check('likes tab header has NO 「喜欢列表同步」gear (duplicate of the top settings gear)', !likedEntry && !inBar((n) => n.type === 'button' && n.props['aria-label'] === 'setLikedTitle'), JSON.stringify(likesBar ? walk(likesBar).filter((n) => n.type === 'button').map((b) => b.props['aria-label'] || b.props.title || cls(b)) : null));
@@ -4703,66 +4698,33 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     && /\.dshm-removed-del\{color:var\(--dsw-alias-state-error-primary\);\}/.test(src) && /\.dshm-toast-error \.dshm-toast-icon\{color:var\(--dsw-alias-state-error-primary\);\}/.test(src));
 }
 
-/* Theme selection and record playback use the production components. */
+/* Retired record theme checks: zero leftover symbols/CSS/locale keys, and legacy prefs.theme='record' boots cleanly to library while preserving BG_PRESETS 'vinyl'. */
 {
-  const store = svc.ui;
-  store.set({ view: 'settings', theme: 'classic', settingsFromTheme: 'classic', navStack: [{ view: 'library' }], settingsSection: 'appearance', firstRun: false });
-  const props = { ...baseProps, useUi: (selector) => selector(store.getSnapshot()), themeSettingsOpen: true };
-  const render = () => expand(music(props));
-  const find = (tree, predicate) => walk(tree).find(predicate);
-  /* 三十期：默认（不传 themeSettingsOpen）设置页没有主题分节——经典主题与唱片主题（sheet）都没有；入口关着不等于唱片舞台不可用 */
-  check('三十期: by default the settings page carries no theme section (classic) and none in the record sheet either', (() => {
-    const closedClassic = walk(expand(music({ ...baseProps, useUi: (sel) => sel({ ...store.getSnapshot(), theme: 'classic' }) })));
-    const closedRecord = walk(expand(music({ ...baseProps, useUi: (sel) => sel({ ...store.getSnapshot(), theme: 'record', settingsFromTheme: 'record' }) })));
-    return !closedClassic.some((n) => (n.props || {})['data-theme-choice'] || (n.props || {})['aria-label'] === 'themeTitle')
-      && !closedRecord.some((n) => (n.props || {})['data-theme-choice'] || (n.props || {})['aria-label'] === 'themeTitle')
-      && closedClassic.filter((n) => cls(n) === 'dshm-set-nav-btn').length === 5
-      && /const THEME_SETTINGS_OPEN = false;/.test(src);
-  })(), 'src=' + /const THEME_SETTINGS_OPEN = (true|false);/.exec(src)?.[1]);
-  const options = walk(render()).filter((node) => node.props['data-theme-choice']);
-  check('theme settings use two keyboard-focusable swatches', options.length === 2 &&
-    options[0].props['aria-checked'] === true && options.every((node) => node.type === 'button'));
-  const keptTrack = svc.player.source.getSnapshot().track;
-  options[1].props.onClick();
-  check('record theme persists without resetting playback', store.getSnapshot().theme === 'record' &&
-    JSON.parse(localStorage.getItem('dsh-music.prefs')).theme === 'record' && svc.player.source.getSnapshot().track === keptTrack);
-  find(render(), (node) => node.props['aria-label'] === 'settingsBack').props.onClick();
-  check('exiting settings lands on the record stage', store.getSnapshot().view === 'record');
-  const stage = render();
-  check('record stage shows lyrics, seek arc, history, both lists and Playground',
-    ['dshm-record-disc', 'dshm-lyric-line', 'dshm-record-progress-input', 'dshm-record-recent', 'dshm-record-playground']
-      .every((name) => has(stage, (node) => cls(node).includes(name))) &&
-    walk(stage).filter((node) => cls(node) === 'dshm-record-wing').length === 2 &&
-    has(stage, (node) => node.children.includes('playgroundComing')));
-  const seek = find(stage, (node) => cls(node) === 'dshm-record-progress-input');
-  const positions = [];
-  const originalSeek = svc.player.seek;
-  svc.player.seek = (seconds) => positions.push(seconds);
-  seek.props.onKeyDown({ key: 'End', preventDefault: noop, stopPropagation: noop });
-  seek.props.onKeyDown({ key: 'Home', preventDefault: noop, stopPropagation: noop });
-  svc.player.seek = originalSeek;
-  check('the circular seek control supports Home and End', positions.join(',') === '200,0', positions.join(','));
-  find(stage, (node) => node.type === 'button' && node.children.includes('recordLibraryDetails')).props.onClick();
-  const library = render();
-  check('the record library sheet carries the existing search', has(library, (node) =>
-    node.props.role === 'dialog' && node.props['aria-label'] === 'tabLibrary') &&
-    has(library, (node) => node.type === 'input' && node.props.type === 'search'));
-  find(library, (node) => node.props['aria-label'] === 'recordClose').props.onClick();
-  find(render(), (node) => node.type === 'button' && node.props['aria-label'] === 'tabNowQueue').props.onClick();
-  check('the disc queue button opens the existing queue', store.getSnapshot().view === 'now' &&
-    has(render(), (node) => cls(node) === 'dshm-queue-list'));
-  svc.goBack();
-  find(render(), (node) => node.type === 'button' && node.props['aria-label'] === 'settingsTitle').props.onClick();
-  store.set({ settingsSection: 'appearance' });
-  const recordSettings = render();
-  check('record settings opens in a sheet with the saved theme selected',
-     has(recordSettings, (node) => node.props.role === 'dialog' && node.props['aria-label'] === 'settingsTitle') &&
-     has(recordSettings, (node) => node.props['data-theme-choice'] === 'record' && node.props['aria-checked'] === true));
-  find(recordSettings, (node) => node.props['data-theme-choice'] === 'classic').props.onClick();
-  find(render(), (node) => node.props['aria-label'] === 'settingsBack').props.onClick();
-  check('switching back restores the classic tabs', store.getSnapshot().view === 'library' &&
-    !has(render(), (node) => node.props['data-dshm-theme'] === 'record') &&
-    has(render(), (node) => cls(node) === 'dshm-tabs'));
+  const leftover = [
+    /\bTHEME_SETTINGS_OPEN\b/, /\bRecordStage\b/, /\bRecordDisc\b/, /\bRecordSheet\b/, /\bRecordArc\b/,
+    /\bThemeChoices\b/, /\bthemeHome\b/, /\bsettingsFromTheme\b/, /\brecordSearch\b/, /\brecordQueue\b/,
+    /\barcRadius\b/, /\.dshm-record-/, /\.dshm-theme-/, /data-theme-choice/,
+    /\b(themeTitle|themeClassic|themeRecord|playgroundComing|playgroundLab|playgroundPlaylist|playgroundBox|playgroundStory|recordLocal|recordLibraryDetails|recordRecoDetails|recordClose|playgroundPlaylistHint|playgroundBoxHint)\b/,
+  ].filter((re) => re.test(src));
+  check('record theme completely retired (zero dead JS/CSS/locale symbols; BG vinyl preset preserved)',
+    leftover.length === 0 && /id:\s*'vinyl',\s*nameKey:\s*'bgVinyl'/.test(src),
+    leftover.map((re) => re.source).join(','));
+
+  const keepPrefsBoot = localStorage.getItem('dsh-music.prefs');
+  localStorage.setItem('dsh-music.prefs', JSON.stringify({ miniVersion: 2, theme: 'record', bg: 'vinyl' }));
+  const bootSvc = {};
+  const bootDisposers = [];
+  mod.apply({
+    ...ctx,
+    effect: (fn) => { const r = fn(); if (typeof r === 'function') bootDisposers.push(r); return r; },
+    slots: { inject: ctx.slots.inject, register: (def) => { if (def.inject) bootSvc[def.id || def.key || def.name] = def.inject(); return { dispose: noop }; } },
+  });
+  const bootUi = bootSvc.music.hooks.ui.getSnapshot();
+  check('legacy localStorage prefs.theme="record" safely boots to library and preserves vinyl bg preset',
+    bootUi.view === 'library' && bootUi.bg === 'vinyl' && !('theme' in bootUi),
+    JSON.stringify({ view: bootUi.view, bg: bootUi.bg, hasTheme: 'theme' in bootUi }));
+  for (const d of bootDisposers) d();
+  if (keepPrefsBoot == null) localStorage.removeItem('dsh-music.prefs'); else localStorage.setItem('dsh-music.prefs', keepPrefsBoot);
 }
 
 /* 二十八期：♥ / 👎 逻辑关系全量复核（客户端服务层状态机 + 各界面按钮）+ 点推荐行的动效。
@@ -5021,14 +4983,6 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   store.set({ toast: { kind: 'mini', on: true, text: 'fresh', at: Date.now() } });
   expand(music({ ...baseProps, useUi: (sel) => sel(store.getSnapshot()) }));
   check('…a toast raised while the panel was unmounted is not replayed after 10s; a fresh one stays', staleGone && store.getSnapshot().toast && store.getSnapshot().toast.text === 'fresh');
-  /* 唱片主题的圆盘上也用同一个开关 */
-  store.set({ toast: null, theme: 'record', view: 'record', miniHidden: false, navStack: [] });
-  const discOn = walk(expand(music({ ...baseProps, useUi: (sel) => sel(store.getSnapshot()) }))).find((n) => cls(n).split(' ').includes('dshm-record-minitoggle'));
-  store.set({ miniHidden: true });
-  const discOff = walk(expand(music({ ...baseProps, useUi: (sel) => sel(store.getSnapshot()) }))).find((n) => cls(n).split(' ').includes('dshm-record-minitoggle'));
-  check('…record theme uses the same toggle on the disc: on = tinted + miniToggleOn, off = miniToggleOff', !!discOn && !!discOff
-    && cls(discOn).split(' ').includes('dshm-minitoggle-on') && discOn.props['aria-label'] === 'miniToggleOn' && parts(discOn).join(',') === 'rect,rect'
-    && !cls(discOff).split(' ').includes('dshm-minitoggle-on') && discOff.props['aria-label'] === 'miniToggleOff' && parts(discOff).join(',') === 'rect,rect,path');
   check('CSS: the on-state tint is token-only (brand-text + brand-primary color-mix), hover deepens it', /\.dshm-minitoggle-on,\.dshm-minitoggle-on:hover:not\(:disabled\)\{color:var\(--dsw-alias-brand-text\);background:color-mix\(in srgb,var\(--dsw-alias-brand-primary\) 16%,transparent\);\}/.test(src)
     && /\.dshm-minitoggle-on:hover:not\(:disabled\)\{background:color-mix\(in srgb,var\(--dsw-alias-brand-primary\) 26%,transparent\);\}/.test(src));
   localStorage.removeItem('dsh-music.prefs');
@@ -5099,13 +5053,16 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     return findEl(node.children, name);
   };
   const nowPropsFor = (lyr) => ({ ...baseProps, usePlayer: (sel) => sel(store.getSnapshot()), useLyrics: (sel) => sel(lyr) });
-  /* 唱片主题：LyricsPanel 常驻（无词 / 纯音乐状态的入口在这里验；正在播放页无词时自动切到队列，面板不渲染） */
-  const recordPropsFor = (lyr) => ({ ...nowPropsFor(lyr), useUi: (sel) => sel({ ...state, view: 'record', theme: 'record' }) });
   const panelElFor = (lyr, propsFor = nowPropsFor) => findEl(music(propsFor(lyr)), 'LyricsPanel');
   const panelOf = (lyr, propsFor) => expand(panelElFor(lyr, propsFor));
   const fixEntry = (tree) => walk(tree).find((n) => cls(n).split(' ').includes('dshm-lyricsfix-open') && (n.children || []).some((c) => typeof c === 'string' && c === 'lyricsFixOpen'));
   const chipBtns = (tree) => walk(tree).filter((n) => cls(n).split(' ').includes('dshm-chipbtn') && n.type === 'button');
   const ready = { trackId: 't1', status: 'ready', data: { source: 'lrclib', synced: true, lines: lyricsGetMock.lines, plain: 'p', picked: false, cand: null } };
+  const readyEl = panelElFor(ready);
+  const directPanelOf = (lyr) => expand(React.createElement(readyEl.type, {
+    t: baseProps.t, lyrics: baseProps.lyrics, player: baseProps.player,
+    useLyrics: (sel) => sel(lyr), usePlayer: (sel) => sel(store.getSnapshot()),
+  }));
   let panel = panelOf(ready);
   let open = fixEntry(panel);
   check('panel with lyrics shows the「歌词不对？」entry (aria-label, not hover-only)', !!open && open.props['aria-label'] === 'lyricsFixOpenAria' && !cls(open).includes('dshm-chipbtn-ghost'), open ? cls(open) : 'no entry');
@@ -5124,10 +5081,10 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       JSON.stringify(fetchBodies.slice(b).map((x) => x.url)));
   }
   const noneState = { trackId: 't1', status: 'ready', data: { source: 'none', message: '暂时没有找到歌词', lines: [], plain: '', instrumental: false } };
-  let btns = chipBtns(panelOf(noneState, recordPropsFor)).map(textOf);
+  let btns = chipBtns(directPanelOf(noneState)).map(textOf);
   check('no-lyrics state offers 重新查找 + 手动贴歌词', btns.length === 2 && btns.includes('lyricsSearchAgain') && btns.includes('lyricsFixManualEntry'), btns.join('|'));
   const instState = { trackId: 't1', status: 'ready', data: { source: 'instrumental', instrumental: true, lines: [], plain: '' } };
-  btns = chipBtns(panelOf(instState, recordPropsFor)).map(textOf);
+  btns = chipBtns(directPanelOf(instState)).map(textOf);
   check('instrumental state offers「这不是纯音乐？」(and no 重新查找)', btns.length === 1 && btns[0] === 'lyricsFixNotInstrumental', btns.join('|'));
   /* 无词时右栏自动切到队列（既有设计）：修正入口跟着到队列顶上，不能被藏起来 */
   const nowEl = (lyr) => findEl(music(nowPropsFor(lyr)), 'NowPlayingView');
@@ -5379,7 +5336,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   check('overlay inject wires openLyricsFix = 正在播放 + lyricsFix wish + selectPanel (mini bar lives outside the panel)',
     src.includes("openLyricsFix: () => { openView('now', { lyricsFix: true }); ctx.layout.selectPanel(PANEL_ID); }"));
   check('lyricsFix is a one-shot ui wish: initialised false and cleared by every openView unless passed as extra',
-    /miniRect: null,[\s\S]{0,200}lyricsFix: false,/.test(src) && src.includes("recordQueue: false, lyricsFix: false, ...restore, ...(extra || {})"));
+    /miniRect: null,[\s\S]{0,200}lyricsFix: false,/.test(src) && src.includes('ui.set({ view, navStack: stack, lyricsFix: false, ...restore, ...(extra || {}) });'));
   check('the new icon exists and is used by both entries (distinct from 👎)', (src.match(/IconLyricFix/g) || []).length >= 3 && src.includes("'data-lyricfix': 1") && /const IconLyricFix = makeIcon\(\[\s*\['path', \{ d: 'M4 5\.5h16M4 10\.5h9M4 15\.5h6' \}\]/.test(src));
   /* 愿望消费：MusicPanel 把 lyricsFix 传给 NowPlayingView；效果里开弹窗 + 调 onFixWishDone 清愿望 */
   {
@@ -5399,25 +5356,19 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
         JSON.stringify({ sets: sets.map((s) => (s && typeof s === 'object' ? 'obj' : s)), doneCalls }));
     }
   }
-  /* 紧凑头：正在播放（bare）不重复「歌词」标题、来源只显示名字、入口紧跟来源；唱片主题保留标题 + 👎 */
+  /* 紧凑头（统一无冗长标题）：正在播放不重复「歌词」标题、来源只显示名字、入口紧跟来源 */
   {
     const propsFor = (lyr, ui) => ({ ...baseProps, usePlayer: (sel) => sel(store.getSnapshot()), useLyrics: (sel) => sel(lyr), useUi: (sel) => sel(ui) });
     const headOf = (ui) => { const el = findEl(music(propsFor(readyLyr, ui)), 'LyricsPanel'); if (!el) return null; const tree = el.type(el.props); return { el, head: walk(tree).find((n) => cls(n).split(' ').includes('dshm-lyrics-head')) }; };
     const kidsOf = (head) => (head ? head.children : []).filter((c) => c != null && c !== false).map((c) => (typeof c === 'string' ? c : cls(c) + '{' + textOf(c) + '}'));
     const nowHead = headOf({ ...state, view: 'now' });
     const nowKids = kidsOf(nowHead && nowHead.head);
-    check('now-playing lyrics head is bare: no repeated「歌词」title, source shows only its name, entry follows the chip, hint last',
-      !!nowHead && nowHead.el.props.bare === true && cls(nowHead.head).includes('dshm-lyrics-head-bare')
+    check('now-playing lyrics head is compact: no repeated「歌词」title, source shows only its name, entry follows the chip, hint last',
+      !!nowHead && cls(nowHead.head).includes('dshm-lyrics-head-bare')
       && !nowKids.some((k) => k === 'lyricsTitle') && nowKids[0] === 'dshm-source-chip{lyricsSourceLrclib}' && nowKids[1] === 'dshm-lyricsfix-open{lyricsFixOpen}' && nowKids[2] === 'dshm-lyrics-hint{lyricsClickHint}'
       && nowHead.head.children[0].props.title === 'lyricsSource · lyricsSourceLrclib',
       nowKids.join(' | '));
     check('bare entry is a text button (no 👎 icon, no chip chrome)', !!nowHead && !(nowHead.head.children[1].children || []).some((c) => c && typeof c === 'object') && !cls(nowHead.head.children[1]).includes('dshm-chipbtn'));
-    const recHead = headOf({ ...state, view: 'record', theme: 'record' });
-    const recKids = kidsOf(recHead && recHead.head);
-    check('record theme keeps the「歌词」title, full source label and the 👎 chip button',
-      !!recHead && !recHead.el.props.bare && recKids.some((k) => k === 'lyricsTitle') && recKids.some((k) => k === 'dshm-source-chip{lyricsSource · lyricsSourceLrclib}')
-      && recKids.some((k) => k === 'dshm-lyricsfix-open dshm-chipbtn{lyricsFixOpen}') && !cls(recHead.head).includes('dshm-lyrics-head-bare'),
-      recKids.join(' | '));
     check('compact head CSS: bare head drops padding/weight, chips shrink to 11px, hint stays on the right',
       /\.dshm-lyrics-head-bare\{padding:0;font-weight:400;\}/.test(src) && /\.dshm-lyrics-head \.dshm-source-chip\{align-self:center;padding:1px 8px;font-size:11px;line-height:16px;\}/.test(src)
       && /\.dshm-lyrics-hint\{[^}]*font-size:11px;margin-left:auto/.test(src));
@@ -5662,7 +5613,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     !has(small, (n) => /\bdshm-hero\b/.test(cls(n))) && walk(small).filter((n) => cls(n).split(' ').includes('dshm-song')).length === 2
     && walk(small).filter((n) => /dshm-col-refresh/.test(cls(n))).length === 1);
   /* 歌手 tab：圆形头像墙，点开进歌手页 */
-  recoRecordAxisDefault = 'artist';
+  recoAxisDefault = 'artist';
   const artistView = renderNow();
   const avas = walk(artistView).filter((n) => cls(n) === 'dshm-ava');
   check('reco artists tab: avatar cards with genre hint, inside data-axis=artist section, no end zone',
@@ -5785,35 +5736,21 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       JSON.stringify(prefs().blindBox));
     for (let i = 0; i < 30 && warmSvc.source.getSnapshot().running; i++) await tick();
     warmSvc.source.set({ rows: [], pending: {}, running: false });
-    /* 6) 唱片模式右翼的行（SongRow）同样遮面 */
-    recoState = { ...recoState, sections: { today: [plain[0], surprise], artist: [], new: [] } };
-    uiStore.set({ view: 'record', theme: 'record', artistName: null, navStack: [], libTabWish: null, playlistGenWish: false });
-    localStorage.setItem('dsh-music.prefs', '{}');
-    const recTree = expand(music({ ...baseProps, useUi: (sel) => sel(uiStore.getSnapshot()) }));
-    const rows = walk(recTree).filter((n) => cls(n).split(' ').includes('dshm-srow'));
-    const myRow = rows.find((r) => cls(r).split(' ').includes('dshm-srow-mystery'));
-    check(P + '唱片模式右翼的行（SongRow）同样遮面：类名、歌名=神秘歌曲、线索、行尾（队列 / ♥ / 👎 / 入库标）不渲染、无理由行',
-      rows.length === 2 && !!myRow && has(myRow, (n) => cls(n).split(' ').includes('dshm-srow-title') && textOf(n) === 'blindBoxTitle')
-      && has(myRow, (n) => cls(n).split(' ').includes('dshm-srow-sub') && textOf(n) === 'blindBoxClue')
-      && !has(myRow, (n) => cls(n) === 'dshm-srow-tail') && !has(myRow, (n) => cls(n) === 'dshm-srow-slot') && noLeak(myRow),
-      JSON.stringify(rows.map((r) => cls(r))));
-    const coverRow = walk(myRow).find((n) => cls(n) === 'dshm-playcover');
-    check(P + '…行的封面键 title/aria 是盲盒提示', coverRow.props.title === 'blindBoxHint' && coverRow.props['aria-label'] === 'blindBoxHint');
-    /* 7) 今天这批没有意外之喜位 → 不遮面、也没有开关 */
-    uiStore.set({ view: 'reco', theme: 'classic', navStack: [] });
+    /* 6) 今天这批没有意外之喜位 → 不遮面、也没有开关 */
+    uiStore.set({ view: 'reco', navStack: [] });
     recoState = { ...recoState, sections: { today: plain, artist: [], new: [] } };
     tree = renderReco();
     check(P + '今天这批没有意外之喜位：没有遮面、顶栏没有「盲盒」开关',
       !has(tree, (n) => /-mystery\b/.test(cls(n))) && !walk(tree).some((n) => /\bdshm-blind-toggle\b/.test(cls(n))));
-    /* 8) 文案键成对 + 遮面样式在 */
+    /* 7) 文案键成对 + 遮面样式在 */
     const keyCount = (name) => (src.match(new RegExp('\\b' + name + ':', 'g')) || []).length;
-    const keys = ['statTitles', 'titleCompletist', 'titleSkipper', 'titleOwl', 'titleWanderer', 'titleLoyalist', 'titleMarathon', 'memTitle', 'memYearAgo1', 'memYearsAgo', 'memMonthAgo1', 'memHalfYearAgo', 'memReplay', 'memMore', 'blindBoxTitle', 'blindBoxClue', 'blindBoxTag', 'blindBoxHint', 'blindToggleHint', 'playgroundBoxHint'];
+    const keys = ['statTitles', 'titleCompletist', 'titleSkipper', 'titleOwl', 'titleWanderer', 'titleLoyalist', 'titleMarathon', 'memTitle', 'memYearAgo1', 'memYearsAgo', 'memMonthAgo1', 'memHalfYearAgo', 'memReplay', 'memMore', 'blindBoxTitle', 'blindBoxClue', 'blindBoxTag', 'blindBoxHint', 'blindToggleHint'];
     check(P + '文案键 zh / en 成对齐全；遮面样式（封面模糊）在样式表里',
       keys.every((k) => keyCount(k) === 2) && /\.dshm-song-mystery \.dshm-tile img,\.dshm-srow-mystery \.dshm-tile img,\.dshm-hero-mystery \.dshm-hero-cover img\{filter:blur\(16px\)/.test(src),
       JSON.stringify(keys.map((k) => [k, keyCount(k)])));
   } finally {
     recoState = savedReco;
-    recoRecordAxisDefault = null;
+    recoAxisDefault = null;
     if (savedPrefs == null) localStorage.removeItem('dsh-music.prefs'); else localStorage.setItem('dsh-music.prefs', savedPrefs);
     warmSvc.source.set({ rows: [], pending: {}, running: false });
     uiStore.set({ view: 'library', artistName: null, downloadFloat: null, navStack: [] });
@@ -5926,7 +5863,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     segTabs.map((n) => textOf(n) + ':' + n.props['aria-selected']).join('|'));
   plTab.props.onClick();
   check('clicking the 歌单 tab switches the library tab (setLibTabState recorded "playlists"; prefs only written for 歌曲/专辑)', setCalls.includes('playlists'));
-  const plKeys = ['libPlaylists', 'playgroundPlaylistHint', 'playlistGen', 'playlistGenTitle', 'playlistGenQuery', 'playlistGenQueryPh', 'playlistGenHint', 'playlistGenDuration', 'playlistGenMinutes', 'playlistGenSongs', 'playlistGenLang', 'playlistGenLangAny', 'playlistLangZh', 'playlistLangJa', 'playlistLangKo', 'playlistLangEn', 'playlistGenExplore', 'playlistGenExploreHint', 'playlistGenPerArtist', 'playlistGenGo', 'playlistGenBusy', 'playlistsHint', 'playlistsEmptyTitle', 'playlistsEmptyBody', 'playlistPlayAll', 'playlistOpen', 'playlistDelete', 'playlistDeleteConfirm', 'playlistRename', 'playlistBack', 'playlistFrozen', 'playlistSourceGenerate', 'playlistSourceManual', 'playlistSourceStory', 'playlistNonePlayable', 'playlistMissingHint', 'playlistEmptyTitle', 'playlistEmptyBody'];
+  const plKeys = ['libPlaylists', 'playlistGen', 'playlistGenTitle', 'playlistGenQuery', 'playlistGenQueryPh', 'playlistGenHint', 'playlistGenDuration', 'playlistGenMinutes', 'playlistGenSongs', 'playlistGenLang', 'playlistGenLangAny', 'playlistLangZh', 'playlistLangJa', 'playlistLangKo', 'playlistLangEn', 'playlistGenExplore', 'playlistGenExploreHint', 'playlistGenPerArtist', 'playlistGenGo', 'playlistGenBusy', 'playlistsHint', 'playlistsEmptyTitle', 'playlistsEmptyBody', 'playlistPlayAll', 'playlistOpen', 'playlistDelete', 'playlistDeleteConfirm', 'playlistRename', 'playlistBack', 'playlistFrozen', 'playlistSourceGenerate', 'playlistSourceManual', 'playlistSourceStory', 'playlistNonePlayable', 'playlistMissingHint', 'playlistEmptyTitle', 'playlistEmptyBody'];
   const keyCountPl = (name) => (src.match(new RegExp('\\b' + name + ':', 'g')) || []).length;
   check('playlist locale keys present in both zh and en', plKeys.every((k) => keyCountPl(k) >= 2), plKeys.filter((k) => keyCountPl(k) < 2).join(','));
 
@@ -6464,35 +6401,11 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     has(errTree, (n) => cls(n) === 'dshm-state-title dshm-state-error' && textOf(n) === 'loadError')
     && has(errTree, (n) => n.type === 'button' && textOf(n) === 'retry') && has(errTree, (n) => n.type === 'button' && textOf(n) === 'playlistGen'));
 
-  /* 唱片主题页脚「AI 歌单」= 真入口 */
   libTabDefault = 'library';
-  uiStore.set({ ...uiStore.getSnapshot(), view: 'record', theme: 'record', navStack: [], libTabWish: null, playlistGenWish: false });
-  const recTree = expand(music(realProps));
-  const links = walk(recTree).filter((n) => cls(n) === 'dshm-record-link');
-  const link = links[0];
-  const footerLis = walk(recTree).filter((n) => n.type === 'li' && /^(playgroundLab|playgroundPlaylist|playgroundBox|playgroundStory)( ›)?$/.test(textOf(n)));
-  check('record-stage Playground footer: 「AI 歌单」「音乐盲盒」 are real buttons (dshm-record-link + › + hint), the other two stay plain text; the almanac moved to the history-page door',
-    links.length === 2 && links.map((l) => textOf(l)).join('|') === 'playgroundPlaylist ›|playgroundBox ›'
-    && link.type === 'button' && link.props.title === 'playgroundPlaylistHint' && links[1].props.title === 'playgroundBoxHint'
-    && footerLis.length === 4 && footerLis.filter((li) => has({ children: [li] }, (x) => x.type === 'button')).length === 2,
-    JSON.stringify(links.map((l) => [textOf(l), l.props.title])));
-  link.props.onClick();
-  const after = uiStore.getSnapshot();
-  check('clicking it opens 曲库·歌单 and asks for the generate dialog (ui: view=library, libTabWish=playlists, playlistGenWish=true)',
-    after.view === 'library' && after.libTabWish === 'playlists' && after.playlistGenWish === true, JSON.stringify({ view: after.view, tab: after.libTabWish, gen: after.playlistGenWish }));
-  /* 四十二期：点「音乐盲盒」= 打开盲盒开关（写偏好）+ 去推荐页（主打横幅就是今天那只） */
-  localStorage.setItem('dsh-music.prefs', JSON.stringify({ blindBox: { enabled: false, date: '2000-01-01', revealed: ['a::b'] } }));
-  links[1].props.onClick();
-  const afterBox = uiStore.getSnapshot();
-  const boxPrefs = JSON.parse(localStorage.getItem('dsh-music.prefs') || '{}').blindBox;
-  check('clicking 「音乐盲盒」 turns the blind box on in prefs (keeps what was revealed today) and opens the reco page (view=reco)',
-    afterBox.view === 'reco' && !!boxPrefs && boxPrefs.enabled === true && JSON.stringify(boxPrefs.revealed) === '[]',
-    JSON.stringify({ view: afterBox.view, prefs: boxPrefs }));
-  libTabDefault = 'library';
-  uiStore.set({ view: 'library', libTabWish: null, playlistGenWish: false, theme: 'classic', navStack: [] });
-  check('CSS: playlist pieces exist and use theme tokens only (no hard-coded hex except the record link accent var)',
+  uiStore.set({ view: 'library', libTabWish: null, playlistGenWish: false, navStack: [] });
+  check('CSS: playlist pieces exist and use theme tokens only (no hard-coded hex)',
     /\.dshm-plcard\{[^}]*var\(--dsw-alias-bg-layer-1\)/.test(src) && /\.dshm-plgen-chips\{display:flex;flex-wrap:wrap;gap:6px;\}/.test(src)
-    && /\.dshm-plgrid\{display:grid;grid-template-columns:repeat\(auto-fill,minmax\(300px,1fr\)\)/.test(src) && /\.dshm-record-link\{[^}]*color:var\(--record-accent\)/.test(src)
+    && /\.dshm-plgrid\{display:grid;grid-template-columns:repeat\(auto-fill,minmax\(300px,1fr\)\)/.test(src)
     && !/\.dshm-pl(card|gen|detail)[^{]*\{[^}]*#[0-9a-f]{3,6}/i.test(src));
 }
   /* 5lh) 三十六期：四个 tab 的横幅——封面右端的按钮行整体退场，封面本身就是播放键（与专辑页 / 歌单页大封面同一套 .dshm-alb-hero-play）；
@@ -6777,8 +6690,8 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
  *   全部走真实 ui store（svc.ui）+ 真实导航函数（svc.openView / openArtistPage / goBack / backLabel）。 */
 {
   const st = () => uiStore.getSnapshot();
-  const tMap = (k) => ({ backTo: '返回{target}', themeRecord: '晨雾唱片', tabLibrary: '曲库', tabReco: '推荐', artistPageTitle: '歌手' }[k] || k);
-  const reset = (over = {}) => uiStore.set({ view: 'library', artistName: null, settingsSection: null, theme: 'classic', settingsFromTheme: 'classic', navStack: [], libTabWish: null, libAlbumWish: null, libQueryWish: null, playlistOpenId: null, playlistGenWish: false, libLoc: null, firstRun: false, ...over });
+  const tMap = (k) => ({ backTo: '返回{target}', tabLibrary: '曲库', tabReco: '推荐', artistPageTitle: '歌手' }[k] || k);
+  const reset = (over = {}) => uiStore.set({ view: 'library', artistName: null, settingsSection: null, navStack: [], libTabWish: null, libAlbumWish: null, libQueryWish: null, playlistOpenId: null, playlistGenWish: false, libLoc: null, firstRun: false, ...over });
   /* 自带一份曲库（两张都在「测试专辑」里）和干净的 prefs：前面的用例把 prefs.libView 留成了 albums、曲库也换过了 */
   const libKeep36 = libState;
   const prefsKeep36 = localStorage.getItem('dsh-music.prefs');
@@ -6873,16 +6786,11 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   esc(lastKeydown());
   check('36⑤ Esc on an open playlist detail only asks the detail to close (view stays library)', dispatched.slice(dB).length === 1 && dispatched[dB].type === 'dshm:close-playlist' && st().view === 'library', JSON.stringify(dispatched.slice(dB).map((e) => e.type)) + ' view=' + st().view);
   check('36⑤ the playlist layer closes on that event (setOpen(null))', !!plListener && (() => { setB = setCalls.length; plListener.fn(); return setCalls.slice(setB).includes(null); })(), '');
-  reset({ theme: 'record', view: 'library', navStack: [{ view: 'record', artistName: null }] });
-  renderLib('library');
-  dB = dispatched.length;
-  esc(lastKeydown());
-  check('36⑤ 唱片主题：Esc on a bare library sheet goes back to the stage (stack popped)', dispatched.slice(dB).length === 0 && st().view === 'record' && (st().navStack || []).length === 0, 'view=' + st().view + ' n=' + (st().navStack || []).length);
   reset({ navStack: [{ view: 'reco', artistName: null }] });
   renderLib('library');
   dB = dispatched.length;
   esc(lastKeydown());
-  check('36⑤ 经典主题：Esc on a bare library page does nothing (no layer, no record sheet; stack untouched)', dispatched.slice(dB).length === 0 && st().view === 'library' && (st().navStack || []).length === 1, 'view=' + st().view + ' n=' + (st().navStack || []).length);
+  check('36⑤ Esc on a bare library page does nothing (no layer; stack untouched)', dispatched.slice(dB).length === 0 && st().view === 'library' && (st().navStack || []).length === 1, 'view=' + st().view + ' n=' + (st().navStack || []).length);
 
   /* ⑥ 同名歌手：在歌手页再点这位歌手，不重复压栈 */
   reset({ view: 'artist', artistName: '甲', navStack: [{ view: 'library', artistName: null }] });
@@ -6891,11 +6799,9 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   svc.openArtistPage('乙');
   check('36⑥ opening another artist pushes one entry', (st().navStack || []).length === 2 && st().artistName === '乙' && st().navStack[1].artistName === '甲', JSON.stringify(st().navStack));
 
-  /* ⑦ 返回文案跟着落点：空栈 = 主题首页（经典：曲库；唱片：舞台） */
-  reset({ theme: 'record', navStack: [] });
-  check('36⑦ backLabel on an empty stack names the record stage in the record theme', svc.backLabel(tMap) === '返回晨雾唱片', svc.backLabel(tMap));
-  reset({ theme: 'classic', navStack: [] });
-  check('36⑦ backLabel on an empty stack names the library in the classic theme', svc.backLabel(tMap) === '返回曲库', svc.backLabel(tMap));
+  /* ⑦ 返回文案跟着落点：空栈 = 曲库；有栈 = 栈顶视图 */
+  reset({ navStack: [] });
+  check('36⑦ backLabel on an empty stack names the library', svc.backLabel(tMap) === '返回曲库', svc.backLabel(tMap));
   reset({ navStack: [{ view: 'reco', artistName: null }] });
   check('36⑦ backLabel names the stack top when there is one', svc.backLabel(tMap) === '返回推荐', svc.backLabel(tMap));
 
@@ -9968,7 +9874,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       && /library\.load\(\)\.then\(\(\) => \{ if \(!cancelled\) feed\.start\(\); \}\);/.test(src)
       && /return \(\) => \{ cancelled = true; feed\.stop\(\); \};/.test(src)
       && /hostSettings: settingsService,/.test(src) && /settings: settingsService\.source,/.test(src)
-      && /themeSettingsOpen, player, usePlayer, hostSettings, useSettings,/.test(src));
+      && /useLibrary, player, usePlayer, hostSettings, useSettings,/.test(src));
     sandbox.fetch = realFetch11;
     sandbox.AbortController = keepCtl; sandbox.TextDecoder = keepDec;
   }
@@ -10339,10 +10245,9 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     check('§3.17 接线：服务挂在 liked-sync 的登录态上、进了面板与 hooks；在线歌单归「歌单」页；主机只认曲库 id（trackId 不报 online:、不按 trackId 点 ♥）',
       wiring17.every((re) => re.test(src)), wiring17.map((re) => (re.test(src) ? 1 : 0)).join(''));
     /* 三十七期：卡片操作统一——悬停 / 键盘聚焦才浮出（已表态的心常驻）；容器 tile 的中心键同款；reduced-motion 归零 */
-    check('§3.17 卡片操作统一（CSS 契约）：行尾 ♥/👎、歌单卡右侧操作簇、容器 tile 中心键都是「悬停 / 聚焦才显」，唱片页左翼豁免，reduced-motion 名单带上 .dshm-plcard-acts',
+    check('§3.17 卡片操作统一（CSS 契约）：行尾 ♥/👎、歌单卡右侧操作簇、容器 tile 中心键都是「悬停 / 聚焦才显」，reduced-motion 名单带上 .dshm-plcard-acts',
       /\.dshm-row-tail \.dshm-like-btn:not\(\.dshm-like-btn-on\),\.dshm-row-tail \.dshm-dislike-btn:not\(\.dshm-dislike-btn-on\)\{opacity:0;transition:opacity \.15s;\}/.test(src)
       && /\.dshm-row:hover \.dshm-row-tail :is\(\.dshm-like-btn,\.dshm-dislike-btn\):not\(\.dshm-like-btn-on\):not\(\.dshm-dislike-btn-on\),\.dshm-row:focus-within \.dshm-row-tail :is\(\.dshm-like-btn,\.dshm-dislike-btn\):not\(\.dshm-like-btn-on\):not\(\.dshm-dislike-btn-on\)\{opacity:1;\}/.test(src)
-      && /\.dshm-record-arc-row :is\(\.dshm-row-tail,\.dshm-srow-tail\) :is\(\.dshm-like-btn,\.dshm-dislike-btn\)\{opacity:1;\}/.test(src)
       && /\.dshm-plcard-acts\{display:flex;gap:2px;flex:none;opacity:0;transition:opacity \.15s;\}/.test(src)
       && /\.dshm-plcard:hover \.dshm-plcard-acts,\.dshm-plcard:focus-within \.dshm-plcard-acts\{opacity:1;\}/.test(src)
       && /\.dshm-pltile-play\.dshm-song-ico\{opacity:0;transform:scale\(\.86\);/.test(src)
@@ -11584,16 +11489,16 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     check('§4.2 数据服务 load() = GET /dsh-music/api/data；地图原样进 store（目录、各类大小、忙不忙、客户端键），不标 unsupported',
       seenGet() === 1 && s1.loaded === true && s1.unsupported === false && s1.error === null && s1.map && s1.map.dataDir === '/tmp/dsh-music-data'
       && s1.map.categories.length === CATS.length && s1.map.categories[2].bytes === 5 * 1048576 && s1.map.client.length === 2, JSON.stringify(seenD));
-    localStorage.setItem('dsh-music.prefs', JSON.stringify({ theme: 'record', bg: 'dune', volume: 0.5 }));
-    uiStore.set({ theme: 'record', bg: 'dune' });
+    localStorage.setItem('dsh-music.prefs', JSON.stringify({ bg: 'dune', volume: 0.5 }));
+    uiStore.set({ bg: 'dune' });
     const out = await realData.clear('settings');
     const s2 = realData.source.getSnapshot(); const uiNow = uiStore.getSnapshot();
     const post = seenD.find((x) => x.m === 'POST');
     check('§4.2 数据服务 clear(settings) = POST /dsh-music/api/data/clear、JSON 体 {category}；回执原样交给调用方；清完 clearing 落下、重读一次地图',
       !!post && post.body === '{"category":"settings"}' && post.type === 'application/json' && out === receipt && s2.clearing === null && seenGet() === 2 && s2.last && s2.last.ok === true && s2.last.category === 'settings' && s2.last.receipt === receipt,
       JSON.stringify(post) + ' get=' + seenGet());
-    check('§4.2 回执里的客户端键逐个删：dsh-music.prefs 没了；主题和背景立刻回默认，且不把偏好键又写回去',
-      localStorage.getItem('dsh-music.prefs') === null && uiNow.theme === 'classic' && uiNow.bg === 'logo', JSON.stringify({ prefs: localStorage.getItem('dsh-music.prefs'), theme: uiNow.theme, bg: uiNow.bg }));
+    check('§4.2 回执里的客户端键逐个删：dsh-music.prefs 没了；背景立刻回默认，且不把偏好键又写回去',
+      localStorage.getItem('dsh-music.prefs') === null && uiNow.bg === 'logo', JSON.stringify({ prefs: localStorage.getItem('dsh-music.prefs'), bg: uiNow.bg }));
     check('§4.2 清到哪些类就刷哪些服务：settings → 设置服务和新版本服务各自重读一次主机（别的类不动）',
       seenD.filter((x) => x.m === 'GET' && /\/(dsh-music\/api\/)(settings|update-check)$/.test(x.u)).length === 2 && !seenD.some((x) => x.m === 'GET' && /\/dsh-music\/api\/(history|playlists|library\/likes|sync\/status)$/.test(x.u)), JSON.stringify(seenD.map((x) => x.m + ' ' + x.u)));
     /* 响度键：窗口自己的播放器丢掉内存里的表 */
@@ -11667,7 +11572,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   const calls = [], timers = new Map();
   const city = { label: '哈尔滨 · 黑龙江 · 中国', lat: 45.75, lon: 126.65 };
   const show = (view, extra = {}) => {
-    uiStore.set({ view, settingsSection: 'appearance', theme: 'classic', settingsFromTheme: 'classic', firstRun: false, nowMotion: 'static', bg: 'logo', ...extra });
+    uiStore.set({ view, settingsSection: 'appearance', firstRun: false, nowMotion: 'static', bg: 'logo', ...extra });
     return expand(music(realProps));
   };
   const one = (tree, name) => walk(tree).find((n) => cls(n).split(' ').includes(name));
@@ -11827,7 +11732,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
         loudnessEnabled: db != null, loudness: { state: 'active', measuredDb: db, gainDb: 0, peakDb: null, saved: 0, from: 'test' } }),
     });
     const moodView = (scene, color, db, playing = true) => {
-      uiStore.set({ view: 'library', settingsSection: 'appearance', theme: 'classic', settingsFromTheme: 'classic', firstRun: false, nowMotion: 'static', bg: 'logo',
+      uiStore.set({ view: 'library', settingsSection: 'appearance', firstRun: false, nowMotion: 'static', bg: 'logo',
         weatherCity: { label: '昆明', lat: 25.04, lon: 102.71 }, weatherCover: null, weatherNow: { scene, phase: 'day', wind: 0, power: 2, until: Date.now() + 600000 } });
       return one(expand(music(moodProps(color, db, playing))), 'dshm-weather');
     };
@@ -11870,7 +11775,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   const hasScene = !!scene && ['id', 'styleId', 'resolvePrefs', 'palette', 'size', 'create', 'step', 'poke', 'draw', 'drawPixel', 'drawClassic', 'start'].every((k) => typeof scene[k] === 'function');
   const P = '独立小蓝鱼：';
   const show = (view, extra) => {
-    uiStore.set({ view, navStack: [], settingsSection: null, firstRun: false, theme: 'classic', settingsFromTheme: 'classic', bg: 'logo', ...(extra || {}) });
+    uiStore.set({ view, navStack: [], settingsSection: null, firstRun: false, bg: 'logo', ...(extra || {}) });
     return expand(music(realProps));
   };
   const layerOf = (tree) => walk(tree).find((n) => cls(n) === 'dshm-now-motion') || null;
@@ -11980,12 +11885,8 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     check(P + '非正在播放页（曲库 / 设置）：即便设为游动也只显示角落陪伴，绝不干扰列表与表单',
       !layerOf(libSwim) && dockOf(libSwim)?.props['data-dshm-fish-style'] === 'pixel'
       && !layerOf(setSwim) && dockOf(setSwim)?.props['data-dshm-fish-style'] === 'classic');
-    const recPanel = show('now', { fishStyle: 'classic', nowMotion: 'swim', theme: 'record' });
-    const recTab = show('settings', { fishStyle: 'classic', nowMotion: 'swim', theme: 'record', settingsFromTheme: 'record', settingsSection: 'appearance' });
     const repPanel = show('report', { fishStyle: 'classic', nowMotion: 'dock' });
-    check(P + '唱片舞台与耳朵年鉴不铺独立小蓝鱼，唱片主题设置页也不出小蓝鱼分组',
-      !layerOf(recPanel) && !dockOf(recPanel) && !segBy(recTab, 'fishStyleLabel') && !dockOf(repPanel));
-    uiStore.set({ theme: 'classic' });
+    check(P + '耳朵年鉴不铺独立小蓝鱼', !layerOf(repPanel) && !dockOf(repPanel));
     check(P + 'MusicPanel 读取 fishStyle 与 nowMotion 的 useUi 钩子必须无条件调用',
       /const\s+\w+\s*=\s*useUi\(\(s\)\s*=>\s*s\.fishStyle\)/.test(src)
       && /const\s+\w+\s*=\s*useUi\(\(s\)\s*=>\s*s\.nowMotion\)/.test(src));
@@ -12180,7 +12081,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   } finally {
     sandbox.fetch = fetchKeepM;
     if (prefsKeepM == null) localStorage.removeItem('dsh-music.prefs'); else localStorage.setItem('dsh-music.prefs', prefsKeepM);
-    uiStore.set({ ...uiKeep, theme: 'classic', settingsFromTheme: 'classic' });
+    uiStore.set({ ...uiKeep });
     delete windowMock.matchMedia;
   }
 }
@@ -12804,12 +12705,10 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
 {
   const P = '微信交流群 · ';
   const keepView = state.view;
-  const keepTheme = state.theme;
   const keepOpen = state.wechatGroupOpen;
   const keepTab = state.settingsSection;
   try {
     state.view = 'library';
-    state.theme = 'classic';
     state.wechatGroupOpen = false;
     const uiSvc = baseProps.ui;
     const origSet = uiSvc.set;
@@ -12840,18 +12739,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       closeBtn.props.onClick();
       check(P + '点击关闭按钮收起弹窗', state.wechatGroupOpen === false, String(state.wechatGroupOpen));
 
-      /* 5) 唱片模式顶栏入口 */
-      state.theme = 'record';
-      state.view = 'record';
-      tree = expand(React.createElement(music, { ...baseProps, ui: uiSvc }));
-      const recBtn = walk(tree).find((n) => n.type === 'button' && n.props['aria-label'] === 'wechatGroupTitle');
-      check(P + '唱片模式顶栏也有微信交流群图标按钮', !!recBtn, 'missing');
-      recBtn.props.onClick();
-      check(P + '唱片模式点击入口可打开同一弹窗', state.wechatGroupOpen === true, String(state.wechatGroupOpen));
-      state.wechatGroupOpen = false;
-
-      /* 6) 设置页「关于」卡片里的微信群行 */
-      state.theme = 'classic';
+      /* 5) 设置页「关于」卡片里的微信群行 */
       state.view = 'settings';
       state.settingsSection = 'data';
       tree = expand(React.createElement(music, {
@@ -12870,7 +12758,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       }));
       check(P + '设置页下弹窗节点可见', walk(tree).some((n) => n.props && n.props['data-dshm-wechat-modal'] === '1'), 'missing');
 
-      /* 7) 中英文案成对 */
+      /* 6) 中英文案成对 */
       const wKeys = ['wechatGroupBtn', 'wechatGroupTitle', 'wechatGroupHint', 'wechatGroupSetLabel', 'wechatGroupSetSub', 'wechatGroupOpen', 'wechatGroupScanTip', 'wechatGroupPlaceholderTitle', 'wechatGroupPlaceholderHint', 'wechatGroupRetry'];
       check(P + '中英文案键成对齐全', wKeys.every((k) => (src.match(new RegExp('\\b' + k + ": '[^']+',", 'g')) || []).length === 2),
         wKeys.filter((k) => (src.match(new RegExp('\\b' + k + ": '[^']+',", 'g')) || []).length !== 2).join(','));
@@ -12879,18 +12767,16 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     }
   } finally {
     state.view = keepView;
-    state.theme = keepTheme;
     state.wechatGroupOpen = keepOpen;
     state.settingsSection = keepTab;
     wechatQrFailedDefault = false;
   }
 }
 
-/* 平台推荐（独立分区 + 平台切换 + 唱片模式） */
+/* 平台推荐（独立分区 + 平台切换） */
 {
   const P = '平台推荐 · ';
   const keepView = state.view;
-  const keepTheme = state.theme;
   const keepPrefs = localStorage.getItem('dsh-music.prefs');
   const keepFetch = sandbox.fetch;
   const settlePr = async () => { for (let i = 0; i < 8; i++) await Promise.resolve(); };
@@ -12970,7 +12856,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       ...baseProps,
       /* MusicPanel 的 openSettings 走 ui.set / ui.getSnapshot：给个最小真实现，断言才有落点 */
       ui: { getSnapshot: () => state, set: (patch) => Object.assign(state, patch) },
-      useUi: (sel) => sel({ ...state, view: 'reco', theme: 'classic' }),
+      useUi: (sel) => sel({ ...state, view: 'reco' }),
       useReco: (sel) => sel(recoMock),
       platformReco: platSvc,
       usePlatformReco: (sel) => sel(platSvc.source.getSnapshot()),
@@ -12980,7 +12866,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       ...extra,
     }));
     const renderPlatformTab = (extra = {}) => {
-      recoRecordAxisDefault = 'platform';
+      recoAxisDefault = 'platform';
       return renderReco(extra);
     };
 
@@ -13077,20 +12963,6 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       !!coldSec && textOf(coldSec).includes('汽水日推'),
       coldSec ? textOf(coldSec).slice(0, 80) : 'missing');
 
-    /* 唱片模式右翼切到 platform 轴 */
-    recoRecordAxisDefault = 'platform';
-    const recTree = expand(React.createElement(music, {
-      ...baseProps,
-      useUi: (sel) => sel({ ...state, view: 'record', theme: 'record' }),
-      useReco: (sel) => sel(recoMock),
-      platformReco: platSvc,
-      usePlatformReco: (sel) => sel(platSvc.source.getSnapshot()),
-    }));
-    const recPills = walk(recTree).filter((n) => n.type === 'button' && cls(n).includes('dshm-preco-record-pill'));
-    check(P + '唱片模式右翼支持切换到「平台推荐」并展示平台胶囊与曲目',
-      recPills.length === 3 && textOf(recTree).includes('汽水日推'),
-      'pills=' + recPills.length);
-
     /* 中英文案成对 */
     const prKeys = ['colPlatform', 'platformRecoTitle', 'platformRecoTablist', 'platformRecoDaily', 'platformRecoPlaylists',
       'platformRecoPlaylistsUnit', 'platformRecoRefresh', 'platformRecoRefreshing', 'platformRecoLoading',
@@ -13104,8 +12976,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     sandbox.fetch = keepFetch;
     if (keepPrefs == null) localStorage.removeItem('dsh-music.prefs'); else localStorage.setItem('dsh-music.prefs', keepPrefs);
     state.view = keepView;
-    state.theme = keepTheme;
-    recoRecordAxisDefault = null;
+    recoAxisDefault = null;
     if (services['music'] && services['music'].platformReco) services['music'].platformReco.forget();
   }
 }
@@ -13114,7 +12985,6 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
 {
   const P = '顶栏统一与设置重扫 · ';
   const keepView = state.view;
-  const keepTheme = state.theme;
   const keepTab = state.settingsSection;
   try {
     /* 1) 经典主顶栏右上角 CSS 统一为 32px 轻量幽灵按钮（微信群 + 设置），无边框实底割裂 */
@@ -13132,7 +13002,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       ...baseProps,
       library: fakeLib,
       useLibrary: (sel) => sel(libSnap),
-      useUi: (sel) => sel({ ...state, view: 'settings', theme: 'classic', settingsSection: 'library' }),
+      useUi: (sel) => sel({ ...state, view: 'settings', settingsSection: 'library' }),
       useOnboarding: (sel) => sel({ status: 'ready', completed: true, taste: {}, mode: 'local', libraryPath: '', ...(onbPatch || {}) }),
     }));
     const findLibSec = (tree) => walk(tree).find((n) => cls(n).split(' ').includes('dshm-set-section') && (n.props || {})['aria-label'] === 'setLibTitle');
@@ -13183,7 +13053,6 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       rsKeys.filter((k) => (src.match(new RegExp('\\b' + k + ": '[^']+',", 'g')) || []).length !== 2).join(','));
   } finally {
     state.view = keepView;
-    state.theme = keepTheme;
     state.settingsSection = keepTab;
   }
 }
