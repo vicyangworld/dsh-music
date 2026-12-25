@@ -3,6 +3,7 @@
 import { getJson, createThrottle } from './http.js'
 import { rankCandidates } from './match.js'
 import { parseLyricsText } from './lrc.js'
+import { parseYrc, mergeTranslations } from './verbatim.js'
 
 const API = 'https://music.163.com/api'
 const HEADERS = { Referer: 'https://music.163.com/' }
@@ -49,14 +50,15 @@ export async function searchNetease(target, { limit = 10, rank = 3 } = {}) {
   return rankCandidates(target, all, rank)
 }
 
-/** 取一首的歌词；pureMusic / nolyric 明确返回纯音乐。 */
+/** 取一首的歌词；pureMusic / nolyric 明确返回纯音乐；优先 YRC 逐字，附带 tlyric 双语翻译。 */
 export async function fetchNeteaseLyric(id, target = {}) {
-  const url = `${API}/song/lyric?id=${encodeURIComponent(id)}&lv=1&kv=1&tv=-1`
+  const url = `${API}/song/lyric?id=${encodeURIComponent(id)}&lv=1&kv=1&tv=-1&yv=1`
   const json = await schedule(() => getJson(url, { headers: HEADERS, timeoutMs: 6500, retries: 0 }))
   if (!json) return null
-  const text = json?.lrc?.lyric
   if (json.pureMusic || json.nolyric) return { instrumental: true, data: null }
-  const data = parseLyricsText(text, target)
+  const yrcData = json?.yrc?.lyric ? parseYrc(json.yrc.lyric, target) : null
+  const data = (yrcData && yrcData.lines.length ? yrcData : null) || parseLyricsText(json?.lrc?.lyric, target)
   if (!data || data.instrumental) return data?.instrumental ? { instrumental: true, data: null } : null
+  if (json?.tlyric?.lyric) mergeTranslations(data, json.tlyric.lyric)
   return { instrumental: false, data }
 }

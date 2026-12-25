@@ -20,6 +20,7 @@
  * 合成 id 但连歌手 / 歌名都给不出 → {error:'notfound'}。 */
 import { createHash } from 'node:crypto'
 import { parseLyricsText, fromLrclibRecord } from './lrc.js'
+import { parseSidecarContent } from './verbatim.js'
 import { lrclibGet, lrclibGetById, lrclibSearch } from './lrclib.js'
 import { rankCandidates, titleKey, artistList } from './match.js'
 import { searchNetease, fetchNeteaseLyric } from './netease.js'
@@ -215,6 +216,7 @@ export function createLyricsPipeline({ library, cache, embedded, sidecar, logger
       lines: data?.lines ?? [],
       plain: data?.plain ?? null,
       instrumental: !!(extra.instrumental || data?.instrumental),
+      hasTrans: !!(data?.hasTrans || data?.lines?.some((l) => l.trans)),
       cached,
       fetchedAt,
       message: message ?? null,
@@ -276,7 +278,7 @@ export function createLyricsPipeline({ library, cache, embedded, sidecar, logger
   async function useSidecar(record, meta, attempts) {
     const found = await local.find(record.filePath)
     if (!found) { attempts.push('sidecar:none'); return null }
-    const data = parseLyricsText(found.text, meta)
+    const data = parseSidecarContent(found.buf ?? found.text, found.ext || '.lrc', meta)
     if (!data) { attempts.push('sidecar:bad'); return null }
     if (data.instrumental) {
       await save(record.id, 'instrumental', null, '纯音乐', { instrumental: true, attempts })

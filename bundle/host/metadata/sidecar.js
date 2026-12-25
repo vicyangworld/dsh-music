@@ -1,10 +1,11 @@
-/** 本地歌词文件渠道：优先同目录同名 .lrc，其次常见 Lyrics / lyrics / Lyric 子目录。
- * 只读、限 1MB；编码按 BOM → UTF-8 → GB18030 依次尝试（老中文 LRC 很多是 GBK）。 */
+/** 本地歌词文件渠道：优先同名逐字歌词（.yrc / .qrc / .krc）与 .lrc，其次常见 Lyrics / lyrics / Lyric 子目录。
+ * 只读、限 1MB；.krc 保留原始二进制由 verbatim.js 解码，文本按 BOM → UTF-8 → GB18030 依次尝试。 */
 import { readFile, readdir, stat } from 'node:fs/promises'
 import { basename, dirname, extname, join } from 'node:path'
 
 const MAX_BYTES = 1024 * 1024
 const LYRIC_DIRS = ['Lyrics', 'lyrics', 'Lyric', 'lyric', 'LRC', 'lrc']
+const LYRIC_EXTS = ['.yrc', '.qrc', '.krc', '.lrc']
 
 function decode(buf) {
   if (!buf || buf.length === 0) return ''
@@ -20,29 +21,35 @@ function decode(buf) {
   }
 }
 
-async function readCapped(path) {
+async function readCapped(path, ext) {
   try {
     const info = await stat(path)
     if (!info.isFile() || info.size === 0 || info.size > MAX_BYTES) return null
-    return decode(await readFile(path))
+    const buf = await readFile(path)
+    const isBinKrc = ext === '.krc' && buf.length > 4 && buf[0] === 0x6b && buf[1] === 0x72 && buf[2] === 0x63 && buf[3] === 0x31
+    return { buf, ext, path, text: isBinKrc ? null : decode(buf) }
   } catch {
     return null
   }
 }
 
-/** 在目录里找大小写不敏感的同名 .lrc（macOS 默认不区分，Linux 上要自己找）。 */
+/** 在目录里找大小写不敏感的同名 .yrc / .qrc / .krc / .lrc。 */
 async function findIn(dir, stem) {
-  const exact = [join(dir, stem + '.lrc'), join(dir, stem + '.LRC'), join(dir, stem + '.Lrc')]
-  for (const p of exact) {
-    const text = await readCapped(p)
-    if (text) return text
+  for (const ext of LYRIC_EXTS) {
+    for (const candidate of [ext, ext.toUpperCase()]) {
+      const hit = await readCapped(join(dir, stem + candidate), ext)
+      if (hit) return hit
+    }
   }
   try {
-    const wanted = (stem + '.lrc').toLowerCase()
-    for (const ent of await readdir(dir, { withFileTypes: true })) {
-      if (ent.isFile() && ent.name.toLowerCase() === wanted) {
-        const text = await readCapped(join(dir, ent.name))
-        if (text) return text
+    const lowerStem = stem.toLowerCase()
+    const entries = await readdir(dir, { withFileTypes: true })
+    for (const ext of LYRIC_EXTS) {
+      const wanted = lowerStem + ext
+      const ent = entries.find((e) => e.isFile() && e.name.toLowerCase() === wanted)
+      if (ent) {
+        const hit = await readCapped(join(dir, ent.name), ext)
+        if (hit) return hit
       }
     }
   } catch {
@@ -53,23 +60,23 @@ async function findIn(dir, stem) {
 
 export function createSidecarLyrics() {
   return {
-    /** @returns {Promise<{text:string, path:string}|null>} */
+    /** @returns {Promise<{text:string|null, buf:Buffer, ext:string, path:string}|null>} */
     async find(filePath) {
       if (typeof filePath !== 'string' || !filePath) return null
       const dir = dirname(filePath)
       const stem = basename(filePath, extname(filePath))
       const direct = await findIn(dir, stem)
-      if (direct) return { text: direct, path: join(dir, stem + '.lrc') }
+      if (direct) return direct
       for (const sub of LYRIC_DIRS) {
-        const text = await findIn(join(dir, sub), stem)
-        if (text) return { text, path: join(dir, sub, stem + '.lrc') }
+        const hit = await findIn(join(dir, sub), stem)
+        if (hit) return hit
       }
       // 有些曲库把歌词放在上一级的 Lyrics/ 下
       const parent = dirname(dir)
       if (parent !== dir) {
         for (const sub of LYRIC_DIRS) {
-          const text = await findIn(join(parent, sub), stem)
-          if (text) return { text, path: join(parent, sub, stem + '.lrc') }
+          const hit = await findIn(join(parent, sub), stem)
+          if (hit) return hit
         }
       }
       return null

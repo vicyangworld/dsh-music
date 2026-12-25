@@ -4,10 +4,16 @@
  * 零外网：fetch 全部打桩。 */
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { deflateSync } from 'node:zlib'
 import { parseTtml, ttmlLines, ttmlToText, fetchAmllLyric } from '../bundle/host/metadata/amll.js'
+import { parseYrc, parseQrc, parseKrc, mergeTranslations, parseSidecarContent } from '../bundle/host/metadata/verbatim.js'
+import { parseLyricsText } from '../bundle/host/metadata/lrc.js'
+import { fetchNeteaseLyric } from '../bundle/host/metadata/netease.js'
+import { fetchQqLyric } from '../bundle/host/metadata/qq.js'
+import { createSidecarLyrics } from '../bundle/host/metadata/sidecar.js'
 import { createMetadataCache } from '../bundle/host/metadata/cache.js'
 import { createLyricsPipeline, WORDS_FORMAT } from '../bundle/host/metadata/lyrics.js'
 import { registerMetadataRoutes } from '../bundle/host/metadata/index.js'
@@ -372,4 +378,108 @@ test('路由 GET /dsh-music/api/lyrics 把 words 原样送到客户端', async (
   const body = JSON.parse(calls[0])
   assert.equal(body.source, 'amll')
   assert.deepEqual(body.lines[0].words.slice(0, 2), [{ t: 29.231, d: 0.461, text: '故' }, { t: 29.692, d: 0.365, text: '事' }])
+})
+
+/* ---------------- 第三期：YRC / QRC / KRC 逐字解析 + 双语翻译 ---------------- */
+
+test('parseYrc：解析网易云逐字时间戳与 JSON 制作人清理，保留括号歌词', () => {
+  const yrc = [
+    '{"t":0,"c":[{"tx":"作词: "},{"tx":"方文山"}]}',
+    '[12500,3200](12500,400,0)天(12900,500,0)青(13400,600,0)色(14000,700,0) (和声)',
+  ].join('\n')
+  const out = parseYrc(yrc)
+  assert.equal(out.synced, true)
+  assert.equal(out.lines.length, 1)
+  assert.equal(out.lines[0].time, 12.5)
+  assert.equal(out.lines[0].text, '天青色 (和声)')
+  assert.deepEqual(out.lines[0].words, [
+    { t: 12.5, d: 0.4, text: '天' },
+    { t: 12.9, d: 0.5, text: '青' },
+    { t: 13.4, d: 0.6, text: '色' },
+    { t: 14, d: 0.7, text: ' (和声)' },
+  ])
+})
+
+test('parseQrc：解析 QQ XML 转义包裹与行内词级时间戳', () => {
+  const inner = '[ti:Test]\n[1000,2500]Hel(1000,500)lo (1500,400)wor(1900,600)ld'
+  const xml = `<QrcInfos><LyricInfo><Lyric_1 LyricType="1" LyricContent="${inner.replace(/"/g, '&quot;')}"/></LyricInfo></QrcInfos>`
+  const out = parseQrc(xml)
+  assert.equal(out.synced, true)
+  assert.equal(out.lines.length, 1)
+  assert.equal(out.lines[0].time, 1)
+  assert.equal(out.lines[0].text, 'Hello world')
+  assert.equal(out.lines[0].words.map((w) => w.text).join(''), 'Hello world')
+})
+
+test('parseKrc：解析明文与压缩二进制 krc1 容器并提取 [language] 中文翻译', () => {
+  const key = Uint8Array.from([0x40, 0x47, 0x61, 0x77, 0x5e, 0x32, 0x74, 0x47, 0x51, 0x36, 0x31, 0x2d, 0xce, 0xd2, 0x6e, 0x69])
+  const lang = Buffer.from(JSON.stringify({ content: [{ type: 1, lyricContent: [['你好世界']] }] })).toString('base64')
+  const krcText = `[language:${lang}]\n[5000,2000]<0,500,0>Hel<500,500,0>lo <1000,1000,0>world`
+  const compressed = deflateSync(Buffer.from(krcText, 'utf8'))
+  const bin = Buffer.alloc(4 + compressed.length)
+  bin.write('krc1', 0, 'ascii')
+  for (let i = 0; i < compressed.length; i += 1) bin[i + 4] = compressed[i] ^ key[i & 15]
+
+  const out = parseKrc(bin)
+  assert.equal(out.synced, true)
+  assert.equal(out.hasTrans, true)
+  assert.equal(out.lines[0].text, 'Hello world')
+  assert.equal(out.lines[0].trans, '你好世界')
+  assert.deepEqual(out.lines[0].words, [
+    { t: 5, d: 0.5, text: 'Hel' },
+    { t: 5.5, d: 0.5, text: 'lo ' },
+    { t: 6, d: 1, text: 'world' },
+  ])
+})
+
+test('网易云/QQ 在线接口优先返回逐字歌词并合并双语翻译', async () => {
+  const old = globalThis.fetch
+  try {
+    globalThis.fetch = async (url) => {
+      const u = String(url)
+      if (u.includes('music.163.com/api/song/lyric')) {
+        return json({
+          lrc: { lyric: '[00:10.00]Hello\n[00:12.00]Goodbye' },
+          yrc: { lyric: '[10000,1500](10000,700,0)Hel(10700,800,0)lo\n[12000,1500](12000,1500,0)Goodbye' },
+          tlyric: { lyric: '[00:10.00]你好\n[00:12.00]//' },
+        })
+      }
+      if (u.includes('c.y.qq.com/lyric')) {
+        return json({
+          lyric: '[5000,1000]Good(5000,400)bye(5400,600)',
+          trans: '[00:05.00]再见',
+        })
+      }
+      return json({})
+    }
+    const ne = await fetchNeteaseLyric('123')
+    assert.equal(ne.data.hasTrans, true)
+    assert.deepEqual(ne.data.lines[0].words, [{ t: 10, d: 0.7, text: 'Hel' }, { t: 10.7, d: 0.8, text: 'lo' }])
+    assert.equal(ne.data.lines[0].trans, '你好')
+    assert.equal(ne.data.lines[1].trans, undefined) /* '//' 占位不贴作翻译 */
+
+    const qq = await fetchQqLyric('abc')
+    assert.equal(qq.data.hasTrans, true)
+    assert.equal(qq.data.lines[0].trans, '再见')
+    assert.deepEqual(qq.data.lines[0].words, [{ t: 5, d: 0.4, text: 'Good' }, { t: 5.4, d: 0.6, text: 'bye' }])
+  } finally {
+    globalThis.fetch = old
+  }
+})
+
+test('同名 .yrc / .krc / 同文件双语 .lrc 均能被本地 sidecar 正确识别', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dshm-sidecar-v3-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const sidecar = createSidecarLyrics()
+  await writeFile(join(dir, 'song.yrc'), '[1000,1000](1000,500,0)星(1500,500,0)光')
+  const hit = await sidecar.find(join(dir, 'song.mp3'))
+  assert.equal(hit.ext, '.yrc')
+  const parsed = parseSidecarContent(hit.buf ?? hit.text, hit.ext)
+  assert.equal(parsed.lines[0].words.length, 2)
+
+  const bi = parseLyricsText('[00:05.00]Stars collide\n[00:05.00]星辰相撞\n[00:09.00]Hold on\n[00:09.00]再坚持一下')
+  assert.equal(bi.hasTrans, true)
+  assert.equal(bi.lines.length, 2)
+  assert.equal(bi.lines[0].text, 'Stars collide')
+  assert.equal(bi.lines[0].trans, '星辰相撞')
 })

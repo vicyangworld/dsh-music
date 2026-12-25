@@ -2,6 +2,7 @@
 import { getJson, createThrottle } from './http.js'
 import { rankCandidates } from './match.js'
 import { parseLyricsText } from './lrc.js'
+import { parseQrc, mergeTranslations } from './verbatim.js'
 
 const HEADERS = { Referer: 'https://y.qq.com/' }
 const schedule = createThrottle(140)
@@ -55,15 +56,18 @@ export async function searchQq(target, { limit = 10, rank = 3 } = {}) {
   return rankCandidates(target, all, rank)
 }
 
-/** 取一首的歌词。 */
+/** 取一首的歌词；识别明文 QRC 逐字，并对齐合并 trans 双语翻译。 */
 export async function fetchQqLyric(songmid, target = {}) {
   const url = `https://c.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg?songmid=${encodeURIComponent(songmid)}&format=json&nobase64=1`
   const json = await schedule(() => getJson(url, { headers: HEADERS, timeoutMs: 6500, retries: 0 }))
   if (!json || (json.retcode != null && json.retcode !== 0)) return null
   const text = decodeEntities(json.lyric)
   if (!text.trim()) return null
-  const data = parseLyricsText(text, target)
+  const isQrc = /LyricContent="/i.test(text) || (/^\s*\[\d+,\d+\][^\n]*\(\d+,\d+\)/m.test(text))
+  const qrcData = isQrc ? parseQrc(text, target) : null
+  const data = (qrcData && qrcData.lines.length ? qrcData : null) || parseLyricsText(text, target)
   if (!data) return null
   if (data.instrumental) return { instrumental: true, data: null }
+  if (typeof json.trans === 'string' && json.trans.trim()) mergeTranslations(data, decodeEntities(json.trans))
   return { instrumental: false, data }
 }

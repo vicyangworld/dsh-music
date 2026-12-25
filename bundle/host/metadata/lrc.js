@@ -3,6 +3,30 @@
  * 免得底部播放栏把制作人员当成第一句歌词。零依赖。 */
 import { isCreditLine, isInstrumentalPlaceholder } from './match.js'
 
+const CJK_TRANS_RE = /[\u4e00-\u9fff]/
+const NON_ZH_LATIN_OR_KANA_RE = /[A-Za-z\u3040-\u30ff\uac00-\ud7af]/
+
+/** 折叠同文件紧邻同时间戳的双语行（非中文原句 + 中文译文，不误伤中文复唱/英语分段）。 */
+function foldSameTimeBilingual(lines) {
+  const out = []
+  for (let i = 0; i < lines.length; i += 1) {
+    const cur = lines[i]
+    const next = lines[i + 1]
+    if (
+      next && cur.time != null && next.time === cur.time
+      && cur.text && next.text && !cur.trans
+      && NON_ZH_LATIN_OR_KANA_RE.test(cur.text) && !CJK_TRANS_RE.test(cur.text)
+      && CJK_TRANS_RE.test(next.text) && !isCreditLine(cur.text) && !isCreditLine(next.text)
+    ) {
+      out.push({ ...cur, trans: next.text })
+      i += 1
+      continue
+    }
+    out.push(cur)
+  }
+  return out
+}
+
 /** 解析单行 LRC 时间标签 [mm:ss.xx] / [mm:ss.xxx] / [mm:ss]，返回秒数；非法返回 null。 */
 function parseTag(tag) {
   const m = /^(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?$/.exec(tag.trim())
@@ -99,7 +123,10 @@ export function shapeLyrics(parsed, { hasTime, plain }) {
 export function parseLyricsText(text, meta = {}) {
   if (typeof text !== 'string' || text.trim() === '') return null
   const hasTime = /\[\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?\]/.test(text)
-  return shapeLyrics(hasTime ? parseLrc(text) : plainToLines(text), { hasTime, plain: text.trim() })
+  const raw = hasTime ? foldSameTimeBilingual(parseLrc(text)) : plainToLines(text)
+  const data = shapeLyrics(raw, { hasTime, plain: text.trim() })
+  if (data && data.lines.some((l) => !!l.trans)) data.hasTrans = true
+  return data
 }
 
 /** 从 LRCLIB 记录构造统一歌词载荷。instrumental 视为无词。 */
