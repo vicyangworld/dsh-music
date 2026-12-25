@@ -61,7 +61,7 @@ const MUST_HAVE = [
   // 媒体 / 图标 / 设置 / 诊断
   ['prefix', '/dsh-music/audio'], ['exact', '/dsh-music/icon.png'], ['exact', '/dsh-music/wechat-qr'], ['exact', '/dsh-music/api/settings'],
   ['exact', '/dsh-music/api/client-report'], ['exact', '/dsh-music/api/debug/self-check'],
-  ['exact', '/dsh-music/api/weather/cities'], ['exact', '/dsh-music/api/weather/current'],
+  ['exact', '/dsh-music/api/weather/cities'], ['exact', '/dsh-music/api/weather/current'], ['exact', '/dsh-music/weather.svg'],
   // §3.5 模型点歌 / §3.6 压低音量 / §3.11 自动重扫 / §3.14 新版本提示 / §3.17 在线歌单 / §4.2 清空数据
   ['exact', '/dsh-music/api/control/pending'], ['exact', '/dsh-music/api/control/result'],
   ['exact', '/dsh-music/api/audio-focus/duck'], ['exact', '/dsh-music/api/audio-focus/status'],
@@ -340,7 +340,10 @@ test('面板天气：被动查询、参数拦截、城市选择、缓存与停�
       { name: '哈尔滨', country: '中国', admin1: '黑龙江', latitude: 45.7521, longitude: 126.6542 },
       { name: '缺坐标', latitude: null, longitude: 0 },
     ] })
-    if (asked.length === 2) return Response.json({ current: { weather_code: 73 } })
+    if (asked.length === 2) return Response.json({
+      current: { weather_code: 73, is_day: 1, time: 1700000000, wind_speed_10m: 18, wind_direction_10m: 270, precipitation: 0, snowfall: 0.3 },
+      daily: { sunrise: [1699970000], sunset: [1700010000] },
+    })
     return new Response('upstream error', { status: 503 })
   }
   t.after(() => { bootFetch = null })
@@ -358,15 +361,35 @@ test('面板天气：被动查询、参数拦截、城市选择、缓存与停�
   assert.deepEqual(lookup.body.results, [{ label: '哈尔滨 · 黑龙江 · 中国', lat: 45.75, lon: 126.65 }])
   const city = lookup.body.results[0]
   const snow = await app.json('POST', current, city)
-  assert.equal(snow.body.scene, 'snow')
+  assert.deepEqual({ ...snow.body, until: 0 }, { scene: 'snow', phase: 'day', wind: 0.6, power: 2, until: 0 })
   assert.equal(asked[1].hostname, 'api.open-meteo.com')
   assert.deepEqual(Object.fromEntries(asked[1].searchParams), {
-    latitude: '45.75', longitude: '126.65', current: 'weather_code,is_day', forecast_days: '1',
+    latitude: '45.75', longitude: '126.65',
+    current: 'weather_code,is_day,wind_speed_10m,wind_direction_10m,precipitation,snowfall',
+    daily: 'sunrise,sunset', timezone: 'auto', timeformat: 'unixtime', forecast_days: '1',
   })
   assert.deepEqual((await app.json('POST', current, city)).body, snow.body)
   assert.equal(asked.length, 2)
   assert.equal((await app.json('POST', current, { lat: 0, lon: 0 })).status, 502)
   assert.equal(signal.aborted, false)
+  /* 天气插画：离线 SVG、窄 CSP，GET/HEAD 与坏参数都不出网。 */
+  const beforeArt = asked.length
+  for (const scene of ['sun', 'moon', 'cloud', 'overcast', 'mist', 'rain', 'storm', 'snow', 'dawn', 'dusk']) {
+    const art = await app.call('GET', '/dsh-music/weather.svg?scene=' + scene + '&phase=day')
+    assert.equal(art.status, 200)
+    assert.equal(art.headers['content-type'], 'image/svg+xml; charset=utf-8')
+    assert.equal(art.headers['content-security-policy'], "default-src 'none'")
+    assert.ok(art.text.startsWith('<svg ') && art.text.endsWith('</svg>'))
+    assert.ok(!/<script|href=|url\(http/i.test(art.text))
+  }
+  const head = await app.call('HEAD', '/dsh-music/weather.svg?scene=rain')
+  assert.equal(head.status, 200)
+  assert.equal(head.size, 0)
+  assert.equal(Number(head.headers['content-length']), (await app.call('GET', '/dsh-music/weather.svg?scene=rain')).size)
+  assert.equal((await app.call('POST', '/dsh-music/weather.svg?scene=rain')).status, 405)
+  assert.equal((await app.call('GET', '/dsh-music/weather.svg?scene=nope')).status, 400)
+  assert.equal((await app.call('GET', '/dsh-music/weather.svg')).status, 400)
+  assert.equal(asked.length, beforeArt)
   assert.equal((await app.shutdown()).routes, 0)
   assert.equal(signal.aborted, true)
 })

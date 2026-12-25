@@ -185,7 +185,7 @@ window.__ModuleLoader__.load({
       weatherLanguage: 'zh',
       weatherTitle: '天气',
       weatherFollow: '跟随当地天气',
-      weatherHint: '让面板边缘随晴雨、昼夜轻微变化。',
+      weatherHint: '让面板边缘随晴雨、云月、晨昏与风雪轻轻变化。',
       weatherPreview: '预览飘雪 30 秒',
       weatherStop: '结束预览',
       weatherPrivacy: '手动选择城市，无需定位。搜索时发送地名，更新天气时只发送城市坐标。',
@@ -197,7 +197,7 @@ window.__ModuleLoader__.load({
       weatherFailed: '暂时查不到天气，稍后自动重试。',
       weatherSearchFailed: '暂时查不到城市，请稍后重试。',
       weatherLoading: '查询中…',
-      weather_snow: '雪', weather_rain: '雨', weather_mist: '雾', weather_cloud: '多云', weather_sun: '晴', weather_moon: '晴夜',
+      weather_snow: '雪', weather_rain: '雨', weather_storm: '雷雨', weather_overcast: '阴', weather_mist: '雾', weather_cloud: '多云', weather_sun: '晴', weather_moon: '晴夜', weather_dawn: '朝霞', weather_dusk: '晚霞',
       nowMotionTitle: '正在播放动效',
       nowMotionLabel: '背景动效',
       nowMotionHint: '静态就是现在的样子；像素风让小蓝鱼带着几条小鱼在「正在播放」页的背景里游起来，暂停时原地歇着。',
@@ -1296,7 +1296,7 @@ window.__ModuleLoader__.load({
       weatherLanguage: 'en',
       weatherTitle: 'Weather',
       weatherFollow: 'Follow local weather',
-      weatherHint: 'Subtle changes at the edges reflect the weather and time of day.',
+      weatherHint: 'Weather, clouds, dawn and dusk gently tint the edges.',
       weatherPreview: 'Preview snow for 30s',
       weatherStop: 'End preview',
       weatherPrivacy: 'Choose a city without device location. Searches send the place name. Updates send only city coordinates.',
@@ -1308,7 +1308,7 @@ window.__ModuleLoader__.load({
       weatherFailed: 'Weather unavailable. Retrying later.',
       weatherSearchFailed: 'City search unavailable. Please try again later.',
       weatherLoading: 'Checking…',
-      weather_snow: 'Snow', weather_rain: 'Rain', weather_mist: 'Fog', weather_cloud: 'Cloudy', weather_sun: 'Sunny', weather_moon: 'Clear night',
+      weather_snow: 'Snow', weather_rain: 'Rain', weather_storm: 'Thunderstorm', weather_overcast: 'Overcast', weather_mist: 'Fog', weather_cloud: 'Cloudy', weather_sun: 'Sunny', weather_moon: 'Clear night', weather_dawn: 'Dawn', weather_dusk: 'Dusk',
       nowMotionTitle: 'Now playing motion',
       nowMotionLabel: 'Background motion',
       nowMotionHint: 'Static keeps the current look. Pixel sends the blue fish and a few small fish swimming behind the Now Playing page; they rest in place while paused.',
@@ -4046,37 +4046,83 @@ window.__ModuleLoader__.load({
 .dshm-now-motion canvas{display:block;image-rendering:pixelated;}
 /* 暗色底：像素鱼的描边是深色，深底上只剩主蓝——整层提亮一档，才和亮色底上一样认得出 */
 [data-ds-dark-theme] .dshm-now-motion{opacity:.34;}
-/* 天气和预设同层，位于文字与交互之下。只在两侧落雪、落雨，中央留给歌词。 */
-.dshm-weather{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none;border-radius:inherit;}
+/* 天气和预设同层，位于文字与交互之下。晴有斜光、晴夜有月牙星点、云与阴有云团、雾有横带、雨雪有粒子、雷雨压暗并带一枚远景闪电；中央留给歌词。 */
+.dshm-weather{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none;border-radius:inherit;animation:dshm-weather-in 1.1s ease-out both;}
 .dshm-record-stage>.dshm-weather{z-index:-1;}
-.dshm-weather[data-weather="snow"]{background:radial-gradient(80% 68% at 88% 0%,#8dc8ec38,transparent 72%),linear-gradient(120deg,#ebf8ff38,transparent 40%);color:#fff;}
-.dshm-weather[data-weather="rain"]{background:linear-gradient(146deg,#6590b42b,transparent 55%);color:#5785a9;}
-.dshm-weather[data-weather="mist"]{background:radial-gradient(90% 25% at 5% 14%,#ccdce450,transparent),radial-gradient(85% 32% at 100% 67%,#f6ffff33,transparent);}
-.dshm-weather[data-weather="cloud"]{background:radial-gradient(80% 50% at 85% 0%,#93a6c530,transparent);}
-.dshm-weather[data-weather="sun"]{background:radial-gradient(64% 68% at 5% -14%,#ffc46047,transparent 75%);}
-.dshm-weather[data-weather="moon"]{background:radial-gradient(72% 60% at 92% -10%,#6b71cb38,transparent 78%);}
+.dshm-weather[data-weather="snow"]{background:radial-gradient(80% 68% at 88% 0%,#8dc8ec48,transparent 72%),linear-gradient(120deg,#ebf8ff40,transparent 40%);color:#fff;}
+.dshm-weather[data-weather="rain"]{background:linear-gradient(180deg,#4a759752,transparent 46%),linear-gradient(146deg,#6590b43b,transparent 58%);color:#5785a9;}
+.dshm-weather[data-weather="storm"]{background:radial-gradient(100% 80% at 50% -20%,#3b44766b,#59659633 46%,transparent 78%),linear-gradient(180deg,#28325255,transparent 52%);color:#4d6e99;}
+.dshm-weather[data-weather="mist"]{background:linear-gradient(180deg,#a9cdcb73,transparent 55%),radial-gradient(90% 75% at 50% 105%,#d9ebe76b,transparent 72%);}
+.dshm-weather[data-weather="cloud"]{background:radial-gradient(75% 55% at 84% 0%,#a9c8e44d,transparent 72%),linear-gradient(180deg,#d7e8f640,transparent 42%);color:#7e9dbb;}
+.dshm-weather[data-weather="overcast"]{background:radial-gradient(110% 80% at 50% -22%,#6b7d9478,#91a2b645 45%,transparent 78%),linear-gradient(180deg,#75859640,transparent 48%);color:#66788e;}
+.dshm-weather[data-weather="sun"]{background:radial-gradient(64% 68% at 5% -14%,#ffc46066,transparent 75%),radial-gradient(48% 46% at 100% 110%,#ffe2a638,transparent 75%);color:#ffb63f;}
+.dshm-weather[data-weather="moon"]{background:radial-gradient(72% 62% at 92% -10%,#5969c059,#8c9be633 43%,transparent 78%),linear-gradient(180deg,#7d8bd933,transparent 52%);color:#6d7bc6;}
+.dshm-weather[data-weather="dawn"]{background:linear-gradient(0deg,#ffc48b5e,transparent 48%),radial-gradient(62% 62% at 12% -8%,#ffd9a680,transparent 75%);color:#e79a54;}
+.dshm-weather[data-weather="dusk"]{background:linear-gradient(0deg,#ff9a7c57,transparent 50%),radial-gradient(66% 60% at 88% -8%,#ffb36b7a,transparent 75%),linear-gradient(180deg,#8f6ab833,transparent 55%);color:#e57f60;}
+.dshm-weather[data-phase="dawn"]{box-shadow:inset 0 -70px 70px -60px #ffc48a52;}
+.dshm-weather[data-phase="dusk"]{box-shadow:inset 0 -70px 70px -60px #ff9a7c4d;}
+[data-ds-dark-theme] .dshm-weather[data-weather="rain"]{color:#b8dcf7;}
+[data-ds-dark-theme] .dshm-weather[data-weather="storm"]{color:#c7d6f2;background:radial-gradient(100% 80% at 50% -20%,#20274680,#4e588b4d 46%,transparent 78%),linear-gradient(180deg,#1e24463d,transparent 52%);}
+[data-ds-dark-theme] .dshm-weather[data-weather="moon"]{color:#fff2bb;}
+[data-ds-dark-theme] .dshm-weather[data-weather="cloud"]{color:#d6e6f5;}
+[data-ds-dark-theme] .dshm-weather[data-weather="overcast"]{color:#c1cedc;}
+.dshm-sun-rays{position:absolute;left:-118px;top:-126px;width:300px;height:300px;border-radius:50%;background:repeating-conic-gradient(from 198deg,transparent 0 10deg,#ffe2a46b 10deg 11.5deg,transparent 11.5deg 23deg);-webkit-mask-image:radial-gradient(closest-side,transparent 30%,#000 38%,transparent 78%);mask-image:radial-gradient(closest-side,transparent 30%,#000 38%,transparent 78%);animation:dshm-rays 16s ease-in-out infinite alternate;}
+.dshm-weather-moon{position:absolute;top:16px;right:7%;width:34px;height:34px;fill:currentColor;opacity:.72;filter:drop-shadow(0 0 10px #fff0b066);animation:dshm-breathe 8s ease-in-out infinite alternate;}
+.dshm-star{position:absolute;width:3px;height:3px;border-radius:50%;background:currentColor;opacity:.5;animation:dshm-twinkle 4s ease-in-out infinite alternate;}
+.dshm-cloud{position:absolute;width:clamp(110px,24%,190px);height:auto;color:currentColor;opacity:.4;filter:drop-shadow(0 5px 10px #6a89ab33);animation:dshm-cloud 36s ease-in-out infinite alternate;}
+.dshm-cloud-a{right:6%;top:7%;}
+.dshm-cloud-b{left:2%;top:34%;width:clamp(86px,18%,150px);opacity:.3;animation-duration:46s;animation-direction:alternate-reverse;}
+.dshm-cloud-c{right:12%;bottom:12%;width:clamp(80px,16%,130px);opacity:.24;animation-duration:42s;}
+.dshm-weather[data-weather="overcast"] .dshm-cloud{width:clamp(150px,36%,290px);opacity:.34;}
+.dshm-weather[data-weather="overcast"] .dshm-cloud-b{width:clamp(120px,28%,230px);opacity:.24;}
+.dshm-mist{position:absolute;left:-18%;width:136%;height:22%;border-radius:50%;background:radial-gradient(ellipse at center,#ffffffb8 0%,#b5d6d59c 40%,transparent 76%);filter:blur(7px);animation:dshm-mist 30s ease-in-out infinite alternate;}
+.dshm-mist-a{top:18%;}
+.dshm-mist-b{top:46%;height:26%;opacity:.85;animation-duration:38s;animation-direction:alternate-reverse;}
+.dshm-mist-c{top:72%;height:18%;opacity:.65;animation-duration:44s;}
+[data-ds-dark-theme] .dshm-mist{background:radial-gradient(ellipse at center,#e4f7f366 0%,#a9cdcc3d 42%,transparent 76%);}
+.dshm-weather-deck{position:absolute;left:-10%;right:-10%;top:-12%;height:48%;background:radial-gradient(60% 100% at 30% 0%,#1d254d55,transparent 75%),radial-gradient(60% 100% at 75% 0%,#232b5866,transparent 75%);filter:blur(8px);animation:dshm-deck 22s ease-in-out infinite alternate;}
+.dshm-storm-bolt{position:absolute;right:9%;top:16%;width:26px;height:44px;fill:#f4c84a;opacity:.72;filter:drop-shadow(0 0 6px #ffd45a80);}
+[data-ds-dark-theme] .dshm-storm-bolt{fill:#ffe680;opacity:.68;}
+.dshm-sun-low{position:absolute;bottom:8%;width:38px;height:38px;border-radius:50%;background:#ffe0a7;opacity:.6;}
+.dshm-weather[data-weather="dawn"] .dshm-sun-low{left:8%;box-shadow:0 0 42px 18px #ffc7768c;}
+.dshm-weather[data-weather="dusk"] .dshm-sun-low{right:8%;background:#ffd0a0;box-shadow:0 0 44px 18px #ff8d737d;}
 .dshm-weather>span{position:absolute;top:0;height:100%;animation:dshm-snowfall linear infinite;}
 .dshm-weather i{display:block;border-radius:50%;width:var(--dot);height:var(--dot);background:currentColor;box-shadow:0 1px 2px #4984b087;}
-.dshm-weather svg{filter:drop-shadow(0 1px 1px #4683bd) drop-shadow(0 0 1px #81afcd);}
+.dshm-weather>span svg{filter:drop-shadow(0 1px 1px #4683bd) drop-shadow(0 0 1px #81afcd);}
 .dshm-bg-logo.dshm-headband-snow{opacity:.8;filter:drop-shadow(0 -1px 1px #719ec755);}
+.dshm-headband-snow path{transform-box:fill-box;transform-origin:50% 100%;transform:scaleY(var(--snow-depth,1));transition:transform 2.4s ease-out;}
+.dshm-headband-snow.dshm-snow-melting path{transform:scaleY(.08);transition:transform 90s linear;}
 [data-ds-dark-theme] .dshm-headband-snow{opacity:.31;}
 .dshm-bg-logo[style*="display: none"]+.dshm-headband-snow{display:none;}
-.dshm-weather[data-weather="rain"]>span{animation-name:dshm-rainfall;}
-.dshm-weather[data-weather="rain"] i{width:1px;height:14px;border-radius:1px;transform:rotate(5deg);background:linear-gradient(transparent,currentColor);box-shadow:none;}
-[data-ds-dark-theme] .dshm-weather[data-weather="rain"]{color:#b8dcf7;}
+.dshm-weather[data-weather="rain"]>span,.dshm-weather[data-weather="storm"]>span{animation-name:dshm-rainfall;}
+.dshm-weather[data-weather="rain"] i,.dshm-weather[data-weather="storm"] i{width:1px;height:14px;border-radius:1px;background:linear-gradient(transparent,currentColor);box-shadow:none;transform:rotate(calc(var(--wind,0)*-16deg));opacity:.55;}
+.dshm-weather[data-weather="rain"][data-power="2"] i{height:17px;opacity:.68;}
+.dshm-weather[data-weather="rain"][data-power="3"] i{height:20px;width:1.2px;opacity:.8;}
+.dshm-weather[data-weather="storm"] i{height:19px;width:1.2px;opacity:.68;transform:rotate(calc(var(--wind,0)*-24deg - 8deg));}
+.dshm-weather[data-weather="storm"][data-power="2"] i,.dshm-weather[data-weather="storm"][data-power="3"] i{height:22px;opacity:.8;}
+.dshm-weather-still *{animation:none!important;}
+.dshm-weather-art{display:block;width:100%;aspect-ratio:24/5;height:auto;object-fit:cover;margin:0 0 10px;border-radius:10px;pointer-events:none;animation:dshm-weather-in 1.1s ease-out both;}
+@keyframes dshm-weather-in{from{opacity:0;}to{opacity:1;}}
 @keyframes dshm-snowfall{
-  0%{transform:translate(0,-3%);opacity:0;}
-  15%{opacity:.8;}
-  35%{transform:translate(var(--sway),35%);}
-  66%{transform:translate(0,66%);opacity:.64;}
-  100%{transform:translate(var(--sway),100%);opacity:0;}}
+  0%{transform:translate(calc(var(--wind-x,0px)*-.3),-3%);opacity:0;}
+  15%{opacity:.82;}
+  35%{transform:translate(calc(var(--wind-x,0px)*.25 + var(--sway,0px)),35%);}
+  66%{transform:translate(calc(var(--wind-x,0px)*.65),66%);opacity:.62;}
+  100%{transform:translate(calc(var(--wind-x,0px)*1.1 + var(--sway,0px)),100%);opacity:0;}}
 @keyframes dshm-rainfall{
-  0%{transform:translate(18px,-4%);opacity:0;}
-  18%,65%{opacity:.35;}
-  100%{transform:translate(-35px,100%);opacity:0;}}
+  0%{transform:translate(calc(var(--wind-x,0px)*-.5),-4%);opacity:0;}
+  18%,65%{opacity:.6;}
+  100%{transform:translate(var(--wind-x,0px),100%);opacity:0;}}
+@keyframes dshm-rays{from{transform:rotate(-4deg);opacity:.6;}to{transform:rotate(5deg);opacity:1;}}
+@keyframes dshm-breathe{from{transform:scale(.94);opacity:.58;}to{transform:scale(1.04);opacity:.78;}}
+@keyframes dshm-twinkle{from{opacity:.2;}to{opacity:.85;}}
+@keyframes dshm-cloud{from{transform:translateX(-16px);}to{transform:translateX(16px);}}
+@keyframes dshm-mist{from{transform:translateX(-5%);}to{transform:translateX(5%);}}
+@keyframes dshm-deck{from{transform:translateX(-2%);}to{transform:translateX(2%);}}
 @container (max-width:600px){.dshm-weather>span:nth-child(n+13){display:none;}}
-@media (prefers-reduced-motion:reduce){.dshm-weather>span{animation:none;display:none;}}
-.dshm-snow-seat{pointer-events:none;position:relative;flex:1 1 0;min-width:0;max-width:250px;height:12px;margin-left:auto;align-self:flex-end;color:#a4ccea;}
+@media (prefers-reduced-motion:reduce){.dshm-weather>span{animation:none;display:none;}.dshm-weather *,.dshm-weather{animation:none!important;}.dshm-snow-seat,.dshm-headband-snow path{transition:none!important;}}
+.dshm-snow-seat{pointer-events:none;position:relative;flex:1 1 0;min-width:0;max-width:250px;height:12px;margin-left:auto;align-self:flex-end;color:#a4ccea;transform-origin:50% 100%;transform:scaleY(var(--snow-depth,1));transition:transform 2.4s ease-out;}
+.dshm-snow-seat.dshm-snow-melting{transform:scaleY(.06);transition:transform 90s linear;}
 .dshm-snow-seat svg{position:absolute;bottom:0;right:0;width:100%;height:100%;filter:drop-shadow(0 -1px 1px #83add24d);}
 [data-ds-dark-theme] .dshm-snow-seat{opacity:.72;}
 .dshm-weather-card{position:relative;}
@@ -11338,6 +11384,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
      * plain：只铺底纹、不摆小蓝鱼水印——正在播放页开了动效模式时用（那条鱼游起来了，同屏不再摆第二条）。 */
     function BgLayer({ bg, kind, plain, snow }) {
       const id = BG_IDS.includes(bg) ? bg : 'logo';
+      const cover = snow === true ? { power: 2, melting: false } : snow;
       return h('div', { className: 'dshm-bg', 'data-dshm-bg': id, 'data-dshm-bg-kind': kind || 'panel', 'aria-hidden': true },
         id === 'logo' && kind !== 'fab' && !plain
           ? h('img', {
@@ -11346,8 +11393,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             })
           : null,
         /* 静态水印：沿 256 × 256 图标的耳机梁留一小片积雪，与原图共用缩放和定位。 */
-        snow && id === 'logo' && !plain && kind === 'panel'
-          ? h('svg', { className: 'dshm-bg-logo dshm-headband-snow', viewBox: '0 0 256 256', focusable: 'false' },
+        cover && id === 'logo' && !plain && kind === 'panel'
+          ? h('svg', { className: cx('dshm-bg-logo dshm-headband-snow', cover.melting && 'dshm-snow-melting'), style: { '--snow-depth': snowDepth(cover.power) }, viewBox: '0 0 256 256', focusable: 'false' },
               h('path', { fill: '#fff', d: 'M62 71Q63 65 69 63Q72 58 79 58Q85 50 96 51Q103 45 112 48Q122 46 127 51Q136 51 140 57Q148 58 150 66Q142 61 136 61Q132 63 129 59Q123 55 116 57Q109 59 104 56Q99 55 94 58Q92 62 86 60Q77 61 62 71Z' }))
           : null);
     }
@@ -11718,25 +11765,49 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       return h('div', { className: 'dshm-now-motion', 'data-dshm-motion': style, 'aria-hidden': true }, h('canvas', { ref: canvasRef }));
     }
 
-    /* 积雪落在页签右边剩下的空位。窄到没空位时自然收掉，不挤页签。 */
-    function SnowDrift() {
-      return h('span', { className: 'dshm-snow-seat', 'aria-hidden': true },
+    /* 积雪落在页签右边剩下的空位。厚度跟着降水强弱；停雪后保留 90 秒慢慢消融。 */
+    function snowDepth(power) { return power === 1 ? .6 : power === 3 ? 1 : .82; }
+    function SnowDrift({ power = 2, melting = false } = {}) {
+      return h('span', { className: cx('dshm-snow-seat', melting && 'dshm-snow-melting'), style: { '--snow-depth': snowDepth(power) }, 'aria-hidden': true },
         h('svg', { viewBox: '0 0 260 14', preserveAspectRatio: 'none', focusable: 'false' },
           h('path', { fill: 'currentColor', d: 'M0 14Q14 9 24 12Q36 10 43 14ZM54 14Q70 9 85 11C100 11 104 3 120 7Q131 10 140 8C156 8 158 1 175 3S192 8 205 7Q217 5 230 10Q248 9 260 14Z' }),
           h('path', { fill: '#fff', opacity: .74, d: 'M59 13Q75 10 85 11C100 11 104 3 120 7Q131 10 140 8C156 8 158 1 175 3S192 8 205 7Q217 5 230 10Q248 9 260 14C227 13 220 9 202 11S174 3 156 9S118 8 99 12Z' })));
     }
 
-    function WeatherLayer({ scene, still }) {
-      const snow = scene === 'snow';
-      // 两翼稀疏分布，负延时让首帧就散开。播放进度更新不重抽位置。
-      const lanes = !still && (snow || scene === 'rain')
-        ? [3, 92, 13, 98, 7, 84, 21, 95, 1, 75, 17, 89, 10, 81, 5, 97, 25, 87, 15, 93, 8, 78] : [];
-      return h('div', { className: 'dshm-weather', 'data-weather': scene, 'aria-hidden': true },
+    const WEATHER_SCENES = ['sun', 'moon', 'cloud', 'overcast', 'mist', 'rain', 'storm', 'snow', 'dawn', 'dusk'];
+    const WEATHER_PHASES = ['day', 'night', 'dawn', 'dusk'];
+    const WEATHER_CLOUD = 'M18 44C6 44 1 36 7 29C2 17 17 10 28 17C34 3 57 3 63 18C77 12 91 21 89 32C101 33 104 44 94 44Z';
+    const WEATHER_LANES = [3, 92, 13, 98, 7, 84, 21, 95, 1, 75, 17, 89, 10, 81, 5, 97, 25, 87, 15, 93, 8, 78, 19, 99];
+    const WEATHER_STARS = [[7,14,3],[22,8,4],[35,22,5],[49,12,3],[63,30,6],[77,18,4],[90,8,3],[86,38,5],[12,34,6],[44,44,4],[70,48,5],[28,52,4],[57,8,3],[94,28,4],[16,62,5],[82,62,3]];
+
+    function WeatherLayer({ scene, phase = 'day', wind = 0, power = 2, still = false }) {
+      const p = [1, 2, 3].includes(power) ? power : 2;
+      const w = Math.max(-1, Math.min(1, Number(wind) || 0));
+      const wet = scene === 'snow' || scene === 'rain' || scene === 'storm';
+      const count = scene === 'snow' ? [9, 15, 22][p - 1] : scene === 'storm' ? WEATHER_LANES.length : [12, 18, 24][p - 1];
+      const lanes = wet && !still ? WEATHER_LANES.slice(0, count) : [];
+      const extras = [];
+      if (scene === 'sun') extras.push(h('div', { key: 'rays', className: 'dshm-sun-rays' }));
+      else if (scene === 'moon') {
+        extras.push(h('svg', { key: 'moon', className: 'dshm-weather-moon', viewBox: '0 0 32 32', focusable: 'false' },
+          h('path', { d: 'M21 4A14 14 0 1 0 31 25A11 11 0 0 1 21 4Z' })));
+        WEATHER_STARS.forEach(([x, y, s], i) => extras.push(h('b', { key: 's' + i, className: 'dshm-star', style: { left: x + '%', top: y + '%', animationDelay: -s + 's', animationDuration: (3 + i % 4) + 's' } })));
+      } else if (scene === 'cloud' || scene === 'overcast') {
+        for (const k of scene === 'cloud' ? ['a', 'b', 'c'] : ['a', 'b']) extras.push(h('svg', { key: k, className: 'dshm-cloud dshm-cloud-' + k, viewBox: '0 0 104 48', focusable: 'false' }, h('path', { d: WEATHER_CLOUD, fill: 'currentColor' })));
+      } else if (scene === 'mist') {
+        for (const k of ['a', 'b', 'c']) extras.push(h('div', { key: k, className: 'dshm-mist dshm-mist-' + k }));
+      } else if (scene === 'storm') {
+        extras.push(h('div', { key: 'deck', className: 'dshm-weather-deck' }));
+        extras.push(h('svg', { key: 'bolt', className: 'dshm-storm-bolt', viewBox: '0 0 26 44', focusable: 'false' }, h('path', { d: 'M15 0L2 24h8L6 44l17-26h-9L21 0Z' })));
+      } else if (scene === 'dawn' || scene === 'dusk') extras.push(h('div', { key: 'low', className: 'dshm-sun-low' }));
+      return h('div', { className: cx('dshm-weather', still && 'dshm-weather-still'), 'data-weather': scene, 'data-phase': phase, 'data-power': p, style: { '--wind': String(w) }, 'aria-hidden': true },
+        extras,
         lanes.map((x, i) => {
-          const seconds = snow ? 16 + (i * 7 % 13) : 3 + (i * 7 % 9) / 4;
-          const crystal = snow && i % 5 === 1;
+          const seconds = (wet && scene !== 'snow' ? 2.6 + (i * 7 % 9) / 4 : 16 + (i * 7 % 13)) * (1 - Math.abs(w) * (scene === 'snow' ? .12 : .08));
+          const crystal = scene === 'snow' && i % 5 === 1;
           return h('span', { key: i, style: {
-            left: x + '%', animationDuration: seconds + 's', animationDelay: -seconds * ((17 * i + 5) % 23) / 23 + 's',
+            left: x + '%', animationDuration: seconds.toFixed(2) + 's', animationDelay: (-seconds * ((17 * i + 5) % 23) / 23).toFixed(2) + 's',
+            '--wind-x': (w * (scene === 'snow' ? 22 + i % 4 * 8 : 84 + i % 4 * 16)).toFixed(1) + 'px',
             '--sway': (i % 2 ? -1 : 1) * (9 + i % 10) + 'px', '--dot': 2 + i % 3 + 'px',
           } }, crystal
             ? h('svg', { width: 12, height: 12, viewBox: '-6 -6 12 12', focusable: 'false', fill: 'none', stroke: 'currentColor', strokeWidth: 1.1, strokeLinecap: 'round' },
@@ -11757,6 +11828,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const city = useUi((s) => s.weatherCity);
       const current = useUi((s) => s.weatherNow);
       const until = useUi((s) => s.snowUntil);
+      const storedCover = useUi((s) => s.weatherCover);
       useEffect(() => {
         if (!until) return;
         const timer = setTimeout(() => ui.set({ snowUntil: 0 }), Math.max(0, until - Date.now()));
@@ -11778,9 +11850,15 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           let weatherNow;
           try {
             const data = await api.current(city);
-            if (!data || !['snow', 'rain', 'mist', 'cloud', 'moon', 'sun'].includes(data.scene)) throw new Error();
+            if (!data || !WEATHER_SCENES.includes(data.scene)) throw new Error();
             const now = Date.now();
-            weatherNow = { scene: data.scene, until: Math.min(now + 900000, Math.max(now + 1000, Number(data.until) || now + 900000)) };
+            weatherNow = {
+              scene: data.scene,
+              phase: WEATHER_PHASES.includes(data.phase) ? data.phase : data.scene === 'moon' ? 'night' : 'day',
+              wind: Math.max(-1, Math.min(1, Number(data.wind) || 0)),
+              power: [1, 2, 3].includes(Number(data.power)) ? Number(data.power) : 2,
+              until: Math.min(now + 900000, Math.max(now + 1000, Number(data.until) || now + 900000)),
+            };
           } catch {
             weatherNow = { scene: null, until: Date.now() + 300000 };
           }
@@ -11798,13 +11876,36 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         };
       }, [city, api, ui]);
       const preview = until > Date.now();
+      const live = city && current && WEATHER_SCENES.includes(current.scene) ? current : null;
+      const visual = preview ? { scene: 'snow', phase: 'day', wind: -.25, power: 2 } : live;
+      const scene = visual ? visual.scene : null;
+      const power = visual ? visual.power : 2;
+      const cover = !scene ? null : scene === 'snow' ? { power, melting: false } : storedCover || null;
+      useEffect(() => {
+        if (!scene) {
+          if (ui.getSnapshot().weatherCover) ui.set({ weatherCover: null });
+          return;
+        }
+        if (scene === 'snow') {
+          if (!storedCover || storedCover.melting || storedCover.power !== power) ui.set({ weatherCover: { power, melting: false } });
+          return;
+        }
+        if (storedCover && !storedCover.melting) ui.set({ weatherCover: { ...storedCover, melting: true } });
+      }, [scene, power, storedCover, ui]);
+      useEffect(() => {
+        if (scene === 'snow' || !storedCover?.melting) return undefined;
+        const timer = setTimeout(() => {
+          if (ui.getSnapshot().weatherCover?.melting) ui.set({ weatherCover: null });
+        }, 90000);
+        return () => clearTimeout(timer);
+      }, [scene, storedCover?.melting, ui]);
       return {
-        city, current, api, preview,
-        scene: preview ? 'snow' : city && current && current.scene,
-        togglePreview: () => ui.set({ snowUntil: preview ? 0 : Date.now() + 30000 }),
+        city, current, api, preview, scene,
+        phase: visual ? visual.phase : 'day', wind: visual ? visual.wind : 0, power, cover,
+        togglePreview: () => ui.set(preview ? { snowUntil: 0, weatherCover: null } : { snowUntil: Date.now() + 30000 }),
         choose: (value) => {
           const next = weatherCity(value);
-          ui.set({ weatherCity: next, weatherNow: null, snowUntil: 0 });
+          ui.set({ weatherCity: next, weatherNow: null, snowUntil: 0, weatherCover: null });
           writePrefs({ weatherCity: next });
         },
       };
@@ -11842,13 +11943,18 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
     }
 
     function WeatherSettings({ t, weather }) {
-      const { city, current, api, preview, scene, togglePreview, choose } = weather;
+      const { city, current, api, preview, scene, phase, cover, togglePreview, choose } = weather;
       const [picking, setPicking] = useState(false);
       const pick = (value) => { setPicking(false); choose(value); };
       const link = (url, text) => h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, text);
       return h('section', { className: 'dshm-set-group dshm-set-section', 'aria-label': t('weatherTitle') },
         h('h3', { className: 'dshm-set-group-title' }, t('weatherTitle')),
         h('div', { className: 'dshm-set-card dshm-weather-card' },
+          scene ? h('img', {
+            key: scene + phase, className: 'dshm-weather-art', alt: '', 'aria-hidden': true, draggable: false,
+            src: resolveUrl('/dsh-music/weather.svg?scene=' + scene + '&phase=' + phase),
+            onError: (e) => { e.currentTarget.style.display = 'none'; },
+          }) : null,
           h(SettingRow, {
             label: t('weatherFollow'), labelId: 'dshm-weather-label',
             desc: h('div', { className: 'dshm-set-row-desc' }, t('weatherHint'), ' ',
@@ -11867,7 +11973,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             h('div', { className: 'dshm-set-row-desc' }, t('weatherSource'),
               link('https://open-meteo.com/', 'Open-Meteo'), ' / ', link('https://www.geonames.org/', 'GeoNames'), ' · ',
               link('https://creativecommons.org/licenses/by/4.0/', 'CC BY 4.0'))) : null),
-          scene === 'snow' ? h(SnowDrift) : null));
+          cover ? h(SnowDrift, cover) : null));
     }
 
     function settingsTabFor(section) {
@@ -18485,7 +18591,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const weather = usePanelWeather(ui, useUi, weatherApi);
       /* 像素动效：只在经典面板的「正在播放」页铺（唱片舞台没有这一页的背景）；其余页面 / 主题一律按静态走 */
       const motion = view === 'now' && !record ? nowMotionId(rawMotion) : 'static';
-      const weatherLayer = weather.scene ? h(WeatherLayer, { scene: weather.scene, still: motion !== 'static' }) : null;
+      const weatherLayer = weather.scene ? h(WeatherLayer, { key: weather.scene, scene: weather.scene, phase: weather.phase, wind: weather.wind, power: weather.power, still: motion !== 'static' }) : null;
       /* 「先随便看看」时曲库是空的，主机不会写 onboarding.json；之后曲库变非空，主机要到下一次读状态才自动标记完成。
        * 曲库数从 0 变正的那一刻替它读一次，设置页才是老用户版式（不用等刷新页面）；store 没读回来（status 非 ready）时不抢跑，免得与启动那次重读撞车 */
       useEffect(() => {
@@ -18666,7 +18772,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 
       if (settings && !record) {
         return h('div', { className: 'dshm-panel', 'data-dshm-view': 'settings' },
-          h(BgLayer, { bg, kind: 'panel', snow: weather.scene === 'snow' }), weatherLayer, settings, bar, wechatNode);
+          h(BgLayer, { bg, kind: 'panel', snow: weather.cover }), weatherLayer, settings, bar, wechatNode);
       }
 
       const tabs = [
@@ -18760,7 +18866,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 
       return h(React.Fragment, null,
         h('div', { className: 'dshm-panel', 'data-dshm-now-motion': motion !== 'static' ? motion : undefined },
-          h(BgLayer, { bg, kind: 'panel', plain: motion !== 'static', snow: weather.scene === 'snow' }),
+          h(BgLayer, { bg, kind: 'panel', plain: motion !== 'static', snow: weather.cover }),
           weatherLayer,
           motion !== 'static' ? h(NowMotionLayer, { style: motion, playing }) : null,
           h('header', { className: 'dshm-header' },
@@ -18786,7 +18892,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                   className: 'dshm-tab', 'aria-selected': view === tab.id,
                   onClick: () => openView(tab.id),
                 }, tab.label, tab.dot ? h('span', { className: 'dshm-tab-dot', 'aria-hidden': true }) : null)),
-                weather.scene === 'snow' ? h(SnowDrift) : null))),
+                weather.cover ? h(SnowDrift, weather.cover) : null))),
           h('div', { className: 'dshm-body', role: 'tabpanel' }, body),
           bar),
         wechatNode,
@@ -20022,7 +20128,7 @@ const DRAG_THRESHOLD = 4;
         bg: BG_IDS.includes(savedPrefs.bg) ? savedPrefs.bg : 'logo',
         /* 正在播放页的动效（prefs 持久化，默认静态） */
         nowMotion: nowMotionId(savedPrefs.nowMotion),
-        weatherCity: weatherCity(savedPrefs.weatherCity), weatherNow: null, snowUntil: 0,
+        weatherCity: weatherCity(savedPrefs.weatherCity), weatherNow: null, snowUntil: 0, weatherCover: null,
         downloadFloat: null,
         miniRect: null,
         /* 0.8.23：播放栏 / 迷你条 ··· 里的「歌词不对」是面板外的入口——记一个愿望，切到「正在播放」后把修正弹窗直接打开（一次性） */
@@ -20056,7 +20162,7 @@ const DRAG_THRESHOLD = 4;
           onboarding: () => onboardingService.load(),
         },
         onClientKey: (key) => {
-          if (key === 'dsh-music.prefs') ui.set({ theme: 'classic', bg: 'logo', miniHidden: false, miniCollapsed: false, nowMotion: 'static', weatherCity: null, weatherNow: null, snowUntil: 0 });
+          if (key === 'dsh-music.prefs') ui.set({ theme: 'classic', bg: 'logo', miniHidden: false, miniCollapsed: false, nowMotion: 'static', weatherCity: null, weatherNow: null, snowUntil: 0, weatherCover: null });
           if (key === 'dsh-music.loudness') player.forgetLoudness();
         },
       });

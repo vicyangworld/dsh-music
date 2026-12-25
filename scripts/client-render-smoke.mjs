@@ -11670,8 +11670,9 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   const card = (tree) => one(tree, 'dshm-weather-card');
   const toggle = (tree) => walk(card(tree)).find((n) => n.props.role === 'switch');
   const getPrefs = () => JSON.parse(localStorage.getItem('dsh-music.prefs') || '{}');
+  const spanCount = (view) => view ? view.children.filter((n) => n.type === 'span').length : -1;
   const P = '面板天气：';
-  let answer = { scene: 'snow', until: Date.now() + 900000 };
+  let answer = { scene: 'snow', phase: 'day', wind: -0.4, power: 2, until: Date.now() + 900000 };
   let visibility;
   try {
     weatherSlots = { picking: false, query: '', results: null };
@@ -11698,15 +11699,17 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     const flakes = layer(snow);
     check(P + '预览不联网、不记偏好；页签边有积雪，默认水印戴雪，雪花只落两翼',
       !calls.length && !getPrefs().snowUntil && flakes?.props['aria-hidden'] && flakes.props['data-weather'] === 'snow'
-      && flakes.children.length > 0 && flakes.children.length <= 24 && flakes.children.every((n) => Math.abs(parseFloat(n.props.style.left) - 50) >= 25)
-      && !!one(snow, 'dshm-snow-seat') && !!one(snow, 'dshm-headband-snow'));
+      && flakes.props['data-power'] === 2 && flakes.props['data-phase'] === 'day' && flakes.props.style['--wind'] === '-0.25'
+      && spanCount(flakes) === 15 && flakes.children.every((n) => Math.abs(parseFloat(n.props.style.left) - 50) >= 25)
+      && !!one(snow, 'dshm-snow-seat') && !!one(snow, 'dshm-headband-snow')
+      && one(snow, 'dshm-snow-seat')?.props.style['--snow-depth'] === .82);
     const pixel = show('now', { nowMotion: 'pixel' });
     check(P + '像素风不叠加两组动效，换底纹不留悬空的积雪，报告页不铺天气',
       !!one(pixel, 'dshm-now-motion') && layer(pixel)?.children.length === 0 && !one(pixel, 'dshm-headband-snow')
       && !one(show('history', { bg: 'mist' }), 'dshm-headband-snow') && !layer(show('report')));
     const stop = [...timers].find(([, ms]) => ms > 25000 && ms <= 30000);
     stop?.[0]();
-    check(P + '30 秒后恢复原背景', !!stop && !layer(show('library')));
+    check(P + '30 秒后恢复原背景', !!stop && !layer(show('library')) && !uiStore.getSnapshot().weatherCover);
     toggle(show('settings')).props.onClick();
     const picker = one(show('settings'), 'dshm-weather-search');
     walk(picker).find((n) => n.type === 'input').props.onChange({ target: { value: ' 哈尔滨 ' } });
@@ -11722,10 +11725,13 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     sandbox.document.hidden = false;
     await visibility?.();
     const fresh = show('settings');
-    check(P + '回到前台发坐标，设置显示城市和天气，切页复用，自动刷新已排上',
+    check(P + '回到前台发坐标，设置显示城市、天气插画和场景，风强带到面板，自动刷新已排上',
       calls.length === 2 && calls[1][0].endsWith('/dsh-music/api/weather/current') && calls[1][1] === 'POST'
       && JSON.stringify(calls[1][2]) === JSON.stringify({ lat: city.lat, lon: city.lon })
-      && textOf(card(fresh)).includes('weather_snow') && layer(fresh)?.props['data-weather'] === 'snow'
+      && textOf(card(fresh)).includes('weather_snow')
+      && layer(fresh)?.props['data-weather'] === 'snow' && layer(fresh)?.props['data-phase'] === 'day' && layer(fresh)?.props['data-power'] === 2
+      && layer(fresh)?.props.style['--wind'] === '-0.4'
+      && (one(fresh, 'dshm-weather-art')?.props.src || '').includes('/dsh-music/weather.svg?scene=snow&phase=day')
       && [...timers.values()].some((ms) => ms > 850000 && ms <= 900000));
     walk(card(fresh)).find((n) => n.type === 'button' && textOf(n) === 'weatherChange').props.onClick();
     const other = { label: '昆明', lat: 25.04, lon: 102.71 };
@@ -11736,21 +11742,63 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     uiStore.set({ weatherNow: null });
     const older = visibility();
     change.props.onClick();
-    answer = { scene: 'rain', until: Date.now() + 600000 };
+    answer = { scene: 'rain', phase: 'night', wind: 0.8, power: 3, until: Date.now() + 600000 };
     show('library');
     await tick();
     releaseOld({ scene: 'snow', until: Date.now() + 900000 });
     await older;
     const rain = show('reco');
     check(P + '切换城市后，即使先前城市的查询更晚返回也不覆盖当前结果',
-      getPrefs().weatherCity.label === other.label && calls.at(-1)[2].lat === other.lat && layer(rain)?.props['data-weather'] === 'rain');
-    check(P + '雨丝没有积雪，晴、雾、云和月夜只有光色',
-      layer(rain)?.children.length > 0 && !one(rain, 'dshm-snow-seat') && !one(rain, 'dshm-headband-snow')
-      && ['mist', 'sun', 'cloud', 'moon'].every((scene) => {
-        const view = layer(show('library', { weatherNow: { scene, until: Date.now() + 600000 } }));
-        return view?.props['data-weather'] === scene && !view.children.length;
-      }));
-    uiStore.set({ weatherNow: null });
+      getPrefs().weatherCity.label === other.label && calls.at(-1)[2].lat === other.lat && layer(rain)?.props['data-weather'] === 'rain'
+      && layer(rain)?.props['data-phase'] === 'night' && layer(rain)?.props['data-power'] === 3 && layer(rain)?.props.style['--wind'] === '0.8');
+    check(P + '雨丝没有积雪，雨量分三档，风改变下落方向',
+      spanCount(layer(rain)) === 24 && !one(rain, 'dshm-snow-seat') && !one(rain, 'dshm-headband-snow')
+      && [1, 2, 3].every((power) => spanCount(layer(show('library', { weatherCover: null, weatherNow: { scene: 'rain', phase: 'day', wind: 0, power, until: Date.now() + 600000 } }))) === [12, 18, 24][power - 1])
+      && src.includes('transform:rotate(calc(var(--wind,0)*-16deg))'));
+    const variants = {
+      sun: { phase: 'day', wind: 0, power: 1 }, moon: { phase: 'night', wind: 0, power: 1 }, cloud: { phase: 'day', wind: .2, power: 1 },
+      overcast: { phase: 'day', wind: 0, power: 2 }, mist: { phase: 'day', wind: 0, power: 1 }, rain: { phase: 'night', wind: .8, power: 3 },
+      storm: { phase: 'day', wind: -.6, power: 3 }, snow: { phase: 'day', wind: .5, power: 3 }, dawn: { phase: 'dawn', wind: 0, power: 1 }, dusk: { phase: 'dusk', wind: 0, power: 1 },
+    };
+    const seen = {};
+    for (const [scene, v] of Object.entries(variants)) seen[scene] = show('library', { weatherCover: null, weatherNow: { scene, ...v, until: Date.now() + 600000 } });
+    const L = (scene) => layer(seen[scene]);
+    const countClass = (scene, token) => walk(seen[scene]).filter((n) => cls(n).includes(token)).length;
+    check(P + '每种天气都有自己的主特征，不再只有一层色光',
+      Object.keys(variants).every((scene) => L(scene)?.props['data-weather'] === scene && L(scene)?.props['data-phase'] === variants[scene].phase && L(scene)?.props['data-power'] === variants[scene].power)
+      && !!one(seen.sun, 'dshm-sun-rays') && !!one(seen.moon, 'dshm-weather-moon') && countClass('moon', 'dshm-star') === 16
+      && countClass('cloud', 'dshm-cloud-') === 3 && countClass('overcast', 'dshm-cloud-') === 2 && countClass('mist', 'dshm-mist-') === 3
+      && spanCount(L('rain')) === 24 && !one(seen.rain, 'dshm-weather-deck')
+      && spanCount(L('storm')) === 24 && !!one(seen.storm, 'dshm-weather-deck') && !!one(seen.storm, 'dshm-storm-bolt')
+      && spanCount(L('snow')) === 22 && !!one(seen.snow, 'dshm-snow-seat') && !!one(seen.snow, 'dshm-headband-snow')
+      && !!one(seen.dawn, 'dshm-sun-low') && !!one(seen.dusk, 'dshm-sun-low')
+      && L('rain').props.style['--wind'] === '0.8' && L('storm').props.style['--wind'] === '-0.6');
+    const snowView = (power, wind) => show('library', { weatherCover: null, weatherNow: { scene: 'snow', phase: 'day', wind, power, until: Date.now() + 600000 } });
+    const fineView = snowView(1, -1), denseView = snowView(3, 1), calmView = snowView(2, 0);
+    const fine = layer(fineView), dense = layer(denseView), calm = layer(calmView);
+    check(P + '雪量决定疏密与积雪厚度，风决定横向漂移和落速',
+      spanCount(fine) === 9 && spanCount(dense) === 22 && spanCount(calm) === 15
+      && parseFloat(fine.children[0].props.style['--wind-x']) < 0 && parseFloat(dense.children[0].props.style['--wind-x']) > 0
+      && one(fineView, 'dshm-snow-seat')?.props.style['--snow-depth'] === .6 && one(denseView, 'dshm-snow-seat')?.props.style['--snow-depth'] === 1
+      && one(denseView, 'dshm-headband-snow')?.props.style['--snow-depth'] === 1
+      && parseFloat(dense.children[0].props.style.animationDuration) < parseFloat(calm.children[0].props.style.animationDuration));
+    const nowUntil = Date.now() + 600000;
+    uiStore.set({ weatherNow: { scene: 'snow', phase: 'day', wind: 0, power: 2, until: nowUntil } });
+    show('library', { weatherCover: null });
+    const had = uiStore.getSnapshot().weatherCover;
+    const meltStart = show('library', { weatherNow: { scene: 'rain', phase: 'day', wind: 0, power: 1, until: nowUntil } });
+    const melting = show('library');
+    const seat = one(melting, 'dshm-snow-seat'), band = one(melting, 'dshm-headband-snow');
+    const meltTimer = [...timers].find(([, ms]) => ms === 90000);
+    check(P + '停雪后余雪先留在页签与耳机上，90 秒慢慢消融，雨丝照常',
+      !!had && had.power === 2 && layer(meltStart)?.props['data-weather'] === 'rain'
+      && !!seat && cls(seat).includes('dshm-snow-melting') && !!band && cls(band).includes('dshm-snow-melting')
+      && spanCount(layer(melting)) === 12 && !!meltTimer
+      && src.includes('.dshm-snow-seat.dshm-snow-melting{transform:scaleY(.06);transition:transform 90s linear;}')
+      && src.includes('.dshm-headband-snow path{'));
+    meltTimer?.[0]();
+    check(P + '消融计时结束清掉余雪', !uiStore.getSnapshot().weatherCover && !one(show('library'), 'dshm-snow-seat'));
+    uiStore.set({ weatherNow: null, weatherCover: null });
     answer = null;
     await visibility();
     const failed = show('settings');
@@ -11763,9 +11811,11 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     toggle(failed).props.onClick();
     release({ scene: 'snow', until: Date.now() + 900000 });
     await pending;
-    check(P + '关闭即清选中城市，晚到的结果不能重新下雪', !getPrefs().weatherCity && !uiStore.getSnapshot().weatherNow && !layer(show('library')));
-    check(P + '天气层不拦点击，系统减少动态效果时屏蔽粒子', src.includes('.dshm-weather{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none;')
-      && src.includes('@media (prefers-reduced-motion:reduce){.dshm-weather>span{animation:none;display:none;}}'));
+    check(P + '关闭即清选中城市，晚到的结果不能重新下雪', !getPrefs().weatherCity && !uiStore.getSnapshot().weatherNow && !uiStore.getSnapshot().weatherCover && !layer(show('library')));
+    check(P + '天气层不拦点击；减少动态效果与像素风都不叠动效',
+      src.includes('.dshm-weather{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none;')
+      && src.includes('.dshm-weather-still *{animation:none!important;}')
+      && src.includes('@media (prefers-reduced-motion:reduce){.dshm-weather>span{animation:none;display:none;}.dshm-weather *,.dshm-weather{animation:none!important;}.dshm-snow-seat,.dshm-headband-snow path{transition:none!important;}}'));
   } finally {
     weatherSlots = null;
     Object.assign(sandbox, saved);
@@ -12005,12 +12055,12 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       } finally { delete windowMock.matchMedia; }
     });
     /* 5 清空插件数据 */
-    uiStore.set({ nowMotion: 'pixel', bg: 'dune', weatherCity: { label: '北京', lat: 39.9, lon: 116.4 }, snowUntil: 1, weatherNow: { scene: 'snow' } });
+    uiStore.set({ nowMotion: 'pixel', bg: 'dune', weatherCity: { label: '北京', lat: 39.9, lon: 116.4 }, snowUntil: 1, weatherNow: { scene: 'snow' }, weatherCover: { power: 3, melting: true } });
     sandbox.fetch = async () => ({ ok: true, json: async () => ({ cleared: true, categories: [], client: ['dsh-music.prefs'], removed: [], skipped: [], rescanning: false, removedDirectory: null }) });
     let clearThrew = null;
     try { await services.music.dataMap.clear('settings'); } catch (e) { clearThrew = e; }
     const uiAfterClear = uiStore.getSnapshot();
-    check('面板天气：清空偏好同时清城市、当前天气和预览', !uiAfterClear.weatherCity && !uiAfterClear.weatherNow && !uiAfterClear.snowUntil);
+    check('面板天气：清空偏好同时清城市、当前天气、预览和余雪', !uiAfterClear.weatherCity && !uiAfterClear.weatherNow && !uiAfterClear.snowUntil && !uiAfterClear.weatherCover);
     check(P + '清空插件数据清到偏好键 → 动效回静态（主题 / 背景同样回默认）',
       !clearThrew && localStorage.getItem('dsh-music.prefs') === null && uiAfterClear.nowMotion === 'static' && uiAfterClear.bg === 'logo',
       JSON.stringify({ err: String(clearThrew), prefs: localStorage.getItem('dsh-music.prefs'), nowMotion: uiAfterClear.nowMotion, bg: uiAfterClear.bg }));

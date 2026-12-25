@@ -4,6 +4,7 @@
  *   GET  exact  /dsh-music/api/library/version  曲库版本（scannedAt + 首数）：面板的事件流不通时定时来问（events.js 末尾有说明）
  *   GET/POST exact /dsh-music/api/playback  播放状态读取/上报（S1 可选，S3 历史用；§3.2 重启续播读回上次的队列 + 位置）
  *   POST exact /dsh-music/api/weather/{cities,current}  搜索城市 / 当前天气背景
+ *   GET/HEAD exact /dsh-music/weather.svg  本地天气插画
  *   GET/HEAD prefix /dsh-music/audio/<id>   Range 音频流
  *   GET/HEAD prefix /dsh-music/cover/<id>   内嵌封面
  *   GET/HEAD exact  /dsh-music/icon.png      插件图标（设置页首启 Logo，读包内 icon.png）
@@ -21,6 +22,7 @@ import { fileURLToPath } from 'node:url'
 import { serveRangeFile } from './media-core.js'
 import { mediaCors } from './media-cors.js'
 import { createWeather } from './weather.js'
+import { weatherArt } from './weather-art.js'
 
 const ID_RE = /^[a-f0-9]{16}$/
 const AUDIO_PREFIX = '/dsh-music/audio/'
@@ -194,6 +196,23 @@ export function registerRoutes(webServer, { library, playback, storage, logger }
 
   const weather = createWeather()
   disposers.push(weather.dispose)
+  disposers.push(webServer.register({
+    kind: 'exact',
+    path: '/dsh-music/weather.svg',
+    handler: (req, res) => {
+      if (req.method !== 'GET' && req.method !== 'HEAD') return fail(res, 405, '方法不允许')
+      const params = new URL(req.url, 'http://dsh-music.local').searchParams
+      const svg = weatherArt(params.get('scene'), params.get('phase'))
+      if (!svg) return fail(res, 400, '未知天气')
+      res.writeHead(200, {
+        'Content-Type': 'image/svg+xml; charset=utf-8',
+        'Content-Length': Buffer.byteLength(svg),
+        'Cache-Control': 'private, max-age=86400',
+        'Content-Security-Policy': "default-src 'none'",
+      })
+      res.end(req.method === 'HEAD' ? undefined : svg)
+    },
+  }))
   for (const action of ['cities', 'current']) {
     disposers.push(webServer.register({
       kind: 'exact',
