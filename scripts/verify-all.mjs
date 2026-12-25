@@ -41,7 +41,7 @@ const steps = [
 
   // ---- 独立测试脚本（各自 exit code）----
   ...['apple-sync-test', 'apple-sync-realfs-test', 'download-queue-test', 'download-service-client-test',
-    'icon-route-test', 'ingest-test', 'match-test', 'source-scan-test', 'verify-rank-test',
+    'icon-asset-test', 'icon-route-test', 'ingest-test', 'match-test', 'source-scan-test', 'verify-rank-test',
   ].map((n) => ({ name: n, cmd: 'node', args: [join('tests', n + '.mjs')] })),
   ...['s3-test', 'stream-test', 'lyrics-pipeline-test', 'like-dislike-matrix-test',
     'v2b1-test', 'v2b2-test', 'v3b1-test', 'v5b1-test', 'v6b4-test',

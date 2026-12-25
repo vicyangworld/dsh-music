@@ -1,4 +1,4 @@
-/* 图标资源冒烟：node --test tests/icon-asset-test.mjs
+/* 图标资源冒烟：node tests/icon-asset-test.mjs
  * 钉住 bundle/icon.png 的「挖空已填」：肚皮 / 耳罩内圈 / 左耳罩内侧原本是透明挖空（靠亮底透出白），暗色主题下透出深底
  * 成了黑肚皮；scripts/icon-fill-holes.py 把它们填成 #eef3ff。这里解码 PNG 复算一遍：
  *   - 任何「身体部位」的内部透明块都不许再出现（≥ 20 px 且外接框短边 ≥ 4 的块只能在头顶以上——那是头带下透气的缝）；
