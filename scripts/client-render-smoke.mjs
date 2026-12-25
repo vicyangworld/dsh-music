@@ -81,8 +81,10 @@ let rankTabDefault = null;
 /* 耳朵年鉴 test hooks：ReportView 的 useState(0) 页码 / useState('almanac') 皮肤初值（consume-once；mock 的 setter 不生效，靠它渲染第 N 页 / 另一种皮肤） */
 let rptPageDefault = null;
 let rptSkinDefault = false;
+let rptRatioDefault = null;
 let rptGuessDefault = null; /* 先猜后揭：ReportView 的 useState(null) 换成 { pick }（consume-once） */
 let rptPlDefault = null; /* 歌单卡：ReportView 的 useState(false) 换成 { id } / { error }（consume-once） */
+let memCardDefault = null; /* 路线图第三期：MemoriesBlock 卡片预览弹窗的选中组（consume-once） */
 /* 微信交流群弹窗 test hook：模拟二维码图片 404 触发 onError 后的占位态 */
 let wechatQrFailedDefault = false;
 /* 推荐页 test hook：让 RecoView 的 axis 默认切到指定分区（consume-once） */
@@ -125,8 +127,10 @@ const React = {
     if (v === 'songs' && rankTabDefault && hookCallerIs('useState', 'RankList')) { v = rankTabDefault; rankTabDefault = null; }
     if (v === 0 && rptPageDefault != null && hookCallerIs('useState', 'ReportView')) { v = rptPageDefault; rptPageDefault = null; }
     if (v === 'almanac' && rptSkinDefault && hookCallerIs('useState', 'ReportView')) { v = 'terminal'; rptSkinDefault = false; }
+    if (v === '4:5' && rptRatioDefault && hookCallerIs('useState', 'ReportView')) { v = rptRatioDefault; rptRatioDefault = null; }
     if (v === null && rptGuessDefault && hookCallerIs('useState', 'ReportView')) { v = rptGuessDefault; rptGuessDefault = null; }
     if (v === false && rptPlDefault && hookCallerIs('useState', 'ReportView')) { v = rptPlDefault; rptPlDefault = null; }
+    if (v === null && memCardDefault && hookCallerIs('useState', 'MemoriesBlock')) { v = memCardDefault; memCardDefault = null; }
     if (v === false && wechatQrFailedDefault && hookCallerIs('useState', 'WechatGroupModal')) { v = true; wechatQrFailedDefault = false; }
     if (v === 'today' && recoAxisDefault && hookCallerIs('useState', 'RecoView')) { v = recoAxisDefault; recoAxisDefault = null; }
     /* 0.8.23 test hooks (consume-once; only meaningful when the panel / dialog is rendered in isolation) */
@@ -13391,6 +13395,113 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   check(P + '频响校准：997 Hz ≈ 0 dB、50 Hz 滚降 ≈ -4.6 dB、20 Hz 滚降 < -13 dB、4 kHz 高架抬升 ≈ +3.3 dB',
     Math.abs(d1k) < 0.02 && d50 > -5.0 && d50 < -4.2 && d20 < -13.0 && d4k > 3.0 && d4k < 3.6,
     JSON.stringify({ d1k: +d1k.toFixed(3), d50: +d50.toFixed(3), d20: +d20.toFixed(3), d4k: +d4k.toFixed(3) }));
+}
+
+/* ---------- 11) 路线图第三期：耳朵年鉴 9:16 / 1:1 画幅与「那年今日」纸感书页卡片复用 ---------- */
+{
+  const P = '多画幅与记忆卡片 · ';
+  const histSvc = (services['music'] || {}).history;
+  const keepUi = { ...uiStore.getSnapshot() };
+  const keepPrefs = localStorage.getItem('dsh-music.prefs');
+  const keepHist = histSvc.source.getSnapshot();
+  const keepCE = sandbox.document.createElement;
+  const keepBody = sandbox.document.body;
+  const keepImg = sandbox.Image;
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+  const wellFormedXml = (svg) => {
+    const st = []; const re = /<(\/?)([a-zA-Z][\w:-]*)((?:\s+[\w:-]+="[^"]*")*)\s*(\/?)>/g; let m; let last = 0;
+    while ((m = re.exec(svg))) {
+      const txt = svg.slice(last, m.index).replace(/&(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);/g, '');
+      if (/[&<>]/.test(txt)) return 'bad text: ' + txt.slice(0, 40);
+      last = re.lastIndex;
+      if (m[1]) { if (st.pop() !== m[2]) return 'mismatch ' + m[2]; } else if (!m[4]) st.push(m[2]);
+    }
+    return st.length ? 'unclosed ' + st.join(',') : '';
+  };
+  try {
+    localStorage.setItem('dsh-music.prefs', JSON.stringify({ report: { openedYear: new Date().getFullYear() } }));
+    histReportMock = null; reportFailNext = false;
+    const canvases = []; const downloads = [];
+    sandbox.Image = class { set src(v) { this._s = v; setTimeout(() => this.onload && this.onload(), 0); } };
+    sandbox.document.body = { appendChild: noop };
+    sandbox.document.createElement = (tag) => (tag === 'canvas'
+      ? (() => { const c = { width: 0, height: 0, getContext: () => ({ drawImage: (im, x, y, w, h) => { c.drawn = [w, h]; } }), toBlob: (cb) => cb(new Blob(['png'], { type: 'image/png' })) }; canvases.push(c); return c; })()
+      : { set href(v) { this._h = v; }, set download(v) { downloads.push(v); }, click() {}, remove() {} });
+
+    await histSvc.loadReport({ range: 'ytd', kind: 'year' });
+    const renderRpt = () => expand(music({ ...baseProps, useHistory: (sel) => sel(histSvc.source.getSnapshot()), useUi: (sel) => sel({ ...uiStore.getSnapshot(), view: 'report', reportKind: 'year', firstRun: false }) }));
+
+    /* 9:16 海报画幅：menu 含 4x5/9x16/1x1，视图 SVG viewBox=1080×1920，导出 2160×3840，文件名带 -9x16 */
+    rptPageDefault = 10; rptRatioDefault = '9:16';
+    let rptTree = renderRpt();
+    const card916 = walk(rptTree).find((n) => cls(n).split(' ').includes('dshm-rpt-card'));
+    const html916 = card916 && card916.props.dangerouslySetInnerHTML ? String(card916.props.dangerouslySetInnerHTML.__html) : '';
+    const r916Btn = walk(rptTree).find((n) => cls(n).includes('dshm-rpt-ratio-9x16'));
+    const r45Btn = walk(rptTree).find((n) => cls(n).includes('dshm-rpt-ratio-4x5'));
+    const r11Btn = walk(rptTree).find((n) => cls(n).includes('dshm-rpt-ratio-1x1'));
+    const expBtn916 = walk(rptTree).find((n) => cls(n).includes('dshm-rpt-export'));
+    setCalls.length = 0;
+    if (expBtn916) { expBtn916.props.onClick(); await tick(); await tick(); }
+    check(P + '耳朵年鉴支持 9:16 画幅（1080×1920 viewBox、dshm-rptk-tall、2160×3840 PNG 与 -9x16 文件名）',
+      !!r45Btn && !!r916Btn && !!r11Btn && r916Btn.props['aria-pressed'] === true
+      && card916 && card916.props['data-ratio'] === '9:16'
+      && html916.includes('width="1080" height="1920" viewBox="0 0 1080 1920"') && html916.includes('dshm-rptk-tall')
+      && wellFormedXml(html916) === ''
+      && !!canvases[0] && canvases[0].width === 2160 && canvases[0].height === 3840 && downloads[0] === 'dsh-music-year-2026-11-9x16.png',
+      JSON.stringify({ ratio: card916 && card916.props['data-ratio'], c: canvases[0], downloads, xml: wellFormedXml(html916) }));
+
+    /* 1:1 方卡画幅：viewBox=1080×1080、dshm-rptk-sq、导出 2160×2160 与 -1x1 */
+    rptPageDefault = 0; rptRatioDefault = '1:1';
+    rptTree = renderRpt();
+    const card11 = walk(rptTree).find((n) => cls(n).split(' ').includes('dshm-rpt-card'));
+    const html11 = card11 && card11.props.dangerouslySetInnerHTML ? String(card11.props.dangerouslySetInnerHTML.__html) : '';
+    const expBtn11 = walk(rptTree).find((n) => cls(n).includes('dshm-rpt-export'));
+    if (expBtn11) { expBtn11.props.onClick(); await tick(); await tick(); }
+    check(P + '耳朵年鉴支持 1:1 方卡画幅（1080×1080 viewBox、dshm-rptk-sq、2160×2160 PNG 与 -1x1 文件名）',
+      card11 && card11.props['data-ratio'] === '1:1'
+      && html11.includes('width="1080" height="1080" viewBox="0 0 1080 1080"') && html11.includes('dshm-rptk-sq')
+      && wellFormedXml(html11) === ''
+      && !!canvases[1] && canvases[1].width === 2160 && canvases[1].height === 2160 && downloads[1] === 'dsh-music-year-2026-01-1x1.png',
+      JSON.stringify({ c: canvases[1], downloads: downloads[1], xml: wellFormedXml(html11) }));
+
+    /* 那年今日：组头带制卡按钮（即使用户曲库暂时没曲也可导出回忆卡片），打开即复用 CardPreviewModal 与同一套 paper-card 引擎 */
+    const memGroup = {
+      kind: 'year', ago: 1, date: '2025-12-25', plays: 6, songs: 2,
+      items: [
+        { trackId: 'missing-id', title: '山海', artist: '草东没有派对', completion: 0.96, plays: 4 },
+        { trackId: 't2', title: '夜曲', artist: '周杰伦', completion: 0.85, plays: 2 },
+      ],
+    };
+    histSvc.source.set({ ...keepHist, memories: { today: '2026-12-25', groups: [memGroup] } });
+    memCardDefault = memGroup;
+    const histTree = expand(music({ ...baseProps, useHistory: (sel) => sel(histSvc.source.getSnapshot()), useUi: (sel) => sel({ ...uiStore.getSnapshot(), view: 'history', firstRun: false }) }));
+    const memCardBtn = walk(histTree).find((n) => cls(n).includes('dshm-mem-card-btn'));
+    const memModal = walk(histTree).find((n) => cls(n).includes('dshm-mem-card-modal'));
+    const memCardEl = memModal ? walk(memModal).find((n) => cls(n).split(' ').includes('dshm-rpt-card')) : null;
+    const memSvg = memCardEl && memCardEl.props.dangerouslySetInnerHTML ? String(memCardEl.props.dangerouslySetInnerHTML.__html) : '';
+    const memExportBtn = memModal ? walk(memModal).find((n) => cls(n).includes('dshm-mem-export')) : null;
+    if (memExportBtn) { memExportBtn.props.onClick(); await tick(); await tick(); }
+    check(P + '那年今日渲染独立制卡入口，并复用同一纸感书页引擎在弹窗预览与导出 PNG（保留本地生成声明）',
+      !!memCardBtn && !!memModal && !!memCardEl
+      && !!walk(memModal).find((n) => cls(n).includes('dshm-mem-ratio-9x16'))
+      && !!walk(memModal).find((n) => cls(n).includes('dshm-mem-skin-terminal'))
+      && memSvg.includes('dshm-rptk-k-memories') && memSvg.includes('山海') && memSvg.includes('草东没有派对') && memSvg.includes('rptFooter')
+      && wellFormedXml(memSvg) === ''
+      && !!canvases[2] && canvases[2].width === 2160 && canvases[2].height === 2700 && downloads[2] === 'dsh-music-memories-2025-12-25.png',
+      JSON.stringify({ hasBtn: !!memCardBtn, hasModal: !!memModal, dl: downloads[2], xml: wellFormedXml(memSvg) }));
+
+    check(P + '第三期第 4 步中英文案键成对齐全',
+      ['memCardOpen', 'memCardTitle', 'memCardSub', 'memCardFoot', 'rptRatio', 'rptRatio45', 'rptRatio916', 'rptRatio11']
+        .every((k) => (src.match(new RegExp('\\b' + k + ": '[^']+',", 'g')) || []).length === 2));
+  } finally {
+    sandbox.document.createElement = keepCE;
+    sandbox.document.body = keepBody;
+    sandbox.Image = keepImg;
+    histSvc.source.set(keepHist);
+    uiStore.set(keepUi);
+    if (keepPrefs == null) localStorage.removeItem('dsh-music.prefs');
+    else localStorage.setItem('dsh-music.prefs', keepPrefs);
+  }
 }
 
 /* 6) report */

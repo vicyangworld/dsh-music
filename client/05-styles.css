@@ -1742,6 +1742,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 .dshm-rpt-stage.dshm-rpt-ask{cursor:default;}
 /* 卡片 = 一页书：宽 = min(舞台宽, 舞台高 × 4/5)，不随舞台拉伸变形；一道纸边 + 一层投影，落在同色的舞台底上 */
 .dshm-rpt-card{width:min(100%,calc(80cqh - 64px));aspect-ratio:4/5;border-radius:18px;overflow:hidden;box-shadow:0 1px 2px rgba(0,0,0,.08),0 18px 48px rgba(0,0,0,.16);outline:1px solid var(--dsw-alias-border-l2);animation:dshm-rpt-in .35s ease-out;transition:transform .25s ease,filter .5s ease;touch-action:pan-y;user-select:none;}
+.dshm-rpt-card[data-ratio="9:16"]{width:min(96cqw,calc(96cqh * 9 / 16));height:min(96cqh,calc(96cqw * 16 / 9));aspect-ratio:9/16;}
+.dshm-rpt-card[data-ratio="1:1"]{width:min(96cqw,96cqh);height:min(96cqw,96cqh);aspect-ratio:1/1;}
 .dshm-rpt-card svg{display:block;width:100%;height:100%;}
 .dshm-rpt-loading{flex:1;display:flex;align-items:center;justify-content:center;color:var(--dsw-alias-label-secondary);font-size:13px;}
 .dshm-rpt-nav{display:flex;align-items:center;gap:4px;padding:4px 8px 10px 8px;flex:none;}
@@ -1870,10 +1872,17 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 /* 四十二期：那年今日（历史页统计区下面的回响带）：每组「标签列 + 歌曲列」 */
 .dshm-mem{display:flex;flex-direction:column;gap:8px;margin:14px 0 0;padding:12px 14px;border-radius:16px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 66%,transparent);border:1px solid var(--dsw-alias-border-l1);}
 .dshm-mem-head{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--dsw-alias-label-primary);}
-.dshm-mem-group{display:grid;grid-template-columns:170px minmax(0,1fr);gap:4px 14px;align-items:start;}
+.dshm-mem-group{display:grid;grid-template-columns:196px minmax(0,1fr);gap:4px 14px;align-items:start;}
 .dshm-mem-label{display:flex;align-items:center;gap:6px;min-width:0;padding-top:5px;font-size:12px;color:var(--dsw-alias-label-secondary);}
 .dshm-mem-label>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .dshm-mem-label .dshm-chipbtn{flex:none;width:24px;height:24px;padding:0;border-radius:50%;}
+.dshm-mem-card-modal{width:min(480px,calc(100% - 32px));max-height:calc(100vh - 36px);display:flex;flex-direction:column;gap:10px;overflow:hidden;}
+.dshm-mem-ctl{display:flex;flex-wrap:wrap;align-items:center;gap:6px;justify-content:space-between;flex:none;}
+.dshm-mem-ctl-group{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap;}
+.dshm-mem-stage{position:relative;flex:none;width:100%;height:clamp(280px,52vh,440px);display:flex;align-items:center;justify-content:center;container-type:size;}
+.dshm-mem-stage .dshm-rpt-card{flex:none;width:min(96cqw,calc(96cqh * 4 / 5));height:min(96cqh,calc(96cqw * 5 / 4));aspect-ratio:4/5;}
+.dshm-mem-stage .dshm-rpt-card[data-ratio="9:16"]{width:min(96cqw,calc(96cqh * 9 / 16));height:min(96cqh,calc(96cqw * 16 / 9));aspect-ratio:9/16;}
+.dshm-mem-stage .dshm-rpt-card[data-ratio="1:1"]{width:min(96cqw,96cqh);height:min(96cqw,96cqh);aspect-ratio:1/1;}
 .dshm-mem-items{display:flex;flex-direction:column;gap:2px;margin:0;padding:0;list-style:none;min-width:0;}
 .dshm-mem-item{display:flex;align-items:center;gap:9px;min-height:36px;}
 .dshm-mem-play{flex:none;padding:0;border:0;background:none;cursor:pointer;border-radius:8px;}

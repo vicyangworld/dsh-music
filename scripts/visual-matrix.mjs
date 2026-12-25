@@ -128,7 +128,7 @@ function createFixtureData() {
       { kind: 'craziest', date: '2026-08-14', plays: 46, hours: 3.1, topSong: { title: '山海', artist: '草东没有派对', plays: 9 } },
       { kind: 'reach', owned: 4, playedOwned: 3, pct: 75, online: 12 },
       { kind: 'streak', longest: 19, activeDays: 142, days: 359, opener: { title: '夏夜晚风', artist: '伍佰', trackId: 't3', days: 34 } },
-      { kind: 'sign', key: 'marathon', char: '恒', name: '恒听者', modifiers: ['夜', '全'], value: 19, threshold: 7 },
+      { kind: 'sign', key: 'streak', char: '恒', name: '连听不断', modifiers: [{ key: 'night' }, { key: 'whole' }], value: 19, threshold: 14 },
       { kind: 'playlist', items: tracks.map((t) => ({ trackId: t.id, title: t.title, artist: t.artist, album: t.album, durationMs: t.duration * 1000, coverUrl: t.coverUrl })) },
     ],
   }
@@ -364,6 +364,22 @@ ${scriptTags}
           const seal = document.querySelector('.dshm-rpt-seal-btn, .dshm-rpt-seal');
           if (seal) { seal.click(); await new Promise((r) => setTimeout(r, 620)); }
         }
+        if (typeof cfg.reportPage === 'number') {
+          const segs = document.querySelectorAll('.dshm-rpt-seg');
+          if (segs[cfg.reportPage]) { segs[cfg.reportPage].click(); await new Promise((r) => setTimeout(r, 950)); }
+        }
+        if (cfg.reportRatio) {
+          const btn = document.querySelector('.dshm-rpt-ratio-' + cfg.reportRatio.replace(':', 'x'));
+          if (btn) { btn.click(); await new Promise((r) => setTimeout(r, 950)); }
+        }
+        if (cfg.openMemoryCard) {
+          const mbtn = document.querySelector('.dshm-mem-card-btn');
+          if (mbtn) { mbtn.click(); await new Promise((r) => setTimeout(r, 220)); }
+          if (cfg.memoryRatio) {
+            const mr = document.querySelector('.dshm-mem-ratio-' + cfg.memoryRatio.replace(':', 'x'));
+            if (mr) { mr.click(); await new Promise((r) => setTimeout(r, 150)); }
+          }
+        }
         await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       },
       audit() {
@@ -403,6 +419,13 @@ ${scriptTags}
           const pr = pop.getBoundingClientRect();
           if (pr.top < 0 || pr.right > window.innerWidth + 1 || pr.left < -1) {
             layoutIssues.push('composer-pop clipped rect=' + Math.round(pr.left) + ',' + Math.round(pr.top) + ',' + Math.round(pr.right));
+          }
+        }
+        const rptCard = document.querySelector('.dshm-rpt-card');
+        if (rptCard) {
+          const rc = rptCard.getBoundingClientRect();
+          if (rc.width < 120 || rc.height < 120 || rc.bottom > window.innerHeight + 2) {
+            layoutIssues.push('rpt-card bad rect=' + Math.round(rc.width) + 'x' + Math.round(rc.height) + ' b=' + Math.round(rc.bottom));
           }
         }
         return { errors: window.__errors.slice(), brokenImgs, overflowX, canvases, layoutIssues };
@@ -668,6 +691,8 @@ async function main() {
       { file: '12-narrow-430-dark.png', w: 430, h: 760, state: { dark: true, view: 'library', bg: 'logo', fishStyle: 'classic', nowMotion: 'dock', weather: { scene: 'snow', phase: 'night', wind: -0.35, power: 2 } } },
       { file: '13-composer-light.png', w: 1200, h: 800, state: { dark: false, composer: true, composerControls: true, composerLyrics: true, play: true, playing: true } },
       { file: '14-composer-dark-popover.png', w: 1200, h: 800, state: { dark: true, composer: true, composerControls: true, composerLyrics: true, openComposerPopover: true, play: true, playing: true } },
+      { file: '15-report-almanac-9x16.png', w: 1200, h: 800, state: { dark: false, view: 'report', reportKind: 'year', bg: 'logo', weather: null, unsealReport: true, reportPage: 10, reportRatio: '9:16' } },
+      { file: '16-history-memory-card-dark.png', w: 1200, h: 800, state: { dark: true, view: 'history', bg: 'logo', fishStyle: 'classic', nowMotion: 'dock', openMemoryCard: true, memoryRatio: '1:1' } },
     ]
 
     let failed = 0

@@ -127,6 +127,11 @@
       ['path', { d: 'M6.5 7l.8 11.4a1.6 1.6 0 0 0 1.6 1.6h6.2a1.6 1.6 0 0 0 1.6-1.6L17.5 7' }],
       ['path', { d: 'M10 11v5M14 11v5' }],
     ]);
+    const IconImage = makeIcon([
+      ['rect', { x: 3.5, y: 4.5, width: 17, height: 15, rx: 2.2 }],
+      ['circle', { cx: 8.5, cy: 9.5, r: 1.4 }],
+      ['path', { d: 'M20.5 15.5l-4.5-4.5-6.5 6.5' }],
+    ]);
     const IconMore = makeIcon([
       ['circle', { cx: 5.5, cy: 12, r: 1.4, ...FILLED }],
       ['circle', { cx: 12, cy: 12, r: 1.4, ...FILLED }],
