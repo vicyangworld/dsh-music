@@ -692,3 +692,19 @@ CI 结果（14:56）：`check` **pass**，耗时 59 分 03 秒（13:56:43 → 14
 
 
 
+
+## 45. v0.8.33 实际发布记录（2026-12-25）
+
+用户：「push到远端，然后发布一个版本(npm/github)，并提交插件PR」。自 v0.8.32 起 32 个本地提交一直没推，版本号也还停在 0.8.32，本次一并推上去并按惯例发 **0.8.33**：耳朵年鉴 + 本周回声、那年今日 / 听歌头衔 / 音乐盲盒、天气与独立小蓝鱼、四档氛围场景、K 加权响度均衡、YRC / QRC / KRC 逐字歌词与双语 / 偏移、客户端拆成 19 个领域模块。
+
+| 通道 | 状态 | 说明 |
+|---|---|---|
+| 文档收口 | ✅ | 开发期的功能文档（四十二期 / 四十三期节、功能表天气 / 小蓝鱼 / 歌词行、DETAIL）早已写全，只差发版收口：`bundle/package.json` 0.8.33；根 `README.md` 新增「0.8.33 新增」总览表（9 行，引用既有节）、验证状态与分发行补 0.8.33、安装提示改指 `@0.8.33`；`bundle/README.md` 把「氛围与记忆出口打磨（未发版开发态）」改为 0.8.33 并新增「耳朵年鉴 · 高粘玩法」条目；`bundle/docs/DETAIL.md` 年鉴 / 盲盒两处标注「0.8.33 发布」。剩余 `0.8.32` 引用均为「0.8.32 起」的功能标注，不动 |
+| 门禁 | ✅ | `node scripts/verify-all.mjs` **31 通过 · 0 失败 · 3 跳过**：`node --test tests/*.test.mjs` 40 文件 397/397、`client-render-smoke` 1836/1836、`packaging-check` 16/16、`cold-install-smoke` 20/20、import 图全模块真实解析；`node scripts/visual-matrix.mjs` 16/16 帧（`/tmp/dshm-0833-gates.log`、`/tmp/dshm-0833-visual.log`） |
+| GitHub | ✅ | `git push origin main`（`a50152a..51fe281`，33 提交，含发版提交 `51fe281` `chore(release): 0.8.33 —— 版本号与发布文档`）；附注 tag `v0.8.33` → `51fe281`；Release https://github.com/vicyangworld/dsh-music/releases/tag/v0.8.33 （published `2026-12-25T09:55:57Z`），资产 `vicyangorg-dsh-music-0.8.33.tgz` 1375918 B，API digest `sha256:22ecf779…` 与本地一致；说明含新增 / 改进 / 验证 / 安装（含重启提示与 sha256）/ 数据位置 / 已知限制（`/tmp/dshm-0.8.33-release.md`） |
+| npm | ✅ | `npm publish ./dist/vicyangorg-dsh-music-0.8.33.tgz --access public` → 「being processed」→ `+ @vicyangorg/dsh-music@0.8.33`；发布后约 3 分钟 `npm view --prefer-online`：`dist-tags.latest = 0.8.33`，`dist.shasum = bdb74c7e…`（= 本地 sha1），`fileCount = 113`，`time["0.8.33"] = 2026-12-25T09:59:14.365Z`；tarball 几乎同时可下，`npm pack @0.8.33 --prefer-online` 回下件 `cmp` 与 `dist/` 逐字节一致——本地 / Release / npm 三方同一份 |
+| 包复核 | ✅ | `npm pack ./bundle --pack-destination dist` → 113 项 1375918 B（sha1 `bdb74c7e91a95e955ca0557ad88170e829628a1a`，sha256 `22ecf7796db9a3e1a1ac8db2b3dc931b54481d819a2e21942c623d920217f914`）；对真实 tgz 解包复跑 `cold-install-smoke` 20/20；`diff -rq` 与 `bundle/` 只差三个不入包文件（`client/README.md`、`host/reco/reco-test.mjs`、`screenshots.json`）；tarball 内无 test / `__pycache__` / `.pyc` / `.DS_Store` |
+| 目录 PR（新开） | ✅ | #25185（0.8.32）已于 `2026-12-21T19:46:57Z` **MERGED**、vicyangworld 名下无其它 open PR → 新开：`/tmp/awesome-dsh-plugin` 里 `git fetch --depth=20 upstream main`（`61a007b8` → `b9ece90a`，目录仓库已是「post-merge route disclosures and zh translation」版本，条目 en/zh 末尾各带一句路由准入披露），`git worktree add /tmp/adp-0833 -b bump-dsh-music-0.8.33 upstream/main` 取干净基线；Python 按行文本替换（第 5 行 tarball、第 7 行 en 单引号标量、第 8 行 zh）：在末尾披露句**之前**插入 0.8.33 段（英文无 `'`，en 12938 → 14354 字符 / zh 11663 → 5138），`yaml.safe_load` 复核；单 commit `e92c0c4e`「Update dsh-music to 0.8.33」（+3 / −3）；worktree 里 `ln -s /tmp/awesome-dsh-plugin/node_modules node_modules` 后 `GITHUB_TOKEN=$(gh auth token) node scripts/check-submission.mjs --base upstream/main` → `checking 1 entry … ok … all checked entries pass`；`git push -u origin bump-dsh-music-0.8.33` → PR https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/26527 「Update dsh-music to 0.8.33」，状态 OPEN / MERGEABLE / 1 commit，候维护者审核 |
+| 本机 profile | ✅ | `desktop` profile 为 `link:` 链接安装（`bundle/package.json` 已是 0.8.33，无需操作）；本版改了 Host 模块（`host/report.js`、`history.js`、`metadata/lyrics/*`、`main.js` 路由），需在 DSH 插件页关闭再开启「音乐」插件或重启 DSH 才生效，客户端刷新即生效 |
+
+- 本次经验：① `npm pack --pack-destination dist` 在 `dist/` 不存在时报 `ENOENT … dist/xxx.tgz`（不是 bundle 的问题）——`dist/` 是 gitignored 的，上次发布会清掉，发版前先 `mkdir -p dist`；② 本机 `terminal_open` 连续三次「15 秒内没到提示符」，按规则退回 bash，可见终端要求满足不了时要在回复里说明；③ 目录条目的 en 是单引号标量、zh 是 plain 标量，按行文本替换比 yaml round-trip 稳（不碰其它字段的引号风格）；安全披露句在两段末尾，新版本段落要插在它**前面**；④ `check-submission` 在新 worktree 里没有 `node_modules`，软链主克隆的即可，不用再 `npm install`；⑤ 发布一个攒了 32 个提交的大版本时，Release 说明与目录描述只写「用户看得到的变化」并指向 README 既有节，不重复抄实现细节。
