@@ -3,6 +3,7 @@
  *   POST exact  /dsh-music/api/rescan    重扫并返回同结构
  *   GET  exact  /dsh-music/api/library/version  曲库版本（scannedAt + 首数）：面板的事件流不通时定时来问（events.js 末尾有说明）
  *   GET/POST exact /dsh-music/api/playback  播放状态读取/上报（S1 可选，S3 历史用；§3.2 重启续播读回上次的队列 + 位置）
+ *   POST exact /dsh-music/api/weather/{cities,current}  搜索城市 / 当前天气背景
  *   GET/HEAD prefix /dsh-music/audio/<id>   Range 音频流
  *   GET/HEAD prefix /dsh-music/cover/<id>   内嵌封面
  *   GET/HEAD exact  /dsh-music/icon.png      插件图标（设置页首启 Logo，读包内 icon.png）
@@ -19,6 +20,7 @@ import { join, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { serveRangeFile } from './media-core.js'
 import { mediaCors } from './media-cors.js'
+import { createWeather } from './weather.js'
 
 const ID_RE = /^[a-f0-9]{16}$/
 const AUDIO_PREFIX = '/dsh-music/audio/'
@@ -189,6 +191,32 @@ async function serveWechatQr(req, res) {
 export function registerRoutes(webServer, { library, playback, storage, logger }) {
   const warn = (msg) => logger?.warn?.(msg)
   const disposers = []
+
+  const weather = createWeather()
+  disposers.push(weather.dispose)
+  for (const action of ['cities', 'current']) {
+    disposers.push(webServer.register({
+      kind: 'exact',
+      path: '/dsh-music/api/weather/' + action,
+      handler: async (req, res) => {
+        if (req.method !== 'POST') return fail(res, 405, '方法不允许')
+        let input
+        try {
+          input = JSON.parse(await readBody(req, 2048))
+        } catch {
+          return fail(res, 400, '天气查询格式无效')
+        }
+        try {
+          const result = await weather[action](input)
+          if (!result) return fail(res, 400, '城市或坐标无效')
+          sendJson(res, 200, result)
+        } catch {
+          // 上游异常可能带城市或坐标，不写诊断日志。
+          fail(res, 502, '天气服务暂不可用')
+        }
+      },
+    }))
+  }
 
   disposers.push(
     webServer.register({

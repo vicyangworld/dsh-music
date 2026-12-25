@@ -61,6 +61,7 @@ const MUST_HAVE = [
   // 媒体 / 图标 / 设置 / 诊断
   ['prefix', '/dsh-music/audio'], ['exact', '/dsh-music/icon.png'], ['exact', '/dsh-music/wechat-qr'], ['exact', '/dsh-music/api/settings'],
   ['exact', '/dsh-music/api/client-report'], ['exact', '/dsh-music/api/debug/self-check'],
+  ['exact', '/dsh-music/api/weather/cities'], ['exact', '/dsh-music/api/weather/current'],
   // §3.5 模型点歌 / §3.6 压低音量 / §3.11 自动重扫 / §3.14 新版本提示 / §3.17 在线歌单 / §4.2 清空数据
   ['exact', '/dsh-music/api/control/pending'], ['exact', '/dsh-music/api/control/result'],
   ['exact', '/dsh-music/api/audio-focus/duck'], ['exact', '/dsh-music/api/audio-focus/status'],
@@ -324,6 +325,50 @@ test('§4.5 起得来：最小宿主（effect + webServer）就装配出整套�
   const after = await app.shutdown()
   assert.equal(after.routes, 0)
   assert.equal(after.tools, 0)
+})
+
+test('面板天气：被动查询、参数拦截、城市选择、缓存与停用清理（上游离线桩）', async (t) => {
+  const cities = '/dsh-music/api/weather/cities'
+  const current = '/dsh-music/api/weather/current'
+  const asked = []
+  let signal
+  bootFetch = (url, args) => {
+    if (!url.includes('open-meteo.com')) return
+    asked.push(new URL(url))
+    signal = args[1].signal
+    if (url.includes('/v1/search')) return Response.json({ results: [
+      { name: '哈尔滨', country: '中国', admin1: '黑龙江', latitude: 45.7521, longitude: 126.6542 },
+      { name: '缺坐标', latitude: null, longitude: 0 },
+    ] })
+    if (asked.length === 2) return Response.json({ current: { weather_code: 73 } })
+    return new Response('upstream error', { status: 503 })
+  }
+  t.after(() => { bootFetch = null })
+  const app = boot()
+  t.after(() => app.shutdown())
+  for (const path of [cities, current]) {
+    assert.equal((await app.call('GET', path)).status, 405)
+    assert.equal((await app.call('POST', path, '{oops')).status, 400)
+    assert.equal((await app.json('POST', path, { name: ' ', lat: 91, lon: null })).status, 400)
+  }
+  assert.equal(asked.length, 0)
+  const lookup = await app.json('POST', cities, { name: ' 哈尔滨 ' })
+  assert.equal(asked[0].hostname, 'geocoding-api.open-meteo.com')
+  assert.equal(asked[0].searchParams.get('name'), '哈尔滨')
+  assert.deepEqual(lookup.body.results, [{ label: '哈尔滨 · 黑龙江 · 中国', lat: 45.75, lon: 126.65 }])
+  const city = lookup.body.results[0]
+  const snow = await app.json('POST', current, city)
+  assert.equal(snow.body.scene, 'snow')
+  assert.equal(asked[1].hostname, 'api.open-meteo.com')
+  assert.deepEqual(Object.fromEntries(asked[1].searchParams), {
+    latitude: '45.75', longitude: '126.65', current: 'weather_code,is_day', forecast_days: '1',
+  })
+  assert.deepEqual((await app.json('POST', current, city)).body, snow.body)
+  assert.equal(asked.length, 2)
+  assert.equal((await app.json('POST', current, { lat: 0, lon: 0 })).status, 502)
+  assert.equal(signal.aborted, false)
+  assert.equal((await app.shutdown()).routes, 0)
+  assert.equal(signal.aborted, true)
 })
 
 test('§4.5 自动重扫：默认开着 → 没人喊，监视器自己把新文件扫进曲库', async (t) => {

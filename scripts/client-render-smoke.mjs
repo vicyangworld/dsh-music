@@ -53,6 +53,7 @@ let albumOpenDefault = null; /* 三十二期⑥ test hook：曲库「专辑」�
 let queryDefault = null; /* 三十二期⑥ test hook：LibraryView 的第一个 useState('') 是搜索词（consume-once） */
 let plAddQueryDefault = null; /* §3.12 test hook：PlaylistAddDialog 的第一个 useState('') 是搜索词（consume-once） */
 /* test hook: force the mini-bar ··· menu open so its items render (useState setter is a noop here) */
+let weatherSlots = null; /* 仅面板天气用例启用：记住城市选择器的输入和候选。 */
 let miniMenuDefault = false;
 /* §3.7 改版 test hooks（按调用栈认组件）：输入框迷你播放页直接打开（ComposerControls 的 useState(false) = open）、
  * 页里 ··· 菜单打开（ComposerPopover 的 useState(false) = menuOpen）、默认停在「播放列表」页签（useState('lyrics')）、
@@ -102,6 +103,11 @@ const React = {
   },
   useState: (init) => {
     let v = typeof init === 'function' ? init() : init;
+    if (weatherSlots) {
+      const key = hookCallerIs('useState', 'WeatherSettings') ? 'picking'
+        : hookCallerIs('useState', 'CitySearch') ? (v === '' ? 'query' : 'results') : null;
+      if (key) return [weatherSlots[key], (value) => { weatherSlots[key] = value; }];
+    }
     if (playBarLyricFrame && v && typeof v === 'object' && 'activeIdx' in v && 'animated' in v) {
       return [playBarLyricFrame, (frame) => { playBarLyricFrame = frame; }];
     }
@@ -11648,6 +11654,125 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   if (prefsKeep == null) localStorage.removeItem('dsh-music.prefs'); else localStorage.setItem('dsh-music.prefs', prefsKeep);
   if (loudKeep == null) localStorage.removeItem('dsh-music.loudness'); else localStorage.setItem('dsh-music.loudness', loudKeep);
 }
+/* 面板天气。只为这组保留设置开关和搜索输入，计时器用手推进，模拟真宿主的异步应答。 */
+{
+  const before = uiStore.getSnapshot();
+  const prefs = localStorage.getItem('dsh-music.prefs');
+  const saved = { fetch: sandbox.fetch, setTimeout: sandbox.setTimeout, clearTimeout: sandbox.clearTimeout, document: sandbox.document };
+  const calls = [], timers = new Map();
+  const city = { label: '哈尔滨 · 黑龙江 · 中国', lat: 45.75, lon: 126.65 };
+  const show = (view, extra = {}) => {
+    uiStore.set({ view, settingsSection: 'appearance', theme: 'classic', settingsFromTheme: 'classic', firstRun: false, nowMotion: 'static', bg: 'logo', ...extra });
+    return expand(music(realProps));
+  };
+  const one = (tree, name) => walk(tree).find((n) => cls(n).split(' ').includes(name));
+  const layer = (tree) => one(tree, 'dshm-weather');
+  const card = (tree) => one(tree, 'dshm-weather-card');
+  const toggle = (tree) => walk(card(tree)).find((n) => n.props.role === 'switch');
+  const getPrefs = () => JSON.parse(localStorage.getItem('dsh-music.prefs') || '{}');
+  const P = '面板天气：';
+  let answer = { scene: 'snow', until: Date.now() + 900000 };
+  let visibility;
+  try {
+    weatherSlots = { picking: false, query: '', results: null };
+    sandbox.setTimeout = (fn, ms) => {
+      if (ms < 25000) return saved.setTimeout(fn, ms);
+      timers.set(fn, ms);
+      return fn;
+    };
+    sandbox.clearTimeout = (id) => { if (!timers.delete(id)) saved.clearTimeout(id); };
+    sandbox.document = { ...saved.document, hidden: false, addEventListener: (event, fn) => {
+      if (event === 'visibilitychange' && fn.name === 'refresh') visibility = fn;
+    } };
+    sandbox.fetch = async (url, init) => {
+      if (!String(url).includes('/api/weather/')) return saved.fetch(url, init);
+      calls.push([String(url), init.method, JSON.parse(init.body)]);
+      const data = String(url).endsWith('/cities') ? { results: [city] } : await answer;
+      return { ok: true, json: async () => data };
+    };
+    const settings = show('settings');
+    check(P + '默认关闭，无搜索框、天气层或请求', !before.weatherCity && !toggle(settings).props['aria-checked']
+      && !one(settings, 'dshm-weather-search') && !layer(settings) && !calls.length);
+    one(settings, 'dshm-weather-link').props.onClick();
+    const snow = show('library');
+    const flakes = layer(snow);
+    check(P + '预览不联网、不记偏好；页签边有积雪，默认水印戴雪，雪花只落两翼',
+      !calls.length && !getPrefs().snowUntil && flakes?.props['aria-hidden'] && flakes.props['data-weather'] === 'snow'
+      && flakes.children.length > 0 && flakes.children.length <= 24 && flakes.children.every((n) => Math.abs(parseFloat(n.props.style.left) - 50) >= 25)
+      && !!one(snow, 'dshm-snow-seat') && !!one(snow, 'dshm-headband-snow'));
+    const pixel = show('now', { nowMotion: 'pixel' });
+    check(P + '像素风不叠加两组动效，换底纹不留悬空的积雪，报告页不铺天气',
+      !!one(pixel, 'dshm-now-motion') && layer(pixel)?.children.length === 0 && !one(pixel, 'dshm-headband-snow')
+      && !one(show('history', { bg: 'mist' }), 'dshm-headband-snow') && !layer(show('report')));
+    const stop = [...timers].find(([, ms]) => ms > 25000 && ms <= 30000);
+    stop?.[0]();
+    check(P + '30 秒后恢复原背景', !!stop && !layer(show('library')));
+    toggle(show('settings')).props.onClick();
+    const picker = one(show('settings'), 'dshm-weather-search');
+    walk(picker).find((n) => n.type === 'input').props.onChange({ target: { value: ' 哈尔滨 ' } });
+    check(P + '打开选择器和输入均不联网', !calls.length && weatherSlots.query === ' 哈尔滨 ');
+    await walk(show('settings')).find((n) => n.type === 'form' && has(n, (x) => x.type === 'input' && x.props.placeholder === 'weatherCity')).props.onSubmit({ preventDefault: noop });
+    const choose = walk(one(show('settings'), 'dshm-weather-search')).find((n) => n.type === 'button' && textOf(n) === city.label);
+    check(P + '提交中文城市名到 Host，等用户点选才查天气', !!choose && calls.length === 1 && calls[0][0].endsWith('/dsh-music/api/weather/cities')
+      && calls[0][1] === 'POST' && calls[0][2].name === '哈尔滨' && !getPrefs().weatherCity);
+    choose?.props.onClick();
+    sandbox.document.hidden = true;
+    show('library');
+    check(P + '记住选中城市，页面隐藏时不查', getPrefs().weatherCity?.label === city.label && calls.length === 1);
+    sandbox.document.hidden = false;
+    await visibility?.();
+    const fresh = show('settings');
+    check(P + '回到前台发坐标，设置显示城市和天气，切页复用，自动刷新已排上',
+      calls.length === 2 && calls[1][0].endsWith('/dsh-music/api/weather/current') && calls[1][1] === 'POST'
+      && JSON.stringify(calls[1][2]) === JSON.stringify({ lat: city.lat, lon: city.lon })
+      && textOf(card(fresh)).includes('weather_snow') && layer(fresh)?.props['data-weather'] === 'snow'
+      && [...timers.values()].some((ms) => ms > 850000 && ms <= 900000));
+    walk(card(fresh)).find((n) => n.type === 'button' && textOf(n) === 'weatherChange').props.onClick();
+    const other = { label: '昆明', lat: 25.04, lon: 102.71 };
+    weatherSlots.results = [other];
+    const change = walk(one(show('settings'), 'dshm-weather-search')).find((n) => textOf(n) === other.label && n.type === 'button');
+    let releaseOld;
+    answer = new Promise((resolve) => { releaseOld = resolve; });
+    uiStore.set({ weatherNow: null });
+    const older = visibility();
+    change.props.onClick();
+    answer = { scene: 'rain', until: Date.now() + 600000 };
+    show('library');
+    await tick();
+    releaseOld({ scene: 'snow', until: Date.now() + 900000 });
+    await older;
+    const rain = show('reco');
+    check(P + '切换城市后，即使先前城市的查询更晚返回也不覆盖当前结果',
+      getPrefs().weatherCity.label === other.label && calls.at(-1)[2].lat === other.lat && layer(rain)?.props['data-weather'] === 'rain');
+    check(P + '雨丝没有积雪，晴、雾、云和月夜只有光色',
+      layer(rain)?.children.length > 0 && !one(rain, 'dshm-snow-seat') && !one(rain, 'dshm-headband-snow')
+      && ['mist', 'sun', 'cloud', 'moon'].every((scene) => {
+        const view = layer(show('library', { weatherNow: { scene, until: Date.now() + 600000 } }));
+        return view?.props['data-weather'] === scene && !view.children.length;
+      }));
+    uiStore.set({ weatherNow: null });
+    answer = null;
+    await visibility();
+    const failed = show('settings');
+    check(P + '查询失败恢复原背景，五分钟后重试', !layer(failed) && textOf(card(failed)).includes('weatherFailed')
+      && [...timers.values()].some((ms) => ms > 290000 && ms <= 300000));
+    let release;
+    answer = new Promise((resolve) => { release = resolve; });
+    uiStore.set({ weatherNow: null });
+    const pending = visibility();
+    toggle(failed).props.onClick();
+    release({ scene: 'snow', until: Date.now() + 900000 });
+    await pending;
+    check(P + '关闭即清选中城市，晚到的结果不能重新下雪', !getPrefs().weatherCity && !uiStore.getSnapshot().weatherNow && !layer(show('library')));
+    check(P + '天气层不拦点击，系统减少动态效果时屏蔽粒子', src.includes('.dshm-weather{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none;')
+      && src.includes('@media (prefers-reduced-motion:reduce){.dshm-weather>span{animation:none;display:none;}}'));
+  } finally {
+    weatherSlots = null;
+    Object.assign(sandbox, saved);
+    uiStore.set(before);
+    if (prefs == null) localStorage.removeItem('dsh-music.prefs'); else localStorage.setItem('dsh-music.prefs', prefs);
+  }
+}
 /* ── 像素动效：正在播放页背景的动效模式（静态照旧并当默认；像素风是第一种皮肤）。
    场景的推进与作画是不碰 DOM 的纯函数（pixelScene），沙箱里用记录调用的假上下文 / 假画布直接验。 ── */
 {
@@ -11880,11 +12005,12 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       } finally { delete windowMock.matchMedia; }
     });
     /* 5 清空插件数据 */
-    uiStore.set({ nowMotion: 'pixel', bg: 'dune' });
+    uiStore.set({ nowMotion: 'pixel', bg: 'dune', weatherCity: { label: '北京', lat: 39.9, lon: 116.4 }, snowUntil: 1, weatherNow: { scene: 'snow' } });
     sandbox.fetch = async () => ({ ok: true, json: async () => ({ cleared: true, categories: [], client: ['dsh-music.prefs'], removed: [], skipped: [], rescanning: false, removedDirectory: null }) });
     let clearThrew = null;
     try { await services.music.dataMap.clear('settings'); } catch (e) { clearThrew = e; }
     const uiAfterClear = uiStore.getSnapshot();
+    check('面板天气：清空偏好同时清城市、当前天气和预览', !uiAfterClear.weatherCity && !uiAfterClear.weatherNow && !uiAfterClear.snowUntil);
     check(P + '清空插件数据清到偏好键 → 动效回静态（主题 / 背景同样回默认）',
       !clearThrew && localStorage.getItem('dsh-music.prefs') === null && uiAfterClear.nowMotion === 'static' && uiAfterClear.bg === 'logo',
       JSON.stringify({ err: String(clearThrew), prefs: localStorage.getItem('dsh-music.prefs'), nowMotion: uiAfterClear.nowMotion, bg: uiAfterClear.bg }));

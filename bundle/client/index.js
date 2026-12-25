@@ -76,7 +76,7 @@ window.__ModuleLoader__.load({
       setTabPlayback: '播放与音效',
       setTabPlaybackSub: '调整切歌策略、响度补偿与十段均衡器',
       setTabAppearance: '外观与集成',
-      setTabAppearanceSub: '自定义面板底纹与聊天输入框快捷入口',
+      setTabAppearanceSub: '自定义面板背景、天气效果与聊天输入框快捷入口',
       setTabData: '数据与关于',
       setTabDataSub: '管理歌单记录、本地存储与插件版本',
       setComposerTitle: '聊天栏集成',
@@ -182,6 +182,22 @@ window.__ModuleLoader__.load({
       bgMist: '晨雾',
       bgDune: '暖沙',
       bgVinyl: '唱片',
+      weatherLanguage: 'zh',
+      weatherTitle: '天气',
+      weatherFollow: '跟随当地天气',
+      weatherHint: '让面板边缘随晴雨、昼夜轻微变化。',
+      weatherPreview: '预览飘雪 30 秒',
+      weatherStop: '结束预览',
+      weatherPrivacy: '手动选择城市，无需定位。搜索时发送地名，更新天气时只发送城市坐标。',
+      weatherSource: '天气效果与地名数据来自 ',
+      weatherCity: '输入城市名或拼音',
+      weatherSearch: '搜索',
+      weatherChange: '换城市',
+      weatherEmpty: '没找到这座城市，试试拼音或英文名。',
+      weatherFailed: '暂时查不到天气，稍后自动重试。',
+      weatherSearchFailed: '暂时查不到城市，请稍后重试。',
+      weatherLoading: '查询中…',
+      weather_snow: '雪', weather_rain: '雨', weather_mist: '雾', weather_cloud: '多云', weather_sun: '晴', weather_moon: '晴夜',
       nowMotionTitle: '正在播放动效',
       nowMotionLabel: '背景动效',
       nowMotionHint: '静态就是现在的样子；像素风让小蓝鱼带着几条小鱼在「正在播放」页的背景里游起来，暂停时原地歇着。',
@@ -1171,7 +1187,7 @@ window.__ModuleLoader__.load({
       setTabPlayback: 'Playback & Audio',
       setTabPlaybackSub: 'Skip rules, loudness normalisation and equaliser',
       setTabAppearance: 'Appearance',
-      setTabAppearanceSub: 'Panel backdrop and chat-input integration',
+      setTabAppearanceSub: 'Panel backdrop, weather and chat-input integration',
       setTabData: 'Data & About',
       setTabDataSub: 'Manage lists, local storage and plugin updates',
       setComposerTitle: 'Chat bar integration',
@@ -1277,6 +1293,22 @@ window.__ModuleLoader__.load({
       bgMist: 'Mist',
       bgDune: 'Dune',
       bgVinyl: 'Vinyl',
+      weatherLanguage: 'en',
+      weatherTitle: 'Weather',
+      weatherFollow: 'Follow local weather',
+      weatherHint: 'Subtle changes at the edges reflect the weather and time of day.',
+      weatherPreview: 'Preview snow for 30s',
+      weatherStop: 'End preview',
+      weatherPrivacy: 'Choose a city without device location. Searches send the place name. Updates send only city coordinates.',
+      weatherSource: 'Weather effects and place data from ',
+      weatherCity: 'Enter a city name',
+      weatherSearch: 'Search',
+      weatherChange: 'Change city',
+      weatherEmpty: 'No city found. Try a different spelling.',
+      weatherFailed: 'Weather unavailable. Retrying later.',
+      weatherSearchFailed: 'City search unavailable. Please try again later.',
+      weatherLoading: 'Checking…',
+      weather_snow: 'Snow', weather_rain: 'Rain', weather_mist: 'Fog', weather_cloud: 'Cloudy', weather_sun: 'Sunny', weather_moon: 'Clear night',
       nowMotionTitle: 'Now playing motion',
       nowMotionLabel: 'Background motion',
       nowMotionHint: 'Static keeps the current look. Pixel sends the blue fish and a few small fish swimming behind the Now Playing page; they rest in place while paused.',
@@ -4014,6 +4046,49 @@ window.__ModuleLoader__.load({
 .dshm-now-motion canvas{display:block;image-rendering:pixelated;}
 /* 暗色底：像素鱼的描边是深色，深底上只剩主蓝——整层提亮一档，才和亮色底上一样认得出 */
 [data-ds-dark-theme] .dshm-now-motion{opacity:.34;}
+/* 天气和预设同层，位于文字与交互之下。只在两侧落雪、落雨，中央留给歌词。 */
+.dshm-weather{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none;border-radius:inherit;}
+.dshm-record-stage>.dshm-weather{z-index:-1;}
+.dshm-weather[data-weather="snow"]{background:radial-gradient(80% 68% at 88% 0%,#8dc8ec38,transparent 72%),linear-gradient(120deg,#ebf8ff38,transparent 40%);color:#fff;}
+.dshm-weather[data-weather="rain"]{background:linear-gradient(146deg,#6590b42b,transparent 55%);color:#5785a9;}
+.dshm-weather[data-weather="mist"]{background:radial-gradient(90% 25% at 5% 14%,#ccdce450,transparent),radial-gradient(85% 32% at 100% 67%,#f6ffff33,transparent);}
+.dshm-weather[data-weather="cloud"]{background:radial-gradient(80% 50% at 85% 0%,#93a6c530,transparent);}
+.dshm-weather[data-weather="sun"]{background:radial-gradient(64% 68% at 5% -14%,#ffc46047,transparent 75%);}
+.dshm-weather[data-weather="moon"]{background:radial-gradient(72% 60% at 92% -10%,#6b71cb38,transparent 78%);}
+.dshm-weather>span{position:absolute;top:0;height:100%;animation:dshm-snowfall linear infinite;}
+.dshm-weather i{display:block;border-radius:50%;width:var(--dot);height:var(--dot);background:currentColor;box-shadow:0 1px 2px #4984b087;}
+.dshm-weather svg{filter:drop-shadow(0 1px 1px #4683bd) drop-shadow(0 0 1px #81afcd);}
+.dshm-bg-logo.dshm-headband-snow{opacity:.8;filter:drop-shadow(0 -1px 1px #719ec755);}
+[data-ds-dark-theme] .dshm-headband-snow{opacity:.31;}
+.dshm-bg-logo[style*="display: none"]+.dshm-headband-snow{display:none;}
+.dshm-weather[data-weather="rain"]>span{animation-name:dshm-rainfall;}
+.dshm-weather[data-weather="rain"] i{width:1px;height:14px;border-radius:1px;transform:rotate(5deg);background:linear-gradient(transparent,currentColor);box-shadow:none;}
+[data-ds-dark-theme] .dshm-weather[data-weather="rain"]{color:#b8dcf7;}
+@keyframes dshm-snowfall{
+  0%{transform:translate(0,-3%);opacity:0;}
+  15%{opacity:.8;}
+  35%{transform:translate(var(--sway),35%);}
+  66%{transform:translate(0,66%);opacity:.64;}
+  100%{transform:translate(var(--sway),100%);opacity:0;}}
+@keyframes dshm-rainfall{
+  0%{transform:translate(18px,-4%);opacity:0;}
+  18%,65%{opacity:.35;}
+  100%{transform:translate(-35px,100%);opacity:0;}}
+@container (max-width:600px){.dshm-weather>span:nth-child(n+13){display:none;}}
+@media (prefers-reduced-motion:reduce){.dshm-weather>span{animation:none;display:none;}}
+.dshm-snow-seat{pointer-events:none;position:relative;flex:1 1 0;min-width:0;max-width:250px;height:12px;margin-left:auto;align-self:flex-end;color:#a4ccea;}
+.dshm-snow-seat svg{position:absolute;bottom:0;right:0;width:100%;height:100%;filter:drop-shadow(0 -1px 1px #83add24d);}
+[data-ds-dark-theme] .dshm-snow-seat{opacity:.72;}
+.dshm-weather-card{position:relative;}
+.dshm-weather-card .dshm-snow-seat{position:absolute;right:0;bottom:0;width:34%;height:9px;}
+.dshm-weather-link{appearance:none;padding:0;border:0;background:none;cursor:pointer;white-space:nowrap;font:inherit;}
+.dshm-weather-link,.dshm-weather-card a{color:var(--dsw-alias-label-primary);text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--dsw-alias-border-l3);}
+.dshm-weather-link:hover,.dshm-weather-card a:hover{text-decoration-color:currentColor;}
+.dshm-weather-place,.dshm-weather-search form,.dshm-weather-search [role=status]{display:flex;align-items:center;gap:8px;font-size:12.5px;overflow-wrap:anywhere;}
+.dshm-weather-place,.dshm-weather-search [role=status]{flex-wrap:wrap;}
+.dshm-weather-search [role=status]:not(:empty){margin-top:10px;}
+.dshm-weather-search input{flex:1;min-width:0;}
+.dshm-weather-search .dshm-chipbtn{white-space:normal;text-align:left;max-width:100%;}
 /* 晨雾：三团横向雾带（左上青 / 右中薄荷 / 底部晨曦橘），横向拉长互相叠透 */
 .dshm-bg[data-dshm-bg="mist"]{background-image:radial-gradient(110% 55% at 8% -8%,color-mix(in srgb,#4fb6b0 44%,transparent),transparent 70%),radial-gradient(120% 60% at 96% 38%,color-mix(in srgb,#8fd0c9 48%,transparent),transparent 68%),radial-gradient(130% 55% at 40% 108%,color-mix(in srgb,#f3b98f 42%,transparent),transparent 70%);}
 [data-ds-dark-theme] .dshm-bg[data-dshm-bg="mist"]{background-image:radial-gradient(110% 55% at 8% -8%,color-mix(in srgb,#4fb6b0 56%,transparent),transparent 72%),radial-gradient(120% 60% at 96% 38%,color-mix(in srgb,#8fd0c9 40%,transparent),transparent 70%),radial-gradient(130% 55% at 40% 108%,color-mix(in srgb,#f3b98f 46%,transparent),transparent 72%);}
@@ -5239,6 +5314,14 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         /* §3.11 自动重扫：曲库版本（事件流不通时定时问）+ 主机那边的开关（<数据目录>/settings.json） */
         libraryVersion: () => request('/dsh-music/api/library/version'),
         settings: () => request('/dsh-music/api/settings'),
+        weather: {
+          cities: (name, language) => request('/dsh-music/api/weather/cities', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, language }),
+          }),
+          current: ({ lat, lon }) => request('/dsh-music/api/weather/current', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lat, lon }),
+          }),
+        },
         /* §3.14 有新版本了：上次的检查结果（不发请求）/ 现在查一次 */
         updateCheck: () => request('/dsh-music/api/update-check'),
         updateCheckRun: () => request('/dsh-music/api/update-check/check', { method: 'POST' }),
@@ -11183,7 +11266,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           h(MiniToggle, { t, miniHidden, setMiniHidden, size: 15, className: 'dshm-record-minitoggle' })));
     }
 
-    function RecordStage({ t, bg, blocked, libraryProps, recoProps, nowProps, history, useHistory, miniHidden, setMiniHidden, openSettings, openWechatGroup, openView }) {
+    function RecordStage({ t, bg, weatherLayer, blocked, libraryProps, recoProps, nowProps, history, useHistory, miniHidden, setMiniHidden, openSettings, openWechatGroup, openView }) {
       const measure = useRef(null);
       const [radius, setRadius] = useState(328);
       useEffect(() => {
@@ -11203,6 +11286,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         style: { '--record-orbit-gutter': RECORD_ORBIT_GUTTER + 'px' },
       },
         h('div', { className: 'dshm-record-landscape', 'aria-hidden': true }),
+        weatherLayer,
         h('header', { className: 'dshm-record-header' },
           h('h1', null, h(PluginLogo, { size: 26, alt: '' }), 'dsh-music'),
           h('div', { className: 'dshm-record-header-actions' },
@@ -11252,7 +11336,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
     /* 背景层：绝对定位铺满容器、pointer-events:none，内容在其上（见 CSS z-index 提升）。
      * kind 决定几何：panel 大鱼右下角 / mini 条内小鱼 / fab 只上底纹 / tile 设置页预览。
      * plain：只铺底纹、不摆小蓝鱼水印——正在播放页开了动效模式时用（那条鱼游起来了，同屏不再摆第二条）。 */
-    function BgLayer({ bg, kind, plain }) {
+    function BgLayer({ bg, kind, plain, snow }) {
       const id = BG_IDS.includes(bg) ? bg : 'logo';
       return h('div', { className: 'dshm-bg', 'data-dshm-bg': id, 'data-dshm-bg-kind': kind || 'panel', 'aria-hidden': true },
         id === 'logo' && kind !== 'fab' && !plain
@@ -11260,6 +11344,11 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
               className: 'dshm-bg-logo', src: resolveUrl('/dsh-music/icon.png'), alt: '', draggable: false, decoding: 'async',
               onError: (e) => { e.currentTarget.style.display = 'none'; },
             })
+          : null,
+        /* 静态水印：沿 256 × 256 图标的耳机梁留一小片积雪，与原图共用缩放和定位。 */
+        snow && id === 'logo' && !plain && kind === 'panel'
+          ? h('svg', { className: 'dshm-bg-logo dshm-headband-snow', viewBox: '0 0 256 256', focusable: 'false' },
+              h('path', { fill: '#fff', d: 'M62 71Q63 65 69 63Q72 58 79 58Q85 50 96 51Q103 45 112 48Q122 46 127 51Q136 51 140 57Q148 58 150 66Q142 61 136 61Q132 63 129 59Q123 55 116 57Q109 59 104 56Q99 55 94 58Q92 62 86 60Q77 61 62 71Z' }))
           : null);
     }
 
@@ -11629,6 +11718,158 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       return h('div', { className: 'dshm-now-motion', 'data-dshm-motion': style, 'aria-hidden': true }, h('canvas', { ref: canvasRef }));
     }
 
+    /* 积雪落在页签右边剩下的空位。窄到没空位时自然收掉，不挤页签。 */
+    function SnowDrift() {
+      return h('span', { className: 'dshm-snow-seat', 'aria-hidden': true },
+        h('svg', { viewBox: '0 0 260 14', preserveAspectRatio: 'none', focusable: 'false' },
+          h('path', { fill: 'currentColor', d: 'M0 14Q14 9 24 12Q36 10 43 14ZM54 14Q70 9 85 11C100 11 104 3 120 7Q131 10 140 8C156 8 158 1 175 3S192 8 205 7Q217 5 230 10Q248 9 260 14Z' }),
+          h('path', { fill: '#fff', opacity: .74, d: 'M59 13Q75 10 85 11C100 11 104 3 120 7Q131 10 140 8C156 8 158 1 175 3S192 8 205 7Q217 5 230 10Q248 9 260 14C227 13 220 9 202 11S174 3 156 9S118 8 99 12Z' })));
+    }
+
+    function WeatherLayer({ scene, still }) {
+      const snow = scene === 'snow';
+      // 两翼稀疏分布，负延时让首帧就散开。播放进度更新不重抽位置。
+      const lanes = !still && (snow || scene === 'rain')
+        ? [3, 92, 13, 98, 7, 84, 21, 95, 1, 75, 17, 89, 10, 81, 5, 97, 25, 87, 15, 93, 8, 78] : [];
+      return h('div', { className: 'dshm-weather', 'data-weather': scene, 'aria-hidden': true },
+        lanes.map((x, i) => {
+          const seconds = snow ? 16 + (i * 7 % 13) : 3 + (i * 7 % 9) / 4;
+          const crystal = snow && i % 5 === 1;
+          return h('span', { key: i, style: {
+            left: x + '%', animationDuration: seconds + 's', animationDelay: -seconds * ((17 * i + 5) % 23) / 23 + 's',
+            '--sway': (i % 2 ? -1 : 1) * (9 + i % 10) + 'px', '--dot': 2 + i % 3 + 'px',
+          } }, crystal
+            ? h('svg', { width: 12, height: 12, viewBox: '-6 -6 12 12', focusable: 'false', fill: 'none', stroke: 'currentColor', strokeWidth: 1.1, strokeLinecap: 'round' },
+                [0, 60, 120].map((angle) => h('path', { key: angle, transform: 'rotate(' + angle + ')', d: 'M0 -5V5M-1.4 -4L0 -2.7 1.4 -4M-1.4 4L0 2.7 1.4 4' })))
+            : h('i'));
+        }));
+    }
+
+    /* 天气只在面板挂载时更新。偏好只记选中的城市，搜索词、天气和预览都不落盘。 */
+    function weatherCity(value) {
+      if (!value || typeof value.label !== 'string' || !value.label.trim()
+        || !Number.isFinite(value.lat) || Math.abs(value.lat) > 90
+        || !Number.isFinite(value.lon) || Math.abs(value.lon) > 180) return null;
+      return { label: value.label.slice(0, 250), lat: value.lat, lon: value.lon };
+    }
+
+    function usePanelWeather(ui, useUi, api) {
+      const city = useUi((s) => s.weatherCity);
+      const current = useUi((s) => s.weatherNow);
+      const until = useUi((s) => s.snowUntil);
+      useEffect(() => {
+        if (!until) return;
+        const timer = setTimeout(() => ui.set({ snowUntil: 0 }), Math.max(0, until - Date.now()));
+        return () => clearTimeout(timer);
+      }, [ui, until]);
+      useEffect(() => {
+        if (!city || !api) return;
+        let timer, busy = false, alive = true;
+        const active = () => alive && ui.getSnapshot().weatherCity === city;
+        const refresh = async () => {
+          clearTimeout(timer);
+          if (!active() || busy || document.hidden) return;
+          const cached = ui.getSnapshot().weatherNow;
+          if (cached && cached.until > Date.now()) {
+            timer = setTimeout(refresh, cached.until - Date.now());
+            return;
+          }
+          busy = true;
+          let weatherNow;
+          try {
+            const data = await api.current(city);
+            if (!data || !['snow', 'rain', 'mist', 'cloud', 'moon', 'sun'].includes(data.scene)) throw new Error();
+            const now = Date.now();
+            weatherNow = { scene: data.scene, until: Math.min(now + 900000, Math.max(now + 1000, Number(data.until) || now + 900000)) };
+          } catch {
+            weatherNow = { scene: null, until: Date.now() + 300000 };
+          }
+          busy = false;
+          if (!active()) return;
+          ui.set({ weatherNow });
+          if (!document.hidden) timer = setTimeout(refresh, weatherNow.until - Date.now());
+        };
+        document.addEventListener('visibilitychange', refresh);
+        refresh();
+        return () => {
+          alive = false;
+          clearTimeout(timer);
+          document.removeEventListener('visibilitychange', refresh);
+        };
+      }, [city, api, ui]);
+      const preview = until > Date.now();
+      return {
+        city, current, api, preview,
+        scene: preview ? 'snow' : city && current && current.scene,
+        togglePreview: () => ui.set({ snowUntil: preview ? 0 : Date.now() + 30000 }),
+        choose: (value) => {
+          const next = weatherCity(value);
+          ui.set({ weatherCity: next, weatherNow: null, snowUntil: 0 });
+          writePrefs({ weatherCity: next });
+        },
+      };
+    }
+
+    function CitySearch({ t, api, onPick }) {
+      const [query, setQuery] = useState('');
+      const [result, setResult] = useState(null);
+      const seq = useRef(0);
+      useEffect(() => () => { seq.current++; }, []);
+      const search = async (e) => {
+        e.preventDefault();
+        if (query.trim().length < 2 || result === 'weatherLoading') return;
+        const id = ++seq.current;
+        setResult('weatherLoading');
+        try {
+          const data = await api.cities(query.trim(), t('weatherLanguage'));
+          const cities = data.results.map(weatherCity).filter(Boolean);
+          if (id === seq.current) setResult(cities.length ? cities : 'weatherEmpty');
+        } catch {
+          if (id === seq.current) setResult('weatherSearchFailed');
+        }
+      };
+      return h('div', { className: 'dshm-weather-search' },
+        h('form', { onSubmit: search },
+          h('input', {
+            className: 'dshm-winput', 'aria-label': t('weatherCity'), placeholder: t('weatherCity'),
+            value: query, maxLength: 80, autoComplete: 'off',
+            onChange: (e) => { seq.current++; setQuery(e.target.value); setResult(null); },
+          }),
+          h('button', { className: 'dshm-chipbtn', type: 'submit', disabled: query.trim().length < 2 || result === 'weatherLoading' }, t('weatherSearch'))),
+        h('div', { role: 'status' }, Array.isArray(result)
+          ? result.map((c, i) => h('button', { key: i, type: 'button', className: 'dshm-chipbtn', onClick: () => onPick(c) }, c.label))
+          : result ? t(result) : null));
+    }
+
+    function WeatherSettings({ t, weather }) {
+      const { city, current, api, preview, scene, togglePreview, choose } = weather;
+      const [picking, setPicking] = useState(false);
+      const pick = (value) => { setPicking(false); choose(value); };
+      const link = (url, text) => h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, text);
+      return h('section', { className: 'dshm-set-group dshm-set-section', 'aria-label': t('weatherTitle') },
+        h('h3', { className: 'dshm-set-group-title' }, t('weatherTitle')),
+        h('div', { className: 'dshm-set-card dshm-weather-card' },
+          h(SettingRow, {
+            label: t('weatherFollow'), labelId: 'dshm-weather-label',
+            desc: h('div', { className: 'dshm-set-row-desc' }, t('weatherHint'), ' ',
+              h('button', { type: 'button', className: 'dshm-weather-link', onClick: togglePreview, 'aria-pressed': preview },
+                t(preview ? 'weatherStop' : 'weatherPreview'))),
+            control: h(SettingSwitch, {
+              checked: !!city || picking, labelledBy: 'dshm-weather-label',
+              onChange: (on) => on ? setPicking(true) : pick(null),
+            }),
+          }, city || picking ? h(React.Fragment, null,
+            city ? h('div', { className: 'dshm-weather-place' },
+              h('span', { role: 'status' }, city.label, ' · ', t(!current ? 'weatherLoading' : current.scene ? 'weather_' + current.scene : 'weatherFailed')),
+              h('button', { type: 'button', className: 'dshm-weather-link', onClick: () => setPicking(!picking) }, t(picking ? 'cancelBtn' : 'weatherChange'))) : null,
+            picking ? h('p', { className: 'dshm-set-row-desc' }, t('weatherPrivacy')) : null,
+            picking ? h(CitySearch, { t, api, onPick: pick }) : null,
+            h('div', { className: 'dshm-set-row-desc' }, t('weatherSource'),
+              link('https://open-meteo.com/', 'Open-Meteo'), ' / ', link('https://www.geonames.org/', 'GeoNames'), ' · ',
+              link('https://creativecommons.org/licenses/by/4.0/', 'CC BY 4.0'))) : null),
+          scene === 'snow' ? h(SnowDrift) : null));
+    }
+
     function settingsTabFor(section) {
       if (section === 'taste' || section === 'lib' || section === 'library') return 'library';
       if (section === 'play' || section === 'playback') return 'playback';
@@ -11816,7 +12057,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           h('button', { type: 'button', className: 'dshm-wbtn', onClick: onClose }, t('closeBtn')))));
     }
 
-    function SettingsView({ t, onboarding, useOnboarding, sync, useSync, likedSync, useLikedSync, appleSync, useAppleSync, section, onExit, onRoute, onViewLikes, useUi, onBg, onNowMotion, theme, onTheme, onComposerControls, onComposerLyrics, useLikes, likes, library, useLibrary, themeSettingsOpen = THEME_SETTINGS_OPEN, player, usePlayer, hostSettings, useSettings, updateCheck, useUpdate, dataMap, useData, onOpenWechatGroup }) {
+    function SettingsView({ t, weather, onboarding, useOnboarding, sync, useSync, likedSync, useLikedSync, appleSync, useAppleSync, section, onExit, onRoute, onViewLikes, useUi, onBg, onNowMotion, theme, onTheme, onComposerControls, onComposerLyrics, useLikes, likes, library, useLibrary, themeSettingsOpen = THEME_SETTINGS_OPEN, player, usePlayer, hostSettings, useSettings, updateCheck, useUpdate, dataMap, useData, onOpenWechatGroup }) {
       const snap = useOnboarding((st) => st) || {};
       const firstRun = snap.completed !== true;
       /* 导入过的「我喜欢」里还没入库的数量：决定首启出口落到哪里（有 → 「我喜欢」列表，把「入库」摆到眼前；导入只标 ♥，新用户在这里最容易断线） */
@@ -12371,6 +12612,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                         h('span', { className: 'dshm-bg-tilecheck', 'aria-hidden': true }, h(IconCheck, { size: 10 }))),
                       t(p.nameKey))))))
             : null,
+          weather ? h(WeatherSettings, { t, weather }) : null,
           /* 正在播放页的动效：和背景预设各管各的（预设是底纹，动效是那条游起来的鱼）。
              onNowMotion 由面板递进来——唱片舞台主题没有这一页，不给入口。 */
           onNowMotion
@@ -18213,7 +18455,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
     /* ================================================================
      * 12. Music panel (main slot): header + tabs + per-view body
      * ================================================================ */
-    function MusicPanel({ t, player, library, lyrics, reco, platformReco, playlists, download, sync, history, likes, preview, warm, openView, openArtistPage, goBack, backLabel, setMiniHidden, setComposerControls, setComposerLyrics, ui, artistImages, artistPage, onboarding, likedSync, appleSync, ingest, themeSettingsOpen, useUi, useLibrary, usePlayer, useLyrics, useReco, usePlatformReco, useDownload, useSync, useHistory, useLikes, usePreview, useWarm, useArtistImages, useArtistPage, useOnboarding, useLikedSync, useAppleSync, useIngest, usePlaylists, hostSettings, useSettings, online, useOnline, hostUpdate, useUpdate, coverAccent, dataMap, useData }) {
+    function MusicPanel({ t, weatherApi, player, library, lyrics, reco, platformReco, playlists, download, sync, history, likes, preview, warm, openView, openArtistPage, goBack, backLabel, setMiniHidden, setComposerControls, setComposerLyrics, ui, artistImages, artistPage, onboarding, likedSync, appleSync, ingest, themeSettingsOpen, useUi, useLibrary, usePlayer, useLyrics, useReco, usePlatformReco, useDownload, useSync, useHistory, useLikes, usePreview, useWarm, useArtistImages, useArtistPage, useOnboarding, useLikedSync, useAppleSync, useIngest, usePlaylists, hostSettings, useSettings, online, useOnline, hostUpdate, useUpdate, coverAccent, dataMap, useData }) {
       const view = useUi((s) => s.view);
       const theme = useUi((s) => s.theme) || 'classic';
       const settingsFromTheme = useUi((s) => s.settingsFromTheme);
@@ -18240,8 +18482,10 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const count = useLibrary((s) => s.tracks.length);
       const playing = usePlayer((s) => s.playing);
       const rawMotion = useUi((s) => s.nowMotion);
+      const weather = usePanelWeather(ui, useUi, weatherApi);
       /* 像素动效：只在经典面板的「正在播放」页铺（唱片舞台没有这一页的背景）；其余页面 / 主题一律按静态走 */
       const motion = view === 'now' && !record ? nowMotionId(rawMotion) : 'static';
+      const weatherLayer = weather.scene ? h(WeatherLayer, { scene: weather.scene, still: motion !== 'static' }) : null;
       /* 「先随便看看」时曲库是空的，主机不会写 onboarding.json；之后曲库变非空，主机要到下一次读状态才自动标记完成。
        * 曲库数从 0 变正的那一刻替它读一次，设置页才是老用户版式（不用等刷新页面）；store 没读回来（status 非 ready）时不抢跑，免得与启动那次重读撞车 */
       useEffect(() => {
@@ -18390,7 +18634,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         : null;
 
       const settings = view === 'settings' ? h(SettingsView, {
-        t, onboarding, useOnboarding, sync, useSync, likedSync, useLikedSync, appleSync, useAppleSync,
+        t, weather, onboarding, useOnboarding, sync, useSync, likedSync, useLikedSync, appleSync, useAppleSync,
         useUi, useLikes, likes, library, useLibrary, theme, themeSettingsOpen, player, usePlayer, hostSettings, useSettings,
         updateCheck: hostUpdate, useUpdate, dataMap, useData,
         onOpenWechatGroup: openWechatGroup,
@@ -18422,7 +18666,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 
       if (settings && !record) {
         return h('div', { className: 'dshm-panel', 'data-dshm-view': 'settings' },
-          h(BgLayer, { bg, kind: 'panel' }), settings, bar, wechatNode);
+          h(BgLayer, { bg, kind: 'panel', snow: weather.scene === 'snow' }), weatherLayer, settings, bar, wechatNode);
       }
 
       const tabs = [
@@ -18503,7 +18747,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         const label = settings ? t('settingsTitle') : view === 'artist' ? t('artistPageTitle') : tabs.find((tab) => tab.id === view)?.label;
         return h(React.Fragment, null,
           h('div', { className: 'dshm-panel dshm-record-panel', 'data-dshm-theme': 'record' },
-            h(RecordStage, { t, bg, blocked: !!label, libraryProps, recoProps, nowProps, history, useHistory,
+            h(RecordStage, { t, bg, weatherLayer, blocked: !!label, libraryProps, recoProps, nowProps, history, useHistory,
               miniHidden, setMiniHidden, openSettings, openWechatGroup, openView }),
             label ? h(RecordSheet, {
               key: view, t, label, settings: !!settings, onClose: settings ? exitSettings : goBack,
@@ -18516,7 +18760,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 
       return h(React.Fragment, null,
         h('div', { className: 'dshm-panel', 'data-dshm-now-motion': motion !== 'static' ? motion : undefined },
-          h(BgLayer, { bg, kind: 'panel', plain: motion !== 'static' }),
+          h(BgLayer, { bg, kind: 'panel', plain: motion !== 'static', snow: weather.scene === 'snow' }),
+          weatherLayer,
           motion !== 'static' ? h(NowMotionLayer, { style: motion, playing }) : null,
           h('header', { className: 'dshm-header' },
             h('div', { className: 'dshm-header-inner' },
@@ -18540,7 +18785,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                   key: tab.id, type: 'button', role: 'tab',
                   className: 'dshm-tab', 'aria-selected': view === tab.id,
                   onClick: () => openView(tab.id),
-                }, tab.label, tab.dot ? h('span', { className: 'dshm-tab-dot', 'aria-hidden': true }) : null))))),
+                }, tab.label, tab.dot ? h('span', { className: 'dshm-tab-dot', 'aria-hidden': true }) : null)),
+                weather.scene === 'snow' ? h(SnowDrift) : null))),
           h('div', { className: 'dshm-body', role: 'tabpanel' }, body),
           bar),
         wechatNode,
@@ -19776,6 +20022,7 @@ const DRAG_THRESHOLD = 4;
         bg: BG_IDS.includes(savedPrefs.bg) ? savedPrefs.bg : 'logo',
         /* 正在播放页的动效（prefs 持久化，默认静态） */
         nowMotion: nowMotionId(savedPrefs.nowMotion),
+        weatherCity: weatherCity(savedPrefs.weatherCity), weatherNow: null, snowUntil: 0,
         downloadFloat: null,
         miniRect: null,
         /* 0.8.23：播放栏 / 迷你条 ··· 里的「歌词不对」是面板外的入口——记一个愿望，切到「正在播放」后把修正弹窗直接打开（一次性） */
@@ -19809,7 +20056,7 @@ const DRAG_THRESHOLD = 4;
           onboarding: () => onboardingService.load(),
         },
         onClientKey: (key) => {
-          if (key === 'dsh-music.prefs') ui.set({ theme: 'classic', bg: 'logo', miniHidden: false, miniCollapsed: false, nowMotion: 'static' });
+          if (key === 'dsh-music.prefs') ui.set({ theme: 'classic', bg: 'logo', miniHidden: false, miniCollapsed: false, nowMotion: 'static', weatherCity: null, weatherNow: null, snowUntil: 0 });
           if (key === 'dsh-music.loudness') player.forgetLoudness();
         },
       });
@@ -20399,7 +20646,7 @@ const DRAG_THRESHOLD = 4;
           player, library, lyrics: lyricsService, artist: artistService, artistImages: artistImageService, onboarding: onboardingService,
           reco: recoService, platformReco: platformRecoService, playlists: playlistsService, download: downloadService, sync: syncService, history: historyService,
           likes: likesService, preview: previewService, warm: warmService, likedSync: likedSyncService, appleSync: appleSyncService, ingest: ingestService, online: onlineService,
-          hostSettings: settingsService, hostUpdate: updateService, coverAccent, dataMap: dataService, pixelScene,
+          hostSettings: settingsService, hostUpdate: updateService, coverAccent, dataMap: dataService, pixelScene, weatherApi: api.weather,
           openView, openArtistPage, goBack, backLabel, setMiniHidden, setComposerControls, setComposerLyrics, ui, artistPage: artistPageService,
           hooks: {
             player: player.source, library: library.source, ui,
