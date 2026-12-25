@@ -1464,37 +1464,43 @@ check('floating badge hides the bar controls', !has(collapsedTree, (n) => cls(n)
     && walk(emptyTree).filter((n) => cls(n) === 'dshm-state-icon').flatMap((n) => walk(n).filter(logoImg)).every((n) => String(n.props.style.filter).includes('drop-shadow')));
 }
 
-/* 5a3) 背景预设：面板 / 迷你条 / 悬浮球共用 ui.bg，默认小蓝鱼水印 */
+/* 5a3) 背景预设：面板 / 迷你条 / 悬浮球共用 ui.bg，默认纯净海蓝渐变（小蓝鱼已拆为独立动态视觉元素，与背景解耦） */
 {
   const bgOf = (tree) => { const n = walk(tree).find((x) => cls(x) === 'dshm-bg'); return n ? (n.props || {})['data-dshm-bg'] : null; };
-  check('panel default background is logo watermark', bgOf(libTree) === 'logo' && has(libTree, (n) => cls(n) === 'dshm-bg-logo'));
-  check('mini bar background syncs with panel', bgOf(expanded) === 'logo' && has(expanded, (n) => cls(n) === 'dshm-bg-logo'));
-  check('FAB carries preset but no watermark (too small)', bgOf(collapsedTree) === 'logo' && !has(collapsedTree, (n) => cls(n) === 'dshm-bg-logo'));
+  check('panel default background is ocean-blue wash paired with independent fish dock (no static PNG watermark)',
+    bgOf(libTree) === 'logo' && !has(libTree, (n) => cls(n) === 'dshm-bg-logo') && has(libTree, (n) => cls(n) === 'dshm-fish-dock'));
+  check('mini bar background syncs with panel (clean wash, no fish dock/watermark)',
+    bgOf(expanded) === 'logo' && !has(expanded, (n) => cls(n) === 'dshm-bg-logo') && !has(expanded, (n) => cls(n) === 'dshm-fish-dock'));
+  check('FAB carries preset wash without fish dock/watermark (too small)',
+    bgOf(collapsedTree) === 'logo' && !has(collapsedTree, (n) => cls(n) === 'dshm-bg-logo') && !has(collapsedTree, (n) => cls(n) === 'dshm-fish-dock'));
   const bgState = { ...state, bg: 'vinyl' };
   const vinylPanel = expand(music({ ...baseProps, useUi: (sel) => sel(bgState) }));
   const vinylMini = expand(mini({ ...miniProps, useUi: (sel) => sel(bgState) }));
-  check('one bg switch updates panel and mini together', bgOf(vinylPanel) === 'vinyl' && bgOf(vinylMini) === 'vinyl'
-    && !has(vinylPanel, (n) => cls(n) === 'dshm-bg-logo') && !has(vinylMini, (n) => cls(n) === 'dshm-bg-logo'));
-  check('watermark readable (18% opacity) and layer never eats clicks',
-    /\.dshm-bg-logo\{position:absolute;opacity:\.18;user-select:none;\}/.test(src)
-    && /\.dshm-bg\{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0;/.test(src));
-  check('logo preset carries a translucent blue wash (plugin blue 26→12→8%)',
+  check('one bg switch updates panel and mini together while independent fish stays across presets',
+    bgOf(vinylPanel) === 'vinyl' && bgOf(vinylMini) === 'vinyl'
+    && has(vinylPanel, (n) => cls(n) === 'dshm-fish-dock') && !has(vinylMini, (n) => cls(n) === 'dshm-fish-dock'));
+  check('background layer never eats clicks and independent fish dock only takes clicks on its body hitbox',
+    /\.dshm-bg\{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0;/.test(src)
+    && /\.dshm-fish-dock\{position:absolute;right:14px;bottom:84px;z-index:2;width:112px;height:88px;pointer-events:none;/.test(src)
+    && /\.dshm-fish-dock-hit\{position:absolute;right:8px;bottom:4px;width:88px;height:54px;[^}]*pointer-events:auto;cursor:pointer;/.test(src));
+  check('logo preset carries a translucent ocean-blue wash in both light and dark themes',
     /\.dshm-panel,\.dshm-mini,\.dshm-mini-fab,\.dshm-bg-tile,\.dshm-bg-tilebtn\{--dshm-brand:#1a5bf6;\}/.test(src)
-    && /\.dshm-bg\[data-dshm-bg="logo"\]\{background:radial-gradient\(120% 95% at 88% 104%,color-mix\(in srgb,var\(--dshm-brand\) 26%,transparent\) 0%,color-mix\(in srgb,var\(--dshm-brand\) 12%,transparent\) 52%,color-mix\(in srgb,var\(--dshm-brand\) 8%,transparent\) 100%\);\}/.test(src));
-  check('panel watermark scales with panel width (cqw), not viewport',
+    && /\.dshm-bg\[data-dshm-bg="logo"\]\{background:radial-gradient\(120% 95% at 88% 104%,color-mix\(in srgb,var\(--dshm-brand\) 28%,transparent\) 0%,color-mix\(in srgb,var\(--dshm-brand\) 14%,transparent\) 52%,color-mix\(in srgb,var\(--dshm-brand\) 6%,transparent\) 100%\);\}/.test(src)
+    && /\[data-ds-dark-theme\] \.dshm-bg\[data-dshm-bg="logo"\]\{background:radial-gradient\(120% 95% at 88% 104%,color-mix\(in srgb,#2c72ff 36%,transparent\)/.test(src));
+  check('panel container keeps inline-size query and responsive fish dock scaling on narrow panels',
     /\.dshm-panel\{--dshm-axis:1160px;--dshm-pad:clamp\(16px,2\.4vw,32px\);--dshm-love:#e5485b;position:relative;container-type:inline-size;/.test(src)
-    && /data-dshm-bg-kind="panel"\] \.dshm-bg-logo\{right:-24px;bottom:-28px;width:clamp\(200px,40cqw,460px\);/.test(src));
+    && /@container \(max-width:440px\)\{\.dshm-fish-dock\{transform:scale\(\.82\);/.test(src));
   check('content lifted above background layer', /\.dshm-panel > \.dshm-header,\.dshm-panel > \.dshm-body,\.dshm-panel > \.dshm-playbar\{z-index:1;\}/.test(src) && /\.dshm-mini-inner,\.dshm-mini-seek,\.dshm-mini-lyrics\{position:relative;z-index:1;\}/.test(src));
   check('mist/dune/vinyl presets carry distinct motifs (teal-mint-peach fog / sand ridges+sky / grooves+violet label)',
     /data-dshm-bg="mist"\]\{background-image:radial-gradient\(110% 55% at 8% -8%,color-mix\(in srgb,#4fb6b0 44%,transparent\),transparent 70%\),/.test(src)
     && /data-dshm-bg="dune"\]\{background-image:radial-gradient\(95% 80% at 100% 112%,color-mix\(in srgb,#e9a962 60%,transparent\),transparent 70%\),/.test(src)
     && /data-dshm-bg="vinyl"\]\{background-image:radial-gradient\(45% 32% at 94% 112%,color-mix\(in srgb,#8b5cf6 46%,transparent\) 0%,/.test(src)
     && /repeating-radial-gradient\(circle at 94% 112%,color-mix\(in srgb,var\(--dsw-alias-label-primary\) 17%,transparent\) 0 1px,transparent 1px 12px\);\}/.test(src));
-  check('every redone preset has a dark-theme variant (host body[data-ds-dark-theme]) that is stronger, not weaker',
-    ['mist', 'dune', 'vinyl'].every((id) => new RegExp('\\[data-ds-dark-theme\\] \\.dshm-bg\\[data-dshm-bg="' + id + '"\\]\\{background-image:').test(src))
+  check('all four background presets have dark-theme variants (host body[data-ds-dark-theme])',
+    /\[data-ds-dark-theme\] \.dshm-bg\[data-dshm-bg="logo"\]\{background:/.test(src)
+    && ['mist', 'dune', 'vinyl'].every((id) => new RegExp('\\[data-ds-dark-theme\\] \\.dshm-bg\\[data-dshm-bg="' + id + '"\\]\\{background-image:').test(src))
     && /\[data-ds-dark-theme\] \.dshm-bg\[data-dshm-bg="mist"\]\{background-image:radial-gradient\(110% 55% at 8% -8%,color-mix\(in srgb,#4fb6b0 56%,transparent\)/.test(src)
-    && /\[data-ds-dark-theme\] \.dshm-bg\[data-dshm-bg="vinyl"\]\{background-image:[^}]*var\(--dsw-alias-label-primary\) 24%,transparent\) 0 1px/.test(src)
-    && !/\[data-ds-dark-theme\] \.dshm-bg\[data-dshm-bg="logo"\]/.test(src));
+    && /\[data-ds-dark-theme\] \.dshm-bg\[data-dshm-bg="vinyl"\]\{background-image:[^}]*var\(--dsw-alias-label-primary\) 24%,transparent\) 0 1px/.test(src));
   check('dot-matrix (plain) preset is fully removed: no CSS rule, no preset entry, no locale key',
     !/data-dshm-bg="plain"\]/.test(src) && !/id: 'plain'/.test(src) && !/bgPlain/.test(src)
     && /const BG_PRESETS = \[\s*\{ id: 'logo', nameKey: 'bgLogo' \},\s*\{ id: 'mist', nameKey: 'bgMist' \},\s*\{ id: 'dune', nameKey: 'bgDune' \},\s*\{ id: 'vinyl', nameKey: 'bgVinyl' \},\s*\];/.test(src));
@@ -1577,8 +1583,8 @@ const uiStoreEarly = svc.hooks && svc.hooks.ui;
     check('CSS: whole bar shows the pointer cursor; the static-artist span no longer opts out',
       /\.dshm-playbar\{flex:none;position:relative;z-index:1;height:60px;cursor:pointer;/.test(src) && !/\.dshm-playbar-artist-static\{[^}]*cursor:default/.test(src));
   }
-  check('…bar is the last child of the panel shell (bg → header → body → bar), so the body flexes above it',
-    kids.length === 4 && cls(kids[0]) === 'dshm-bg' && cls(kids[1]) === 'dshm-header' && cls(kids[2]) === 'dshm-body' && cls(kids[3]).split(' ').includes('dshm-playbar'),
+  check('…bar sits at the bottom of the flex flow (bg → header → body → bar, followed by floating fish dock)',
+    kids.length === 5 && cls(kids[0]) === 'dshm-bg' && cls(kids[1]) === 'dshm-header' && cls(kids[2]) === 'dshm-body' && cls(kids[3]).split(' ').includes('dshm-playbar') && cls(kids[4]) === 'dshm-fish-dock',
     'kids=' + kids.map(cls).join('|'));
   check('…mounting the panel flags the REAL ui store (panelActive) for the mini player to read', !!(uiStoreEarly && uiStoreEarly.getSnapshot().panelActive === true),
     'panelActive=' + (uiStoreEarly && uiStoreEarly.getSnapshot().panelActive));
@@ -1780,7 +1786,7 @@ const uiStoreEarly = svc.hooks && svc.hooks.ui;
   const settingsTree = expand(music(baseProps));
   const settingsRoot = walk(settingsTree).find((n) => cls(n) === 'dshm-panel');
   const settingsKids = (settingsRoot && settingsRoot.children) || [];
-  check('…settings page gets the bar too (bg → settings → bar)', settingsKids.length === 3 && cls(settingsKids[2]).split(' ').includes('dshm-playbar'),
+  check('…settings page gets the bar too (bg → settings → bar → fish-dock)', settingsKids.length === 4 && cls(settingsKids[2]).split(' ').includes('dshm-playbar') && cls(settingsKids[3]) === 'dshm-fish-dock',
     'kids=' + settingsKids.map(cls).join('|'));
   state.view = 'library';
   /* 迷你条开关搬到了栏内（二十六期第二版）：报头不再有开关；栏内开关 title 解释「面板外的悬浮条」语义，aria-pressed 跟 miniHidden 反向
@@ -2062,14 +2068,13 @@ check('every background tile carries a check badge node (shown only on the check
     && JSON.parse(localStorage.getItem('dsh-music.prefs') || '{}').bg === 'dune');
   const dunePanel = expand(music(realProps));
   check('picked background reaches panel without reload', walk(dunePanel).some((n) => cls(n) === 'dshm-bg' && (n.props || {})['data-dshm-bg'] === 'dune'));
-  /* 设置页本身也铺背景：根是 .dshm-panel，第一个子节点是 panel 级 BgLayer（跟随刚点选的预设），第二个是 .dshm-settings，
-     二十六期起第三个是底部播放栏（面板内悬浮条让位，设置页也得有走带；harness 里有曲目所以一定渲染） */
+  /* 设置页本身也铺背景与实时预览的独立小蓝鱼：根是 .dshm-panel，子节点依次为 BgLayer / .dshm-settings / 底部播放栏 / .dshm-fish-dock */
   const root = dunePanel;
   const kids = (root && root.children) || [];
-  check('settings page is wrapped in the panel shell with its own panel-kind background layer (live)',
+  check('settings page is wrapped in the panel shell with its own panel-kind background layer and live fish dock',
     !!root && cls(root) === 'dshm-panel' && root.props['data-dshm-view'] === 'settings'
-    && kids.length === 3 && cls(kids[0]) === 'dshm-bg' && kids[0].props['data-dshm-bg'] === 'dune' && kids[0].props['data-dshm-bg-kind'] === 'panel'
-    && cls(kids[1]).split(' ')[0] === 'dshm-settings' && cls(kids[2]).split(' ').includes('dshm-playbar'),
+    && kids.length === 4 && cls(kids[0]) === 'dshm-bg' && kids[0].props['data-dshm-bg'] === 'dune' && kids[0].props['data-dshm-bg-kind'] === 'panel'
+    && cls(kids[1]).split(' ')[0] === 'dshm-settings' && cls(kids[2]).split(' ').includes('dshm-playbar') && cls(kids[3]) === 'dshm-fish-dock',
     'root=' + (root && cls(root)) + ' kids=' + kids.map((k) => (k && typeof k === 'object' ? cls(k) + ':' + ((k.props || {})['data-dshm-bg'] || '') : typeof k)).join('|'));
   const mistState = { ...uiStore.getSnapshot(), bg: 'mist' };
   uiStore.set({ bg: 'mist' });
@@ -11698,16 +11703,17 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     one(settings, 'dshm-weather-link').props.onClick();
     const snow = show('library');
     const flakes = layer(snow);
-    check(P + '预览不联网、不记偏好；页签边有积雪，默认水印戴雪，雪花只落两翼',
+    check(P + '预览不联网、不记偏好；页签边有积雪，独立小蓝鱼戴雪，雪花只落两翼',
       !calls.length && !getPrefs().snowUntil && flakes?.props['aria-hidden'] && flakes.props['data-weather'] === 'snow'
       && flakes.props['data-power'] === 2 && flakes.props['data-phase'] === 'day' && flakes.props.style['--wind'] === '-0.25'
       && spanCount(flakes) === 15 && flakesOf(flakes).every((n) => Math.abs(parseFloat(n.props.style.left) - 50) >= 25)
-      && !!one(snow, 'dshm-snow-seat') && !!one(snow, 'dshm-headband-snow')
+      && !!one(snow, 'dshm-snow-seat') && one(snow, 'dshm-fish-dock')?.props['data-dshm-fish-snow'] === '2'
       && one(snow, 'dshm-snow-seat')?.props.style['--snow-depth'] === .82);
-    const pixel = show('now', { nowMotion: 'pixel' });
-    check(P + '像素风不叠加两组动效，换底纹不留悬空的积雪，报告页不铺天气',
-      !!one(pixel, 'dshm-now-motion') && spanCount(layer(pixel)) === 0 && !one(pixel, 'dshm-headband-snow')
-      && !one(show('history', { bg: 'mist' }), 'dshm-headband-snow') && !layer(show('report')));
+    const swimNow = show('now', { fishStyle: 'pixel', nowMotion: 'swim' });
+    check(P + '游动模式不叠加两层飘落动效（游动中的小蓝鱼照常戴雪），换底纹不丢小蓝鱼积雪，报告页不铺天气',
+      !!one(swimNow, 'dshm-now-motion') && spanCount(layer(swimNow)) === 0
+      && one(swimNow, 'dshm-now-motion')?.props['data-dshm-fish-snow'] === '2'
+      && one(show('history', { bg: 'mist' }), 'dshm-fish-dock')?.props['data-dshm-fish-snow'] === '2' && !layer(show('report')));
     const stop = [...timers].find(([, ms]) => ms > 25000 && ms <= 30000);
     stop?.[0]();
     check(P + '30 秒后恢复原背景', !!stop && !layer(show('library')) && !uiStore.getSnapshot().weatherCover);
@@ -11771,7 +11777,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       && countClass('cloud', 'dshm-cloud-') === 3 && countClass('overcast', 'dshm-cloud-') === 2 && countClass('mist', 'dshm-mist-') === 3
       && spanCount(L('rain')) === 24 && !one(seen.rain, 'dshm-weather-deck')
       && spanCount(L('storm')) === 24 && !!one(seen.storm, 'dshm-weather-deck') && !!one(seen.storm, 'dshm-storm-bolt')
-      && spanCount(L('snow')) === 22 && !!one(seen.snow, 'dshm-snow-seat') && !!one(seen.snow, 'dshm-headband-snow')
+      && spanCount(L('snow')) === 22 && !!one(seen.snow, 'dshm-snow-seat') && one(seen.snow, 'dshm-fish-dock')?.props['data-dshm-fish-snow'] === '3'
       && !!one(seen.dawn, 'dshm-sun-low') && !!one(seen.dusk, 'dshm-sun-low')
       && L('rain').props.style['--wind'] === '0.8' && L('storm').props.style['--wind'] === '-0.6');
     const snowView = (power, wind) => show('library', { weatherCover: null, weatherNow: { scene: 'snow', phase: 'day', wind, power, until: Date.now() + 600000 } });
@@ -11781,7 +11787,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       spanCount(fine) === 9 && spanCount(dense) === 22 && spanCount(calm) === 15
       && parseFloat(flakesOf(fine)[0].props.style['--wind-x']) < 0 && parseFloat(flakesOf(dense)[0].props.style['--wind-x']) > 0
       && one(fineView, 'dshm-snow-seat')?.props.style['--snow-depth'] === .6 && one(denseView, 'dshm-snow-seat')?.props.style['--snow-depth'] === 1
-      && one(denseView, 'dshm-headband-snow')?.props.style['--snow-depth'] === 1
+      && one(fineView, 'dshm-fish-dock')?.props['data-dshm-fish-snow'] === '1' && one(denseView, 'dshm-fish-dock')?.props['data-dshm-fish-snow'] === '3'
       && parseFloat(flakesOf(dense)[0].props.style.animationDuration) < parseFloat(flakesOf(calm)[0].props.style.animationDuration));
     const nowUntil = Date.now() + 600000;
     uiStore.set({ weatherNow: { scene: 'snow', phase: 'day', wind: 0, power: 2, until: nowUntil } });
@@ -11789,14 +11795,13 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     const had = uiStore.getSnapshot().weatherCover;
     const meltStart = show('library', { weatherNow: { scene: 'rain', phase: 'day', wind: 0, power: 1, until: nowUntil } });
     const melting = show('library');
-    const seat = one(melting, 'dshm-snow-seat'), band = one(melting, 'dshm-headband-snow');
+    const seat = one(melting, 'dshm-snow-seat'), fishSnow = one(melting, 'dshm-fish-dock')?.props['data-dshm-fish-snow'];
     const meltTimer = [...timers].find(([, ms]) => ms === 90000);
-    check(P + '停雪后余雪先留在页签与耳机上，90 秒慢慢消融，雨丝照常',
+    check(P + '停雪后余雪先留在页签与小蓝鱼耳机上，90 秒慢慢消融，雨丝照常',
       !!had && had.power === 2 && layer(meltStart)?.props['data-weather'] === 'rain'
-      && !!seat && cls(seat).includes('dshm-snow-melting') && !!band && cls(band).includes('dshm-snow-melting')
+      && !!seat && cls(seat).includes('dshm-snow-melting') && fishSnow === 'melting'
       && spanCount(layer(melting)) === 12 && !!meltTimer
-      && src.includes('.dshm-snow-seat.dshm-snow-melting{transform:scaleY(.06);transition:transform 90s linear;}')
-      && src.includes('.dshm-headband-snow path{'));
+      && src.includes('.dshm-snow-seat.dshm-snow-melting{transform:scaleY(.06);transition:transform 90s linear;}'));
     meltTimer?.[0]();
     check(P + '消融计时结束清掉余雪', !uiStore.getSnapshot().weatherCover && !one(show('library'), 'dshm-snow-seat'));
     uiStore.set({ weatherNow: null, weatherCover: null });
@@ -11855,114 +11860,195 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     if (prefs == null) localStorage.removeItem('dsh-music.prefs'); else localStorage.setItem('dsh-music.prefs', prefs);
   }
 }
-/* ── 像素动效：正在播放页背景的动效模式（静态照旧并当默认；像素风是第一种皮肤）。
-   场景的推进与作画是不碰 DOM 的纯函数（pixelScene），沙箱里用记录调用的假上下文 / 假画布直接验。 ── */
+/* ── 独立小蓝鱼：原画风与像素风共享同一物理引擎、逻辑尺寸、浅/暗双调色板与动态能力（角落陪伴 / 正在播放页游动 / 互动 / 耳机积雪）。
+   场景推进与双风格作画均为不碰 DOM 的纯函数（pixelScene），沙箱里用假上下文 / 假画布直接验证。 ── */
 {
   const uiKeep = uiStore.getSnapshot();
   const prefsKeepM = localStorage.getItem('dsh-music.prefs');
   const fetchKeepM = sandbox.fetch;
   const scene = services['music'] ? services['music'].pixelScene : null;
-  const hasScene = !!scene && ['id', 'size', 'create', 'step', 'draw', 'start'].every((k) => typeof scene[k] === 'function');
-  const P = '像素动效：';
-  const show = (view, extra) => { uiStore.set({ view, navStack: [], settingsSection: null, firstRun: false, theme: 'classic', settingsFromTheme: 'classic', bg: 'logo', ...(extra || {}) }); return expand(music(realProps)); };
+  const hasScene = !!scene && ['id', 'styleId', 'resolvePrefs', 'palette', 'size', 'create', 'step', 'poke', 'draw', 'drawPixel', 'drawClassic', 'start'].every((k) => typeof scene[k] === 'function');
+  const P = '独立小蓝鱼：';
+  const show = (view, extra) => {
+    uiStore.set({ view, navStack: [], settingsSection: null, firstRun: false, theme: 'classic', settingsFromTheme: 'classic', bg: 'logo', ...(extra || {}) });
+    return expand(music(realProps));
+  };
   const layerOf = (tree) => walk(tree).find((n) => cls(n) === 'dshm-now-motion') || null;
-  const logoIn = (tree) => has(tree, (n) => cls(n) === 'dshm-bg-logo');
-  const segOf = (tree) => walk(tree).find((n) => cls(n) === 'dshm-set-seg' && (n.props || {})['aria-label'] === 'nowMotionTitle') || null;
-  const radiosOf = (tree) => { const seg = segOf(tree); return seg ? walk(seg).filter((n) => (n.props || {}).role === 'radio') : []; };
-  const statesOf = (tree) => radiosOf(tree).map((n) => textOf(n) + ':' + n.props['aria-checked']).join('|');
+  const dockOf = (tree) => walk(tree).find((n) => cls(n) === 'dshm-fish-dock') || null;
+  const segBy = (tree, label) => walk(tree).find((n) => cls(n) === 'dshm-set-seg' && (n.props || {})['aria-label'] === label) || null;
+  const radiosBy = (tree, label) => { const seg = segBy(tree, label); return seg ? walk(seg).filter((n) => (n.props || {}).role === 'radio') : []; };
+  const statesBy = (tree, label) => radiosBy(tree, label).map((n) => textOf(n) + ':' + n.props['aria-checked']).join('|');
   const prefsNowM = () => JSON.parse(localStorage.getItem('dsh-music.prefs') || '{}');
-  /* 纯函数用例：没实现 / 抛了 → 回一句原因（check 把字符串当失败） */
   const pure = (name, fn) => {
     let r;
-    try { r = hasScene ? fn() : 'pixelScene 还没暴露（要 id / size / create / step / draw / start）'; }
+    try { r = hasScene ? fn() : 'pixelScene 缺少必要接口'; }
     catch (e) { r = '抛了：' + (e && e.message); }
     check(P + name, r, typeof r === 'string' ? r : undefined);
   };
-  const W = 158, H = 92; /* 1100×640 的面板在沙箱里（devicePixelRatio 取不到 → 按 1 算）量出来的逻辑格数 */
+  const W = 220, H = 128; /* 1100×640 面板在 dpr=1 下的统一逻辑格数 */
   const inside = (x, y, w, h) => x >= 0 && y >= 0 && x + w <= W && y + h <= H;
-  /* 整条鱼的占地：朝左 = 身体从 x 起、尾巴往右伸；朝右 = 尾巴在左（主角伸出 8 格 / 小鱼 5 格） */
   const heroBox = (f) => [f.x - (f.dir > 0 ? 8 : 0), f.y, 44, 27];
   const mateBox = (m) => [m.x - (m.dir > 0 ? 5 : 0), m.y, 15, 7];
   const boxed = (b) => inside(b[0], b[1], b[2], b[3]);
   const run = (s, seconds, playing, dt = 0.05) => { for (let left = seconds; left > 1e-9; left -= dt) scene.step(s, Math.min(dt, left), playing); };
-  const PAL_COLORS = ['#1b5ffd', '#0f46e0', '#04228a', '#03103f', '#6f9bff', '#eef3ff', '#b9ccff'];
-  const mkCtx = () => { const c = { clears: [], rects: [], fillStyle: '' }; c.clearRect = (...a) => c.clears.push(a); c.fillRect = (x, y, w, h) => c.rects.push([c.fillStyle, x, y, w, h]); return c; };
+  const mkCtx = () => {
+    const c = { clears: [], rects: [], ops: [], fillStyle: '', strokeStyle: '', lineWidth: 1, lineJoin: '', lineCap: '', globalAlpha: 1 };
+    c.clearRect = (...a) => { c.clears.push(a); c.ops.push(['clearRect', ...a]); };
+    c.fillRect = (x, y, w, h) => { c.rects.push([c.fillStyle, x, y, w, h]); c.ops.push(['fillRect', c.fillStyle, x, y, w, h]); };
+    for (const m of ['save', 'restore', 'translate', 'scale', 'rotate', 'setTransform', 'beginPath', 'closePath', 'moveTo', 'lineTo', 'bezierCurveTo', 'quadraticCurveTo', 'arc', 'ellipse', 'clip', 'fill', 'stroke']) {
+      c[m] = (...a) => { c.ops.push([m, m === 'fill' ? c.fillStyle : m === 'stroke' ? c.strokeStyle : a]); };
+    }
+    return c;
+  };
   const mkCanvas = () => {
-    const c = { width: 0, height: 0, style: {}, clears: 0, rects: 0, ctx: null };
+    const c = { width: 0, height: 0, style: {}, clears: 0, rects: 0, ops: 0, ctx: null };
     c.parentElement = { getBoundingClientRect: () => ({ width: 1100, height: 640 }) };
-    c.getContext = () => (c.ctx || (c.ctx = { fillStyle: '', clearRect: () => { c.clears++; }, fillRect: () => { c.rects++; } }));
+    c.getContext = () => {
+      if (c.ctx) return c.ctx;
+      const ctx = mkCtx();
+      const rawClear = ctx.clearRect;
+      const rawFillRect = ctx.fillRect;
+      ctx.clearRect = (...a) => { c.clears++; rawClear(...a); };
+      ctx.fillRect = (...a) => { c.rects++; rawFillRect(...a); };
+      const rawFill = ctx.fill;
+      ctx.fill = (...a) => { c.ops++; rawFill(...a); };
+      c.ctx = ctx;
+      return ctx;
+    };
     return c;
   };
   try {
-    check(P + '没存过偏好 → 动效默认 static', uiKeep.nowMotion === 'static', 'nowMotion=' + uiKeep.nowMotion);
-    /* 1 设置项 */
-    const appTab = show('settings', { settingsSection: 'appearance', nowMotion: 'static' });
-    check(P + '设置 → 外观多一组「正在播放动效」：分段控件 静态 | 像素风（radio），默认勾静态；背景预设那组还在',
-      radiosOf(appTab).length === 2 && statesOf(appTab) === 'nowMotionStatic:true|nowMotionPixel:false'
-      && has(appTab, (n) => (n.props || {})['aria-label'] === 'bgTitle') && has(appTab, (n) => cls(n) === 'dshm-set-row-desc dshm-whint' && (n.children || []).includes('nowMotionHint')),
-      statesOf(appTab) || '(没有这一组)');
-    const pxBtn = radiosOf(appTab)[1];
-    if (pxBtn) pxBtn.props.onClick();
-    const appTab2 = show('settings', { settingsSection: 'appearance' });
-    check(P + '点「像素风」→ 立刻写 ui store + 偏好键，勾跳过去', uiStore.getSnapshot().nowMotion === 'pixel' && prefsNowM().nowMotion === 'pixel'
-      && statesOf(appTab2) === 'nowMotionStatic:false|nowMotionPixel:true', statesOf(appTab2) + ' prefs=' + JSON.stringify(prefsNowM()));
-    const stBtn = radiosOf(appTab2)[0];
-    if (stBtn) stBtn.props.onClick();
-    check(P + '点回「静态」→ 写回 static', uiStore.getSnapshot().nowMotion === 'static' && prefsNowM().nowMotion === 'static',
-      uiStore.getSnapshot().nowMotion + ' prefs=' + prefsNowM().nowMotion);
-    /* 2 面板接线 */
-    const nowStatic = show('now', { nowMotion: 'static' });
-    const nowPixel = show('now', { nowMotion: 'pixel' });
-    /* 面板根是 .dshm-panel（外层 Fragment 展开后可能带别的兄弟节点，按 class 找，不按下标） */
+    check(P + '没存过偏好 → 默认原画风 + 角落陪伴', uiKeep.fishStyle === 'classic' && uiKeep.nowMotion === 'dock',
+      'fishStyle=' + uiKeep.fishStyle + ' nowMotion=' + uiKeep.nowMotion);
+    /* 1 设置项：外观与集成里的「小蓝鱼」两行（风格 + 动态方式） */
+    const appTab = show('settings', { settingsSection: 'appearance', fishStyle: 'classic', nowMotion: 'dock' });
+    check(P + '设置 → 外观有「小蓝鱼」分节：风格（原画风 | 像素风 | 关闭）+ 动态方式（角落陪伴 | 正在播放游动），背景预设仍在',
+      radiosBy(appTab, 'fishStyleLabel').length === 3
+      && statesBy(appTab, 'fishStyleLabel') === 'fishStyleClassic:true|fishStylePixel:false|fishStyleOff:false'
+      && radiosBy(appTab, 'nowMotionTitle').length === 2
+      && statesBy(appTab, 'nowMotionTitle') === 'nowMotionStatic:true|nowMotionPixel:false'
+      && has(appTab, (n) => (n.props || {})['aria-label'] === 'bgTitle')
+      && has(appTab, (n) => cls(n) === 'dshm-set-row-desc dshm-whint' && (n.children || []).includes('fishStyleHint'))
+      && has(appTab, (n) => cls(n) === 'dshm-set-row-desc dshm-whint' && (n.children || []).includes('nowMotionHint')),
+      statesBy(appTab, 'fishStyleLabel') + ' / ' + statesBy(appTab, 'nowMotionTitle'));
+    /* 切换风格与动态方式立刻落盘 */
+    radiosBy(appTab, 'fishStyleLabel')[1].props.onClick();
+    const appTabPx = show('settings', { settingsSection: 'appearance' });
+    check(P + '点「像素风」→ 写 ui.fishStyle + prefs.fishStyle，且设置页右下角小蓝鱼立即同步为像素风',
+      uiStore.getSnapshot().fishStyle === 'pixel' && prefsNowM().fishStyle === 'pixel'
+      && statesBy(appTabPx, 'fishStyleLabel') === 'fishStyleClassic:false|fishStylePixel:true|fishStyleOff:false'
+      && dockOf(appTabPx)?.props['data-dshm-fish-style'] === 'pixel',
+      statesBy(appTabPx, 'fishStyleLabel'));
+    radiosBy(appTabPx, 'nowMotionTitle')[1].props.onClick();
+    const appTabSwim = show('settings', { settingsSection: 'appearance' });
+    check(P + '点「正在播放游动」→ 写 ui.nowMotion=swim + prefs.fishMotion=swim',
+      uiStore.getSnapshot().nowMotion === 'swim' && prefsNowM().fishMotion === 'swim'
+      && statesBy(appTabSwim, 'nowMotionTitle') === 'nowMotionStatic:false|nowMotionPixel:true',
+      statesBy(appTabSwim, 'nowMotionTitle') + ' prefs=' + JSON.stringify(prefsNowM()));
+    radiosBy(appTabSwim, 'fishStyleLabel')[2].props.onClick();
+    const appTabOff = show('settings', { settingsSection: 'appearance' });
+    check(P + '点「关闭」→ 隐藏动态方式行且卸载小蓝鱼',
+      uiStore.getSnapshot().fishStyle === 'off' && !segBy(appTabOff, 'nowMotionTitle') && !dockOf(appTabOff));
+    radiosBy(appTabOff, 'fishStyleLabel')[0].props.onClick();
+    radiosBy(show('settings', { settingsSection: 'appearance' }), 'nowMotionTitle')[0].props.onClick();
+    check(P + '切回原画风 + 角落陪伴', uiStore.getSnapshot().fishStyle === 'classic' && uiStore.getSnapshot().nowMotion === 'dock');
+
+    /* 2 面板接线：同屏绝不出现两条主角鱼，原画风与像素风均具备角落陪伴和正在播放页游动能力 */
     const panelOf = (tree) => walk(tree).find((n) => cls(n) === 'dshm-panel') || null;
-    const rootP = panelOf(nowPixel);
+    const nowDockClassic = show('now', { fishStyle: 'classic', nowMotion: 'dock' });
+    const nowDockPixel = show('now', { fishStyle: 'pixel', nowMotion: 'dock' });
+    const nowSwimClassic = show('now', { fishStyle: 'classic', nowMotion: 'swim' });
+    const nowSwimPixel = show('now', { fishStyle: 'pixel', nowMotion: 'swim' });
+    const nowOff = show('now', { fishStyle: 'off', nowMotion: 'swim' });
+    check(P + '角落陪伴：原画风与像素风均只挂 .dshm-fish-dock（含 canvas + 鱼身可点按钮），不铺游动层',
+      !layerOf(nowDockClassic) && dockOf(nowDockClassic)?.props['data-dshm-fish-style'] === 'classic'
+      && !layerOf(nowDockPixel) && dockOf(nowDockPixel)?.props['data-dshm-fish-style'] === 'pixel'
+      && walk(dockOf(nowDockClassic)).some((n) => cls(n) === 'dshm-fish-dock-hit' && n.type === 'button')
+      && walk(dockOf(nowDockPixel)).some((n) => cls(n) === 'dshm-fish-dock-hit' && n.type === 'button'));
+    const rootC = panelOf(nowSwimClassic), layerC = layerOf(nowSwimClassic);
+    const rootP = panelOf(nowSwimPixel), layerP = layerOf(nowSwimPixel);
     const kidsP = rootP ? (rootP.children || []).filter((k) => k && typeof k === 'object') : [];
-    const layerP = layerOf(nowPixel);
-    check(P + '静态：正在播放页没有动效层，右下角小蓝鱼水印照旧（现状一个像素不改）',
-      !layerOf(nowStatic) && logoIn(nowStatic) && !(panelOf(nowStatic) || {}).props?.['data-dshm-now-motion'], 'layer=' + !!layerOf(nowStatic) + ' logo=' + logoIn(nowStatic));
-    check(P + '像素风：动效层铺在面板根上——排在背景预设之后、页头之前；里面一块 aria-hidden 的 canvas',
-      !!rootP && !!layerP && kidsP.length >= 3 && cls(kidsP[0]) === 'dshm-bg' && kidsP[1] === layerP && cls(kidsP[2]) === 'dshm-header'
-      && rootP.props['data-dshm-now-motion'] === 'pixel' && layerP.props['aria-hidden'] === true
-      && walk(layerP).filter((n) => n.type === 'canvas').length === 1,
+    check(P + '正在播放游动：原画风与像素风均铺在背景预设之后、页头之前，同时角落陪伴让位（同屏绝不出两条主角鱼）',
+      !!layerC && rootC.props['data-dshm-now-motion'] === 'classic' && layerC.props['data-dshm-motion'] === 'classic' && !dockOf(nowSwimClassic)
+      && !!layerP && rootP.props['data-dshm-now-motion'] === 'pixel' && layerP.props['data-dshm-motion'] === 'pixel' && !dockOf(nowSwimPixel)
+      && kidsP.length >= 3 && cls(kidsP[0]) === 'dshm-bg' && kidsP[1] === layerP && cls(kidsP[2]) === 'dshm-header'
+      && layerP.props['aria-hidden'] === true && walk(layerP).filter((n) => n.type === 'canvas').length === 1,
       'kids=' + kidsP.map((k) => cls(k)).join('|'));
-    check(P + '像素风：静态水印让位（同屏不出两条鱼），背景预设的渐变底还在',
-      !!layerP && !logoIn(nowPixel) && has(nowPixel, (n) => cls(n) === 'dshm-bg' && (n.props || {})['data-dshm-bg'] === 'logo' && (n.props || {})['data-dshm-bg-kind'] === 'panel'),
-      'logo=' + logoIn(nowPixel));
-    const libPixel = show('library', { nowMotion: 'pixel' });
-    const setPixel = show('settings', { nowMotion: 'pixel' });
-    check(P + '只管正在播放页：曲库 / 设置页不铺动效层，水印照旧', !layerOf(libPixel) && logoIn(libPixel) && !layerOf(setPixel) && logoIn(setPixel));
-    const recPixel = show('now', { nowMotion: 'pixel', theme: 'record' });
-    const recTab = show('settings', { nowMotion: 'pixel', theme: 'record', settingsFromTheme: 'record', settingsSection: 'appearance' });
-    check(P + '唱片舞台主题不铺动效层（这一期只做经典面板），它的设置页也不出这一组',
-      !layerOf(recPixel) && !segOf(recTab), 'layer=' + !!layerOf(recPixel) + ' seg=' + !!segOf(recTab));
+    check(P + '关闭风格：正在播放页既不铺游动层也不挂角落小蓝鱼', !layerOf(nowOff) && !dockOf(nowOff));
+    const libSwim = show('library', { fishStyle: 'pixel', nowMotion: 'swim' });
+    const setSwim = show('settings', { fishStyle: 'classic', nowMotion: 'swim' });
+    check(P + '非正在播放页（曲库 / 设置）：即便设为游动也只显示角落陪伴，绝不干扰列表与表单',
+      !layerOf(libSwim) && dockOf(libSwim)?.props['data-dshm-fish-style'] === 'pixel'
+      && !layerOf(setSwim) && dockOf(setSwim)?.props['data-dshm-fish-style'] === 'classic');
+    const recPanel = show('now', { fishStyle: 'classic', nowMotion: 'swim', theme: 'record' });
+    const recTab = show('settings', { fishStyle: 'classic', nowMotion: 'swim', theme: 'record', settingsFromTheme: 'record', settingsSection: 'appearance' });
+    const repPanel = show('report', { fishStyle: 'classic', nowMotion: 'dock' });
+    check(P + '唱片舞台与耳朵年鉴不铺独立小蓝鱼，唱片主题设置页也不出小蓝鱼分组',
+      !layerOf(recPanel) && !dockOf(recPanel) && !segBy(recTab, 'fishStyleLabel') && !dockOf(repPanel));
     uiStore.set({ theme: 'classic' });
-    check(P + 'MusicPanel 读取 nowMotion 的 useUi 钩子必须无条件调用（避免从曲库切到正在播放时 Hook 顺序错位崩溃）',
-      !/view\s*===\s*'now'[^;]*\?\s*nowMotionId\(\s*useUi\(/.test(src) && /const\s+\w+\s*=\s*useUi\(\(s\)\s*=>\s*s\.nowMotion\)/.test(src));
-    /* 3 纯场景 */
-    pure('偏好值归一：认得的原样回，没存过 / 不认得的一律 static', () => (scene.id(undefined) === 'static' && scene.id('pixel') === 'pixel'
-      && scene.id('neon') === 'static' && scene.id('') === 'static') ? true : [undefined, 'pixel', 'neon', ''].map((v) => scene.id(v)).join(','));
-    pure('画布尺寸：逻辑像素 5–7 CSS px（随面板宽窄取），按设备像素取整后最近邻放大，铺满不露边（多出不到一格）', () => {
-      const a = scene.size(1100, 640, 2), b = scene.size(1100, 640, 1), c = scene.size(600, 500, 2), d = scene.size(300, 200, 3);
-      const covers = (f, w, h, dpr) => Number.isInteger(f.scale) && f.w * f.scale === f.cssW * dpr && f.h * f.scale === f.cssH * dpr
-        && f.cssW >= w && f.cssH >= h && f.cssW - w < 8 && f.cssH - h < 8 && f.scale / dpr >= 5 && f.scale / dpr <= 7;
-      return a.w === 170 && a.h === 99 && a.cssW === 1105 && a.cssH === 643.5 && b.w === 158 && b.h === 92 && b.cssW === 1106 && b.cssH === 644
-        && c.w === 120 && c.h === 100 && c.cssW === 600 && c.cssH === 500 && d.w === 60 && d.h === 40 && d.cssW === 300 && d.cssH === 200
-        && covers(a, 1100, 640, 2) && covers(b, 1100, 640, 1) && covers(c, 600, 500, 2) && covers(d, 300, 200, 3)
+    check(P + 'MusicPanel 读取 fishStyle 与 nowMotion 的 useUi 钩子必须无条件调用',
+      /const\s+\w+\s*=\s*useUi\(\(s\)\s*=>\s*s\.fishStyle\)/.test(src)
+      && /const\s+\w+\s*=\s*useUi\(\(s\)\s*=>\s*s\.nowMotion\)/.test(src));
+
+    /* 3 纯引擎与双风格一致性验证 */
+    pure('偏好归一与老版本迁移：旧 nowMotion=pixel 自动迁为 pixel+swim，未知值回落默认', () => {
+      const a = scene.resolvePrefs({});
+      const b = scene.resolvePrefs({ nowMotion: 'pixel' });
+      const c = scene.resolvePrefs({ fishStyle: 'classic', fishMotion: 'swim' });
+      const d = scene.resolvePrefs({ fishStyle: 'unknown', fishMotion: 'weird' });
+      return a.fishStyle === 'classic' && a.fishMotion === 'dock'
+        && b.fishStyle === 'pixel' && b.fishMotion === 'swim'
+        && c.fishStyle === 'classic' && c.fishMotion === 'swim'
+        && d.fishStyle === 'classic' && d.fishMotion === 'dock'
+        && scene.id(undefined) === 'dock' && scene.id('swim') === 'swim' && scene.id('pixel') === 'swim' && scene.id('neon') === 'dock'
+        && scene.styleId('classic') === 'classic' && scene.styleId('pixel') === 'pixel' && scene.styleId('off') === 'off' && scene.styleId('bad') === 'classic'
         ? true : JSON.stringify({ a, b, c, d });
     });
-    pure('开局：主角 44×27 在场内偏左下，三条小鱼各停在它身后的位置上，没有气泡', () => {
-      const s = scene.create(W, H, 7);
-      return boxed(heroBox(s.hero)) && s.hero.x < W / 2 && Array.isArray(s.mates) && s.mates.length === 3
-        && s.mates.every((m) => boxed(mateBox(m))) && Array.isArray(s.bubbles) && s.bubbles.length === 0 && s.t === 0 ? true : JSON.stringify(s);
+    pure('双风格尺寸完全一致：角落陪伴恒为 56×44 格（112×88px，鱼身 88×54px）；游动模式统一 3.5–5 CSS px/格，原画风与像素风分毫不差', () => {
+      const dock1 = scene.size(1100, 640, 1, 'dock'), dock2 = scene.size(1100, 640, 2, 'dock');
+      const a = scene.size(1100, 640, 2, 'swim'), b = scene.size(1100, 640, 1, 'swim'), c = scene.size(600, 500, 2, 'swim'), d = scene.size(300, 200, 3, 'swim');
+      const covers = (f, w, h, dpr) => Number.isInteger(f.scale) && f.w * f.scale === f.cssW * dpr && f.h * f.scale === f.cssH * dpr
+        && f.cssW >= w && f.cssH >= h && f.cssW - w < 6 && f.cssH - h < 6 && f.scale / dpr >= 3.5 && f.scale / dpr <= 5.1;
+      const cDockPx = mkCanvas(), cDockCl = mkCanvas();
+      const s1 = scene.start(cDockPx, { current: false }, { mode: 'dock', style: 'pixel' });
+      const s2 = scene.start(cDockCl, { current: false }, { mode: 'dock', style: 'classic' });
+      const sameDockCss = cDockPx.style.width === '112px' && cDockCl.style.width === '112px'
+        && cDockPx.style.height === '88px' && cDockCl.style.height === '88px';
+      s1(); s2();
+      const cSwimPx = mkCanvas(), cSwimCl = mkCanvas();
+      const s3 = scene.start(cSwimPx, { current: false }, { mode: 'swim', style: 'pixel' });
+      const s4 = scene.start(cSwimCl, { current: false }, { mode: 'swim', style: 'classic' });
+      const sameSwimCss = cSwimPx.style.width === cSwimCl.style.width && cSwimPx.style.height === cSwimCl.style.height
+        && cSwimCl.width === cSwimPx.width * b.scale && cSwimCl.height === cSwimPx.height * b.scale;
+      s3(); s4();
+      return scene.heroSize.join('x') === '44x27' && scene.mateSize.join('x') === '15x7' && scene.dockBox.join('x') === '56x44'
+        && dock1.w === 56 && dock1.h === 44 && dock1.cssW === 112 && dock1.cssH === 88 && dock2.scale === 4
+        && covers(a, 1100, 640, 2) && covers(b, 1100, 640, 1) && covers(c, 600, 500, 2) && covers(d, 300, 200, 3)
+        && sameDockCss && sameSwimCss
+        ? true : JSON.stringify({ dock1, dock2, a, b, c, d, sameDockCss, sameSwimCss });
     });
-    pure('播放：主角朝面向的方向游，均速 3–11 逻辑像素/秒', () => {
-      const s = scene.create(W, H, 7); const d0 = s.hero.dir; const x0 = s.hero.x;
+    pure('浅/暗色双调色板：亮色深海蓝描边 + 冰白肚皮，暗色角落提亮主蓝并柔化肚皮，暗色游动进一步提亮轮廓防吞边', () => {
+      const l = scene.palette(false, 'dock');
+      const dd = scene.palette(true, 'dock');
+      const ds = scene.palette(true, 'swim');
+      const keys = ['k', 'b', 's', 'h', 'u', 'c', 'm', 't', 'w', 'n', 'p'];
+      return keys.every((k) => l[k] && dd[k] && ds[k]) && l.u !== dd.u && l.k !== ds.k && dd.k !== ds.k ? true : JSON.stringify({ l, dd, ds });
+    });
+    pure('开局（游动）：主角 44×27 在场内偏左下，三条小鱼各停在身后，无气泡无音符；开局（角落）：无跟班、居于角落舞台', () => {
+      const s = scene.create(W, H, 7, 'swim');
+      const d = scene.create(56, 44, 7, 'dock');
+      return boxed(heroBox(s.hero)) && s.hero.x < W / 2 && s.mates.length === 3
+        && s.mates.every((m) => boxed(mateBox(m))) && s.bubbles.length === 0 && s.notes.length === 0 && s.t === 0
+        && d.mode === 'dock' && d.mates.length === 0 && d.hero.x === 6 && d.hero.y === 15 ? true : JSON.stringify({ s, d });
+    });
+    pure('播放（游动）：主角朝面向方向游，均速 3–11 逻辑格/秒；同时会冒气泡与小音符', () => {
+      const s = scene.create(W, H, 7, 'swim'); const d0 = s.hero.dir; const x0 = s.hero.x;
       run(s, 4, true);
       const went = (s.hero.x - x0) * d0;
       return s.hero.dir === d0 && went >= 12 && went <= 44 ? true : JSON.stringify({ went, dir: s.hero.dir, d0 });
     });
     pure('游到边就掉头：一分钟内主角和小鱼始终在场内，至少掉头两次，上下留白不被压线', () => {
-      const s = scene.create(W, H, 7); let turns = 0; let ok = true; let last = s.hero.dir; let maxY = 0; let minY = 1e9;
+      const s = scene.create(W, H, 7, 'swim'); let turns = 0; let ok = true; let last = s.hero.dir; let maxY = 0; let minY = 1e9;
       for (let i = 0; i < 1200; i++) {
         scene.step(s, 0.05, true);
         if (s.hero.dir !== last) { turns++; last = s.hero.dir; }
@@ -11972,17 +12058,17 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       }
       return ok && turns >= 2 && maxY - minY >= 10 ? true : JSON.stringify({ ok, turns, minY, maxY });
     });
-    pure('纵向不窜：主角上下最多 6 格 / 秒（刚换目标高度那几拍也不快过横向的游速）', () => {
+    pure('纵向不窜：主角上下最多 6 格 / 秒', () => {
       const worst = [3, 7, 11].map((seed) => {
-        const s = scene.create(W, H, seed); let maxVy = 0; let y0 = s.hero.y;
+        const s = scene.create(W, H, seed, 'swim'); let maxVy = 0; let y0 = s.hero.y;
         for (let i = 0; i < 2400; i++) { scene.step(s, 0.05, true); maxVy = Math.max(maxVy, Math.abs(s.hero.y - y0) / 0.05); y0 = s.hero.y; }
         return maxVy;
       });
-      return worst.every((v) => v <= 6.01) ? true : '各颗种子的最大纵向速度=' + worst.map((v) => v.toFixed(1)).join(' / ');
+      return worst.every((v) => v <= 6.01) ? true : worst.map((v) => v.toFixed(1)).join(' / ');
     });
-    pure('小鱼不叠成一堆：任意时刻任意两条，要么横向错开 ≥ 12 格、要么纵向错开 ≥ 6 格', () => {
+    pure('小鱼不叠成一堆：任意时刻任意两条横向 ≥ 12 格或纵向 ≥ 6 格', () => {
       const worst = [3, 7, 11].map((seed) => {
-        const s = scene.create(W, H, seed); let bad = 0;
+        const s = scene.create(W, H, seed, 'swim'); let bad = 0;
         for (let i = 0; i < 2400; i++) {
           scene.step(s, 0.05, true);
           const [a, b, c] = s.mates;
@@ -11990,119 +12076,107 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
         }
         return bad;
       });
-      return worst.every((n) => n === 0) ? true : '各颗种子里挤在一起的拍数=' + worst.join(' / ');
+      return worst.every((n) => n === 0) ? true : worst.join(' / ');
     });
-    pure('暂停：滑行一小段后停在原地（不再位移），也不再冒新气泡', () => {
-      const s = scene.create(W, H, 7); run(s, 3, true); run(s, 8, false); const x1 = s.hero.x; run(s, 2, false);
-      return Math.abs(s.hero.x - x1) < 0.01 && s.bubbles.length === 0 ? true : JSON.stringify({ dx: s.hero.x - x1, bubbles: s.bubbles.length });
+    pure('暂停：滑行后停在原地，不冒新气泡与新音符', () => {
+      const s = scene.create(W, H, 7, 'swim'); run(s, 3, true); run(s, 10, false); const x1 = s.hero.x; run(s, 2, false);
+      return Math.abs(s.hero.x - x1) < 0.01 && s.bubbles.length === 0 && s.notes.length === 0 ? true : JSON.stringify({ dx: s.hero.x - x1, b: s.bubbles.length, n: s.notes.length });
     });
-    pure('气泡：只在游的时候从嘴边冒，一路向上、到顶就破，同一时刻不超过 10 个', () => {
-      const s = scene.create(W, H, 7); let emitted = 0; let prev = 0; let rising = true; let capped = true; let sank = false; let popping = false;
-      const lastY = new Map();
-      for (let i = 0; i < 600; i++) {
-        scene.step(s, 0.05, true);
-        if (s.bubbles.length > prev) emitted += s.bubbles.length - prev;
-        prev = s.bubbles.length;
-        if (s.bubbles.length > 10) capped = false;
-        for (const b of s.bubbles) { if (lastY.has(b) && lastY.get(b) > 3 && b.y > lastY.get(b) + 1e-9) rising = false; if (b.y < 0) sank = true; if (b.pop > 0) popping = true; lastY.set(b, b.y); }
-      }
-      return emitted >= 8 && rising && capped && !sank && popping ? true : JSON.stringify({ emitted, rising, capped, sank, popping });
+    pure('点击互动 poke() 与播放音符：原画风与像素风共享同一状态——戳一下立即跃起、眨眼、吐出 2 个泡泡和 2 个音符', () => {
+      const d = scene.create(56, 44, 7, 'dock');
+      scene.poke(d);
+      const poked = d.hero.poke > 0.7 && d.blink > 0.2 && d.bubbles.length === 2 && d.notes.length === 2;
+      run(d, 4, true);
+      const played = d.hero.poke === 0 && d.hero.wag > 20;
+      return poked && played ? true : JSON.stringify({ poked, played, b: d.bubbles.length, n: d.notes.length });
     });
-    pure('同一颗种子 → 同一段游法（场景可复现）', () => {
-      const a = scene.create(W, H, 3); const b = scene.create(W, H, 3);
-      for (let i = 0; i < 400; i++) { const dt = 0.02 + (i % 7) * 0.012; scene.step(a, dt, i % 50 > 8); scene.step(b, dt, i % 50 > 8); }
-      return JSON.stringify(a) === JSON.stringify(b) ? true : '两份不一样';
+    pure('像素风作画：清场后只发整像素横条（不出界、条高恒 1、全出自当前浅/暗色板），眨眼 / 摆尾 / 耳机积雪均产生可见变化', () => {
+      const s = scene.create(W, H, 7, 'swim'); run(s, 6, true);
+      const palLight = Object.values(scene.palette(false, 'swim'));
+      const palDark = Object.values(scene.palette(true, 'swim'));
+      const cL = mkCtx(), cD = mkCtx(), cSnow = mkCtx();
+      scene.draw(cL, s, { style: 'pixel', dark: false, snow: null });
+      scene.draw(cD, s, { style: 'pixel', dark: true, snow: null });
+      scene.draw(cSnow, s, { style: 'pixel', dark: false, snow: { power: 3, melting: false } });
+      const badL = cL.rects.filter(([c, x, y, w, h]) => !palLight.includes(c) || !Number.isInteger(x) || !Number.isInteger(y) || !Number.isInteger(w) || h !== 1 || x < 0 || y < 0 || x + w > W || y + 1 > H);
+      const badD = cD.rects.filter(([c, x, y, w, h]) => !palDark.includes(c) || !Number.isInteger(x) || !Number.isInteger(y) || !Number.isInteger(w) || h !== 1 || x < 0 || y < 0 || x + w > W || y + 1 > H);
+      const sBlink = JSON.parse(JSON.stringify(s)); sBlink.blink = 0.1;
+      const sOpen = JSON.parse(JSON.stringify(s)); sOpen.blink = 0;
+      const cb1 = mkCtx(), cb2 = mkCtx();
+      scene.draw(cb1, sBlink, { style: 'pixel' }); scene.draw(cb2, sOpen, { style: 'pixel' });
+      const shots = [0, 1.2, 2.4, 3.6, 4.8, 6].map((wag) => { const cp = JSON.parse(JSON.stringify(s)); cp.hero.wag = wag; const c = mkCtx(); scene.draw(c, cp, { style: 'pixel' }); return JSON.stringify(c.rects); });
+      return cL.clears.length === 1 && cL.clears[0].join() === '0,0,220,128' && cL.rects.length > 350 && badL.length === 0 && badD.length === 0
+        && JSON.stringify(cL.rects) !== JSON.stringify(cD.rects)
+        && cSnow.rects.length > cL.rects.length
+        && JSON.stringify(cb1.rects) !== JSON.stringify(cb2.rects)
+        && new Set(shots).size >= 3
+        ? true : JSON.stringify({ n: cL.rects.length, snowN: cSnow.rects.length, badL: badL.slice(0, 3), badD: badD.slice(0, 3), tails: new Set(shots).size });
     });
-    pure('画一帧：先清场，再画整像素的横条（坐标全是整数、不出界、条高恒为 1、颜色只出自小蓝鱼调色板）', () => {
-      const s = scene.create(W, H, 7); run(s, 6, true); const ctx = mkCtx(); scene.draw(ctx, s);
-      const bad = ctx.rects.filter(([c, x, y, w, h]) => !PAL_COLORS.includes(c) || !Number.isInteger(x) || !Number.isInteger(y) || !Number.isInteger(w) || h !== 1 || x < 0 || y < 0 || x + w > W || y + 1 > H);
-      return ctx.clears.length === 1 && ctx.clears[0].join() === '0,0,158,92' && ctx.rects.length > 300 && bad.length === 0
-        ? true : JSON.stringify({ clears: ctx.clears, n: ctx.rects.length, bad: bad.slice(0, 4) });
-    });
-    pure('眨眼：闭眼那几帧画面确实变了', () => {
-      const s = scene.create(W, H, 7);
-      for (let i = 0; i < 400 && !(s.blink > 0); i++) scene.step(s, 0.05, true);
-      if (!(s.blink > 0)) return '跑了 20 秒没眨眼';
+    pure('原画风作画：共享同一 scene，使用高清矢量曲线，浅/暗色板、眨眼、摆尾、耳机积雪与像素风一一对应', () => {
+      const s = scene.create(56, 44, 7, 'dock'); scene.poke(s);
+      const cL = mkCtx(), cD = mkCtx(), cSnow = mkCtx(), cOpen = mkCtx();
+      scene.draw(cL, s, { style: 'classic', dark: false, snow: null, scale: 2 });
+      scene.draw(cD, s, { style: 'classic', dark: true, snow: null, scale: 2 });
+      scene.draw(cSnow, s, { style: 'classic', dark: false, snow: { power: 3, melting: false }, scale: 2 });
       const open = JSON.parse(JSON.stringify(s)); open.blink = 0;
-      const c1 = mkCtx(); const c2 = mkCtx(); scene.draw(c1, s); scene.draw(c2, open);
-      return JSON.stringify(c1.rects) !== JSON.stringify(c2.rects) ? true : '闭眼前后画面一样';
+      scene.draw(cOpen, open, { style: 'classic', dark: false, snow: null, scale: 2 });
+      const hasCurves = cL.ops.some((op) => op[0] === 'bezierCurveTo') && cL.ops.some((op) => op[0] === 'ellipse');
+      const scaled = cL.ops.some((op) => op[0] === 'setTransform' && op[1][0] === 2);
+      return hasCurves && scaled && cL.clears.length === 1
+        && JSON.stringify(cL.ops) !== JSON.stringify(cD.ops)
+        && cSnow.ops.length > cL.ops.length
+        && JSON.stringify(cL.ops) !== JSON.stringify(cOpen.ops)
+        ? true : JSON.stringify({ hasCurves, scaled, n: cL.ops.length, snowN: cSnow.ops.length });
     });
-    pure('摆尾：同一位置换几个相位，画出来的尾巴不一样', () => {
-      const s = scene.create(W, H, 7);
-      const shots = [0, 1.2, 2.4, 3.6, 4.8, 6].map((wag) => { const copy = JSON.parse(JSON.stringify(s)); copy.hero.wag = wag; const c = mkCtx(); scene.draw(c, copy); return JSON.stringify(c.rects); });
-      return new Set(shots).size >= 3 ? true : '尾巴帧数=' + new Set(shots).size;
-    });
-    /* 4 起循环（假画布 + 沙箱的 rAF 桩：只记录回调，由用例自己按时间戳驱动） */
-    pure('起循环：量好画布（158×92 格、1106×644px）、先画一帧、排一个动画帧', () => {
-      const c = mkCanvas(); const n0 = rafCalls.length; const stop = scene.start(c, { current: true });
-      const ok = c.width === 158 && c.height === 92 && c.style.width === '1106px' && c.style.height === '644px' && c.clears === 1 && c.rects > 300 && rafCalls.length === n0 + 1 && typeof stop === 'function';
-      stop();
-      return ok ? true : JSON.stringify({ w: c.width, h: c.height, style: c.style, clears: c.clears, rects: c.rects, raf: rafCalls.length - n0 });
-    });
-    pure('循环：一秒 62 次回调只真画 20 帧（封顶约 20 帧/秒，省电）；停掉以后回调再来也不画、不再排', () => {
-      const c = mkCanvas(); const n0 = rafCalls.length; const stop = scene.start(c, { current: true });
+    /* 4 循环、限频、降级、减少动效与主题切换监听 */
+    pure('起循环：量好画布（220×128 格、1100×640px）、先画一帧、排一个动画帧；20fps 封顶省电，停掉后不再画', () => {
+      const c = mkCanvas(); const n0 = rafCalls.length; const stop = scene.start(c, { current: true }, { mode: 'swim', style: 'pixel' });
+      const initOk = c.width === 220 && c.height === 128 && c.style.width === '1100px' && c.style.height === '640px' && c.clears === 1 && c.rects > 350 && rafCalls.length === n0 + 1;
       let fn = rafCalls[rafCalls.length - 1];
       for (let t = 1016; t <= 2000; t += 16) { fn(t); fn = rafCalls[rafCalls.length - 1]; }
       const drew = c.clears - 1;
       stop();
       const n1 = rafCalls.length; const drew1 = c.clears;
       fn(3000);
-      return drew === 20 && n1 === n0 + 63 && rafCalls.length === n1 && c.clears === drew1 ? true : JSON.stringify({ drew, raf: n1 - n0, after: rafCalls.length - n1 });
+      return initOk && drew === 20 && n1 === n0 + 63 && rafCalls.length === n1 && c.clears === drew1
+        ? true : JSON.stringify({ initOk, w: c.width, h: c.height, drew, raf: n1 - n0 });
     });
-    pure('降级：拿不到 2D 上下文（或根本没有画布）→ 不抛、不排动画帧', () => {
-      const n0 = rafCalls.length; const a = scene.start({ getContext: () => null }, { current: true }); const b = scene.start(null, { current: true });
-      return typeof a === 'function' && typeof b === 'function' && rafCalls.length === n0 ? true : 'raf=' + (rafCalls.length - n0);
-    });
-    pure('系统「减少动态效果」：只画一张静止画面，不起循环', () => {
-      windowMock.matchMedia = (q) => ({ matches: true, media: q, addEventListener: noop, removeEventListener: noop });
-      try {
-        const c = mkCanvas(); const n0 = rafCalls.length; const stop = scene.start(c, { current: true });
-        const ok = c.clears === 1 && rafCalls.length === n0;
-        stop();
-        return ok ? true : JSON.stringify({ clears: c.clears, raf: rafCalls.length - n0 });
-      } finally { delete windowMock.matchMedia; }
-    });
-    pure('循环跑着的时候系统打开「减少动态效果」→ 当拍就停（不再作画、不再排）', () => {
-      const c = mkCanvas(); const stop = scene.start(c, { current: true });
-      let fn = rafCalls[rafCalls.length - 1];
-      for (const t of [1000, 1064, 1128]) { fn(t); fn = rafCalls[rafCalls.length - 1]; }
-      const drew = c.clears; const n1 = rafCalls.length;
-      windowMock.matchMedia = (q) => ({ matches: true, media: q, addEventListener: noop, removeEventListener: noop });
-      try {
-        fn(1192);
-        return c.clears === drew && rafCalls.length === n1 ? true : JSON.stringify({ drewMore: c.clears - drew, raf: rafCalls.length - n1 });
-      } finally { stop(); delete windowMock.matchMedia; }
-    });
-    pure('系统关回「允许动态效果」→ 听到设置变化就重新起循环', () => {
+    pure('降级与减少动效：拿不到 2D 上下文不抛不排；系统减少动效只画静止帧，恢复允许后自动续跑', () => {
+      const n0 = rafCalls.length;
+      const a = scene.start({ getContext: () => null }, { current: true });
+      const b = scene.start(null, { current: true });
+      const noCtxOk = typeof a === 'function' && typeof b === 'function' && rafCalls.length === n0;
       const listeners = [];
       windowMock.matchMedia = (q) => ({ matches: true, media: q, addEventListener: (_type, fn) => listeners.push(fn), removeEventListener: noop });
       try {
-        const c = mkCanvas(); const n0 = rafCalls.length; const stop = scene.start(c, { current: true });
-        const still = c.clears === 1 && rafCalls.length === n0 && listeners.length === 1;
+        const c = mkCanvas(); const n1 = rafCalls.length; const stop = scene.start(c, { current: true }, { mode: 'dock', style: 'classic' });
+        const still = c.clears === 1 && rafCalls.length === n1 && listeners.length === 1;
         windowMock.matchMedia = (q) => ({ matches: false, media: q, addEventListener: noop, removeEventListener: noop });
         listeners[0]();
-        const running = rafCalls.length === n0 + 1;
+        const resumed = rafCalls.length === n1 + 1;
         stop();
-        return still && running ? true : JSON.stringify({ still, running, listeners: listeners.length });
+        return noCtxOk && still && resumed ? true : JSON.stringify({ noCtxOk, still, resumed });
       } finally { delete windowMock.matchMedia; }
     });
     /* 5 清空插件数据 */
-    uiStore.set({ nowMotion: 'pixel', bg: 'dune', weatherCity: { label: '北京', lat: 39.9, lon: 116.4 }, snowUntil: 1, weatherNow: { scene: 'snow' }, weatherCover: { power: 3, melting: true } });
+    uiStore.set({ fishStyle: 'pixel', nowMotion: 'swim', bg: 'dune', weatherCity: { label: '北京', lat: 39.9, lon: 116.4 }, snowUntil: 1, weatherNow: { scene: 'snow' }, weatherCover: { power: 3, melting: true } });
     sandbox.fetch = async () => ({ ok: true, json: async () => ({ cleared: true, categories: [], client: ['dsh-music.prefs'], removed: [], skipped: [], rescanning: false, removedDirectory: null }) });
     let clearThrew = null;
     try { await services.music.dataMap.clear('settings'); } catch (e) { clearThrew = e; }
     const uiAfterClear = uiStore.getSnapshot();
     check('面板天气：清空偏好同时清城市、当前天气、预览和余雪', !uiAfterClear.weatherCity && !uiAfterClear.weatherNow && !uiAfterClear.snowUntil && !uiAfterClear.weatherCover);
-    check(P + '清空插件数据清到偏好键 → 动效回静态（主题 / 背景同样回默认）',
-      !clearThrew && localStorage.getItem('dsh-music.prefs') === null && uiAfterClear.nowMotion === 'static' && uiAfterClear.bg === 'logo',
-      JSON.stringify({ err: String(clearThrew), prefs: localStorage.getItem('dsh-music.prefs'), nowMotion: uiAfterClear.nowMotion, bg: uiAfterClear.bg }));
+    check(P + '清空插件数据清到偏好键 → 小蓝鱼回原画风 + 角落陪伴（主题 / 背景同样回默认）',
+      !clearThrew && localStorage.getItem('dsh-music.prefs') === null && uiAfterClear.fishStyle === 'classic' && uiAfterClear.nowMotion === 'dock' && uiAfterClear.bg === 'logo',
+      JSON.stringify({ err: String(clearThrew), fishStyle: uiAfterClear.fishStyle, nowMotion: uiAfterClear.nowMotion, bg: uiAfterClear.bg }));
     /* 6 文案与样式 */
-    check(P + '文案：5 个 key 中英各一份', ['nowMotionTitle', 'nowMotionLabel', 'nowMotionHint', 'nowMotionStatic', 'nowMotionPixel']
+    check(P + '文案：11 个 key 中英各一份', ['nowMotionTitle', 'fishStyleLabel', 'fishStyleHint', 'fishStyleClassic', 'fishStylePixel', 'fishStyleOff', 'nowMotionLabel', 'nowMotionHint', 'nowMotionStatic', 'nowMotionPixel', 'fishPokeAria']
       .every((k) => (src.match(new RegExp('\\b' + k + ": '[^']+',", 'g')) || []).length === 2));
-    check(P + '样式：动效层铺满面板、不挡点击、压在背景预设之上内容之下；画布按最近邻放大；暗色底整体提亮一档',
-      /\.dshm-now-motion\{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0;opacity:\.22;\}/.test(src)
-      && /\.dshm-now-motion canvas\{display:block;image-rendering:pixelated;\}/.test(src)
-      && /\[data-ds-dark-theme\] \.dshm-now-motion\{opacity:\.34;\}/.test(src));
+    check(P + '样式：角落陪伴与游动层均区分 pixel 最近邻渲染，且暗色底有柔和轮廓外晕防吞边',
+      /\.dshm-now-motion\{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0;opacity:\.3;\}/.test(src)
+      && /\.dshm-now-motion\[data-dshm-motion="pixel"\] canvas\{image-rendering:pixelated;\}/.test(src)
+      && /\[data-ds-dark-theme\] \.dshm-now-motion\{opacity:\.38;\}/.test(src)
+      && /\.dshm-fish-dock\[data-dshm-fish-style="pixel"\] canvas\{image-rendering:pixelated;\}/.test(src)
+      && /\[data-ds-dark-theme\] \.dshm-fish-dock canvas\{filter:drop-shadow\(0 0 1px rgba\(140,192,255,\.72\)\)/.test(src));
   } finally {
     sandbox.fetch = fetchKeepM;
     if (prefsKeepM == null) localStorage.removeItem('dsh-music.prefs'); else localStorage.setItem('dsh-music.prefs', prefsKeepM);

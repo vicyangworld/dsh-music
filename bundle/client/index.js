@@ -178,7 +178,7 @@ window.__ModuleLoader__.load({
       updateIsLatest: '已是最新（刚查过）。',
       updateCheckFailed: '这次没查成：npm 和镜像站都没回，稍后会自动再试。',
       bgTitle: '面板背景',
-      bgLogo: '小蓝鱼',
+      bgLogo: '海蓝',
       bgMist: '晨雾',
       bgDune: '暖沙',
       bgVinyl: '唱片',
@@ -198,11 +198,17 @@ window.__ModuleLoader__.load({
       weatherSearchFailed: '暂时查不到城市，请稍后重试。',
       weatherLoading: '查询中…',
       weather_snow: '雪', weather_rain: '雨', weather_storm: '雷雨', weather_overcast: '阴', weather_mist: '雾', weather_cloud: '多云', weather_sun: '晴', weather_moon: '晴夜', weather_dawn: '朝霞', weather_dusk: '晚霞',
-      nowMotionTitle: '正在播放动效',
-      nowMotionLabel: '背景动效',
-      nowMotionHint: '静态就是现在的样子；像素风让小蓝鱼带着几条小鱼在「正在播放」页的背景里游起来，暂停时原地歇着。',
-      nowMotionStatic: '静态',
-      nowMotionPixel: '像素风',
+      nowMotionTitle: '小蓝鱼',
+      fishStyleLabel: '小蓝鱼风格',
+      fishStyleHint: '独立漂浮在面板里的小蓝鱼，原画风与像素风尺寸和动态一致，只换画风；下雪时耳机上会积雪，点它一下会冒泡回应。',
+      fishStyleClassic: '原画风',
+      fishStylePixel: '像素风',
+      fishStyleOff: '关闭',
+      nowMotionLabel: '动态方式',
+      nowMotionHint: '角落陪伴留在右下角轻轻呼吸律动；正在播放游动会在「正在播放」页带着三条小鱼游起来，暂停时原地歇着。',
+      nowMotionStatic: '角落陪伴',
+      nowMotionPixel: '正在播放游动',
+      fishPokeAria: '和小蓝鱼打招呼',
       setLibLocalShort: '本地曲库',
       setLibStarterShort: '默认曲库',
       setPathHint: '留空则沿用已扫描的曲库。',
@@ -1289,7 +1295,7 @@ window.__ModuleLoader__.load({
       updateIsLatest: 'You are up to date (checked just now).',
       updateCheckFailed: 'Could not check this time — npm and the mirror did not answer. It will try again later.',
       bgTitle: 'Panel background',
-      bgLogo: 'Blue fish',
+      bgLogo: 'Ocean blue',
       bgMist: 'Mist',
       bgDune: 'Dune',
       bgVinyl: 'Vinyl',
@@ -1309,11 +1315,17 @@ window.__ModuleLoader__.load({
       weatherSearchFailed: 'City search unavailable. Please try again later.',
       weatherLoading: 'Checking…',
       weather_snow: 'Snow', weather_rain: 'Rain', weather_storm: 'Thunderstorm', weather_overcast: 'Overcast', weather_mist: 'Fog', weather_cloud: 'Cloudy', weather_sun: 'Sunny', weather_moon: 'Clear night', weather_dawn: 'Dawn', weather_dusk: 'Dusk',
-      nowMotionTitle: 'Now playing motion',
-      nowMotionLabel: 'Background motion',
-      nowMotionHint: 'Static keeps the current look. Pixel sends the blue fish and a few small fish swimming behind the Now Playing page; they rest in place while paused.',
-      nowMotionStatic: 'Static',
-      nowMotionPixel: 'Pixel',
+      nowMotionTitle: 'Blue fish',
+      fishStyleLabel: 'Fish style',
+      fishStyleHint: 'An independent animated blue fish. Original and pixel share the exact same size and motions—only the art style changes. Snow rests on its headphones, and clicking it makes it bubble.',
+      fishStyleClassic: 'Original',
+      fishStylePixel: 'Pixel',
+      fishStyleOff: 'Off',
+      nowMotionLabel: 'Motion mode',
+      nowMotionHint: 'Corner companion rests in the bottom-right corner with gentle breathing and beats. Swim on Now Playing sends it swimming with three little fish, resting when paused.',
+      nowMotionStatic: 'Corner',
+      nowMotionPixel: 'Swim on Now Playing',
+      fishPokeAria: 'Say hi to the blue fish',
       setLibLocalShort: 'My music',
       setLibStarterShort: 'Starter library',
       setPathHint: 'Leave empty to keep the library already scanned.',
@@ -4033,19 +4045,26 @@ window.__ModuleLoader__.load({
 .dshm-mini-inner{z-index:3;}
 .dshm-mini-fab > :not(.dshm-bg){z-index:1;}
 .dshm-panel,.dshm-mini,.dshm-mini-fab,.dshm-bg-tile,.dshm-bg-tilebtn{--dshm-brand:#1a5bf6;}
-.dshm-bg[data-dshm-bg="logo"]{background:radial-gradient(120% 95% at 88% 104%,color-mix(in srgb,var(--dshm-brand) 26%,transparent) 0%,color-mix(in srgb,var(--dshm-brand) 12%,transparent) 52%,color-mix(in srgb,var(--dshm-brand) 8%,transparent) 100%);}
-.dshm-bg-logo{position:absolute;opacity:.18;user-select:none;}
-.dshm-bg[data-dshm-bg-kind="panel"] .dshm-bg-logo{right:-24px;bottom:-28px;width:clamp(200px,40cqw,460px);height:auto;}
-.dshm-bg[data-dshm-bg-kind="mini"] .dshm-bg-logo{right:6px;bottom:-9px;height:56px;width:auto;}
-.dshm-bg[data-dshm-bg-kind="tile"] .dshm-bg-logo{right:-5px;bottom:-6px;width:36px;height:auto;opacity:.4;}
-/* 三套非 logo 预设全部重做：色彩浓度从 6–20% 提到 40–60%，色块位置从「藏在角外」改成铺进画面，
+.dshm-bg[data-dshm-bg="logo"]{background:radial-gradient(120% 95% at 88% 104%,color-mix(in srgb,var(--dshm-brand) 28%,transparent) 0%,color-mix(in srgb,var(--dshm-brand) 14%,transparent) 52%,color-mix(in srgb,var(--dshm-brand) 6%,transparent) 100%);}
+[data-ds-dark-theme] .dshm-bg[data-dshm-bg="logo"]{background:radial-gradient(120% 95% at 88% 104%,color-mix(in srgb,#2c72ff 36%,transparent) 0%,color-mix(in srgb,#1a5bf6 18%,transparent) 54%,color-mix(in srgb,#1a5bf6 8%,transparent) 100%);}
+/* 三套非海蓝预设全部重做：色彩浓度从 6–20% 提到 40–60%，色块位置从「藏在角外」改成铺进画面，
    暗色（宿主 body[data-ds-dark-theme]）单独再提一档，不然深底会把颜色吸掉。 */
-/* 像素动效层（正在播放页开「像素风」时铺在背景预设之上、内容之下）：画布的逻辑像素按整数个设备像素最近邻放大，不出糊边；
-   整层 22% 透明度——存在感对齐右下角那枚静态水印（18%），歌词压在上面照样看得清 */
-.dshm-now-motion{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0;opacity:.22;}
-.dshm-now-motion canvas{display:block;image-rendering:pixelated;}
-/* 暗色底：像素鱼的描边是深色，深底上只剩主蓝——整层提亮一档，才和亮色底上一样认得出 */
-[data-ds-dark-theme] .dshm-now-motion{opacity:.34;}
+/* 独立小蓝鱼·正在播放页游动层（原画风与像素风共用同一坐标与尺寸，浅/暗主题双调色板 + 暗色柔光防吞边，不挡歌词） */
+.dshm-now-motion{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0;opacity:.3;}
+.dshm-now-motion canvas{display:block;}
+.dshm-now-motion[data-dshm-motion="pixel"] canvas{image-rendering:pixelated;}
+[data-ds-dark-theme] .dshm-now-motion{opacity:.38;}
+[data-ds-dark-theme] .dshm-now-motion canvas{filter:drop-shadow(0 0 1.5px rgba(140,192,255,.55));}
+/* 独立小蓝鱼·角落陪伴层（原画风与像素风严格同尺寸 88×54px 鱼体 + 上方气泡/音符区，实体质感、浅暗一致、仅鱼身热区可点） */
+.dshm-fish-dock{position:absolute;right:14px;bottom:84px;z-index:2;width:112px;height:88px;pointer-events:none;user-select:none;transition:transform .2s ease;}
+.dshm-fish-dock[data-dshm-no-bar="true"]{bottom:18px;}
+.dshm-fish-dock canvas{display:block;width:112px;height:88px;filter:drop-shadow(0 4px 10px rgba(15,70,214,.22));}
+.dshm-fish-dock[data-dshm-fish-style="pixel"] canvas{image-rendering:pixelated;}
+[data-ds-dark-theme] .dshm-fish-dock canvas{filter:drop-shadow(0 0 1px rgba(140,192,255,.72)) drop-shadow(0 5px 12px rgba(0,0,0,.44));}
+.dshm-fish-dock-hit{position:absolute;right:8px;bottom:4px;width:88px;height:54px;padding:0;border:0;background:transparent;pointer-events:auto;cursor:pointer;border-radius:26px;}
+.dshm-fish-dock-hit:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;}
+.dshm-fish-dock:has(.dshm-fish-dock-hit:hover){transform:translateY(-2px);}
+@container (max-width:440px){.dshm-fish-dock{transform:scale(.82);transform-origin:100% 100%;right:8px;}.dshm-fish-dock:has(.dshm-fish-dock-hit:hover){transform:scale(.82) translateY(-2px);}}
 /* 天气和预设同层，位于文字与交互之下。晴有斜光、晴夜有月牙星点、云与阴有云团、雾有横带、雨雪有粒子、雷雨压暗并带一枚远景闪电；中央留给歌词。 */
 .dshm-weather{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none;border-radius:inherit;animation:dshm-weather-in 1.1s ease-out both;transition:color 3s ease;}
 .dshm-record-stage>.dshm-weather{z-index:-1;}
@@ -4093,11 +4112,6 @@ window.__ModuleLoader__.load({
 .dshm-weather-fall>span{position:absolute;top:0;height:100%;animation:dshm-snowfall linear infinite;}
 .dshm-weather-fall i{display:block;border-radius:50%;width:var(--dot);height:var(--dot);background:currentColor;box-shadow:0 1px 2px #4984b087;transition:width 2s ease,height 2s ease;}
 .dshm-weather-fall svg{filter:drop-shadow(0 1px 1px #4683bd) drop-shadow(0 0 1px #81afcd);}
-.dshm-bg-logo.dshm-headband-snow{opacity:.8;filter:drop-shadow(0 -1px 1px #719ec755);}
-.dshm-headband-snow path{transform-box:fill-box;transform-origin:50% 100%;transform:scaleY(var(--snow-depth,1));transition:transform 2.4s ease-out;}
-.dshm-headband-snow.dshm-snow-melting path{transform:scaleY(.08);transition:transform 90s linear;}
-[data-ds-dark-theme] .dshm-headband-snow{opacity:.31;}
-.dshm-bg-logo[style*="display: none"]+.dshm-headband-snow{display:none;}
 .dshm-weather[data-weather="rain"] .dshm-weather-fall>span,.dshm-weather[data-weather="storm"] .dshm-weather-fall>span{animation-name:dshm-rainfall;}
 .dshm-weather[data-weather="rain"] i,.dshm-weather[data-weather="storm"] i{width:1px;height:calc(14px*var(--mood-size,1));border-radius:1px;background:linear-gradient(transparent,currentColor);box-shadow:none;transform:rotate(calc(var(--wind,0)*-16deg));opacity:.55;}
 .dshm-weather[data-weather="rain"][data-power="2"] i{height:calc(17px*var(--mood-size,1));opacity:.68;}
@@ -4124,7 +4138,7 @@ window.__ModuleLoader__.load({
 @keyframes dshm-mist{from{transform:translateX(-5%);}to{transform:translateX(5%);}}
 @keyframes dshm-deck{from{transform:translateX(-2%);}to{transform:translateX(2%);}}
 @container (max-width:600px){.dshm-weather-fall>span:nth-child(n+13){display:none;}}
-@media (prefers-reduced-motion:reduce){.dshm-weather-fall>span{animation:none;display:none;}.dshm-weather *,.dshm-weather{animation:none!important;}.dshm-snow-seat,.dshm-headband-snow path{transition:none!important;}}
+@media (prefers-reduced-motion:reduce){.dshm-weather-fall>span{animation:none;display:none;}.dshm-weather *,.dshm-weather{animation:none!important;}.dshm-snow-seat{transition:none!important;}.dshm-fish-dock{transition:none!important;}}
 .dshm-snow-seat{pointer-events:none;position:relative;flex:1 1 0;min-width:0;max-width:250px;height:12px;margin-left:auto;align-self:flex-end;color:#a4ccea;transform-origin:50% 100%;transform:scaleY(var(--snow-depth,1));transition:transform 2.4s ease-out;}
 .dshm-snow-seat.dshm-snow-melting{transform:scaleY(.06);transition:transform 90s linear;}
 .dshm-snow-seat svg{position:absolute;bottom:0;right:0;width:100%;height:100%;filter:drop-shadow(0 -1px 1px #83add24d);}
@@ -4271,7 +4285,6 @@ window.__ModuleLoader__.load({
 .dshm-settings-returning .dshm-bg-tilebtn{width:100%;padding:8px 8px 9px;gap:7px;transition:border-color .15s,background .15s;}
 .dshm-settings-returning .dshm-bg-tilebtn:hover{background:var(--dsw-alias-interactive-bg-hover);}
 .dshm-settings-returning .dshm-bg-tile{width:100%;height:auto;aspect-ratio:16/10;}
-.dshm-settings-returning .dshm-bg[data-dshm-bg-kind="tile"] .dshm-bg-logo{width:46px;}
 @container (max-width:680px){
   .dshm-set-layout{grid-template-columns:1fr;row-gap:20px;padding-top:16px;}
   .dshm-set-nav{position:static;flex-direction:row;overflow-x:auto;gap:6px;padding-bottom:12px;border-bottom:1px solid var(--dsw-alias-border-l1);scrollbar-width:none;}
@@ -11383,116 +11396,206 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
     }
 
 
-    /* 背景层：绝对定位铺满容器、pointer-events:none，内容在其上（见 CSS z-index 提升）。
-     * kind 决定几何：panel 大鱼右下角 / mini 条内小鱼 / fab 只上底纹 / tile 设置页预览。
-     * plain：只铺底纹、不摆小蓝鱼水印——正在播放页开了动效模式时用（那条鱼游起来了，同屏不再摆第二条）。 */
-    function BgLayer({ bg, kind, plain, snow }) {
+    /* 背景层：只负责四套氛围底纹（海蓝 / 晨雾 / 暖沙 / 唱片），浅/暗两套主题各有专属色阶；
+     * 小蓝鱼已拆成独立动态视觉元素，不再绑死在海蓝背景的水印里。 */
+    function BgLayer({ bg, kind }) {
       const id = BG_IDS.includes(bg) ? bg : 'logo';
-      const cover = snow === true ? { power: 2, melting: false } : snow;
-      return h('div', { className: 'dshm-bg', 'data-dshm-bg': id, 'data-dshm-bg-kind': kind || 'panel', 'aria-hidden': true },
-        id === 'logo' && kind !== 'fab' && !plain
-          ? h('img', {
-              className: 'dshm-bg-logo', src: resolveUrl('/dsh-music/icon.png'), alt: '', draggable: false, decoding: 'async',
-              onError: (e) => { e.currentTarget.style.display = 'none'; },
-            })
-          : null,
-        /* 静态水印：沿 256 × 256 图标的耳机梁留一小片积雪，与原图共用缩放和定位。 */
-        cover && id === 'logo' && !plain && kind === 'panel'
-          ? h('svg', { className: cx('dshm-bg-logo dshm-headband-snow', cover.melting && 'dshm-snow-melting'), style: { '--snow-depth': snowDepth(cover.power) }, viewBox: '0 0 256 256', focusable: 'false' },
-              h('path', { fill: '#fff', d: 'M62 71Q63 65 69 63Q72 58 79 58Q85 50 96 51Q103 45 112 48Q122 46 127 51Q136 51 140 57Q148 58 150 66Q142 61 136 61Q132 63 129 59Q123 55 116 57Q109 59 104 56Q99 55 94 58Q92 62 86 60Q77 61 62 71Z' }))
-          : null);
+      return h('div', { className: 'dshm-bg', 'data-dshm-bg': id, 'data-dshm-bg-kind': kind || 'panel', 'aria-hidden': true });
     }
 
     /* ================================================================
-     * 正在播放页的动效层（像素风）。
-     *   - 偏好 ui.nowMotion：static（默认——现状一个像素不改）| pixel（第一种皮肤）。以后加别的风格：NOW_MOTION 添一项、这里再认一个 id。
-     *   - 分两层：场景是纯逻辑（create / step / draw 不碰 DOM，按秒推进、只发整像素的横条），
-     *     DOM 循环只在 startPixelMotion 里（requestAnimationFrame，约 20 帧 / 秒封顶，省电）。
-     *   - 精灵是字符点阵，不引图片资源：身体和尾巴分开画，尾巴按「柔性列」上下错位得到上 / 中 / 下三帧；朝右 = 整幅左右镜像。
-     *   - 配色与形象取自插件图标 bundle/icon.png（戴耳机的小蓝鱼）。
+     * 独立小蓝鱼系统（原画风 classic 与像素风 pixel 100% 同构）。
+     *   - 偏好：
+     *       fishStyle : 'classic'（原画风，默认）| 'pixel'（像素风）| 'off'（关闭）
+     *       fishMotion: 'dock'（右下角陪伴，默认）| 'swim'（正在播放页带三条小鱼自由游动，其余页角落陪伴）
+     *     向后兼容老版本 prefs.nowMotion === 'pixel'（自动迁移为 fishStyle='pixel', fishMotion='swim'）。
+     *   - 同一套逻辑坐标、尺寸、调色板与物理状态机：
+     *       主角 44×27 逻辑格、跟班 15×7 逻辑格、角落陪伴 56×44 逻辑格（固定 2 CSS px/格 → 112×88px，鱼身恒为 88×54px），
+     *       正在播放页游动 3.5–5 CSS px/格（两种风格物理尺寸分毫不差）。
+     *   - 原画风与像素风拥有完全一致的造型特征（还原 bundle/icon.png：电光蓝身 + 额头高光 + 冰白弧形肚皮 + 双胸鳍 +
+     *     分叉双叶尾鳍 + 白蓝耳机梁 + 音符耳罩 + 亮眼高光 + 微笑嘴）与动态能力（呼吸浮沉 / 摆尾 / 眨眼 / 播放耳机律动 /
+     *     冒气泡与音符 / 点击互动 / 下雪耳机积雪及 90 秒消融 / 正在播放页游动带三条小鱼），仅仅渲染风格不同。
+     *   - 浅色 / 暗色共用双套语义调色板，切换主题时通过 MutationObserver 零延迟同步，彻底消除暗色「白肚皮反相」。
      * ================================================================ */
+    const FISH_STYLES = [
+      { id: 'classic', nameKey: 'fishStyleClassic' },
+      { id: 'pixel', nameKey: 'fishStylePixel' },
+      { id: 'off', nameKey: 'fishStyleOff' },
+    ];
     const NOW_MOTION = [
-      { id: 'static', nameKey: 'nowMotionStatic' },
-      { id: 'pixel', nameKey: 'nowMotionPixel' },
+      { id: 'dock', nameKey: 'nowMotionStatic' },
+      { id: 'swim', nameKey: 'nowMotionPixel' },
     ];
-    const nowMotionId = (v) => (NOW_MOTION.some((m) => m.id === v) ? v : 'static');
-    const PIXEL_PAL = { b: '#1b5ffd', s: '#0f46e0', d: '#04228a', k: '#03103f', h: '#6f9bff', w: '#eef3ff', c: '#b9ccff' };
-    /* 主角身体 36×27（. 透明 / k 描边·瞳·嘴·肚皮 / b 主蓝 / s 暗蓝 / d 深蓝·耳机梁 / h 浅蓝高光 / w 白 / c 耳罩底） */
+    const fishStyleId = (v, fallback = 'classic') => (FISH_STYLES.some((s) => s.id === v) ? v : fallback);
+    const nowMotionId = (v) => (v === 'swim' || v === 'pixel' ? 'swim' : 'dock');
+    function resolveFishPrefs(prefs) {
+      const p = prefs && typeof prefs === 'object' ? prefs : {};
+      const hasNew = p.fishStyle !== undefined || p.fishMotion !== undefined;
+      if (hasNew) {
+        return {
+          fishStyle: fishStyleId(p.fishStyle, 'classic'),
+          fishMotion: nowMotionId(p.fishMotion != null ? p.fishMotion : p.nowMotion),
+        };
+      }
+      if (p.nowMotion === 'pixel') return { fishStyle: 'pixel', fishMotion: 'swim' };
+      return { fishStyle: 'classic', fishMotion: 'dock' };
+    }
+
+    const FISH_PALETTES = Object.freeze({
+      light: Object.freeze({
+        k: '#0b2e8a', b: '#1b5ffd', s: '#0f46d6', h: '#7fb0ff', u: '#eef4ff',
+        c: '#c8dafc', m: '#082575', t: '#5b92ff', w: '#ffffff', n: '#ffffff', p: '#bdd6f2',
+      }),
+      darkDock: Object.freeze({
+        k: '#13348c', b: '#2b6fff', s: '#1750de', h: '#8ec2ff', u: '#dce9ff',
+        c: '#b2caf7', m: '#0a266e', t: '#6ba2ff', w: '#f4f8ff', n: '#eef6ff', p: '#8db4de',
+      }),
+      darkSwim: Object.freeze({
+        k: '#5c93ff', b: '#3b82ff', s: '#1f5be8', h: '#9accff', u: '#bdd4ff',
+        c: '#94b8f5', m: '#1a4299', t: '#7cb0ff', w: '#e6f0ff', n: '#e6f2ff', p: '#8db4de',
+      }),
+    });
+    const fishPalette = (dark, mode) => (!dark ? FISH_PALETTES.light : mode === 'swim' ? FISH_PALETTES.darkSwim : FISH_PALETTES.darkDock);
+    const isDarkTheme = () => typeof document !== 'undefined' && !!document.body && document.body.hasAttribute('data-ds-dark-theme');
+
+    const PIXEL_FISH = [44, 27]; /* 主角整条（身 + 分叉尾）的逻辑占地 */
+    const PIXEL_MATE = [15, 7];
+    const FISH_DOCK_BOX = [56, 44]; /* 角落陪伴逻辑舞台（固定 2 CSS px/格 → 112×88px，鱼身 88×54px） */
+    const FISH_DOCK_SCALE = 2;
+    const FISH_DOCK_ORIGIN = [6, 15]; /* 角落陪伴时鱼身原点 (6..50, 15..42)，上方 0..15 留给音符与气泡 */
+    const PIXEL_SPEED = 8; /* 主角基础游速（逻辑格 / 秒），节奏从容不急躁 */
+    const PIXEL_FRAME_MS = 46; /* 约 20 帧 / 秒封顶，省电 */
+    const PIXEL_MATE_SLOTS = [[16, -9], [30, 8], [44, -3]]; /* 三条跟班各自盯在主人身后的编队槽位 */
+
+    /* 主角像素点阵（36×27，忠实还原 bundle/icon.png：电光蓝身 + 额头高光 + 冰白弧形肚皮 + 双胸鳍 + 大眼 + 微笑嘴） */
     const PIXEL_FISH_BODY = [
-      '..............kkkkkkkk..............',
-      '...........kkkdssssssdkkk...........',
-      '.........kkssskkkkkkkkssskk.........',
-      '.......kkssddk........kddsskk.......',
-      '......kdsddhhbkkkkkkkkbbbddsdk......',
-      '.....kdskhhbbbbbbbbbbbbbbbbdsdk.....',
-      '....kdsbbkbbbbbbbbbbbbbbbbbbdsdk....',
-      '...kdshbkbbbbbbbbbbbbbbbbbbbbdsdk...',
-      '..kdsdbbbbbkbbbbbbbbbbbbbbbbbbdsdk..',
-      '..ksdbbbbbwkkbbbbbbkkkbbbbbbbbbdsk..',
-      '.kdddbbbbkkkkbbbbbkwkkbbbbbbddddddk.',
-      '.ksdddbbbbkkkbbbbbkkkkkbbbdddddddsk.',
-      'kdddbddbbbkkbbbbbbkkkkbbbddbbbbbdddk',
-      'kddwbbddbbbbbbbbbbbkkkbbbdbbbbkkbddk',
-      'kdbwbbbdbbbbbbbbbbbbbbbbddbwbbkbbbdk',
-      '.kbwwbbdbbbkhhhhhbbbbbbbdbwbbbkbbbdk',
-      '.kbwbbbdkkkkhhhhhkkkkkkkdbcccckbbbdk',
-      '.kbwbbbdkkkkkhhhkkkkkkkkdccckkkcbbdk',
-      '.kbbbbbdkkkkkkkkkkkkkkkkdccckkccbbk.',
-      '.khhhhddkkkkkkkkkkkkbbbkkcccccccbdk.',
-      '.khhhhdkkkkkkkkkkkbbbbbbbkcccccdkk..',
-      'khhhhhkkkkkkkkkkkbbbbbbbbbkddddk....',
-      '.kkkkkkkkkkkkkkkkbbbbbbbbbkbbkk.....',
-      '.........kkkkkkkkbsssssbbbbbk.......',
-      '..........kkkkkkkbssssssbbkk........',
-      '.............kkkkkssssssbk..........',
-      '..................kkkkkkk...........',
+      '....................................',
+      '....................................',
+      '....................................',
+      '....................................',
+      '....................................',
+      '....................................',
+      '............kkkkkkkkkk..............',
+      '.........kkkbbbbbbbbbbkkk...........',
+      '.......kkbbhhbbbbbbbbbbbbkk.........',
+      '......kbhhhbbbbbbbbbbbbbbbbk........',
+      '.....kbbhbbbbbbbbbbbbbbbbbbbk.......',
+      '.....kbbwkkbbbbbbbbbbbbbbbbbbk......',
+      '....kbbwkkkbbbbbwkkbbbbbbbbbbk......',
+      '....kbbkkkkbbbbwkkkbbbbbbbbbbbk.....',
+      '....kbbkkkkbbbbkkkkbbbbbbbbbbbk.....',
+      '....kbbbbbmmmmbbbbbbbbbbbbbbbbk.....',
+      '....kbbbbmmttmmbbbbbbbbbbbbbbbk.....',
+      '...kkbuubmttttmbbbuuuuubbbbbbbk.....',
+      '.kkbbkbuuuummmmbuuuuuuuuubbbbbk.....',
+      'kbbbbkbuuuuuuuubbbbuuuuuuubbbbbkkbbk',
+      'kbbsskbuuuuuuukbbbbkuuuuuuuukbbbbbbk',
+      '.ksskkbuuuuuukbbbbbbkuuuuuukbbbbbkk.',
+      '..kkkkbuuuuuukbbbbbbkuuuuukbbubkk...',
+      '.....kbuuuuuuukbbbbsskuuuukubkk.....',
+      '......kkuuuuuuukbbbsskuuuukkk.......',
+      '........kkkuuuuukbssskkkkk..........',
+      '...........kkkkkkskkk...............',
     ];
-    /* 主角尾巴 10×14：画在身体右侧 (34, 0)；靠柔性列错位出三帧（越靠尾尖的列动得越多，根部不动） */
+    /* 主角像素耳机层（36×27，独立叠画在身体之上，播放音乐时可随节拍微幅律动，含白色头梁、左耳罩、带白色双音符的右耳罩） */
+    const PIXEL_FISH_PHONES = [
+      '....................................',
+      '............kkkkkkkkkk..............',
+      '.........kkkwwwwwwwwwwkkk...........',
+      '.......kkwwwbbbbbbbbbbwwwkk.........',
+      '......kwwbbbbkkkkkkkkbbbbwwk........',
+      '.....kwbbkk............kkbbwk.......',
+      '....kwbkk................kkbwk......',
+      '....kwbk..................kbwk......',
+      '...kkbk....................kbkk.....',
+      '..kwwbk....................kbwwk....',
+      '.kwwbk....................kkwwwwwk..',
+      '.kwcbk...................kwwcbbbbbk.',
+      '.kwcbk...................kwcbbwwwbbk',
+      '.kwcbk...................kwcbbwbwbbk',
+      '.kwcbk...................kwcbwwbwwbk',
+      '.kwcbk...................kwcbbwbbwbk',
+      '..kcbk...................kwcbbbbbbbk',
+      '..kck.....................kwccbbbbbk',
+      '...k.......................kkwwccbbk',
+      '............................kkkkkkkk',
+      '....................................',
+      '....................................',
+      '....................................',
+      '....................................',
+      '....................................',
+      '....................................',
+      '....................................',
+    ];
+    /* 主角像素分叉双叶尾鳍（10×16，锚在身体右侧 (34, 5)；靠柔性列错位出上 / 中 / 下三帧） */
     const PIXEL_FISH_TAIL = [
-      '......kkk.',
-      '....kkhhk.',
-      '...khhhhk.',
-      '..kbbhhhk.',
-      '.kbbbbbk..',
+      '..kkk.....',
+      '.khhbk....',
+      '.kbbbhk...',
       '.kbbbbk...',
-      '.kbbbbbk..',
+      '..kbbbk...',
+      '..kbbbk...',
+      '..kbbbkkk.',
+      '..kbbbbbbk',
+      '.kbbbbbbbk',
       '.kbbbbbbk.',
-      '.kbbbbbbk.',
-      '.kbbbbbbk.',
-      '.kbbbbbbk.',
-      'kbbkkkkk..',
+      '.kbbbbkk..',
+      'kbbbbbkk..',
+      'kbbbbkk...',
+      'kbbkk.....',
       'kkk.......',
-      'k.........',
+      '..........',
     ];
     const PIXEL_FISH_FLEX = [0, 0, 0, 1, 1, 1, 2, 2, 2, 2];
-    /* 闭眼：盖在两只眼睛上的一小片（画在身体 (9, 9)），中间一行是闭着的两条线 */
+    /* 主角闭眼（15×4，锚在身体 (7, 11)） */
     const PIXEL_FISH_BLINK = [
       'bbbbbbbbbbbbbbb',
       'bbbbbbbbbbbbbbb',
-      'bkkkbbbbbbkkkkk',
+      'bkkkbbbbbkkkkbb',
       'bbbbbbbbbbbbbbb',
     ];
-    /* 跟班小鱼：身 10×7 + 尾 7×7（画在身体右侧 (8, 0)） */
+    /* 主角耳机梁积雪（18×4，锚在 (8, 0)，三档厚度随降水强度与消融变化） */
+    const PIXEL_FISH_SNOW = [
+      [
+        '..................',
+        '....nnnnnnnnnn....',
+        '..nnppppppppppnn..',
+        '..................',
+      ],
+      [
+        '.....nnnnnnnn.....',
+        '..nnnnnnnnnnnnnn..',
+        '.nnppppppppppppnn.',
+        '..................',
+      ],
+      [
+        '....nnnnnnnnnn....',
+        '.nnnnnnnnnnnnnnnn.',
+        'nnnppppppppppppnnn',
+        '.pp............pp.',
+      ],
+    ];
+    /* 跟班小鱼宝宝（10×7 身体 + 7×7 尾鳍，同样电光蓝背 + 冰白肚皮 + 亮眼） */
     const PIXEL_MATE_BODY = [
       '..kkkkkk..',
-      '.kbbbbbkk.',
-      'kbbwkbbbbk',
-      'kbbkkbbbbk',
-      'kssssssssk',
-      '.kssssssk.',
+      '.kbbhbbbkk',
+      'kbbwkkbbbk',
+      'kbbkkkbbbk',
+      'kbuuuuuubk',
+      '.kbuuuubk.',
       '..kkkkkk..',
     ];
     const PIXEL_MATE_TAIL = [
-      '...kk..',
-      '..kbbk.',
-      '.kbbbbk',
+      '..kk...',
+      '.kbbk..',
+      'kbbbbk.',
       'kbbbbbk',
-      '.kbbbbk',
-      '..kbbk.',
-      '...kk..',
+      'kbbbbk.',
+      '.kbbk..',
+      '..kk...',
     ];
     const PIXEL_MATE_FLEX = [0, 0, 0, 1, 1, 2, 2];
-    /* 气泡：小 4×4 / 大 5×5（空心环 + 一点白高光）/ 破掉那一瞬 5×5 */
+    /* 气泡与音符点阵 */
     const PIXEL_BUBBLE_S = [
       '.bb.',
       'bwb.',
@@ -11513,55 +11616,64 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       '.....',
       'w...w',
     ];
-    const PIXEL_FISH = [44, 27]; /* 主角整条（身 + 尾）的占地 */
-    const PIXEL_MATE = [15, 7];
-    const PIXEL_SPEED = 8; /* 主角基础游速（逻辑像素 / 秒） */
-    const PIXEL_FRAME_MS = 46; /* 两次作画的最短间隔：60Hz 下每 3 拍画一次 ≈ 20 帧 / 秒 */
-    const PIXEL_MATE_SLOTS = [[16, -9], [30, 8], [44, -3]]; /* 跟班：各自盯在主人身后多远、上下偏多少 */
+    const PIXEL_NOTE = [
+      '..kkkk',
+      '..kwwk',
+      '..kw.k',
+      '..kw..',
+      'kkww..',
+      'kwwk..',
+      '.kk...',
+    ];
 
-    /* 点阵 → 按颜色归组的横条 [x, y, 宽, …]：画一帧每种颜色只设一次 fillStyle */
+    /* 点阵 → 按色槽归组的横条 [x, y, 宽, …]：运行时按浅/暗调色板取色，不写死色值 */
     function pixelRuns(rows) {
       const layers = new Map();
       rows.forEach((row, y) => {
         for (let x = 0; x < row.length;) {
-          const color = PIXEL_PAL[row[x]];
-          if (!color) { x += 1; continue; }
+          const slot = row[x];
+          if (!FISH_PALETTES.light[slot]) { x += 1; continue; }
           let end = x + 1;
-          while (end < row.length && row[end] === row[x]) end += 1;
-          if (!layers.has(color)) layers.set(color, []);
-          layers.get(color).push(x, y, end - x);
+          while (end < row.length && row[end] === slot) end += 1;
+          if (!layers.has(slot)) layers.set(slot, []);
+          layers.get(slot).push(x, y, end - x);
           x = end;
         }
       });
       return { w: rows[0].length, h: rows.length, layers: [...layers] };
     }
-    /* 尾巴帧：柔性列整体上 / 下错 k 格，根部不动（尾巴始终连着身体） */
     function flexTail(rows, flex, k) {
       return rows.map((row, y) => row.replace(/./g, (_c, x) => {
         const from = y - k * flex[x];
         return from < 0 || from >= rows.length ? '.' : rows[from][x];
       }));
     }
-    /* 同一张点阵的两个朝向：l = 原稿（头朝左），r = 左右镜像 */
     const bothWays = (rows) => ({ l: pixelRuns(rows), r: pixelRuns(rows.map((row) => row.split('').reverse().join(''))) });
     const PIXEL_SPRITES = (() => {
       const tail = (k) => bothWays(flexTail(PIXEL_FISH_TAIL, PIXEL_FISH_FLEX, k));
       const mateTail = (k) => bothWays(flexTail(PIXEL_MATE_TAIL, PIXEL_MATE_FLEX, k));
       return {
-        body: bothWays(PIXEL_FISH_BODY), blink: bothWays(PIXEL_FISH_BLINK),
-        tail: [tail(-1), tail(0), tail(1)], /* 上 / 中 / 下 */
-        mate: bothWays(PIXEL_MATE_BODY), mateTail: [mateTail(-1), mateTail(1)],
-        bubble: [pixelRuns(PIXEL_BUBBLE_S), pixelRuns(PIXEL_BUBBLE_L)], pop: pixelRuns(PIXEL_BUBBLE_POP),
+        body: bothWays(PIXEL_FISH_BODY),
+        phones: bothWays(PIXEL_FISH_PHONES),
+        blink: bothWays(PIXEL_FISH_BLINK),
+        snow: PIXEL_FISH_SNOW.map((s) => bothWays(s)),
+        tail: [tail(-1), tail(0), tail(1)],
+        mate: bothWays(PIXEL_MATE_BODY),
+        mateTail: [mateTail(-1), mateTail(1)],
+        bubble: [pixelRuns(PIXEL_BUBBLE_S), pixelRuns(PIXEL_BUBBLE_L)],
+        pop: pixelRuns(PIXEL_BUBBLE_POP),
+        note: pixelRuns(PIXEL_NOTE),
       };
     })();
-    function paintSprite(ctx, spr, x, y) {
-      for (const [color, runs] of spr.layers) {
+    function paintSprite(ctx, spr, x, y, pal) {
+      for (const [slot, runs] of spr.layers) {
+        const color = pal[slot];
+        if (!color) continue;
         ctx.fillStyle = color;
         for (let i = 0; i < runs.length; i += 3) ctx.fillRect(x + runs[i], y + runs[i + 1], runs[i + 2], 1);
       }
     }
 
-    /* 可复现的随机数（mulberry32）：同一颗种子 = 同一段游法 */
     function pixelRng(seed) {
       let a = (seed >>> 0) || 1;
       return () => {
@@ -11572,27 +11684,29 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
       };
     }
-    /* 画布尺寸：一个逻辑像素 5–7 CSS 像素（随面板宽窄），再折成整数个设备像素——最近邻放大才不出糊边
-       （所以 @2x 下会是 6.5 这种半格，没关系）；格数向上取整，铺满容器不露边（多出来不到一格，外层 overflow:hidden 裁掉） */
-    function pixelCanvasSize(cssW, cssH, dpr) {
+
+    /* 统一画布尺寸映射：原画风与像素风共用完全相同的逻辑格数与物理显示尺寸。
+     * - mode === 'dock'（角落陪伴）：固定 56×44 格、2 CSS px/格 → 112×88 CSS px（鱼身精确 88×54 CSS px）。
+     * - mode === 'swim'（正在播放游动）：逻辑格 3.5–5 CSS px（随面板宽窄），按整数设备像素折算，铺满容器不露边。 */
+    function pixelCanvasSize(cssW, cssH, dpr, mode) {
       const ratio = dpr || 1;
-      const scale = Math.max(1, Math.round(Math.max(5, Math.min(7, (cssW || 0) / 165)) * ratio));
+      if (mode === 'dock') {
+        const scale = Math.max(1, Math.round(FISH_DOCK_SCALE * ratio));
+        return { w: FISH_DOCK_BOX[0], h: FISH_DOCK_BOX[1], scale, cssW: FISH_DOCK_BOX[0] * FISH_DOCK_SCALE, cssH: FISH_DOCK_BOX[1] * FISH_DOCK_SCALE };
+      }
+      const cssUnit = Math.max(3.5, Math.min(5, (cssW || 0) / 240));
+      const scale = Math.max(1, Math.round(cssUnit * ratio));
       const w = Math.max(1, Math.ceil(((cssW || 0) * ratio) / scale));
       const h = Math.max(1, Math.ceil(((cssH || 0) * ratio) / scale));
       return { w, h, scale, cssW: (w * scale) / ratio, cssH: (h * scale) / ratio };
     }
 
-    /* 主角上下留白：顶上 6 格、底下 8 格（别整个藏进底部播放栏后面） */
     const pixelMaxY = (h) => Math.max(6, h - PIXEL_FISH[1] - 8);
-    /* 小鱼朝左时身体在左、尾巴往右伸出 5 格，朝右时反过来——按朝向各自留边 */
     function clampMate(scene, m) {
       const minX = m.dir < 0 ? 1 : 6;
       m.x = Math.max(minX, Math.min(Math.max(minX, scene.w - PIXEL_MATE[0] + minX - 2), m.x));
       m.y = Math.max(4, Math.min(Math.max(4, scene.h - PIXEL_MATE[1] - 4), m.y));
     }
-    /* 小鱼别叠成一堆：横向错开不到 12 格的两条（画面上会压在一起），纵向至少让开 6 格。
-       门槛随横向距离连续变化（12–20 格之间渐变），不会等贴到线那一拍才猛地跳开。
-       让法：按高度排序后从上往下逐对顺推（上面的不动、下面的往下挪），底边挪不动的再从下往上回推 */
     function separateMates(scene) {
       const order = scene.mates.slice().sort((p, q) => p.y - q.y);
       const minY = 4;
@@ -11613,64 +11727,110 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       for (const m of scene.mates) clampMate(scene, m);
     }
     const within = (v, cap) => Math.max(-cap, Math.min(cap, v));
-    /* 主角身体原点的横向活动范围，按朝向算：朝左时身体占 x..x+35、尾巴伸到 x+43；朝右时尾巴在左（x−8 起）、身体到 x+35 */
     const heroRange = (dir, w) => (dir < 0 ? [1, Math.max(1, w - PIXEL_FISH[0] - 1)] : [9, Math.max(9, w - 37)]);
-    /* 开局：主角在场内偏左、高度过半，头朝左；三条小鱼各自停在它身后的位置上（不用先游过去集结） */
-    function createPixelScene(w, h, seed) {
+
+    /* 统一创建场景：mode = 'swim'（正在播放页带三条小鱼巡游）| 'dock'（右下角独立伴随）。 */
+    function createPixelScene(w, h, seed, mode = 'swim') {
       const rnd = pixelRng(seed);
-      const hero = { x: Math.min(Math.max(1, w * 0.22), Math.max(1, w - PIXEL_FISH[0] - 1)), y: Math.min(h * 0.55, pixelMaxY(h)), ty: 0, v: 0, dir: -1, retarget: 3 + rnd() * 2, wag: 0 };
+      const dock = mode === 'dock';
+      const hero = dock
+        ? { x: FISH_DOCK_ORIGIN[0], y: FISH_DOCK_ORIGIN[1], ty: FISH_DOCK_ORIGIN[1], v: 0, dir: -1, retarget: 999, wag: 0, ear: 0, poke: 0 }
+        : { x: Math.min(Math.max(1, w * 0.22), Math.max(1, w - PIXEL_FISH[0] - 1)), y: Math.min(h * 0.55, pixelMaxY(h)), ty: 0, v: 0, dir: -1, retarget: 3 + rnd() * 2, wag: 0, ear: 0, poke: 0 };
       hero.ty = hero.y;
-      const scene = { w, h, t: 0, rnd, hero, mates: [], bubbles: [], nextBubble: 1.2, blink: 0, nextBlink: 2 + rnd() * 2 };
-      for (const [back, dy] of PIXEL_MATE_SLOTS) {
-        const m = { x: hero.x + back, y: hero.y + dy, dir: -1, wag: rnd() * 6, back, dy, phase: rnd() * 6 };
-        clampMate(scene, m);
-        scene.mates.push(m);
+      const scene = {
+        mode: dock ? 'dock' : 'swim',
+        w, h, t: 0, rnd, hero, mates: [], bubbles: [], notes: [],
+        nextBubble: dock ? 2.2 : 1.2,
+        nextNote: dock ? 1.8 : 2.6,
+        blink: 0, nextBlink: 2 + rnd() * 2,
+      };
+      if (!dock) {
+        for (const [back, dy] of PIXEL_MATE_SLOTS) {
+          const m = { x: hero.x + back, y: hero.y + dy, dir: -1, wag: rnd() * 6, back, dy, phase: rnd() * 6 };
+          clampMate(scene, m);
+          scene.mates.push(m);
+        }
       }
       return scene;
     }
-    /* 推进 dt 秒。playing：true 游动 + 冒泡；false（暂停 / 没在放）滑行到停、原地轻轻起伏。 */
-    function stepPixelScene(scene, dt, playing) {
-      dt = Math.max(0, Math.min(dt || 0, 0.1)); /* 切走再切回来那一拍最多算 0.1 秒，鱼不瞬移 */
-      const { w, rnd, hero } = scene;
-      const maxY = pixelMaxY(scene.h);
-      scene.t += dt;
-      /* 游速：播放时一阵一阵地游（基础速 × 0.4–1.1），暂停时滑行一小段停下来 */
-      const want = playing ? PIXEL_SPEED * (0.75 + 0.35 * Math.sin(scene.t * 0.9)) : 0;
-      hero.v += (want - hero.v) * Math.min(1, 2 * dt);
-      let [minX, maxX] = heroRange(hero.dir, w);
-      hero.x += hero.dir * hero.v * dt;
-      if (hero.x < minX || hero.x > maxX) {
-        /* 游到边就掉头：绕着身体中点转——头尾互换，身体原点顺着新朝向挪 8 格，再夹回新朝向的范围。
-           画布窄得连掉头的余地都没有（比鱼宽不了多少）就只夹不转，免得每帧来回翻。 */
-        if (w >= PIXEL_FISH[0] + 2) {
-          hero.dir = -hero.dir;
-          [minX, maxX] = heroRange(hero.dir, w);
-          hero.x += hero.dir * 8;
+
+    /* 点击/轻戳小蓝鱼（原画风与像素风共享同一套欢快反应）：上跃 + 眨眼 + 吐出音符与泡泡 */
+    function pokeFishScene(scene) {
+      if (!scene || !scene.hero) return;
+      const { hero, rnd } = scene;
+      hero.poke = 0.72;
+      scene.blink = 0.22;
+      const left = hero.dir < 0;
+      const mx = hero.x + (left ? 5 : 30);
+      const ex = hero.x + (left ? 24 : 11);
+      for (let i = 0; i < 2; i++) {
+        if (scene.bubbles.length < 10) {
+          scene.bubbles.push({ x: mx + (i ? 3 : 0), y: hero.y + 13 - i * 3, vy: 11 + rnd() * 4, wob: rnd() * 6.28, big: i, pop: 0 });
         }
-        hero.x = Math.max(minX, Math.min(maxX, hero.x));
+        if (scene.notes.length < 6) {
+          scene.notes.push({ x: ex + (i ? 5 : -2), y: hero.y + 7 - i * 3, vx: (i ? 2.5 : -2.2), vy: 8 + rnd() * 3, wob: rnd() * 6.28, life: 1.5, maxLife: 1.5 });
+        }
       }
-      /* 纵向：隔几秒另挑一个高度，慢慢游过去；上限 6 格 / 秒——刚换目标时也不快过横向的游速，不然像在窜 */
-      hero.retarget -= dt;
-      if (hero.retarget <= 0) { hero.retarget = 3 + rnd() * 3; hero.ty = 6 + rnd() * (maxY - 6); }
-      hero.y += within((hero.ty - hero.y) * 0.6 * dt, 6 * dt);
-      hero.wag += dt * (playing ? 7 : 2.4);
-      if (scene.blink > 0) scene.blink -= dt;
+    }
+
+    /* 推进 dt 秒：原画风与像素风完全共享此纯函数。 */
+    function stepPixelScene(scene, dt, playing) {
+      dt = Math.max(0, Math.min(dt || 0, 0.1));
+      const { w, rnd, hero } = scene;
+      const dock = scene.mode === 'dock';
+      scene.t += dt;
+      if (hero.poke > 0) hero.poke = Math.max(0, hero.poke - dt);
+      const excited = hero.poke > 0 ? 1.8 : 1;
+      hero.ear = playing ? Math.max(0, Math.sin(scene.t * 5.8)) : (hero.poke > 0 ? Math.sin((hero.poke / 0.72) * Math.PI) : 0);
+
+      if (dock) {
+        hero.v = 0;
+        hero.wag += dt * (playing ? 6.8 : 2.4) * excited;
+      } else {
+        const maxY = pixelMaxY(scene.h);
+        const want = playing ? PIXEL_SPEED * (0.75 + 0.35 * Math.sin(scene.t * 0.9)) : 0;
+        hero.v += (want - hero.v) * Math.min(1, 2 * dt);
+        let [minX, maxX] = heroRange(hero.dir, w);
+        hero.x += hero.dir * hero.v * dt;
+        if (hero.x < minX || hero.x > maxX) {
+          if (w >= PIXEL_FISH[0] + 2) {
+            hero.dir = -hero.dir;
+            [minX, maxX] = heroRange(hero.dir, w);
+            hero.x += hero.dir * 8;
+          }
+          hero.x = Math.max(minX, Math.min(maxX, hero.x));
+        }
+        hero.retarget -= dt;
+        if (hero.retarget <= 0) { hero.retarget = 3 + rnd() * 3; hero.ty = 6 + rnd() * (maxY - 6); }
+        hero.y += within((hero.ty - hero.y) * 0.6 * dt, 6 * dt);
+        hero.wag += dt * (playing ? 7 : 2.4) * excited;
+        for (const m of scene.mates) {
+          const tx = hero.x - hero.dir * m.back;
+          const ty = hero.y + m.dy + Math.sin(scene.t * 0.7 + m.phase) * 3;
+          m.x += within((tx - m.x) * 1.1 * dt, 14 * dt);
+          m.y += within((ty - m.y) * 1.1 * dt, 14 * dt);
+          if (Math.abs(tx - m.x) > 1.5) m.dir = tx > m.x ? 1 : -1;
+          clampMate(scene, m);
+          m.wag += dt * (playing ? 9 : 3);
+        }
+        separateMates(scene);
+      }
+
+      if (scene.blink > 0) scene.blink = Math.max(0, scene.blink - dt);
       else if ((scene.nextBlink -= dt) <= 0) { scene.blink = 0.16; scene.nextBlink = 2.5 + rnd() * 4; }
-      /* 跟班：各自盯着主人身后一个位置追过去——主人掉头，它们绕到另一侧重新集结（小鱼身手快些，上限 14 格 / 秒） */
-      for (const m of scene.mates) {
-        const tx = hero.x - hero.dir * m.back;
-        const ty = hero.y + m.dy + Math.sin(scene.t * 0.7 + m.phase) * 3;
-        m.x += within((tx - m.x) * 1.1 * dt, 14 * dt);
-        m.y += within((ty - m.y) * 1.1 * dt, 14 * dt);
-        if (Math.abs(tx - m.x) > 1.5) m.dir = tx > m.x ? 1 : -1; /* 离目标够远才认方向——贴着目标时不会来回翻 */
-        clampMate(scene, m);
-        m.wag += dt * (playing ? 9 : 3);
-      }
-      separateMates(scene);
-      /* 气泡：只在真游着的时候从嘴边冒，一路向上、到顶破掉 */
-      if (playing && hero.v > 1.5 && (scene.nextBubble -= dt) <= 0 && scene.bubbles.length < 10) {
-        scene.nextBubble = 0.9 + rnd() * 1.6;
-        scene.bubbles.push({ x: hero.x + (hero.dir < 0 ? 3 : 32), y: hero.y + 15, vy: 10 + rnd() * 5, wob: rnd() * 6.28, big: rnd() < 0.3 ? 1 : 0, pop: 0 });
+
+      /* 气泡：播放游动或角落听歌时从嘴边冒出、向上升、到顶破掉 */
+      const emitBubbles = dock ? playing : (playing && hero.v > 1.5);
+      if (emitBubbles && (scene.nextBubble -= dt) <= 0 && scene.bubbles.length < (dock ? 4 : 10)) {
+        scene.nextBubble = (dock ? 2.2 : 0.9) + rnd() * (dock ? 2.4 : 1.6);
+        scene.bubbles.push({
+          x: hero.x + (hero.dir < 0 ? 4 : 31),
+          y: hero.y + 14,
+          vy: (dock ? 7.5 : 10) + rnd() * 4,
+          wob: rnd() * 6.28,
+          big: rnd() < 0.35 ? 1 : 0,
+          pop: 0,
+        });
       }
       for (let i = scene.bubbles.length - 1; i >= 0; i--) {
         const b = scene.bubbles[i];
@@ -11679,56 +11839,557 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         b.wob += dt * 3.5;
         if (b.y < 3) b.pop = 0.22;
       }
+
+      /* 音乐音符：播放音乐时从耳机附近轻柔飘出、渐隐消散 */
+      if (playing && (scene.nextNote -= dt) <= 0 && scene.notes.length < (dock ? 3 : 5)) {
+        scene.nextNote = (dock ? 2.0 : 2.8) + rnd() * 2.4;
+        scene.notes.push({
+          x: hero.x + (hero.dir < 0 ? 25 : 10),
+          y: hero.y + 6,
+          vx: (rnd() - 0.5) * 3.2,
+          vy: 6.5 + rnd() * 2.5,
+          wob: rnd() * 6.28,
+          life: 1.7,
+          maxLife: 1.7,
+        });
+      }
+      for (let i = scene.notes.length - 1; i >= 0; i--) {
+        const n = scene.notes[i];
+        n.life -= dt;
+        if (n.life <= 0 || n.y < 1) { scene.notes.splice(i, 1); continue; }
+        n.x += n.vx * dt;
+        n.y -= n.vy * dt;
+        n.wob += dt * 3.2;
+      }
     }
-    /* 作画：小鱼 → 气泡 → 主角；位置一律取整到格，画出来才是干净的像素 */
-    function drawPixelScene(ctx, scene) {
+
+    function heroMotionOffsets(scene) {
+      const { hero } = scene;
+      const dock = scene.mode === 'dock';
+      const bobAmp = dock ? (hero.ear > 0 ? 1.15 : 0.8) : (0.5 + 0.7 * Math.min(1, hero.v / PIXEL_SPEED));
+      const pokeLift = hero.poke > 0 ? Math.sin((hero.poke / 0.72) * Math.PI) * 3.6 : 0;
+      const yOff = Math.sin(hero.wag * 0.5) * bobAmp - pokeLift;
+      const earLift = hero.ear > 0.55 ? 0.65 : 0;
+      return { yOff, earLift, pokeLift };
+    }
+
+    /* 规范化积雪参数 → 0..1 深度（0 表示无雪） */
+    function resolveSnowLevel(snow) {
+      if (!snow) return 0;
+      if (typeof snow === 'number') return Math.max(0, Math.min(1, snow));
+      const base = snowDepth(snow.power || 2);
+      if (typeof snow.depth === 'number') return Math.max(0, Math.min(1, snow.depth));
+      if (snow.melting) return Math.max(0.08, base * (1 - Math.max(0, Math.min(1, snow.meltProgress || 0)) * 0.9));
+      return base;
+    }
+
+    /* ── 像素风渲染器（整像素 fillRect，零糊边） ── */
+    function drawPixelScene(ctx, scene, opts) {
+      const o = opts || {};
+      const pal = o.pal || fishPalette(!!o.dark, scene.mode);
+      const snowLevel = resolveSnowLevel(o.snow);
       const { hero } = scene;
       const left = hero.dir < 0;
       const way = left ? 'l' : 'r';
       ctx.clearRect(0, 0, scene.w, scene.h);
+
       for (const m of scene.mates) {
         const bx = Math.round(m.x);
         const by = Math.round(m.y + Math.sin(m.wag * 0.5) * 0.7);
-        paintSprite(ctx, PIXEL_SPRITES.mateTail[Math.sin(m.wag) > 0 ? 0 : 1][m.dir < 0 ? 'l' : 'r'], bx + (m.dir < 0 ? 8 : -5), by);
-        paintSprite(ctx, PIXEL_SPRITES.mate[m.dir < 0 ? 'l' : 'r'], bx, by);
+        paintSprite(ctx, PIXEL_SPRITES.mateTail[Math.sin(m.wag) > 0 ? 0 : 1][m.dir < 0 ? 'l' : 'r'], bx + (m.dir < 0 ? 8 : -5), by, pal);
+        paintSprite(ctx, PIXEL_SPRITES.mate[m.dir < 0 ? 'l' : 'r'], bx, by, pal);
       }
       for (const b of scene.bubbles) {
         const spr = b.pop > 0 ? PIXEL_SPRITES.pop : PIXEL_SPRITES.bubble[b.big];
-        paintSprite(ctx, spr, Math.max(0, Math.round(b.x + Math.sin(b.wob) - spr.w / 2)), Math.max(0, Math.round(b.y - spr.h / 2)));
+        const bxB = Math.max(0, Math.min(scene.w - spr.w, Math.round(b.x + Math.sin(b.wob) - spr.w / 2)));
+        const byB = Math.max(0, Math.min(scene.h - spr.h, Math.round(b.y - spr.h / 2)));
+        paintSprite(ctx, spr, bxB, byB, pal);
       }
+      for (const n of scene.notes) {
+        const nx = Math.max(0, Math.min(scene.w - 6, Math.round(n.x + Math.sin(n.wob) * 1.2 - 3)));
+        const ny = Math.max(0, Math.min(scene.h - 7, Math.round(n.y - 3)));
+        paintSprite(ctx, PIXEL_SPRITES.note, nx, ny, pal);
+      }
+
+      const { yOff, earLift } = heroMotionOffsets(scene);
       const bx = Math.round(hero.x);
-      const by = Math.round(hero.y + Math.sin(hero.wag * 0.5) * (0.5 + 0.7 * Math.min(1, hero.v / PIXEL_SPEED)));
+      const by = Math.max(1, Math.min(scene.h - PIXEL_FISH[1], Math.round(hero.y + yOff)));
+      const earDy = earLift > 0.3 && by > 1 ? -1 : 0;
       const wag = Math.sin(hero.wag);
-      paintSprite(ctx, PIXEL_SPRITES.tail[wag > 0.35 ? 0 : wag < -0.35 ? 2 : 1][way], bx + (left ? 34 : -8), by);
-      paintSprite(ctx, PIXEL_SPRITES.body[way], bx, by);
-      if (scene.blink > 0) paintSprite(ctx, PIXEL_SPRITES.blink[way], bx + (left ? 9 : 12), by + 9);
+      paintSprite(ctx, PIXEL_SPRITES.tail[wag > 0.35 ? 0 : wag < -0.35 ? 2 : 1][way], bx + (left ? 34 : -8), by + 5, pal);
+      paintSprite(ctx, PIXEL_SPRITES.body[way], bx, by, pal);
+      if (scene.blink > 0) paintSprite(ctx, PIXEL_SPRITES.blink[way], bx + (left ? 7 : 14), by + 11, pal);
+      paintSprite(ctx, PIXEL_SPRITES.phones[way], bx, by + earDy, pal);
+      if (snowLevel > 0.05) {
+        const idx = snowLevel >= 0.9 ? 2 : snowLevel >= 0.55 ? 1 : 0;
+        const snowY = Math.max(0, by + earDy);
+        paintSprite(ctx, PIXEL_SPRITES.snow[idx][way], bx + (left ? 8 : 10), snowY, pal);
+      }
     }
-    /* DOM 循环：量画布 → 起循环（约 20 帧 / 秒）。系统开了「减少动态效果」就只画一张静止画面、不起循环；
-     * 拿不到 2D 上下文（极简垫片）什么都不做。返回收尾函数。 */
-    function startPixelMotion(canvas, playingRef) {
+
+    /* ── 原画风矢量渲染器（与像素风共享完全一致的 44×27 / 15×7 逻辑坐标、调色板与动态状态） ── */
+    function drawClassicMate(ctx, m, pal) {
+      const bx = m.x;
+      const by = m.y + Math.sin(m.wag * 0.5) * 0.7;
+      const tailAng = Math.sin(m.wag) * 0.26;
+      ctx.save();
+      if (m.dir > 0) {
+        ctx.translate(bx + 10, by);
+        ctx.scale(-1, 1);
+      } else {
+        ctx.translate(bx, by);
+      }
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      /* 尾鳍 */
+      ctx.save();
+      ctx.translate(9.2, 3.6);
+      ctx.rotate(tailAng);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(3.4, -3.2, 5.4, -2.6);
+      ctx.quadraticCurveTo(4.0, 0, 5.4, 2.6);
+      ctx.quadraticCurveTo(3.4, 3.2, 0, 0);
+      ctx.closePath();
+      ctx.fillStyle = pal.b;
+      ctx.fill();
+      ctx.strokeStyle = pal.k;
+      ctx.lineWidth = 0.85;
+      ctx.stroke();
+      ctx.restore();
+      /* 身体 */
+      ctx.beginPath();
+      ctx.ellipse(5.1, 3.6, 4.7, 3.0, 0, 0, Math.PI * 2);
+      ctx.fillStyle = pal.b;
+      ctx.fill();
+      /* 冰白小肚皮 */
+      ctx.save();
+      ctx.clip();
+      ctx.beginPath();
+      ctx.ellipse(5.2, 5.9, 4.3, 2.1, 0, 0, Math.PI * 2);
+      ctx.fillStyle = pal.u;
+      ctx.fill();
+      ctx.restore();
+      ctx.beginPath();
+      ctx.ellipse(5.1, 3.6, 4.7, 3.0, 0, 0, Math.PI * 2);
+      ctx.strokeStyle = pal.k;
+      ctx.lineWidth = 0.85;
+      ctx.stroke();
+      /* 眼睛 */
+      ctx.beginPath();
+      ctx.arc(3.3, 3.1, 1.05, 0, Math.PI * 2);
+      ctx.fillStyle = pal.k;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(3.0, 2.8, 0.42, 0, Math.PI * 2);
+      ctx.fillStyle = pal.w;
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawClassicHero(ctx, scene, pal, snowLevel) {
+      const { hero } = scene;
+      const { yOff, earLift, pokeLift } = heroMotionOffsets(scene);
+      const left = hero.dir < 0;
+      const bx = hero.x;
+      const by = Math.max(0.5, Math.min(scene.h - PIXEL_FISH[1], hero.y + yOff));
+      const tailAng = Math.sin(hero.wag) * 0.22;
+      const tilt = pokeLift > 0.1 ? -0.08 * (pokeLift / 3.6) : Math.sin(hero.wag * 0.5) * 0.025;
+      const earY = -earLift;
+
+      ctx.save();
+      if (!left) {
+        ctx.translate(bx + 36, by);
+        ctx.scale(-1, 1);
+      } else {
+        ctx.translate(bx, by);
+      }
+      ctx.translate(18, 15);
+      ctx.rotate(tilt);
+      ctx.translate(-18, -15);
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+
+      /* 1. 分叉双叶尾鳍（锚在身体右侧 (33.5, 16.5)，延伸到 x≈43.5） */
+      ctx.save();
+      ctx.translate(33.5, 16.5);
+      ctx.rotate(tailAng);
+      ctx.beginPath();
+      ctx.moveTo(-1.2, 2.2);
+      ctx.bezierCurveTo(2.4, 0.2, 3.8, -4.6, 2.6, -8.8);
+      ctx.bezierCurveTo(2.0, -10.8, 5.2, -11.4, 6.8, -8.8);
+      ctx.bezierCurveTo(7.9, -7.0, 6.8, -4.2, 6.6, -3.3);
+      ctx.bezierCurveTo(8.8, -4.1, 10.6, -2.5, 9.8, -0.3);
+      ctx.bezierCurveTo(9.0, 2.0, 6.0, 2.6, 3.4, 3.8);
+      ctx.bezierCurveTo(1.8, 4.5, 0.2, 4.9, -1.4, 4.6);
+      ctx.closePath();
+      ctx.fillStyle = pal.b;
+      ctx.fill();
+      ctx.strokeStyle = pal.k;
+      ctx.lineWidth = 1.25;
+      ctx.stroke();
+      /* 尾叶高光 */
+      ctx.beginPath();
+      ctx.ellipse(4.5, -7.8, 1.3, 0.7, -0.5, 0, Math.PI * 2);
+      ctx.fillStyle = pal.h;
+      ctx.fill();
+      ctx.restore();
+
+      /* 2. 左胸鳍（远侧） */
+      ctx.beginPath();
+      ctx.moveTo(6.2, 18.0);
+      ctx.bezierCurveTo(2.8, 17.6, 0.6, 19.0, 1.1, 20.6);
+      ctx.bezierCurveTo(1.7, 22.1, 4.8, 22.2, 7.6, 20.8);
+      ctx.closePath();
+      ctx.fillStyle = pal.s;
+      ctx.fill();
+      ctx.strokeStyle = pal.k;
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      /* 3. 左耳罩（远侧）+ 顶部耳机头梁（随 earY 轻微律动） */
+      ctx.save();
+      ctx.translate(0, earY);
+      /* 左耳罩 */
+      ctx.beginPath();
+      ctx.ellipse(4.6, 13.6, 2.6, 4.4, 0.16, 0, Math.PI * 2);
+      ctx.fillStyle = pal.w;
+      ctx.fill();
+      ctx.strokeStyle = pal.k;
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      /* 耳机头梁外廓（厚白蓝弓形） */
+      ctx.beginPath();
+      ctx.moveTo(4.2, 10.2);
+      ctx.bezierCurveTo(5.6, 0.9, 25.8, 0.5, 28.4, 11.4);
+      ctx.strokeStyle = pal.k;
+      ctx.lineWidth = 4.2;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(4.4, 10.0);
+      ctx.bezierCurveTo(5.8, 1.3, 25.6, 0.9, 28.2, 11.2);
+      ctx.strokeStyle = pal.b;
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(5.4, 8.6);
+      ctx.bezierCurveTo(7.4, 1.6, 24.4, 1.3, 27.0, 9.6);
+      ctx.strokeStyle = pal.w;
+      ctx.lineWidth = 1.05;
+      ctx.stroke();
+      ctx.restore();
+
+      /* 4. 主身体（圆润鲸鱼廓形，连向右侧尾柄） */
+      const bodyPath = () => {
+        ctx.beginPath();
+        ctx.moveTo(5.2, 15.2);
+        ctx.bezierCurveTo(5.0, 8.0, 12.2, 5.9, 19.6, 6.7);
+        ctx.bezierCurveTo(26.0, 7.4, 29.8, 12.0, 32.8, 16.4);
+        ctx.bezierCurveTo(34.6, 18.0, 35.4, 19.2, 33.8, 20.6);
+        ctx.bezierCurveTo(30.4, 23.6, 25.2, 25.6, 17.6, 25.7);
+        ctx.bezierCurveTo(10.0, 25.8, 5.4, 21.8, 5.2, 15.2);
+        ctx.closePath();
+      };
+      bodyPath();
+      ctx.fillStyle = pal.b;
+      ctx.fill();
+
+      /* 身体内部裁切：额头高光 + 弧形冰白肚皮 */
+      ctx.save();
+      bodyPath();
+      ctx.clip();
+      /* 额头浅蓝斜高光 */
+      ctx.beginPath();
+      ctx.ellipse(11.4, 9.3, 3.0, 1.15, -0.45, 0, Math.PI * 2);
+      ctx.fillStyle = pal.h;
+      ctx.fill();
+      /* 冰白弧形肚皮（波浪上沿，贴向尾柄下缘） */
+      ctx.beginPath();
+      ctx.moveTo(4.2, 18.2);
+      ctx.bezierCurveTo(7.6, 15.6, 12.6, 19.4, 17.2, 18.2);
+      ctx.bezierCurveTo(21.6, 17.1, 26.8, 20.2, 34.4, 19.4);
+      ctx.lineTo(35.0, 27.0);
+      ctx.lineTo(4.0, 27.0);
+      ctx.closePath();
+      ctx.fillStyle = pal.u;
+      ctx.fill();
+      ctx.restore();
+
+      /* 身体深蓝外描边 */
+      bodyPath();
+      ctx.strokeStyle = pal.k;
+      ctx.lineWidth = 1.25;
+      ctx.stroke();
+
+      /* 5. 右胸鳍（近侧，贴在肚皮右下方） */
+      ctx.beginPath();
+      ctx.moveTo(18.6, 19.6);
+      ctx.bezierCurveTo(16.0, 19.0, 14.9, 21.8, 17.2, 24.4);
+      ctx.bezierCurveTo(19.2, 26.3, 22.6, 25.6, 22.2, 23.0);
+      ctx.bezierCurveTo(21.9, 21.0, 20.4, 20.0, 18.6, 19.6);
+      ctx.closePath();
+      ctx.fillStyle = pal.b;
+      ctx.fill();
+      ctx.strokeStyle = pal.k;
+      ctx.lineWidth = 1.15;
+      ctx.stroke();
+
+      /* 6. 眼睛（睁眼大圆眼 + 双高光 / 眨眼弯弯笑眼）与开心笑嘴 */
+      if (scene.blink > 0) {
+        ctx.strokeStyle = pal.k;
+        ctx.lineWidth = 1.15;
+        ctx.beginPath();
+        ctx.arc(9.4, 13.8, 1.8, Math.PI * 1.12, Math.PI * 1.88);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(17.2, 14.3, 2.0, Math.PI * 1.12, Math.PI * 1.88);
+        ctx.stroke();
+      } else {
+        /* 左眼 */
+        ctx.beginPath();
+        ctx.ellipse(9.4, 13.4, 1.55, 2.15, 0.08, 0, Math.PI * 2);
+        ctx.fillStyle = pal.k;
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(9.0, 12.6, 0.62, 0, Math.PI * 2);
+        ctx.fillStyle = pal.w;
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(9.9, 14.1, 0.28, 0, Math.PI * 2);
+        ctx.fillStyle = pal.w;
+        ctx.fill();
+        /* 右眼 */
+        ctx.beginPath();
+        ctx.ellipse(17.2, 14.0, 1.85, 2.25, -0.05, 0, Math.PI * 2);
+        ctx.fillStyle = pal.k;
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(16.6, 13.1, 0.72, 0, Math.PI * 2);
+        ctx.fillStyle = pal.w;
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(17.8, 14.8, 0.3, 0, Math.PI * 2);
+        ctx.fillStyle = pal.w;
+        ctx.fill();
+      }
+
+      /* 微笑张嘴 + 小舌头 */
+      ctx.beginPath();
+      ctx.moveTo(10.8, 15.5);
+      ctx.quadraticCurveTo(13.1, 15.8, 15.4, 15.8);
+      ctx.bezierCurveTo(15.2, 18.8, 11.1, 18.8, 10.8, 15.5);
+      ctx.closePath();
+      ctx.fillStyle = pal.m;
+      ctx.fill();
+      ctx.save();
+      ctx.clip();
+      ctx.beginPath();
+      ctx.ellipse(13.1, 18.0, 1.7, 1.1, 0, 0, Math.PI * 2);
+      ctx.fillStyle = pal.t;
+      ctx.fill();
+      ctx.restore();
+      ctx.strokeStyle = pal.k;
+      ctx.lineWidth = 0.75;
+      ctx.stroke();
+
+      /* 7. 右耳罩（近侧饱满大耳罩 + 白色双八分音符，随 earY 微律动） */
+      ctx.save();
+      ctx.translate(0, earY);
+      /* 外圈白/灰蓝厚壳 */
+      ctx.beginPath();
+      ctx.ellipse(27.0, 14.9, 4.7, 5.2, -0.22, 0, Math.PI * 2);
+      ctx.fillStyle = pal.c;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(26.4, 14.6, 4.1, 4.7, -0.22, 0, Math.PI * 2);
+      ctx.fillStyle = pal.w;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(27.0, 14.9, 4.7, 5.2, -0.22, 0, Math.PI * 2);
+      ctx.strokeStyle = pal.k;
+      ctx.lineWidth = 1.25;
+      ctx.stroke();
+      /* 蓝色圆形盖板 */
+      ctx.beginPath();
+      ctx.ellipse(28.3, 15.0, 3.3, 3.8, -0.22, 0, Math.PI * 2);
+      ctx.fillStyle = pal.b;
+      ctx.fill();
+      ctx.strokeStyle = pal.w;
+      ctx.lineWidth = 0.65;
+      ctx.stroke();
+      /* 盖板内的白色双八分音符 */
+      ctx.fillStyle = pal.w;
+      ctx.strokeStyle = pal.w;
+      ctx.lineWidth = 0.85;
+      ctx.beginPath();
+      ctx.moveTo(27.5, 16.4);
+      ctx.lineTo(27.5, 13.5);
+      ctx.lineTo(29.9, 12.9);
+      ctx.lineTo(29.9, 15.7);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(26.9, 16.5, 0.85, 0.62, -0.3, 0, Math.PI * 2);
+      ctx.ellipse(29.3, 15.9, 0.85, 0.62, -0.3, 0, Math.PI * 2);
+      ctx.fill();
+
+      /* 8. 耳机梁积雪（随降雪强度缩放厚度，停雪后 90 秒平滑消融） */
+      if (snowLevel > 0.05) {
+        const sh = 0.4 + snowLevel * 1.9;
+        ctx.beginPath();
+        ctx.moveTo(8.2, 4.3);
+        ctx.bezierCurveTo(10.8, 4.1 - sh * 1.35, 14.5, 2.2 - sh * 1.4, 17.8, 2.4 - sh * 1.35);
+        ctx.bezierCurveTo(21.2, 2.5 - sh * 1.15, 23.8, 3.6 - sh * 0.7, 25.0, 5.2);
+        ctx.bezierCurveTo(22.4, 4.3, 19.6, 3.9, 16.6, 3.7);
+        ctx.bezierCurveTo(13.4, 3.5, 10.6, 4.0, 8.2, 4.3);
+        ctx.closePath();
+        ctx.fillStyle = pal.n;
+        ctx.fill();
+        ctx.strokeStyle = pal.p;
+        ctx.lineWidth = 0.55;
+        ctx.stroke();
+      }
+      ctx.restore();
+      ctx.restore();
+    }
+
+    function drawClassicScene(ctx, scene, opts) {
+      const o = opts || {};
+      const pal = o.pal || fishPalette(!!o.dark, scene.mode);
+      const snowLevel = resolveSnowLevel(o.snow);
+      const sc = o.scale || 1;
+      ctx.save();
+      if (typeof ctx.setTransform === 'function') ctx.setTransform(sc, 0, 0, sc, 0, 0);
+      else if (typeof ctx.scale === 'function') ctx.scale(sc, sc);
+      ctx.clearRect(0, 0, scene.w, scene.h);
+
+      /* 跟班小鱼 */
+      for (const m of scene.mates) drawClassicMate(ctx, m, pal);
+
+      /* 气泡 */
+      for (const b of scene.bubbles) {
+        const cx = b.x + Math.sin(b.wob);
+        const cy = b.y;
+        const r = b.big ? 2.1 : 1.5;
+        if (b.pop > 0) {
+          ctx.strokeStyle = pal.h;
+          ctx.lineWidth = 0.7;
+          for (let k = 0; k < 4; k++) {
+            const a = (Math.PI / 4) + k * (Math.PI / 2);
+            ctx.beginPath();
+            ctx.moveTo(cx + Math.cos(a) * 1.1, cy + Math.sin(a) * 1.1);
+            ctx.lineTo(cx + Math.cos(a) * 2.5, cy + Math.sin(a) * 2.5);
+            ctx.stroke();
+          }
+        } else {
+          ctx.beginPath();
+          ctx.arc(cx, cy, r, 0, Math.PI * 2);
+          ctx.fillStyle = pal.u;
+          ctx.globalAlpha = 0.35;
+          ctx.fill();
+          ctx.globalAlpha = 1;
+          ctx.strokeStyle = pal.b;
+          ctx.lineWidth = 0.75;
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(cx - r * 0.32, cy - r * 0.32, r * 0.28, 0, Math.PI * 2);
+          ctx.fillStyle = pal.w;
+          ctx.fill();
+        }
+      }
+
+      /* 漂浮小音符 */
+      for (const n of scene.notes) {
+        const nx = n.x + Math.sin(n.wob) * 1.2;
+        const ny = n.y;
+        const alpha = Math.max(0, Math.min(1, n.life / (n.maxLife || 1.7)));
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, alpha * 1.35);
+        ctx.strokeStyle = pal.k;
+        ctx.fillStyle = pal.b;
+        ctx.lineWidth = 1.0;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(nx + 0.6, ny + 1.2);
+        ctx.lineTo(nx + 0.6, ny - 2.4);
+        ctx.lineTo(nx + 3.0, ny - 3.0);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.ellipse(nx - 0.2, ny + 1.4, 1.25, 0.9, -0.35, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      /* 主角小蓝鱼 */
+      drawClassicHero(ctx, scene, pal, snowLevel);
+      ctx.restore();
+    }
+
+    /* 统一绘制分发：同一份 scene 状态，按 style 选原画矢量或像素点阵 */
+    function drawFishScene(ctx, scene, opts) {
+      const o = opts || {};
+      if (o.style === 'classic') drawClassicScene(ctx, scene, o);
+      else drawPixelScene(ctx, scene, o);
+    }
+
+    /* DOM 循环：支持 dock（角落陪伴）与 swim（正在播放页游动），支持 classic 与 pixel 双风格，
+     * 监听 prefers-reduced-motion 与 body[data-ds-dark-theme] 变化，点击互动经 controller.poke() 触发。 */
+    function startPixelMotion(canvas, playingRef, opts) {
       const ctx = canvas && typeof canvas.getContext === 'function' ? canvas.getContext('2d') : null;
       if (!ctx) return () => {};
+      const cfg = opts || {};
+      const mode = cfg.mode === 'dock' ? 'dock' : 'swim';
+      const style = cfg.style === 'classic' ? 'classic' : 'pixel';
+      const snowRef = cfg.snowRef || null;
+      const pokeRef = cfg.pokeRef || null;
       const box = canvas.parentElement;
       const mq = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
       let scene = null;
+      let fit = null;
       let alive = true;
-      let queued = false; /* 有一拍已经排着 */
-      let last = -1;      /* 上一帧的时间戳；< 0 = 下一拍只对表不作画 */
-      const draw = () => { if (scene) drawPixelScene(ctx, scene); };
+      let queued = false;
+      let last = -1;
+      let meltStart = 0;
+
+      const currentSnow = () => {
+        const raw = snowRef && snowRef.current;
+        if (!raw) { meltStart = 0; return null; }
+        const cover = raw === true ? { power: 2, melting: false } : raw;
+        if (!cover.melting) { meltStart = 0; return cover; }
+        if (!meltStart) meltStart = Date.now();
+        const meltProgress = Math.max(0, Math.min(1, (Date.now() - meltStart) / 90000));
+        return { ...cover, meltProgress };
+      };
+      const draw = () => {
+        if (!scene || !fit) return;
+        drawFishScene(ctx, scene, {
+          style,
+          dark: isDarkTheme(),
+          snow: currentSnow(),
+          scale: style === 'classic' ? fit.scale : 1,
+        });
+      };
       const measure = () => {
         const rect = box && typeof box.getBoundingClientRect === 'function' ? box.getBoundingClientRect() : null;
-        const fit = pixelCanvasSize(rect ? rect.width : 0, rect ? rect.height : 0, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
-        if (scene && scene.w === fit.w && scene.h === fit.h) return;
-        canvas.width = fit.w;
-        canvas.height = fit.h;
-        canvas.style.width = fit.cssW + 'px';
-        canvas.style.height = fit.cssH + 'px';
-        scene = createPixelScene(fit.w, fit.h, 1);
+        const next = pixelCanvasSize(rect ? rect.width : 0, rect ? rect.height : 0, (typeof window !== 'undefined' && window.devicePixelRatio) || 1, mode);
+        if (scene && fit && scene.w === next.w && scene.h === next.h && fit.scale === next.scale) return;
+        fit = next;
+        canvas.width = style === 'classic' ? next.w * next.scale : next.w;
+        canvas.height = style === 'classic' ? next.h * next.scale : next.h;
+        canvas.style.width = next.cssW + 'px';
+        canvas.style.height = next.cssH + 'px';
+        scene = createPixelScene(next.w, next.h, 1, mode);
         draw();
       };
+      if (pokeRef) {
+        pokeRef.current = () => {
+          if (!alive || !scene) return;
+          pokeFishScene(scene);
+          draw();
+        };
+      }
       const frame = (now) => {
         queued = false;
-        /* 中途打开系统「减少动态效果」：停在当前这一帧，不再往下画、不再排 */
         if (!alive || !scene || reducedMotion()) return;
         if (last < 0) last = now;
         if (now - last >= PIXEL_FRAME_MS) {
@@ -11739,34 +12400,90 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         queued = true;
         requestAnimationFrame(frame);
       };
-      /* 起循环（已经在跑 / 系统要减少动态效果 → 不起）；系统那边的设置一变就重新问一次 */
       const kick = () => { if (alive && !queued && !reducedMotion()) { last = -1; queued = true; requestAnimationFrame(frame); } };
       const onMotion = () => kick();
       const onVisibility = () => { if (!document.hidden) last = -1; };
+      const themeObs = typeof MutationObserver === 'function' && typeof document !== 'undefined' && document.body
+        ? new MutationObserver(() => { if (alive) draw(); })
+        : null;
+      if (themeObs) themeObs.observe(document.body, { attributes: true, attributeFilter: ['data-ds-dark-theme'] });
       measure();
       kick();
       if (mq && typeof mq.addEventListener === 'function') mq.addEventListener('change', onMotion);
       document.addEventListener('visibilitychange', onVisibility);
-      const ro = typeof ResizeObserver === 'function' && box ? new ResizeObserver(measure) : null;
+      const ro = mode === 'swim' && typeof ResizeObserver === 'function' && box ? new ResizeObserver(measure) : null;
       if (ro) ro.observe(box);
-      else if (typeof window !== 'undefined') window.addEventListener('resize', measure);
+      else if (mode === 'swim' && typeof window !== 'undefined') window.addEventListener('resize', measure);
       return () => {
         alive = false;
+        if (pokeRef) pokeRef.current = null;
+        if (themeObs) themeObs.disconnect();
         if (ro) ro.disconnect();
-        else if (typeof window !== 'undefined') window.removeEventListener('resize', measure);
+        else if (mode === 'swim' && typeof window !== 'undefined') window.removeEventListener('resize', measure);
         if (mq && typeof mq.removeEventListener === 'function') mq.removeEventListener('change', onMotion);
         document.removeEventListener('visibilitychange', onVisibility);
       };
     }
-    const pixelScene = Object.freeze({ id: nowMotionId, size: pixelCanvasSize, create: createPixelScene, step: stepPixelScene, draw: drawPixelScene, start: startPixelMotion });
-    /* 动效层本体：铺在面板根上（背景预设之后、内容之前），里面一块画布。
-     * style 变了才重起循环；播放 / 暂停经 ref 传进去，不为它重挂。 */
-    function NowMotionLayer({ style, playing }) {
+
+    const pixelScene = Object.freeze({
+      id: nowMotionId,
+      styleId: fishStyleId,
+      resolvePrefs: resolveFishPrefs,
+      palette: fishPalette,
+      heroSize: PIXEL_FISH,
+      mateSize: PIXEL_MATE,
+      dockBox: FISH_DOCK_BOX,
+      size: pixelCanvasSize,
+      create: createPixelScene,
+      step: stepPixelScene,
+      poke: pokeFishScene,
+      draw: drawFishScene,
+      drawPixel: drawPixelScene,
+      drawClassic: drawClassicScene,
+      start: startPixelMotion,
+    });
+
+    /* 正在播放页游动层（原画风与像素风共享同一引擎、尺寸与动效，铺在背景底纹之上、内容之下） */
+    function NowMotionLayer({ style, playing, snow }) {
       const canvasRef = useRef(null);
       const playingRef = useRef(playing);
+      const snowRef = useRef(snow);
       playingRef.current = playing;
-      useEffect(() => startPixelMotion(canvasRef.current, playingRef), [style]);
-      return h('div', { className: 'dshm-now-motion', 'data-dshm-motion': style, 'aria-hidden': true }, h('canvas', { ref: canvasRef }));
+      snowRef.current = snow;
+      useEffect(() => startPixelMotion(canvasRef.current, playingRef, { mode: 'swim', style, snowRef }), [style]);
+      const snowKey = snow ? ((snow.power || 2) + ':' + (snow.melting ? 1 : 0)) : '0';
+      return h('div', {
+        className: 'dshm-now-motion',
+        'data-dshm-motion': style,
+        'data-dshm-fish-snow': snow ? (snow.melting ? 'melting' : String(snow.power || 2)) : undefined,
+        'data-snow-key': snowKey,
+        'aria-hidden': true,
+      }, h('canvas', { ref: canvasRef }));
+    }
+
+    /* 独立小蓝鱼·角落陪伴层（全页面右下角可常驻；原画风与像素风严格同尺寸 88×54px 鱼身、同动画、同雪帽、同点击互动） */
+    function FishDockLayer({ style, playing, snow, noBar, t }) {
+      const canvasRef = useRef(null);
+      const playingRef = useRef(playing);
+      const snowRef = useRef(snow);
+      const pokeRef = useRef(null);
+      playingRef.current = playing;
+      snowRef.current = snow;
+      useEffect(() => startPixelMotion(canvasRef.current, playingRef, { mode: 'dock', style, snowRef, pokeRef }), [style]);
+      return h('div', {
+        className: 'dshm-fish-dock',
+        'data-dshm-fish-style': style,
+        'data-dshm-no-bar': noBar ? 'true' : undefined,
+        'data-dshm-fish-snow': snow ? (snow.melting ? 'melting' : String(snow.power || 2)) : undefined,
+      },
+        h('canvas', { ref: canvasRef, 'aria-hidden': true }),
+        h('button', {
+          type: 'button',
+          className: 'dshm-fish-dock-hit',
+          'aria-label': t ? t('fishPokeAria') : 'Blue fish',
+          title: t ? t('fishPokeAria') : undefined,
+          onClick: () => { if (pokeRef.current) pokeRef.current(); },
+        }));
     }
 
     /* 积雪落在页签右边剩下的空位。厚度跟着降水强弱；停雪后保留 90 秒慢慢消融。 */
@@ -12189,14 +12906,15 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           h('button', { type: 'button', className: 'dshm-wbtn', onClick: onClose }, t('closeBtn')))));
     }
 
-    function SettingsView({ t, weather, onboarding, useOnboarding, sync, useSync, likedSync, useLikedSync, appleSync, useAppleSync, section, onExit, onRoute, onViewLikes, useUi, onBg, onNowMotion, theme, onTheme, onComposerControls, onComposerLyrics, useLikes, likes, library, useLibrary, themeSettingsOpen = THEME_SETTINGS_OPEN, player, usePlayer, hostSettings, useSettings, updateCheck, useUpdate, dataMap, useData, onOpenWechatGroup }) {
+    function SettingsView({ t, weather, onboarding, useOnboarding, sync, useSync, likedSync, useLikedSync, appleSync, useAppleSync, section, onExit, onRoute, onViewLikes, useUi, onBg, onFishStyle, onNowMotion, theme, onTheme, onComposerControls, onComposerLyrics, useLikes, likes, library, useLibrary, themeSettingsOpen = THEME_SETTINGS_OPEN, player, usePlayer, hostSettings, useSettings, updateCheck, useUpdate, dataMap, useData, onOpenWechatGroup }) {
       const snap = useOnboarding((st) => st) || {};
       const firstRun = snap.completed !== true;
       /* 导入过的「我喜欢」里还没入库的数量：决定首启出口落到哪里（有 → 「我喜欢」列表，把「入库」摆到眼前；导入只标 ♥，新用户在这里最容易断线） */
       const likeItems = useLikes ? (useLikes((st) => st.items || []) || []) : [];
       const likedMissing = likeItems.filter((it) => !it.audioUrl && !it.inLibrary).length;
       const bg = useUi ? (useUi((s) => s.bg) || 'logo') : 'logo';
-      const nowMotion = useUi ? nowMotionId(useUi((s) => s.nowMotion)) : 'static';
+      const fishStyle = useUi ? fishStyleId(useUi((s) => s.fishStyle), 'classic') : 'classic';
+      const nowMotion = useUi ? nowMotionId(useUi((s) => s.nowMotion)) : 'dock';
       const taste = snap.taste || {};
       const [genres, setGenres] = useState(() => (taste.genres || []).slice());
       const [langs, setLangs] = useState(() => (taste.languages || []).slice());
@@ -12745,20 +13463,32 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                       t(p.nameKey))))))
             : null,
           weather ? h(WeatherSettings, { t, weather }) : null,
-          /* 正在播放页的动效：和背景预设各管各的（预设是底纹，动效是那条游起来的鱼）。
-             onNowMotion 由面板递进来——唱片舞台主题没有这一页，不给入口。 */
-          onNowMotion
+          /* 独立小蓝鱼设置：与背景底纹完全解耦；原画风与像素风尺寸、造型与动态能力完全一致，只换画风。
+             唱片舞台主题不铺独立小蓝鱼，不给入口。 */
+          onFishStyle || onNowMotion
             ? h('section', { className: 'dshm-set-group dshm-set-section', 'aria-label': t('nowMotionTitle') },
                 h('h3', { className: 'dshm-set-group-title' }, t('nowMotionTitle')),
                 h('div', { className: 'dshm-set-card' },
-                  h(SettingRow, {
-                    label: t('nowMotionLabel'), labelId: 'dshm-set-nowmotion-label', desc: t('nowMotionHint'),
-                    control: h(SettingSegmented, {
-                      ariaLabel: t('nowMotionTitle'), value: nowMotion, labelledBy: 'dshm-set-nowmotion-label',
-                      onChange: (id) => onNowMotion(id),
-                      options: NOW_MOTION.map(({ id, nameKey }) => ({ value: id, label: t(nameKey) })),
-                    }),
-                  })))
+                  onFishStyle
+                    ? h(SettingRow, {
+                        label: t('fishStyleLabel'), labelId: 'dshm-set-fishstyle-label', desc: t('fishStyleHint'),
+                        control: h(SettingSegmented, {
+                          ariaLabel: t('fishStyleLabel'), value: fishStyle, labelledBy: 'dshm-set-fishstyle-label',
+                          onChange: (id) => onFishStyle(id),
+                          options: FISH_STYLES.map(({ id, nameKey }) => ({ value: id, label: t(nameKey) })),
+                        }),
+                      })
+                    : null,
+                  onNowMotion && fishStyle !== 'off'
+                    ? h(SettingRow, {
+                        label: t('nowMotionLabel'), labelId: 'dshm-set-nowmotion-label', desc: t('nowMotionHint'),
+                        control: h(SettingSegmented, {
+                          ariaLabel: t('nowMotionTitle'), value: nowMotion, labelledBy: 'dshm-set-nowmotion-label',
+                          onChange: (id) => onNowMotion(id),
+                          options: NOW_MOTION.map(({ id, nameKey }) => ({ value: id, label: t(nameKey) })),
+                        }),
+                      })
+                    : null))
             : null,
           composerControls !== undefined || composerLyrics !== undefined
             ? h('section', { className: 'dshm-set-group dshm-set-section', 'aria-label': t('setComposerTitle') },
@@ -18613,6 +19343,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const hasTrack = usePlayer((s) => !!s.track);
       const count = useLibrary((s) => s.tracks.length);
       const playing = usePlayer((s) => s.playing);
+      const rawFishStyle = useUi((s) => s.fishStyle);
       const rawMotion = useUi((s) => s.nowMotion);
       const weather = usePanelWeather(ui, useUi, weatherApi);
       /* 天气随歌轻调：封面冷暖 + 响度力度（见 weatherMood）。响度均衡关着时不读旧值。 */
@@ -18620,9 +19351,13 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const loudDb = usePlayer((s) => (s.loudnessEnabled && s.loudness ? s.loudness.measuredDb : null));
       const coverColor = useCoverAccent(coverAccent, coverUrl);
       const mood = useMemo(() => weatherMood(coverColor, loudDb, playing), [coverColor, loudDb, playing]);
-      /* 像素动效：只在经典面板的「正在播放」页铺（唱片舞台没有这一页的背景）；其余页面 / 主题一律按静态走 */
-      const motion = view === 'now' && !record ? nowMotionId(rawMotion) : 'static';
-      const weatherLayer = weather.scene ? h(WeatherLayer, { key: weather.scene, scene: weather.scene, phase: weather.phase, wind: weather.wind, power: weather.power, still: motion !== 'static', mood }) : null;
+      /* 独立小蓝鱼：原画风与像素风完全共用同一套逻辑。
+       * 正在播放页且设为「正在播放游动」时去背景带三条小鱼自由游动，其余经典页面（含设置页）留在右下角陪伴；同屏绝不出现两条主角鱼。 */
+      const fishStyle = fishStyleId(rawFishStyle, 'classic');
+      const fishMotion = nowMotionId(rawMotion);
+      const swimActive = !record && fishStyle !== 'off' && view === 'now' && fishMotion === 'swim';
+      const dockActive = !record && fishStyle !== 'off' && view !== 'report' && !swimActive;
+      const weatherLayer = weather.scene ? h(WeatherLayer, { key: weather.scene, scene: weather.scene, phase: weather.phase, wind: weather.wind, power: weather.power, still: swimActive, mood }) : null;
       /* 「先随便看看」时曲库是空的，主机不会写 onboarding.json；之后曲库变非空，主机要到下一次读状态才自动标记完成。
        * 曲库数从 0 变正的那一刻替它读一次，设置页才是老用户版式（不用等刷新页面）；store 没读回来（status 非 ready）时不抢跑，免得与启动那次重读撞车 */
       useEffect(() => {
@@ -18779,7 +19514,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         onComposerLyrics: setComposerLyrics,
         onTheme: (id) => { ui.set({ theme: id }); writePrefs({ theme: id }); },
         onBg: (id) => { ui.set({ bg: id }); writePrefs({ bg: id }); },
-        onNowMotion: record ? undefined : (id) => { id = nowMotionId(id); ui.set({ nowMotion: id }); writePrefs({ nowMotion: id }); },
+        onFishStyle: record ? undefined : (id) => { id = fishStyleId(id, 'classic'); ui.set({ fishStyle: id }); writePrefs({ fishStyle: id }); },
+        onNowMotion: record ? undefined : (id) => { id = nowMotionId(id); ui.set({ nowMotion: id }); writePrefs({ fishMotion: id, nowMotion: id }); },
         section: settingsSection,
         onViewLikes: () => {
           const home = themeHome(ui.getSnapshot().theme);
@@ -18803,7 +19539,9 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 
       if (settings && !record) {
         return h('div', { className: 'dshm-panel', 'data-dshm-view': 'settings' },
-          h(BgLayer, { bg, kind: 'panel', snow: weather.cover }), weatherLayer, settings, bar, wechatNode);
+          h(BgLayer, { bg, kind: 'panel' }), weatherLayer, settings, bar,
+          dockActive ? h(FishDockLayer, { style: fishStyle, playing, snow: weather.cover, noBar: !bar, t }) : null,
+          wechatNode);
       }
 
       const tabs = [
@@ -18896,10 +19634,10 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       }
 
       return h(React.Fragment, null,
-        h('div', { className: 'dshm-panel', 'data-dshm-now-motion': motion !== 'static' ? motion : undefined },
-          h(BgLayer, { bg, kind: 'panel', plain: motion !== 'static', snow: weather.cover }),
+        h('div', { className: 'dshm-panel', 'data-dshm-now-motion': swimActive ? fishStyle : undefined },
+          h(BgLayer, { bg, kind: 'panel' }),
           weatherLayer,
-          motion !== 'static' ? h(NowMotionLayer, { style: motion, playing }) : null,
+          swimActive ? h(NowMotionLayer, { style: fishStyle, playing, snow: weather.cover }) : null,
           h('header', { className: 'dshm-header' },
             h('div', { className: 'dshm-header-inner' },
               h('div', { className: 'dshm-title-row' },
@@ -18925,7 +19663,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                 }, tab.label, tab.dot ? h('span', { className: 'dshm-tab-dot', 'aria-hidden': true }) : null)),
                 weather.cover ? h(SnowDrift, weather.cover) : null))),
           h('div', { className: 'dshm-body', role: 'tabpanel' }, body),
-          bar),
+          bar,
+          dockActive ? h(FishDockLayer, { style: fishStyle, playing, snow: weather.cover, noBar: !bar, t }) : null),
         wechatNode,
         dlPickerNode,
         toastNode);
@@ -20155,10 +20894,11 @@ const DRAG_THRESHOLD = 4;
         libQueryWish: null,
         /* 三十六期：曲库「现在在哪」（tab / 打开的专辑 / 打开的歌单 / 搜索词），LibraryView 每次变化后上报；离开曲库时压进栈，返回时恢复 */
         libLoc: null,
-        /* 面板/迷你条共用背景预设（prefs 持久化，默认小蓝鱼水印） */
+        /* 面板/迷你条共用背景预设（prefs 持久化，默认海蓝渐变） */
         bg: BG_IDS.includes(savedPrefs.bg) ? savedPrefs.bg : 'logo',
-        /* 正在播放页的动效（prefs 持久化，默认静态） */
-        nowMotion: nowMotionId(savedPrefs.nowMotion),
+        /* 独立小蓝鱼风格与动态方式（prefs 持久化，向后兼容旧 nowMotion='pixel'） */
+        fishStyle: resolveFishPrefs(savedPrefs).fishStyle,
+        nowMotion: resolveFishPrefs(savedPrefs).fishMotion,
         weatherCity: weatherCity(savedPrefs.weatherCity), weatherNow: null, snowUntil: 0, weatherCover: null,
         downloadFloat: null,
         miniRect: null,
@@ -20193,7 +20933,7 @@ const DRAG_THRESHOLD = 4;
           onboarding: () => onboardingService.load(),
         },
         onClientKey: (key) => {
-          if (key === 'dsh-music.prefs') ui.set({ theme: 'classic', bg: 'logo', miniHidden: false, miniCollapsed: false, nowMotion: 'static', weatherCity: null, weatherNow: null, snowUntil: 0, weatherCover: null });
+          if (key === 'dsh-music.prefs') ui.set({ theme: 'classic', bg: 'logo', miniHidden: false, miniCollapsed: false, fishStyle: 'classic', nowMotion: 'dock', weatherCity: null, weatherNow: null, snowUntil: 0, weatherCover: null });
           if (key === 'dsh-music.loudness') player.forgetLoudness();
         },
       });
