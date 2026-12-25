@@ -71,7 +71,8 @@
           h('span', { className: 'dshm-prv-icon' }, h(icon, { size: 30 })),
           h('span', { className: 'dshm-prv-text' },
             h('span', { className: 'dshm-prv-name' }, title),
-            h('span', { className: cx('dshm-prv-state', stateTone && 'dshm-prv-state-' + stateTone) }, stateText)),
+            h('span', { className: cx('dshm-prv-state', stateTone && 'dshm-prv-state-' + stateTone) },
+              h('span', { className: 'dshm-prv-dot', 'aria-hidden': true }), stateText)),
           lit
             ? h('span', { className: 'dshm-prv-badge', 'aria-hidden': true },
                 h('svg', { viewBox: '0 0 24 24', width: 11, height: 11, fill: 'none', stroke: 'currentColor', strokeWidth: 3.4, strokeLinecap: 'round', strokeLinejoin: 'round' },
@@ -298,11 +299,27 @@
 
       const neQrAlive = !!s.qr && s.qr.provider === 'netease' && (s.qrPhase === 'waiting' || s.qrPhase === 'confirmed');
       const qqQrAlive = !!s.qr && s.qr.provider === 'qq' && (s.qrPhase === 'waiting' || s.qrPhase === 'confirmed');
-      const neState = neOn ? nameOf(ne) : (neQrAlive ? t('importQrWaiting') : t('prvNeteaseHow'));
-      const qqState = qqOn ? nameOf(qq) : (qqQrAlive ? t('importQrWaiting') : t(qqQr ? 'prvQqHow' : 'prvQqHowCookie'));
       const qsQrAlive = !!s.qr && s.qr.provider === 'qishui' && (s.qrPhase === 'waiting' || s.qrPhase === 'confirmed');
-      const qsState = qsOn ? nameOf(qs) : (qsQrAlive ? t('importQrWaiting') : t('prvQishuiHow'));
-      const spState = spAvail === false ? t('spStateNoCli') : spAvail === true ? (spAuth === false ? t('spStateNoAuth') : t('spStateReady')) : t('spStateChecking');
+      /* 四家 + Apple 健康状态灯：登录有效(ok) / 扫码与待授权(busy) / 过期·异常·部分完整(warn) / 未连(off) */
+      const provHealth = (id, prov, on, qrAlive, idleKey) => {
+        if ((s.error && s.errorProvider === id) || (prov && prov.authExpired)) {
+          return { text: t('prvHealthExpired'), tone: 'warn', lit: false, busy: false };
+        }
+        if (on) return { text: nameOf(prov), tone: 'ok', lit: true, busy: false };
+        if (qrAlive) {
+          const unsigned = id === 'qishui' && s.qr && s.qr.unsigned;
+          return { text: unsigned ? t('prvHealthQishuiUnsigned') : t('importQrWaiting'), tone: unsigned ? 'warn' : 'busy', lit: false, busy: true };
+        }
+        return { text: t(idleKey), tone: 'off', lit: false, busy: false };
+      };
+      const neH = provHealth('netease', ne, neOn, neQrAlive, 'prvNeteaseHow');
+      const qqH = provHealth('qq', qq, qqOn, qqQrAlive, qqQr ? 'prvQqHow' : 'prvQqHowCookie');
+      const qsH = provHealth('qishui', qs, qsOn, qsQrAlive, 'prvQishuiHow');
+      const spToolsBad = !!(ss.bundled && ss.tools && ['ytdlp', 'ffmpeg', 'ffprobe'].some((k) => !ss.tools[k]));
+      const spLit = spAvail === true && spAuth !== false;
+      const spState = spAvail === false ? t('spStateNoCli')
+        : spAvail === true ? (spAuth === false ? t('spStateNoAuth') : t('spStateReady')) : t('spStateChecking');
+      const spTone = spLit ? (spToolsBad || ss.error ? 'warn' : 'ok') : spAvail === false ? 'off' : 'busy';
       /* Apple Music 行的状态文案：同步中 / 接收中 / 已同步 n 首 / 快照不完整 / 未同步 */
       const ap = (useAppleSync ? useAppleSync((x) => x) : (appleSync && appleSync.source ? appleSync.source.getSnapshot() : {})) || {};
       const apSt = ap.status || {};
@@ -310,37 +327,40 @@
       const apProg = ap.session && ap.session.progress ? ap.session.progress : null;
       const apLoaded = ((apProg && apProg.favorites && apProg.favorites.loaded) || 0) + ((apProg && apProg.playlists && apProg.playlists.loaded) || 0);
       const apBusy = !!apSt.busy || ap.syncing || ap.importing || !!ap.session;
+      const apPartial = !!(apFav.lastSyncAt && apFav.complete === false && (apFav.lastError || apFav.lastResult || (apFav.knownCount || 0) > 0));
       const apState = apBusy ? (ap.session && apLoaded ? fmt(t('appleProgress'), { n: apLoaded, total: ((apProg.favorites && apProg.favorites.total) || 0) + ((apProg.playlists && apProg.playlists.total) || 0) }) : t('appleStateBusy'))
-        : apFav.lastSyncAt ? (apFav.complete === false ? fmt(t('appleStatePartial'), { n: apFav.knownCount || 0 }) : fmt(t('appleStateReady'), { n: apFav.knownCount || 0 }))
+        : apPartial ? fmt(t('prvHealthPartial'), { n: apFav.knownCount || 0 })
+        : apFav.lastSyncAt ? fmt(t('appleStateReady'), { n: apFav.knownCount || 0 })
         : t('appleStateNever');
-      /* 三十一期：五个平台一排卡片（原色 logo = 点亮，灰 logo = 没登录），展开的那个正文接在网格下面、卡片位置不跳。
-       * 点亮条件就是各平台 stateTone 'ok' 的条件，与同步中无关：已登录的在重新导入时仍然点亮 */
+      const apTone = apBusy ? 'busy' : apPartial ? 'warn' : apFav.lastSyncAt ? 'ok' : 'off';
+      /* 三十一期：五个平台一排卡片（原色 logo = 点亮，灰 logo = 没登录），展开的那个正文接在网格下面、卡片位置不跳。 */
       const titles = { netease: t('importTabNetease'), qq: t('importTabQq'), qishui: t('importTabQishui'), spotify: 'Spotify', apple: t('importTabApple') };
-      const spLit = spAvail === true && spAuth !== false;
       const cards = [
         h(ProviderCard, {
-          provider: 'netease', icon: IconNetease, title: titles.netease, stateText: neState,
-          stateTone: neOn ? 'ok' : (neQrAlive ? 'busy' : 'off'), lit: neOn, busy: neQrAlive,
+          provider: 'netease', icon: IconNetease, title: titles.netease, stateText: neH.text,
+          stateTone: neH.tone, lit: neH.lit, busy: neH.busy,
           expanded: tab === 'netease', onToggle: () => toggle('netease'),
         }),
         h(ProviderCard, {
-          provider: 'qq', icon: IconQQMusic, title: titles.qq, stateText: qqState, stateTone: qqOn ? 'ok' : (qqQrAlive ? 'busy' : 'off'), lit: qqOn, busy: qqQrAlive,
+          provider: 'qq', icon: IconQQMusic, title: titles.qq, stateText: qqH.text,
+          stateTone: qqH.tone, lit: qqH.lit, busy: qqH.busy,
           expanded: tab === 'qq', onToggle: () => toggle('qq'),
         }),
         /* 0.8.25：汽水音乐「我收藏的」——主机 likedSync 为 null 或旧版主机没这个 provider 时 providers.qishui 不存在，卡照样在（点了会提示未启用） */
         h(ProviderCard, {
-          provider: 'qishui', icon: IconQishui, title: titles.qishui, stateText: qsState, stateTone: qsOn ? 'ok' : (qsQrAlive ? 'busy' : 'off'), lit: qsOn, busy: qsQrAlive,
+          provider: 'qishui', icon: IconQishui, title: titles.qishui, stateText: qsH.text,
+          stateTone: qsH.tone, lit: qsH.lit, busy: qsH.busy,
           expanded: tab === 'qishui', onToggle: () => toggle('qishui'),
         }),
         sync ? h(ProviderCard, {
           provider: 'spotify', icon: IconSpotifyLogo, title: 'Spotify', stateText: spState, /* Spotify 的 busy 文案有两种：检测中（available 未定，转圈）和待授权（available 已定，不转圈） */
-          stateTone: spLit ? 'ok' : spAvail === false ? 'off' : 'busy', lit: spLit, busy: spAvail == null,
+          stateTone: spTone, lit: spLit, busy: spAvail == null,
           expanded: tab === 'spotify', onToggle: () => toggle('spotify'),
         }) : null,
         /* 十九期：Apple Music（网页脚本 / Music.app / 文件导入三合一；主机 config.appleMusic=false 时不出现） */
         appleSync ? h(ProviderCard, {
           provider: 'apple', icon: IconApple, title: titles.apple, stateText: apState,
-          stateTone: apBusy ? 'busy' : apFav.lastSyncAt ? 'ok' : 'off', lit: !!apFav.lastSyncAt, busy: apBusy,
+          stateTone: apTone, lit: !!apFav.lastSyncAt, busy: apBusy,
           expanded: tab === 'apple', onToggle: () => toggle('apple'),
         }) : null,
       ].filter(Boolean);

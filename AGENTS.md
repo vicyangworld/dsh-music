@@ -23,7 +23,7 @@ node scripts/verify-all.mjs            # 全量（不含本机数据 / 活体 DS
 node scripts/verify-all.mjs --quick    # 跳过最慢的三道（打包自检、冷装冒烟、面板渲染冒烟）
 node scripts/verify-all.mjs --all      # 连「吃本机数据」「需活体 DSH」一起跑
 node scripts/verify-all.mjs --with-routes  # 额外跑 scripts/verify-routes.sh（要 DSH 在跑，默认 127.0.0.1:53079）
-node scripts/visual-matrix.mjs         # 离线真实 Chrome 视觉矩阵巡检（12 帧 PNG + DOM 布局校验）
+node scripts/visual-matrix.mjs         # 离线真实 Chrome 视觉矩阵巡检（14 帧 PNG 含聊天栏控件/歌词 + DOM 布局校验）
 ```
 
 步骤分档的原因：`scan-test` / `v2b3-test` 的断言跟着 `~/Music` 漂移（本机多了歌就红），`verify-routes.sh` 要 DSH 在跑——这两组不进默认全量，否则每次验证都「假红」。`cold-start-audit` 只审计不判失败（恒 exit 0）。

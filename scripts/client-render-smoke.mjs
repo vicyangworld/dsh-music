@@ -3515,13 +3515,18 @@ if (addBtn) {
   check('clicking a scanned-ready row adds it without searching', !slice.some((u) => u.includes('/library/search') || u.includes('/library/match')) && slice.some((u) => u.includes('/dsh-music/api/download') && !u.includes('/status')), JSON.stringify(slice));
 }
 /* 新用户主线：刚导入网易云 / QQ 音乐「我喜欢」→ 没有本地音乐、曲库为空。
- * 空态必须是情境化的（"喜欢的歌已带来、还没入库"，主按钮直接入库一批），而不是通用的"曲库还是空的 + 搜歌"；
- * 曲库非空（starter / 已入库一部分）时空态不出现 → 卡片架头部补「N 首还没入库」chip + 一键入库。 */
+ * 点开就响：主按钮优先直接在线开听（立即播放第一首并切换到我喜欢列表），「入库 N 首」退作次要动作；
+ * 曲库非空（starter / 已入库一部分）时空态不出现 → 「我喜欢」页头仍带安静入库入口。 */
 {
   const saved = libState;
   libState = { status: 'ready', tracks: [], error: null };
   libTabDefault = 'library';
-  const tree = expand(music({ ...realProps, useUi: (sel) => sel({ ...uiStore.getSnapshot(), view: 'library' }), useLikes: withSources }));
+  const warmPlays = [];
+  const warmInst = {
+    streamFirst: async (tr) => { warmPlays.push(tr.title); return { audioUrl: 'https://cdn.example/s.mp3', quality: 'standard', preview: false }; },
+    source: { getSnapshot: () => ({}), subscribe: () => () => {} },
+  };
+  const tree = expand(music({ ...realProps, warm: warmInst, useUi: (sel) => sel({ ...uiStore.getSnapshot(), view: 'library' }), useLikes: withSources }));
   const state0 = walk(tree).find((n) => cls(n) === 'dshm-state');
   const ctas = state0 && walk(state0).find((n) => cls(n) === 'dshm-empty-ctas');
   const ctaLabels = ctas ? JSON.stringify(ctas.children.map((c) => (c.children || []).filter((x) => typeof x === 'string'))) : '';
@@ -3529,16 +3534,22 @@ if (addBtn) {
     !!state0 && says(state0, 'emptyLikedTitle') && says(state0, 'emptyLikedBody') && !says(state0, 'emptyLibraryTitle')
     && !has(state0, (n) => cls(n) === 'dshm-empty-dirs'),
     JSON.stringify(state0 ? walk(state0).filter((n) => cls(n) === 'dshm-state-title').map((n) => n.children) : null));
-  check('its CTA row: primary “入库 1 首” (batch download) + “我喜欢” (open the list) + search; no settings/rescan',
-    ctaLabels.includes('addMissingBatch') && ctaLabels.includes('libTabLikes') && ctaLabels.includes('emptySearchCta')
-    && !ctaLabels.includes('settingsTitle') && !ctaLabels.includes('emptyRescanCta') && ctas.children.length === 3
-    && cls(ctas.children[0]) === 'dshm-chipbtn dshm-chipbtn-primary', ctaLabels);
+  check('its CTA row: primary “立即在线开听” + secondary “入库 N 首” + “我喜欢” + search; no settings/rescan',
+    ctaLabels.includes('emptyPlayLikedCta') && ctaLabels.includes('addMissingBatch') && ctaLabels.includes('libTabLikes') && ctaLabels.includes('emptySearchCta')
+    && !ctaLabels.includes('settingsTitle') && !ctaLabels.includes('emptyRescanCta') && ctas.children.length === 4
+    && cls(ctas.children[0]) === 'dshm-chipbtn dshm-chipbtn-primary'
+    && cls(ctas.children[1]) === 'dshm-chipbtn', ctaLabels);
+  const sPlay = setCalls.length;
+  ctas.children[0].props.onClick();
+  await tick();
+  check('primary CTA “立即在线开听” streams the first liked song right away and opens the likes tab',
+    warmPlays.length === 1 && setCalls.slice(sPlay).includes('likes'), JSON.stringify({ warmPlays, sets: setCalls.slice(sPlay) }));
   const b = fetchCalls.length;
   ingestMock = { ...ingestMock, running: false, total: 0 };
-  const started = ctas.children[0].props.onClick();
+  const started = ctas.children[1].props.onClick();
   await tick(); await tick(); await started;
   const slice = fetchCalls.slice(b).filter((u) => u.includes('/liked/ingest') || u.includes('/library/match') || (u.includes('/dsh-music/api/download') && !u.includes('/status')));
-  check('primary CTA “入库 N 首” hands everything to the host ingest job (POST /liked/ingest {all:true}); nothing matched/downloaded client-side',
+  check('secondary CTA “入库 N 首” hands everything to the host ingest job (POST /liked/ingest {all:true}); nothing matched/downloaded client-side',
     slice.some((u) => u.includes('/liked/ingest') && !u.includes('/status')) && !slice.some((u) => u.includes('/library/match') || u.includes('/dsh-music/api/download')),
     JSON.stringify(slice));
   ingestMock = { ...ingestMock, running: false, finishedAt: 2 };
@@ -3549,8 +3560,8 @@ if (addBtn) {
   for (let i = 0; i < 30 && !fetchCalls.slice(cEnd).some((u) => u.includes('/liked/ingest/status')); i++) await tick();
   await tick(); await tick();
   const setN = setCalls.length;
-  ctas.children[1].props.onClick();
-  check('second CTA switches to the likes sub-page (setLibTab likes)', setCalls.slice(setN).includes('likes'));
+  ctas.children[2].props.onClick();
+  check('third CTA switches to the likes sub-page (setLibTab likes)', setCalls.slice(setN).includes('likes'));
   /* 曲库非空：三十三期④「我喜欢」tab 工具条（入库仍在工具条的安静钮和空态；三十四期：工具条不再放播放键，播放在页头横幅） */
   libState = saved;
   libTabDefault = 'likes';
@@ -13149,6 +13160,84 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       quietWeather: !!keepUi.quietWeather,
       noTint: !!keepUi.noTint,
     }));
+  }
+}
+
+/* ---------- 8) 曲目三态心智瘦身 + 平台健康灯 + 聊天栏歌词精修 ---------- */
+{
+  const P = '三态与健康灯 · ';
+  const keepUi = { ...uiStore.getSnapshot() };
+  try {
+    /* 1) TrackRow 标出清晰的 3 态 data-dshm-track-state（local / online / unavailable） */
+    libTabDefault = 'songs';
+    uiStore.set({ view: 'library', libTabWish: null, firstRun: false });
+    const libTree = expand(music({
+      ...realProps,
+      useLibrary: (sel) => sel({
+        status: 'ready', error: null,
+        tracks: [{ id: 'a1', title: '本地曲', artist: 'A', audioUrl: '/dsh-music/audio/a1', inLibrary: true }],
+      }),
+    }));
+    const localRow = walk(libTree).find((n) => (n.props || {})['data-dshm-track-state'] === 'local');
+    libTabDefault = 'likes';
+    const likesTree = expand(music({
+      ...realProps,
+      useLibrary: (sel) => sel({ status: 'ready', error: null, tracks: [] }),
+      useLikes: (sel) => sel({
+        keys: {}, dislikes: {}, loaded: true, error: null,
+        items: [
+          { key: 'a::b', title: '在线曲', artist: 'B', sources: { netease: '1' }, inLibrary: false },
+          { key: 'c::d', title: '缺失曲', artist: 'C', inLibrary: false },
+        ],
+      }),
+    }));
+    const likeRows = walk(likesTree).filter((n) => (n.props || {})['data-dshm-track-state']);
+    check(P + '曲目行清晰标注三态（local / online / unavailable），且 online 行可点高亮可读',
+      !!localRow
+      && likeRows.map((r) => r.props['data-dshm-track-state']).join(',') === 'online,unavailable'
+      && /\.dshm-row-off\[data-dshm-track-state="online"\]\{opacity:\.9;cursor:pointer;\}/.test(src),
+      likeRows.map((r) => r.props['data-dshm-track-state']).join(','));
+
+    /* 2) 平台健康状态灯：错误 / authExpired / 部分同步 / 降级亮起 warn 状态灯 */
+    const svcLiked = services['music'].likedSync;
+    const snapKeep = svcLiked.source.getSnapshot();
+    const appleKeep = services['music'].appleSync.source.getSnapshot();
+    svcLiked.source.set({
+      ...snapKeep, loaded: true, enabled: true, error: 'token expired', errorProvider: 'netease',
+      providers: {
+        netease: { connected: true, account: { nickname: '测试号' } },
+        qq: { connected: false },
+        qishui: { connected: false },
+      },
+      qr: { provider: 'qishui', key: 'qk', unsigned: true }, qrPhase: 'waiting',
+    });
+    services['music'].appleSync.source.set({
+      ...appleKeep, status: { favorites: { lastSyncAt: 1796000000000, knownCount: 8, complete: false } },
+    });
+    uiStore.set({ view: 'settings', settingsSection: 'liked', firstRun: false });
+    const hTree = expand(music(realProps));
+    const stateOf = (pid) => {
+      const card = walk(hTree).find((n) => cls(n).includes('dshm-prv-' + pid));
+      return card ? walk(card).find((n) => cls(n).split(' ').includes('dshm-prv-state')) : null;
+    };
+    const neSt = stateOf('netease');
+    const qsSt = stateOf('qishui');
+    const apSt = stateOf('apple');
+    check(P + '设置页平台卡带健康状态点：登录过期 / 汽水降级 / Apple 不完整同步均亮 warn 灯',
+      !!neSt && cls(neSt).includes('dshm-prv-state-warn') && textOf(neSt).includes('prvHealthExpired')
+      && !!qsSt && cls(qsSt).includes('dshm-prv-state-warn') && textOf(qsSt).includes('prvHealthQishuiUnsigned')
+      && !!apSt && cls(apSt).includes('dshm-prv-state-warn') && textOf(apSt).includes('prvHealthPartial')
+      && !!walk(neSt).find((n) => cls(n) === 'dshm-prv-dot'));
+    svcLiked.source.set(snapKeep);
+    services['music'].appleSync.source.set(appleKeep);
+
+    /* 3) 歌词条截断与过渡细节 + 新增中英文案对账 */
+    check(P + '歌词条（.dshm-cl-line）支持单行省略防腰斩，且新增文案中英对齐',
+      /\.dshm-cl-line\{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;animation:dshm-cl-in/.test(src)
+      && ['emptyPlayLikedCta', 'prvHealthExpired', 'prvHealthPartial', 'prvHealthQishuiUnsigned']
+        .every((k) => (src.match(new RegExp('\\b' + k + ": '[^']+',", 'g')) || []).length === 2));
+  } finally {
+    uiStore.set(keepUi);
   }
 }
 

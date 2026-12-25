@@ -1469,14 +1469,21 @@
           body: (error || '') + ' ' + t('scanFailedHint'),
         }, h('button', { type: 'button', className: 'dshm-chipbtn', onClick: () => library.load() }, t('retry')));
       } else if (status === 'ready' && tracks.length === 0 && likedMissing > 0) {
-        /* 新用户主线：刚在设置里导入网易云 / QQ 音乐「我喜欢」→ 曲库仍是空的。导入只标 ♥，入库是独立动作，
-         * 这里正是把下一步摆到正面的地方：主按钮直接入库一批（同「我喜欢」页头那条路），次按钮进完整列表逐首处理。 */
+        /* 首启「点开就响」：刚导入喜欢列表且曲库为空时，不再先推着人等批量入库，点一下主按钮直接在线开听 */
+        const playFirstLiked = () => {
+          if (likedTracks[0]) playLiked(likedTracks[0]);
+          setLibTab('likes');
+        };
         content = h(EmptyState, {
           icon: h(IconHeart, { size: 30, style: { color: 'var(--dshm-love)' } }),
           title: t('emptyLikedTitle'), body: t('emptyLikedBody'),
         },
           h('div', { className: 'dshm-empty-ctas' },
-            download ? ingestCta({ size: 14, primary: true }) : null,
+            h('button', {
+              type: 'button', className: 'dshm-chipbtn dshm-chipbtn-primary',
+              onClick: playFirstLiked,
+            }, h(IconPlay, { size: 14 }), t('emptyPlayLikedCta')),
+            download ? ingestCta({ size: 14 }) : null,
             h('button', {
               type: 'button', className: 'dshm-chipbtn',
               onClick: () => setLibTab('likes'),

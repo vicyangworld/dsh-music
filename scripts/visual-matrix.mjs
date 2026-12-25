@@ -207,6 +207,15 @@ function createHarnessHtml(reactScripts) {
   html, body { height: 100%; margin: 0; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font-family: var(--dsw-font-family); overflow: hidden; }
   #root { height: 100%; width: 100%; display: flex; flex-direction: column; position: relative; }
   .shell-main { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; position: relative; }
+  .shell-chat { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; max-width: 760px; width: 100%; margin: 0 auto; padding: 24px 20px 28px; box-sizing: border-box; gap: 14px; }
+  .shell-chat-msg { align-self: flex-start; max-width: 78%; padding: 12px 15px; border-radius: 14px; background: var(--dsw-alias-bg-layer-1); border: 1px solid var(--dsw-alias-border-l1); font-size: 13.5px; line-height: 1.6; color: var(--dsw-alias-label-primary); }
+  .shell-composer-wrap { display: flex; flex-direction: column; gap: 4px; }
+  .shell-composer-box { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: 16px; background: var(--dsw-alias-bg-layer-1); border: 1px solid var(--dsw-alias-border-l2); box-shadow: 0 4px 18px var(--dsw-alias-bg-mask-1); }
+  .shell-composer-input { font-size: 13.5px; color: var(--dsw-alias-label-tertiary); min-height: 24px; }
+  .shell-composer-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .shell-composer-tools { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dsw-alias-label-secondary); }
+  .shell-composer-right { display: flex; align-items: center; gap: 6px; }
+  .shell-pill { padding: 4px 10px; border-radius: 999px; background: var(--dsw-alias-bg-layer-2); border: 1px solid var(--dsw-alias-border-l1); }
 </style>
 </head>
 <body>
@@ -252,12 +261,16 @@ ${scriptTags}
     const mainReg = (slots.main || [])[0];
     if (!mainReg) throw new Error('main panel not registered');
     const injectProps = mainReg.reg.inject();
+    const dockReg = (slots['conversation.input.dock'] || [])[0] || null;
+    const dockProps = dockReg ? dockReg.reg.inject() : null;
+    const rightReg = (slots['conversation.input.right'] || [])[0] || null;
+    const rightProps = rightReg ? rightReg.reg.inject() : null;
     const t = ctx.locale.bind('dshMusic');
 
-    function Shell() {
+    function useSlotHooks(propsObj) {
       const bound = {};
-      if (injectProps.hooks) {
-        for (const [k, store] of Object.entries(injectProps.hooks)) {
+      if (propsObj && propsObj.hooks) {
+        for (const [k, store] of Object.entries(propsObj.hooks)) {
           bound['use' + k[0].toUpperCase() + k.slice(1)] = (sel) => {
             const [val, setVal] = window.React.useState(() => sel(store.getSnapshot()));
             const selRef = window.React.useRef(sel);
@@ -273,6 +286,35 @@ ${scriptTags}
             return val;
           };
         }
+      }
+      return bound;
+    }
+
+    function ComposerPreview({ composer }) {
+      const dockBound = useSlotHooks(dockProps);
+      const rightBound = useSlotHooks(rightProps);
+      if (!composer) return null;
+      return window.React.createElement('div', { className: 'shell-chat' },
+        window.React.createElement('div', { className: 'shell-chat-msg' }, '已切换到正在播放队列，聊天栏下方可直接点开音乐控件并查看实时歌词。'),
+        window.React.createElement('div', { className: 'shell-composer-wrap' },
+          dockReg ? window.React.createElement(dockReg.Comp, { ...dockProps, ...dockBound, t }) : null,
+          window.React.createElement('div', { className: 'shell-composer-box' },
+            window.React.createElement('div', { className: 'shell-composer-input' }, '向 DSH 发送消息…'),
+            window.React.createElement('div', { className: 'shell-composer-row' },
+              window.React.createElement('div', { className: 'shell-composer-tools' },
+                window.React.createElement('span', { className: 'shell-pill' }, 'DeepSeek')),
+              window.React.createElement('div', { className: 'shell-composer-right' },
+                rightReg ? window.React.createElement(rightReg.Comp, { ...rightProps, ...rightBound, t }) : null,
+                window.React.createElement('span', { className: 'shell-pill' }, '发送'))))));
+    }
+
+    let setShellMode = null;
+    function Shell() {
+      const [mode, setMode] = window.React.useState(null);
+      setShellMode = setMode;
+      const bound = useSlotHooks(injectProps);
+      if (mode && mode.composer) {
+        return window.React.createElement(ComposerPreview, { composer: mode.composer });
       }
       return window.React.createElement('div', { className: 'shell-main' },
         window.React.createElement(mainReg.Comp, { ...injectProps, ...bound, t }));
@@ -307,11 +349,17 @@ ${scriptTags}
           injectProps.ui.set({ weatherCity: null, weatherNow: null, snowUntil: 0, weatherCover: null });
         }
         const patch = {};
-        for (const k of ['view', 'bg', 'fishStyle', 'nowMotion', 'settingsSection', 'reportKind', 'firstRun', 'libTabWish']) {
+        for (const k of ['view', 'bg', 'fishStyle', 'nowMotion', 'settingsSection', 'reportKind', 'firstRun', 'libTabWish', 'composerControls', 'composerLyrics']) {
           if (cfg[k] !== undefined) patch[k] = cfg[k];
         }
         if (Object.keys(patch).length) injectProps.ui.set(patch);
+        if (setShellMode) setShellMode(cfg.composer ? { composer: cfg.composer } : null);
         await new Promise((r) => setTimeout(r, 260));
+        if (cfg.openComposerPopover) {
+          const ci = document.querySelector('.dshm-composer .dshm-ci');
+          if (ci && !document.querySelector('.dshm-pop')) ci.click();
+          await new Promise((r) => setTimeout(r, 220));
+        }
         if (cfg.unsealReport) {
           const seal = document.querySelector('.dshm-rpt-seal-btn, .dshm-rpt-seal');
           if (seal) { seal.click(); await new Promise((r) => setTimeout(r, 620)); }
@@ -344,6 +392,18 @@ ${scriptTags}
         const pbTitle = document.querySelector('.dshm-playbar-title');
         if (pbTitle && pbTitle.getBoundingClientRect().width < 24) {
           layoutIssues.push('playbar-title squeezed w=' + Math.round(pbTitle.getBoundingClientRect().width));
+        }
+        const cl = document.querySelector('.dshm-cl');
+        if (cl) {
+          const cr = cl.getBoundingClientRect();
+          if (cr.height > 34) layoutIssues.push('composer-lyrics multi-line h=' + Math.round(cr.height));
+        }
+        const pop = document.querySelector('.dshm-pop');
+        if (pop) {
+          const pr = pop.getBoundingClientRect();
+          if (pr.top < 0 || pr.right > window.innerWidth + 1 || pr.left < -1) {
+            layoutIssues.push('composer-pop clipped rect=' + Math.round(pr.left) + ',' + Math.round(pr.top) + ',' + Math.round(pr.right));
+          }
         }
         return { errors: window.__errors.slice(), brokenImgs, overflowX, canvases, layoutIssues };
       },
@@ -605,6 +665,8 @@ async function main() {
       { file: '10-history-dark.png', w: 1200, h: 800, state: { dark: true, view: 'history', bg: 'logo', fishStyle: 'classic', nowMotion: 'dock', weather: null } },
       { file: '11-report-almanac.png', w: 1200, h: 800, state: { dark: false, view: 'report', reportKind: 'year', bg: 'logo', weather: null, unsealReport: true } },
       { file: '12-narrow-430-dark.png', w: 430, h: 760, state: { dark: true, view: 'library', bg: 'logo', fishStyle: 'classic', nowMotion: 'dock', weather: { scene: 'snow', phase: 'night', wind: -0.35, power: 2 } } },
+      { file: '13-composer-light.png', w: 1200, h: 800, state: { dark: false, composer: true, composerControls: true, composerLyrics: true, play: true, playing: true } },
+      { file: '14-composer-dark-popover.png', w: 1200, h: 800, state: { dark: true, composer: true, composerControls: true, composerLyrics: true, openComposerPopover: true, play: true, playing: true } },
     ]
 
     let failed = 0

@@ -419,7 +419,8 @@ window.__ModuleLoader__.load({
       emptyLibraryTitle: '曲库还是空的',
       emptyLibraryBody: '搜歌手或歌名就能在线试听，喜欢的歌会自动入库；已有音乐也可以放进扫描目录。',
       emptyLikedTitle: '喜欢的歌已经带来，还没入库',
-      emptyLikedBody: '导入网易云 / QQ 音乐只是标了 ♥、还没下载。点「入库」会逐首联网核实音源、找到的自动下载到曲库，进度在右下角实时可见；下载完就能在这里播放。',
+      emptyLikedBody: '喜欢的歌已同步——不用先等下载，点「立即在线开听」就能边听边播，想要离线再存到本地。',
+      emptyPlayLikedCta: '立即在线开听',
       emptySearchCta: '搜歌手/歌名试听',
       emptyAddDirHint: '默认扫描目录（支持 mp3 / flac / m4a / wav 等）：',
       emptyRescanCta: '重新扫描曲库',
@@ -642,9 +643,9 @@ window.__ModuleLoader__.load({
       unlikeBtn: '取消喜欢',
       /* 「是否已在本地下载」状态与一键下载到本地：已下载 = 绿 ✓；未下载 = 可点击 ⬇ 立即核实并下载到本地 */
       localBadgeIn: '已下载',
-      localBadgeInTitle: '已下载到本地曲库',
+      localBadgeInTitle: '本地已存 · 离线也能直接播放',
       localBadgeOut: '下载到本地',
-      localBadgeOutTitle: '尚未下载到本地 · 点击下载到本地曲库',
+      localBadgeOutTitle: '在线可播 · 点击下载到本地曲库',
       previewLoading: '试听准备中，请稍候…',
       previewFail: '试听失败',
       previewNoVerify: '该曲目缺少核实记录，暂无法试听',
@@ -823,6 +824,9 @@ window.__ModuleLoader__.load({
       importLastSyncLine: '上次 {time}',
       prvNeteaseHow: '扫码连接',
       prvQqHow: '扫码连接',
+      prvHealthExpired: '登录已过期 · 需重连',
+      prvHealthPartial: '部分同步（{n} 首）',
+      prvHealthQishuiUnsigned: '等待扫码（降级通道）',
       spStep1: '安装 spotify-sync 命令行（可选）',
       spStep1Ok: '已检测到 spotify-sync，这一步不用管。',
       spStep1Hint: '还没检测到 spotify-sync 命令。这是可选功能，没有它也能听歌；装好后点「重新检测」，或在插件配置里指定 syncCommand / syncScriptPath。',
@@ -848,8 +852,8 @@ window.__ModuleLoader__.load({
       spStateReady: '已就绪',
       spStateChecking: '检测中…',
       setLikedSub: '把你在音乐 App 里「喜欢」的歌带进来：只读、不改云端；导入的歌先进「我喜欢」，想听再入库。',
-      addMissing: '入库（联网核实后下载）',
-      addMissingQueued: '已加入入库队列，完成后自动出现在曲库',
+      addMissing: '在线可播 · 存入本地曲库',
+      addMissingQueued: '已加入下载队列，完成后自动存到本地',
       addMissingQueuedFront: '「{title}」已置顶到入库队列，下载完成后自动出现在曲库',
       nowLikesLabel: '喜欢 / 不喜欢',
       addMissingSearching: '还没入库：正在找已核实的音源，找到就加入下载队列…',
@@ -897,8 +901,8 @@ window.__ModuleLoader__.load({
       matchPickNone: '都不是，取消',
       matchPickConfirm: '入库所选',
       matchPickQueueing: '正在核实…',
-      addReady: '已找到可靠音源，点击入库',
-      addNone: '暂未找到可靠音源，点击再找一次',
+      addReady: '在线可播 · 点击存入本地',
+      addNone: '暂时放不了 · 点击重试找音源',
       /* 十九期：行尾「入库」动态态 */
       addChecking: '正在核实音源…',
       addQueued: '排队入库中 · 第 {n} 位',
@@ -913,7 +917,7 @@ window.__ModuleLoader__.load({
       downloadMismatch: '时长不符',
       scanProgress: '查找音源 {done}/{total} · 已找到 {found}',
       scanHint: '导入后会在后台逐首核实音源（MusicBrainz / 网易云·QQ 歌曲页）；找到的行会亮起实心入库图标，点歌也会直接入库',
-      addMissingHint: '这些歌只标记了 ♥、还没下载。点歌后面的入库按钮会先联网核实再下载。',
+      addMissingHint: '导入的歌支持直接在线播放；点歌后的下载图标可按需存到本地曲库。',
       importEnabledOff: '主机已关闭喜欢列表导入（配置项 likedSync = false）',
       importCookieEmpty: '请先粘贴 Cookie',
       srcNetease: '网易云',
@@ -1535,7 +1539,8 @@ window.__ModuleLoader__.load({
       emptyLibraryTitle: 'Your library is empty',
       emptyLibraryBody: 'Search an artist or song to preview it right away — liked songs are added automatically. Your own music can also go into the scanned folders.',
       emptyLikedTitle: 'Your liked songs are here — not in the library yet',
-      emptyLikedBody: 'Importing from NetEase / QQ Music only marks ♥; nothing is downloaded. “Add all” verifies each song online and downloads the verified ones; progress is live in the bottom-right panel. Once done they play right here.',
+      emptyLikedBody: 'Your liked songs are synced — no need to wait for downloads first. Hit “Play liked songs now” to stream immediately and save favorites locally any time.',
+      emptyPlayLikedCta: 'Play liked songs now',
       emptySearchCta: 'Search to preview',
       emptyAddDirHint: 'Default scanned folders (mp3 / flac / m4a / wav…):',
       emptyRescanCta: 'Rescan library',
@@ -1751,9 +1756,9 @@ window.__ModuleLoader__.load({
       likedBtn: 'Liked',
       unlikeBtn: 'Unlike',
       localBadgeIn: 'Downloaded',
-      localBadgeInTitle: 'Already downloaded to the local library',
+      localBadgeInTitle: 'Saved locally · plays offline too',
       localBadgeOut: 'Download',
-      localBadgeOutTitle: 'Not downloaded locally yet · click to download to the library',
+      localBadgeOutTitle: 'Streamable online · click to download to the library',
       previewLoading: 'Preparing preview…',
       previewFail: 'Preview failed',
       previewNoVerify: 'This track has no verification record yet — preview unavailable.',
@@ -1930,6 +1935,9 @@ window.__ModuleLoader__.load({
       importLastSyncLine: 'last {time}',
       prvNeteaseHow: 'Scan to connect',
       prvQqHow: 'Scan to connect',
+      prvHealthExpired: 'Session expired',
+      prvHealthPartial: 'Partial sync ({n})',
+      prvHealthQishuiUnsigned: 'QR ready (fallback)',
       spStep1: 'Install the spotify-sync CLI (optional)',
       spStep1Ok: 'spotify-sync detected — nothing to do here.',
       spStep1Hint: 'spotify-sync was not found. It’s optional: everything else works without it. After installing, click Re-check, or set syncCommand / syncScriptPath in the plugin config.',
@@ -1955,8 +1963,8 @@ window.__ModuleLoader__.load({
       spStateReady: 'Ready',
       spStateChecking: 'Checking…',
       setLikedSub: 'Bring in the songs you liked in other music apps: read-only, nothing changes in the cloud; imported songs land in Liked first, and you add them to the library when you want to listen.',
-      addMissing: 'Add to library (verified download)',
-      addMissingQueued: 'Queued — it appears in the library when done',
+      addMissing: 'Streamable · click to save locally',
+      addMissingQueued: 'Queued — saved locally when done',
       addMissingQueuedFront: '“{title}” moved to the top of the queue — it appears in the library when done',
       nowLikesLabel: 'Like / dislike',
       addMissingSearching: 'Not in your library yet — looking for a verified source, it gets queued automatically…',
@@ -2002,8 +2010,8 @@ window.__ModuleLoader__.load({
       matchPickNone: 'None of these, cancel',
       matchPickConfirm: 'Add selected',
       matchPickQueueing: 'Verifying…',
-      addReady: 'Verified source found — click to add',
-      addNone: 'No verified source yet — click to search again',
+      addReady: 'Streamable · click to save locally',
+      addNone: 'Unavailable right now · click to retry',
       addChecking: 'Verifying source…',
       addQueued: 'Queued · position {n}',
       addSearching: 'Searching for a source…',
@@ -2017,7 +2025,7 @@ window.__ModuleLoader__.load({
       downloadMismatch: 'Duration mismatch',
       scanProgress: 'Finding sources {done}/{total} · {found} found',
       scanHint: 'Imported tracks are matched against verified sources (MusicBrainz / NetEase · QQ song pages) in the background; rows light up with a solid add icon and clicking them adds them directly',
-      addMissingHint: 'These songs are only marked ♥ and not downloaded yet. The add-to-library button verifies online first, then downloads.',
+      addMissingHint: 'Imported songs stream online right away; use the download button beside a track to save it locally.',
       importEnabledOff: 'Liked-list import is disabled on this host (config likedSync = false)',
       importCookieEmpty: 'Paste the cookie first',
       srcNetease: 'NetEase',
@@ -3685,15 +3693,15 @@ window.__ModuleLoader__.load({
 .dshm-pop-vol{flex:0 1 52px;min-width:32px;}
 /* 借鉴清单 §3.7 第 5 步：输入框上方的歌词条（conversation.input.dock）——聊天框正上方的一行：音符 + EQ + 当前句；
    整行是一颗按钮，点进「正在播放」。强调色默认跟主题品牌色，封面取到了颜色（createCoverAccent）就用 --dshm-cl-accent 盖上。 */
-.dshm-cl{display:flex;align-items:center;gap:8px;width:100%;min-width:0;margin:0 0 6px;padding:5px 10px;border:0;border-radius:10px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12.5px;line-height:18px;text-align:left;cursor:pointer;transition:background .15s ease,color .15s ease;}
+.dshm-cl{display:flex;align-items:center;gap:8px;width:100%;min-width:0;margin:0 0 6px;padding:5px 10px;border:0;border-radius:10px;background:transparent;color:color-mix(in srgb,var(--dsw-alias-label-primary) 76%,var(--dsw-alias-label-secondary));font:inherit;font-size:12.5px;line-height:18px;text-align:left;cursor:pointer;transition:background .15s ease,color .15s ease;}
 .dshm-cl:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);}
 .dshm-cl:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;}
 .dshm-cl-note{display:inline-flex;flex:none;color:var(--dshm-cl-accent,var(--dsw-alias-brand-primary));}
 .dshm-cl .dshm-eq{height:11px;}
-.dshm-cl .dshm-eq i{background:var(--dshm-cl-accent,var(--dsw-alias-brand-primary));opacity:.8;}
+.dshm-cl .dshm-eq i{background:var(--dshm-cl-accent,var(--dsw-alias-brand-primary));opacity:.85;}
 .dshm-cl-text{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.dshm-cl-line{display:inline-block;animation:dshm-cl-in .32s ease-out both;}
-.dshm-cl-line-dim{opacity:.55;}
+.dshm-cl-line{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;animation:dshm-cl-in .32s ease-out both;}
+.dshm-cl-line-dim{opacity:.68;}
 .dshm-cl-title-sep{opacity:.45;white-space:pre;}
 @keyframes dshm-cl-in{from{opacity:0;transform:translateY(5px);}to{opacity:1;transform:none;}}
 @media (prefers-reduced-motion:reduce){.dshm-cl{transition:none;}.dshm-cl-line{animation:none;}}
@@ -3971,8 +3979,13 @@ window.__ModuleLoader__.load({
 .dshm-prv-text{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;max-width:100%;}
 .dshm-prv-name{font-size:12.5px;font-weight:600;line-height:17px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .dshm-prv-state{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;line-height:15px;color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;max-width:100%;}
+.dshm-prv-dot{width:6px;height:6px;border-radius:50%;flex:none;background:var(--dsw-alias-label-tertiary);opacity:.72;}
 .dshm-prv-state-ok{color:color-mix(in srgb,var(--dsw-alias-state-success-primary) 55%,var(--dsw-alias-label-primary));}
+.dshm-prv-state-ok .dshm-prv-dot{background:var(--dsw-alias-state-success-primary);opacity:1;}
 .dshm-prv-state-busy{color:var(--dsw-alias-brand-primary);}
+.dshm-prv-state-busy .dshm-prv-dot{background:var(--dshm-alias-brand-primary);opacity:1;}
+.dshm-prv-state-warn{color:var(--dsw-alias-state-warn-primary);}
+.dshm-prv-state-warn .dshm-prv-dot{background:var(--dsw-alias-state-warn-primary);opacity:1;}
 .dshm-prv-badge{position:absolute;top:8px;right:8px;display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:var(--dsw-alias-state-success-primary);color:var(--dsw-alias-label-primary-inverted);pointer-events:none;}
 .dshm-prv-badge-busy{background:transparent;color:var(--dsw-alias-brand-primary);}
 .dshm-prv-body{min-width:0;padding:14px 16px 16px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-layer-1);}
@@ -4602,6 +4615,8 @@ window.__ModuleLoader__.load({
 .dshm-like-btn-on,.dshm-like-btn-on:hover{color:var(--dshm-love);}
 .dshm-row-off{opacity:.55;cursor:not-allowed;}
 .dshm-row-off:hover{background:transparent;}
+.dshm-row-off[data-dshm-track-state="online"]{opacity:.9;cursor:pointer;}
+.dshm-row-off[data-dshm-track-state="online"]:hover{background:var(--dsw-alias-interactive-bg-hover);}
 /* 👎 的开态要一眼看得出「已经点上了」：以前只是灰度加一档 + 悬停底色，点了像没反应；现在与 .dshm-chipbtn-on 同一套（实底 + 主文字色），图标同时实心。 */
 .dshm-dislike-btn-on,.dshm-dislike-btn-on:hover{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-active);}
 .dshm-removed-del{color:var(--dsw-alias-state-error-primary);}
@@ -13932,11 +13947,24 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
               h('button', { type: 'button', className: 'dshm-chipbtn', onClick: () => online.loadMore() }, t('onlinePlLoadMore'))) : null);
     }
 
+    /* 用户侧三态收口：local（本地已存）/ online（在线可播）/ unavailable（暂时放不了） */
+    function trackPlayability(track) {
+      if (!track || typeof track !== 'object') return 'unavailable';
+      const hasAudio = !!track.audioUrl && !/^preview:/.test(String(track.id || ''));
+      if (hasAudio && track.inLibrary !== false) return 'local';
+      const hasSources = !!(track.sources && typeof track.sources === 'object' && Object.keys(track.sources).length > 0);
+      const srcFound = !!(track.source && track.source.status === 'found' && track.source.hit);
+      if (track.audioUrl || track.online || track.provider || hasSources || srcFound) return 'online';
+      return 'unavailable';
+    }
+
     function TrackRow({ track, index, isCurrent, playing, onPlay, onToggle, onReveal, onOpenArtist, likes, useLikes, useLibrary, download, useDownload, useIngest, t, muted, pending, onAdd, addSlot, add, onRemove, onPlayNext, onQueueEnd, queueCtl, localBadge, coverSize = 40 }) {
       const curCtl = isCurrent && onToggle && !pending;
       const playCur = () => { if (curCtl) onToggle(); else onPlay(track, index); };
+      const playState = trackPlayability(track);
       return h('div', {
         className: cx('dshm-row', isCurrent && 'dshm-row-current', muted && 'dshm-row-off'),
+        'data-dshm-track-state': playState,
         role: 'listitem',
         onClick: playCur,
       },
@@ -15521,14 +15549,21 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           body: (error || '') + ' ' + t('scanFailedHint'),
         }, h('button', { type: 'button', className: 'dshm-chipbtn', onClick: () => library.load() }, t('retry')));
       } else if (status === 'ready' && tracks.length === 0 && likedMissing > 0) {
-        /* 新用户主线：刚在设置里导入网易云 / QQ 音乐「我喜欢」→ 曲库仍是空的。导入只标 ♥，入库是独立动作，
-         * 这里正是把下一步摆到正面的地方：主按钮直接入库一批（同「我喜欢」页头那条路），次按钮进完整列表逐首处理。 */
+        /* 首启「点开就响」：刚导入喜欢列表且曲库为空时，不再先推着人等批量入库，点一下主按钮直接在线开听 */
+        const playFirstLiked = () => {
+          if (likedTracks[0]) playLiked(likedTracks[0]);
+          setLibTab('likes');
+        };
         content = h(EmptyState, {
           icon: h(IconHeart, { size: 30, style: { color: 'var(--dshm-love)' } }),
           title: t('emptyLikedTitle'), body: t('emptyLikedBody'),
         },
           h('div', { className: 'dshm-empty-ctas' },
-            download ? ingestCta({ size: 14, primary: true }) : null,
+            h('button', {
+              type: 'button', className: 'dshm-chipbtn dshm-chipbtn-primary',
+              onClick: playFirstLiked,
+            }, h(IconPlay, { size: 14 }), t('emptyPlayLikedCta')),
+            download ? ingestCta({ size: 14 }) : null,
             h('button', {
               type: 'button', className: 'dshm-chipbtn',
               onClick: () => setLibTab('likes'),
@@ -17150,7 +17185,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           h('span', { className: 'dshm-prv-icon' }, h(icon, { size: 30 })),
           h('span', { className: 'dshm-prv-text' },
             h('span', { className: 'dshm-prv-name' }, title),
-            h('span', { className: cx('dshm-prv-state', stateTone && 'dshm-prv-state-' + stateTone) }, stateText)),
+            h('span', { className: cx('dshm-prv-state', stateTone && 'dshm-prv-state-' + stateTone) },
+              h('span', { className: 'dshm-prv-dot', 'aria-hidden': true }), stateText)),
           lit
             ? h('span', { className: 'dshm-prv-badge', 'aria-hidden': true },
                 h('svg', { viewBox: '0 0 24 24', width: 11, height: 11, fill: 'none', stroke: 'currentColor', strokeWidth: 3.4, strokeLinecap: 'round', strokeLinejoin: 'round' },
@@ -17377,11 +17413,27 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 
       const neQrAlive = !!s.qr && s.qr.provider === 'netease' && (s.qrPhase === 'waiting' || s.qrPhase === 'confirmed');
       const qqQrAlive = !!s.qr && s.qr.provider === 'qq' && (s.qrPhase === 'waiting' || s.qrPhase === 'confirmed');
-      const neState = neOn ? nameOf(ne) : (neQrAlive ? t('importQrWaiting') : t('prvNeteaseHow'));
-      const qqState = qqOn ? nameOf(qq) : (qqQrAlive ? t('importQrWaiting') : t(qqQr ? 'prvQqHow' : 'prvQqHowCookie'));
       const qsQrAlive = !!s.qr && s.qr.provider === 'qishui' && (s.qrPhase === 'waiting' || s.qrPhase === 'confirmed');
-      const qsState = qsOn ? nameOf(qs) : (qsQrAlive ? t('importQrWaiting') : t('prvQishuiHow'));
-      const spState = spAvail === false ? t('spStateNoCli') : spAvail === true ? (spAuth === false ? t('spStateNoAuth') : t('spStateReady')) : t('spStateChecking');
+      /* 四家 + Apple 健康状态灯：登录有效(ok) / 扫码与待授权(busy) / 过期·异常·部分完整(warn) / 未连(off) */
+      const provHealth = (id, prov, on, qrAlive, idleKey) => {
+        if ((s.error && s.errorProvider === id) || (prov && prov.authExpired)) {
+          return { text: t('prvHealthExpired'), tone: 'warn', lit: false, busy: false };
+        }
+        if (on) return { text: nameOf(prov), tone: 'ok', lit: true, busy: false };
+        if (qrAlive) {
+          const unsigned = id === 'qishui' && s.qr && s.qr.unsigned;
+          return { text: unsigned ? t('prvHealthQishuiUnsigned') : t('importQrWaiting'), tone: unsigned ? 'warn' : 'busy', lit: false, busy: true };
+        }
+        return { text: t(idleKey), tone: 'off', lit: false, busy: false };
+      };
+      const neH = provHealth('netease', ne, neOn, neQrAlive, 'prvNeteaseHow');
+      const qqH = provHealth('qq', qq, qqOn, qqQrAlive, qqQr ? 'prvQqHow' : 'prvQqHowCookie');
+      const qsH = provHealth('qishui', qs, qsOn, qsQrAlive, 'prvQishuiHow');
+      const spToolsBad = !!(ss.bundled && ss.tools && ['ytdlp', 'ffmpeg', 'ffprobe'].some((k) => !ss.tools[k]));
+      const spLit = spAvail === true && spAuth !== false;
+      const spState = spAvail === false ? t('spStateNoCli')
+        : spAvail === true ? (spAuth === false ? t('spStateNoAuth') : t('spStateReady')) : t('spStateChecking');
+      const spTone = spLit ? (spToolsBad || ss.error ? 'warn' : 'ok') : spAvail === false ? 'off' : 'busy';
       /* Apple Music 行的状态文案：同步中 / 接收中 / 已同步 n 首 / 快照不完整 / 未同步 */
       const ap = (useAppleSync ? useAppleSync((x) => x) : (appleSync && appleSync.source ? appleSync.source.getSnapshot() : {})) || {};
       const apSt = ap.status || {};
@@ -17389,37 +17441,40 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const apProg = ap.session && ap.session.progress ? ap.session.progress : null;
       const apLoaded = ((apProg && apProg.favorites && apProg.favorites.loaded) || 0) + ((apProg && apProg.playlists && apProg.playlists.loaded) || 0);
       const apBusy = !!apSt.busy || ap.syncing || ap.importing || !!ap.session;
+      const apPartial = !!(apFav.lastSyncAt && apFav.complete === false && (apFav.lastError || apFav.lastResult || (apFav.knownCount || 0) > 0));
       const apState = apBusy ? (ap.session && apLoaded ? fmt(t('appleProgress'), { n: apLoaded, total: ((apProg.favorites && apProg.favorites.total) || 0) + ((apProg.playlists && apProg.playlists.total) || 0) }) : t('appleStateBusy'))
-        : apFav.lastSyncAt ? (apFav.complete === false ? fmt(t('appleStatePartial'), { n: apFav.knownCount || 0 }) : fmt(t('appleStateReady'), { n: apFav.knownCount || 0 }))
+        : apPartial ? fmt(t('prvHealthPartial'), { n: apFav.knownCount || 0 })
+        : apFav.lastSyncAt ? fmt(t('appleStateReady'), { n: apFav.knownCount || 0 })
         : t('appleStateNever');
-      /* 三十一期：五个平台一排卡片（原色 logo = 点亮，灰 logo = 没登录），展开的那个正文接在网格下面、卡片位置不跳。
-       * 点亮条件就是各平台 stateTone 'ok' 的条件，与同步中无关：已登录的在重新导入时仍然点亮 */
+      const apTone = apBusy ? 'busy' : apPartial ? 'warn' : apFav.lastSyncAt ? 'ok' : 'off';
+      /* 三十一期：五个平台一排卡片（原色 logo = 点亮，灰 logo = 没登录），展开的那个正文接在网格下面、卡片位置不跳。 */
       const titles = { netease: t('importTabNetease'), qq: t('importTabQq'), qishui: t('importTabQishui'), spotify: 'Spotify', apple: t('importTabApple') };
-      const spLit = spAvail === true && spAuth !== false;
       const cards = [
         h(ProviderCard, {
-          provider: 'netease', icon: IconNetease, title: titles.netease, stateText: neState,
-          stateTone: neOn ? 'ok' : (neQrAlive ? 'busy' : 'off'), lit: neOn, busy: neQrAlive,
+          provider: 'netease', icon: IconNetease, title: titles.netease, stateText: neH.text,
+          stateTone: neH.tone, lit: neH.lit, busy: neH.busy,
           expanded: tab === 'netease', onToggle: () => toggle('netease'),
         }),
         h(ProviderCard, {
-          provider: 'qq', icon: IconQQMusic, title: titles.qq, stateText: qqState, stateTone: qqOn ? 'ok' : (qqQrAlive ? 'busy' : 'off'), lit: qqOn, busy: qqQrAlive,
+          provider: 'qq', icon: IconQQMusic, title: titles.qq, stateText: qqH.text,
+          stateTone: qqH.tone, lit: qqH.lit, busy: qqH.busy,
           expanded: tab === 'qq', onToggle: () => toggle('qq'),
         }),
         /* 0.8.25：汽水音乐「我收藏的」——主机 likedSync 为 null 或旧版主机没这个 provider 时 providers.qishui 不存在，卡照样在（点了会提示未启用） */
         h(ProviderCard, {
-          provider: 'qishui', icon: IconQishui, title: titles.qishui, stateText: qsState, stateTone: qsOn ? 'ok' : (qsQrAlive ? 'busy' : 'off'), lit: qsOn, busy: qsQrAlive,
+          provider: 'qishui', icon: IconQishui, title: titles.qishui, stateText: qsH.text,
+          stateTone: qsH.tone, lit: qsH.lit, busy: qsH.busy,
           expanded: tab === 'qishui', onToggle: () => toggle('qishui'),
         }),
         sync ? h(ProviderCard, {
           provider: 'spotify', icon: IconSpotifyLogo, title: 'Spotify', stateText: spState, /* Spotify 的 busy 文案有两种：检测中（available 未定，转圈）和待授权（available 已定，不转圈） */
-          stateTone: spLit ? 'ok' : spAvail === false ? 'off' : 'busy', lit: spLit, busy: spAvail == null,
+          stateTone: spTone, lit: spLit, busy: spAvail == null,
           expanded: tab === 'spotify', onToggle: () => toggle('spotify'),
         }) : null,
         /* 十九期：Apple Music（网页脚本 / Music.app / 文件导入三合一；主机 config.appleMusic=false 时不出现） */
         appleSync ? h(ProviderCard, {
           provider: 'apple', icon: IconApple, title: titles.apple, stateText: apState,
-          stateTone: apBusy ? 'busy' : apFav.lastSyncAt ? 'ok' : 'off', lit: !!apFav.lastSyncAt, busy: apBusy,
+          stateTone: apTone, lit: !!apFav.lastSyncAt, busy: apBusy,
           expanded: tab === 'apple', onToggle: () => toggle('apple'),
         }) : null,
       ].filter(Boolean);

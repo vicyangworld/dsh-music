@@ -414,15 +414,15 @@
 .dshm-pop-vol{flex:0 1 52px;min-width:32px;}
 /* 借鉴清单 §3.7 第 5 步：输入框上方的歌词条（conversation.input.dock）——聊天框正上方的一行：音符 + EQ + 当前句；
    整行是一颗按钮，点进「正在播放」。强调色默认跟主题品牌色，封面取到了颜色（createCoverAccent）就用 --dshm-cl-accent 盖上。 */
-.dshm-cl{display:flex;align-items:center;gap:8px;width:100%;min-width:0;margin:0 0 6px;padding:5px 10px;border:0;border-radius:10px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12.5px;line-height:18px;text-align:left;cursor:pointer;transition:background .15s ease,color .15s ease;}
+.dshm-cl{display:flex;align-items:center;gap:8px;width:100%;min-width:0;margin:0 0 6px;padding:5px 10px;border:0;border-radius:10px;background:transparent;color:color-mix(in srgb,var(--dsw-alias-label-primary) 76%,var(--dsw-alias-label-secondary));font:inherit;font-size:12.5px;line-height:18px;text-align:left;cursor:pointer;transition:background .15s ease,color .15s ease;}
 .dshm-cl:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);}
 .dshm-cl:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;}
 .dshm-cl-note{display:inline-flex;flex:none;color:var(--dshm-cl-accent,var(--dsw-alias-brand-primary));}
 .dshm-cl .dshm-eq{height:11px;}
-.dshm-cl .dshm-eq i{background:var(--dshm-cl-accent,var(--dsw-alias-brand-primary));opacity:.8;}
+.dshm-cl .dshm-eq i{background:var(--dshm-cl-accent,var(--dsw-alias-brand-primary));opacity:.85;}
 .dshm-cl-text{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.dshm-cl-line{display:inline-block;animation:dshm-cl-in .32s ease-out both;}
-.dshm-cl-line-dim{opacity:.55;}
+.dshm-cl-line{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;animation:dshm-cl-in .32s ease-out both;}
+.dshm-cl-line-dim{opacity:.68;}
 .dshm-cl-title-sep{opacity:.45;white-space:pre;}
 @keyframes dshm-cl-in{from{opacity:0;transform:translateY(5px);}to{opacity:1;transform:none;}}
 @media (prefers-reduced-motion:reduce){.dshm-cl{transition:none;}.dshm-cl-line{animation:none;}}
@@ -700,8 +700,13 @@
 .dshm-prv-text{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;max-width:100%;}
 .dshm-prv-name{font-size:12.5px;font-weight:600;line-height:17px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .dshm-prv-state{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;line-height:15px;color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;max-width:100%;}
+.dshm-prv-dot{width:6px;height:6px;border-radius:50%;flex:none;background:var(--dsw-alias-label-tertiary);opacity:.72;}
 .dshm-prv-state-ok{color:color-mix(in srgb,var(--dsw-alias-state-success-primary) 55%,var(--dsw-alias-label-primary));}
+.dshm-prv-state-ok .dshm-prv-dot{background:var(--dsw-alias-state-success-primary);opacity:1;}
 .dshm-prv-state-busy{color:var(--dsw-alias-brand-primary);}
+.dshm-prv-state-busy .dshm-prv-dot{background:var(--dshm-alias-brand-primary);opacity:1;}
+.dshm-prv-state-warn{color:var(--dsw-alias-state-warn-primary);}
+.dshm-prv-state-warn .dshm-prv-dot{background:var(--dsw-alias-state-warn-primary);opacity:1;}
 .dshm-prv-badge{position:absolute;top:8px;right:8px;display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:var(--dsw-alias-state-success-primary);color:var(--dsw-alias-label-primary-inverted);pointer-events:none;}
 .dshm-prv-badge-busy{background:transparent;color:var(--dsw-alias-brand-primary);}
 .dshm-prv-body{min-width:0;padding:14px 16px 16px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-layer-1);}
@@ -1331,6 +1336,8 @@
 .dshm-like-btn-on,.dshm-like-btn-on:hover{color:var(--dshm-love);}
 .dshm-row-off{opacity:.55;cursor:not-allowed;}
 .dshm-row-off:hover{background:transparent;}
+.dshm-row-off[data-dshm-track-state="online"]{opacity:.9;cursor:pointer;}
+.dshm-row-off[data-dshm-track-state="online"]:hover{background:var(--dsw-alias-interactive-bg-hover);}
 /* 👎 的开态要一眼看得出「已经点上了」：以前只是灰度加一档 + 悬停底色，点了像没反应；现在与 .dshm-chipbtn-on 同一套（实底 + 主文字色），图标同时实心。 */
 .dshm-dislike-btn-on,.dshm-dislike-btn-on:hover{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-active);}
 .dshm-removed-del{color:var(--dsw-alias-state-error-primary);}

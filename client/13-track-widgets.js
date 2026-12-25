@@ -379,11 +379,24 @@
               h('button', { type: 'button', className: 'dshm-chipbtn', onClick: () => online.loadMore() }, t('onlinePlLoadMore'))) : null);
     }
 
+    /* 用户侧三态收口：local（本地已存）/ online（在线可播）/ unavailable（暂时放不了） */
+    function trackPlayability(track) {
+      if (!track || typeof track !== 'object') return 'unavailable';
+      const hasAudio = !!track.audioUrl && !/^preview:/.test(String(track.id || ''));
+      if (hasAudio && track.inLibrary !== false) return 'local';
+      const hasSources = !!(track.sources && typeof track.sources === 'object' && Object.keys(track.sources).length > 0);
+      const srcFound = !!(track.source && track.source.status === 'found' && track.source.hit);
+      if (track.audioUrl || track.online || track.provider || hasSources || srcFound) return 'online';
+      return 'unavailable';
+    }
+
     function TrackRow({ track, index, isCurrent, playing, onPlay, onToggle, onReveal, onOpenArtist, likes, useLikes, useLibrary, download, useDownload, useIngest, t, muted, pending, onAdd, addSlot, add, onRemove, onPlayNext, onQueueEnd, queueCtl, localBadge, coverSize = 40 }) {
       const curCtl = isCurrent && onToggle && !pending;
       const playCur = () => { if (curCtl) onToggle(); else onPlay(track, index); };
+      const playState = trackPlayability(track);
       return h('div', {
         className: cx('dshm-row', isCurrent && 'dshm-row-current', muted && 'dshm-row-off'),
+        'data-dshm-track-state': playState,
         role: 'listitem',
         onClick: playCur,
       },
