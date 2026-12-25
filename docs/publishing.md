@@ -27,11 +27,13 @@ git remote add origin https://github.com/vicyangworld/dsh-music.git
 
 ```text
 dsh-music/                     # 仓库根（GitHub: vicyangworld/dsh-music）
+├── client/                    # Client 分模块源码（19 个按域拆分的 JS/CSS 模块）
+│   └── …                      # 由 scripts/build-client.mjs 确定性组装到 bundle/client/index.js
 ├── bundle/                    # 发布包根（npm pack 的包根，唯一包源）
 │   ├── package.json           # 清单：version / repository / files / dsh.bundle / dsh.client
 │   ├── index.js               # Host 入口：export { apply, inject }
 │   ├── host/                  # Host 服务与 HTTP 路由
-│   ├── client/index.js        # Client 产物（单文件 UMD，不依赖外部打包器）
+│   ├── client/index.js        # Client 单文件分发产物（DSH 运行时直接加载）
 │   ├── locale/*.json          # 8 语插件详情 meta
 │   ├── icon.png               # 原创图标
 │   ├── README.md              # npm / 市场卡片文案
@@ -43,7 +45,7 @@ dsh-music/                     # 仓库根（GitHub: vicyangworld/dsh-music）
 │   ├── dsh-music-panel-借鉴清单.md
 │   └── …                      # 设计、实施方案与跃迁路线图
 ├── tests/                     # node:test 套件 + 打包 / 冷装 / 冷启动自检
-├── scripts/                   # verify-all.mjs、visual-matrix.mjs 与各类独立冒烟脚本
+├── scripts/                   # build-client.mjs、verify-all.mjs、visual-matrix.mjs 等
 ├── README.md / LICENSE / .gitignore
 ```
 

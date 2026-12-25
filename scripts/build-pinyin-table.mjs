@@ -5,11 +5,11 @@
  * panel 用运行时依赖 pinyin-pro 现算；这里零运行时依赖，改成构建期算一次、把结果提交进仓：
  *   bundle/host/pinyin-table.js   数据：PINYIN_INITIALS（基本区 U+4E00–U+9FA5，每字一个字母）+ PINYIN_ALT（多音字的其它首字母）
  *   bundle/host/pinyin.js         匹配函数：`pinyin-core` 标记之间是核心
- *   bundle/client/index.js        `pinyin-table` 标记之间 = 同一份数据 + 同一段核心（浏览器侧的四处曲库过滤要用）
+ *   client/03-helpers.js & bundle/client/index.js `pinyin-table` 标记之间 = 同一份数据 + 同一段核心（浏览器侧的四处曲库过滤要用）
  *
  * 用法：
- *   node scripts/build-pinyin-table.mjs           重写上面三处（能加载到 pinyin-pro 就连表一起重算，否则沿用仓库里的表）
- *   node scripts/build-pinyin-table.mjs --check   只校验：三处和「应由仓库里的表渲染出来的样子」逐字节一致（不需要 pinyin-pro）
+ *   node scripts/build-pinyin-table.mjs           重写上面几处（能加载到 pinyin-pro 就连表一起重算，否则沿用仓库里的表）
+ *   node scripts/build-pinyin-table.mjs --check   只校验：主机表、client/03-helpers.js 与 bundle/client/index.js 逐字节一致（不需要 pinyin-pro）
  *
  * pinyin-pro 只在这一步用（3.29.5，MIT），不是运行时依赖，也没写进任何 package.json——
  * 本机 `npm i --no-save pinyin-pro`，或者用本地克隆 dsh-music-panel 里装好的那份。
@@ -22,6 +22,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 const repo = join(dirname(fileURLToPath(import.meta.url)), '..')
 const hostTableFile = join(repo, 'bundle/host/pinyin-table.js')
 const hostCoreFile = join(repo, 'bundle/host/pinyin.js')
+const clientSourceFile = join(repo, 'client/03-helpers.js')
 const clientFile = join(repo, 'bundle/client/index.js')
 const checkOnly = process.argv.includes('--check')
 
@@ -124,12 +125,12 @@ function renderClientBlock(table) {
   ].join('\n')
 }
 
-/** 把客户端里标记之间的内容换成 block；标记不在就报错（首次由人手工放一对空标记） */
-function patchClient(block) {
-  const src = readFileSync(clientFile, 'utf8')
+/** 把客户端文件里标记之间的内容换成 block；标记不在就报错 */
+function patchClientFile(targetFile, block) {
+  const src = readFileSync(targetFile, 'utf8')
   const open = src.indexOf('pinyin-table:start')
   const close = src.indexOf('pinyin-table:end')
-  if (open < 0 || close < 0 || close < open) fail(`${clientFile} 里找不到成对的 pinyin-table 标记`)
+  if (open < 0 || close < 0 || close < open) fail(`${targetFile} 里找不到成对的 pinyin-table 标记`)
   const lineStart = src.lastIndexOf('\n', open) + 1
   const lineEnd = src.indexOf('\n', close)
   return src.slice(0, lineStart) + block + (lineEnd < 0 ? '' : src.slice(lineEnd))
@@ -158,18 +159,20 @@ const main = async () => {
     table = { initials, alt: Object.entries(mod.PINYIN_ALT || {}).map(([k, v]) => [Number(k), String(v)]) }
     how = checkOnly ? `按仓库里的表校验：${table.initials.length} 字，多音字 ${table.alt.length} 个` : `沿用仓库里的表（没加载到 pinyin-pro，表没重算）`
   }
+  const clientBlock = renderClientBlock(table)
   const outputs = [
     [hostTableFile, renderHostTable(table)],
-    [clientFile, patchClient(renderClientBlock(table))],
+    [clientSourceFile, patchClientFile(clientSourceFile, clientBlock)],
+    [clientFile, patchClientFile(clientFile, clientBlock)],
   ]
   const changed = outputs.filter(([file, text]) => currentText(file) !== text).map(([file]) => file)
   if (checkOnly) {
     if (changed.length) fail(`下面这些文件和应由表渲染出来的样子不一致，运行 node scripts/build-pinyin-table.mjs 重写：\n  ${changed.join('\n  ')}`)
-    console.log(`build-pinyin-table: ${how}；主机表与客户端内嵌块一致`)
+    console.log(`build-pinyin-table: ${how}；主机表与客户端源码/产物一致`)
     return
   }
   for (const [file, text] of outputs) writeIfChanged(file, text)
-  console.log(`build-pinyin-table: ${how}；${changed.length ? '已更新 ' + changed.join('、') : '三处本来就是最新的'}`)
+  console.log(`build-pinyin-table: ${how}；${changed.length ? '已更新 ' + changed.join('、') : '四处本来就是最新的'}`)
 }
 
 main().catch((err) => fail(err && err.stack ? err.stack : String(err)))

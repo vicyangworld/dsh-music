@@ -5725,7 +5725,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
     }
 
     /* ================================================================
-     * 6b. Lyrics + artist services (S2; contract: host/metadata/CONTRACT.md)
+     * 6b. Lyrics + artist services (S2: 歌词与歌手资料服务)
      * ================================================================ */
     /* 合成 id 前缀（与主机同口径）：喜欢未入库 / 试听 / 在线歌单 / 歌单条目——这些不是曲库 id，
      * 主机要按歌手 + 歌名到曲库里找回那条曲目，请求得把它俩带上（真实 16 位 id 不用带）。 */

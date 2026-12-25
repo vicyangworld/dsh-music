@@ -9,7 +9,7 @@
 - **改哪类文件补哪类测试**：
   - `bundle/host/**` → 新增或扩 `tests/*.test.mjs`（node:test 风格）；
   - `bundle/host/main.js` 的装配 / 接线、新增路由或工具 → `tests/runtime-boot.test.mjs`（最小宿主里真调 `apply`：路由表、请求、停用清场；全程不出网）；
-  - `bundle/client/index.js` → `scripts/client-render-smoke.mjs` 加场景（13000+ 行、1800+ 项，客户端核心渲染与状态回归；i18n 字典校验在 `tests/client-i18n.test.mjs`，视觉排版与截图标尺在 `scripts/visual-matrix.mjs`）；
+  - `client/**`（或 `bundle/client/index.js` 装配产物）→ 先运行 `node scripts/build-client.mjs` 重新组装 `bundle/client/index.js`，再于 `scripts/client-render-smoke.mjs` 加场景（13000+ 行、1800+ 项，客户端核心渲染与状态回归；i18n 字典校验在 `tests/client-i18n.test.mjs`，装配一致性在 `tests/client-build.test.mjs`，视觉排版与截图标尺在 `scripts/visual-matrix.mjs`）；
   - `bundle/package.json` 的 `files` / `locale` / `docs/DETAIL.md` → `tests/packaging-check.mjs`；
   - 持久化存储加新文件 → 「清空插件数据」的地图（`bundle/host/data-map.js` 的 `HOST_PATHS` / `CLIENT_STORAGE` / `CLIENT_SESSION_KEYS`）+ 给对应 store 加只清内存的 `forget()`；漏了 `tests/data-map.test.mjs` 就红。
 - **许可证红线**：`dsh-music-panel/`（本地克隆）与其上游 Folia 是 AGPL-3.0-only，本插件 MIT——**只借思路、行为规格、常数、接口形状，代码自己写**；能照搬的唯一例外是登记过的镜像 / 适配层（见 `docs/borrow-from-panel.md`）。
@@ -35,10 +35,11 @@ bundle/            npm 包根（@vicyangorg/dsh-music，MIT，"type": "module"�
   package.json     版本号、files 白名单、engines.dsh
   index.js         Host 入口（Cordis 插件 name="music"）
   host/            Host：Node 侧——曲库扫描、标签、歌词、在线源、下载、诊断、HTTP 路由
-  client/index.js  Client：浏览器侧（单文件产物，20900+ 行；面板 / 播放器 / 歌词 / 设置）
+  client/index.js  Client：浏览器侧（单文件分发产物，由 client/ 经 build-client.mjs 组装）
   locale/*.json    八语插件元数据（meta.title/description/detail）
   docs/            随包的 DETAIL.md + 截图
-scripts/           构建与验证脚本（verify-all.mjs 是唯一验证入口，visual-matrix.mjs 为视觉回归）
+client/            Client 源码模块（19 个按域拆分的源码文件 + 原生 CSS，经 build-client.mjs 组装进 bundle/client/index.js）
+scripts/           构建与验证脚本（build-client.mjs、verify-all.mjs、visual-matrix.mjs）
 tests/             node:test 套件（*.test.mjs）+ 独立测试脚本 + 冷装/打包自检
 docs/              中文文档：借鉴清单、发布手册、设计/实施方案与路线图（verification-* 为 gitignored）
 dsh-music-panel/   面板参照（AGPL，本地克隆，只读）

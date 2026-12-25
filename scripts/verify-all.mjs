@@ -31,7 +31,8 @@ const nodeTests = readdirSync(join(repo, 'tests')).filter((f) => f.endsWith('.te
   .map((f) => join('tests', f))
 
 const steps = [
-  // ---- 静态：入口语法 + 真实 import 图 ----
+  // ---- 静态：客户端源码装配 + 入口语法 + 真实 import 图 ----
+  { name: '客户端装配校验（build-client --check）', cmd: 'node', args: ['scripts/build-client.mjs', '--check'] },
   { name: '语法检查（入口 / Host / Client）', cmd: 'node', args: ['--check', 'bundle/index.js', 'bundle/client/index.js'] },
   { name: 'import 图冒烟', cmd: 'node', args: ['scripts/import-smoke.mjs'] },
   { name: '拼音表一致性（build-pinyin-table --check）', cmd: 'node', args: ['scripts/build-pinyin-table.mjs', '--check'] }, /* §3.12：主机表与客户端内嵌块必须是同一份渲染结果 */
