@@ -474,10 +474,12 @@
       const frac = duration > 0 ? Math.max(0, Math.min(1, position / duration)) : 0;
       const artist = track.artist || '';
       const titleText = track.title || t('untitled');
-      /* 当前歌词行：与迷你条 / 正在播放页同一算法（position + 0.2s 容差，取最后一条已到时间的行） */
+      /* 当前歌词行：与迷你条 / 正在播放页同一算法（position - lyricOffset + 0.2s 容差，取最后一条已到时间的行） */
+      const [lyricOffset] = useLyricOffset(trackId);
+      const effPos = position - lyricOffset;
       let activeIdx = -1;
       for (let i = 0; i < lines.length; i++) {
-        if (position + 0.2 < lines[i].time) break;
+        if (effPos + 0.2 < lines[i].time) break;
         activeIdx = i;
       }
       const activeLine = activeIdx >= 0 ? (lines[activeIdx].text || '♪') : '';
@@ -489,7 +491,7 @@
       const lyrFailed = !!(snap && snap.status === 'error');
       const firstLine = lines.length > 0 ? lines[0] : null;
       const intro = !!(lyrReady && firstLine && activeIdx < 0);
-      const introLead = intro ? Math.max(0, Math.ceil(firstLine.time - position)) : 0;
+      const introLead = intro ? Math.max(0, Math.ceil(firstLine.time - effPos)) : 0;
       const introLine = intro ? (firstLine.text || '♪') : '';
       const noLyrics = !!(lyrReady && !firstLine);
       const instrumental = !!(snap && (snap.data?.instrumental || snap.data?.source === 'instrumental'));
@@ -875,11 +877,13 @@ const DRAG_THRESHOLD = 4;
       const noLyrics = !!(snap && snap.status === 'ready' && (!lines || lines.length === 0));
       const instrumental = !!(snap && (snap.data?.instrumental || snap.data?.source === 'instrumental'));
       const lyrFailed = !!(snap && snap.status === 'error');
+      const [lyricOffset] = useLyricOffset(trackId);
+      const effPos = position - lyricOffset;
       let activeIdx = -1;
       if (lines) {
         for (let i = 0; i < lines.length; i++) {
           if (lines[i].time == null) continue;
-          if (position + 0.2 >= lines[i].time) activeIdx = i;
+          if (effPos + 0.2 >= lines[i].time) activeIdx = i;
           else break;
         }
       }

@@ -306,7 +306,10 @@
           onboarding: () => onboardingService.load(),
         },
         onClientKey: (key) => {
-          if (key === 'dsh-music.prefs') ui.set({ bg: 'logo', miniHidden: false, miniCollapsed: false, fishStyle: 'classic', nowMotion: 'dock', quietWeather: false, noTint: false, weatherCity: null, weatherNow: null, snowUntil: 0, weatherCover: null });
+          if (key === 'dsh-music.prefs') {
+            ui.set({ bg: 'logo', miniHidden: false, miniCollapsed: false, fishStyle: 'classic', nowMotion: 'dock', quietWeather: false, noTint: false, weatherCity: null, weatherNow: null, snowUntil: 0, weatherCover: null });
+            notifyLyricPrefs();
+          }
           if (key === 'dsh-music.loudness') player.forgetLoudness();
         },
       });
@@ -839,10 +842,12 @@
         useEffect(() => { if (on && trackId && lyrics) lyrics.load(trackId, { track }); }, [on, trackId, lyrics]);
         if (!on || !track || !player) return null; /* 关着 / 没歌 / 壳层没接上播放器服务 → 这一格什么都不放 */
         const lines = (snap && snap.data && snap.data.synced && Array.isArray(snap.data.lines)) ? snap.data.lines : [];
+        const [lyricOffset] = useLyricOffset(trackId);
+        const effPos = position - lyricOffset;
         let activeIdx = -1;
         for (let i = 0; i < lines.length; i++) {
           if (lines[i].time == null) continue;
-          if (position + 0.2 >= lines[i].time) activeIdx = i;
+          if (effPos + 0.2 >= lines[i].time) activeIdx = i;
           else break;
         }
         const intro = !!(snap && snap.status === 'ready' && lines.length > 0 && activeIdx < 0);
@@ -851,7 +856,7 @@
         const title = track.title || t('untitled');
         const artist = track.artist || '';
         const label = activeLine ? t('miniLyrics') + '：' + activeLine
-          : nextLine ? fmt(t('barIntroAria'), { time: formatTime(Math.max(0, lines[0].time - position)), line: nextLine })
+          : nextLine ? fmt(t('barIntroAria'), { time: formatTime(Math.max(0, lines[0].time - effPos)), line: nextLine })
             : title + (artist ? ' · ' + artist : '');
         return h('button', {
           type: 'button', className: 'dshm-cl', title: t('openNow'), 'aria-label': label,

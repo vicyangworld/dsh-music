@@ -5374,9 +5374,9 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     const kidsOf = (head) => (head ? head.children : []).filter((c) => c != null && c !== false).map((c) => (typeof c === 'string' ? c : cls(c) + '{' + textOf(c) + '}'));
     const nowHead = headOf({ ...state, view: 'now' });
     const nowKids = kidsOf(nowHead && nowHead.head);
-    check('now-playing lyrics head is compact: no repeated「歌词」title, source shows only its name, entry follows the chip, hint last',
+    check('now-playing lyrics head is compact: no repeated「歌词」title, source shows only its name, entry follows the chip, offset sits inline, hint last',
       !!nowHead && cls(nowHead.head).includes('dshm-lyrics-head-bare')
-      && !nowKids.some((k) => k === 'lyricsTitle') && nowKids[0] === 'dshm-source-chip{lyricsSourceLrclib}' && nowKids[1] === 'dshm-lyricsfix-open{lyricsFixOpen}' && nowKids[2] === 'dshm-lyrics-hint{lyricsClickHint}'
+      && !nowKids.some((k) => k === 'lyricsTitle') && nowKids[0] === 'dshm-source-chip{lyricsSourceLrclib}' && nowKids[1] === 'dshm-lyricsfix-open{lyricsFixOpen}' && nowKids[2] === 'dshm-lyr-offset{−0s+}' && nowKids[nowKids.length - 1] === 'dshm-lyrics-hint{lyricsClickHint}'
       && nowHead.head.children[0].props.title === 'lyricsSource · lyricsSourceLrclib',
       nowKids.join(' | '));
     check('bare entry is a text button (no 👎 icon, no chip chrome)', !!nowHead && !(nowHead.head.children[1].children || []).some((c) => c && typeof c === 'object') && !cls(nowHead.head.children[1]).includes('dshm-chipbtn'));
@@ -13238,6 +13238,121 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
         .every((k) => (src.match(new RegExp('\\b' + k + ": '[^']+',", 'g')) || []).length === 2));
   } finally {
     uiStore.set(keepUi);
+  }
+}
+
+/* ---------- 9) 路线图第三期：单曲歌词偏移 + 双语切换 + 窗台封面质感 ---------- */
+{
+  const P = '歌词偏移与双语 · ';
+  const keepPrefs = localStorage.getItem('dsh-music.prefs');
+  try {
+    localStorage.removeItem('dsh-music.prefs');
+    const trk = { id: 'lyr-off-1', title: '双语测试曲', artist: '歌手', audioUrl: '/dsh-music/audio/1', duration: 200 };
+    const biSnap = {
+      trackId: 'lyr-off-1', status: 'ready', error: null,
+      data: {
+        synced: true, hasTrans: true, source: 'netease', instrumental: false, picked: false,
+        lines: [
+          { time: 1, text: 'Hello', trans: '你好', words: [{ t: 1, d: 1, text: 'Hel' }, { t: 2, d: 1, text: 'lo' }] },
+          { time: 5, text: 'World', trans: '世界' },
+        ],
+      },
+    };
+    const sought = [];
+    const playerStub = {
+      seek: (sec) => sought.push(sec), toggle: noop, prev: noop, next: noop, cycleMode: noop,
+      toggleMute: noop, setVolume: noop, jumpTo: noop, playQueueNext: noop, moveInQueue: noop, removeFromQueue: noop,
+      stopAfterCurrent: noop, cancelSleep: noop, setSleep: noop, setEq: noop, resetEq: noop,
+    };
+    const lpEl = findComp(music({
+      ...baseProps,
+      useUi: (sel) => sel({ ...state, view: 'now' }),
+      usePlayer: (sel) => sel({ track: trk, position: 5.1, duration: 200, playing: false, volume: 1, muted: false, shuffle: false, repeat: 'off', queue: [trk], queueIndex: 0 }),
+      useLyrics: (sel) => sel(biSnap),
+    }), 'LyricsPanel');
+    const pbEl = findComp(music({
+      ...baseProps,
+      useUi: (sel) => sel({ ...state, view: 'library' }),
+      usePlayer: (sel) => sel({ track: trk, position: 5.1, duration: 200, playing: false, volume: 1, muted: false, shuffle: false, repeat: 'off', queue: [trk], queueIndex: 0 }),
+      useLyrics: (sel) => sel(biSnap),
+    }), 'PlayBar');
+    const lyRoot = comps['dsh-music.composer-lyrics'];
+    const clEl = findComp(lyRoot({
+      t: (k) => k, ...(services['dsh-music.composer-lyrics'] || {}),
+      usePlayer: (sel) => sel({ track: trk, position: 5.1, playing: false }),
+      useUi: (sel) => sel({ composerLyrics: true, noTint: false }),
+      useLyrics: (sel) => sel(biSnap),
+    }), 'ComposerLyrics');
+    const LyricsPanel = lpEl.type;
+    const PlayBar = pbEl.type;
+    const MiniPlayer = mini;
+    const ComposerLyrics = clEl.type;
+    const renderLyr = (pos = 5.1) => expand(React.createElement(LyricsPanel, {
+      t: (k) => k, lyrics: { load() {}, fix: async () => ({}) }, player: playerStub,
+      useLyrics: (sel) => sel(biSnap), usePlayer: (sel) => sel({ track: trk, position: pos, playing: false, duration: 200 }),
+    }));
+    let tree = renderLyr(5.1);
+    const lines = () => walk(tree).filter((n) => cls(n).split(' ').includes('dshm-lyric-line'));
+    const offGroup = () => walk(tree).find((n) => cls(n).split(' ').includes('dshm-lyr-offset'));
+    const transBtn = () => walk(tree).find((n) => cls(n).split(' ').includes('dshm-lyr-transbtn'));
+    check(P + '双语歌词头部显示偏移步进器与「译」开关，行内展示副行翻译',
+      !!offGroup() && !!transBtn() && textOf(lines()[0]).includes('你好') && textOf(lines()[1]).includes('世界')
+      && cls(lines()[1]).includes('dshm-lyric-line-active'));
+
+    /* +0.2s 点两次 → 每次点后重渲染取新闭包得到 +0.4s：position=5.1 按 effPos=4.7（+0.2 容差=4.9 < 5）回落到第 0 句；点击跳转 1+0.4=1.4s */
+    walk(offGroup()).filter((n) => n.type === 'button')[2].props.onClick();
+    tree = renderLyr(5.1);
+    walk(offGroup()).filter((n) => n.type === 'button')[2].props.onClick();
+    tree = renderLyr(5.1);
+    lines()[0].props.onClick();
+    const savedPrefs = JSON.parse(localStorage.getItem('dsh-music.prefs') || '{}');
+    check(P + '偏移 +0.4s 持久化并驱动高亮与点击跳转，且 PlayBar / MiniPlayer / 聊天栏同步生效',
+      savedPrefs.lyricOffsets && savedPrefs.lyricOffsets['lyr-off-1'] === 0.4
+      && cls(lines()[0]).includes('dshm-lyric-line-active') && !cls(lines()[1]).includes('dshm-lyric-line-active')
+      && Math.abs((sought[0] || 0) - 1.4) < 0.001,
+      JSON.stringify({ savedPrefs: savedPrefs.lyricOffsets, sought }));
+
+    /* 四端联动验证（PlayBar / MiniPlayer / ComposerLyrics 处于 position=5.1 + offset=+0.4 时同停在第 0 句 Hello） */
+    const pbTree = expand(React.createElement(PlayBar, {
+      ...baseProps, player: playerStub, lyrics: { load() {} }, useLyrics: (sel) => sel(biSnap),
+      usePlayer: (sel) => sel({ track: trk, position: 5.1, duration: 200, playing: false, volume: 1, muted: false, shuffle: false, repeat: 'off', queue: [trk], queueIndex: 0 }),
+      openNow: noop, openLyricsFix: noop, openArtistPage: noop, miniHidden: false, setMiniHidden: noop,
+    }));
+    const mpTree = expand(React.createElement(MiniPlayer, {
+      ...baseProps, player: playerStub, lyrics: { load() {} },
+      usePlayer: (sel) => sel({ track: trk, position: 5.1, duration: 200, playing: false, volume: 1, muted: false, shuffle: false, repeat: 'off', queue: [trk], queueIndex: 0 }),
+      useUi: (sel) => sel({ panelOpen: false, miniHidden: false, miniCollapsed: false, composerControls: false }),
+      useLyrics: (sel) => sel(biSnap), openNow: noop, openLyricsFix: noop, openArtistPage: noop, setMiniHidden: noop, setMiniCollapsed: noop, publishRect: noop,
+    }));
+    const clTree = expand(React.createElement(ComposerLyrics, {
+      t: (k) => k, player: playerStub, lyrics: { load() {} }, openNow: noop, coverAccent: null,
+      usePlayer: (sel) => sel({ track: trk, position: 5.1, playing: false }),
+      useUi: (sel) => sel({ composerLyrics: true, noTint: false }),
+      useLyrics: (sel) => sel(biSnap),
+    }));
+    const pbText = textOf(walk(pbTree).find((n) => cls(n).includes('dshm-playbar-lyric-current')) || pbTree);
+    const mpActive = walk(mpTree).find((n) => cls(n).split(' ').includes('dshm-mini-lyric-on'));
+    const clLine = walk(clTree).find((n) => cls(n).split(' ').includes('dshm-cl-line'));
+    check(P + 'PlayBar / MiniPlayer / ComposerLyrics 同步按单曲偏移高亮第 0 句',
+      pbText.includes('Hello') && !pbText.includes('World')
+      && !!mpActive && textOf(mpActive) === 'Hello'
+      && !!clLine && textOf(clLine) === 'Hello',
+      JSON.stringify([pbText, mpActive && textOf(mpActive), clLine && textOf(clLine)]));
+
+    /* 关闭「译」隐藏副行并持久化，归零按钮清掉该曲偏移；window 窗台阴影与中英键就位 */
+    transBtn().props.onClick();
+    tree = renderLyr(5.1);
+    const offResetBtn = walk(offGroup()).filter((n) => n.type === 'button')[1];
+    offResetBtn.props.onClick();
+    const afterReset = JSON.parse(localStorage.getItem('dsh-music.prefs') || '{}');
+    check(P + '关闭双语「译」即隐去翻译行并记忆偏好，点中段读数即归零清空',
+      !textOf(lines()[0]).includes('你好') && afterReset.lyricTrans === false && !afterReset.lyricOffsets
+      && /inset 0 1px 0 rgba\(255,255,255,\.14\)/.test(src)
+      && ['lyricOffsetEarly', 'lyricOffsetLate', 'lyricOffsetReset', 'lyricOffsetAria', 'lyricTransShort', 'lyricTransShow', 'lyricTransHide']
+        .every((k) => (src.match(new RegExp('\\b' + k + ": '[^']+',", 'g')) || []).length === 2));
+  } finally {
+    if (keepPrefs == null) localStorage.removeItem('dsh-music.prefs');
+    else localStorage.setItem('dsh-music.prefs', keepPrefs);
   }
 }
 

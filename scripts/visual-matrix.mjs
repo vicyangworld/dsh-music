@@ -523,11 +523,12 @@ function startMockServer(reactScripts) {
     if (p === '/dsh-music/api/lyrics') {
       return json({
         synced: true,
+        hasTrans: true,
         source: 'amll',
         lines: [
-          { time: 0, text: '故事的小黄花', words: [{ t: 0, d: 0.8, text: '故事' }, { t: 0.8, d: 0.5, text: '的' }, { t: 1.3, d: 1.2, text: '小黄花' }] },
-          { time: 4, text: '从出生那年就飘着' },
-          { time: 8, text: '童年的荡秋千 随记忆一直晃到现在' },
+          { time: 0, text: '故事的小黄花', trans: 'Little yellow flowers from a story', words: [{ t: 0, d: 0.8, text: '故事' }, { t: 0.8, d: 0.5, text: '的' }, { t: 1.3, d: 1.2, text: '小黄花' }] },
+          { time: 4, text: '从出生那年就飘着', trans: 'Floating in the breeze since the year I was born' },
+          { time: 8, text: '童年的荡秋千 随记忆一直晃到现在', trans: 'Childhood swings swaying through memory until today' },
         ],
       })
     }

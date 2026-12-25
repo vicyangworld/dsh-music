@@ -1669,6 +1669,8 @@
       const playing = usePlayer((s) => s.playing);
       const trackId = track ? track.id : null;
       const snap = useLyrics((s) => (s.trackId === trackId ? s : null));
+      const [lyricOffset, setLyricOffset] = useLyricOffset(trackId);
+      const [showTrans, setShowTrans] = useLyricTrans();
       const [fixOpen, setFixOpen] = useState(false);
       useEffect(() => { setFixOpen(false); }, [trackId]);
 
@@ -1679,12 +1681,13 @@
       /* 用户刚点了某一句：短暂忽略自动滚动，免得歌词框在 seek 后「抢」回位置 */
       const seekHoldRef = useRef(0);
       const lines = snap && snap.data && snap.data.synced ? snap.data.lines : null;
+      const effPos = position - lyricOffset;
       let activeIdx = -1;
       if (lines && lines.length) {
         for (let i = 0; i < lines.length; i++) {
           const tm = lines[i].time;
           if (tm == null) continue;
-          if (position + 0.2 >= tm) activeIdx = i;
+          if (effPos + 0.2 >= tm) activeIdx = i;
           else break;
         }
       }
@@ -1702,17 +1705,19 @@
       /* §3.15：当前句带词级时间才需要细时钟（位置更新之间的外推） */
       const activeWords = lines && activeIdx >= 0 ? lines[activeIdx].words : null;
       const fine = useFinePosition(position, playing, Array.isArray(activeWords) && activeWords.length > 0);
+      const effFine = fine - lyricOffset;
 
       if (!track || !snap) return null;
 
-      /* 点击任意一句 → 跳到那句的时间。这是所有歌词界面的第一直觉。 */
+      /* 点击任意一句 → 跳到那句的时间（含本曲偏移）。这是所有歌词界面的第一直觉。 */
       const playerApi = player || (usePlayer && usePlayer.getSnapshot ? usePlayer.getSnapshot() : null);
       function seekTo(line) {
         if (line.time == null || !playerApi || typeof playerApi.seek !== 'function') return;
         seekHoldRef.current = Date.now() + 900;
-        playerApi.seek(line.time);
+        playerApi.seek(Math.max(0, line.time + lyricOffset));
       }
 
+      const hasTrans = !!(lines && lines.length && ((snap.data && snap.data.hasTrans) || lines.some((l) => l && l.trans)));
       let body;
       if (snap.status === 'loading') {
         body = h('div', { className: 'dshm-lyrics-hint' }, t('lyricsLoading'));
@@ -1748,9 +1753,11 @@
             'aria-current': i === activeIdx ? 'true' : undefined,
             disabled: line.time == null,
             onClick: () => seekTo(line),
-          }, i === activeIdx && Array.isArray(line.words) && line.words.length
-            ? h(LyricWords, { words: line.words, pos: fine })
-            : (line.text || '♪'))));
+          },
+            i === activeIdx && Array.isArray(line.words) && line.words.length
+              ? h(LyricWords, { words: line.words, pos: effFine })
+              : (line.text || '♪'),
+            showTrans && line.trans ? h('span', { className: 'dshm-lyric-trans' }, line.trans) : null)));
       } else if (snap.data && snap.data.plain) {
         body = h('div', { className: 'dshm-plain-lyrics' }, snap.data.plain);
       } else {
@@ -1762,8 +1769,9 @@
       const picked = !!(snap.data && snap.data.picked);
       const openFix = () => setFixOpen(true);
       const sourceLabel = hasLyrics ? lyricsSourceLabel(snap.data.source, t) : '';
+      const offText = lyricOffset === 0 ? '0s' : (lyricOffset > 0 ? '+' : '−') + Math.abs(lyricOffset).toFixed(1) + 's';
       return h('section', { className: 'dshm-lyrics', 'aria-label': t('lyricsTitle') },
-        /* 头部一行：来源 → 「歌词不对？」→ 已修正 / 撤销 → （右）点击跳转提示（紧凑抬头：不重复标题，入口是透明小字按钮） */
+        /* 头部一行：来源 → 「歌词不对？」→ 偏移 / 双语译 → 已修正 / 撤销 → （右）点击跳转提示（紧凑抬头：不重复标题，入口是透明小字按钮） */
         h('div', { className: 'dshm-lyrics-head dshm-lyrics-head-bare' },
           hasLyrics
             ? h('span', { className: 'dshm-source-chip', title: t('lyricsSource') + ' · ' + sourceLabel }, sourceLabel)
@@ -1773,6 +1781,33 @@
               type: 'button', className: 'dshm-lyricsfix-open', onClick: openFix,
               'aria-label': t('lyricsFixOpenAria'), title: t('lyricsFixOpen'),
             }, t('lyricsFixOpen'))
+            : null,
+          synced
+            ? h('span', { className: 'dshm-lyr-offset', role: 'group', 'aria-label': fmt(t('lyricOffsetAria'), { offset: offText }), 'data-offset': String(lyricOffset) },
+              h('button', {
+                type: 'button', className: 'dshm-lyr-offbtn', disabled: lyricOffset <= -5,
+                title: t('lyricOffsetEarly'), 'aria-label': t('lyricOffsetEarly'),
+                onClick: () => setLyricOffset(lyricOffset - 0.2),
+              }, '−'),
+              h('button', {
+                type: 'button', className: cx('dshm-lyr-offval', lyricOffset !== 0 && 'dshm-lyr-offval-on'), disabled: lyricOffset === 0,
+                title: t('lyricOffsetReset'), 'aria-label': fmt(t('lyricOffsetAria'), { offset: offText }),
+                onClick: () => setLyricOffset(0),
+              }, offText),
+              h('button', {
+                type: 'button', className: 'dshm-lyr-offbtn', disabled: lyricOffset >= 5,
+                title: t('lyricOffsetLate'), 'aria-label': t('lyricOffsetLate'),
+                onClick: () => setLyricOffset(lyricOffset + 0.2),
+              }, '+'))
+            : null,
+          hasTrans
+            ? h('button', {
+              type: 'button', className: cx('dshm-chipbtn', 'dshm-lyr-transbtn', showTrans && 'dshm-chipbtn-on'),
+              'aria-pressed': showTrans,
+              title: t(showTrans ? 'lyricTransHide' : 'lyricTransShow'),
+              'aria-label': t(showTrans ? 'lyricTransHide' : 'lyricTransShow'),
+              onClick: () => setShowTrans(!showTrans),
+            }, t('lyricTransShort'))
             : null,
           picked ? h('span', { className: 'dshm-source-chip dshm-source-chip-picked', title: t('lyricsFixPickedHint') }, t('lyricsFixPicked')) : null,
           picked ? h('button', {

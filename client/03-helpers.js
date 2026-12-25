@@ -562,6 +562,62 @@
     function isMysteryOf(bb, item) {
       return !!(bb && bb.enabled && item && whyOf(item).kind === 'surprise' && !bb.revealed.includes(likeKey(item)));
     }
+    /* 路线图第三期：单曲歌词偏移（−5.0s ~ +5.0s，步长 0.2s，LRU 记最近 120 首）与双语翻译开关（默认开） */
+    const lyricPrefsListeners = new Set();
+    function clampLyricOffset(sec) {
+      const n = Math.round(Number(sec || 0) * 5) / 5;
+      return !Number.isFinite(n) || Math.abs(n) < 0.01 ? 0 : Math.max(-5, Math.min(5, n));
+    }
+    function readLyricOffset(trackId) {
+      if (!trackId) return 0;
+      const map = readPrefs().lyricOffsets;
+      return map && typeof map === 'object' ? clampLyricOffset(map[trackId]) : 0;
+    }
+    function writeLyricOffset(trackId, sec) {
+      if (!trackId) return 0;
+      const v = clampLyricOffset(sec);
+      const prev = readPrefs().lyricOffsets;
+      const next = {};
+      if (prev && typeof prev === 'object') {
+        for (const k of Object.keys(prev)) {
+          if (k !== trackId && clampLyricOffset(prev[k]) !== 0) next[k] = clampLyricOffset(prev[k]);
+        }
+      }
+      if (v !== 0) next[trackId] = v;
+      const keys = Object.keys(next);
+      while (keys.length > 120) delete next[keys.shift()];
+      writePrefs({ lyricOffsets: keys.length ? next : undefined });
+      for (const fn of lyricPrefsListeners) { try { fn(); } catch { /* ignore */ } }
+      return v;
+    }
+    function readLyricTrans() { return readPrefs().lyricTrans !== false; }
+    function writeLyricTrans(on) {
+      writePrefs({ lyricTrans: !!on });
+      for (const fn of lyricPrefsListeners) { try { fn(); } catch { /* ignore */ } }
+      return !!on;
+    }
+    function notifyLyricPrefs() {
+      for (const fn of lyricPrefsListeners) { try { fn(); } catch { /* ignore */ } }
+    }
+    function useLyricOffset(trackId) {
+      const [, bump] = useState(0);
+      useEffect(() => {
+        const fn = () => bump((n) => n + 1);
+        lyricPrefsListeners.add(fn);
+        return () => { lyricPrefsListeners.delete(fn); };
+      }, []);
+      return [readLyricOffset(trackId), (sec) => writeLyricOffset(trackId, sec)];
+    }
+    function useLyricTrans() {
+      const [on, setOn] = useState(readLyricTrans);
+      useEffect(() => {
+        const fn = () => setOn(readLyricTrans());
+        lyricPrefsListeners.add(fn);
+        setOn(readLyricTrans());
+        return () => { lyricPrefsListeners.delete(fn); };
+      }, []);
+      return [on, writeLyricTrans];
+    }
 
     /** Minimal observable store: getSnapshot + subscribe, immutable updates. */
     function createStore(initial) {

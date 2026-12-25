@@ -245,7 +245,7 @@
 .dshm-skel-row{display:flex;gap:12px;align-items:center;padding:8px;}
 .dshm-skel-box{border-radius:8px;background:var(--dsw-alias-bg-skeleton);animation:dshm-pulse 1.4s ease-in-out infinite;}
 .dshm-now{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;width:100%;max-width:var(--dshm-axis);margin:0 auto;padding:0 var(--dshm-pad);overflow:hidden;}
-.dshm-now-glow{position:absolute;inset:-40px;pointer-events:none;z-index:0;opacity:.085;filter:blur(72px) saturate(1.15);transform:scale(1.15);background-position:center;background-size:cover;mask-image:radial-gradient(ellipse 68% 64% at 28% 46%,#000 0%,transparent 74%);}
+.dshm-now-glow{position:absolute;inset:-40px;pointer-events:none;z-index:0;opacity:.085;filter:blur(72px) saturate(1.15);transform:scale(1.15);background-position:center;background-size:cover;mask-image:radial-gradient(ellipse 72% 68% at 28% 46%,#000 0%,transparent 76%);transition:background-image .6s ease,opacity .6s ease;}
 /* §3.13 封面取色：取到主色 → 正在播放页背景一层低饱和渐变（主色先朝页面底色靠 72%，再压到 22%），迷你条的底纹换成同一份；
    进度 / 音量条的填充 = 主色 60% + 文字色 40%（明暗两种模式下都和轨道拉得开）。对比度的算式在 client-render-smoke §3.13 段：
    染色最浓处主文字 ≥ 7、次文字 ≥ 4.5、辅助文字 ≥ 3。取不到色（黑白封面 / 读不出来）两处都不挂 --dshm-ac，回到主题品牌色。 */
@@ -257,7 +257,7 @@
 .dshm-now-stage{position:relative;z-index:1;flex:1;min-height:0;display:grid;grid-template-columns:minmax(280px,380px) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:stretch;padding:18px 0 8px;}
 .dshm-now-side{display:flex;flex-direction:column;gap:14px;min-width:0;align-self:center;position:sticky;top:0;}
 .dshm-now-hero{display:flex;flex-direction:column;gap:16px;min-width:0;}
-.dshm-now-cover{width:100%;max-width:340px;aspect-ratio:1;height:auto;border-radius:14px;box-shadow:0 14px 38px var(--dsw-alias-bg-mask-2);border:1px solid var(--dsw-alias-border-l1);}
+.dshm-now-cover{width:100%;max-width:340px;aspect-ratio:1;height:auto;border-radius:16px;box-shadow:0 18px 44px -10px var(--dsw-alias-bg-mask-2),0 2px 10px var(--dsw-alias-bg-mask-1),inset 0 1px 0 rgba(255,255,255,.14);border:1px solid var(--dsw-alias-border-l1);}
 .dshm-now-meta{min-width:0;display:flex;flex-direction:column;gap:10px;}
 .dshm-now-title{font-size:22px;font-weight:680;margin:0;line-height:1.28;letter-spacing:-.2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
 .dshm-now-sub{font-size:13px;color:var(--dsw-alias-label-secondary);margin:0;}
@@ -1452,6 +1452,21 @@
 /* §3.15 逐字高亮：只在带词级时间的当前句里出现。底字 = 还没唱到的颜色；盖在上面的一份同文字的「已唱」层跟当前句的颜色走，按进度从左往右露出 */
 .dshm-word{position:relative;display:inline-block;}
 .dshm-lyric-line-active .dshm-word{color:var(--dsw-alias-label-tertiary);}
+.dshm-lyric-trans{display:block;font-size:12.5px;line-height:1.45;font-weight:400;color:var(--dsw-alias-label-secondary);margin-top:2px;opacity:.88;}
+.dshm-lyric-line-active .dshm-lyric-trans{font-size:13.5px;opacity:.96;}
+.dshm-pop .dshm-lyric-trans{font-size:11.5px;}
+.dshm-pop .dshm-lyric-line-active .dshm-lyric-trans{font-size:12px;}
+.dshm-lyr-offset{display:inline-flex;align-items:center;border:1px solid var(--dsw-alias-border-l1);border-radius:99px;background:var(--dsw-alias-bg-layer-2);overflow:hidden;height:20px;}
+.dshm-lyr-offbtn,.dshm-lyr-offval{appearance:none;border:0;background:transparent;font:inherit;font-size:11px;line-height:1;color:var(--dsw-alias-label-secondary);cursor:pointer;padding:0 6px;height:100%;display:inline-flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums;}
+.dshm-lyr-offval{padding:0 5px;color:var(--dsw-alias-label-tertiary);border-left:1px solid var(--dsw-alias-border-l1);border-right:1px solid var(--dsw-alias-border-l1);}
+.dshm-lyr-offval-on{color:var(--dsw-alias-brand-text);font-weight:600;}
+.dshm-lyr-offbtn:hover:not(:disabled),.dshm-lyr-offval:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);}
+.dshm-lyr-offbtn:disabled{opacity:.38;cursor:default;}
+.dshm-lyr-offval:disabled{opacity:.78;cursor:default;}
+.dshm-lyr-transbtn{padding:1px 7px;font-size:11px;line-height:16px;border-radius:99px;min-height:20px;}
+.dshm-pop .dshm-lyr-offset{height:18px;}
+.dshm-pop .dshm-lyr-offbtn,.dshm-pop .dshm-lyr-offval{font-size:10.5px;padding:0 5px;}
+.dshm-pop .dshm-lyr-transbtn{font-size:10.5px;line-height:15px;padding:0 6px;min-height:18px;}
 .dshm-word-fill{position:absolute;inset:0;color:inherit;pointer-events:none;user-select:none;transition:clip-path 80ms linear;}
 .dshm-plain-lyrics{white-space:pre-wrap;color:var(--dsw-alias-label-secondary);line-height:1.8;padding:6px 10px;font-size:13px;}
 .dshm-lyrics-tip{color:var(--dsw-alias-label-tertiary);font-size:12px;padding:6px 10px;}

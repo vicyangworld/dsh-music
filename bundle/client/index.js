@@ -504,6 +504,13 @@ window.__ModuleLoader__.load({
       lyricsSourceWeb: '联网补齐',
       lyricsSourceManual: '手动修正',
       lyricsSource: '歌词来源',
+      lyricOffsetEarly: '提前 0.2 秒（歌词慢了点这里）',
+      lyricOffsetLate: '推迟 0.2 秒（歌词快了点这里）',
+      lyricOffsetReset: '点击恢复 0 秒偏移',
+      lyricOffsetAria: '歌词时间微调，当前 {offset}',
+      lyricTransShort: '译',
+      lyricTransShow: '显示双语翻译',
+      lyricTransHide: '隐藏双语翻译',
       lyricsFixOpen: '歌词不对？',
       lyricsFixOpenAria: '反馈或修正这首歌词',
       lyricsFixManualEntry: '手动贴歌词',
@@ -1620,6 +1627,13 @@ window.__ModuleLoader__.load({
       lyricsSourceWeb: 'Web lookup',
       lyricsSourceManual: 'Manual edit',
       lyricsSource: 'Lyrics source',
+      lyricOffsetEarly: '0.2s earlier (lyrics lag)',
+      lyricOffsetLate: '0.2s later (lyrics lead)',
+      lyricOffsetReset: 'Click to reset offset to 0s',
+      lyricOffsetAria: 'Lyric timing offset, {offset}',
+      lyricTransShort: 'Tr',
+      lyricTransShow: 'Show translation',
+      lyricTransHide: 'Hide translation',
       lyricsFixOpen: 'Wrong lyrics?',
       lyricsFixOpenAria: 'Report or fix these lyrics',
       lyricsFixManualEntry: 'Paste lyrics',
@@ -2837,6 +2851,62 @@ window.__ModuleLoader__.load({
     function isMysteryOf(bb, item) {
       return !!(bb && bb.enabled && item && whyOf(item).kind === 'surprise' && !bb.revealed.includes(likeKey(item)));
     }
+    /* 路线图第三期：单曲歌词偏移（−5.0s ~ +5.0s，步长 0.2s，LRU 记最近 120 首）与双语翻译开关（默认开） */
+    const lyricPrefsListeners = new Set();
+    function clampLyricOffset(sec) {
+      const n = Math.round(Number(sec || 0) * 5) / 5;
+      return !Number.isFinite(n) || Math.abs(n) < 0.01 ? 0 : Math.max(-5, Math.min(5, n));
+    }
+    function readLyricOffset(trackId) {
+      if (!trackId) return 0;
+      const map = readPrefs().lyricOffsets;
+      return map && typeof map === 'object' ? clampLyricOffset(map[trackId]) : 0;
+    }
+    function writeLyricOffset(trackId, sec) {
+      if (!trackId) return 0;
+      const v = clampLyricOffset(sec);
+      const prev = readPrefs().lyricOffsets;
+      const next = {};
+      if (prev && typeof prev === 'object') {
+        for (const k of Object.keys(prev)) {
+          if (k !== trackId && clampLyricOffset(prev[k]) !== 0) next[k] = clampLyricOffset(prev[k]);
+        }
+      }
+      if (v !== 0) next[trackId] = v;
+      const keys = Object.keys(next);
+      while (keys.length > 120) delete next[keys.shift()];
+      writePrefs({ lyricOffsets: keys.length ? next : undefined });
+      for (const fn of lyricPrefsListeners) { try { fn(); } catch { /* ignore */ } }
+      return v;
+    }
+    function readLyricTrans() { return readPrefs().lyricTrans !== false; }
+    function writeLyricTrans(on) {
+      writePrefs({ lyricTrans: !!on });
+      for (const fn of lyricPrefsListeners) { try { fn(); } catch { /* ignore */ } }
+      return !!on;
+    }
+    function notifyLyricPrefs() {
+      for (const fn of lyricPrefsListeners) { try { fn(); } catch { /* ignore */ } }
+    }
+    function useLyricOffset(trackId) {
+      const [, bump] = useState(0);
+      useEffect(() => {
+        const fn = () => bump((n) => n + 1);
+        lyricPrefsListeners.add(fn);
+        return () => { lyricPrefsListeners.delete(fn); };
+      }, []);
+      return [readLyricOffset(trackId), (sec) => writeLyricOffset(trackId, sec)];
+    }
+    function useLyricTrans() {
+      const [on, setOn] = useState(readLyricTrans);
+      useEffect(() => {
+        const fn = () => setOn(readLyricTrans());
+        lyricPrefsListeners.add(fn);
+        setOn(readLyricTrans());
+        return () => { lyricPrefsListeners.delete(fn); };
+      }, []);
+      return [on, writeLyricTrans];
+    }
 
     /** Minimal observable store: getSnapshot + subscribe, immutable updates. */
     function createStore(initial) {
@@ -3524,7 +3594,7 @@ window.__ModuleLoader__.load({
 .dshm-skel-row{display:flex;gap:12px;align-items:center;padding:8px;}
 .dshm-skel-box{border-radius:8px;background:var(--dsw-alias-bg-skeleton);animation:dshm-pulse 1.4s ease-in-out infinite;}
 .dshm-now{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;width:100%;max-width:var(--dshm-axis);margin:0 auto;padding:0 var(--dshm-pad);overflow:hidden;}
-.dshm-now-glow{position:absolute;inset:-40px;pointer-events:none;z-index:0;opacity:.085;filter:blur(72px) saturate(1.15);transform:scale(1.15);background-position:center;background-size:cover;mask-image:radial-gradient(ellipse 68% 64% at 28% 46%,#000 0%,transparent 74%);}
+.dshm-now-glow{position:absolute;inset:-40px;pointer-events:none;z-index:0;opacity:.085;filter:blur(72px) saturate(1.15);transform:scale(1.15);background-position:center;background-size:cover;mask-image:radial-gradient(ellipse 72% 68% at 28% 46%,#000 0%,transparent 76%);transition:background-image .6s ease,opacity .6s ease;}
 /* §3.13 封面取色：取到主色 → 正在播放页背景一层低饱和渐变（主色先朝页面底色靠 72%，再压到 22%），迷你条的底纹换成同一份；
    进度 / 音量条的填充 = 主色 60% + 文字色 40%（明暗两种模式下都和轨道拉得开）。对比度的算式在 client-render-smoke §3.13 段：
    染色最浓处主文字 ≥ 7、次文字 ≥ 4.5、辅助文字 ≥ 3。取不到色（黑白封面 / 读不出来）两处都不挂 --dshm-ac，回到主题品牌色。 */
@@ -3536,7 +3606,7 @@ window.__ModuleLoader__.load({
 .dshm-now-stage{position:relative;z-index:1;flex:1;min-height:0;display:grid;grid-template-columns:minmax(280px,380px) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:stretch;padding:18px 0 8px;}
 .dshm-now-side{display:flex;flex-direction:column;gap:14px;min-width:0;align-self:center;position:sticky;top:0;}
 .dshm-now-hero{display:flex;flex-direction:column;gap:16px;min-width:0;}
-.dshm-now-cover{width:100%;max-width:340px;aspect-ratio:1;height:auto;border-radius:14px;box-shadow:0 14px 38px var(--dsw-alias-bg-mask-2);border:1px solid var(--dsw-alias-border-l1);}
+.dshm-now-cover{width:100%;max-width:340px;aspect-ratio:1;height:auto;border-radius:16px;box-shadow:0 18px 44px -10px var(--dsw-alias-bg-mask-2),0 2px 10px var(--dsw-alias-bg-mask-1),inset 0 1px 0 rgba(255,255,255,.14);border:1px solid var(--dsw-alias-border-l1);}
 .dshm-now-meta{min-width:0;display:flex;flex-direction:column;gap:10px;}
 .dshm-now-title{font-size:22px;font-weight:680;margin:0;line-height:1.28;letter-spacing:-.2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
 .dshm-now-sub{font-size:13px;color:var(--dsw-alias-label-secondary);margin:0;}
@@ -4731,6 +4801,21 @@ window.__ModuleLoader__.load({
 /* §3.15 逐字高亮：只在带词级时间的当前句里出现。底字 = 还没唱到的颜色；盖在上面的一份同文字的「已唱」层跟当前句的颜色走，按进度从左往右露出 */
 .dshm-word{position:relative;display:inline-block;}
 .dshm-lyric-line-active .dshm-word{color:var(--dsw-alias-label-tertiary);}
+.dshm-lyric-trans{display:block;font-size:12.5px;line-height:1.45;font-weight:400;color:var(--dsw-alias-label-secondary);margin-top:2px;opacity:.88;}
+.dshm-lyric-line-active .dshm-lyric-trans{font-size:13.5px;opacity:.96;}
+.dshm-pop .dshm-lyric-trans{font-size:11.5px;}
+.dshm-pop .dshm-lyric-line-active .dshm-lyric-trans{font-size:12px;}
+.dshm-lyr-offset{display:inline-flex;align-items:center;border:1px solid var(--dsw-alias-border-l1);border-radius:99px;background:var(--dsw-alias-bg-layer-2);overflow:hidden;height:20px;}
+.dshm-lyr-offbtn,.dshm-lyr-offval{appearance:none;border:0;background:transparent;font:inherit;font-size:11px;line-height:1;color:var(--dsw-alias-label-secondary);cursor:pointer;padding:0 6px;height:100%;display:inline-flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums;}
+.dshm-lyr-offval{padding:0 5px;color:var(--dsw-alias-label-tertiary);border-left:1px solid var(--dsw-alias-border-l1);border-right:1px solid var(--dsw-alias-border-l1);}
+.dshm-lyr-offval-on{color:var(--dsw-alias-brand-text);font-weight:600;}
+.dshm-lyr-offbtn:hover:not(:disabled),.dshm-lyr-offval:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);}
+.dshm-lyr-offbtn:disabled{opacity:.38;cursor:default;}
+.dshm-lyr-offval:disabled{opacity:.78;cursor:default;}
+.dshm-lyr-transbtn{padding:1px 7px;font-size:11px;line-height:16px;border-radius:99px;min-height:20px;}
+.dshm-pop .dshm-lyr-offset{height:18px;}
+.dshm-pop .dshm-lyr-offbtn,.dshm-pop .dshm-lyr-offval{font-size:10.5px;padding:0 5px;}
+.dshm-pop .dshm-lyr-transbtn{font-size:10.5px;line-height:15px;padding:0 6px;min-height:18px;}
 .dshm-word-fill{position:absolute;inset:0;color:inherit;pointer-events:none;user-select:none;transition:clip-path 80ms linear;}
 .dshm-plain-lyrics{white-space:pre-wrap;color:var(--dsw-alias-label-secondary);line-height:1.8;padding:6px 10px;font-size:13px;}
 .dshm-lyrics-tip{color:var(--dsw-alias-label-tertiary);font-size:12px;padding:6px 10px;}
@@ -18783,6 +18868,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const playing = usePlayer((s) => s.playing);
       const trackId = track ? track.id : null;
       const snap = useLyrics((s) => (s.trackId === trackId ? s : null));
+      const [lyricOffset, setLyricOffset] = useLyricOffset(trackId);
+      const [showTrans, setShowTrans] = useLyricTrans();
       const [fixOpen, setFixOpen] = useState(false);
       useEffect(() => { setFixOpen(false); }, [trackId]);
 
@@ -18793,12 +18880,13 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       /* 用户刚点了某一句：短暂忽略自动滚动，免得歌词框在 seek 后「抢」回位置 */
       const seekHoldRef = useRef(0);
       const lines = snap && snap.data && snap.data.synced ? snap.data.lines : null;
+      const effPos = position - lyricOffset;
       let activeIdx = -1;
       if (lines && lines.length) {
         for (let i = 0; i < lines.length; i++) {
           const tm = lines[i].time;
           if (tm == null) continue;
-          if (position + 0.2 >= tm) activeIdx = i;
+          if (effPos + 0.2 >= tm) activeIdx = i;
           else break;
         }
       }
@@ -18816,17 +18904,19 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       /* §3.15：当前句带词级时间才需要细时钟（位置更新之间的外推） */
       const activeWords = lines && activeIdx >= 0 ? lines[activeIdx].words : null;
       const fine = useFinePosition(position, playing, Array.isArray(activeWords) && activeWords.length > 0);
+      const effFine = fine - lyricOffset;
 
       if (!track || !snap) return null;
 
-      /* 点击任意一句 → 跳到那句的时间。这是所有歌词界面的第一直觉。 */
+      /* 点击任意一句 → 跳到那句的时间（含本曲偏移）。这是所有歌词界面的第一直觉。 */
       const playerApi = player || (usePlayer && usePlayer.getSnapshot ? usePlayer.getSnapshot() : null);
       function seekTo(line) {
         if (line.time == null || !playerApi || typeof playerApi.seek !== 'function') return;
         seekHoldRef.current = Date.now() + 900;
-        playerApi.seek(line.time);
+        playerApi.seek(Math.max(0, line.time + lyricOffset));
       }
 
+      const hasTrans = !!(lines && lines.length && ((snap.data && snap.data.hasTrans) || lines.some((l) => l && l.trans)));
       let body;
       if (snap.status === 'loading') {
         body = h('div', { className: 'dshm-lyrics-hint' }, t('lyricsLoading'));
@@ -18862,9 +18952,11 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             'aria-current': i === activeIdx ? 'true' : undefined,
             disabled: line.time == null,
             onClick: () => seekTo(line),
-          }, i === activeIdx && Array.isArray(line.words) && line.words.length
-            ? h(LyricWords, { words: line.words, pos: fine })
-            : (line.text || '♪'))));
+          },
+            i === activeIdx && Array.isArray(line.words) && line.words.length
+              ? h(LyricWords, { words: line.words, pos: effFine })
+              : (line.text || '♪'),
+            showTrans && line.trans ? h('span', { className: 'dshm-lyric-trans' }, line.trans) : null)));
       } else if (snap.data && snap.data.plain) {
         body = h('div', { className: 'dshm-plain-lyrics' }, snap.data.plain);
       } else {
@@ -18876,8 +18968,9 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const picked = !!(snap.data && snap.data.picked);
       const openFix = () => setFixOpen(true);
       const sourceLabel = hasLyrics ? lyricsSourceLabel(snap.data.source, t) : '';
+      const offText = lyricOffset === 0 ? '0s' : (lyricOffset > 0 ? '+' : '−') + Math.abs(lyricOffset).toFixed(1) + 's';
       return h('section', { className: 'dshm-lyrics', 'aria-label': t('lyricsTitle') },
-        /* 头部一行：来源 → 「歌词不对？」→ 已修正 / 撤销 → （右）点击跳转提示（紧凑抬头：不重复标题，入口是透明小字按钮） */
+        /* 头部一行：来源 → 「歌词不对？」→ 偏移 / 双语译 → 已修正 / 撤销 → （右）点击跳转提示（紧凑抬头：不重复标题，入口是透明小字按钮） */
         h('div', { className: 'dshm-lyrics-head dshm-lyrics-head-bare' },
           hasLyrics
             ? h('span', { className: 'dshm-source-chip', title: t('lyricsSource') + ' · ' + sourceLabel }, sourceLabel)
@@ -18887,6 +18980,33 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
               type: 'button', className: 'dshm-lyricsfix-open', onClick: openFix,
               'aria-label': t('lyricsFixOpenAria'), title: t('lyricsFixOpen'),
             }, t('lyricsFixOpen'))
+            : null,
+          synced
+            ? h('span', { className: 'dshm-lyr-offset', role: 'group', 'aria-label': fmt(t('lyricOffsetAria'), { offset: offText }), 'data-offset': String(lyricOffset) },
+              h('button', {
+                type: 'button', className: 'dshm-lyr-offbtn', disabled: lyricOffset <= -5,
+                title: t('lyricOffsetEarly'), 'aria-label': t('lyricOffsetEarly'),
+                onClick: () => setLyricOffset(lyricOffset - 0.2),
+              }, '−'),
+              h('button', {
+                type: 'button', className: cx('dshm-lyr-offval', lyricOffset !== 0 && 'dshm-lyr-offval-on'), disabled: lyricOffset === 0,
+                title: t('lyricOffsetReset'), 'aria-label': fmt(t('lyricOffsetAria'), { offset: offText }),
+                onClick: () => setLyricOffset(0),
+              }, offText),
+              h('button', {
+                type: 'button', className: 'dshm-lyr-offbtn', disabled: lyricOffset >= 5,
+                title: t('lyricOffsetLate'), 'aria-label': t('lyricOffsetLate'),
+                onClick: () => setLyricOffset(lyricOffset + 0.2),
+              }, '+'))
+            : null,
+          hasTrans
+            ? h('button', {
+              type: 'button', className: cx('dshm-chipbtn', 'dshm-lyr-transbtn', showTrans && 'dshm-chipbtn-on'),
+              'aria-pressed': showTrans,
+              title: t(showTrans ? 'lyricTransHide' : 'lyricTransShow'),
+              'aria-label': t(showTrans ? 'lyricTransHide' : 'lyricTransShow'),
+              onClick: () => setShowTrans(!showTrans),
+            }, t('lyricTransShort'))
             : null,
           picked ? h('span', { className: 'dshm-source-chip dshm-source-chip-picked', title: t('lyricsFixPickedHint') }, t('lyricsFixPicked')) : null,
           picked ? h('button', {
@@ -19384,10 +19504,12 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const frac = duration > 0 ? Math.max(0, Math.min(1, position / duration)) : 0;
       const artist = track.artist || '';
       const titleText = track.title || t('untitled');
-      /* 当前歌词行：与迷你条 / 正在播放页同一算法（position + 0.2s 容差，取最后一条已到时间的行） */
+      /* 当前歌词行：与迷你条 / 正在播放页同一算法（position - lyricOffset + 0.2s 容差，取最后一条已到时间的行） */
+      const [lyricOffset] = useLyricOffset(trackId);
+      const effPos = position - lyricOffset;
       let activeIdx = -1;
       for (let i = 0; i < lines.length; i++) {
-        if (position + 0.2 < lines[i].time) break;
+        if (effPos + 0.2 < lines[i].time) break;
         activeIdx = i;
       }
       const activeLine = activeIdx >= 0 ? (lines[activeIdx].text || '♪') : '';
@@ -19399,7 +19521,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const lyrFailed = !!(snap && snap.status === 'error');
       const firstLine = lines.length > 0 ? lines[0] : null;
       const intro = !!(lyrReady && firstLine && activeIdx < 0);
-      const introLead = intro ? Math.max(0, Math.ceil(firstLine.time - position)) : 0;
+      const introLead = intro ? Math.max(0, Math.ceil(firstLine.time - effPos)) : 0;
       const introLine = intro ? (firstLine.text || '♪') : '';
       const noLyrics = !!(lyrReady && !firstLine);
       const instrumental = !!(snap && (snap.data?.instrumental || snap.data?.source === 'instrumental'));
@@ -19785,11 +19907,13 @@ const DRAG_THRESHOLD = 4;
       const noLyrics = !!(snap && snap.status === 'ready' && (!lines || lines.length === 0));
       const instrumental = !!(snap && (snap.data?.instrumental || snap.data?.source === 'instrumental'));
       const lyrFailed = !!(snap && snap.status === 'error');
+      const [lyricOffset] = useLyricOffset(trackId);
+      const effPos = position - lyricOffset;
       let activeIdx = -1;
       if (lines) {
         for (let i = 0; i < lines.length; i++) {
           if (lines[i].time == null) continue;
-          if (position + 0.2 >= lines[i].time) activeIdx = i;
+          if (effPos + 0.2 >= lines[i].time) activeIdx = i;
           else break;
         }
       }
@@ -20529,7 +20653,10 @@ const DRAG_THRESHOLD = 4;
           onboarding: () => onboardingService.load(),
         },
         onClientKey: (key) => {
-          if (key === 'dsh-music.prefs') ui.set({ bg: 'logo', miniHidden: false, miniCollapsed: false, fishStyle: 'classic', nowMotion: 'dock', quietWeather: false, noTint: false, weatherCity: null, weatherNow: null, snowUntil: 0, weatherCover: null });
+          if (key === 'dsh-music.prefs') {
+            ui.set({ bg: 'logo', miniHidden: false, miniCollapsed: false, fishStyle: 'classic', nowMotion: 'dock', quietWeather: false, noTint: false, weatherCity: null, weatherNow: null, snowUntil: 0, weatherCover: null });
+            notifyLyricPrefs();
+          }
           if (key === 'dsh-music.loudness') player.forgetLoudness();
         },
       });
@@ -21062,10 +21189,12 @@ const DRAG_THRESHOLD = 4;
         useEffect(() => { if (on && trackId && lyrics) lyrics.load(trackId, { track }); }, [on, trackId, lyrics]);
         if (!on || !track || !player) return null; /* 关着 / 没歌 / 壳层没接上播放器服务 → 这一格什么都不放 */
         const lines = (snap && snap.data && snap.data.synced && Array.isArray(snap.data.lines)) ? snap.data.lines : [];
+        const [lyricOffset] = useLyricOffset(trackId);
+        const effPos = position - lyricOffset;
         let activeIdx = -1;
         for (let i = 0; i < lines.length; i++) {
           if (lines[i].time == null) continue;
-          if (position + 0.2 >= lines[i].time) activeIdx = i;
+          if (effPos + 0.2 >= lines[i].time) activeIdx = i;
           else break;
         }
         const intro = !!(snap && snap.status === 'ready' && lines.length > 0 && activeIdx < 0);
@@ -21074,7 +21203,7 @@ const DRAG_THRESHOLD = 4;
         const title = track.title || t('untitled');
         const artist = track.artist || '';
         const label = activeLine ? t('miniLyrics') + '：' + activeLine
-          : nextLine ? fmt(t('barIntroAria'), { time: formatTime(Math.max(0, lines[0].time - position)), line: nextLine })
+          : nextLine ? fmt(t('barIntroAria'), { time: formatTime(Math.max(0, lines[0].time - effPos)), line: nextLine })
             : title + (artist ? ' · ' + artist : '');
         return h('button', {
           type: 'button', className: 'dshm-cl', title: t('openNow'), 'aria-label': label,
