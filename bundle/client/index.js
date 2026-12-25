@@ -170,6 +170,23 @@ window.__ModuleLoader__.load({
       bgMist: '晨雾',
       bgDune: '暖沙',
       bgVinyl: '唱片',
+      setSceneTitle: '氛围场景',
+      setSceneHint: '一键搭配面板底纹、小蓝鱼与天气静动节奏；也可展开下方细节微调。',
+      setSceneCustom: '当前为自定义组合',
+      setSceneAdvanced: '展开微调背景、天气、小蓝鱼与纯净模式',
+      sceneWindowName: '随窗',
+      sceneWindowDesc: '海蓝底纹配原画小蓝鱼，随天气轻动',
+      sceneNightName: '夜听',
+      sceneNightDesc: '唱片暗纹与游鱼伴唱，封面轻染色',
+      sceneFocusName: '专注',
+      sceneFocusDesc: '晨雾柔底与静止天气，角落安静相伴',
+      scenePureName: '纯净',
+      scenePureDesc: '关掉小蓝鱼与染色，专注听歌看词',
+      setQuietTitle: '景深与安静模式',
+      setQuietWeatherLabel: '安静天气',
+      setQuietWeatherHint: '天气保留柔和色彩基调，暂停雨雪下落粒子。',
+      setNoTintLabel: '关闭封面染色',
+      setNoTintHint: '正在播放页、迷你条与歌词条不随封面变色，保持统一素净界面。',
       weatherLanguage: 'zh',
       weatherTitle: '天气',
       weatherFollow: '跟随当地天气',
@@ -1273,6 +1290,23 @@ window.__ModuleLoader__.load({
       bgMist: 'Mist',
       bgDune: 'Dune',
       bgVinyl: 'Vinyl',
+      setSceneTitle: 'Ambience scenes',
+      setSceneHint: 'Switch backdrop, blue fish, and weather motion together, or fine-tune below.',
+      setSceneCustom: 'Custom combination',
+      setSceneAdvanced: 'Fine-tune backdrop, weather, blue fish, and calm mode',
+      sceneWindowName: 'By the window',
+      sceneWindowDesc: 'Ocean blue, classic fish, and gentle weather motion',
+      sceneNightName: 'Night listen',
+      sceneNightDesc: 'Vinyl grooves, swimming fish on Now Playing, subtle cover tint',
+      sceneFocusName: 'Focus',
+      sceneFocusDesc: 'Soft mist backdrop, still weather, quiet corner fish',
+      scenePureName: 'Pure',
+      scenePureDesc: 'No blue fish, motion, or cover tint—just music and lyrics',
+      setQuietTitle: 'Depth & calm',
+      setQuietWeatherLabel: 'Calm weather',
+      setQuietWeatherHint: 'Keep subtle weather glow while pausing falling rain or snow.',
+      setNoTintLabel: 'Disable cover tint',
+      setNoTintHint: 'Keep Now Playing, mini bar, and composer lyrics visually neutral.',
       weatherLanguage: 'en',
       weatherTitle: 'Weather',
       weatherFollow: 'Follow local weather',
@@ -4259,6 +4293,42 @@ window.__ModuleLoader__.load({
 .dshm-settings-returning .dshm-bg-tilebtn{width:100%;padding:8px 8px 9px;gap:7px;transition:border-color .15s,background .15s;}
 .dshm-settings-returning .dshm-bg-tilebtn:hover{background:var(--dsw-alias-interactive-bg-hover);}
 .dshm-settings-returning .dshm-bg-tile{width:100%;height:auto;aspect-ratio:16/10;}
+/* 氛围场景卡片：四档预设收束视觉开关，高级细节原生折叠 */
+.dshm-scene-head{display:flex;align-items:center;justify-content:space-between;gap:10px;}
+.dshm-scene-custom{font-size:11.5px;color:var(--dsw-alias-brand-text);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,var(--dsw-alias-bg-layer-1));padding:2px 8px;border-radius:999px;border:1px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 26%,transparent);}
+.dshm-scene-hint{margin:0 0 12px;}
+.dshm-scenes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+.dshm-scene-btn{appearance:none;position:relative;display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:12px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);cursor:pointer;text-align:left;transition:border-color .15s,background .15s,box-shadow .15s;}
+.dshm-scene-btn:hover{background:var(--dsw-alias-interactive-bg-hover);}
+.dshm-scene-btn[aria-checked="true"]{border-color:var(--dsw-alias-brand-primary);box-shadow:0 0 0 1px var(--dsw-alias-brand-primary);}
+.dshm-scene-swatch{position:relative;flex:none;width:44px;height:36px;border-radius:8px;overflow:hidden;background:var(--dsw-alias-bg-base);border:1px solid var(--dsw-alias-border-l1);}
+.dshm-scene-copy{min-width:0;flex:1;display:flex;flex-direction:column;gap:2px;}
+.dshm-scene-name{font-size:13px;font-weight:600;line-height:1.35;color:var(--dsw-alias-label-primary);}
+.dshm-scene-desc{font-size:11.5px;line-height:1.45;color:var(--dsw-alias-label-secondary);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.dshm-scene-check{display:inline-flex;flex:none;width:18px;height:18px;border-radius:50%;border:1px solid var(--dsw-alias-border-l2);background:transparent;color:transparent;align-items:center;justify-content:center;transition:background .15s,border-color .15s,color .15s;}
+.dshm-scene-btn[aria-checked="true"] .dshm-scene-check{border-color:var(--dsw-alias-brand-primary);background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary-inverted);}
+.dshm-set-adv{border:1px solid var(--dsw-alias-border-l1);border-radius:14px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 52%,transparent);padding:2px 14px;}
+.dshm-set-adv-sum{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 4px;cursor:pointer;font-size:12.5px;font-weight:560;color:var(--dsw-alias-label-secondary);user-select:none;}
+.dshm-set-adv-sum::-webkit-details-marker{display:none;}
+.dshm-set-adv-sum svg{flex:none;transition:transform .18s ease;}
+.dshm-set-adv[open]>.dshm-set-adv-sum svg{transform:rotate(90deg);}
+.dshm-set-adv-sum:hover{color:var(--dsw-alias-label-primary);}
+.dshm-set-adv-sum:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;border-radius:8px;}
+.dshm-set-adv-body{display:flex;flex-direction:column;gap:20px;padding:6px 2px 14px;border-top:1px solid var(--dsw-alias-border-l1);}
+/* 景深与避让礼仪：歌词页/窄屏降低背景与天气存在感，安静/纯净模式收敛微光；角落小蓝鱼出现时列表底部留出避让区 */
+.dshm-bg,.dshm-weather,.dshm-now-motion{transition:opacity .35s ease;}
+.dshm-panel[data-dshm-view="now"] .dshm-bg{opacity:.72;}
+.dshm-panel[data-dshm-view="now"] .dshm-weather{opacity:.56;}
+.dshm-panel[data-dshm-ambience="quiet"] .dshm-bg{opacity:.82;}
+.dshm-panel[data-dshm-ambience="quiet"] .dshm-weather{opacity:.42;}
+.dshm-panel[data-dshm-ambience="quiet"] .dshm-now-motion{opacity:.2;}
+.dshm-panel[data-dshm-ambience="pure"] .dshm-bg{opacity:.28;}
+.dshm-panel[data-dshm-ambience="pure"] .dshm-weather{opacity:.28;}
+.dshm-panel[data-dshm-ambience="pure"] .dshm-now-glow{display:none;}
+@container (max-width:520px){.dshm-scenes{grid-template-columns:1fr;}.dshm-panel .dshm-weather{opacity:.58;}.dshm-panel .dshm-now-motion{opacity:.18;}}
+@media (max-width:520px){.dshm-scenes{grid-template-columns:1fr;}}
+.dshm-panel[data-dshm-fish-dock="on"] :is(.dshm-list,.dshm-reco-page,.dshm-apage,.dshm-history-page,.dshm-list.dshm-plgrid){padding-bottom:92px;}
+.dshm-panel[data-dshm-fish-dock="on"] .dshm-settings-inner{padding-bottom:120px;}
 @container (max-width:680px){
   .dshm-set-layout{grid-template-columns:1fr;row-gap:20px;padding-top:16px;}
   .dshm-set-nav{position:static;flex-direction:row;overflow-x:auto;gap:6px;padding-bottom:12px;border-bottom:1px solid var(--dsw-alias-border-l1);scrollbar-width:none;}
@@ -4890,6 +4960,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 @media (prefers-reduced-motion:reduce){
   .dshm-eq-on i,.dshm-tab-dot,.dshm-skel-box,.dshm-spin,.dshm-state-spin,.dshm-mini,.dshm-mini-fab,.dshm-playbar,.dshm-drawer,.dshm-welcome-fish,.dshm-settings,.dshm-set-stage,.dshm-logo,.dshm-toast,.dshm-dl-float,.dshm-dl-pill,.dshm-modal,.dshm-modal-mask,.dshm-row-flash,.dshm-srow-flash{animation:none;}
   .dshm-row,.dshm-iconbtn,.dshm-chipbtn,.dshm-playbtn,.dshm-playbar-play,.dshm-slider-thumb,.dshm-mini-progress>div,.dshm-reco-card,.dshm-dl-bar>div,.dshm-dl-pill-bar>span,.dshm-like-btn,.dshm-playround,.dshm-artcard,.dshm-mode-btn,.dshm-prv,.dshm-prv-icon,.dshm-lyric-line,.dshm-row-actions,.dshm-srow-tail,.dshm-playcover::after,.dshm-playcover-ico,.dshm-locate-pill,.dshm-now-tint,.dshm-plcard-acts{transition:none;}
+  .dshm-bg,.dshm-weather,.dshm-now-motion,.dshm-scene-btn,.dshm-scene-check,.dshm-set-adv-sum svg{transition:none;}
   .dshm-switch,.dshm-switch-thumb,.dshm-set-nav-btn,.dshm-set-seg-btn,.dshm-set-navrow,.dshm-set-stage{transition:none;animation:none;}
   /* §3.7 改版：输入框那枚图标的按压回弹、迷你播放页的进场，同归零（页里复用的钮 / 条 / 歌词行已在上面的名单里） */
   .dshm-ci,.dshm-pop{animation:none;transition:none;}
@@ -10930,6 +11001,32 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       return { fishStyle: 'classic', fishMotion: 'dock' };
     }
 
+    /* 四档氛围场景预设：把底纹、小蓝鱼、天气静动与封面染色收束成一键心智，任何单独微调自动显示为自定义。 */
+    const AMBIENCE_PRESETS = [
+      { id: 'window', nameKey: 'sceneWindowName', descKey: 'sceneWindowDesc', bg: 'logo', fishStyle: 'classic', nowMotion: 'dock', quietWeather: false, noTint: false },
+      { id: 'night', nameKey: 'sceneNightName', descKey: 'sceneNightDesc', bg: 'vinyl', fishStyle: 'classic', nowMotion: 'swim', quietWeather: false, noTint: false },
+      { id: 'focus', nameKey: 'sceneFocusName', descKey: 'sceneFocusDesc', bg: 'mist', fishStyle: 'classic', nowMotion: 'dock', quietWeather: true, noTint: false },
+      { id: 'pure', nameKey: 'scenePureName', descKey: 'scenePureDesc', bg: 'logo', fishStyle: 'off', nowMotion: 'dock', quietWeather: true, noTint: true },
+    ];
+    function findAmbiencePreset(id) {
+      return AMBIENCE_PRESETS.find((p) => p.id === id) || null;
+    }
+    function matchAmbiencePreset(st) {
+      const s = st && typeof st === 'object' ? st : {};
+      const bg = BG_IDS.includes(s.bg) ? s.bg : 'logo';
+      const fishStyle = fishStyleId(s.fishStyle, 'classic');
+      const nowMotion = nowMotionId(s.nowMotion);
+      const quietWeather = !!s.quietWeather;
+      const noTint = !!s.noTint;
+      for (let i = 0; i < AMBIENCE_PRESETS.length; i++) {
+        const p = AMBIENCE_PRESETS[i];
+        if (p.bg !== bg || p.fishStyle !== fishStyle || p.quietWeather !== quietWeather || p.noTint !== noTint) continue;
+        if (p.fishStyle !== 'off' && p.nowMotion !== nowMotion) continue;
+        return p.id;
+      }
+      return null;
+    }
+
     const FISH_PALETTES = Object.freeze({
       light: Object.freeze({
         k: '#0b2e8a', b: '#1b5ffd', s: '#0f46d6', h: '#7fb0ff', u: '#eef4ff',
@@ -11930,6 +12027,9 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       drawPixel: drawPixelScene,
       drawClassic: drawClassicScene,
       start: startPixelMotion,
+      scenes: AMBIENCE_PRESETS,
+      findScene: findAmbiencePreset,
+      matchScene: matchAmbiencePreset,
     });
 
     /* 正在播放页游动层（原画风与像素风共享同一引擎、尺寸与动效，铺在背景底纹之上、内容之下） */
@@ -12395,7 +12495,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           h('button', { type: 'button', className: 'dshm-wbtn', onClick: onClose }, t('closeBtn')))));
     }
 
-    function SettingsView({ t, weather, onboarding, useOnboarding, sync, useSync, likedSync, useLikedSync, appleSync, useAppleSync, section, onExit, onRoute, onViewLikes, useUi, onBg, onFishStyle, onNowMotion, onComposerControls, onComposerLyrics, useLikes, likes, library, useLibrary, player, usePlayer, hostSettings, useSettings, updateCheck, useUpdate, dataMap, useData, onOpenWechatGroup }) {
+    function SettingsView({ t, weather, onboarding, useOnboarding, sync, useSync, likedSync, useLikedSync, appleSync, useAppleSync, section, onExit, onRoute, onViewLikes, useUi, onBg, onFishStyle, onNowMotion, onQuietWeather, onNoTint, onAmbiencePreset, onComposerControls, onComposerLyrics, useLikes, likes, library, useLibrary, player, usePlayer, hostSettings, useSettings, updateCheck, useUpdate, dataMap, useData, onOpenWechatGroup }) {
       const snap = useOnboarding((st) => st) || {};
       const firstRun = snap.completed !== true;
       /* 导入过的「我喜欢」里还没入库的数量：决定首启出口落到哪里（有 → 「我喜欢」列表，把「入库」摆到眼前；导入只标 ♥，新用户在这里最容易断线） */
@@ -12404,6 +12504,9 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const bg = useUi ? (useUi((s) => s.bg) || 'logo') : 'logo';
       const fishStyle = useUi ? fishStyleId(useUi((s) => s.fishStyle), 'classic') : 'classic';
       const nowMotion = useUi ? nowMotionId(useUi((s) => s.nowMotion)) : 'dock';
+      const quietWeather = !!(useUi && useUi((s) => s.quietWeather));
+      const noTint = !!(useUi && useUi((s) => s.noTint));
+      const activeScene = matchAmbiencePreset({ bg, fishStyle, nowMotion, quietWeather, noTint });
       const taste = snap.taste || {};
       const [genres, setGenres] = useState(() => (taste.genres || []).slice());
       const [langs, setLangs] = useState(() => (taste.languages || []).slice());
@@ -12415,6 +12518,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const [starterPhase, setStarterPhase] = useState(false);
       const [activeTab, setActiveTab] = useState(() => settingsTabFor(section));
       const [tasteExpanded, setTasteExpanded] = useState(() => (section === 'taste' ? 'open' : 'closed'));
+      const [appAdvOpen, setAppAdvOpen] = useState(() => activeScene === null);
+      useEffect(() => { if (activeScene === null) setAppAdvOpen(true); }, [activeScene]);
       const likedRef = useRef(null);
       const tasteRef = useRef(null);
       const libRef = useRef(null);
@@ -12928,49 +13033,105 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
               h(EqEditor, { t, bands: eqBands, onChange: (bands) => { player.setEqBands(bands); } }),
               eqBypassed ? h('p', { className: 'dshm-whint', role: 'status' }, t('setEqBypassed')) : null) : null)));
       } else if (currentTab.id === 'appearance') {
+        const bgGroup = useUi
+          ? h('section', { className: 'dshm-set-group dshm-set-section', 'aria-label': t('bgTitle') },
+              h('h3', { className: 'dshm-set-group-title' }, t('bgTitle')),
+              h('div', { className: 'dshm-set-card dshm-set-card-pad' },
+                h('div', { className: 'dshm-bg-tiles', role: 'radiogroup', 'aria-label': t('bgTitle') },
+                  BG_PRESETS.map((p) => h('button', {
+                    key: p.id, type: 'button', role: 'radio', 'aria-checked': bg === p.id,
+                    className: 'dshm-bg-tilebtn', onClick: () => onBg && onBg(p.id),
+                  },
+                    h('span', { className: 'dshm-bg-tile' },
+                      h(BgLayer, { bg: p.id, kind: 'tile' }),
+                      h('span', { className: 'dshm-bg-tilecheck', 'aria-hidden': true }, h(IconCheck, { size: 10 }))),
+                    t(p.nameKey))))))
+          : null;
+        const fishGroup = onFishStyle || onNowMotion
+          ? h('section', { className: 'dshm-set-group dshm-set-section', 'aria-label': t('nowMotionTitle') },
+              h('h3', { className: 'dshm-set-group-title' }, t('nowMotionTitle')),
+              h('div', { className: 'dshm-set-card' },
+                onFishStyle
+                  ? h(SettingRow, {
+                      label: t('fishStyleLabel'), labelId: 'dshm-set-fishstyle-label', desc: t('fishStyleHint'),
+                      control: h(SettingSegmented, {
+                        ariaLabel: t('fishStyleLabel'), value: fishStyle, labelledBy: 'dshm-set-fishstyle-label',
+                        onChange: (id) => onFishStyle(id),
+                        options: FISH_STYLES.map(({ id, nameKey }) => ({ value: id, label: t(nameKey) })),
+                      }),
+                    })
+                  : null,
+                onNowMotion && fishStyle !== 'off'
+                  ? h(SettingRow, {
+                      label: t('nowMotionLabel'), labelId: 'dshm-set-nowmotion-label', desc: t('nowMotionHint'),
+                      control: h(SettingSegmented, {
+                        ariaLabel: t('nowMotionTitle'), value: nowMotion, labelledBy: 'dshm-set-nowmotion-label',
+                        onChange: (id) => onNowMotion(id),
+                        options: NOW_MOTION.map(({ id, nameKey }) => ({ value: id, label: t(nameKey) })),
+                      }),
+                    })
+                  : null))
+          : null;
+        const calmGroup = onQuietWeather || onNoTint
+          ? h('section', { className: 'dshm-set-group dshm-set-section', 'aria-label': t('setQuietTitle') },
+              h('h3', { className: 'dshm-set-group-title' }, t('setQuietTitle')),
+              h('div', { className: 'dshm-set-card' },
+                onQuietWeather
+                  ? h(SettingRow, {
+                      label: t('setQuietWeatherLabel'), labelId: 'dshm-set-quietweather-label', desc: t('setQuietWeatherHint'),
+                      control: h(SettingSwitch, {
+                        checked: quietWeather, labelledBy: 'dshm-set-quietweather-label',
+                        onChange: (val) => onQuietWeather(val),
+                      }),
+                    })
+                  : null,
+                onNoTint
+                  ? h(SettingRow, {
+                      label: t('setNoTintLabel'), labelId: 'dshm-set-notint-label', desc: t('setNoTintHint'),
+                      control: h(SettingSwitch, {
+                        checked: noTint, labelledBy: 'dshm-set-notint-label',
+                        onChange: (val) => onNoTint(val),
+                      }),
+                    })
+                  : null))
+          : null;
+
         stageContent = h(React.Fragment, null,
-          useUi
-            ? h('section', { className: 'dshm-set-group dshm-set-section', 'aria-label': t('bgTitle') },
-                h('h3', { className: 'dshm-set-group-title' }, t('bgTitle')),
+          useUi && onAmbiencePreset
+            ? h('section', { className: 'dshm-set-group dshm-set-section', 'aria-label': t('setSceneTitle') },
+                h('div', { className: 'dshm-scene-head' },
+                  h('h3', { className: 'dshm-set-group-title' }, t('setSceneTitle')),
+                  activeScene == null ? h('span', { className: 'dshm-scene-custom', role: 'status' }, t('setSceneCustom')) : null),
                 h('div', { className: 'dshm-set-card dshm-set-card-pad' },
-                  h('div', { className: 'dshm-bg-tiles', role: 'radiogroup', 'aria-label': t('bgTitle') },
-                    BG_PRESETS.map((p) => h('button', {
-                      key: p.id, type: 'button', role: 'radio', 'aria-checked': bg === p.id,
-                      className: 'dshm-bg-tilebtn', onClick: () => onBg && onBg(p.id),
+                  h('p', { className: 'dshm-set-row-desc dshm-scene-hint' }, t('setSceneHint')),
+                  h('div', { className: 'dshm-scenes', role: 'radiogroup', 'aria-label': t('setSceneTitle') },
+                    AMBIENCE_PRESETS.map((p) => h('button', {
+                      key: p.id, type: 'button', role: 'radio',
+                      'data-dshm-scene': p.id,
+                      'aria-checked': activeScene === p.id,
+                      className: 'dshm-scene-btn',
+                      onClick: () => { onAmbiencePreset(p.id); setAppAdvOpen(false); },
                     },
-                      h('span', { className: 'dshm-bg-tile' },
-                        h(BgLayer, { bg: p.id, kind: 'tile' }),
-                        h('span', { className: 'dshm-bg-tilecheck', 'aria-hidden': true }, h(IconCheck, { size: 10 }))),
-                      t(p.nameKey))))))
+                      h('span', { className: 'dshm-scene-swatch', 'aria-hidden': true },
+                        h(BgLayer, { bg: p.bg, kind: 'tile' })),
+                      h('span', { className: 'dshm-scene-copy' },
+                        h('strong', { className: 'dshm-scene-name' }, t(p.nameKey)),
+                        h('span', { className: 'dshm-scene-desc' }, t(p.descKey))),
+                      h('span', { className: 'dshm-scene-check', 'aria-hidden': true }, h(IconCheck, { size: 11 })))))))
             : null,
-          weather ? h(WeatherSettings, { t, weather }) : null,
-          /* 独立小蓝鱼设置：与背景底纹完全解耦；原画风与像素风尺寸、造型与动态能力完全一致，只换画风。
-             唱片舞台主题不铺独立小蓝鱼，不给入口。 */
-          onFishStyle || onNowMotion
-            ? h('section', { className: 'dshm-set-group dshm-set-section', 'aria-label': t('nowMotionTitle') },
-                h('h3', { className: 'dshm-set-group-title' }, t('nowMotionTitle')),
-                h('div', { className: 'dshm-set-card' },
-                  onFishStyle
-                    ? h(SettingRow, {
-                        label: t('fishStyleLabel'), labelId: 'dshm-set-fishstyle-label', desc: t('fishStyleHint'),
-                        control: h(SettingSegmented, {
-                          ariaLabel: t('fishStyleLabel'), value: fishStyle, labelledBy: 'dshm-set-fishstyle-label',
-                          onChange: (id) => onFishStyle(id),
-                          options: FISH_STYLES.map(({ id, nameKey }) => ({ value: id, label: t(nameKey) })),
-                        }),
-                      })
-                    : null,
-                  onNowMotion && fishStyle !== 'off'
-                    ? h(SettingRow, {
-                        label: t('nowMotionLabel'), labelId: 'dshm-set-nowmotion-label', desc: t('nowMotionHint'),
-                        control: h(SettingSegmented, {
-                          ariaLabel: t('nowMotionTitle'), value: nowMotion, labelledBy: 'dshm-set-nowmotion-label',
-                          onChange: (id) => onNowMotion(id),
-                          options: NOW_MOTION.map(({ id, nameKey }) => ({ value: id, label: t(nameKey) })),
-                        }),
-                      })
-                    : null))
-            : null,
+          h('details', {
+            className: 'dshm-set-adv',
+            open: appAdvOpen,
+            onToggle: (e) => { if (e && e.currentTarget) setAppAdvOpen(!!e.currentTarget.open); },
+          },
+            h('summary', { className: 'dshm-set-adv-sum' },
+              h('span', { className: 'dshm-set-adv-label' }, t('setSceneAdvanced')),
+              h(IconChevronRight, { size: 14 })),
+            h('div', { className: 'dshm-set-adv-body' },
+              bgGroup,
+              weather ? h(WeatherSettings, { t, weather }) : null,
+              fishGroup,
+              calmGroup)),
           composerControls !== undefined || composerLyrics !== undefined
             ? h('section', { className: 'dshm-set-group dshm-set-section', 'aria-label': t('setComposerTitle') },
                 h('h3', { className: 'dshm-set-group-title' }, t('setComposerTitle')),
@@ -15555,7 +15716,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
     /* ================================================================
      * 10. Now-playing view — hero + transport + queue
      * ================================================================ */
-    function NowPlayingView({ t, player, lyrics, usePlayer, useLyrics, useLibrary, download, useDownload, useIngest, openView, openArtistPage, artistImages, useArtistImages, likes, useLikes, fixWish, onFixWishDone, openSource, coverAccent }) {
+    function NowPlayingView({ t, player, lyrics, usePlayer, useLyrics, useLibrary, download, useDownload, useIngest, openView, openArtistPage, artistImages, useArtistImages, likes, useLikes, fixWish, onFixWishDone, openSource, coverAccent, noTint }) {
       const track = usePlayer((s) => s.track);
       const playing = usePlayer((s) => s.playing);
       const loading = usePlayer((s) => !!s.loading);
@@ -15574,8 +15735,9 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const src = usePlayer((s) => s.source || null); // 队列来自哪张列表：playlist | likes | null（曲库行 / 专辑 / 歌手页…）
       const trackId = track ? track.id : null;
       const lyrSnap = useLyrics((s) => (trackId && s.trackId === trackId ? s : null));
-      /* §3.13：封面取到了主色 → 这一页的染色层和进度 / 音量条跟封面走；取不到回主题品牌色 */
-      const coverAccentColor = useCoverAccent(coverAccent, track ? track.coverUrl : null);
+      /* §3.13：封面取到了主色 → 这一页的染色层和进度 / 音量条跟封面走；取不到或关闭染色回主题品牌色 */
+      const rawCoverAccentColor = useCoverAccent(coverAccent, track ? track.coverUrl : null);
+      const coverAccentColor = noTint ? null : rawCoverAccentColor;
       const [rightTab, setRightTab] = useState(null);
       const [fixOpen, setFixOpen] = useState(false);
       useEffect(() => { setRightTab(null); setFixOpen(false); }, [trackId]);
@@ -15609,7 +15771,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         style: coverAccentColor ? { '--dshm-ac': coverAccentColor } : undefined,
       },
         h('div', { className: 'dshm-now-tint', 'aria-hidden': true }),
-        track.coverUrl ? h('div', {
+        track.coverUrl && !noTint ? h('div', {
           className: 'dshm-now-glow', 'aria-hidden': true,
           style: { backgroundImage: 'url("' + imgUrl(track.coverUrl) + '")' },
         }) : null,
@@ -18716,19 +18878,22 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const playing = usePlayer((s) => s.playing);
       const rawFishStyle = useUi((s) => s.fishStyle);
       const rawMotion = useUi((s) => s.nowMotion);
+      const quietWeather = !!useUi((s) => s.quietWeather);
+      const noTint = !!useUi((s) => s.noTint);
       const weather = usePanelWeather(ui, useUi, weatherApi);
-      /* 天气随歌轻调：封面冷暖 + 响度力度（见 weatherMood）。响度均衡关着时不读旧值。 */
+      /* 天气随歌轻调：封面冷暖 + 响度力度（见 weatherMood）。响度均衡关着或关闭封面染色时不混入色温。 */
       const coverUrl = usePlayer((s) => (s.track ? s.track.coverUrl : null));
       const loudDb = usePlayer((s) => (s.loudnessEnabled && s.loudness ? s.loudness.measuredDb : null));
       const coverColor = useCoverAccent(coverAccent, coverUrl);
-      const mood = useMemo(() => weatherMood(coverColor, loudDb, playing), [coverColor, loudDb, playing]);
+      const mood = useMemo(() => (noTint ? null : weatherMood(coverColor, loudDb, playing)), [noTint, coverColor, loudDb, playing]);
       /* 独立小蓝鱼：原画风与像素风完全共用同一套逻辑。
        * 正在播放页且设为「正在播放游动」时去背景带三条小鱼自由游动，其余页面（含设置页）留在右下角陪伴；同屏绝不出现两条主角鱼。 */
       const fishStyle = fishStyleId(rawFishStyle, 'classic');
       const fishMotion = nowMotionId(rawMotion);
       const swimActive = fishStyle !== 'off' && view === 'now' && fishMotion === 'swim';
       const dockActive = fishStyle !== 'off' && view !== 'report' && !swimActive;
-      const weatherLayer = weather.scene ? h(WeatherLayer, { key: weather.scene, scene: weather.scene, phase: weather.phase, wind: weather.wind, power: weather.power, still: swimActive, mood }) : null;
+      const ambienceMode = (noTint && quietWeather) ? 'pure' : (quietWeather || noTint) ? 'quiet' : undefined;
+      const weatherLayer = weather.scene ? h(WeatherLayer, { key: weather.scene, scene: weather.scene, phase: weather.phase, wind: weather.wind, power: weather.power, still: swimActive || quietWeather, mood }) : null;
       /* 「先随便看看」时曲库是空的，主机不会写 onboarding.json；之后曲库变非空，主机要到下一次读状态才自动标记完成。
        * 曲库数从 0 变正的那一刻替它读一次，设置页才是老用户版式（不用等刷新页面）；store 没读回来（status 非 ready）时不抢跑，免得与启动那次重读撞车 */
       useEffect(() => {
@@ -18880,6 +19045,21 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         onBg: (id) => { ui.set({ bg: id }); writePrefs({ bg: id }); },
         onFishStyle: (id) => { id = fishStyleId(id, 'classic'); ui.set({ fishStyle: id }); writePrefs({ fishStyle: id }); },
         onNowMotion: (id) => { id = nowMotionId(id); ui.set({ nowMotion: id }); writePrefs({ fishMotion: id, nowMotion: id }); },
+        onQuietWeather: (val) => { const on = !!val; ui.set({ quietWeather: on }); writePrefs({ quietWeather: on }); },
+        onNoTint: (val) => { const on = !!val; ui.set({ noTint: on }); writePrefs({ noTint: on }); },
+        onAmbiencePreset: (id) => {
+          const p = findAmbiencePreset(id);
+          if (!p) return;
+          const patch = {
+            bg: p.bg,
+            fishStyle: fishStyleId(p.fishStyle, 'classic'),
+            nowMotion: nowMotionId(p.nowMotion),
+            quietWeather: !!p.quietWeather,
+            noTint: !!p.noTint,
+          };
+          ui.set(patch);
+          writePrefs({ ...patch, fishMotion: patch.nowMotion });
+        },
         section: settingsSection,
         onViewLikes: () => {
           /* 首启里点「去我喜欢入库」是一条合法的离开路径：一并解除首启锁，不然人会站在曲库里却哪儿也去不了 */
@@ -18900,7 +19080,12 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const wechatNode = wechatOpen ? h(WechatGroupModal, { t, onClose: closeWechatGroup }) : null;
 
       if (settings) {
-        return h('div', { className: 'dshm-panel', 'data-dshm-view': 'settings' },
+        return h('div', {
+          className: 'dshm-panel',
+          'data-dshm-view': 'settings',
+          'data-dshm-ambience': ambienceMode,
+          'data-dshm-fish-dock': dockActive ? 'on' : undefined,
+        },
           h(BgLayer, { bg, kind: 'panel' }), weatherLayer, settings, bar,
           dockActive ? h(FishDockLayer, { style: fishStyle, playing, snow: weather.cover, noBar: !bar, t }) : null,
           wechatNode);
@@ -18940,7 +19125,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const recoProps = { t, reco, platformReco, download, player, library, likes, preview, history, openArtistPage, warm,
         openSettings, openOnlinePlaylist,
         useReco, usePlatformReco, useDownload, useIngest, useLibrary, useLikes, usePlayer, useHistory, useWarm };
-      const nowProps = { t, player, lyrics, usePlayer, useLyrics, useLibrary, download, useDownload, useIngest, openView, openArtistPage, artistImages, useArtistImages, likes, useLikes, openSource, coverAccent };
+      const nowProps = { t, player, lyrics, usePlayer, useLyrics, useLibrary, download, useDownload, useIngest, openView, openArtistPage, artistImages, useArtistImages, likes, useLikes, openSource, coverAccent, noTint };
       const body = view === 'library'
         /* 三十六期：tabWish 之外再带专辑 / 搜索词两个愿望（返回时原样恢复）；onLocChange 收曲库「现在在哪」——离开时压栈，返回时从这里回到原位 */
         ? h(LibraryView, { ...libraryProps, tabWish: libTabWish,
@@ -18982,7 +19167,13 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       }
 
       return h(React.Fragment, null,
-        h('div', { className: 'dshm-panel', 'data-dshm-now-motion': swimActive ? fishStyle : undefined },
+        h('div', {
+          className: 'dshm-panel',
+          'data-dshm-view': view,
+          'data-dshm-ambience': ambienceMode,
+          'data-dshm-fish-dock': dockActive ? 'on' : undefined,
+          'data-dshm-now-motion': swimActive ? fishStyle : undefined,
+        },
           h(BgLayer, { bg, kind: 'panel' }),
           weatherLayer,
           swimActive ? h(NowMotionLayer, { style: fishStyle, playing, snow: weather.cover }) : null,
@@ -19287,8 +19478,10 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
      * ================================================================ */
     function MiniPlayer({ t, player, lyrics, artistImages, likes, useLikes, useLibrary, download, useDownload, useIngest, usePlayer, useUi, useLyrics, useArtistImages, openNow, openLyricsFix, openArtistPage, setMiniHidden, setMiniCollapsed, publishRect, coverAccent }) {
       const track = usePlayer((s) => s.track);
-      /* §3.13：迷你条的底纹和进度条跟封面主色走；取不到回主题品牌色 */
-      const coverAccentColor = useCoverAccent(coverAccent, track ? track.coverUrl : null);
+      const noTint = !!useUi((s) => s.noTint);
+      /* §3.13：迷你条的底纹和进度条跟封面主色走；取不到或关闭封面染色回主题品牌色 */
+      const rawCoverAccent = useCoverAccent(coverAccent, track ? track.coverUrl : null);
+      const coverAccentColor = noTint ? null : rawCoverAccent;
       const playing = usePlayer((s) => s.playing);
       const loading = usePlayer((s) => !!s.loading);
       const position = usePlayer((s) => s.position);
@@ -20244,6 +20437,9 @@ const DRAG_THRESHOLD = 4;
         /* 独立小蓝鱼风格与动态方式（prefs 持久化，向后兼容旧 nowMotion='pixel'） */
         fishStyle: resolveFishPrefs(savedPrefs).fishStyle,
         nowMotion: resolveFishPrefs(savedPrefs).fishMotion,
+        /* 氛围场景细节：安静天气（保留色温，暂停降水粒子）与关闭封面染色 */
+        quietWeather: savedPrefs.quietWeather === true,
+        noTint: savedPrefs.noTint === true,
         weatherCity: weatherCity(savedPrefs.weatherCity), weatherNow: null, snowUntil: 0, weatherCover: null,
         downloadFloat: null,
         miniRect: null,
@@ -20278,7 +20474,7 @@ const DRAG_THRESHOLD = 4;
           onboarding: () => onboardingService.load(),
         },
         onClientKey: (key) => {
-          if (key === 'dsh-music.prefs') ui.set({ bg: 'logo', miniHidden: false, miniCollapsed: false, fishStyle: 'classic', nowMotion: 'dock', weatherCity: null, weatherNow: null, snowUntil: 0, weatherCover: null });
+          if (key === 'dsh-music.prefs') ui.set({ bg: 'logo', miniHidden: false, miniCollapsed: false, fishStyle: 'classic', nowMotion: 'dock', quietWeather: false, noTint: false, weatherCity: null, weatherNow: null, snowUntil: 0, weatherCover: null });
           if (key === 'dsh-music.loudness') player.forgetLoudness();
         },
       });
@@ -20798,13 +20994,15 @@ const DRAG_THRESHOLD = 4;
        * 与播放栏 / 迷你条 / 正在播放同一套当前行算法（position + 0.2s 容差，取最后一条已到时间的行）。 */
       function ComposerLyrics({ t, player, usePlayer, useUi, lyrics, useLyrics, openNow, coverAccent }) {
         const on = useUi((s) => s.composerLyrics) === true;
+        const noTint = useUi((s) => s.noTint) === true;
         const track = usePlayer((s) => s.track);
         const playing = usePlayer((s) => s.playing);
         const position = usePlayer((s) => s.position);
         const trackId = track ? track.id : null;
         const snap = useLyrics((s) => (trackId && s && s.trackId === trackId ? s : null));
         const coverUrl = on && track && track.coverUrl ? resolveUrl(track.coverUrl) : '';
-        const accent = useCoverAccent(coverAccent, coverUrl);
+        const rawAccent = useCoverAccent(coverAccent, coverUrl);
+        const accent = noTint ? null : rawAccent;
         /* 歌词谁用谁取：歌词条常驻在聊天页，面板没开过也要有词 */
         useEffect(() => { if (on && trackId && lyrics) lyrics.load(trackId, { track }); }, [on, trackId, lyrics]);
         if (!on || !track || !player) return null; /* 关着 / 没歌 / 壳层没接上播放器服务 → 这一格什么都不放 */

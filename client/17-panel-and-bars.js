@@ -23,19 +23,22 @@
       const playing = usePlayer((s) => s.playing);
       const rawFishStyle = useUi((s) => s.fishStyle);
       const rawMotion = useUi((s) => s.nowMotion);
+      const quietWeather = !!useUi((s) => s.quietWeather);
+      const noTint = !!useUi((s) => s.noTint);
       const weather = usePanelWeather(ui, useUi, weatherApi);
-      /* 天气随歌轻调：封面冷暖 + 响度力度（见 weatherMood）。响度均衡关着时不读旧值。 */
+      /* 天气随歌轻调：封面冷暖 + 响度力度（见 weatherMood）。响度均衡关着或关闭封面染色时不混入色温。 */
       const coverUrl = usePlayer((s) => (s.track ? s.track.coverUrl : null));
       const loudDb = usePlayer((s) => (s.loudnessEnabled && s.loudness ? s.loudness.measuredDb : null));
       const coverColor = useCoverAccent(coverAccent, coverUrl);
-      const mood = useMemo(() => weatherMood(coverColor, loudDb, playing), [coverColor, loudDb, playing]);
+      const mood = useMemo(() => (noTint ? null : weatherMood(coverColor, loudDb, playing)), [noTint, coverColor, loudDb, playing]);
       /* 独立小蓝鱼：原画风与像素风完全共用同一套逻辑。
        * 正在播放页且设为「正在播放游动」时去背景带三条小鱼自由游动，其余页面（含设置页）留在右下角陪伴；同屏绝不出现两条主角鱼。 */
       const fishStyle = fishStyleId(rawFishStyle, 'classic');
       const fishMotion = nowMotionId(rawMotion);
       const swimActive = fishStyle !== 'off' && view === 'now' && fishMotion === 'swim';
       const dockActive = fishStyle !== 'off' && view !== 'report' && !swimActive;
-      const weatherLayer = weather.scene ? h(WeatherLayer, { key: weather.scene, scene: weather.scene, phase: weather.phase, wind: weather.wind, power: weather.power, still: swimActive, mood }) : null;
+      const ambienceMode = (noTint && quietWeather) ? 'pure' : (quietWeather || noTint) ? 'quiet' : undefined;
+      const weatherLayer = weather.scene ? h(WeatherLayer, { key: weather.scene, scene: weather.scene, phase: weather.phase, wind: weather.wind, power: weather.power, still: swimActive || quietWeather, mood }) : null;
       /* 「先随便看看」时曲库是空的，主机不会写 onboarding.json；之后曲库变非空，主机要到下一次读状态才自动标记完成。
        * 曲库数从 0 变正的那一刻替它读一次，设置页才是老用户版式（不用等刷新页面）；store 没读回来（status 非 ready）时不抢跑，免得与启动那次重读撞车 */
       useEffect(() => {
@@ -187,6 +190,21 @@
         onBg: (id) => { ui.set({ bg: id }); writePrefs({ bg: id }); },
         onFishStyle: (id) => { id = fishStyleId(id, 'classic'); ui.set({ fishStyle: id }); writePrefs({ fishStyle: id }); },
         onNowMotion: (id) => { id = nowMotionId(id); ui.set({ nowMotion: id }); writePrefs({ fishMotion: id, nowMotion: id }); },
+        onQuietWeather: (val) => { const on = !!val; ui.set({ quietWeather: on }); writePrefs({ quietWeather: on }); },
+        onNoTint: (val) => { const on = !!val; ui.set({ noTint: on }); writePrefs({ noTint: on }); },
+        onAmbiencePreset: (id) => {
+          const p = findAmbiencePreset(id);
+          if (!p) return;
+          const patch = {
+            bg: p.bg,
+            fishStyle: fishStyleId(p.fishStyle, 'classic'),
+            nowMotion: nowMotionId(p.nowMotion),
+            quietWeather: !!p.quietWeather,
+            noTint: !!p.noTint,
+          };
+          ui.set(patch);
+          writePrefs({ ...patch, fishMotion: patch.nowMotion });
+        },
         section: settingsSection,
         onViewLikes: () => {
           /* 首启里点「去我喜欢入库」是一条合法的离开路径：一并解除首启锁，不然人会站在曲库里却哪儿也去不了 */
@@ -207,7 +225,12 @@
       const wechatNode = wechatOpen ? h(WechatGroupModal, { t, onClose: closeWechatGroup }) : null;
 
       if (settings) {
-        return h('div', { className: 'dshm-panel', 'data-dshm-view': 'settings' },
+        return h('div', {
+          className: 'dshm-panel',
+          'data-dshm-view': 'settings',
+          'data-dshm-ambience': ambienceMode,
+          'data-dshm-fish-dock': dockActive ? 'on' : undefined,
+        },
           h(BgLayer, { bg, kind: 'panel' }), weatherLayer, settings, bar,
           dockActive ? h(FishDockLayer, { style: fishStyle, playing, snow: weather.cover, noBar: !bar, t }) : null,
           wechatNode);
@@ -247,7 +270,7 @@
       const recoProps = { t, reco, platformReco, download, player, library, likes, preview, history, openArtistPage, warm,
         openSettings, openOnlinePlaylist,
         useReco, usePlatformReco, useDownload, useIngest, useLibrary, useLikes, usePlayer, useHistory, useWarm };
-      const nowProps = { t, player, lyrics, usePlayer, useLyrics, useLibrary, download, useDownload, useIngest, openView, openArtistPage, artistImages, useArtistImages, likes, useLikes, openSource, coverAccent };
+      const nowProps = { t, player, lyrics, usePlayer, useLyrics, useLibrary, download, useDownload, useIngest, openView, openArtistPage, artistImages, useArtistImages, likes, useLikes, openSource, coverAccent, noTint };
       const body = view === 'library'
         /* 三十六期：tabWish 之外再带专辑 / 搜索词两个愿望（返回时原样恢复）；onLocChange 收曲库「现在在哪」——离开时压栈，返回时从这里回到原位 */
         ? h(LibraryView, { ...libraryProps, tabWish: libTabWish,
@@ -289,7 +312,13 @@
       }
 
       return h(React.Fragment, null,
-        h('div', { className: 'dshm-panel', 'data-dshm-now-motion': swimActive ? fishStyle : undefined },
+        h('div', {
+          className: 'dshm-panel',
+          'data-dshm-view': view,
+          'data-dshm-ambience': ambienceMode,
+          'data-dshm-fish-dock': dockActive ? 'on' : undefined,
+          'data-dshm-now-motion': swimActive ? fishStyle : undefined,
+        },
           h(BgLayer, { bg, kind: 'panel' }),
           weatherLayer,
           swimActive ? h(NowMotionLayer, { style: fishStyle, playing, snow: weather.cover }) : null,
@@ -594,8 +623,10 @@
      * ================================================================ */
     function MiniPlayer({ t, player, lyrics, artistImages, likes, useLikes, useLibrary, download, useDownload, useIngest, usePlayer, useUi, useLyrics, useArtistImages, openNow, openLyricsFix, openArtistPage, setMiniHidden, setMiniCollapsed, publishRect, coverAccent }) {
       const track = usePlayer((s) => s.track);
-      /* §3.13：迷你条的底纹和进度条跟封面主色走；取不到回主题品牌色 */
-      const coverAccentColor = useCoverAccent(coverAccent, track ? track.coverUrl : null);
+      const noTint = !!useUi((s) => s.noTint);
+      /* §3.13：迷你条的底纹和进度条跟封面主色走；取不到或关闭封面染色回主题品牌色 */
+      const rawCoverAccent = useCoverAccent(coverAccent, track ? track.coverUrl : null);
+      const coverAccentColor = noTint ? null : rawCoverAccent;
       const playing = usePlayer((s) => s.playing);
       const loading = usePlayer((s) => !!s.loading);
       const position = usePlayer((s) => s.position);

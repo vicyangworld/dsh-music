@@ -251,7 +251,7 @@
           h('button', { type: 'button', className: 'dshm-wbtn', onClick: onClose }, t('closeBtn')))));
     }
 
-    function SettingsView({ t, weather, onboarding, useOnboarding, sync, useSync, likedSync, useLikedSync, appleSync, useAppleSync, section, onExit, onRoute, onViewLikes, useUi, onBg, onFishStyle, onNowMotion, onComposerControls, onComposerLyrics, useLikes, likes, library, useLibrary, player, usePlayer, hostSettings, useSettings, updateCheck, useUpdate, dataMap, useData, onOpenWechatGroup }) {
+    function SettingsView({ t, weather, onboarding, useOnboarding, sync, useSync, likedSync, useLikedSync, appleSync, useAppleSync, section, onExit, onRoute, onViewLikes, useUi, onBg, onFishStyle, onNowMotion, onQuietWeather, onNoTint, onAmbiencePreset, onComposerControls, onComposerLyrics, useLikes, likes, library, useLibrary, player, usePlayer, hostSettings, useSettings, updateCheck, useUpdate, dataMap, useData, onOpenWechatGroup }) {
       const snap = useOnboarding((st) => st) || {};
       const firstRun = snap.completed !== true;
       /* 导入过的「我喜欢」里还没入库的数量：决定首启出口落到哪里（有 → 「我喜欢」列表，把「入库」摆到眼前；导入只标 ♥，新用户在这里最容易断线） */
@@ -260,6 +260,9 @@
       const bg = useUi ? (useUi((s) => s.bg) || 'logo') : 'logo';
       const fishStyle = useUi ? fishStyleId(useUi((s) => s.fishStyle), 'classic') : 'classic';
       const nowMotion = useUi ? nowMotionId(useUi((s) => s.nowMotion)) : 'dock';
+      const quietWeather = !!(useUi && useUi((s) => s.quietWeather));
+      const noTint = !!(useUi && useUi((s) => s.noTint));
+      const activeScene = matchAmbiencePreset({ bg, fishStyle, nowMotion, quietWeather, noTint });
       const taste = snap.taste || {};
       const [genres, setGenres] = useState(() => (taste.genres || []).slice());
       const [langs, setLangs] = useState(() => (taste.languages || []).slice());
@@ -271,6 +274,8 @@
       const [starterPhase, setStarterPhase] = useState(false);
       const [activeTab, setActiveTab] = useState(() => settingsTabFor(section));
       const [tasteExpanded, setTasteExpanded] = useState(() => (section === 'taste' ? 'open' : 'closed'));
+      const [appAdvOpen, setAppAdvOpen] = useState(() => activeScene === null);
+      useEffect(() => { if (activeScene === null) setAppAdvOpen(true); }, [activeScene]);
       const likedRef = useRef(null);
       const tasteRef = useRef(null);
       const libRef = useRef(null);
@@ -784,49 +789,105 @@
               h(EqEditor, { t, bands: eqBands, onChange: (bands) => { player.setEqBands(bands); } }),
               eqBypassed ? h('p', { className: 'dshm-whint', role: 'status' }, t('setEqBypassed')) : null) : null)));
       } else if (currentTab.id === 'appearance') {
+        const bgGroup = useUi
+          ? h('section', { className: 'dshm-set-group dshm-set-section', 'aria-label': t('bgTitle') },
+              h('h3', { className: 'dshm-set-group-title' }, t('bgTitle')),
+              h('div', { className: 'dshm-set-card dshm-set-card-pad' },
+                h('div', { className: 'dshm-bg-tiles', role: 'radiogroup', 'aria-label': t('bgTitle') },
+                  BG_PRESETS.map((p) => h('button', {
+                    key: p.id, type: 'button', role: 'radio', 'aria-checked': bg === p.id,
+                    className: 'dshm-bg-tilebtn', onClick: () => onBg && onBg(p.id),
+                  },
+                    h('span', { className: 'dshm-bg-tile' },
+                      h(BgLayer, { bg: p.id, kind: 'tile' }),
+                      h('span', { className: 'dshm-bg-tilecheck', 'aria-hidden': true }, h(IconCheck, { size: 10 }))),
+                    t(p.nameKey))))))
+          : null;
+        const fishGroup = onFishStyle || onNowMotion
+          ? h('section', { className: 'dshm-set-group dshm-set-section', 'aria-label': t('nowMotionTitle') },
+              h('h3', { className: 'dshm-set-group-title' }, t('nowMotionTitle')),
+              h('div', { className: 'dshm-set-card' },
+                onFishStyle
+                  ? h(SettingRow, {
+                      label: t('fishStyleLabel'), labelId: 'dshm-set-fishstyle-label', desc: t('fishStyleHint'),
+                      control: h(SettingSegmented, {
+                        ariaLabel: t('fishStyleLabel'), value: fishStyle, labelledBy: 'dshm-set-fishstyle-label',
+                        onChange: (id) => onFishStyle(id),
+                        options: FISH_STYLES.map(({ id, nameKey }) => ({ value: id, label: t(nameKey) })),
+                      }),
+                    })
+                  : null,
+                onNowMotion && fishStyle !== 'off'
+                  ? h(SettingRow, {
+                      label: t('nowMotionLabel'), labelId: 'dshm-set-nowmotion-label', desc: t('nowMotionHint'),
+                      control: h(SettingSegmented, {
+                        ariaLabel: t('nowMotionTitle'), value: nowMotion, labelledBy: 'dshm-set-nowmotion-label',
+                        onChange: (id) => onNowMotion(id),
+                        options: NOW_MOTION.map(({ id, nameKey }) => ({ value: id, label: t(nameKey) })),
+                      }),
+                    })
+                  : null))
+          : null;
+        const calmGroup = onQuietWeather || onNoTint
+          ? h('section', { className: 'dshm-set-group dshm-set-section', 'aria-label': t('setQuietTitle') },
+              h('h3', { className: 'dshm-set-group-title' }, t('setQuietTitle')),
+              h('div', { className: 'dshm-set-card' },
+                onQuietWeather
+                  ? h(SettingRow, {
+                      label: t('setQuietWeatherLabel'), labelId: 'dshm-set-quietweather-label', desc: t('setQuietWeatherHint'),
+                      control: h(SettingSwitch, {
+                        checked: quietWeather, labelledBy: 'dshm-set-quietweather-label',
+                        onChange: (val) => onQuietWeather(val),
+                      }),
+                    })
+                  : null,
+                onNoTint
+                  ? h(SettingRow, {
+                      label: t('setNoTintLabel'), labelId: 'dshm-set-notint-label', desc: t('setNoTintHint'),
+                      control: h(SettingSwitch, {
+                        checked: noTint, labelledBy: 'dshm-set-notint-label',
+                        onChange: (val) => onNoTint(val),
+                      }),
+                    })
+                  : null))
+          : null;
+
         stageContent = h(React.Fragment, null,
-          useUi
-            ? h('section', { className: 'dshm-set-group dshm-set-section', 'aria-label': t('bgTitle') },
-                h('h3', { className: 'dshm-set-group-title' }, t('bgTitle')),
+          useUi && onAmbiencePreset
+            ? h('section', { className: 'dshm-set-group dshm-set-section', 'aria-label': t('setSceneTitle') },
+                h('div', { className: 'dshm-scene-head' },
+                  h('h3', { className: 'dshm-set-group-title' }, t('setSceneTitle')),
+                  activeScene == null ? h('span', { className: 'dshm-scene-custom', role: 'status' }, t('setSceneCustom')) : null),
                 h('div', { className: 'dshm-set-card dshm-set-card-pad' },
-                  h('div', { className: 'dshm-bg-tiles', role: 'radiogroup', 'aria-label': t('bgTitle') },
-                    BG_PRESETS.map((p) => h('button', {
-                      key: p.id, type: 'button', role: 'radio', 'aria-checked': bg === p.id,
-                      className: 'dshm-bg-tilebtn', onClick: () => onBg && onBg(p.id),
+                  h('p', { className: 'dshm-set-row-desc dshm-scene-hint' }, t('setSceneHint')),
+                  h('div', { className: 'dshm-scenes', role: 'radiogroup', 'aria-label': t('setSceneTitle') },
+                    AMBIENCE_PRESETS.map((p) => h('button', {
+                      key: p.id, type: 'button', role: 'radio',
+                      'data-dshm-scene': p.id,
+                      'aria-checked': activeScene === p.id,
+                      className: 'dshm-scene-btn',
+                      onClick: () => { onAmbiencePreset(p.id); setAppAdvOpen(false); },
                     },
-                      h('span', { className: 'dshm-bg-tile' },
-                        h(BgLayer, { bg: p.id, kind: 'tile' }),
-                        h('span', { className: 'dshm-bg-tilecheck', 'aria-hidden': true }, h(IconCheck, { size: 10 }))),
-                      t(p.nameKey))))))
+                      h('span', { className: 'dshm-scene-swatch', 'aria-hidden': true },
+                        h(BgLayer, { bg: p.bg, kind: 'tile' })),
+                      h('span', { className: 'dshm-scene-copy' },
+                        h('strong', { className: 'dshm-scene-name' }, t(p.nameKey)),
+                        h('span', { className: 'dshm-scene-desc' }, t(p.descKey))),
+                      h('span', { className: 'dshm-scene-check', 'aria-hidden': true }, h(IconCheck, { size: 11 })))))))
             : null,
-          weather ? h(WeatherSettings, { t, weather }) : null,
-          /* 独立小蓝鱼设置：与背景底纹完全解耦；原画风与像素风尺寸、造型与动态能力完全一致，只换画风。
-             唱片舞台主题不铺独立小蓝鱼，不给入口。 */
-          onFishStyle || onNowMotion
-            ? h('section', { className: 'dshm-set-group dshm-set-section', 'aria-label': t('nowMotionTitle') },
-                h('h3', { className: 'dshm-set-group-title' }, t('nowMotionTitle')),
-                h('div', { className: 'dshm-set-card' },
-                  onFishStyle
-                    ? h(SettingRow, {
-                        label: t('fishStyleLabel'), labelId: 'dshm-set-fishstyle-label', desc: t('fishStyleHint'),
-                        control: h(SettingSegmented, {
-                          ariaLabel: t('fishStyleLabel'), value: fishStyle, labelledBy: 'dshm-set-fishstyle-label',
-                          onChange: (id) => onFishStyle(id),
-                          options: FISH_STYLES.map(({ id, nameKey }) => ({ value: id, label: t(nameKey) })),
-                        }),
-                      })
-                    : null,
-                  onNowMotion && fishStyle !== 'off'
-                    ? h(SettingRow, {
-                        label: t('nowMotionLabel'), labelId: 'dshm-set-nowmotion-label', desc: t('nowMotionHint'),
-                        control: h(SettingSegmented, {
-                          ariaLabel: t('nowMotionTitle'), value: nowMotion, labelledBy: 'dshm-set-nowmotion-label',
-                          onChange: (id) => onNowMotion(id),
-                          options: NOW_MOTION.map(({ id, nameKey }) => ({ value: id, label: t(nameKey) })),
-                        }),
-                      })
-                    : null))
-            : null,
+          h('details', {
+            className: 'dshm-set-adv',
+            open: appAdvOpen,
+            onToggle: (e) => { if (e && e.currentTarget) setAppAdvOpen(!!e.currentTarget.open); },
+          },
+            h('summary', { className: 'dshm-set-adv-sum' },
+              h('span', { className: 'dshm-set-adv-label' }, t('setSceneAdvanced')),
+              h(IconChevronRight, { size: 14 })),
+            h('div', { className: 'dshm-set-adv-body' },
+              bgGroup,
+              weather ? h(WeatherSettings, { t, weather }) : null,
+              fishGroup,
+              calmGroup)),
           composerControls !== undefined || composerLyrics !== undefined
             ? h('section', { className: 'dshm-set-group dshm-set-section', 'aria-label': t('setComposerTitle') },
                 h('h3', { className: 'dshm-set-group-title' }, t('setComposerTitle')),

@@ -13057,6 +13057,101 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   }
 }
 
+/* ---------- 7) 氛围导演与四档场景预设 · 景深与避让礼仪 ---------- */
+{
+  const P = '氛围导演 · ';
+  const sceneMod = services['music'] ? services['music'].pixelScene : null;
+  const keepUi = { ...uiStore.getSnapshot() };
+  try {
+    check(P + '暴露 4 档场景预设（window / night / focus / pure）且状态映射精确',
+      !!sceneMod && Array.isArray(sceneMod.scenes)
+      && sceneMod.scenes.map((s) => s.id).join(',') === 'window,night,focus,pure'
+      && sceneMod.matchScene({ bg: 'logo', fishStyle: 'classic', nowMotion: 'dock', quietWeather: false, noTint: false }) === 'window'
+      && sceneMod.matchScene({ bg: 'vinyl', fishStyle: 'classic', nowMotion: 'swim', quietWeather: false, noTint: false }) === 'night'
+      && sceneMod.matchScene({ bg: 'mist', fishStyle: 'classic', nowMotion: 'dock', quietWeather: true, noTint: false }) === 'focus'
+      && sceneMod.matchScene({ bg: 'logo', fishStyle: 'off', nowMotion: 'swim', quietWeather: true, noTint: true }) === 'pure'
+      && sceneMod.matchScene({ bg: 'dune', fishStyle: 'classic', nowMotion: 'dock', quietWeather: false, noTint: false }) === null);
+
+    uiStore.set({
+      view: 'settings', settingsSection: 'appearance', firstRun: false,
+      bg: 'logo', fishStyle: 'classic', nowMotion: 'dock', quietWeather: false, noTint: false,
+    });
+    const treeWin = expand(music(realProps));
+    const sceneBtns = walk(treeWin).filter((n) => cls(n) === 'dshm-scene-btn');
+    const advWin = walk(treeWin).find((n) => cls(n) === 'dshm-set-adv');
+    check(P + '设置 → 外观显示 4 档场景卡（随窗默认选中）并把细项收进原生折叠区',
+      sceneBtns.length === 4
+      && sceneBtns.map((b) => (b.props || {})['data-dshm-scene']).join(',') === 'window,night,focus,pure'
+      && sceneBtns[0].props['aria-checked'] === true
+      && advWin && advWin.type === 'details' && advWin.props.open === false);
+
+    /* 点选「纯净」预设：一次性落盘 5 个外观键且主面板带上 data-dshm-ambience="pure"、无鱼坞 */
+    sceneBtns[3].props.onClick();
+    const afterPure = uiStore.getSnapshot();
+    const prefsPure = JSON.parse(localStorage.getItem('dsh-music.prefs') || '{}');
+    check(P + '点击「纯净」预设同步写入 store 与 prefs 并关掉小蓝鱼/封面染色',
+      afterPure.bg === 'logo' && afterPure.fishStyle === 'off' && afterPure.quietWeather === true && afterPure.noTint === true
+      && prefsPure.fishStyle === 'off' && prefsPure.quietWeather === true && prefsPure.noTint === true);
+
+    uiStore.set({ view: 'now' });
+    const nowPure = expand(music(realProps));
+    const pureRoot = walk(nowPure).find((n) => cls(n).split(' ').includes('dshm-panel'));
+    const nowPureNode = walk(nowPure).find((n) => cls(n) === 'dshm-now');
+    check(P + '正在播放页处于「纯净」场景时带上 data-dshm-ambience="pure"、关闭封面染色与光晕并卸下鱼坞',
+      !!pureRoot && pureRoot.props['data-dshm-view'] === 'now'
+      && pureRoot.props['data-dshm-ambience'] === 'pure'
+      && !pureRoot.props['data-dshm-fish-dock']
+      && !!nowPureNode && !nowPureNode.props['data-dshm-ac']
+      && !walk(nowPureNode).some((n) => cls(n) === 'dshm-now-glow'));
+
+    /* 切换到「专注」场景：安静天气、角落小蓝鱼避让标记启用 */
+    uiStore.set({ view: 'settings', settingsSection: 'appearance' });
+    const treeSet = expand(music(realProps));
+    walk(treeSet).filter((n) => cls(n) === 'dshm-scene-btn')[2].props.onClick();
+    uiStore.set({ view: 'library' });
+    const libFocus = expand(music(realProps));
+    const focusRoot = walk(libFocus).find((n) => cls(n).split(' ').includes('dshm-panel'));
+    check(P + '曲库页处于「专注」场景时启用 quiet 景深并标注 data-dshm-fish-dock="on"（列表底部留出避让区）',
+      !!focusRoot && focusRoot.props['data-dshm-view'] === 'library'
+      && focusRoot.props['data-dshm-ambience'] === 'quiet'
+      && focusRoot.props['data-dshm-fish-dock'] === 'on');
+
+    /* 微调成自定义组合：显示自定义标签且自动展开微调折叠区 */
+    uiStore.set({ view: 'settings', settingsSection: 'appearance', bg: 'dune', quietWeather: false, noTint: false });
+    const treeCustom = expand(music(realProps));
+    const customBadge = walk(treeCustom).find((n) => cls(n) === 'dshm-scene-custom');
+    const advCustom = walk(treeCustom).find((n) => cls(n) === 'dshm-set-adv');
+    check(P + '单独修改底纹为自定义组合时亮出「自定义」标记并自动展开细项区',
+      !!customBadge && textOf(customBadge).includes('setSceneCustom')
+      && !!advCustom && advCustom.props.open === true);
+
+    check(P + 'CSS 含景深衰减（歌词页/安静/纯净）与角落小蓝鱼底部避让规则',
+      /\.dshm-panel\[data-dshm-view="now"\] \.dshm-bg\{opacity:\.72;\}/.test(src)
+      && /\.dshm-panel\[data-dshm-ambience="pure"\] \.dshm-now-glow\{display:none;\}/.test(src)
+      && /\.dshm-panel\[data-dshm-fish-dock="on"\] :is\([^)]+\)\{padding-bottom:92px;\}/.test(src));
+
+    const scKeys = [
+      'setSceneTitle', 'setSceneHint', 'setSceneCustom', 'setSceneAdvanced',
+      'sceneWindowName', 'sceneWindowDesc', 'sceneNightName', 'sceneNightDesc',
+      'sceneFocusName', 'sceneFocusDesc', 'scenePureName', 'scenePureDesc',
+      'setQuietTitle', 'setQuietWeatherLabel', 'setQuietWeatherHint', 'setNoTintLabel', 'setNoTintHint',
+    ];
+    check(P + '中英文案键成对齐全',
+      scKeys.every((k) => (src.match(new RegExp('\\b' + k + ": '[^']+',", 'g')) || []).length === 2),
+      scKeys.filter((k) => (src.match(new RegExp('\\b' + k + ": '[^']+',", 'g')) || []).length !== 2).join(','));
+  } finally {
+    uiStore.set(keepUi);
+    localStorage.setItem('dsh-music.prefs', JSON.stringify({
+      bg: keepUi.bg || 'logo',
+      fishStyle: keepUi.fishStyle || 'classic',
+      fishMotion: keepUi.nowMotion || 'dock',
+      nowMotion: keepUi.nowMotion || 'dock',
+      quietWeather: !!keepUi.quietWeather,
+      noTint: !!keepUi.noTint,
+    }));
+  }
+}
+
 /* 6) report */
 const fail = results.filter((r) => !r.ok);
 for (const r of results) console.log((r.ok ? 'PASS' : 'FAIL') + '  ' + r.name + (r.detail ? '  (' + r.detail + ')' : ''));

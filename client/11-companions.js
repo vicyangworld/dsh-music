@@ -76,6 +76,32 @@
       return { fishStyle: 'classic', fishMotion: 'dock' };
     }
 
+    /* 四档氛围场景预设：把底纹、小蓝鱼、天气静动与封面染色收束成一键心智，任何单独微调自动显示为自定义。 */
+    const AMBIENCE_PRESETS = [
+      { id: 'window', nameKey: 'sceneWindowName', descKey: 'sceneWindowDesc', bg: 'logo', fishStyle: 'classic', nowMotion: 'dock', quietWeather: false, noTint: false },
+      { id: 'night', nameKey: 'sceneNightName', descKey: 'sceneNightDesc', bg: 'vinyl', fishStyle: 'classic', nowMotion: 'swim', quietWeather: false, noTint: false },
+      { id: 'focus', nameKey: 'sceneFocusName', descKey: 'sceneFocusDesc', bg: 'mist', fishStyle: 'classic', nowMotion: 'dock', quietWeather: true, noTint: false },
+      { id: 'pure', nameKey: 'scenePureName', descKey: 'scenePureDesc', bg: 'logo', fishStyle: 'off', nowMotion: 'dock', quietWeather: true, noTint: true },
+    ];
+    function findAmbiencePreset(id) {
+      return AMBIENCE_PRESETS.find((p) => p.id === id) || null;
+    }
+    function matchAmbiencePreset(st) {
+      const s = st && typeof st === 'object' ? st : {};
+      const bg = BG_IDS.includes(s.bg) ? s.bg : 'logo';
+      const fishStyle = fishStyleId(s.fishStyle, 'classic');
+      const nowMotion = nowMotionId(s.nowMotion);
+      const quietWeather = !!s.quietWeather;
+      const noTint = !!s.noTint;
+      for (let i = 0; i < AMBIENCE_PRESETS.length; i++) {
+        const p = AMBIENCE_PRESETS[i];
+        if (p.bg !== bg || p.fishStyle !== fishStyle || p.quietWeather !== quietWeather || p.noTint !== noTint) continue;
+        if (p.fishStyle !== 'off' && p.nowMotion !== nowMotion) continue;
+        return p.id;
+      }
+      return null;
+    }
+
     const FISH_PALETTES = Object.freeze({
       light: Object.freeze({
         k: '#0b2e8a', b: '#1b5ffd', s: '#0f46d6', h: '#7fb0ff', u: '#eef4ff',
@@ -1076,6 +1102,9 @@
       drawPixel: drawPixelScene,
       drawClassic: drawClassicScene,
       start: startPixelMotion,
+      scenes: AMBIENCE_PRESETS,
+      findScene: findAmbiencePreset,
+      matchScene: matchAmbiencePreset,
     });
 
     /* 正在播放页游动层（原画风与像素风共享同一引擎、尺寸与动效，铺在背景底纹之上、内容之下） */

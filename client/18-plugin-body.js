@@ -269,6 +269,9 @@
         /* 独立小蓝鱼风格与动态方式（prefs 持久化，向后兼容旧 nowMotion='pixel'） */
         fishStyle: resolveFishPrefs(savedPrefs).fishStyle,
         nowMotion: resolveFishPrefs(savedPrefs).fishMotion,
+        /* 氛围场景细节：安静天气（保留色温，暂停降水粒子）与关闭封面染色 */
+        quietWeather: savedPrefs.quietWeather === true,
+        noTint: savedPrefs.noTint === true,
         weatherCity: weatherCity(savedPrefs.weatherCity), weatherNow: null, snowUntil: 0, weatherCover: null,
         downloadFloat: null,
         miniRect: null,
@@ -303,7 +306,7 @@
           onboarding: () => onboardingService.load(),
         },
         onClientKey: (key) => {
-          if (key === 'dsh-music.prefs') ui.set({ bg: 'logo', miniHidden: false, miniCollapsed: false, fishStyle: 'classic', nowMotion: 'dock', weatherCity: null, weatherNow: null, snowUntil: 0, weatherCover: null });
+          if (key === 'dsh-music.prefs') ui.set({ bg: 'logo', miniHidden: false, miniCollapsed: false, fishStyle: 'classic', nowMotion: 'dock', quietWeather: false, noTint: false, weatherCity: null, weatherNow: null, snowUntil: 0, weatherCover: null });
           if (key === 'dsh-music.loudness') player.forgetLoudness();
         },
       });
@@ -823,13 +826,15 @@
        * 与播放栏 / 迷你条 / 正在播放同一套当前行算法（position + 0.2s 容差，取最后一条已到时间的行）。 */
       function ComposerLyrics({ t, player, usePlayer, useUi, lyrics, useLyrics, openNow, coverAccent }) {
         const on = useUi((s) => s.composerLyrics) === true;
+        const noTint = useUi((s) => s.noTint) === true;
         const track = usePlayer((s) => s.track);
         const playing = usePlayer((s) => s.playing);
         const position = usePlayer((s) => s.position);
         const trackId = track ? track.id : null;
         const snap = useLyrics((s) => (trackId && s && s.trackId === trackId ? s : null));
         const coverUrl = on && track && track.coverUrl ? resolveUrl(track.coverUrl) : '';
-        const accent = useCoverAccent(coverAccent, coverUrl);
+        const rawAccent = useCoverAccent(coverAccent, coverUrl);
+        const accent = noTint ? null : rawAccent;
         /* 歌词谁用谁取：歌词条常驻在聊天页，面板没开过也要有词 */
         useEffect(() => { if (on && trackId && lyrics) lyrics.load(trackId, { track }); }, [on, trackId, lyrics]);
         if (!on || !track || !player) return null; /* 关着 / 没歌 / 壳层没接上播放器服务 → 这一格什么都不放 */

@@ -1,7 +1,7 @@
     /* ================================================================
      * 10. Now-playing view — hero + transport + queue
      * ================================================================ */
-    function NowPlayingView({ t, player, lyrics, usePlayer, useLyrics, useLibrary, download, useDownload, useIngest, openView, openArtistPage, artistImages, useArtistImages, likes, useLikes, fixWish, onFixWishDone, openSource, coverAccent }) {
+    function NowPlayingView({ t, player, lyrics, usePlayer, useLyrics, useLibrary, download, useDownload, useIngest, openView, openArtistPage, artistImages, useArtistImages, likes, useLikes, fixWish, onFixWishDone, openSource, coverAccent, noTint }) {
       const track = usePlayer((s) => s.track);
       const playing = usePlayer((s) => s.playing);
       const loading = usePlayer((s) => !!s.loading);
@@ -20,8 +20,9 @@
       const src = usePlayer((s) => s.source || null); // 队列来自哪张列表：playlist | likes | null（曲库行 / 专辑 / 歌手页…）
       const trackId = track ? track.id : null;
       const lyrSnap = useLyrics((s) => (trackId && s.trackId === trackId ? s : null));
-      /* §3.13：封面取到了主色 → 这一页的染色层和进度 / 音量条跟封面走；取不到回主题品牌色 */
-      const coverAccentColor = useCoverAccent(coverAccent, track ? track.coverUrl : null);
+      /* §3.13：封面取到了主色 → 这一页的染色层和进度 / 音量条跟封面走；取不到或关闭染色回主题品牌色 */
+      const rawCoverAccentColor = useCoverAccent(coverAccent, track ? track.coverUrl : null);
+      const coverAccentColor = noTint ? null : rawCoverAccentColor;
       const [rightTab, setRightTab] = useState(null);
       const [fixOpen, setFixOpen] = useState(false);
       useEffect(() => { setRightTab(null); setFixOpen(false); }, [trackId]);
@@ -55,7 +56,7 @@
         style: coverAccentColor ? { '--dshm-ac': coverAccentColor } : undefined,
       },
         h('div', { className: 'dshm-now-tint', 'aria-hidden': true }),
-        track.coverUrl ? h('div', {
+        track.coverUrl && !noTint ? h('div', {
           className: 'dshm-now-glow', 'aria-hidden': true,
           style: { backgroundImage: 'url("' + imgUrl(track.coverUrl) + '")' },
         }) : null,
