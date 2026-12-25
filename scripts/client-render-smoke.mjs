@@ -1493,8 +1493,16 @@ check('floating badge hides the bar controls', !has(collapsedTree, (n) => cls(n)
   check('every redone preset has a dark-theme variant (host body[data-ds-dark-theme]) that is stronger, not weaker',
     ['mist', 'dune', 'vinyl'].every((id) => new RegExp('\\[data-ds-dark-theme\\] \\.dshm-bg\\[data-dshm-bg="' + id + '"\\]\\{background-image:').test(src))
     && /\[data-ds-dark-theme\] \.dshm-bg\[data-dshm-bg="mist"\]\{background-image:radial-gradient\(110% 55% at 8% -8%,color-mix\(in srgb,#4fb6b0 56%,transparent\)/.test(src)
-    && /\[data-ds-dark-theme\] \.dshm-bg\[data-dshm-bg="vinyl"\]\{background-image:[^}]*var\(--dsw-alias-label-primary\) 24%,transparent\) 0 1px/.test(src)
-    && !/\[data-ds-dark-theme\] \.dshm-bg\[data-dshm-bg="logo"\]/.test(src));
+    && /\[data-ds-dark-theme\] \.dshm-bg\[data-dshm-bg="vinyl"\]\{background-image:[^}]*var\(--dsw-alias-label-primary\) 24%,transparent\) 0 1px/.test(src));
+  check('logo watermark gets its own dark-theme set: 18%→30% plus contrast-compressed lift (contrast<1 first so pure-black belly / near-black outline land above the dark base; brightness alone leaves black black)',
+    /\[data-ds-dark-theme\] \.dshm-bg-logo\{opacity:\.3;\}/.test(src)
+    && /\[data-ds-dark-theme\] img\.dshm-bg-logo\{filter:contrast\(\.6\) brightness\(1\.8\) saturate\(1\.1\);\}/.test(src)
+    /* 亮色底一个像素不改：基线 .18 原样在，暗色规则只挂在 [data-ds-dark-theme] 下 */
+    && /\.dshm-bg-logo\{position:absolute;opacity:\.18;user-select:none;\}/.test(src)
+    /* 滤镜只能落在 img 上：耳机梁积雪那片 svg 同用 .dshm-bg-logo 且自带 drop-shadow，通用规则里不能带 filter */
+    && !/\[data-ds-dark-theme\] \.dshm-bg-logo\{[^}]*filter/.test(src)
+    /* 积雪的暗色透明度（.31）排在通用暗色规则（.3）之后，同特异性靠后发优势才不被盖掉 */
+    && src.indexOf('[data-ds-dark-theme] .dshm-bg-logo{opacity:.3;}') < src.indexOf('[data-ds-dark-theme] .dshm-headband-snow{opacity:.31;}'));
   check('dot-matrix (plain) preset is fully removed: no CSS rule, no preset entry, no locale key',
     !/data-dshm-bg="plain"\]/.test(src) && !/id: 'plain'/.test(src) && !/bgPlain/.test(src)
     && /const BG_PRESETS = \[\s*\{ id: 'logo', nameKey: 'bgLogo' \},\s*\{ id: 'mist', nameKey: 'bgMist' \},\s*\{ id: 'dune', nameKey: 'bgDune' \},\s*\{ id: 'vinyl', nameKey: 'bgVinyl' \},\s*\];/.test(src));
@@ -11670,7 +11678,8 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   const card = (tree) => one(tree, 'dshm-weather-card');
   const toggle = (tree) => walk(card(tree)).find((n) => n.props.role === 'switch');
   const getPrefs = () => JSON.parse(localStorage.getItem('dsh-music.prefs') || '{}');
-  const spanCount = (view) => view ? view.children.filter((n) => n.type === 'span').length : -1;
+  const flakesOf = (view) => one(view, 'dshm-weather-fall')?.children || []; /* 雨雪粒子包在一层里（整体浓淡随歌） */
+  const spanCount = (view) => view ? flakesOf(view).filter((n) => n.type === 'span').length : -1;
   const P = '面板天气：';
   let answer = { scene: 'snow', phase: 'day', wind: -0.4, power: 2, until: Date.now() + 900000 };
   let visibility;
@@ -11700,12 +11709,12 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     check(P + '预览不联网、不记偏好；页签边有积雪，默认水印戴雪，雪花只落两翼',
       !calls.length && !getPrefs().snowUntil && flakes?.props['aria-hidden'] && flakes.props['data-weather'] === 'snow'
       && flakes.props['data-power'] === 2 && flakes.props['data-phase'] === 'day' && flakes.props.style['--wind'] === '-0.25'
-      && spanCount(flakes) === 15 && flakes.children.every((n) => Math.abs(parseFloat(n.props.style.left) - 50) >= 25)
+      && spanCount(flakes) === 15 && flakesOf(flakes).every((n) => Math.abs(parseFloat(n.props.style.left) - 50) >= 25)
       && !!one(snow, 'dshm-snow-seat') && !!one(snow, 'dshm-headband-snow')
       && one(snow, 'dshm-snow-seat')?.props.style['--snow-depth'] === .82);
     const pixel = show('now', { nowMotion: 'pixel' });
     check(P + '像素风不叠加两组动效，换底纹不留悬空的积雪，报告页不铺天气',
-      !!one(pixel, 'dshm-now-motion') && layer(pixel)?.children.length === 0 && !one(pixel, 'dshm-headband-snow')
+      !!one(pixel, 'dshm-now-motion') && spanCount(layer(pixel)) === 0 && !one(pixel, 'dshm-headband-snow')
       && !one(show('history', { bg: 'mist' }), 'dshm-headband-snow') && !layer(show('report')));
     const stop = [...timers].find(([, ms]) => ms > 25000 && ms <= 30000);
     stop?.[0]();
@@ -11778,10 +11787,10 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     const fine = layer(fineView), dense = layer(denseView), calm = layer(calmView);
     check(P + '雪量决定疏密与积雪厚度，风决定横向漂移和落速',
       spanCount(fine) === 9 && spanCount(dense) === 22 && spanCount(calm) === 15
-      && parseFloat(fine.children[0].props.style['--wind-x']) < 0 && parseFloat(dense.children[0].props.style['--wind-x']) > 0
+      && parseFloat(flakesOf(fine)[0].props.style['--wind-x']) < 0 && parseFloat(flakesOf(dense)[0].props.style['--wind-x']) > 0
       && one(fineView, 'dshm-snow-seat')?.props.style['--snow-depth'] === .6 && one(denseView, 'dshm-snow-seat')?.props.style['--snow-depth'] === 1
       && one(denseView, 'dshm-headband-snow')?.props.style['--snow-depth'] === 1
-      && parseFloat(dense.children[0].props.style.animationDuration) < parseFloat(calm.children[0].props.style.animationDuration));
+      && parseFloat(flakesOf(dense)[0].props.style.animationDuration) < parseFloat(flakesOf(calm)[0].props.style.animationDuration));
     const nowUntil = Date.now() + 600000;
     uiStore.set({ weatherNow: { scene: 'snow', phase: 'day', wind: 0, power: 2, until: nowUntil } });
     show('library', { weatherCover: null });
@@ -11812,10 +11821,41 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     release({ scene: 'snow', until: Date.now() + 900000 });
     await pending;
     check(P + '关闭即清选中城市，晚到的结果不能重新下雪', !getPrefs().weatherCity && !uiStore.getSnapshot().weatherNow && !uiStore.getSnapshot().weatherCover && !layer(show('library')));
+    /* 第二阶段 · 音乐感知：封面冷暖 + 响度力度，只在出声时生效、全部封顶 */
+    const coverUrl = 'http://img/mood-cover.jpg';
+    const moodProps = (color, db, playing) => ({
+      ...realProps,
+      coverAccent: { peek: (u) => (u === coverUrl ? color : null), pick: async () => color || null, setSampler: noop },
+      usePlayer: (sel) => sel({ ...playerState, playing, track: { ...playerState.track, coverUrl },
+        loudnessEnabled: db != null, loudness: { state: 'active', measuredDb: db, gainDb: 0, peakDb: null, saved: 0, from: 'test' } }),
+    });
+    const moodView = (scene, color, db, playing = true) => {
+      uiStore.set({ view: 'library', settingsSection: 'appearance', theme: 'classic', settingsFromTheme: 'classic', firstRun: false, nowMotion: 'static', bg: 'logo',
+        weatherCity: { label: '昆明', lat: 25.04, lon: 102.71 }, weatherCover: null, weatherNow: { scene, phase: 'day', wind: 0, power: 2, until: Date.now() + 600000 } });
+      return one(expand(music(moodProps(color, db, playing))), 'dshm-weather');
+    };
+    const warm = moodView('rain', 'hsl(28 70% 52%)', -8);
+    const quietCool = moodView('snow', 'hsl(212 60% 45%)', -20);
+    check(P + '出声时粒子颜色跟封面冷暖、尺寸跟响度，柔光从播放栏一侧升起且封顶',
+      warm?.props['data-mood'] === 'warm' && warm.props.style['--mood-tint'] === 'hsl(28 90% 60%)' && warm.props.style['--mood-mix'] === '15%'
+      && warm.props.style['--mood-size'] === '1.129' && warm.props.style['--mood-alpha'] === '1.000'
+      && +warm.props.style['--mood-glow'] > .1 && +warm.props.style['--mood-glow'] <= .16
+      && quietCool?.props['data-mood'] === 'cool' && quietCool.props.style['--mood-tint'] === 'hsl(212 80% 60%)' && quietCool.props.style['--mood-mix'] === '12%'
+      && quietCool.props.style['--mood-size'] === '0.871' && quietCool.props.style['--mood-alpha'] === '0.871' && +quietCool.props.style['--mood-glow'] > 0
+      && flakesOf(quietCool)[0].props.style['--dot'].includes('var(--mood-size,1)') && flakesOf(warm)[0].props.style['--dot'] === 'calc(2px*var(--mood-size,1))'
+      && spanCount(warm) === 18 && src.includes('.dshm-weather::after{content:"";position:absolute;inset:0;background:radial-gradient(62% 58% at 12% 108%,var(--mood-tint,#0000),transparent 72%);opacity:var(--mood-glow,0);')
+      && src.includes('color:color-mix(in srgb,var(--tone,#fff),var(--mood-tint,#808080) var(--mood-mix,0%));'));
+    const grayLoud = moodView('rain', 'hsl(0 0% 50%)', -6);
+    const paused = moodView('rain', 'hsl(28 70% 52%)', -8, false);
+    const unknown = moodView('cloud', 'hsl(120 30% 50%)', null);
+    check(P + '只有力度时不变色；暂停、未知响度或灰封面回到中性，不带任何随歌参数',
+      grayLoud?.props['data-mood'] === 'none' && grayLoud.props.style['--mood-mix'] === '0%' && grayLoud.props.style['--mood-glow'] === '0.000' && grayLoud.props.style['--mood-size'] === '1.150'
+      && paused?.props['data-mood'] === 'none' && !('--mood-tint' in paused.props.style) && !('--mood-size' in paused.props.style)
+      && unknown?.props['data-mood'] === 'none' && !('--mood-tint' in unknown.props.style) && !('--mood-size' in unknown.props.style));
     check(P + '天气层不拦点击；减少动态效果与像素风都不叠动效',
       src.includes('.dshm-weather{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none;')
       && src.includes('.dshm-weather-still *{animation:none!important;}')
-      && src.includes('@media (prefers-reduced-motion:reduce){.dshm-weather>span{animation:none;display:none;}.dshm-weather *,.dshm-weather{animation:none!important;}.dshm-snow-seat,.dshm-headband-snow path{transition:none!important;}}'));
+      && src.includes('@media (prefers-reduced-motion:reduce){.dshm-weather-fall>span{animation:none;display:none;}.dshm-weather *,.dshm-weather{animation:none!important;}'));
   } finally {
     weatherSlots = null;
     Object.assign(sandbox, saved);
