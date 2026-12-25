@@ -12,6 +12,7 @@
     const LOUD_MAX_BOOST_DB = 6;         // 最多抬 6 dB
     const LOUD_PEAK_CEILING_DB = -1.5;   // 抬升后峰值不越过这条线
     const LOUD_GATE_DB = -70;            // 绝对门：比这还静的块不算（数字静音 / 底噪）
+    const LOUD_K_OFFSET_DB = -0.691;     // ITU-R BS.1770-4 K 加权在 997 Hz 的归一化补偿
     const LOUD_BLOCK_SEC = 0.4;          // 一块 0.4 秒：比这短的瞬时不左右整体响度
     const dbToGain = (db) => Math.pow(10, db / 20);
 
@@ -106,9 +107,39 @@
      *  read() 出 null（量得还不够）或 { db, sec, gatedSec, peakDb }。
      *  db：过门块的平均功率 → dBFS；sec：累计喂入的秒数；gatedSec：过绝对门的秒数；
      *  peakDb：见过的最大样本（按音量 1 折算）→ dBFS，没见过非零样本就是 null。 */
+    /* 路线图第三期：真 ITU-R BS.1770-4 K 加权（Stage-1 声学头部高架 ~1682 Hz +4 dB → Stage-2 RLB 高通 ~38 Hz → -0.691 dB）。
+     * 仅在纯数学分析路径滤波（零额外 Web Audio 节点），peakSq 仍保持未加权原始样本峰值（遵循 EBU R128 规范）。 */
+    function kWeightCoefficients(sampleRate) {
+      const fs = sampleRate > 0 ? sampleRate : 48000;
+      const f1 = 1681.974450955533, g1 = 3.999843853973347, q1 = 0.7071752369554196;
+      const K1 = Math.tan(Math.PI * f1 / fs), Vh = Math.pow(10, g1 / 20), Vb = Math.pow(Vh, 0.4996667741545416);
+      const d1 = 1 + K1 / q1 + K1 * K1;
+      const s1 = [(Vh + Vb * K1 / q1 + K1 * K1) / d1, (2 * (K1 * K1 - Vh)) / d1, (Vh - Vb * K1 / q1 + K1 * K1) / d1, (2 * (K1 * K1 - 1)) / d1, (1 - K1 / q1 + K1 * K1) / d1];
+      const f2 = 38.13547087602444, q2 = 0.5003270373238773, K2 = Math.tan(Math.PI * f2 / fs);
+      const d2 = 1 + K2 / q2 + K2 * K2;
+      const s2 = [1, -2, 1, (2 * (K2 * K2 - 1)) / d2, (1 - K2 / q2 + K2 * K2) / d2];
+      return { s1, s2 };
+    }
+    function createKWeightFilter(sampleRate) {
+      const { s1, s2 } = kWeightCoefficients(sampleRate);
+      const [b10, b11, b12, a11, a12] = s1;
+      const [b20, b21, b22, a21, a22] = s2;
+      let z11 = 0, z12 = 0, z21 = 0, z22 = 0;
+      return (x) => {
+        const y1 = b10 * x + z11;
+        z11 = b11 * x - a11 * y1 + z12;
+        z12 = b12 * x - a12 * y1;
+        const y2 = b20 * y1 + z21;
+        z21 = b21 * y1 - a21 * y2 + z22;
+        z22 = b22 * y1 - a22 * y2;
+        return y2;
+      };
+    }
+
     function createLoudnessMeter(sampleRate) {
       const rate = sampleRate > 0 ? sampleRate : 48000;
       const block = Math.max(1, Math.round(rate * LOUD_BLOCK_SEC));
+      const kw = createKWeightFilter(rate);
       const powers = [];               // 每块的平均功率（音量 1 下）
       let sum = 0;                     // 还没攒满的一块：平方和
       let n = 0;
@@ -117,12 +148,14 @@
       let peakSq = 0;
       return {
         add(samples, vol) {
-          const k = vol > 0 ? 1 / (vol * vol) : 0;
+          const inv = vol > 0 ? 1 / vol : 0;
           for (let i = 0; i < samples.length; i += 1) {
-            const x = samples[i] * samples[i] * k;
-            sum += x;
+            const x = samples[i] * inv;
+            const rawSq = x * x;
+            if (rawSq > peakRun) peakRun = rawSq;
+            const y = kw(x);
+            sum += y * y;
             n += 1;
-            if (x > peakRun) peakRun = x;
             if (n === block) { powers.push(sum / n); if (peakRun > peakSq) peakSq = peakRun; sum = 0; n = 0; peakRun = 0; }
           }
           sec += samples.length / rate;
@@ -134,7 +167,7 @@
     /* 过门读数：现场量（边放边量）和离线整首量（§3.8）共用这一段——块不够两块 → null */
     function readBlocks(powers, peakSq, sec) {
       if (powers.length < 2) return null;
-      const gate = Math.pow(10, LOUD_GATE_DB / 10);
+      const gate = Math.pow(10, (LOUD_GATE_DB - LOUD_K_OFFSET_DB) / 10);
       let absSum = 0;
       let absN = 0;
       for (const p of powers) { if (p > gate) { absSum += p; absN += 1; } }
@@ -145,18 +178,19 @@
       for (const p of powers) { if (p > gate && p > rel) { sum2 += p; n2 += 1; } }
       const mean = n2 > 0 ? sum2 / n2 : absSum / absN;
       return {
-        db: 10 * Math.log10(Math.max(mean, 1e-12)),
+        db: LOUD_K_OFFSET_DB + 10 * Math.log10(Math.max(mean, 1e-12)),
         sec,
         gatedSec: absN * LOUD_BLOCK_SEC,
         peakDb: peakSq > 0 ? 10 * Math.log10(peakSq) : null,
       };
     }
 
-    /* §3.8 离线整首量（思路来自 dsh-music-panel 的「空闲时后台分析」，代码自写）：和现场量同一套量法，
-     * 只是喂的是解码后的整段样本（各声道功率取平均，不分左右权重）。分块喂 add(channels, from, to)、不堵界面，喂完 read()。 */
+    /* §3.8 离线整首量（思路来自 dsh-music-panel 的「空闲时后台分析」，代码自写）：和现场量同一套 BS.1770 K 加权量法，
+     * 各声道独立滤波并对其功率取平均（peakRun 仍取未加权峰值）。分块喂 add(channels, from, to)、不堵界面，喂完 read()。 */
     function createOfflineLoudness(sampleRate) {
       const rate = sampleRate > 0 ? sampleRate : 48000;
       const block = Math.max(1, Math.round(rate * LOUD_BLOCK_SEC));
+      const filters = [];
       const powers = [];               // 每块的平均功率
       let sum = 0;                     // 还没攒满的一块：功率和
       let n = 0;
@@ -166,9 +200,16 @@
       return {
         add(channels, from, to) {
           const chans = channels.length || 1;
+          while (filters.length < channels.length) filters.push(createKWeightFilter(rate));
           for (let i = from; i < to; i += 1) {
             let acc = 0;
-            for (let c = 0; c < channels.length; c += 1) { const x = channels[c][i]; const sq = x * x; acc += sq; if (sq > peakRun) peakRun = sq; }
+            for (let c = 0; c < channels.length; c += 1) {
+              const x = channels[c][i];
+              const rawSq = x * x;
+              if (rawSq > peakRun) peakRun = rawSq;
+              const y = filters[c](x);
+              acc += y * y;
+            }
             sum += acc / chans;
             n += 1;
             if (n === block) { powers.push(sum / n); if (peakRun > peakSq) peakSq = peakRun; sum = 0; n = 0; peakRun = 0; }
@@ -2418,7 +2459,7 @@
         /* §3.8：曲库到了登记事实（常驻宿主订阅曲库时调）；页面可见性 / 面板开关变化时踢一脚 */
         noteTracks,
         kickLoudnessJob,
-        rules: Object.freeze({ loudSourceFor, tagToSource, RG_REF_DB, PREMEASURE_MAX_BYTES, afterFailure, classifyFailure, hasNextTrack, SKIP_DELAY_MS, wordFill, FINE_CLOCK_MS, MAX_CONSECUTIVE_SKIPS, queueInsertAfter, queueMove, queueRemove, resumeEntry, resumeView, resumeTrack, RESUME_MAX, PROGRESS_MS,
+        rules: Object.freeze({ loudSourceFor, tagToSource, RG_REF_DB, PREMEASURE_MAX_BYTES, kWeightCoefficients, createKWeightFilter, LOUD_K_OFFSET_DB, afterFailure, classifyFailure, hasNextTrack, SKIP_DELAY_MS, wordFill, FINE_CLOCK_MS, MAX_CONSECUTIVE_SKIPS, queueInsertAfter, queueMove, queueRemove, resumeEntry, resumeView, resumeTrack, RESUME_MAX, PROGRESS_MS,
           EQ_FREQS, EQ_MAX_DB, EQ_PRESETS, EQ_CURVE_HZ, eqNormalizeBands, eqIsFlat, eqPresetFor, eqCoefficients, eqResponseDb, eqHeadroomDb,
           FADE_CHOICES, FADE_STEP_MS, canPreload, predictNextIndex }),
         stop,

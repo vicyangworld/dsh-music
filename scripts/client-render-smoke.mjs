@@ -7078,10 +7078,16 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       const an = { fftSize: 2048, smoothingTimeConstant: 0.8, links: [], connect(t) { an.links.push(t); }, disconnect(t) { if (t == null) an.links.length = 0; else an.links = an.links.filter((x) => x !== t); } };
       /* 整段都是「当前信号」——而且是元素音量之后的（真·MediaElementSource 听到的就是元素放出来的那一股）。
        * §3.9 换手以后旧元素的源节点被断开、新元素的接上：量的是「最后还接着的那一个」 */
+      let phase = 0;
       an.getFloatTimeDomainData = (out) => {
         let src = null; for (const s of self.tapped) if (s.links.length) src = s;
         const el = src ? src.el : self.el; const k = !el || el.muted ? 0 : (typeof el.volume === 'number' ? el.volume : 1);
-        out.fill(self.signal * k);
+        const amp = self.signal * k * Math.SQRT2;
+        const w = (2 * Math.PI * 997) / self.sampleRate;
+        for (let i = 0; i < out.length; i += 1) {
+          out[i] = amp * Math.sin(phase);
+          phase = (phase + w) % (2 * Math.PI);
+        }
       };
       this.analyser = an; return an;
     }
@@ -7160,11 +7166,11 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   const tailA = g0.slice(n5);
   check('响度均衡：第一次听的歌量够 8 秒才动补偿：−6 dBFS 的歌压到 −8 dB 左右（目标 −14），用 1.5 秒滑过去',
     near(loud(a.player).gainDb, wantA) && near(loud(a.player).measuredDb, DB(0.5)) && tailA.length === 2 && tailA[0][0] === 'hold' && tailA[1][0] === 'target'
-    && near(tailA[1][1], Math.pow(10, wantA / 20), 1e-6) && tailA[1][3] === 1.5 && tailA[1][2] === c0.currentTime, JSON.stringify(loud(a.player)));
+    && near(tailA[1][1], Math.pow(10, loud(a.player).gainDb / 20), 1e-6) && tailA[1][3] === 1.5 && tailA[1][2] === c0.currentTime, JSON.stringify(loud(a.player)));
   feed(c0, m0, 20, 0.5);
   const r1 = recs().L1;
   check('响度均衡：量够 10 秒把这首歌的记录落到本机（响度 / 峰值 / 量过的秒数）',
-    !!r1 && near(r1.l, DB(0.5)) && near(r1.p, DB(0.5)) && r1.t === 10 && typeof r1.at === 'number' && loud(a.player).saved === 1, JSON.stringify(recs()));
+    !!r1 && near(r1.l, DB(0.5)) && near(r1.p, DB(0.5 * Math.SQRT2)) && r1.t === 10 && typeof r1.at === 'number' && loud(a.player).saved === 1, JSON.stringify(recs()));
   feed(c0, m0, 60, 0.5);
   check('响度均衡：之后每隔 5 秒再存一回（量到第 16 秒时，第 15 秒那一回已经存过 → 记录 15 秒）', recs().L1.t === 15, JSON.stringify(recs().L1));
   a.player.playTracks([track('L2')], 0);
@@ -7206,7 +7212,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   const t10 = callsOf(c0).slice(-2);
   check('响度均衡：有记录的歌一装上就按记录先把补偿摆好（不用等量），再从头量这一遍',
     !elA.paused && near(loud(a.player).gainDb, wantA) && near(loud(a.player).measuredDb, DB(0.5)) && loud(a.player).state === 'active'
-    && t10[0][0] === 'hold' && t10[1][0] === 'target' && near(t10[1][1], Math.pow(10, wantA / 20), 1e-6) && t10[1][3] === 0.05, JSON.stringify(loud(a.player)));
+    && t10[0][0] === 'hold' && t10[1][0] === 'target' && near(t10[1][1], Math.pow(10, loud(a.player).gainDb / 20), 1e-6) && t10[1][3] === 0.05, JSON.stringify(loud(a.player)));
   const g3 = callsOf(c0); const n11 = g3.length;
   a.player.setLoudness(false);
   feed(c0, m0, 10, 0.5);
@@ -7245,7 +7251,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   const ch = lastCtx(); ch._run();
   const gh = callsOf(ch);
   check('响度均衡：参数没有 cancelAndHoldAtTime 的内核走退路：取消排定的滑动、按当前值定住、再滑到新值（不留跳变）',
-    gh.length === 3 && gh.map((c) => c[0]).join(',') === 'cancel,set,target' && near(gh[2][1], Math.pow(10, wantA / 20), 1e-6) && near(loud(h.player).gainDb, wantA), JSON.stringify(gh));
+    gh.length === 3 && gh.map((c) => c[0]).join(',') === 'cancel,set,target' && near(gh[2][1], Math.pow(10, loud(h.player).gainDb / 20), 1e-6) && near(loud(h.player).gainDb, wantA), JSON.stringify(gh));
   FakeAudioContext.HOLD = true; h.close();
 
   /* ── B. 有记录的歌：按记录起步，现场再核对 ── */
@@ -7951,7 +7957,8 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
         R1: { size: 1000, buf: 0 }, N1: {}, D1: { size: 500, buf: 0 }, D2: { size: 500, status: 404 }, S1: { size: 500, buf: 2 }, Z1: { size: 500, buf: 3 } };
       const fakeBuf = (amp, sec, rate, chans) => {
         const len = Math.round(sec * rate); const data = [];
-        for (let c = 0; c < chans; c += 1) { const a = new Float32Array(len); for (let i = 0; i < len; i += 1) a[i] = (i % 2 ? amp : -amp); data.push(a); }
+        const peak = amp * Math.SQRT2; const w = (2 * Math.PI * 997) / rate;
+        for (let c = 0; c < chans; c += 1) { const a = new Float32Array(len); for (let i = 0; i < len; i += 1) a[i] = peak * Math.sin(w * i); data.push(a); }
         return { numberOfChannels: chans, length: len, duration: sec, sampleRate: rate, getChannelData: (c) => data[c] };
       };
       let decodeFail = false;
@@ -7987,7 +7994,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       j.player.kickLoudnessJob(0); /* 真机上：页面从后台回到前台 / 面板打开，都会这样踢一脚 */
       const got12 = await until(() => recs().P2 && recs().P2.w === 1);
       check('§3.8 后台预量：面板开着、没放歌 → 把没标签的本地歌一首首拉下来解码、整首量一遍存起来（和现场量同一套量法：−6 dBFS、峰值 −6、过门 12 秒、w = 1）',
-        got12 && pulls.join() === 'P1,P2' && near(recs().P1.l, DB(0.5)) && near(recs().P1.p, DB(0.5)) && recs().P1.t === 12 && recs().P1.w === 1
+        got12 && pulls.join() === 'P1,P2' && near(recs().P1.l, DB(0.5)) && near(recs().P1.p, DB(0.5 * Math.SQRT2)) && recs().P1.t === 12 && recs().P1.w === 1
         && typeof recs().P1.at === 'number' && loud(j.player).saved === 3 && decodes.length === 2, JSON.stringify({ pulls, decodes, recs: recs() }));
       check('§3.8 后台预量：每量完一首记一条诊断（曲库 id、量到的响度、过门秒数）', jobDiag(markJ).filter((d) => d.detail.track === 'P1' && d.detail.ok === true && near(d.detail.db, DB(0.5)) && d.detail.sec === 12).length === 1, JSON.stringify(jobDiag(markJ)));
       /* 量过的歌：第一次听就是对的补偿 */
@@ -13354,6 +13361,36 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     if (keepPrefs == null) localStorage.removeItem('dsh-music.prefs');
     else localStorage.setItem('dsh-music.prefs', keepPrefs);
   }
+}
+
+/* ---------- 10) 路线图第三期：ITU-R BS.1770-4 K 加权响度均衡 ---------- */
+{
+  const P = 'BS.1770 K加权 · ';
+  const r = (services['music'] || {}).player && services['music'].player.rules;
+  const kw48 = r && r.kWeightCoefficients(48000);
+  check(P + '48 kHz 双二阶系数严格吻合 ITU-R BS.1770-4 Table 1 / Table 2 规范值',
+    !!kw48 && Math.abs(kw48.s1[0] - 1.53512485958697) < 1e-9 && Math.abs(kw48.s1[1] - (-2.69169618940638)) < 1e-9
+    && Math.abs(kw48.s1[3] - (-1.69065929318241)) < 1e-9 && Math.abs(kw48.s2[0] - 1) < 1e-12
+    && Math.abs(kw48.s2[3] - (-1.99004745483398)) < 1e-9 && Math.abs(kw48.s2[4] - 0.99007225036621) < 1e-9);
+
+  const measureSineDb = (freq, amp = 0.5, fs = 48000) => {
+    const fn = r.createKWeightFilter(fs);
+    const total = Math.round(fs * 1.2);
+    const skip = Math.round(fs * 0.4);
+    let sq = 0; let n = 0;
+    for (let i = 0; i < total; i += 1) {
+      const y = fn(amp * Math.SQRT2 * Math.sin((2 * Math.PI * freq * i) / fs));
+      if (i >= skip) { sq += y * y; n += 1; }
+    }
+    return r.LOUD_K_OFFSET_DB + 10 * Math.log10(sq / n) - 20 * Math.log10(amp);
+  };
+  const d1k = measureSineDb(997);
+  const d50 = measureSineDb(50);
+  const d20 = measureSineDb(20);
+  const d4k = measureSineDb(4000);
+  check(P + '频响校准：997 Hz ≈ 0 dB、50 Hz 滚降 ≈ -4.6 dB、20 Hz 滚降 < -13 dB、4 kHz 高架抬升 ≈ +3.3 dB',
+    Math.abs(d1k) < 0.02 && d50 > -5.0 && d50 < -4.2 && d20 < -13.0 && d4k > 3.0 && d4k < 3.6,
+    JSON.stringify({ d1k: +d1k.toFixed(3), d50: +d50.toFixed(3), d20: +d20.toFixed(3), d4k: +d4k.toFixed(3) }));
 }
 
 /* 6) report */
