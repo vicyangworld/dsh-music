@@ -4035,10 +4035,6 @@ window.__ModuleLoader__.load({
 .dshm-panel,.dshm-mini,.dshm-mini-fab,.dshm-bg-tile,.dshm-bg-tilebtn{--dshm-brand:#1a5bf6;}
 .dshm-bg[data-dshm-bg="logo"]{background:radial-gradient(120% 95% at 88% 104%,color-mix(in srgb,var(--dshm-brand) 26%,transparent) 0%,color-mix(in srgb,var(--dshm-brand) 12%,transparent) 52%,color-mix(in srgb,var(--dshm-brand) 8%,transparent) 100%);}
 .dshm-bg-logo{position:absolute;opacity:.18;user-select:none;}
-/* 暗色底：近黑描边 / 纯黑肚皮会沉进深底成黑洞（brightness 对纯黑无效）→ contrast 先压色阶再提亮，整条鱼抬到底色之上；
-   滤镜只落 img（积雪 svg 同用此类且自带 drop-shadow），本条排在积雪规则前、其暗色 .31 靠后生效 */
-[data-ds-dark-theme] .dshm-bg-logo{opacity:.3;}
-[data-ds-dark-theme] img.dshm-bg-logo{filter:contrast(.6) brightness(1.8) saturate(1.1);}
 .dshm-bg[data-dshm-bg-kind="panel"] .dshm-bg-logo{right:-24px;bottom:-28px;width:clamp(200px,40cqw,460px);height:auto;}
 .dshm-bg[data-dshm-bg-kind="mini"] .dshm-bg-logo{right:6px;bottom:-9px;height:56px;width:auto;}
 .dshm-bg[data-dshm-bg-kind="tile"] .dshm-bg-logo{right:-5px;bottom:-6px;width:36px;height:auto;opacity:.4;}

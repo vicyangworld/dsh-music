@@ -1493,16 +1493,8 @@ check('floating badge hides the bar controls', !has(collapsedTree, (n) => cls(n)
   check('every redone preset has a dark-theme variant (host body[data-ds-dark-theme]) that is stronger, not weaker',
     ['mist', 'dune', 'vinyl'].every((id) => new RegExp('\\[data-ds-dark-theme\\] \\.dshm-bg\\[data-dshm-bg="' + id + '"\\]\\{background-image:').test(src))
     && /\[data-ds-dark-theme\] \.dshm-bg\[data-dshm-bg="mist"\]\{background-image:radial-gradient\(110% 55% at 8% -8%,color-mix\(in srgb,#4fb6b0 56%,transparent\)/.test(src)
-    && /\[data-ds-dark-theme\] \.dshm-bg\[data-dshm-bg="vinyl"\]\{background-image:[^}]*var\(--dsw-alias-label-primary\) 24%,transparent\) 0 1px/.test(src));
-  check('logo watermark gets its own dark-theme set: 18%→30% plus contrast-compressed lift (contrast<1 first so pure-black belly / near-black outline land above the dark base; brightness alone leaves black black)',
-    /\[data-ds-dark-theme\] \.dshm-bg-logo\{opacity:\.3;\}/.test(src)
-    && /\[data-ds-dark-theme\] img\.dshm-bg-logo\{filter:contrast\(\.6\) brightness\(1\.8\) saturate\(1\.1\);\}/.test(src)
-    /* 亮色底一个像素不改：基线 .18 原样在，暗色规则只挂在 [data-ds-dark-theme] 下 */
-    && /\.dshm-bg-logo\{position:absolute;opacity:\.18;user-select:none;\}/.test(src)
-    /* 滤镜只能落在 img 上：耳机梁积雪那片 svg 同用 .dshm-bg-logo 且自带 drop-shadow，通用规则里不能带 filter */
-    && !/\[data-ds-dark-theme\] \.dshm-bg-logo\{[^}]*filter/.test(src)
-    /* 积雪的暗色透明度（.31）排在通用暗色规则（.3）之后，同特异性靠后发优势才不被盖掉 */
-    && src.indexOf('[data-ds-dark-theme] .dshm-bg-logo{opacity:.3;}') < src.indexOf('[data-ds-dark-theme] .dshm-headband-snow{opacity:.31;}'));
+    && /\[data-ds-dark-theme\] \.dshm-bg\[data-dshm-bg="vinyl"\]\{background-image:[^}]*var\(--dsw-alias-label-primary\) 24%,transparent\) 0 1px/.test(src)
+    && !/\[data-ds-dark-theme\] \.dshm-bg\[data-dshm-bg="logo"\]/.test(src));
   check('dot-matrix (plain) preset is fully removed: no CSS rule, no preset entry, no locale key',
     !/data-dshm-bg="plain"\]/.test(src) && !/id: 'plain'/.test(src) && !/bgPlain/.test(src)
     && /const BG_PRESETS = \[\s*\{ id: 'logo', nameKey: 'bgLogo' \},\s*\{ id: 'mist', nameKey: 'bgMist' \},\s*\{ id: 'dune', nameKey: 'bgDune' \},\s*\{ id: 'vinyl', nameKey: 'bgVinyl' \},\s*\];/.test(src));
