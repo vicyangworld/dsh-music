@@ -1,0 +1,98 @@
+{
+  "goal": "dsh-music 的每次代码/样式交付在声称完成或提交前，由真实测试与真实 Chrome 渲染留下可复核证据；门禁不依赖网络审计步骤。",
+  "done_when": [
+    "verify-all 中所有会判失败的默认步骤通过：快速集、面板渲染冒烟、打包自检、冷装冒烟；不包含明确只审计不判失败的联网 cold-start-audit",
+    "离线真实 Chrome 视觉矩阵的 16 个状态全部通过，并产出新截图",
+    "深色原画风/像素风小蓝鱼与深色聊天栏浮层证据更新且可打开",
+    "存在一份与实际入口、状态和检查脚本一致的功能地图；未验证的活体部分明确标注"
+  ],
+  "non_goals": [
+    "不替代具体改动应补的单元/回归测试",
+    "不把本机真实曲库漂移、需要扫码的平台账号或生产发布当成每次交付的自动前提",
+    "自动门禁不判断审美，也不授权 npm/GitHub 发布"
+  ],
+  "assumptions": [
+    "这是本地高频项目门禁，主动跳过 --all 的本机数据与活体路由检查",
+    "不运行 cold-start-audit：项目自己标注它只审计不判失败，且它会串行访问外部网络；2026-12-28 实测它会令门禁在联网步骤无限期等待，不能拿非判定的慢审计当交付阻塞",
+    "视觉矩阵是真实 Chrome + 真实客户端渲染器 + 隔离宿主数据，不等同于在用户当前 DSH Desktop 窗口里实际点一遍"
+  ],
+  "checks": [
+    {
+      "id": "verify-all-quick",
+      "type": "command",
+      "cwd": ".",
+      "run": ["node", "scripts/verify-all.mjs", "--quick"],
+      "timeout_sec": 600,
+      "note": "快速集（静态、node:test、独立脚本）。2026-12-28 基线：通过 27、失败 0、跳过 7。"
+    },
+    {
+      "id": "client-render-smoke",
+      "type": "command",
+      "cwd": ".",
+      "run": ["node", "scripts/client-render-smoke.mjs"],
+      "timeout_sec": 300,
+      "note": "面板真实渲染冒烟（verify-all 的 slow 步骤，单独运行便于定位失败）。"
+    },
+    {
+      "id": "packaging-check",
+      "type": "command",
+      "cwd": ".",
+      "run": ["node", "tests/packaging-check.mjs"],
+      "timeout_sec": 180,
+      "note": "打包清单/包结构检查（verify-all slow 步骤）。"
+    },
+    {
+      "id": "cold-install-smoke",
+      "type": "command",
+      "cwd": ".",
+      "run": ["bash", ".delivery/checks/cold-install-smoke.sh"],
+      "timeout_sec": 300,
+      "note": "解包后的冷装冒烟（verify-all slow 步骤）。"
+    },
+    {
+      "id": "visual-matrix-real-chrome",
+      "type": "command",
+      "cwd": ".",
+      "run": ["node", "scripts/visual-matrix.mjs"],
+      "timeout_sec": 300,
+      "note": "启动隔离真实 Chrome，16 个主题/视口/页面状态逐一审计并重拍 PNG；并非只读源码或静态图片比对。"
+    },
+    {
+      "id": "dark-original-fish-frame",
+      "type": "file",
+      "path": "visual-check/matrix/02-library-dark-classic.png",
+      "min_bytes": 100000,
+      "note": "深色曲库、原画风小蓝鱼的实测截图；必须由本次 visual-matrix 生成。"
+    },
+    {
+      "id": "dark-pixel-fish-frame",
+      "type": "file",
+      "path": "visual-check/matrix/03-library-dark-pixel.png",
+      "min_bytes": 100000,
+      "note": "深色曲库、像素小蓝鱼；历史高频审美/对比度问题用同一状态回归。"
+    },
+    {
+      "id": "composer-dark-popover-frame",
+      "type": "file",
+      "path": "visual-check/matrix/14-composer-dark-popover.png",
+      "min_bytes": 50000,
+      "note": "聊天栏深色歌词/控制浮层；覆盖历史上遮挡、透穿、控制不正常的高频路径。"
+    },
+    {
+      "id": "feature-map-present",
+      "type": "file",
+      "path": "docs/功能地图.md",
+      "min_bytes": 1200,
+      "contains": "截图复核",
+      "note": "检查功能地图存在且包含独立复核/局限说明；文字地图不替代真实操作。"
+    },
+    {
+      "id": "diff-whitespace",
+      "type": "command",
+      "cwd": ".",
+      "run": ["git", "diff", "--check"],
+      "timeout_sec": 30,
+      "note": "已跟踪改动的空白/冲突标记检查；新文件另由上述存在性检查覆盖。"
+    }
+  ]
+}

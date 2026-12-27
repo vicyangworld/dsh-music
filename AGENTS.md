@@ -5,6 +5,7 @@
 ## 给模型的工作纪律
 
 - **验证过再存档**：每做完一步、`node scripts/verify-all.mjs` 绿了才 `git commit`；message 中文写清这一步做了什么；`git add` 用显式路径（仓库里有大量不入库的本机资料，别 `git add -A`）。
+- **交付统一出口**：声称完成或提交前按 `autonomous-delivery`，前端/交互同时按 `visual-acceptance`；在仓库根运行 `python3 ~/.agents/skills/autonomous-delivery/scripts/delivery_gate.py check --contract .delivery/contract.json --report .delivery/report.json --artifacts .delivery/logs`。退出码 `0` 才算自动检查全绿；`1` 先修复再重跑，`3` 是仍有待审不能算完成。门禁补充而非替代具体测试；不要手改报告变绿。用户当前 DSH 窗口未交接时只做只读观察，实际活体 UI 未验要明写。功能入口/状态见 `docs/功能地图.md`。
 - **发版要明示**：用户说「发版」才动版本号（`bundle/package.json` 的 `version`）、打 tag、发 npm / GitHub Release；平时只提交代码。
 - **改哪类文件补哪类测试**：
   - `bundle/host/**` → 新增或扩 `tests/*.test.mjs`（node:test 风格）；
@@ -23,7 +24,12 @@ node scripts/verify-all.mjs            # 全量（不含本机数据 / 活体 DS
 node scripts/verify-all.mjs --quick    # 跳过最慢的三道（打包自检、冷装冒烟、面板渲染冒烟）
 node scripts/verify-all.mjs --all      # 连「吃本机数据」「需活体 DSH」一起跑
 node scripts/verify-all.mjs --with-routes  # 额外跑 scripts/verify-routes.sh（要 DSH 在跑，默认 127.0.0.1:53079）
-node scripts/visual-matrix.mjs         # 离线真实 Chrome 视觉矩阵巡检（14 帧 PNG 含聊天栏控件/歌词 + DOM 布局校验）
+node scripts/visual-matrix.mjs         # 离线真实 Chrome 视觉矩阵巡检（16 帧 PNG 含聊天栏控件/歌词 + DOM 布局校验）
+
+# 交付门禁（跑 verify-all 的 quick + 三个会判失败的 slow 步骤 + visual-matrix，检查关键截图和功能地图）
+# 不跑 cold-start-audit：脚本自己标为只审计不判失败，且联网等待会拖死交付；需要审计时人工单独跑
+python3 ~/.agents/skills/autonomous-delivery/scripts/delivery_gate.py check \
+  --contract .delivery/contract.json --report .delivery/report.json --artifacts .delivery/logs
 ```
 
 步骤分档的原因：`scan-test` / `v2b3-test` 的断言跟着 `~/Music` 漂移（本机多了歌就红），`verify-routes.sh` 要 DSH 在跑——这两组不进默认全量，否则每次验证都「假红」。`cold-start-audit` 只审计不判失败（恒 exit 0）。

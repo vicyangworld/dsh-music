@@ -12564,11 +12564,14 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       state.view = 'history'; tree = render();
       const weekBtn = find(tree, 'dshm-rpt-week')[0];
       check(P + '周一：统计工具栏有「本周回声」键（纯文字、范围键左边、title 说明）；正门那行「册子」还在', !!weekBtn && textOf(weekBtn) === 'rptWeekChip' && weekBtn.props.title === 'rptWeekChipTitle' && find(tree, 'dshm-st-bar-ctl')[0].children[0] === weekBtn && one(tree, 'dshm-rpt-entry') === 1, textOf(weekBtn));
+      /* 同样固定成周三，不依赖跑测试那天的真实星期（2026-12-28 是周一，真实日期会误红）。 */
+      sandbox.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [new RealDate(2026, 11, 30, 9).getTime()])); } static now() { return new RealDate(2026, 11, 30, 9).getTime(); } }; /* 2026-12-30 周三 */
+      state.view = 'history'; tree = render();
+      check(P + '周中（固定周三）：不出「本周回声」键', one(tree, 'dshm-rpt-week') === 0 && one(tree, 'dshm-rpt-entry') === 1);
       weekBtn.props.onClick();
       check(P + '…点击 → view=report、reportKind=week', uiStore.getSnapshot().view === 'report' && uiStore.getSnapshot().reportKind === 'week', JSON.stringify({ view: uiStore.getSnapshot().view, kind: uiStore.getSnapshot().reportKind }));
     } finally { delete sandbox.Date; }
-    tree = render();
-    check(P + '周中（真实日期）：不出「本周回声」键', one(tree, 'dshm-rpt-week') === 0 && one(tree, 'dshm-rpt-entry') === 1);
+    state.view = 'history'; tree = render();
     /* 12c) 年度歌单：歌单卡时底部右侧那颗变「生成年度歌单」→ POST playlists（source story、frozen、params.key、items = 卡上的歌）→ 「去看歌单」→ 曲库·歌单子页并打开它；
      *     同一份报告重复点按 params.key 找回已有的、不再 POST；失败在页眉说一句 alert、键仍是「生成」；非歌单卡那颗是「下一张」 */
     const plSvc = (services['music'] || {}).playlists;
