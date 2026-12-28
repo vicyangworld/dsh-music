@@ -3878,6 +3878,8 @@ window.__ModuleLoader__.load({
 /* 借鉴清单 §3.7 第 5 步：输入框上方的歌词条（conversation.input.dock）——聊天框正上方的一行：音符 + EQ + 当前句；
    整行是一颗按钮，点进「正在播放」。强调色默认跟主题品牌色，封面取到了颜色（createCoverAccent）就用 --dshm-cl-accent 盖上。 */
 .dshm-cl{display:flex;align-items:center;gap:8px;width:100%;min-width:0;margin:0 0 6px;padding:5px 10px;border:0;border-radius:10px;background:transparent;color:color-mix(in srgb,var(--dsw-alias-label-primary) 76%,var(--dsw-alias-label-secondary));font:inherit;font-size:12.5px;line-height:18px;text-align:left;cursor:pointer;transition:background .15s ease,color .15s ease;}
+.dshm-cl-docked{position:fixed;z-index:45;margin:0;box-sizing:border-box;}
+.dshm-composer-anchor{position:absolute;width:0;height:0;overflow:hidden;pointer-events:none;}
 .dshm-cl:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);}
 .dshm-cl:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;}
 .dshm-cl-note{display:inline-flex;flex:none;color:var(--dshm-cl-accent,var(--dsw-alias-brand-primary));}
@@ -21888,16 +21890,71 @@ const DRAG_THRESHOLD = 4;
                   h(Slider, { value: muted ? 0 : volume, label: t('volume'), className: 'dshm-pop-vol', onChange: (v) => player.setVolume(v) })))))),
           confirmDialog ? portalToBody(confirmDialog) : null);
       }
+      /* 方案 A：定位居中输入框外层卡片的真实坐标，解决宿主把 conversation.input.dock 放在左侧边栏导致歌词条偏左的问题 */
+      const composerBox = createStore({ rect: null });
+      function findComposerCard(el) {
+        let p = el && el.parentElement;
+        while (p && p !== document.body) {
+          if (typeof p.querySelector === 'function' && p.querySelector('textarea, [contenteditable="true"], [role="textbox"], .shell-composer-input')) {
+            const r = typeof p.getBoundingClientRect === 'function' ? p.getBoundingClientRect() : null;
+            if (r && r.width >= 200 && r.height >= 44 && r.height <= 420) return p;
+          }
+          p = p.parentElement;
+        }
+        return null;
+      }
       function ComposerControls({ t, player, ui, usePlayer, useUi, lyrics, likes, library, download, amber, coverAccent, useLyrics, useLikes, useLibrary, useDownload, useIngest, openNow, openLyricsFix, openArtistPage }) {
         const on = useUi((s) => s.composerControls);
+        const lyricsOn = useUi((s) => s.composerLyrics) === true;
         const track = usePlayer((s) => s.track);
         const playing = usePlayer((s) => s.playing);
         const [open, setOpen] = useState(false);
         const [popId] = useState(() => 'dshm-pop-' + (++composerPopSeq));
         const [pop, setPop] = useState(null); /* { style, anchor }：打开那一刻量图标位置定下来 */
         const btnRef = useRef(null);
+        const anchorRef = useRef(null);
         const popRef = useRef(null);
-        if (!on || !track || !player) return null; /* 没接上播放器服务（壳层没给 player）→ 这一格什么都不放，别抛 */
+        useEffect(() => {
+          if (!lyricsOn || !track || !player || typeof window === 'undefined' || typeof document === 'undefined') {
+            composerBox.set({ rect: null });
+            return undefined;
+          }
+          const measure = () => {
+            const card = findComposerCard(btnRef.current || anchorRef.current);
+            if (!card) { composerBox.set({ rect: null }); return; }
+            const cr = card.getBoundingClientRect();
+            const dock = document.querySelector('.dshm-cl:not(.dshm-cl-docked)');
+            if (dock && typeof dock.getBoundingClientRect === 'function') {
+              const dr = dock.getBoundingClientRect();
+              if (dr.width > 0 && Math.abs(dr.left - cr.left) <= 24 && dr.width >= cr.width - 48 && dr.bottom <= cr.top + 10 && dr.bottom >= cr.top - 52) {
+                if (composerBox.getSnapshot().rect !== null) composerBox.set({ rect: null });
+                return;
+              }
+            }
+            const next = { left: Math.round(cr.left), top: Math.round(cr.top), width: Math.round(cr.width) };
+            const cur = composerBox.getSnapshot().rect;
+            if (!cur || cur.left !== next.left || cur.top !== next.top || cur.width !== next.width) composerBox.set({ rect: next });
+          };
+          const card = findComposerCard(btnRef.current || anchorRef.current);
+          const dock = document.querySelector('.dshm-cl:not(.dshm-cl-docked)');
+          const rafId = typeof requestAnimationFrame === 'function' ? requestAnimationFrame(measure) : 0;
+          measure();
+          let ro = null;
+          if (typeof ResizeObserver === 'function') {
+            ro = new ResizeObserver(measure);
+            if (card) ro.observe(card);
+            if (dock) ro.observe(dock);
+          }
+          window.addEventListener('resize', measure);
+          return () => {
+            if (rafId && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId);
+            if (ro) ro.disconnect();
+            window.removeEventListener('resize', measure);
+            composerBox.set({ rect: null });
+          };
+        }, [on, lyricsOn, !!track, !!player]);
+        if ((!on && !lyricsOn) || !track || !player) return null; /* 没接上播放器服务或两项都关 → 这一格什么都不放，别抛 */
+        if (!on) return h('span', { ref: anchorRef, className: 'dshm-composer-anchor', 'aria-hidden': 'true' });
         const title = track.title || t('untitled');
         const toggle = safeCall(() => {
           if (open) { setOpen(false); return; }
@@ -21970,6 +22027,11 @@ const DRAG_THRESHOLD = 4;
         const position = usePlayer((s) => s.position);
         const trackId = track ? track.id : null;
         const snap = useLyrics((s) => (trackId && s && s.trackId === trackId ? s : null));
+        const [box, setBox] = useState(() => composerBox.getSnapshot().rect);
+        useEffect(() => {
+          setBox(composerBox.getSnapshot().rect);
+          return composerBox.subscribe(() => setBox(composerBox.getSnapshot().rect));
+        }, []);
         const coverUrl = on && track && track.coverUrl ? resolveUrl(track.coverUrl) : '';
         const rawAccent = useCoverAccent(coverAccent, coverUrl);
         const accent = noTint ? null : rawAccent;
@@ -21993,10 +22055,14 @@ const DRAG_THRESHOLD = 4;
         const label = activeLine ? t('miniLyrics') + '：' + activeLine
           : nextLine ? fmt(t('barIntroAria'), { time: formatTime(Math.max(0, lines[0].time - effPos)), line: nextLine })
             : title + (artist ? ' · ' + artist : '');
-        return h('button', {
-          type: 'button', className: 'dshm-cl', title: t('openNow'), 'aria-label': label,
+        const docked = !!(box && box.width > 0);
+        const dockStyle = docked
+          ? { ...(accent ? { '--dshm-cl-accent': accent } : {}), left: box.left + 'px', top: Math.max(8, box.top - 34) + 'px', width: box.width + 'px' }
+          : (accent ? { '--dshm-cl-accent': accent } : undefined);
+        const btn = h('button', {
+          type: 'button', className: cx('dshm-cl', docked && 'dshm-cl-docked'), title: t('openNow'), 'aria-label': label,
           'data-line': activeLine ? 'line' : nextLine ? 'next' : 'title',
-          style: accent ? { '--dshm-cl-accent': accent } : undefined,
+          style: dockStyle,
           onClick: safeCall(() => { if (openNow) openNow(); }, 'conversation.input.dock'),
         },
           h('span', { className: 'dshm-cl-note', 'aria-hidden': true }, h(IconNote, { size: 12 })),
@@ -22006,6 +22072,7 @@ const DRAG_THRESHOLD = 4;
               ? h('span', { key: String(trackId) + ':' + activeIdx, className: cx('dshm-cl-line', nextLine && 'dshm-cl-line-dim') }, activeLine || nextLine)
               : h('span', { className: 'dshm-cl-title' }, title,
                 artist ? h('span', { className: 'dshm-cl-title-sep', 'aria-hidden': true }, ' · ') : null, artist)));
+        return docked ? portalToBody(btn) : btn;
       }
       function ComposerLyricsRoot(props) {
         /* 同 ComposerRoot：inject() 的结果原样当 props；hooks.player / ui / lyrics 经壳层（PropsHooks）变成 usePlayer / useUi / useLyrics */

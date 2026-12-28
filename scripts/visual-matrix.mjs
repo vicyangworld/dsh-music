@@ -297,7 +297,9 @@ ${scriptTags}
       return window.React.createElement('div', { className: 'shell-chat' },
         window.React.createElement('div', { className: 'shell-chat-msg' }, '已切换到正在播放队列，聊天栏下方可直接点开音乐控件并查看实时歌词。'),
         window.React.createElement('div', { className: 'shell-composer-wrap' },
-          dockReg ? window.React.createElement(dockReg.Comp, { ...dockProps, ...dockBound, t }) : null,
+          dockReg ? window.React.createElement('div', {
+            style: composer.dockSide ? { position: 'fixed', left: '12px', bottom: '44px', width: '140px' } : undefined,
+          }, window.React.createElement(dockReg.Comp, { ...dockProps, ...dockBound, t })) : null,
           window.React.createElement('div', { className: 'shell-composer-box' },
             window.React.createElement('div', { className: 'shell-composer-input' }, '向 DSH 发送消息…'),
             window.React.createElement('div', { className: 'shell-composer-row' },
@@ -314,7 +316,7 @@ ${scriptTags}
       setShellMode = setMode;
       const bound = useSlotHooks(injectProps);
       if (mode && mode.composer) {
-        return window.React.createElement(ComposerPreview, { composer: mode.composer });
+        return window.React.createElement(ComposerPreview, { key: mode.composer.dockSide ? 'side' : 'dock', composer: mode.composer });
       }
       return window.React.createElement('div', { className: 'shell-main' },
         window.React.createElement(mainReg.Comp, { ...injectProps, ...bound, t }));
@@ -416,6 +418,13 @@ ${scriptTags}
         if (cl) {
           const cr = cl.getBoundingClientRect();
           if (cr.height > 34) layoutIssues.push('composer-lyrics multi-line h=' + Math.round(cr.height));
+          const cbox = document.querySelector('.shell-composer-box');
+          if (cbox) {
+            const br = cbox.getBoundingClientRect();
+            if (Math.abs(cr.left - br.left) > 4 || cr.bottom > br.top + 4 || cr.width < br.width - 8) {
+              layoutIssues.push('composer-lyrics misaligned cl=' + Math.round(cr.left) + ',' + Math.round(cr.bottom) + ',' + Math.round(cr.width) + ' box=' + Math.round(br.left) + ',' + Math.round(br.top) + ',' + Math.round(br.width));
+            }
+          }
         }
         const pop = document.querySelector('.dshm-pop');
         if (window.__expectComposerPop && !pop) {
@@ -696,7 +705,7 @@ async function main() {
       { file: '11-report-almanac.png', w: 1200, h: 800, state: { dark: false, view: 'report', reportKind: 'year', bg: 'logo', weather: null, unsealReport: true } },
       { file: '12-narrow-430-dark.png', w: 430, h: 760, state: { dark: true, view: 'library', bg: 'logo', fishStyle: 'classic', nowMotion: 'dock', weather: { scene: 'snow', phase: 'night', wind: -0.35, power: 2 } } },
       { file: '13-composer-light.png', w: 1200, h: 800, state: { dark: false, composer: true, composerControls: true, composerLyrics: true, play: true, playing: true } },
-      { file: '14-composer-dark-popover.png', w: 1200, h: 800, state: { dark: true, composer: true, composerControls: true, composerLyrics: true, openComposerPopover: true, play: true, playing: true } },
+      { file: '14-composer-dark-popover.png', w: 1200, h: 800, state: { dark: true, composer: { dockSide: true }, composerControls: true, composerLyrics: true, openComposerPopover: true, play: true, playing: true } },
       { file: '15-report-almanac-9x16.png', w: 1200, h: 800, state: { dark: false, view: 'report', reportKind: 'year', bg: 'logo', weather: null, unsealReport: true, reportPage: 10, reportRatio: '9:16' } },
       { file: '16-history-memory-card-dark.png', w: 1200, h: 800, state: { dark: true, view: 'history', bg: 'logo', fishStyle: 'classic', nowMotion: 'dock', openMemoryCard: true, memoryRatio: '1:1' } },
     ]
