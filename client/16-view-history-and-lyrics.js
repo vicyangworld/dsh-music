@@ -544,10 +544,12 @@
         h('i', { className: cx('dshm-st-key', it.kind && 'dshm-st-key-' + it.kind) }), it.label)));
     }
 
-    function StatToolbar({ t, range, onRange, onWeek }) {
+    function StatToolbar({ t, range, onRange, onWeek, titles, onMemories }) {
       return h('div', { className: 'dshm-st-bar' },
         h('span', { className: 'dshm-st-bar-title' }, t('statTitle')),
         h('div', { className: 'dshm-st-bar-ctl' },
+          titles && titles.length ? h(TitlesRow, { t, titles }) : null,
+          onMemories ? h('button', { type: 'button', className: 'dshm-chipbtn dshm-mem-jump', title: t('memCardOpen'), onClick: onMemories }, h(IconSparkles, { size: 12 }), ' ', t('memTitle')) : null,
           /* 周一「本周回声」：年鉴有正门（历史页顶上那行「册子」），这个每周一都能点；不落「看过」记录，周中不出 */
           onWeek ? h('button', { type: 'button', className: 'dshm-chipbtn dshm-rpt-week', title: t('rptWeekChipTitle'), onClick: onWeek }, t('rptWeekChip')) : null,
           h(SettingSegmented, { ariaLabel: t('statRangeLabel'), value: range, onChange: onRange, options: STAT_RANGES.map((r) => ({ value: r, label: t(STAT_RANGE_KEYS[r]) })) })));
@@ -771,7 +773,6 @@
         empty ? h('div', { className: 'dshm-st-note' }, t(emptyAll ? 'statEmptyAll' : 'statNoData')) : null,
         h('div', { className: chart.loading ? 'dshm-st-stale' : undefined },
           h(KpiTiles, { t, data }),
-          data.titles && data.titles.length ? h(TitlesRow, { t, titles: data.titles }) : null,
           h(AreaChart, { t, daily: data.daily || [], prevDaily: data.prevTotals ? data.prevDaily : null, todayKey: data.to }),
           h(Treemap, { t, items: data.topSongs, plays: tot.plays, coverOf, playable: (id) => !!trackById(id), onPick: playFrom }),
           h(RankList, { t, data, openArtistPage, artistImages, useArtistImages, coverOf, onPick: playFrom, onAlbum: playAlbum,
@@ -782,14 +783,28 @@
     /* 四十二期（高粘玩法一期）：那年今日——历史页统计区下面一条「回响」带：N 年前 / 一个月前 / 半年前的今天听过的歌。
      * 数据来自 GET /dsh-music/api/history/memories（主机 memories()）；没有回响就整块不渲染。
      * 每组最多 3 首（主机已排好：先听完的）；还在曲库的能点着重听；组头一枚播放键把这天的歌一次排进去。 */
+    function memoryLabelOf(t, g) {
+      return g.kind === 'year'
+        ? (g.ago === 1 ? t('memYearAgo1') : fmt(t('memYearsAgo'), { n: g.ago }))
+        : (g.ago === 1 ? t('memMonthAgo1') : t('memHalfYearAgo'));
+    }
+    function buildMemoryCardData(t, g, tracks) {
+      if (!g) return null;
+      const trackOf = (it) => (it && it.trackId ? tracks.find((x) => x.id === it.trackId) || null : null);
+      const coverOf = (it) => { const tr = trackOf(it); return (tr && tr.coverUrl) || (it && it.coverUrl) || null; };
+      return {
+        card: { kind: 'memories', label: memoryLabelOf(t, g), dateText: dayLabel(new Date(g.date + 'T12:00:00').getTime(), t), items: g.items || [], songs: g.songs || 0, plays: g.plays || 0 },
+        meta: { year: String(g.date || '').slice(0, 4), date: g.date || '' },
+        covers: (g.items || []).map(coverOf).filter(Boolean),
+      };
+    }
+
     function MemoriesBlock({ t, memories, tracks, player, onNotice, coverAccent }) {
       const [cardGroup, setCardGroup] = useState(null);
       const groups = (memories && Array.isArray(memories.groups)) ? memories.groups : [];
       if (!groups.length) return null;
       const trackOf = (it) => (it && it.trackId ? tracks.find((x) => x.id === it.trackId) || null : null);
-      const labelOf = (g) => (g.kind === 'year'
-        ? (g.ago === 1 ? t('memYearAgo1') : fmt(t('memYearsAgo'), { n: g.ago }))
-        : (g.ago === 1 ? t('memMonthAgo1') : t('memHalfYearAgo')));
+      const labelOf = (g) => memoryLabelOf(t, g);
       const toneOf = (it) => { const p = Math.round((it.completion || 0) * 100); return p >= 80 ? t('memDone') : p >= 40 ? t('memMid') : t('memEarly'); };
       const play = (it) => {
         const tr = trackOf(it);
@@ -801,11 +816,7 @@
         if (list.length) player.playTracks(list, 0);
       };
       const coverOf = (it) => { const tr = trackOf(it); return (tr && tr.coverUrl) || (it && it.coverUrl) || null; };
-      const cardData = cardGroup ? {
-        card: { kind: 'memories', label: labelOf(cardGroup), dateText: dayLabel(new Date(cardGroup.date + 'T12:00:00').getTime(), t), items: cardGroup.items || [], songs: cardGroup.songs || 0, plays: cardGroup.plays || 0 },
-        meta: { year: String(cardGroup.date || '').slice(0, 4), date: cardGroup.date || '' },
-        covers: (cardGroup.items || []).map(coverOf).filter(Boolean),
-      } : null;
+      const cardData = buildMemoryCardData(t, cardGroup, tracks);
       return h('section', { className: 'dshm-mem', 'aria-label': t('memTitle') },
         h('div', { className: 'dshm-mem-head' }, h(IconSparkles, { size: 13 }), h('span', { className: 'dshm-mem-title' }, t('memTitle'))),
         groups.map((g, i) => h('div', { key: i, className: 'dshm-mem-group', 'data-kind': g.kind },
@@ -1561,6 +1572,7 @@
       const tracks = useLibrary ? useLibrary((st) => st.tracks) : [];
       /* 收听统计图表：统计区只有图表这一种形态，时间范围记在偏好里（默认近 30 天） */
       const [statRange, setStatRange] = useState(readStatRange);
+      const [memJumpGroup, setMemJumpGroup] = useState(null);
       const chart = s.chart || { status: 'idle', range: null, data: null, error: null, loading: false };
       const chooseRange = (next) => { writePrefs({ statRange: next }); setStatRange(readStatRange()); };
       /* 进页即拉取；驻留期间 15s 低频轮询兜底（本机播放事件另由 report→refreshSoon 即时推送，
@@ -1718,14 +1730,18 @@
         }
       }
 
+      const memGroups = (s.memories && Array.isArray(s.memories.groups)) ? s.memories.groups : [];
+      const barTitles = (chart && chart.data && Array.isArray(chart.data.titles)) ? chart.data.titles : [];
+      const memJumpData = buildMemoryCardData(t, memJumpGroup, tracks);
       return h('div', { className: 'dshm-history-page' },
         notice ? h('div', { className: 'dshm-mode-hint', role: 'status', style: { margin: '6px 8px 0' } }, notice) : null,
         /* 耳朵年鉴正门：历史页顶上一行「册子」，常驻（首页那本只在年末年初上架；唱片主题页脚不再放文字链） */
         openView ? h(ReportEntry, { t, year: rptYear(), fresh: !rptOpened(rptYear()), sub: t('rptEntrySubHist'), className: 'dshm-rpt-entry-hist', onOpen: () => openView('report', { reportKind: 'year' }) }) : null,
-        h(StatToolbar, { t, range: statRange, onRange: chooseRange, onWeek: openView && new Date().getDay() === 1 ? () => openView('report', { reportKind: 'week' }) : null }),
+        h(StatToolbar, { t, range: statRange, onRange: chooseRange, titles: barTitles, onMemories: memGroups.length ? () => setMemJumpGroup(memGroups[0]) : null, onWeek: openView && new Date().getDay() === 1 ? () => openView('report', { reportKind: 'week' }) : null }),
         h(StatsCharts, { t, chart, tracks, player, openArtistPage, artistImages, useArtistImages, onNotice: setNotice, onRetry: () => history.useChart(statRange) }),
         h(MemoriesBlock, { t, memories: s.memories, tracks, player, onNotice: setNotice, coverAccent }),
         amber ? h(AmberShelf, { t, amber, useAmber, tracks, player, coverAccent, onNotice: setNotice }) : null,
+        memJumpData ? portalToBody(h(CardPreviewModal, { t, title: t('memCardTitle'), card: memJumpData.card, meta: memJumpData.meta, kind: 'memories', coverUrls: memJumpData.covers, coverAccent, onClose: () => setMemJumpGroup(null) })) : null,
         list);
     }
 

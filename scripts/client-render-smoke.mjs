@@ -12330,10 +12330,11 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     await histSvc.useChart('7d');
     tree = render();
     const chips = find(tree, 'dshm-st-title');
-    check(P + '听歌头衔：titles 有几枚就排几枚（不认识的 key 丢掉），在指标卡和面积图之间；每枚 = 色点 + 名字 + 明细，title 属性是明细',
+    check(P + '听歌头衔：titles 有几枚就排几枚（不认识的 key 丢掉），挪到统计工具栏本周回声左侧；每枚 = 色点 + 名字 + 明细，title 属性是明细',
       one(tree, 'dshm-st-titles') === 1 && chips.map(textOf).join('|') === 'titleCompletisttitleCompletistDetail|titleOwltitleOwlDetail|titleMarathontitleMarathonDetail'
       && chips.every((c) => has(c, (n) => cls(n) === 'dshm-st-title-dot') && c.props.title === textOf(walk(c).find((n) => cls(n) === 'dshm-st-title-detail')))
-      && walk(tree).find((n) => Array.isArray(n.children) && n.children.some((c) => c && cls(c) === 'dshm-st-kpis')).children.map(cls).join(',') === 'dshm-st-kpis,dshm-st-titles,dshm-st-card,dshm-st-card,dshm-st-card',
+      && has(find(tree, 'dshm-st-bar-ctl')[0], (n) => cls(n) === 'dshm-st-titles')
+      && walk(tree).find((n) => Array.isArray(n.children) && n.children.some((c) => c && cls(c) === 'dshm-st-kpis')).children.map(cls).join(',') === 'dshm-st-kpis,dshm-st-card,dshm-st-card,dshm-st-card',
       JSON.stringify({ chips: chips.map(textOf), flow: walk(tree).find((n) => Array.isArray(n.children) && n.children.some((c) => c && cls(c) === 'dshm-st-kpis'))?.children.map(cls) }));
     histChartMock = () => withTitles([]);
     await histSvc.useChart('7d');
@@ -12357,8 +12358,9 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     const memLabels = find(tree, 'dshm-mem-label').map((l) => textOf(walk(l).find((x) => x.type === 'span')));
     const memItems = find(tree, 'dshm-mem-item');
     const memPlays = find(tree, 'dshm-mem-play');
-    check(P + '那年今日：统计区下面一条回响带——标题 + 三组，组标签是「N 前 · 日期」，每组一个播放键（这天还有能播的才有）',
-      !!mem && textOf(walk(mem).find((n) => cls(n) === 'dshm-mem-title')) === 'memTitle' && memGroups.length === 3
+    check(P + '那年今日：统计工具栏出现轻量「那年今日」按钮，且统计区下面一条回响带——标题 + 三组',
+      one(tree, 'dshm-mem-jump') === 1 && has(find(tree, 'dshm-st-bar-ctl')[0], (n) => cls(n).includes('dshm-mem-jump'))
+      && !!mem && textOf(walk(mem).find((n) => cls(n) === 'dshm-mem-title')) === 'memTitle' && memGroups.length === 3
       && memLabels[0].startsWith('memYearAgo1 · ') && memLabels[1].startsWith('memMonthAgo1 · ') && memLabels[2].startsWith('memHalfYearAgo · ')
       && find(memGroups[0], 'dshm-col-play').length === 1 && find(memGroups[1], 'dshm-col-play').length === 0 && find(memGroups[2], 'dshm-col-play').length === 1,
       JSON.stringify({ labels: memLabels, groups: memGroups.length }));
@@ -12374,7 +12376,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     check(P + '…点组头播放键 → 这天还能播的按名次一次排进去（跳过不在曲库的）', played.length === 2 && played[1][0] === 't1,t3' && played[1][1] === 0, JSON.stringify(played));
     histMemoriesMock = { today: '2026-12-23', groups: [] };
     await histSvc.load(50);
-    check(P + '…没有回响 → 整块不渲染', one(render(), 'dshm-mem') === 0);
+    check(P + '…没有回响 → 整块不渲染，工具栏也不出「那年今日」按钮', one(render(), 'dshm-mem') === 0 && one(render(), 'dshm-mem-jump') === 0);
     histMemoriesMock = { nope: true };
     await histSvc.load(50);
     check(P + '…回包不合法（没有 groups 数组）→ 当作没有，不报错', histSvc.source.getSnapshot().memories === null && one(render(), 'dshm-mem') === 0);
@@ -12578,7 +12580,12 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       sandbox.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [new RealDate(2026, 11, 28, 9).getTime()])); } static now() { return new RealDate(2026, 11, 28, 9).getTime(); } }; /* 2026-12-28 周一 */
       state.view = 'history'; tree = render();
       const weekBtn = find(tree, 'dshm-rpt-week')[0];
-      check(P + '周一：统计工具栏有「本周回声」键（纯文字、范围键左边、title 说明）；正门那行「册子」还在', !!weekBtn && textOf(weekBtn) === 'rptWeekChip' && weekBtn.props.title === 'rptWeekChipTitle' && find(tree, 'dshm-st-bar-ctl')[0].children[0] === weekBtn && one(tree, 'dshm-rpt-entry') === 1, textOf(weekBtn));
+      const ctlKids = find(tree, 'dshm-st-bar-ctl')[0].children.filter(Boolean);
+      const weekIdx = ctlKids.indexOf(weekBtn);
+      check(P + '周一：统计工具栏有「本周回声」键（纯文字、范围键左边、title 说明）；正门那行「册子」还在',
+        !!weekBtn && textOf(weekBtn) === 'rptWeekChip' && weekBtn.props.title === 'rptWeekChipTitle'
+        && weekIdx >= 0 && weekIdx === ctlKids.length - 2
+        && one(tree, 'dshm-rpt-entry') === 1, textOf(weekBtn));
       /* 同样固定成周三，不依赖跑测试那天的真实星期（2026-12-28 是周一，真实日期会误红）。 */
       sandbox.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [new RealDate(2026, 11, 30, 9).getTime()])); } static now() { return new RealDate(2026, 11, 30, 9).getTime(); } }; /* 2026-12-30 周三 */
       state.view = 'history'; tree = render();
