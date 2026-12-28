@@ -345,11 +345,19 @@
                     title: t('settingsHint'), 'aria-label': t('settingsTitle'), onClick: () => openSettings(),
                   }, h(IconGear, { size: 15 })))),
               h('nav', { className: 'dshm-tabs', role: 'tablist', 'aria-label': t('panel') },
-                tabs.map((tab) => h('button', {
-                  key: tab.id, type: 'button', role: 'tab',
-                  className: 'dshm-tab', 'aria-selected': view === tab.id,
-                  onClick: () => openView(tab.id),
-                }, tab.label, tab.dot ? h('span', { className: 'dshm-tab-dot', 'aria-hidden': true }) : null)),
+                tabs.map((tab) => h(React.Fragment, { key: tab.id },
+                  h('button', {
+                    type: 'button', role: 'tab',
+                    className: 'dshm-tab', 'aria-selected': view === tab.id,
+                    onClick: () => openView(tab.id),
+                  }, tab.label, tab.dot ? h('span', { className: 'dshm-tab-dot', 'aria-hidden': true }) : null),
+                  tab.id === 'history' && rptInSeason()
+                    ? h('button', {
+                      type: 'button', className: 'dshm-tab-pill',
+                      title: fmt(t('rptTabPillTitle'), { year: rptYear() }),
+                      onClick: () => openView('report', { reportKind: 'year' }),
+                    }, !rptOpened(rptYear()) ? h('span', { className: 'dshm-rpt-entry-dot', 'aria-hidden': true }) : null, fmt(t('rptTabPill'), { year: rptYear() }))
+                    : null)),
                 weather.cover ? h(SnowDrift, weather.cover) : null))),
           h('div', { className: 'dshm-body', role: 'tabpanel' }, body),
           bar,

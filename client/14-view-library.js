@@ -767,7 +767,7 @@
     }
 
     /* 三十三期④：曲库 tab 名归一——歌曲 / 专辑 / 歌单 / 我喜欢；兼容老入口传的 'library'（= 歌曲）；不认识的值 → null */
-    const normalizeTab = (v) => (v === 'albums' || v === 'playlists' || v === 'likes' ? v : (v === 'library' || v === 'songs') ? 'songs' : null);
+    const normalizeTab = (v) => (v === 'playlists' || v === 'likes' ? v : (v === 'library' || v === 'songs' || v === 'albums') ? 'songs' : null);
 
     /* 三十六期：导航栈的一格 = 一个「能原样回到的位置」。纯函数（只看 ui 快照），MusicPanel 与导航层（openView / goBack / exitSettings）共用。
      * libLoc = LibraryView 上报的曲库位置 { tab, album, playlistId, query }；愿望 = LibraryView 挂载时消费的一次性值，只有对应 tab 上才有意义的那一层才给 */
@@ -785,7 +785,7 @@
       return {
         libTabWish: tab,
         playlistOpenId: tab === 'playlists' && loc.playlistId ? loc.playlistId : null,
-        libAlbumWish: tab === 'albums' && loc.album ? loc.album : null,
+        libAlbumWish: loc.album ? loc.album : null,
         libQueryWish: loc.query || '',
       };
     };
@@ -910,12 +910,12 @@
       const [listMode, setListMode] = useListMode();
       /* 三十三期④：曲库四个平级 tab —— 歌曲 / 专辑 / 歌单 / 我喜欢，一个 libTab 记到底（替代原来 libView 歌曲/专辑 + libTab 子页两套状态）。
        * 歌曲 / 专辑顺手记进 prefs.libView（老键：升级前停在专辑的用户打开还在专辑）；专辑页（某张专辑里的歌）是曲库页内的一层，不进历史、不改 libTab */
-      const [libTab, setLibTabState] = useState(() => normalizeTab(tabWish) || (readPrefs().libView === 'albums' ? 'albums' : 'songs'));
+      const [libTab, setLibTabState] = useState(() => normalizeTab(tabWish) || 'songs');
       const setLibTab = (v) => {
         const next = normalizeTab(v) || 'songs';
         setLibTabState(next);
-        if (next === 'songs' || next === 'albums') writePrefs({ libView: next });
-        if (next !== 'albums') setAlbumSel({ album: null });
+        if (next === 'songs') writePrefs({ libView: next });
+        if (next !== 'songs') setAlbumSel({ album: null });
       };
       /* 三十六期：返回曲库时带着离开前打开的那张专辑（albumWish，与 tabWish 一起由导航层下发） */
       const [albumSel, setAlbumSel] = useState({ album: albumWish || null });
@@ -946,7 +946,7 @@
       /* 三十六期：把「曲库现在在哪」报给导航层（tab / 打开的专辑 / 打开的歌单 / 搜索词）：离开曲库时压栈，返回时原样恢复。
        * 每次渲染先记进 ref，歌单区的开合从子组件回调进来时也能拿到最新的一组；只有面板里的完整曲库上报（紧凑态不传 onLocChange） */
       const locRef = useRef(null);
-      locRef.current = { tab: libTab, album: libTab === 'albums' ? albumOpen : null, query };
+      locRef.current = { tab: libTab, album: libTab === 'songs' ? albumOpen : null, query };
       const playlistIdRef = useRef(null);
       const reportLoc = () => {
         if (!onLocChange) return;
@@ -1106,7 +1106,7 @@
         const a = pool[Math.floor(Math.random() * pool.length)];
         playAlbumFrom(a, 0);
       };
-      const openAlbum = libTab === 'albums' && albumOpen ? albums.find((a) => a.key === albumOpen) || null : null;
+      const openAlbum = libTab === 'songs' && albumOpen ? albums.find((a) => a.key === albumOpen) || null : null;
       /* While the backend search is ready, its local list wins (it shares the
        * same normalization); otherwise fall back to instant client filtering. */
       const likedFiltered = useMemo(() => {
@@ -1458,26 +1458,12 @@
       const remoteList = searching && searchState.status === 'ready' ? searchState.remote : [];
       /* 三十三期⑥：歌曲 tab 顶部挂曲库横幅（和「我喜欢」tab 的横幅同一个位置、同一套骨架）；搜索时让位给结果。
        * 三十六期：封面即播放键——「随机播放整个曲库」（playAll 随机起点）；当前曲在列表里 → 暂停 / 继续 */
-      /* 耳朵年鉴上架：年末年初（12 月 1 日 – 1 月 14 日）且今年记录够厚（≥ 30 次）就在曲库首页横幅上面摆一本；其余月份走历史页正门 */
-      const rptHead = libTab === 'songs' && !searching && openView && histStats && (histStats.totalPlays || 0) >= 30 && rptInSeason() /* histStats = 历史页那份统计（上面已取） */
-        ? h(ReportEntry, { t, year: rptYear(), covers: libCovers, fresh: !rptOpened(rptYear()), sub: fmt(t('rptEntrySub'), { n: statInt(histStats.totalPlays) }), className: 'dshm-rpt-entry-home', onOpen: () => openView('report', { reportKind: 'year' }) })
-        : null;
       const libHead = libTab === 'songs' && !searching && tracks.length > 0
         ? h('div', { className: 'dshm-tabhero' }, h(TabHero, {
             t, label: t('tabLibrary'), covers: libCovers, strip: true,
             title: fmt(t('libHeroTitle'), { songs: fmt(t('playlistGenSongs'), { n: tracks.length }), dur: heroDur(t, libStats.sec) }),
             sub: fmt(t('libHeroSub'), { a: libStats.artists, b: libStats.albums }),
             play: { active: curInList, playing, scope: t('tabHeroScopeLibrary'), onPlay: () => player.playAll(shownList), onToggle: player.toggle },
-          }))
-        : null;
-      /* 三十三期⑦：专辑 tab 横幅——四宫格 = 最常听歌手的专辑封面。
-       * 三十六期：封面即播放键——「随机播放一张专辑」（没有一张专辑有音源时禁用）；队列来自某张专辑 → 暂停 / 继续 */
-      const albumHead = libTab === 'albums' && !searching && realAlbums.length > 0
-        ? h('div', { className: 'dshm-tabhero' }, h(TabHero, {
-            t, label: t('libAlbums'), covers: albumCovers,
-            title: fmt(t('albumHeroTitle'), { n: realAlbums.length }),
-            sub: fmt(t('albumHeroSub'), { a: libStats.artists, k: tracks.length }),
-            play: { active: !!albumSource, playing, scope: t('tabHeroScopeAlbum'), disabled: !albumsPlayable, onPlay: playRandomAlbum, onToggle: player.toggle },
           }))
         : null;
       /* 三十三期⑦：「我喜欢」tab 横幅——四宫格 = 最近添加的 4 首有封面的。
@@ -1619,8 +1605,8 @@
           title: query.trim() ? '“' + query.trim() + '”' : t('searchEmpty'),
           body: query.trim() ? t('searchNoLocal') : t('searchEmpty'),
         });
-      } else if (libTab === 'albums' && openAlbum) {
-        /* 专辑页：返回 · 大封面（= 播放 / 暂停 / 继续键）· 歌手 / 专辑名 / N 首 ·（单一歌手时）歌手名进歌手页 · 这张专辑的封面墙 */
+      } else if (openAlbum) {
+        /* 专辑页（从历史榜单等入口进入）：返回 · 大封面（= 播放 / 暂停 / 继续键）· 歌手 / 专辑名 / N 首 ·（单一歌手时）歌手名进歌手页 · 这张专辑的封面墙 */
         const at = openAlbum.tracks;
         const albumCur = !!(albumSource && albumSource.key === openAlbum.key); // 队列是不是从这张专辑来的
         content = h('div', { className: 'dshm-list dshm-list-albums', ref: listRef },
@@ -1657,22 +1643,8 @@
             wallTracks(at, (tr) => playAlbumFrom(openAlbum, Math.max(0, at.indexOf(tr)))),
           ),
           locatePill);
-      } else if (libTab === 'albums') {
-        content = h('div', { className: 'dshm-list dshm-list-albums', ref: listRef },
-          albumHead,
-          albumsShown.length
-            ? h('div', { className: 'dshm-albums', role: 'list' },
-                /* 三十五期：专辑 tile 与歌单 tile 同形态——封面 / 文字进专辑页，封面正中常显的键 = 播放专辑 / 暂停 / 继续（在播看队列来源标） */
-                albumsShown.map((a) => h(AlbumTile, {
-                  key: a.key, t, a, label: albumLabel(a), sub: albumSub(a),
-                  isCurrent: !!(albumSource && albumSource.key === a.key), playing,
-                  onPlay: () => playAlbumFrom(a, 0), onToggle: player.toggle, onOpen: () => setAlbumOpen(a.key),
-                })))
-            : h(EmptyState, { icon: h(IconDisc, { size: 28 }), title: '“' + query.trim() + '”', body: t('searchNoLocal') }),
-          locatePill);
       } else if (listMode === 'wall') {
         content = h('div', { className: 'dshm-list dshm-list-wall', ref: listRef },
-          rptHead,
           libHead,
           wallTracks(shownList, playFromFiltered),
           remoteList.length > 0
@@ -1690,7 +1662,6 @@
           locatePill);
       } else {
         content = h('div', { className: 'dshm-list', ref: listRef },
-          rptHead,
           libHead,
           shownList.map((tr, i) => renderRow(tr, i)),
           remoteList.length > 0
@@ -1716,7 +1687,7 @@
          * 三十五期②：播放键整体退场——歌曲 tab 右端那枚「播放全部」与页头横幅「随机播放」是同一个 player.playAll（随机起播），且每个 tile 的封面正中已有播放键；三态（暂停 / 继续）由当前行 / 当前 tile 的键和迷你条承担。
          * 「喜欢列表同步」齿轮不在这里（与顶栏设置重复，从设置页「喜欢列表同步」一节进）。 */
         h(ListBar, {
-          t, query, setQuery, searchRef, mode, player, now: nowKey, listMode: libTab === 'albums' ? undefined : listMode, onToggleListMode: setListMode,
+          t, query, setQuery, searchRef, mode, player, now: nowKey, listMode: openAlbum ? undefined : listMode, onToggleListMode: setListMode,
           syncRunning: !!(sync && syncState === 'running'),
           onSyncClick: () => openSettings('liked'),
           count: libTab === 'playlists'
@@ -1739,7 +1710,6 @@
                 : tracks.length ? tracks.length + ' ' + t('tracksUnit') : null),
           leading: h('div', { className: 'dshm-seg', role: 'tablist', 'aria-label': t('tabLibrary') },
             segBtn('songs', t('libSongs')),
-            segBtn('albums', t('libAlbums')),
             segBtn('playlists', t('libPlaylists'), IconSparkles),
             segBtn('likes', t('libTabLikes'), IconHeart)),
           before: libTab === 'likes' && (likedMissing > 0 || pipelineRunning) && download && ingest ? ingestCta({ size: 12, quiet: true }) : null,

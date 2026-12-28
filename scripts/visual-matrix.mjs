@@ -418,6 +418,8 @@ ${scriptTags}
         if (cl) {
           const cr = cl.getBoundingClientRect();
           if (cr.height > 34) layoutIssues.push('composer-lyrics multi-line h=' + Math.round(cr.height));
+          const clClose = cl.querySelector('.dshm-cl-close');
+          if (!clClose) layoutIssues.push('composer-lyrics close btn missing');
           const cbox = document.querySelector('.shell-composer-box');
           if (cbox) {
             const br = cbox.getBoundingClientRect();

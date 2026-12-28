@@ -1153,6 +1153,7 @@
       mixtapeImportNoMatch: 'No matching tracks found in your local library ({hit} / {total})',
       mixtapeImportSummary: 'Rebuilt from recipe ({hit} / {total} matched locally)',
       mixtapeTrackCount: '{n} tracks',
+      rptTabPill: '{year} Wrapped', rptTabPillTitle: 'New Year is near — open your {year} Ears Almanac (closes Jan 5)',
       mixtapeCardFoot: 'Mixtape card · generated locally · 0 bytes uploaded',
     };
 

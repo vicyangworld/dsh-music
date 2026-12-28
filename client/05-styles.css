@@ -93,6 +93,10 @@
 .dshm-tab[aria-selected="true"]::after{content:"";position:absolute;left:10px;right:10px;bottom:-1px;height:2px;border-radius:2px;background:var(--dsw-alias-brand-primary);}
 .dshm-tab:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px;border-radius:8px;}
 .dshm-tab-dot{width:6px;height:6px;border-radius:50%;background:var(--dsw-alias-brand-primary);animation:dshm-pulse 1.6s ease-in-out infinite;}
+.dshm-tab-pill{display:inline-flex;align-items:center;gap:5px;align-self:center;margin-left:4px;padding:3px 9px;border-radius:99px;border:1px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 38%,transparent);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,transparent);color:var(--dsw-alias-brand-text);font:inherit;font-size:11.5px;font-weight:500;line-height:16px;cursor:pointer;transition:background .15s,border-color .15s;}
+.dshm-tab-pill:hover{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 18%,transparent);border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 60%,transparent);}
+.dshm-tab-pill:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;}
+.dshm-tab-pill .dshm-rpt-entry-dot{width:5px;height:5px;}
 .dshm-body{flex:1;min-height:0;display:flex;flex-direction:column;container-type:inline-size;}
 .dshm-toolbar{flex:none;display:flex;align-items:center;gap:8px;padding:10px var(--dshm-pad);border-bottom:1px solid var(--dsw-alias-border-l1);flex-wrap:wrap;width:100%;max-width:var(--dshm-axis);margin:0 auto;}
 .dshm-libtabs{display:flex;align-items:center;gap:4px;padding:8px var(--dshm-pad) 0;width:100%;max-width:var(--dshm-axis);margin:0 auto;flex:none;}
@@ -414,11 +418,9 @@
 .dshm-pop-vol{flex:0 1 52px;min-width:32px;}
 /* 借鉴清单 §3.7 第 5 步：输入框上方的歌词条（conversation.input.dock）——聊天框正上方的一行：音符 + EQ + 当前句；
    整行是一颗按钮，点进「正在播放」。强调色默认跟主题品牌色，封面取到了颜色（createCoverAccent）就用 --dshm-cl-accent 盖上。 */
-.dshm-cl{display:flex;align-items:center;gap:8px;width:100%;min-width:0;margin:0 0 6px;padding:5px 10px;border:0;border-radius:10px;background:transparent;color:color-mix(in srgb,var(--dsw-alias-label-primary) 76%,var(--dsw-alias-label-secondary));font:inherit;font-size:12.5px;line-height:18px;text-align:left;cursor:pointer;transition:background .15s ease,color .15s ease;}
+.dshm-cl{display:flex;align-items:center;gap:8px;width:100%;min-width:0;margin:0 0 6px;padding:5px 10px;border-radius:10px;background:transparent;color:color-mix(in srgb,var(--dsw-alias-label-primary) 76%,var(--dsw-alias-label-secondary));font:inherit;font-size:12.5px;line-height:18px;text-align:left;cursor:default;}
 .dshm-cl-docked{position:fixed;z-index:45;margin:0;box-sizing:border-box;}
 .dshm-composer-anchor{position:absolute;width:0;height:0;overflow:hidden;pointer-events:none;}
-.dshm-cl:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);}
-.dshm-cl:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;}
 .dshm-cl-note{display:inline-flex;flex:none;color:var(--dshm-cl-accent,var(--dsw-alias-brand-primary));}
 .dshm-cl .dshm-eq{height:11px;}
 .dshm-cl .dshm-eq i{background:var(--dshm-cl-accent,var(--dsw-alias-brand-primary));opacity:.85;}
@@ -426,8 +428,11 @@
 .dshm-cl-line{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;animation:dshm-cl-in .32s ease-out both;}
 .dshm-cl-line-dim{opacity:.68;}
 .dshm-cl-title-sep{opacity:.45;white-space:pre;}
+.dshm-cl-close{display:inline-flex;align-items:center;justify-content:center;flex:none;width:20px;height:20px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-secondary);opacity:.6;cursor:pointer;transition:background .15s ease,color .15s ease,opacity .15s ease;}
+.dshm-cl-close:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);opacity:1;}
+.dshm-cl-close:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;opacity:1;}
 @keyframes dshm-cl-in{from{opacity:0;transform:translateY(5px);}to{opacity:1;transform:none;}}
-@media (prefers-reduced-motion:reduce){.dshm-cl{transition:none;}.dshm-cl-line{animation:none;}}
+@media (prefers-reduced-motion:reduce){.dshm-cl,.dshm-cl-close{transition:none;}.dshm-cl-line{animation:none;}}
 .dshm-mini-fab-badge{position:absolute;right:1px;bottom:1px;width:19px;height:19px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-inverted);border:2px solid var(--dsw-alias-bg-layer-1);pointer-events:none;}
 .dshm-mini-dragging{box-shadow:0 16px 40px var(--dsw-alias-bg-mask-2);transition:none;animation:none;cursor:grabbing;}
 .dshm-mini{touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer;}

@@ -895,7 +895,7 @@
        * 一行 = 音符 + EQ（播放时动、暂停落平）+ 当前句；前奏显示首句（淡），没词 / 纯音乐 / 还在找 / 出错都兜底「歌名 · 歌手」——
        * 这一条只要开着且有歌就永远不为空。整行是一颗按钮，点进「正在播放」。强调色跟封面走，取不到就用主题品牌色。
        * 与播放栏 / 迷你条 / 正在播放同一套当前行算法（position + 0.2s 容差，取最后一条已到时间的行）。 */
-      function ComposerLyrics({ t, player, usePlayer, useUi, lyrics, useLyrics, openNow, coverAccent }) {
+      function ComposerLyrics({ t, player, usePlayer, useUi, lyrics, useLyrics, onClose, coverAccent }) {
         const on = useUi((s) => s.composerLyrics) === true;
         const noTint = useUi((s) => s.noTint) === true;
         const track = usePlayer((s) => s.track);
@@ -935,11 +935,10 @@
         const dockStyle = docked
           ? { ...(accent ? { '--dshm-cl-accent': accent } : {}), left: box.left + 'px', top: Math.max(8, box.top - 34) + 'px', width: box.width + 'px' }
           : (accent ? { '--dshm-cl-accent': accent } : undefined);
-        const btn = h('button', {
-          type: 'button', className: cx('dshm-cl', docked && 'dshm-cl-docked'), title: t('openNow'), 'aria-label': label,
+        const btn = h('div', {
+          role: 'region', className: cx('dshm-cl', docked && 'dshm-cl-docked'), 'aria-label': label,
           'data-line': activeLine ? 'line' : nextLine ? 'next' : 'title',
           style: dockStyle,
-          onClick: safeCall(() => { if (openNow) openNow(); }, 'conversation.input.dock'),
         },
           h('span', { className: 'dshm-cl-note', 'aria-hidden': true }, h(IconNote, { size: 12 })),
           h(EqBars, { playing }),
@@ -947,7 +946,11 @@
             (activeLine || nextLine)
               ? h('span', { key: String(trackId) + ':' + activeIdx, className: cx('dshm-cl-line', nextLine && 'dshm-cl-line-dim') }, activeLine || nextLine)
               : h('span', { className: 'dshm-cl-title' }, title,
-                artist ? h('span', { className: 'dshm-cl-title-sep', 'aria-hidden': true }, ' · ') : null, artist)));
+                artist ? h('span', { className: 'dshm-cl-title-sep', 'aria-hidden': true }, ' · ') : null, artist)),
+          h('button', {
+            type: 'button', className: 'dshm-cl-close', title: t('closeBtn'), 'aria-label': t('closeBtn'),
+            onClick: safeCall(() => { if (onClose) onClose(); }, 'conversation.input.dock'),
+          }, h(IconClose, { size: 12 })));
         return docked ? portalToBody(btn) : btn;
       }
       function ComposerLyricsRoot(props) {
@@ -958,7 +961,10 @@
         const useUi = props.useUi || (typeof props.ui === 'function' ? props.ui : null);
         const useLyrics = props.useLyrics || (typeof lyrics === 'function' ? lyrics : null);
         if (!usePlayer || !useUi || !useLyrics) return null;
-        try { return h(ComposerBoundary, { slot: 'conversation.input.dock' }, h(ComposerLyrics, { t: props.t, player, usePlayer, useUi, lyrics, useLyrics, openNow: props.openNow, coverAccent: props.coverAccent })); }
+        const closeBar = props.setComposerLyrics
+          ? () => props.setComposerLyrics(false)
+          : (props.ui && typeof props.ui.set === 'function' ? () => { props.ui.set({ composerLyrics: false }); writePrefs({ composerLyrics: false }); } : null);
+        try { return h(ComposerBoundary, { slot: 'conversation.input.dock' }, h(ComposerLyrics, { t: props.t, player, usePlayer, useUi, lyrics, useLyrics, onClose: closeBar, coverAccent: props.coverAccent })); }
         catch { return null; }
       }
 
@@ -1048,7 +1054,7 @@
         order: 30,
         locale: NS,
         inject: () => ({
-          player, lyrics: lyricsService, ui, coverAccent,
+          player, lyrics: lyricsService, ui, coverAccent, setComposerLyrics,
           openNow: () => { openView('now'); ctx.layout.selectPanel(PANEL_ID); },
           hooks: { player: player.source, ui, lyrics: lyricsService.source },
         }),

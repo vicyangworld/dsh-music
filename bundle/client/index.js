@@ -1178,7 +1178,7 @@ window.__ModuleLoader__.load({
       rptPlaylistHook: '这一年听得最多的 {n} 首', rptPlaylistHookWeek: '这一周听得最多的 {n} 首', rptMore: '还有 {n} 首',
       rptPlMake: '生成年度歌单', rptPlMakeWeek: '生成本周歌单', rptPlTitle: '{year} 年度歌单', rptPlTitleWeek: '本周歌单 · {date}', rptPlDesc: '{year} 年听得最多的 {n} 首（耳朵年鉴）', rptPlOpen: '去看歌单', rptPlFail: '歌单没生成：{msg}',
       rptWeekChip: '本周回声', rptWeekChipTitle: '周一了，看看这一周听了什么',
-      rptEntryTitle: '耳朵年鉴 {year}', rptEntrySub: '{n} 次播放，装订成一本年鉴', rptEntrySubHist: '把今年的记录装订成一本年鉴', rptShelfOpen: '拆封', rptShelfOpenDone: '翻开', rptSealedHint: '点一下拆封',
+      rptEntryTitle: '耳朵年鉴 {year}', rptTabPill: '{year} 年终总结', rptTabPillTitle: '新年将至，翻看你的 {year} 耳朵年鉴（1 月 5 日自动收起）', rptEntrySub: '{n} 次播放，装订成一本年鉴', rptEntrySubHist: '把今年的记录装订成一本年鉴', rptShelfOpen: '拆封', rptShelfOpenDone: '翻开', rptSealedHint: '点一下拆封',
       rptShare: '分享文案', rptShareText: '{year} 我听了 {h} 小时，是「{char}」。你的年度字是什么？#耳朵年鉴', rptShared: '文案已复制',
       rptExportPng: '存 PNG', rptCopy: '复制图片', rptCopied: '已复制，去粘贴吧', rptSaved: '已存成 PNG', rptCopyFail: '这里不支持复制图片，已改为下载', rptExportFail: '导出失败：{msg}',
       /* v0.9.0 AI-Native 声场 · 专注 · 声音琥珀 · Mixtape */
@@ -2378,6 +2378,7 @@ window.__ModuleLoader__.load({
       mixtapeImportNoMatch: 'No matching tracks found in your local library ({hit} / {total})',
       mixtapeImportSummary: 'Rebuilt from recipe ({hit} / {total} matched locally)',
       mixtapeTrackCount: '{n} tracks',
+      rptTabPill: '{year} Wrapped', rptTabPillTitle: 'New Year is near — open your {year} Ears Almanac (closes Jan 5)',
       mixtapeCardFoot: 'Mixtape card · generated locally · 0 bytes uploaded',
     };
 
@@ -3556,6 +3557,10 @@ window.__ModuleLoader__.load({
 .dshm-tab[aria-selected="true"]::after{content:"";position:absolute;left:10px;right:10px;bottom:-1px;height:2px;border-radius:2px;background:var(--dsw-alias-brand-primary);}
 .dshm-tab:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px;border-radius:8px;}
 .dshm-tab-dot{width:6px;height:6px;border-radius:50%;background:var(--dsw-alias-brand-primary);animation:dshm-pulse 1.6s ease-in-out infinite;}
+.dshm-tab-pill{display:inline-flex;align-items:center;gap:5px;align-self:center;margin-left:4px;padding:3px 9px;border-radius:99px;border:1px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 38%,transparent);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,transparent);color:var(--dsw-alias-brand-text);font:inherit;font-size:11.5px;font-weight:500;line-height:16px;cursor:pointer;transition:background .15s,border-color .15s;}
+.dshm-tab-pill:hover{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 18%,transparent);border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 60%,transparent);}
+.dshm-tab-pill:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;}
+.dshm-tab-pill .dshm-rpt-entry-dot{width:5px;height:5px;}
 .dshm-body{flex:1;min-height:0;display:flex;flex-direction:column;container-type:inline-size;}
 .dshm-toolbar{flex:none;display:flex;align-items:center;gap:8px;padding:10px var(--dshm-pad);border-bottom:1px solid var(--dsw-alias-border-l1);flex-wrap:wrap;width:100%;max-width:var(--dshm-axis);margin:0 auto;}
 .dshm-libtabs{display:flex;align-items:center;gap:4px;padding:8px var(--dshm-pad) 0;width:100%;max-width:var(--dshm-axis);margin:0 auto;flex:none;}
@@ -3877,11 +3882,9 @@ window.__ModuleLoader__.load({
 .dshm-pop-vol{flex:0 1 52px;min-width:32px;}
 /* 借鉴清单 §3.7 第 5 步：输入框上方的歌词条（conversation.input.dock）——聊天框正上方的一行：音符 + EQ + 当前句；
    整行是一颗按钮，点进「正在播放」。强调色默认跟主题品牌色，封面取到了颜色（createCoverAccent）就用 --dshm-cl-accent 盖上。 */
-.dshm-cl{display:flex;align-items:center;gap:8px;width:100%;min-width:0;margin:0 0 6px;padding:5px 10px;border:0;border-radius:10px;background:transparent;color:color-mix(in srgb,var(--dsw-alias-label-primary) 76%,var(--dsw-alias-label-secondary));font:inherit;font-size:12.5px;line-height:18px;text-align:left;cursor:pointer;transition:background .15s ease,color .15s ease;}
+.dshm-cl{display:flex;align-items:center;gap:8px;width:100%;min-width:0;margin:0 0 6px;padding:5px 10px;border-radius:10px;background:transparent;color:color-mix(in srgb,var(--dsw-alias-label-primary) 76%,var(--dsw-alias-label-secondary));font:inherit;font-size:12.5px;line-height:18px;text-align:left;cursor:default;}
 .dshm-cl-docked{position:fixed;z-index:45;margin:0;box-sizing:border-box;}
 .dshm-composer-anchor{position:absolute;width:0;height:0;overflow:hidden;pointer-events:none;}
-.dshm-cl:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);}
-.dshm-cl:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;}
 .dshm-cl-note{display:inline-flex;flex:none;color:var(--dshm-cl-accent,var(--dsw-alias-brand-primary));}
 .dshm-cl .dshm-eq{height:11px;}
 .dshm-cl .dshm-eq i{background:var(--dshm-cl-accent,var(--dsw-alias-brand-primary));opacity:.85;}
@@ -3889,8 +3892,11 @@ window.__ModuleLoader__.load({
 .dshm-cl-line{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;animation:dshm-cl-in .32s ease-out both;}
 .dshm-cl-line-dim{opacity:.68;}
 .dshm-cl-title-sep{opacity:.45;white-space:pre;}
+.dshm-cl-close{display:inline-flex;align-items:center;justify-content:center;flex:none;width:20px;height:20px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-secondary);opacity:.6;cursor:pointer;transition:background .15s ease,color .15s ease,opacity .15s ease;}
+.dshm-cl-close:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);opacity:1;}
+.dshm-cl-close:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;opacity:1;}
 @keyframes dshm-cl-in{from{opacity:0;transform:translateY(5px);}to{opacity:1;transform:none;}}
-@media (prefers-reduced-motion:reduce){.dshm-cl{transition:none;}.dshm-cl-line{animation:none;}}
+@media (prefers-reduced-motion:reduce){.dshm-cl,.dshm-cl-close{transition:none;}.dshm-cl-line{animation:none;}}
 .dshm-mini-fab-badge{position:absolute;right:1px;bottom:1px;width:19px;height:19px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-inverted);border:2px solid var(--dsw-alias-bg-layer-1);pointer-events:none;}
 .dshm-mini-dragging{box-shadow:0 16px 40px var(--dsw-alias-bg-mask-2);transition:none;animation:none;cursor:grabbing;}
 .dshm-mini{touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer;}
@@ -15331,7 +15337,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
     }
 
     /* 三十三期④：曲库 tab 名归一——歌曲 / 专辑 / 歌单 / 我喜欢；兼容老入口传的 'library'（= 歌曲）；不认识的值 → null */
-    const normalizeTab = (v) => (v === 'albums' || v === 'playlists' || v === 'likes' ? v : (v === 'library' || v === 'songs') ? 'songs' : null);
+    const normalizeTab = (v) => (v === 'playlists' || v === 'likes' ? v : (v === 'library' || v === 'songs' || v === 'albums') ? 'songs' : null);
 
     /* 三十六期：导航栈的一格 = 一个「能原样回到的位置」。纯函数（只看 ui 快照），MusicPanel 与导航层（openView / goBack / exitSettings）共用。
      * libLoc = LibraryView 上报的曲库位置 { tab, album, playlistId, query }；愿望 = LibraryView 挂载时消费的一次性值，只有对应 tab 上才有意义的那一层才给 */
@@ -15349,7 +15355,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       return {
         libTabWish: tab,
         playlistOpenId: tab === 'playlists' && loc.playlistId ? loc.playlistId : null,
-        libAlbumWish: tab === 'albums' && loc.album ? loc.album : null,
+        libAlbumWish: loc.album ? loc.album : null,
         libQueryWish: loc.query || '',
       };
     };
@@ -15474,12 +15480,12 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const [listMode, setListMode] = useListMode();
       /* 三十三期④：曲库四个平级 tab —— 歌曲 / 专辑 / 歌单 / 我喜欢，一个 libTab 记到底（替代原来 libView 歌曲/专辑 + libTab 子页两套状态）。
        * 歌曲 / 专辑顺手记进 prefs.libView（老键：升级前停在专辑的用户打开还在专辑）；专辑页（某张专辑里的歌）是曲库页内的一层，不进历史、不改 libTab */
-      const [libTab, setLibTabState] = useState(() => normalizeTab(tabWish) || (readPrefs().libView === 'albums' ? 'albums' : 'songs'));
+      const [libTab, setLibTabState] = useState(() => normalizeTab(tabWish) || 'songs');
       const setLibTab = (v) => {
         const next = normalizeTab(v) || 'songs';
         setLibTabState(next);
-        if (next === 'songs' || next === 'albums') writePrefs({ libView: next });
-        if (next !== 'albums') setAlbumSel({ album: null });
+        if (next === 'songs') writePrefs({ libView: next });
+        if (next !== 'songs') setAlbumSel({ album: null });
       };
       /* 三十六期：返回曲库时带着离开前打开的那张专辑（albumWish，与 tabWish 一起由导航层下发） */
       const [albumSel, setAlbumSel] = useState({ album: albumWish || null });
@@ -15510,7 +15516,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       /* 三十六期：把「曲库现在在哪」报给导航层（tab / 打开的专辑 / 打开的歌单 / 搜索词）：离开曲库时压栈，返回时原样恢复。
        * 每次渲染先记进 ref，歌单区的开合从子组件回调进来时也能拿到最新的一组；只有面板里的完整曲库上报（紧凑态不传 onLocChange） */
       const locRef = useRef(null);
-      locRef.current = { tab: libTab, album: libTab === 'albums' ? albumOpen : null, query };
+      locRef.current = { tab: libTab, album: libTab === 'songs' ? albumOpen : null, query };
       const playlistIdRef = useRef(null);
       const reportLoc = () => {
         if (!onLocChange) return;
@@ -15670,7 +15676,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         const a = pool[Math.floor(Math.random() * pool.length)];
         playAlbumFrom(a, 0);
       };
-      const openAlbum = libTab === 'albums' && albumOpen ? albums.find((a) => a.key === albumOpen) || null : null;
+      const openAlbum = libTab === 'songs' && albumOpen ? albums.find((a) => a.key === albumOpen) || null : null;
       /* While the backend search is ready, its local list wins (it shares the
        * same normalization); otherwise fall back to instant client filtering. */
       const likedFiltered = useMemo(() => {
@@ -16022,26 +16028,12 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const remoteList = searching && searchState.status === 'ready' ? searchState.remote : [];
       /* 三十三期⑥：歌曲 tab 顶部挂曲库横幅（和「我喜欢」tab 的横幅同一个位置、同一套骨架）；搜索时让位给结果。
        * 三十六期：封面即播放键——「随机播放整个曲库」（playAll 随机起点）；当前曲在列表里 → 暂停 / 继续 */
-      /* 耳朵年鉴上架：年末年初（12 月 1 日 – 1 月 14 日）且今年记录够厚（≥ 30 次）就在曲库首页横幅上面摆一本；其余月份走历史页正门 */
-      const rptHead = libTab === 'songs' && !searching && openView && histStats && (histStats.totalPlays || 0) >= 30 && rptInSeason() /* histStats = 历史页那份统计（上面已取） */
-        ? h(ReportEntry, { t, year: rptYear(), covers: libCovers, fresh: !rptOpened(rptYear()), sub: fmt(t('rptEntrySub'), { n: statInt(histStats.totalPlays) }), className: 'dshm-rpt-entry-home', onOpen: () => openView('report', { reportKind: 'year' }) })
-        : null;
       const libHead = libTab === 'songs' && !searching && tracks.length > 0
         ? h('div', { className: 'dshm-tabhero' }, h(TabHero, {
             t, label: t('tabLibrary'), covers: libCovers, strip: true,
             title: fmt(t('libHeroTitle'), { songs: fmt(t('playlistGenSongs'), { n: tracks.length }), dur: heroDur(t, libStats.sec) }),
             sub: fmt(t('libHeroSub'), { a: libStats.artists, b: libStats.albums }),
             play: { active: curInList, playing, scope: t('tabHeroScopeLibrary'), onPlay: () => player.playAll(shownList), onToggle: player.toggle },
-          }))
-        : null;
-      /* 三十三期⑦：专辑 tab 横幅——四宫格 = 最常听歌手的专辑封面。
-       * 三十六期：封面即播放键——「随机播放一张专辑」（没有一张专辑有音源时禁用）；队列来自某张专辑 → 暂停 / 继续 */
-      const albumHead = libTab === 'albums' && !searching && realAlbums.length > 0
-        ? h('div', { className: 'dshm-tabhero' }, h(TabHero, {
-            t, label: t('libAlbums'), covers: albumCovers,
-            title: fmt(t('albumHeroTitle'), { n: realAlbums.length }),
-            sub: fmt(t('albumHeroSub'), { a: libStats.artists, k: tracks.length }),
-            play: { active: !!albumSource, playing, scope: t('tabHeroScopeAlbum'), disabled: !albumsPlayable, onPlay: playRandomAlbum, onToggle: player.toggle },
           }))
         : null;
       /* 三十三期⑦：「我喜欢」tab 横幅——四宫格 = 最近添加的 4 首有封面的。
@@ -16183,8 +16175,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           title: query.trim() ? '“' + query.trim() + '”' : t('searchEmpty'),
           body: query.trim() ? t('searchNoLocal') : t('searchEmpty'),
         });
-      } else if (libTab === 'albums' && openAlbum) {
-        /* 专辑页：返回 · 大封面（= 播放 / 暂停 / 继续键）· 歌手 / 专辑名 / N 首 ·（单一歌手时）歌手名进歌手页 · 这张专辑的封面墙 */
+      } else if (openAlbum) {
+        /* 专辑页（从历史榜单等入口进入）：返回 · 大封面（= 播放 / 暂停 / 继续键）· 歌手 / 专辑名 / N 首 ·（单一歌手时）歌手名进歌手页 · 这张专辑的封面墙 */
         const at = openAlbum.tracks;
         const albumCur = !!(albumSource && albumSource.key === openAlbum.key); // 队列是不是从这张专辑来的
         content = h('div', { className: 'dshm-list dshm-list-albums', ref: listRef },
@@ -16221,22 +16213,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             wallTracks(at, (tr) => playAlbumFrom(openAlbum, Math.max(0, at.indexOf(tr)))),
           ),
           locatePill);
-      } else if (libTab === 'albums') {
-        content = h('div', { className: 'dshm-list dshm-list-albums', ref: listRef },
-          albumHead,
-          albumsShown.length
-            ? h('div', { className: 'dshm-albums', role: 'list' },
-                /* 三十五期：专辑 tile 与歌单 tile 同形态——封面 / 文字进专辑页，封面正中常显的键 = 播放专辑 / 暂停 / 继续（在播看队列来源标） */
-                albumsShown.map((a) => h(AlbumTile, {
-                  key: a.key, t, a, label: albumLabel(a), sub: albumSub(a),
-                  isCurrent: !!(albumSource && albumSource.key === a.key), playing,
-                  onPlay: () => playAlbumFrom(a, 0), onToggle: player.toggle, onOpen: () => setAlbumOpen(a.key),
-                })))
-            : h(EmptyState, { icon: h(IconDisc, { size: 28 }), title: '“' + query.trim() + '”', body: t('searchNoLocal') }),
-          locatePill);
       } else if (listMode === 'wall') {
         content = h('div', { className: 'dshm-list dshm-list-wall', ref: listRef },
-          rptHead,
           libHead,
           wallTracks(shownList, playFromFiltered),
           remoteList.length > 0
@@ -16254,7 +16232,6 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           locatePill);
       } else {
         content = h('div', { className: 'dshm-list', ref: listRef },
-          rptHead,
           libHead,
           shownList.map((tr, i) => renderRow(tr, i)),
           remoteList.length > 0
@@ -16280,7 +16257,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
          * 三十五期②：播放键整体退场——歌曲 tab 右端那枚「播放全部」与页头横幅「随机播放」是同一个 player.playAll（随机起播），且每个 tile 的封面正中已有播放键；三态（暂停 / 继续）由当前行 / 当前 tile 的键和迷你条承担。
          * 「喜欢列表同步」齿轮不在这里（与顶栏设置重复，从设置页「喜欢列表同步」一节进）。 */
         h(ListBar, {
-          t, query, setQuery, searchRef, mode, player, now: nowKey, listMode: libTab === 'albums' ? undefined : listMode, onToggleListMode: setListMode,
+          t, query, setQuery, searchRef, mode, player, now: nowKey, listMode: openAlbum ? undefined : listMode, onToggleListMode: setListMode,
           syncRunning: !!(sync && syncState === 'running'),
           onSyncClick: () => openSettings('liked'),
           count: libTab === 'playlists'
@@ -16303,7 +16280,6 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                 : tracks.length ? tracks.length + ' ' + t('tracksUnit') : null),
           leading: h('div', { className: 'dshm-seg', role: 'tablist', 'aria-label': t('tabLibrary') },
             segBtn('songs', t('libSongs')),
-            segBtn('albums', t('libAlbums')),
             segBtn('playlists', t('libPlaylists'), IconSparkles),
             segBtn('likes', t('libTabLikes'), IconHeart)),
           before: libTab === 'likes' && (likedMissing > 0 || pipelineRunning) && download && ingest ? ingestCta({ size: 12, quiet: true }) : null,
@@ -19001,11 +18977,11 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       return c.toDataURL('image/jpeg', 0.82);
     };
 
-    /* 入口只有一扇正门：历史页顶上一行「册子」，常驻。首页那本只在年末年初上架（设计稿 §7.1：12 月 1 日 – 次年 1 月 14 日），
-     * 没拆过带一个小圆点（不闪、不挂「上新」）。「拆没拆」记在 dsh-music.prefs.report.openedYear（不新增存储键）。 */
+    /* 入口正门：历史页顶上一行「册子」，常驻；年末年初临时入口缩减为顶部历史 tab 旁的「年终总结」按钮（12 月 1 日 – 次年 1 月 5 日，1 月 6 日起自动收起）。
+     * 没拆过带一个小圆点。「拆没拆」记在 dsh-music.prefs.report.openedYear（不新增存储键）。 */
     const rptYear = () => new Date().getFullYear();
     const rptOpened = (year) => { try { return (readPrefs().report || {}).openedYear === year; } catch { return false; } };
-    const rptInSeason = (now = new Date()) => { const m = now.getMonth(); return m === 11 || (m === 0 && now.getDate() <= 14); };
+    const rptInSeason = (now = new Date()) => { const m = now.getMonth(); return m === 11 || (m === 0 && now.getDate() <= 5); };
     function ReportEntry({ t, year, fresh, covers, sub, onOpen, className }) {
       const cells = [0, 1, 2, 3].map((i) => (covers && covers[i] && covers[i].coverUrl) || null);
       return h('button', { type: 'button', className: cx('dshm-rpt-entry', className), onClick: onOpen, title: t('rptOpenTitle'), 'data-dshm-fresh': fresh ? 'true' : undefined },
@@ -20163,11 +20139,19 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                     title: t('settingsHint'), 'aria-label': t('settingsTitle'), onClick: () => openSettings(),
                   }, h(IconGear, { size: 15 })))),
               h('nav', { className: 'dshm-tabs', role: 'tablist', 'aria-label': t('panel') },
-                tabs.map((tab) => h('button', {
-                  key: tab.id, type: 'button', role: 'tab',
-                  className: 'dshm-tab', 'aria-selected': view === tab.id,
-                  onClick: () => openView(tab.id),
-                }, tab.label, tab.dot ? h('span', { className: 'dshm-tab-dot', 'aria-hidden': true }) : null)),
+                tabs.map((tab) => h(React.Fragment, { key: tab.id },
+                  h('button', {
+                    type: 'button', role: 'tab',
+                    className: 'dshm-tab', 'aria-selected': view === tab.id,
+                    onClick: () => openView(tab.id),
+                  }, tab.label, tab.dot ? h('span', { className: 'dshm-tab-dot', 'aria-hidden': true }) : null),
+                  tab.id === 'history' && rptInSeason()
+                    ? h('button', {
+                      type: 'button', className: 'dshm-tab-pill',
+                      title: fmt(t('rptTabPillTitle'), { year: rptYear() }),
+                      onClick: () => openView('report', { reportKind: 'year' }),
+                    }, !rptOpened(rptYear()) ? h('span', { className: 'dshm-rpt-entry-dot', 'aria-hidden': true }) : null, fmt(t('rptTabPill'), { year: rptYear() }))
+                    : null)),
                 weather.cover ? h(SnowDrift, weather.cover) : null))),
           h('div', { className: 'dshm-body', role: 'tabpanel' }, body),
           bar,
@@ -22035,7 +22019,7 @@ const DRAG_THRESHOLD = 4;
        * 一行 = 音符 + EQ（播放时动、暂停落平）+ 当前句；前奏显示首句（淡），没词 / 纯音乐 / 还在找 / 出错都兜底「歌名 · 歌手」——
        * 这一条只要开着且有歌就永远不为空。整行是一颗按钮，点进「正在播放」。强调色跟封面走，取不到就用主题品牌色。
        * 与播放栏 / 迷你条 / 正在播放同一套当前行算法（position + 0.2s 容差，取最后一条已到时间的行）。 */
-      function ComposerLyrics({ t, player, usePlayer, useUi, lyrics, useLyrics, openNow, coverAccent }) {
+      function ComposerLyrics({ t, player, usePlayer, useUi, lyrics, useLyrics, onClose, coverAccent }) {
         const on = useUi((s) => s.composerLyrics) === true;
         const noTint = useUi((s) => s.noTint) === true;
         const track = usePlayer((s) => s.track);
@@ -22075,11 +22059,10 @@ const DRAG_THRESHOLD = 4;
         const dockStyle = docked
           ? { ...(accent ? { '--dshm-cl-accent': accent } : {}), left: box.left + 'px', top: Math.max(8, box.top - 34) + 'px', width: box.width + 'px' }
           : (accent ? { '--dshm-cl-accent': accent } : undefined);
-        const btn = h('button', {
-          type: 'button', className: cx('dshm-cl', docked && 'dshm-cl-docked'), title: t('openNow'), 'aria-label': label,
+        const btn = h('div', {
+          role: 'region', className: cx('dshm-cl', docked && 'dshm-cl-docked'), 'aria-label': label,
           'data-line': activeLine ? 'line' : nextLine ? 'next' : 'title',
           style: dockStyle,
-          onClick: safeCall(() => { if (openNow) openNow(); }, 'conversation.input.dock'),
         },
           h('span', { className: 'dshm-cl-note', 'aria-hidden': true }, h(IconNote, { size: 12 })),
           h(EqBars, { playing }),
@@ -22087,7 +22070,11 @@ const DRAG_THRESHOLD = 4;
             (activeLine || nextLine)
               ? h('span', { key: String(trackId) + ':' + activeIdx, className: cx('dshm-cl-line', nextLine && 'dshm-cl-line-dim') }, activeLine || nextLine)
               : h('span', { className: 'dshm-cl-title' }, title,
-                artist ? h('span', { className: 'dshm-cl-title-sep', 'aria-hidden': true }, ' · ') : null, artist)));
+                artist ? h('span', { className: 'dshm-cl-title-sep', 'aria-hidden': true }, ' · ') : null, artist)),
+          h('button', {
+            type: 'button', className: 'dshm-cl-close', title: t('closeBtn'), 'aria-label': t('closeBtn'),
+            onClick: safeCall(() => { if (onClose) onClose(); }, 'conversation.input.dock'),
+          }, h(IconClose, { size: 12 })));
         return docked ? portalToBody(btn) : btn;
       }
       function ComposerLyricsRoot(props) {
@@ -22098,7 +22085,10 @@ const DRAG_THRESHOLD = 4;
         const useUi = props.useUi || (typeof props.ui === 'function' ? props.ui : null);
         const useLyrics = props.useLyrics || (typeof lyrics === 'function' ? lyrics : null);
         if (!usePlayer || !useUi || !useLyrics) return null;
-        try { return h(ComposerBoundary, { slot: 'conversation.input.dock' }, h(ComposerLyrics, { t: props.t, player, usePlayer, useUi, lyrics, useLyrics, openNow: props.openNow, coverAccent: props.coverAccent })); }
+        const closeBar = props.setComposerLyrics
+          ? () => props.setComposerLyrics(false)
+          : (props.ui && typeof props.ui.set === 'function' ? () => { props.ui.set({ composerLyrics: false }); writePrefs({ composerLyrics: false }); } : null);
+        try { return h(ComposerBoundary, { slot: 'conversation.input.dock' }, h(ComposerLyrics, { t: props.t, player, usePlayer, useUi, lyrics, useLyrics, onClose: closeBar, coverAccent: props.coverAccent })); }
         catch { return null; }
       }
 
@@ -22188,7 +22178,7 @@ const DRAG_THRESHOLD = 4;
         order: 30,
         locale: NS,
         inject: () => ({
-          player, lyrics: lyricsService, ui, coverAccent,
+          player, lyrics: lyricsService, ui, coverAccent, setComposerLyrics,
           openNow: () => { openView('now'); ctx.layout.selectPanel(PANEL_ID); },
           hooks: { player: player.source, ui, lyrics: lyricsService.source },
         }),

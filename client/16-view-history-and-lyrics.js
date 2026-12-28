@@ -1298,11 +1298,11 @@
       return c.toDataURL('image/jpeg', 0.82);
     };
 
-    /* 入口只有一扇正门：历史页顶上一行「册子」，常驻。首页那本只在年末年初上架（设计稿 §7.1：12 月 1 日 – 次年 1 月 14 日），
-     * 没拆过带一个小圆点（不闪、不挂「上新」）。「拆没拆」记在 dsh-music.prefs.report.openedYear（不新增存储键）。 */
+    /* 入口正门：历史页顶上一行「册子」，常驻；年末年初临时入口缩减为顶部历史 tab 旁的「年终总结」按钮（12 月 1 日 – 次年 1 月 5 日，1 月 6 日起自动收起）。
+     * 没拆过带一个小圆点。「拆没拆」记在 dsh-music.prefs.report.openedYear（不新增存储键）。 */
     const rptYear = () => new Date().getFullYear();
     const rptOpened = (year) => { try { return (readPrefs().report || {}).openedYear === year; } catch { return false; } };
-    const rptInSeason = (now = new Date()) => { const m = now.getMonth(); return m === 11 || (m === 0 && now.getDate() <= 14); };
+    const rptInSeason = (now = new Date()) => { const m = now.getMonth(); return m === 11 || (m === 0 && now.getDate() <= 5); };
     function ReportEntry({ t, year, fresh, covers, sub, onOpen, className }) {
       const cells = [0, 1, 2, 3].map((i) => (covers && covers[i] && covers[i].coverUrl) || null);
       return h('button', { type: 'button', className: cx('dshm-rpt-entry', className), onClick: onOpen, title: t('rptOpenTitle'), 'data-dshm-fresh': fresh ? 'true' : undefined },

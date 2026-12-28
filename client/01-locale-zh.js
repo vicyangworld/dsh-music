@@ -1134,7 +1134,7 @@
       rptPlaylistHook: '这一年听得最多的 {n} 首', rptPlaylistHookWeek: '这一周听得最多的 {n} 首', rptMore: '还有 {n} 首',
       rptPlMake: '生成年度歌单', rptPlMakeWeek: '生成本周歌单', rptPlTitle: '{year} 年度歌单', rptPlTitleWeek: '本周歌单 · {date}', rptPlDesc: '{year} 年听得最多的 {n} 首（耳朵年鉴）', rptPlOpen: '去看歌单', rptPlFail: '歌单没生成：{msg}',
       rptWeekChip: '本周回声', rptWeekChipTitle: '周一了，看看这一周听了什么',
-      rptEntryTitle: '耳朵年鉴 {year}', rptEntrySub: '{n} 次播放，装订成一本年鉴', rptEntrySubHist: '把今年的记录装订成一本年鉴', rptShelfOpen: '拆封', rptShelfOpenDone: '翻开', rptSealedHint: '点一下拆封',
+      rptEntryTitle: '耳朵年鉴 {year}', rptTabPill: '{year} 年终总结', rptTabPillTitle: '新年将至，翻看你的 {year} 耳朵年鉴（1 月 5 日自动收起）', rptEntrySub: '{n} 次播放，装订成一本年鉴', rptEntrySubHist: '把今年的记录装订成一本年鉴', rptShelfOpen: '拆封', rptShelfOpenDone: '翻开', rptSealedHint: '点一下拆封',
       rptShare: '分享文案', rptShareText: '{year} 我听了 {h} 小时，是「{char}」。你的年度字是什么？#耳朵年鉴', rptShared: '文案已复制',
       rptExportPng: '存 PNG', rptCopy: '复制图片', rptCopied: '已复制，去粘贴吧', rptSaved: '已存成 PNG', rptCopyFail: '这里不支持复制图片，已改为下载', rptExportFail: '导出失败：{msg}',
       /* v0.9.0 AI-Native 声场 · 专注 · 声音琥珀 · Mixtape */
