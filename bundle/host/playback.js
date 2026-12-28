@@ -126,6 +126,27 @@ export function createPlayback({ validateTrack, persist, debounceMs = 1500 } = {
     updatedAt: 0,
   }
   const listeners = new Set()
+  /* 仅内存持有的即时正在播放元信息（含未入库在线曲目、当前专注态与声场）：供 music_context 即时感知，不写 playback.json */
+  let liveMeta = null
+  function cleanLiveMeta(v) {
+    if (!isPlainObject(v)) return null
+    const id = text(v.id, MAX_ID)
+    const title = text(v.title, 240)
+    const artist = text(v.artist, 240)
+    if (!id && !title) return null
+    const dur = Number(v.duration)
+    return {
+      id: id || null,
+      title: title || '',
+      artist: artist || '',
+      album: text(v.album, 240) || '',
+      duration: Number.isFinite(dur) && dur >= 0 ? dur : null,
+      coverUrl: mediaUrl(v.coverUrl, false) || null,
+      onlineSource: text(v.onlineSource, 64) || null,
+      focusMode: typeof v.focusMode === 'boolean' ? v.focusMode : undefined,
+      ambience: text(v.ambience, 32) || undefined,
+    }
+  }
   /* §3.2：落盘防抖 + 启动恢复。dirty 管「有没有一次写还欠着」；readyPromise 在恢复做完后落定。 */
   let saveTimer = null
   let dirty = false
@@ -205,6 +226,7 @@ export function createPlayback({ validateTrack, persist, debounceMs = 1500 } = {
     shufflePlayed = new Set()
     shuffleQueueKey = null
     shuffleLast = null
+    liveMeta = null
     for (const fn of listeners) {
       try {
         fn(get())
@@ -281,6 +303,7 @@ export function createPlayback({ validateTrack, persist, debounceMs = 1500 } = {
     if (!('mode' in patch) && ('shuffle' in patch || 'repeat' in patch)) {
       next.mode = next.shuffle ? 'shuffle' : (next.repeat === 'one' ? 'single' : 'sequential')
     }
+    if ('nowMeta' in patch) liveMeta = cleanLiveMeta(patch.nowMeta)
     next.updatedAt = Date.now()
     state = next
     scheduleSave()
@@ -328,6 +351,7 @@ export function createPlayback({ validateTrack, persist, debounceMs = 1500 } = {
 
   return {
     get,
+    getLiveMeta: () => (liveMeta ? { ...liveMeta } : null),
     report,
     nextTrack,
     /* §3.2：恢复做完后给回当前状态（GET 路由等它）；flush 把防抖里欠的落盘写掉 */

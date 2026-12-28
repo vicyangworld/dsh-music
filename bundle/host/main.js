@@ -6,8 +6,9 @@ import { createStorage } from './storage.js'
 import { createLibrary } from './library.js'
 import { createPlayback } from './playback.js'
 import { registerRoutes } from './routes.js'
-import { registerMetadataRoutes } from './metadata/index.js'
+import { createMetadataServices, registerMetadataRoutes } from './metadata/index.js'
 import { createHistory, registerHistoryRoutes } from './history.js'
+import { createAmber, registerAmberRoutes } from './amber.js'
 import { createDownload, readResumeKeys, clearResume, registerDownloadRoutes } from './download.js'
 import { createSync, registerSyncRoutes } from './sync.js'
 import { createManage, registerManageRoutes } from './manage.js'
@@ -39,6 +40,7 @@ import { createStreamService, registerStreamRoutes } from './stream.js'
 import { createStreamFinder } from './stream-find.js'
 import { createMediaCore } from './media-core.js'
 import { createDiagnostics, createDiagnosticsTool, playbackChange } from './diagnostics.js'
+import { createAgentTools } from './agent-tools.js'
 import { createEvents, registerEventRoutes } from './events.js'
 import { createSettings, registerSettingsRoutes } from './settings.js'
 import { createUpdateCheck, registerUpdateCheckRoutes } from './update-check.js'
@@ -119,6 +121,8 @@ export function apply(ctx, config = {}) {
   // 歌手发现（MusicBrainz 标签 / 发行）：历史（耳朵年鉴「广」相只读它的缓存）与下面的智能歌单共用同一个实例
   const discover = createDiscover({ storage, logger })
   const history = createHistory({ storage, library, logger, discover })
+  const amber = createAmber({ storage, logger })
+  const metaServices = createMetadataServices({ library, storage, logger, config })
   const download = createDownload({ storage, library, config, logger })
   const sync = createSync({ library, config, logger })
   /* 回收站：「删除本地文件」先进 ~/.dsh/dsh-music/trash/，设置页可还原 / 彻底删除；不自动清理 */
@@ -233,7 +237,7 @@ export function apply(ctx, config = {}) {
    * 和「各模块内存里的副本」一起清。在用的不动：下载 / 试听 / 首启曲 / 同步在跑 → 409，说明谁在忙。
    * 表本身在 data-map.js（HOST_PATHS / CLIENT_STORAGE），tests/data-map.test.mjs 盯着主机和客户端源码——新增落盘点没登记就红。 */
   const dataMap = createDataMap({
-    storage, library, likes, playlists, history, settings, accounts, playback, diagnostics, starter, download, preview,
+    storage, library, likes, playlists, history, amber, settings, accounts, playback, diagnostics, starter, download, preview,
     onboarding, trash, updateCheck, likedSync, platformReco, appleSync, appleWatcher, logger,
   })
 
@@ -244,8 +248,9 @@ export function apply(ctx, config = {}) {
     const disposers = [
       authorize,
       ...registerRoutes(ctx.webServer, { library, playback, storage, logger }),
-      ...registerMetadataRoutes(ctx.webServer, { library, storage, logger, config }),
+      ...registerMetadataRoutes(ctx.webServer, { library, storage, logger, config, ...metaServices }),
       ...registerHistoryRoutes(ctx.webServer, { history, likes, logger }),
+      ...registerAmberRoutes(ctx.webServer, { amber, logger }),
       ...registerDownloadRoutes(ctx.webServer, { download, logger }),
       ...registerSyncRoutes(ctx.webServer, { sync, logger }),
       ...registerManageRoutes(ctx.webServer, { manage, logger }),
@@ -295,13 +300,18 @@ export function apply(ctx, config = {}) {
     }
   })
 
-  // 模型可读的诊断口：tools 服务在才注册（输出必须声明 schema + render，缺了 tools.register 会拒绝）
+  // 模型可读的诊断口与 AI-Native 感官/策展/琥珀工具：tools 服务在才注册（输出必须声明 schema + render，缺了 tools.register 会拒绝）
   const tools = typeof ctx.get === 'function' ? ctx.get('tools') : undefined
   if (tools?.register) {
     ctx.effect(() => {
-      const dispose = tools.register(createDiagnosticsTool(diagnostics, { dir: diagnostics.dir, probe: envProbe }), {})
-      const disposeControl = tools.register(createControlTool({ control, library, diagnostics }), {})
-      return () => { if (typeof dispose === 'function') dispose(); if (typeof disposeControl === 'function') disposeControl() }
+      const disposers = [
+        tools.register(createDiagnosticsTool(diagnostics, { dir: diagnostics.dir, probe: envProbe }), {}),
+        tools.register(createControlTool({ control, library, diagnostics }), {}),
+        ...createAgentTools({
+          playback, library, lyrics: metaServices.lyrics, history, likes, playlists, control, amber, diagnostics,
+        }).map((tool) => tools.register(tool, {})),
+      ]
+      return () => { for (const d of disposers) if (typeof d === 'function') d() }
     })
   }
 

@@ -132,6 +132,11 @@
         historyStats: () => request('/dsh-music/api/history/stats'),
         historyChart: (range) => request('/dsh-music/api/history/stats?range=' + range),
         historyReport: (range, kind) => request('/dsh-music/api/history/report?range=' + encodeURIComponent(range) + '&kind=' + encodeURIComponent(kind)),
+        amberList: () => request('/dsh-music/api/amber'),
+        amberAdd: (body) => request('/dsh-music/api/amber', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}),
+        }),
+        amberRemove: (id) => request('/dsh-music/api/amber/' + encodeURIComponent(id), { method: 'DELETE' }),
         historyMemories: () => request('/dsh-music/api/history/memories'),
         /* 三十三期：歌单（曲库内智能歌单 + 手动歌单）。generate 的 body = { query, durationMin, language, maxPerArtist, exploreRatio, excludeArtists } */
         playlists: () => request('/dsh-music/api/playlists'),

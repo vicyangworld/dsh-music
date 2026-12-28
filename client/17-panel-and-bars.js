@@ -1,7 +1,7 @@
     /* ================================================================
      * 12. Music panel (main slot): header + tabs + per-view body
      * ================================================================ */
-    function MusicPanel({ t, weatherApi, player, library, lyrics, reco, platformReco, playlists, download, sync, history, likes, preview, warm, openView, openArtistPage, goBack, backLabel, setMiniHidden, setComposerControls, setComposerLyrics, ui, artistImages, artistPage, onboarding, likedSync, appleSync, ingest, useUi, useLibrary, usePlayer, useLyrics, useReco, usePlatformReco, useDownload, useSync, useHistory, useLikes, usePreview, useWarm, useArtistImages, useArtistPage, useOnboarding, useLikedSync, useAppleSync, useIngest, usePlaylists, hostSettings, useSettings, online, useOnline, hostUpdate, useUpdate, coverAccent, dataMap, useData }) {
+    function MusicPanel({ t, weatherApi, player, library, lyrics, reco, platformReco, playlists, download, sync, history, amber, likes, preview, warm, openView, openArtistPage, goBack, backLabel, setMiniHidden, setComposerControls, setComposerLyrics, ui, artistImages, artistPage, onboarding, likedSync, appleSync, ingest, useUi, useLibrary, usePlayer, useLyrics, useReco, usePlatformReco, useDownload, useSync, useHistory, useAmber, useLikes, usePreview, useWarm, useArtistImages, useArtistPage, useOnboarding, useLikedSync, useAppleSync, useIngest, usePlaylists, hostSettings, useSettings, online, useOnline, hostUpdate, useUpdate, coverAccent, dataMap, useData }) {
       const view = useUi((s) => s.view);
       const lyricsFixWish = useUi((s) => s.lyricsFix);
       const reportKind = useUi((s) => s.reportKind);
@@ -21,11 +21,15 @@
       const hasTrack = usePlayer((s) => !!s.track);
       const count = useLibrary((s) => s.tracks.length);
       const playing = usePlayer((s) => s.playing);
+      const focusMode = usePlayer((s) => !!s.focusMode);
       const rawFishStyle = useUi((s) => s.fishStyle);
       const rawMotion = useUi((s) => s.nowMotion);
       const quietWeather = !!useUi((s) => s.quietWeather);
       const noTint = !!useUi((s) => s.noTint);
       const weather = usePanelWeather(ui, useUi, weatherApi);
+      useEffect(() => {
+        if (player && typeof player.setWeatherScene === 'function') player.setWeatherScene(weather.scene || null);
+      }, [player, weather.scene]);
       /* 天气随歌轻调：封面冷暖 + 响度力度（见 weatherMood）。响度均衡关着或关闭封面染色时不混入色温。 */
       const coverUrl = usePlayer((s) => (s.track ? s.track.coverUrl : null));
       const loudDb = usePlayer((s) => (s.loudnessEnabled && s.loudness ? s.loudness.measuredDb : null));
@@ -37,8 +41,8 @@
       const fishMotion = nowMotionId(rawMotion);
       const swimActive = fishStyle !== 'off' && view === 'now' && fishMotion === 'swim';
       const dockActive = fishStyle !== 'off' && view !== 'report' && !swimActive;
-      const ambienceMode = (noTint && quietWeather) ? 'pure' : (quietWeather || noTint) ? 'quiet' : undefined;
-      const weatherLayer = weather.scene ? h(WeatherLayer, { key: weather.scene, scene: weather.scene, phase: weather.phase, wind: weather.wind, power: weather.power, still: swimActive || quietWeather, mood }) : null;
+      const ambienceMode = (noTint && quietWeather) ? 'pure' : (quietWeather || noTint || focusMode) ? 'quiet' : undefined;
+      const weatherLayer = weather.scene ? h(WeatherLayer, { key: weather.scene, scene: weather.scene, phase: weather.phase, wind: weather.wind, power: weather.power, still: swimActive || quietWeather || focusMode, mood }) : null;
       /* 「先随便看看」时曲库是空的，主机不会写 onboarding.json；之后曲库变非空，主机要到下一次读状态才自动标记完成。
        * 曲库数从 0 变正的那一刻替它读一次，设置页才是老用户版式（不用等刷新页面）；store 没读回来（status 非 ready）时不抢跑，免得与启动那次重读撞车 */
       useEffect(() => {
@@ -270,10 +274,10 @@
       const recoProps = { t, reco, platformReco, download, player, library, likes, preview, history, openArtistPage, warm,
         openSettings, openOnlinePlaylist,
         useReco, usePlatformReco, useDownload, useIngest, useLibrary, useLikes, usePlayer, useHistory, useWarm };
-      const nowProps = { t, player, lyrics, usePlayer, useLyrics, useLibrary, download, useDownload, useIngest, openView, openArtistPage, artistImages, useArtistImages, likes, useLikes, openSource, coverAccent, noTint };
+      const nowProps = { t, player, lyrics, amber, weatherNow: weather, usePlayer, useLyrics, useLibrary, download, useDownload, useIngest, openView, openArtistPage, artistImages, useArtistImages, likes, useLikes, openSource, coverAccent, noTint };
       const body = view === 'library'
         /* 三十六期：tabWish 之外再带专辑 / 搜索词两个愿望（返回时原样恢复）；onLocChange 收曲库「现在在哪」——离开时压栈，返回时从这里回到原位 */
-        ? h(LibraryView, { ...libraryProps, tabWish: libTabWish,
+        ? h(LibraryView, { ...libraryProps, coverAccent, tabWish: libTabWish,
             albumWish: libAlbumWish, queryWish: libQueryWish, onLocChange: (loc) => ui.set({ libLoc: loc }),
             onTabWishDone: () => ui.set({ libTabWish: null, libAlbumWish: null, libQueryWish: null }) })
         : view === 'reco'
@@ -281,7 +285,7 @@
           : view === 'artist'
             ? h(ArtistPageView, { t, reco, player, likes, preview, library, download, openView, openArtistPage, goBack, backLabel, artistImages, artistPage, warm, useUi, useLikes, useLibrary, usePlayer, useWarm, useArtistImages, useArtistPage, useDownload, useIngest })
             : view === 'history'
-              ? h(HistoryView, { t, history, player, openArtistPage, artistImages, likes, useHistory, useLibrary, useArtistImages, useLikes, usePlayer, warm, useWarm, openView, coverAccent })
+              ? h(HistoryView, { t, history, player, openArtistPage, artistImages, likes, amber, useAmber, useHistory, useLibrary, useArtistImages, useLikes, usePlayer, warm, useWarm, openView, coverAccent })
               : view === 'now' ? h(NowPlayingView, { ...nowProps, fixWish: !!lyricsFixWish, onFixWishDone: () => ui.set({ lyricsFix: false }) }) : null;
 
       const toastNode = toast
@@ -316,6 +320,7 @@
           className: 'dshm-panel',
           'data-dshm-view': view,
           'data-dshm-ambience': ambienceMode,
+          'data-dshm-focus': focusMode ? 'on' : undefined,
           'data-dshm-fish-dock': dockActive ? 'on' : undefined,
           'data-dshm-now-motion': swimActive ? fishStyle : undefined,
         },

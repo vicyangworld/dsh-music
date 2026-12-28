@@ -359,6 +359,9 @@ ${scriptTags}
           const ci = document.querySelector('.dshm-composer .dshm-ci');
           if (ci && !document.querySelector('.dshm-pop')) ci.click();
           await new Promise((r) => setTimeout(r, 220));
+          window.__expectComposerPop = true;
+        } else {
+          window.__expectComposerPop = false;
         }
         if (cfg.unsealReport) {
           const seal = document.querySelector('.dshm-rpt-seal-btn, .dshm-rpt-seal');
@@ -415,6 +418,9 @@ ${scriptTags}
           if (cr.height > 34) layoutIssues.push('composer-lyrics multi-line h=' + Math.round(cr.height));
         }
         const pop = document.querySelector('.dshm-pop');
+        if (window.__expectComposerPop && !pop) {
+          layoutIssues.push('composer-pop missing');
+        }
         if (pop) {
           const pr = pop.getBoundingClientRect();
           if (pr.top < 0 || pr.right > window.innerWidth + 1 || pr.left < -1) {

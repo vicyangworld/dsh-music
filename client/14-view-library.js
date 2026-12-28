@@ -128,11 +128,45 @@
     }
 
 
-    /* 三十四期：手动建单——先起名字建一张空单，建好直接进详情（空态里有「添加歌曲」）。
-     * 名字必填（≤60 字），简介可选（≤200 字）；Enter = 创建。 */
-    function PlaylistNewDialog({ t, playlists, onClose, onDone }) {
+    /* v0.9.0：无后端 Mixtape 配方编解码（DSHM-MIX-v1:<base64url>） */
+    function encodeMixtapeRecipe(pl) {
+      const payload = {
+        v: 1,
+        title: String((pl && pl.title) || '').slice(0, 80),
+        desc: String((pl && pl.desc) || '').slice(0, 200),
+        items: ((pl && pl.items) || []).slice(0, 100).map((it) => ({
+          title: it.title || '', artist: it.artist || '', album: it.album || '', durationMs: it.durationMs || 0,
+        })),
+      };
+      const json = JSON.stringify(payload);
+      const bytes = new TextEncoder().encode(json);
+      let bin = '';
+      for (let i = 0; i < bytes.length; i += 1) bin += String.fromCharCode(bytes[i]);
+      return 'DSHM-MIX-v1:' + btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+    function decodeMixtapeRecipe(raw) {
+      const s = String(raw || '').trim();
+      if (!s.startsWith('DSHM-MIX-v1:')) return null;
+      try {
+        const b64Raw = s.slice('DSHM-MIX-v1:'.length).replace(/-/g, '+').replace(/_/g, '/');
+        const b64 = b64Raw + '='.repeat((4 - (b64Raw.length % 4)) % 4);
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+        const obj = JSON.parse(new TextDecoder().decode(bytes));
+        if (!obj || obj.v !== 1 || !obj.title || !Array.isArray(obj.items)) return null;
+        return obj;
+      } catch {
+        return null;
+      }
+    }
+
+    /* 三十四期：手动建单 / 导入 Mixtape 配方：起名字建空单，或粘贴 DSHM-MIX-v1 配方从本地曲库重建。 */
+    function PlaylistNewDialog({ t, playlists, tracks, onClose, onDone }) {
+      const [mode, setMode] = useState('manual');
       const [title, setTitle] = useState('');
       const [desc, setDesc] = useState('');
+      const [recipeText, setRecipeText] = useState('');
       const [busy, setBusy] = useState(false);
       const [err, setErr] = useState('');
       const inputRef = useRef(null);
@@ -144,6 +178,32 @@
       }, [onClose]);
       const go = async () => {
         if (busy) return;
+        if (mode === 'import') {
+          const parsed = decodeMixtapeRecipe(recipeText);
+          if (!parsed) { setErr(t('mixtapeCodeInvalid')); return; }
+          setErr(''); setBusy(true);
+          try {
+            const lib = Array.isArray(tracks) ? tracks : [];
+            const matchedIds = [];
+            for (const item of parsed.items) {
+              const tKey = normalizeZh(item.title);
+              const aKey = normalizeZh(item.artist);
+              const hit = lib.find((tr) => normalizeZh(tr.title) === tKey && (!aKey || normalizeZh(tr.artist) === aKey))
+                || lib.find((tr) => normalizeZh(tr.title) === tKey);
+              if (hit && hit.id && !matchedIds.includes(hit.id)) matchedIds.push(hit.id);
+            }
+            if (!matchedIds.length) {
+              setErr(fmt(t('mixtapeImportNoMatch'), { hit: 0, total: parsed.items.length }));
+              setBusy(false);
+              return;
+            }
+            const summary = fmt(t('mixtapeImportSummary'), { hit: matchedIds.length, total: parsed.items.length });
+            const created = await playlists.create(parsed.title, parsed.desc ? parsed.desc + ' · ' + summary : summary);
+            const full = await playlists.addTracks(created.id, matchedIds);
+            onDone(full);
+          } catch (e) { setErr((e && e.message) || String(e)); setBusy(false); }
+          return;
+        }
         const name = title.trim();
         if (!name) { setErr(t('playlistNamePh')); return; }
         setErr('');
@@ -160,26 +220,37 @@
             h('h3', { className: 'dshm-modal-title' }, h(IconPlus, { size: 14 }), ' ', t('playlistNew')),
             h(IconButton, { label: t('closeNotice'), disabled: busy, onClick: onClose }, h(IconClose, { size: 14 }))),
           h('div', { className: 'dshm-modal-body' },
-            h('label', { className: 'dshm-plgen-label', htmlFor: 'dshm-plnew-title' }, t('playlistNameLabel')),
-            h('input', {
-              id: 'dshm-plnew-title', ref: inputRef, className: 'dshm-lyricsfix-input', value: title,
-              placeholder: t('playlistNamePh'), maxLength: 60, disabled: busy, autoComplete: 'off',
-              onChange: (e) => setTitle(e.target.value),
-              onKeyDown: (e) => { if (e.key === 'Enter') { e.preventDefault(); go(); } },
-            }),
-            h('label', { className: 'dshm-plgen-label', htmlFor: 'dshm-plnew-desc' }, t('playlistDescLabel')),
-            h('textarea', {
-              id: 'dshm-plnew-desc', className: 'dshm-textarea', value: desc, rows: 3, maxLength: 200, disabled: busy,
-              onChange: (e) => setDesc(e.target.value),
-              onKeyDown: (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); go(); } },
-            }),
+            h('div', { className: 'dshm-plgen-chips', style: { marginBottom: '10px' } },
+              h('button', { type: 'button', className: cx('dshm-chipbtn', mode === 'manual' && 'dshm-chipbtn-on'), onClick: () => { setMode('manual'); setErr(''); } }, t('mixtapeManualTab')),
+              h('button', { type: 'button', className: cx('dshm-chipbtn', mode === 'import' && 'dshm-chipbtn-on'), onClick: () => { setMode('import'); setErr(''); } }, t('mixtapeImportTab'))),
+            mode === 'import'
+              ? h(React.Fragment, null,
+                  h('label', { className: 'dshm-plgen-label', htmlFor: 'dshm-mix-recipe' }, t('mixtapeCodeLabel')),
+                  h('textarea', {
+                    id: 'dshm-mix-recipe', className: 'dshm-textarea', value: recipeText, rows: 4, disabled: busy,
+                    placeholder: t('mixtapeCodePh'), onChange: (e) => setRecipeText(e.target.value),
+                  }))
+              : h(React.Fragment, null,
+                  h('label', { className: 'dshm-plgen-label', htmlFor: 'dshm-plnew-title' }, t('playlistNameLabel')),
+                  h('input', {
+                    id: 'dshm-plnew-title', ref: inputRef, className: 'dshm-lyricsfix-input', value: title,
+                    placeholder: t('playlistNamePh'), maxLength: 60, disabled: busy, autoComplete: 'off',
+                    onChange: (e) => setTitle(e.target.value),
+                    onKeyDown: (e) => { if (e.key === 'Enter') { e.preventDefault(); go(); } },
+                  }),
+                  h('label', { className: 'dshm-plgen-label', htmlFor: 'dshm-plnew-desc' }, t('playlistDescLabel')),
+                  h('textarea', {
+                    id: 'dshm-plnew-desc', className: 'dshm-textarea', value: desc, rows: 3, maxLength: 200, disabled: busy,
+                    onChange: (e) => setDesc(e.target.value),
+                    onKeyDown: (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); go(); } },
+                  })),
             err ? h('div', { className: 'dshm-errorline', role: 'alert' }, h(IconAlert, { size: 14 }), err) : null),
           h('div', { className: 'dshm-modal-actions' },
             h('button', { type: 'button', className: 'dshm-wbtn', disabled: busy, onClick: onClose }, t('cancelBtn')),
             h('button', {
-              type: 'button', className: 'dshm-wbtn dshm-wbtn-primary', disabled: busy || !title.trim(),
+              type: 'button', className: 'dshm-wbtn dshm-wbtn-primary', disabled: busy || (mode === 'import' ? !recipeText.trim() : !title.trim()),
               'aria-busy': busy || undefined, onClick: go,
-            }, h(IconPlus, { size: 14, className: busy ? 'dshm-spin' : undefined }), t('playlistCreate'))))));
+            }, h(IconPlus, { size: 14, className: busy ? 'dshm-spin' : undefined }), mode === 'import' ? t('mixtapeImportBtn') : t('playlistCreate'))))));
     }
 
     /* 三十四期：往歌单里加歌——曲库曲目按歌名/歌手搜（§3.12：纯字母搜索词也走汉字首字母），多选，底部「添加 N 首」。
@@ -350,7 +421,7 @@
 
     /* 歌单区：列表 ⇄ 详情；详情里的行 = 曲库行（trackId 回查曲库拿 audioUrl，文件没了的行置灰）+ 每行一句「为什么是它」
      * 播放用 playTracks(…, { shuffle:false })：歌单的价值就在编排顺序，不跟随随机模式 */
-    function PlaylistsSection({ t, playlists, usePlaylists, player, usePlayer, tracks, likes, useLikes, openArtistPage, genWish, onGenWishDone, listMode, openWish, onOpenWishDone, onOpenIdChange, online, useOnline, onOpenOnline, gen, creating, onGenChange, onCreatingChange }) {
+    function PlaylistsSection({ t, playlists, usePlaylists, player, usePlayer, tracks, likes, useLikes, openArtistPage, genWish, onGenWishDone, listMode, openWish, onOpenWishDone, onOpenIdChange, online, useOnline, onOpenOnline, gen, creating, onGenChange, onCreatingChange, coverAccent }) {
       const status = usePlaylists((s) => s.status);
       const list = usePlaylists((s) => s.playlists);
       const loadError = usePlaylists((s) => s.error);
@@ -370,6 +441,7 @@
       const setCreating = (v) => onCreatingChange(v); // 三十四期：手动建单弹窗
       const [adding, setAdding] = useState(false); // 三十四期：往当前歌单加歌的弹窗
       const [editing, setEditing] = useState(false);
+      const [mixtapeOpen, setMixtapeOpen] = useState(false);
       const [draft, setDraft] = useState('');
       const [saveError, setSaveError] = useState('');
       const [askConfirm, confirmDialog] = useConfirm(t);
@@ -470,13 +542,33 @@
       /* 三十四期：手动建单 / 往歌单加歌两个弹窗——列表视图和详情视图都要挂着（加歌的入口在详情页页头） */
       const dialogs = [
         creating ? h(PlaylistNewDialog, {
-          t, playlists, onClose: () => setCreating(false),
+          t, playlists, tracks, onClose: () => setCreating(false),
           onDone: (p) => { setCreating(false); setRowError(''); setOpen({ id: p.id, data: p }); },
         }) : null,
         adding && open && open.data ? h(PlaylistAddDialog, {
           t, tracks, playlist: open.data, playlists, onClose: () => setAdding(false),
           onDone: (p) => { setAdding(false); setRowError(''); setOpen({ id: p.id, data: p }); },
         }) : null,
+        mixtapeOpen && open && open.data ? portalToBody(h(CardPreviewModal, {
+          t, title: fmt(t('mixtapeCardTitle'), { title: open.data.title || '' }), kind: 'mixtape', coverAccent,
+          coverUrls: rows.map((r) => r.coverUrl).filter(Boolean).slice(0, 4),
+          meta: { year: String(new Date().getFullYear()) },
+          card: {
+            kind: 'mixtape', title: open.data.title, desc: open.data.desc,
+            durationLabel: open.data.durationMs ? fmt(t('playlistGenMinutes'), { n: Math.round(open.data.durationMs / 60000) }) : '',
+            items: rows.map((r) => ({ title: r.title, artist: r.artist })),
+          },
+          extraActions: (say) => h('button', {
+            type: 'button', className: 'dshm-wbtn',
+            onClick: () => {
+              const code = encodeMixtapeRecipe(open.data);
+              if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(code).then(() => say(t('mixtapeCodeCopied')), () => say(t('rptCopyFail'), true));
+              }
+            },
+          }, h(IconCopy, { size: 14 }), ' ', t('mixtapeCopyCode')),
+          onClose: () => setMixtapeOpen(false),
+        })) : null,
       ];
 
       if (open && open.data) {
@@ -572,6 +664,9 @@
                           type: 'button', className: 'dshm-chipbtn', title: t('playlistRename'),
                           onClick: () => { setDraft(d.title || ''); setSaveError(''); setEditing(true); },
                         }, h(IconEdit, { size: 13 }), t('playlistRename'))
+                      : null,
+                    rows.length > 0
+                      ? h('button', { type: 'button', className: 'dshm-chipbtn', title: t('mixtapeCardBtn'), onClick: () => setMixtapeOpen(true) }, h(IconImage, { size: 13 }), t('mixtapeCardBtn'))
                       : null,
                     h('button', { type: 'button', className: 'dshm-chipbtn', title: t('playlistDelete'), onClick: () => remove(d) }, h(IconTrash, { size: 13 }), t('playlistDelete')))
                     : null),
@@ -715,13 +810,13 @@
       const hours = Math.floor((sec || 0) / 3600), mins = Math.round(((sec || 0) % 3600) / 60);
       return hours > 0 ? fmt(t('libHeroHours'), { h: hours }) : fmt(t('libHeroMinutes'), { m: mins });
     };
-    function TabHero({ t, label, covers, title, sub, play }) {
+    function TabHero({ t, label, covers, title, sub, play, strip }) {
       const cells = [0, 1, 2, 3].map((i) => (covers && covers[i]) || null);
       const p = play || {};
       const active = !!p.active;
       const on = active && !!p.playing;
       const name = active ? (on ? t('pause') : t('resume')) : fmt(t('tabHeroPlayTip'), { scope: p.scope || '' });
-      return h('section', { className: 'dshm-hero dshm-hero-compact dshm-libhero', 'aria-label': label },
+      return h('section', { className: cx('dshm-hero dshm-hero-compact dshm-libhero', strip && 'dshm-libhero-strip'), 'aria-label': label },
         h('div', { className: 'dshm-hero-bg', style: cells[0] && cells[0].coverUrl ? { backgroundImage: 'url("' + imgUrl(cells[0].coverUrl) + '")' } : undefined, 'aria-hidden': true }),
         h('div', { className: 'dshm-hero-in' },
           h('button', {
@@ -744,7 +839,7 @@
             sub ? h('span', { className: 'dshm-hero-sub' }, sub) : null)));
     }
 
-    function LibraryView({ t, player, library, sync, download, preview, likes, openArtistPage, artistImages, likedSync, openSettings, ingest, warm, useWarm, useSync, useDownload, useLibrary, usePlayer, useLikes, useArtistImages, useIngest, tabWish, onTabWishDone, playlists, usePlaylists, genWish, onGenWishDone, openWish, onOpenWishDone, openNow, history, useHistory, albumWish, queryWish, onLocChange, online, useOnline, useUi, openView }) {
+    function LibraryView({ t, player, library, sync, download, preview, likes, openArtistPage, artistImages, likedSync, openSettings, ingest, warm, useWarm, useSync, useDownload, useLibrary, usePlayer, useLikes, useArtistImages, useIngest, tabWish, onTabWishDone, playlists, usePlaylists, genWish, onGenWishDone, openWish, onOpenWishDone, openNow, history, useHistory, albumWish, queryWish, onLocChange, online, useOnline, useUi, openView, coverAccent }) {
       const status = useLibrary((s) => s.status);
       const tracks = useLibrary((s) => s.tracks);
       const error = useLibrary((s) => s.error);
@@ -1369,7 +1464,7 @@
         : null;
       const libHead = libTab === 'songs' && !searching && tracks.length > 0
         ? h('div', { className: 'dshm-tabhero' }, h(TabHero, {
-            t, label: t('tabLibrary'), covers: libCovers,
+            t, label: t('tabLibrary'), covers: libCovers, strip: true,
             title: fmt(t('libHeroTitle'), { songs: fmt(t('playlistGenSongs'), { n: tracks.length }), dur: heroDur(t, libStats.sec) }),
             sub: fmt(t('libHeroSub'), { a: libStats.artists, b: libStats.albums }),
             play: { active: curInList, playing, scope: t('tabHeroScopeLibrary'), onPlay: () => player.playAll(shownList), onToggle: player.toggle },
@@ -1403,7 +1498,7 @@
               const el = (e && e.currentTarget) || null;
               if (el && online && typeof online.loadMore === 'function' && el.scrollTop + el.clientHeight >= el.scrollHeight - 240) online.loadMore();
             } }, h(OnlinePlaylistView, { t, online, useOnline, player, usePlayer, likes, useLikes, useLibrary, download, useDownload, useIngest, listMode, openArtistPage }))
-          : h(PlaylistsSection, { t, playlists, usePlaylists, player, usePlayer, tracks, likes, useLikes, openArtistPage, genWish, onGenWishDone, listMode, openWish, onOpenWishDone,
+          : h(PlaylistsSection, { t, playlists, usePlaylists, player, usePlayer, tracks, likes, useLikes, openArtistPage, genWish, onGenWishDone, listMode, openWish, onOpenWishDone, coverAccent,
             online, useOnline, gen: plGen, creating: plCreating, onGenChange: setPlGen, onCreatingChange: setPlCreating,
             onOpenIdChange: (id) => { playlistIdRef.current = id || null; reportLoc(); } });
       } else if (libTab === 'likes') {

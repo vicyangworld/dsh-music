@@ -890,7 +890,7 @@
     const pad2 = (n) => String(n).padStart(2, '0');
     const clockOf = (ts) => { const d = new Date(ts); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); };
     const mdOf = (dateKey, t) => (/^\d{4}-\d{2}-\d{2}$/.test(String(dateKey || '')) ? dayLabel(new Date(dateKey + 'T12:00:00').getTime(), t) : String(dateKey || ''));
-    const RPT_FOOT = { cover: 'rptFootCover', hours: 'rptFootHours', bookends: 'rptFootBookends', artist: 'rptFootArtist', song: 'rptFootSong', rhythm: 'rptFootRhythm', dayslice: 'rptFootSlice', craziest: 'rptFootCraziest', reach: 'rptFootReach', streak: 'rptFootStreak', playlist: 'rptFootPlaylist', memories: 'memCardFoot' };
+    const RPT_FOOT = { cover: 'rptFootCover', hours: 'rptFootHours', bookends: 'rptFootBookends', artist: 'rptFootArtist', song: 'rptFootSong', rhythm: 'rptFootRhythm', dayslice: 'rptFootSlice', craziest: 'rptFootCraziest', reach: 'rptFootReach', streak: 'rptFootStreak', playlist: 'rptFootPlaylist', memories: 'memCardFoot', amber: 'amberCardFoot', mixtape: 'mixtapeCardFoot' };
     const rptSignVal = (row) => (row.threshold <= 1 ? Math.round(row.value * 100) + '%' : String(row.value));
     const rptSignName = (key, t) => t('rptSign_' + key);
     function reportFootnote(card, t, meta) {
@@ -898,6 +898,8 @@
         const row = (card.table || []).find((r) => r.key === card.key) || card;
         return t('rptSignFootHow') + '；' + t('rptSignFoot_' + card.key) + ' · ' + fmt(t('rptSignYou'), { v: rptSignVal(row), t: rptSignVal({ value: row.threshold, threshold: 0 }) });
       }
+      if (card.kind === 'amber') return t('amberCardFoot');
+      if (card.kind === 'mixtape') return t('mixtapeCardFoot');
       return fmt(t(RPT_FOOT[card.kind] || ''), { from: meta.from, to: meta.to, n: statInt(meta.plays) });
     }
     const rptNum = (n, dec = 0) => (dec ? Number(n).toFixed(dec) : statInt(n));
@@ -928,8 +930,8 @@
 .dshm-rptk-foot{flex:none;font-size:28px;line-height:1.5;color:var(--i2);margin-top:36px}
 .dshm-rptk-brand{display:flex;justify-content:space-between;flex:none;margin-top:18px;padding-top:16px;border-top:2px solid var(--rule);font-size:20px;color:var(--i3)}
 .dshm-rptk-cover{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover}
-.dshm-rptk-scrim{position:absolute;left:0;top:0;width:100%;height:100%;background:linear-gradient(180deg,rgba(0,0,0,0) 32%,rgba(0,0,0,.8) 100%)}
-.dshm-rptk-coverbody{position:relative;margin-top:auto;color:#fff}
+.dshm-rptk-scrim{position:absolute;left:0;top:0;width:100%;height:100%;background:linear-gradient(180deg,rgba(0,0,0,0) 18%,rgba(0,0,0,.48) 54%,rgba(0,0,0,.9) 100%)}
+.dshm-rptk-coverbody{position:relative;margin-top:auto;color:#fff;text-shadow:0 2px 14px rgba(0,0,0,.55)}
 .dshm-rptk-year{font-size:300px;font-weight:700;line-height:.9;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
 .dshm-rptk-kicker{font-size:40px;font-weight:600;margin-top:24px}
 .dshm-rptk-since{font-size:28px;opacity:.82;margin-top:10px;font-variant-numeric:tabular-nums}
@@ -980,7 +982,14 @@
 .dshm-rptk-sq .dshm-rptk-bars{height:210px}
 .dshm-rptk-sq .dshm-rptk-opt{height:96px}
 .dshm-rptk-sq .dshm-rptk-row{padding:9px 0}
-.dshm-rptk-sq .dshm-rptk-grid i{height:30px}`;
+.dshm-rptk-sq .dshm-rptk-grid i{height:30px}
+.dshm-rptk-amber-quote{font-family:var(--serif);font-size:66px;font-weight:700;line-height:1.28;letter-spacing:-.01em;margin:0;word-break:break-word;display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden}
+.dshm-rptk-amber-trans{font-size:32px;line-height:1.45;color:var(--i2);margin-top:22px}
+.dshm-rptk-amber-note{font-size:30px;line-height:1.45;color:var(--a);margin-top:28px;padding-left:20px;border-left:4px solid var(--a)}
+.dshm-rptk-amber-meta{display:flex;align-items:center;gap:24px;margin-top:44px}
+.dshm-rptk-amber-meta img{width:84px;height:84px;border-radius:12px;object-fit:cover;flex:none}
+.dshm-rptk-sq .dshm-rptk-amber-quote{font-size:52px;-webkit-line-clamp:4}
+.dshm-rptk-tall .dshm-rptk-amber-quote{font-size:74px;-webkit-line-clamp:8}`;
 
     /** 一页书。数字全部来自 card（主机）；文案全部走 t()；同一串既显示也导出。asking = 年度歌手的四选一（还没揭晓）。
      *  必须是合法 XML（导出走 <img>）：所有标签闭合、属性带引号、动态文本过 escXml。 */
@@ -1058,10 +1067,27 @@
           + `<div class="dshm-rptk-title">${e(card.label || t('memTitle'))}</div>`
           + say(fmt(t('memCardSub'), { plays: statInt(card.plays || 0), songs: statInt(card.songs || items.length) }), 'dshm-rptk-sub')
           + `<div class="dshm-rptk-rows" style="margin-top:28px">${items.slice(0, 3).map((it, i) => `<div class="dshm-rptk-row"><span class="dshm-rptk-n">${pad2(i + 1)}</span><div><div class="dshm-rptk-rowtitle">${e(it.title || t('untitled'))}</div><div class="dshm-rptk-rowsub">${e((it.artist || t('unknownArtist')) + (it.plays > 1 ? ' × ' + it.plays : ''))}</div></div></div>`).join('')}</div>`;
+      } else if (k === 'amber') {
+        const u = covers && covers[0];
+        const when = [card.dateText, card.timeLabel, card.weatherLabel].filter(Boolean).join(' · ');
+        body = (when ? `<div class="dshm-rptk-time">${e(when)}</div>` : '')
+          + `<p class="dshm-rptk-amber-quote">“${e(card.lyric || card.title || '')}”</p>`
+          + (card.trans ? `<p class="dshm-rptk-amber-trans">${e(card.trans)}</p>` : '')
+          + (card.note ? `<p class="dshm-rptk-amber-note">${e(card.note)}</p>` : '')
+          + `<div class="dshm-rptk-amber-meta">${u ? `<img src="${u}" alt=""/>` : ''}<div><div class="dshm-rptk-rowtitle">${e(quoted(card.title || ''))}</div><div class="dshm-rptk-rowsub">${e(card.artist || '')}${card.album ? ' · ' + e(card.album) : ''}</div></div></div>`;
+      } else if (k === 'mixtape') {
+        const items = card.items || [];
+        const mini = (covers || []).slice(0, 4).map((x) => `<img src="${x}" alt=""/>`).join('');
+        body = (mini ? `<div class="dshm-rptk-mini">${mini}</div>` : '')
+          + `<div class="dshm-rptk-title">${e(card.title || '')}</div>`
+          + (card.desc ? say(card.desc, 'dshm-rptk-sub') : '')
+          + `<div class="dshm-rptk-rows" style="margin-top:24px">${items.slice(0, 8).map((it, i) => `<div class="dshm-rptk-row"><span class="dshm-rptk-n">${pad2(i + 1)}</span><div><div class="dshm-rptk-rowtitle">${e(it.title || '')}</div><div class="dshm-rptk-rowsub">${e(it.artist || '')}</div></div></div>`).join('')}</div>`
+          + (items.length > 8 ? say(fmt(t('rptMore'), { n: items.length - 8 }), 'dshm-rptk-sub') : '');
+        if (card.durationLabel) strip = [[fmt(t('mixtapeTrackCount'), { n: items.length }), 'SIDE A'], [card.durationLabel, t('rptDaysLabel')]];
       }
       const brand = `<div class="dshm-rptk-brand${k === 'cover' && cls === '' ? ' dshm-rptk-brandimg' : ''}"><span>${e(t('rptFooter'))}</span><span>${e(t('rptBrand'))}</span></div>`;
-      const headL = skin === 'terminal' ? '$ dsh-music ' + kind + (year ? ' ' + year : '') : (k === 'memories' ? t('memTitle') : t(week ? 'rptTitleWeek' : 'rptTitle'));
-      const headR = k === 'memories' ? (card.dateText || year) : (week ? mdOf(meta.from, t) : year);
+      const headL = skin === 'terminal' ? '$ dsh-music ' + kind + (year ? ' ' + year : '') : (k === 'memories' ? t('memTitle') : k === 'amber' ? t('amberTitle') : k === 'mixtape' ? 'MIXTAPE' : t(week ? 'rptTitleWeek' : 'rptTitle'));
+      const headR = (k === 'memories' || k === 'amber') ? (card.dateText || year) : k === 'mixtape' ? (card.durationLabel || year) : (week ? mdOf(meta.from, t) : year);
       const page = `<div xmlns="http://www.w3.org/1999/xhtml" class="dshm-rptk dshm-rptk-k-${k}${cls}${rCls}${skin === 'terminal' ? ' dshm-rptk-term' : ''}" style="${vars}"><style>${RPT_CSS}</style>`
         + (head ? `<div class="dshm-rptk-head"><span>${e(headL)}</span><span>${e(headR)}</span></div>` : '')
         + (k === 'cover' ? body : `<div class="dshm-rptk-body">${body}</div>`)
@@ -1121,7 +1147,7 @@
         say(fmt(t('rptExportFail'), { msg: (err && err.message) || String(err) }), true);
       }
     }
-    function CardPreviewModal({ t, title, card, meta = {}, kind = 'memories', coverUrls = [], coverAccent, onClose }) {
+    function CardPreviewModal({ t, title, card, meta = {}, kind = 'memories', coverUrls = [], coverAccent, extraActions = null, onClose }) {
       const [skin, setSkin] = useState('almanac');
       const [ratio, setRatio] = useState('4:5');
       const [notice, setNotice] = useState('');
@@ -1168,8 +1194,85 @@
             h('div', { className: 'dshm-rpt-card', 'data-ratio': ratio, role: 'img', 'aria-label': title, dangerouslySetInnerHTML: { __html: html } })),
           note ? h('div', { className: 'dshm-rpt-notice', role: note.alert ? 'alert' : 'status' }, note.text) : null,
           h('div', { className: 'dshm-modal-actions' },
+            extraActions ? (typeof extraActions === 'function' ? extraActions(say) : extraActions) : null,
             h('button', { type: 'button', className: 'dshm-wbtn dshm-mem-copy', onClick: () => runCardExport({ html, name, copy: true, t, say }) }, h(IconCopy, { size: 14 }), ' ', t('rptCopy')),
             h('button', { type: 'button', className: 'dshm-wbtn dshm-wbtn-primary dshm-mem-export', onClick: () => runCardExport({ html, name, copy: false, t, say }) }, h(IconDownload, { size: 14 }), ' ', t('rptExportPng')))));
+    }
+
+    function AmberSaveDialog({ t, track, lyric, trans, timeSec, weather, amber, coverAccent, onClose, onSaved }) {
+      const [note, setNote] = useState('');
+      const [busy, setBusy] = useState(false);
+      const [savedItem, setSavedItem] = useState(null);
+      const [err, setErr] = useState('');
+      const inputRef = useRef(null);
+      useEffect(() => {
+        if (inputRef.current && inputRef.current.focus) inputRef.current.focus();
+        const onKey = (e) => { if (e && e.key === 'Escape') { e.stopPropagation(); onClose(); } };
+        window.addEventListener('keydown', onKey, true);
+        return () => window.removeEventListener('keydown', onKey, true);
+      }, [onClose]);
+      if (savedItem) {
+        const dStr = new Date(savedItem.createdAt || Date.now()).toISOString().slice(0, 10);
+        return h(CardPreviewModal, {
+          t, title: t('amberTitle'), kind: 'amber', coverAccent,
+          coverUrls: savedItem.coverUrl ? [savedItem.coverUrl] : [],
+          meta: { year: dStr.slice(0, 4), date: dStr },
+          card: {
+            kind: 'amber', title: savedItem.title, artist: savedItem.artist, album: savedItem.album,
+            lyric: savedItem.lyric, trans: savedItem.trans, note: savedItem.note,
+            dateText: dayLabel(savedItem.createdAt || Date.now(), t),
+            timeLabel: savedItem.timeSec != null ? fmt(t('amberPlaysAt'), { time: formatTime(savedItem.timeSec) }) : '',
+            weatherLabel: savedItem.weather && savedItem.weather.label ? savedItem.weather.label : '',
+          },
+          onClose,
+        });
+      }
+      const save = async () => {
+        if (busy || !amber) return;
+        setBusy(true); setErr('');
+        try {
+          const item = await amber.add({
+            trackId: track && track.id ? track.id : null,
+            title: (track && track.title) || t('untitled'),
+            artist: (track && track.artist) || t('unknownArtist'),
+            album: (track && track.album) || '',
+            coverUrl: (track && track.coverUrl) || null,
+            lyric: lyric || ((track && track.title) || ''),
+            trans: trans || '',
+            timeSec: Number.isFinite(timeSec) ? timeSec : null,
+            weather: weather && weather.scene ? { scene: weather.scene, phase: weather.phase || null, label: weather.scene } : null,
+            note: note.trim(),
+            source: 'panel',
+          });
+          setSavedItem(item);
+          if (onSaved) onSaved(item);
+        } catch (e) {
+          setErr((e && e.message) || String(e));
+        } finally {
+          setBusy(false);
+        }
+      };
+      return h('div', { className: 'dshm-modal-mask', role: 'presentation', onClick: (e) => { if (e.target === e.currentTarget && !busy) onClose(); } },
+        h('div', { className: 'dshm-modal dshm-amber-modal', role: 'dialog', 'aria-modal': true, 'aria-label': t('amberSaveTitle') },
+          h('div', { className: 'dshm-lyricsfix-head' },
+            h('h3', { className: 'dshm-modal-title' }, h(IconAmber, { size: 15 }), ' ', t('amberSaveTitle')),
+            h(IconButton, { label: t('closeBtn'), disabled: busy, onClick: onClose }, h(IconClose, { size: 16 }))),
+          h('div', { className: 'dshm-amber-preview' },
+            h('p', { className: 'dshm-amber-quote' }, '“', lyric || ((track && track.title) || t('untitled')), '”'),
+            trans ? h('p', { className: 'dshm-amber-trans' }, trans) : null,
+            h('div', { className: 'dshm-amber-by' }, (track && track.title) || '', ' — ', (track && track.artist) || '')),
+          h('label', { className: 'dshm-plgen-label', htmlFor: 'dshm-amber-note' }, t('amberNoteLabel')),
+          h('input', {
+            id: 'dshm-amber-note', ref: inputRef, className: 'dshm-lyricsfix-input', value: note,
+            maxLength: 300, placeholder: t('amberNotePh'), disabled: busy,
+            onChange: (e) => setNote(e.target.value),
+            onKeyDown: (e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } },
+          }),
+          err ? h('div', { className: 'dshm-errorline', role: 'alert' }, h(IconAlert, { size: 14 }), err) : null,
+          h('div', { className: 'dshm-modal-actions' },
+            h('button', { type: 'button', className: 'dshm-wbtn', disabled: busy, onClick: onClose }, t('cancelBtn')),
+            h('button', { type: 'button', className: 'dshm-wbtn dshm-wbtn-primary', disabled: busy, onClick: save },
+              h(IconAmber, { size: 14 }), ' ', busy ? t('amberSaving') : t('amberSaveBtn')))));
     }
     /* 封面：取图 → 缩到 720px 内 → data URL 内联进书页（SVG 当图片用时不引外部图；导出同一串）。拿不到就返回 null，封面退成平装 */
     const coverDataUrl = async (url) => {
@@ -1398,7 +1501,58 @@
       return h('div', { className: 'dshm-rpt', 'data-dshm-view': 'report' }, bar, body, nav);
     }
 
-    function HistoryView({ t, history, player, openArtistPage, artistImages, likes, useHistory, useLibrary, useArtistImages, useLikes, usePlayer, warm, useWarm, openView, coverAccent }) {
+    /* v0.9.0 声音琥珀架：展示用户封存的歌词书签卡，点卡片可导图，点删除可移除 */
+    function AmberShelf({ t, amber, useAmber, tracks, player, coverAccent, onNotice }) {
+      const snap = useAmber ? useAmber((st) => st) : { status: 'idle', items: [] };
+      const [preview, setPreview] = useState(null);
+      const [askConfirm, confirmDialog] = useConfirm(t);
+      const items = Array.isArray(snap.items) ? snap.items : [];
+      useEffect(() => { if (amber && snap.status === 'idle') amber.load(); }, [amber, snap.status]);
+      if (!amber || !items.length) return null;
+      const playAmber = (it) => {
+        const tr = it.trackId ? tracks.find((x) => x.id === it.trackId) : tracks.find((x) => normalizeZh(x.title) === normalizeZh(it.title) && normalizeZh(x.artist) === normalizeZh(it.artist));
+        if (!tr) { if (onNotice) onNotice(t('topUnplayable')); return; }
+        player.playTracks([tr], 0);
+      };
+      const del = async (e, it) => {
+        e.stopPropagation();
+        const ok = await askConfirm({ title: t('amberDelete'), body: fmt(t('amberDeleteConfirm'), { title: it.title || '' }), confirmLabel: t('deleteTrack'), danger: true });
+        if (ok) amber.remove(it.id).catch(() => {});
+      };
+      const dStr = preview ? new Date(preview.createdAt || Date.now()).toISOString().slice(0, 10) : '';
+      return h('section', { className: 'dshm-amber-shelf', 'aria-label': t('amberTitle') },
+        h('div', { className: 'dshm-mem-head' }, h(IconAmber, { size: 13 }), h('span', { className: 'dshm-mem-title' }, t('amberTitle')), h('span', { className: 'dshm-count' }, String(items.length))),
+        h('div', { className: 'dshm-amber-grid', role: 'list' },
+          items.slice(0, 12).map((it) => h('div', {
+            key: it.id, className: 'dshm-amber-card', role: 'listitem',
+            onClick: () => setPreview(it),
+          },
+            h('div', { className: 'dshm-amber-card-top' },
+              h('span', { className: 'dshm-amber-card-date' }, dayLabel(it.createdAt || Date.now(), t)),
+              h(IconButton, { label: t('amberDelete'), onClick: (e) => del(e, it) }, h(IconClose, { size: 12 }))),
+            h('p', { className: 'dshm-amber-card-quote' }, '“', it.lyric || it.title, '”'),
+            it.note ? h('p', { className: 'dshm-amber-card-note dshm-ellipsis' }, it.note) : null,
+            h('div', { className: 'dshm-amber-card-foot' },
+              h(Thumb, { src: it.coverUrl, size: 24 }),
+              h('span', { className: 'dshm-ellipsis' }, (it.title || '') + (it.artist ? ' · ' + it.artist : '')),
+              h(IconButton, { label: t('playTrack'), onClick: (e) => { e.stopPropagation(); playAmber(it); } }, h(IconPlay, { size: 12 })))))),
+        preview ? portalToBody(h(CardPreviewModal, {
+          t, title: t('amberTitle'), kind: 'amber', coverAccent,
+          coverUrls: preview.coverUrl ? [preview.coverUrl] : [],
+          meta: { year: dStr.slice(0, 4), date: dStr },
+          card: {
+            kind: 'amber', title: preview.title, artist: preview.artist, album: preview.album,
+            lyric: preview.lyric, trans: preview.trans, note: preview.note,
+            dateText: dayLabel(preview.createdAt || Date.now(), t),
+            timeLabel: preview.timeSec != null ? fmt(t('amberPlaysAt'), { time: formatTime(preview.timeSec) }) : '',
+            weatherLabel: preview.weather && preview.weather.label ? preview.weather.label : '',
+          },
+          onClose: () => setPreview(null),
+        })) : null,
+        confirmDialog);
+    }
+
+    function HistoryView({ t, history, player, openArtistPage, artistImages, likes, amber, useAmber, useHistory, useLibrary, useArtistImages, useLikes, usePlayer, warm, useWarm, openView, coverAccent }) {
       const s = useHistory((st) => st);
       const [notice, setNotice] = useState('');
       const [listMode, setListMode] = useListMode();
@@ -1571,6 +1725,7 @@
         h(StatToolbar, { t, range: statRange, onRange: chooseRange, onWeek: openView && new Date().getDay() === 1 ? () => openView('report', { reportKind: 'week' }) : null }),
         h(StatsCharts, { t, chart, tracks, player, openArtistPage, artistImages, useArtistImages, onNotice: setNotice, onRetry: () => history.useChart(statRange) }),
         h(MemoriesBlock, { t, memories: s.memories, tracks, player, onNotice: setNotice, coverAccent }),
+        amber ? h(AmberShelf, { t, amber, useAmber, tracks, player, coverAccent, onNotice: setNotice }) : null,
         list);
     }
 
@@ -1763,7 +1918,7 @@
           }, busy === 'feedback' ? t('lyricsFixBusy') : t('lyricsFixSend')))));
     }
 
-    function LyricsPanel({ t, lyrics, player, useLyrics, usePlayer }) {
+    function LyricsPanel({ t, lyrics, player, amber, weatherNow, coverAccent, useLyrics, usePlayer }) {
       const track = usePlayer((s) => s.track);
       const position = usePlayer((s) => s.position);
       const duration = usePlayer((s) => s.duration);
@@ -1773,7 +1928,8 @@
       const [lyricOffset, setLyricOffset] = useLyricOffset(trackId);
       const [showTrans, setShowTrans] = useLyricTrans();
       const [fixOpen, setFixOpen] = useState(false);
-      useEffect(() => { setFixOpen(false); }, [trackId]);
+      const [amberOpen, setAmberOpen] = useState(false);
+      useEffect(() => { setFixOpen(false); setAmberOpen(false); }, [trackId]);
 
       useEffect(() => { if (trackId) lyrics.load(trackId, { track }); }, [trackId]);
 
@@ -1915,9 +2071,20 @@
             type: 'button', className: 'dshm-chipbtn dshm-lyricsfix-open', disabled: snap.status === 'loading',
             onClick: () => lyrics.fix(trackId, 'reset', {}, track).catch(() => {}),
           }, t('lyricsFixUndo')) : null,
+          amber && hasLyrics ? h('button', {
+            type: 'button', className: 'dshm-chipbtn dshm-amber-trigger',
+            title: t('amberSaveAria'), 'aria-label': t('amberSaveAria'),
+            onClick: () => setAmberOpen(true),
+          }, h(IconAmber, { size: 12 }), t('amberSave')) : null,
           synced ? h('span', { className: 'dshm-lyrics-hint' }, t('lyricsClickHint')) : null),
         body,
-        fixOpen && track ? portalToBody(h(LyricsFixDialog, { t, track, lyrics, current: snap.data, onClose: () => setFixOpen(false) })) : null);
+        fixOpen && track ? portalToBody(h(LyricsFixDialog, { t, track, lyrics, current: snap.data, onClose: () => setFixOpen(false) })) : null,
+        amberOpen && track && amber ? portalToBody(h(AmberSaveDialog, {
+          t, track, amber, coverAccent, weather: weatherNow, timeSec: position,
+          lyric: (lines && activeIdx >= 0 && lines[activeIdx].text) || (lines && lines[0] && lines[0].text) || '',
+          trans: (lines && activeIdx >= 0 && lines[activeIdx].trans) || '',
+          onClose: () => setAmberOpen(false),
+        })) : null);
     }
 
     /* ================================================================

@@ -140,7 +140,7 @@ window.__ModuleLoader__.load({
       dataCat_playlists: '歌单',
       dataHint_playlists: '自己建的和生成的歌单（含生成条件）。歌还在原处，只是列表没了。',
       dataCat_history: '播放与下载记录',
-      dataHint_history: '播放时间线、播放次数和下载批次记录。已入库的歌不受影响。',
+      dataHint_history: '播放时间线、播放次数、声音琥珀和下载批次记录。已入库的歌不受影响。',
       dataCat_reco: '推荐页',
       dataHint_reco: '推荐页看过的记录、状态和抓下来的榜单。下次打开重新拉。',
       dataCat_settings: '偏好',
@@ -1181,6 +1181,47 @@ window.__ModuleLoader__.load({
       rptEntryTitle: '耳朵年鉴 {year}', rptEntrySub: '{n} 次播放，装订成一本年鉴', rptEntrySubHist: '把今年的记录装订成一本年鉴', rptShelfOpen: '拆封', rptShelfOpenDone: '翻开', rptSealedHint: '点一下拆封',
       rptShare: '分享文案', rptShareText: '{year} 我听了 {h} 小时，是「{char}」。你的年度字是什么？#耳朵年鉴', rptShared: '文案已复制',
       rptExportPng: '存 PNG', rptCopy: '复制图片', rptCopied: '已复制，去粘贴吧', rptSaved: '已存成 PNG', rptCopyFail: '这里不支持复制图片，已改为下载', rptExportFail: '导出失败：{msg}',
+      /* v0.9.0 AI-Native 声场 · 专注 · 声音琥珀 · Mixtape */
+      focusMode: '专注',
+      focusModeOn: '专注声场中',
+      focusModeHint: '一键降噪心流：柔和收住窗景动效与界面干扰，伴你深度思考',
+      focusModeLabel: '专注心流态',
+      ambienceTitle: '环境声场',
+      ambienceHint: '纯 Web Audio 数学合成零体积白噪声底，音乐响起时自动退后 40%',
+      ambienceOff: '关闭',
+      ambienceAuto: '随窗天气',
+      ambienceRain: '细雨打窗',
+      ambienceSnow: '冬雪微风',
+      ambienceNight: '深夜暖流',
+      amberTitle: '声音琥珀',
+      amberSub: '把打动你的一句词、窗外天气和此刻心情封存成书页',
+      amberSave: '存琥珀',
+      amberSaving: '封存中…',
+      amberSaveTitle: '封存声音琥珀',
+      amberSaveAria: '把这句歌词封存为声音琥珀',
+      amberSaved: '已封存声音琥珀',
+      amberEmpty: '还没有封存过声音琥珀',
+      amberNoteLabel: '此时此刻的注脚（可选）',
+      amberNotePh: '例如：凌晨两点改完一个难缠的 bug',
+      amberSaveBtn: '封存并看卡',
+      amberDelete: '删掉这枚琥珀',
+      amberDeleteConfirm: '删掉这枚「{title}」的声音琥珀吗？',
+      amberCardFoot: '声音琥珀 · 记住这一刻的天气与心情',
+      amberPlaysAt: '唱到 {time}',
+      mixtapeCardBtn: '制作 Mixtape 卡',
+      mixtapeCardTitle: 'Mixtape · {title}',
+      mixtapeCopyCode: '复制配方码',
+      mixtapeCodeCopied: '已复制 Mixtape 配方码，发给朋友即可在本地重建',
+      mixtapeImportTab: '导入配方',
+      mixtapeManualTab: '新建空单',
+      mixtapeCodeLabel: '粘贴 Mixtape 配方码（DSHM-MIX-v1:…）',
+      mixtapeCodePh: 'DSHM-MIX-v1:...',
+      mixtapeCodeInvalid: '配方码格式不对或已损坏',
+      mixtapeImportBtn: '按本地曲库重建',
+      mixtapeImportNoMatch: '你本地曲库里暂时没有匹配到配方里的歌（命中 {hit} / {total} 首）',
+      mixtapeImportSummary: '由配方重建（本地命中 {hit} / {total} 首）',
+      mixtapeTrackCount: '共 {n} 首',
+      mixtapeCardFoot: 'Mixtape 配方 · 本地生成 · 0 字节上传',
     };
     const en = {
       panel: 'Music',
@@ -2297,6 +2338,47 @@ window.__ModuleLoader__.load({
       rptEntryTitle: 'Ear Almanac {year}', rptEntrySub: '{n} plays, bound into one almanac', rptEntrySubHist: 'bind this year’s records into one almanac', rptShelfOpen: 'Unseal', rptShelfOpenDone: 'Open', rptSealedHint: 'Tap to unseal',
       rptShare: 'Share text', rptShareText: 'In {year} I listened for {h} hours — I am “{char}”. What is your character? #EarAlmanac', rptShared: 'Text copied',
       rptExportPng: 'Save PNG', rptCopy: 'Copy image', rptCopied: 'Copied — paste away', rptSaved: 'PNG saved', rptCopyFail: 'Clipboard images unsupported here — downloaded instead', rptExportFail: 'Export failed: {msg}',
+      /* v0.9.0 AI-Native Ambience · Focus · Lyric Amber · Mixtape */
+      focusMode: 'Focus',
+      focusModeOn: 'Focus on',
+      focusModeHint: 'Calm mode for deep work: softens motion and background distractions',
+      focusModeLabel: 'Focus mode',
+      ambienceTitle: 'Ambient soundscape',
+      ambienceHint: 'Zero-asset Web Audio synthesis that ducks smoothly while music plays',
+      ambienceOff: 'Off',
+      ambienceAuto: 'Follow weather',
+      ambienceRain: 'Window rain',
+      ambienceSnow: 'Winter hush',
+      ambienceNight: 'Night hum',
+      amberTitle: 'Lyric Amber',
+      amberSub: 'Preserve a lyric line, the weather outside, and a quiet note from this moment',
+      amberSave: 'Amber',
+      amberSaving: 'Saving…',
+      amberSaveTitle: 'Save Lyric Amber',
+      amberSaveAria: 'Save this lyric moment as a Lyric Amber card',
+      amberSaved: 'Saved to Lyric Amber',
+      amberEmpty: 'No Lyric Amber moments saved yet',
+      amberNoteLabel: 'A note from this moment (optional)',
+      amberNotePh: 'e.g. Fixed a stubborn bug at 2am',
+      amberSaveBtn: 'Save & preview card',
+      amberDelete: 'Delete amber',
+      amberDeleteConfirm: 'Delete this Lyric Amber for “{title}”?',
+      amberCardFoot: 'Lyric Amber · keeping this moment local',
+      amberPlaysAt: 'at {time}',
+      mixtapeCardBtn: 'Mixtape card',
+      mixtapeCardTitle: 'Mixtape · {title}',
+      mixtapeCopyCode: 'Copy recipe',
+      mixtapeCodeCopied: 'Mixtape recipe copied — share without any server',
+      mixtapeImportTab: 'Import recipe',
+      mixtapeManualTab: 'New blank',
+      mixtapeCodeLabel: 'Paste a Mixtape recipe code (DSHM-MIX-v1:…)',
+      mixtapeCodePh: 'DSHM-MIX-v1:...',
+      mixtapeCodeInvalid: 'Invalid or corrupted Mixtape recipe code',
+      mixtapeImportBtn: 'Rebuild from library',
+      mixtapeImportNoMatch: 'No matching tracks found in your local library ({hit} / {total})',
+      mixtapeImportSummary: 'Rebuilt from recipe ({hit} / {total} matched locally)',
+      mixtapeTrackCount: '{n} tracks',
+      mixtapeCardFoot: 'Mixtape card · generated locally · 0 bytes uploaded',
     };
 
     /* ================================================================
@@ -3359,6 +3441,21 @@ window.__ModuleLoader__.load({
       ['circle', { cx: 12, cy: 10.5, r: .9, ...FILLED }],
       ['circle', { cx: 14.8, cy: 10.5, r: .9, ...FILLED }],
     ]);
+    /* 专注心流态：内外双环共鸣 */
+    const IconFocus = makeIcon([
+      ['circle', { cx: 12, cy: 12, r: 8.2 }],
+      ['circle', { cx: 12, cy: 12, r: 3.4 }],
+    ]);
+    /* 声音琥珀：六边形结晶书签 */
+    const IconAmber = makeIcon([
+      ['path', { d: 'M12 3.2 18.6 7v10L12 20.8 5.4 17V7z' }],
+      ['path', { d: 'M12 8.2v7.6M8.7 10.1l6.6 3.8M15.3 10.1l-6.6 3.8' }],
+    ]);
+    /* 环境声场：微风细雨波纹 */
+    const IconWaves = makeIcon([
+      ['path', { d: 'M3.5 8.5c2.2-2 4.8-2 7 0s4.8 2 7 0 2.5-1 3-.5' }],
+      ['path', { d: 'M3.5 15.5c2.2-2 4.8-2 7 0s4.8 2 7 0 2.5-1 3-.5' }],
+    ]);
 
     /* ================================================================
      * 4. Styles — every color is a host theme token (--dsw-alias-*)
@@ -4158,18 +4255,19 @@ window.__ModuleLoader__.load({
 [data-ds-dark-theme] .dshm-bg[data-dshm-bg="logo"]{background:radial-gradient(120% 95% at 88% 104%,color-mix(in srgb,#2c72ff 36%,transparent) 0%,color-mix(in srgb,#1a5bf6 18%,transparent) 54%,color-mix(in srgb,#1a5bf6 8%,transparent) 100%);}
 /* 三套非海蓝预设全部重做：色彩浓度从 6–20% 提到 40–60%，色块位置从「藏在角外」改成铺进画面，
    暗色（宿主 body[data-ds-dark-theme]）单独再提一档，不然深底会把颜色吸掉。 */
-/* 独立小蓝鱼·正在播放页游动层（原画风与像素风共用同一坐标与尺寸，浅/暗主题双调色板 + 暗色柔光防吞边，不挡歌词） */
-.dshm-now-motion{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0;opacity:.3;}
-.dshm-now-motion canvas{display:block;}
-.dshm-now-motion[data-dshm-motion="pixel"] canvas{image-rendering:pixelated;}
-[data-ds-dark-theme] .dshm-now-motion{opacity:.38;}
-[data-ds-dark-theme] .dshm-now-motion canvas{filter:drop-shadow(0 0 1.5px rgba(140,192,255,.55));}
-/* 独立小蓝鱼·角落陪伴层（原画风与像素风严格同尺寸 88×54px 鱼体 + 上方气泡/音符区，实体质感、浅暗一致、仅鱼身热区可点） */
-.dshm-fish-dock{position:absolute;right:14px;bottom:84px;z-index:2;width:112px;height:88px;pointer-events:none;user-select:none;transition:transform .2s ease;}
+/* 独立小蓝鱼·正在播放页游动层（原画风与像素风共用同一坐标与尺寸，水中光影柔化不抢歌词） */
+.dshm-now-motion{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0;opacity:.26;}
+.dshm-now-motion canvas{display:block;filter:blur(.25px);}
+.dshm-now-motion[data-dshm-motion="pixel"] canvas{image-rendering:pixelated;filter:none;}
+[data-ds-dark-theme] .dshm-now-motion{opacity:.28;}
+[data-ds-dark-theme] .dshm-now-motion canvas{filter:blur(.25px) drop-shadow(0 0 2px rgba(140,192,255,.45));}
+[data-ds-dark-theme] .dshm-now-motion[data-dshm-motion="pixel"] canvas{filter:drop-shadow(0 0 1.5px rgba(140,192,255,.42));}
+/* 独立小蓝鱼·角落陪伴层（原画风与像素风严格同尺寸 88×54px 鱼体 + 琉璃质感，浅暗一致、仅鱼身热区可点） */
+.dshm-fish-dock{position:absolute;right:14px;bottom:84px;z-index:2;width:112px;height:88px;pointer-events:none;user-select:none;opacity:.92;transition:transform .2s ease,opacity .2s ease;}
 .dshm-fish-dock[data-dshm-no-bar="true"]{bottom:18px;}
-.dshm-fish-dock canvas{display:block;width:112px;height:88px;filter:drop-shadow(0 4px 10px rgba(15,70,214,.22));}
+.dshm-fish-dock canvas{display:block;width:112px;height:88px;filter:drop-shadow(0 6px 14px rgba(26,91,246,.16));}
 .dshm-fish-dock[data-dshm-fish-style="pixel"] canvas{image-rendering:pixelated;}
-[data-ds-dark-theme] .dshm-fish-dock canvas{filter:drop-shadow(0 0 1px rgba(140,192,255,.72)) drop-shadow(0 5px 12px rgba(0,0,0,.44));}
+[data-ds-dark-theme] .dshm-fish-dock canvas{filter:drop-shadow(0 0 5px rgba(110,168,255,.28)) drop-shadow(0 6px 14px rgba(0,0,0,.38));}
 .dshm-fish-dock-hit{position:absolute;right:8px;bottom:4px;width:88px;height:54px;padding:0;border:0;background:transparent;pointer-events:auto;cursor:pointer;border-radius:26px;}
 .dshm-fish-dock-hit:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;}
 .dshm-fish-dock:has(.dshm-fish-dock-hit:hover){transform:translateY(-2px);}
@@ -5034,6 +5132,16 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 .dshm-libhero-grid{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:3px;width:100%;height:100%;}
 .dshm-libhero-cell{display:flex;align-items:center;justify-content:center;min-width:0;min-height:0;overflow:hidden;background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-tertiary);}
 .dshm-libhero-cell .dshm-tile{border-radius:0;border:0;}
+/* v0.9.0 首屏呼吸感：歌曲 tab 顶栏收敛成轻磨砂条（保留完整四宫格播放键，高度减半把首屏还给歌曲列表） */
+.dshm-libhero-strip{padding:10px 14px;gap:14px;border-radius:14px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 76%,transparent);border:1px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-primary);}
+.dshm-libhero-strip::after{background:linear-gradient(100deg,color-mix(in srgb,var(--dsw-alias-bg-layer-1) 86%,transparent) 0%,color-mix(in srgb,var(--dsw-alias-bg-layer-1) 66%,transparent) 100%);}
+.dshm-libhero-strip .dshm-hero-bg{opacity:.22;filter:blur(26px) saturate(1.25);}
+.dshm-libhero-strip .dshm-hero-in{gap:14px;}
+.dshm-libhero-strip .dshm-hero-cover{width:58px;height:58px;border-radius:10px;box-shadow:0 4px 12px var(--dsw-alias-bg-mask-1);}
+.dshm-libhero-strip .dshm-hero-text{flex-direction:row;align-items:baseline;flex-wrap:wrap;gap:4px 10px;}
+.dshm-libhero-strip .dshm-hero-kicker{color:var(--dsw-alias-label-tertiary);}
+.dshm-libhero-strip .dshm-hero-title{font-size:17px;line-height:1.3;color:var(--dsw-alias-label-primary);}
+.dshm-libhero-strip .dshm-hero-sub{font-size:12.5px;color:var(--dsw-alias-label-secondary);}
 .dshm-row-why{color:var(--dsw-alias-label-tertiary);}
 .dshm-row-current .dshm-row-why{color:var(--dsw-alias-brand-text);}
 /* 0.8.23 歌词修正弹窗 + 面板入口 */
@@ -5265,6 +5373,27 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
   .dshm-st-kpis{grid-template-columns:repeat(2,minmax(0,1fr));}
   .dshm-st-spark,.dshm-st-move{display:none;}
 }
+/* v0.9.0 专注心流态 + 声音琥珀 */
+.dshm-panel[data-dshm-focus="on"] .dshm-weather{opacity:.52;}
+.dshm-panel[data-dshm-focus="on"] .dshm-fish-dock{opacity:.68;}
+.dshm-panel[data-dshm-focus="on"] .dshm-now-motion{opacity:.18;}
+.dshm-focus-pill{font-size:11.5px;gap:5px;border-radius:99px;padding:3px 10px;}
+.dshm-amber-trigger{display:inline-flex;align-items:center;gap:4px;font-size:11px;line-height:16px;padding:1px 8px;border-radius:99px;margin-left:2px;}
+.dshm-amber-modal{width:min(460px,calc(100% - 32px));display:flex;flex-direction:column;gap:10px;}
+.dshm-amber-preview{padding:14px 16px;border-radius:12px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-2) 72%,transparent);border:1px solid var(--dsw-alias-border-l1);}
+.dshm-amber-quote{margin:0;font-size:15px;font-weight:600;line-height:1.5;color:var(--dsw-alias-label-primary);}
+.dshm-amber-trans{margin:6px 0 0;font-size:12.5px;line-height:1.4;color:var(--dsw-alias-label-secondary);}
+.dshm-amber-by{margin-top:8px;font-size:12px;color:var(--dsw-alias-label-tertiary);}
+.dshm-amber-shelf{display:flex;flex-direction:column;gap:10px;margin:14px 0 0;padding:12px 14px;border-radius:16px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 66%,transparent);border:1px solid var(--dsw-alias-border-l1);}
+.dshm-amber-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;}
+.dshm-amber-card{display:flex;flex-direction:column;gap:6px;padding:11px 12px;border-radius:12px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-2) 64%,transparent);border:1px solid var(--dsw-alias-border-l1);cursor:pointer;transition:border-color .15s,background .15s;}
+.dshm-amber-card:hover{border-color:var(--dsw-alias-border-l2);background:color-mix(in srgb,var(--dsw-alias-bg-layer-2) 92%,transparent);}
+.dshm-amber-card-top{display:flex;align-items:center;justify-content:space-between;gap:6px;}
+.dshm-amber-card-date{font-size:11px;color:var(--dsw-alias-label-tertiary);}
+.dshm-amber-card-quote{margin:0;font-size:13px;font-weight:600;line-height:1.45;color:var(--dsw-alias-label-primary);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.dshm-amber-card-note{margin:0;font-size:11.5px;color:var(--dsw-alias-brand-text);}
+.dshm-amber-card-foot{display:flex;align-items:center;gap:7px;margin-top:auto;padding-top:4px;font-size:11.5px;color:var(--dsw-alias-label-secondary);}
+.dshm-amber-card-foot>span{flex:1;min-width:0;}
 `;
 
     /* ================================================================
@@ -5401,6 +5530,11 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         historyStats: () => request('/dsh-music/api/history/stats'),
         historyChart: (range) => request('/dsh-music/api/history/stats?range=' + range),
         historyReport: (range, kind) => request('/dsh-music/api/history/report?range=' + encodeURIComponent(range) + '&kind=' + encodeURIComponent(kind)),
+        amberList: () => request('/dsh-music/api/amber'),
+        amberAdd: (body) => request('/dsh-music/api/amber', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}),
+        }),
+        amberRemove: (id) => request('/dsh-music/api/amber/' + encodeURIComponent(id), { method: 'DELETE' }),
         historyMemories: () => request('/dsh-music/api/history/memories'),
         /* 三十三期：歌单（曲库内智能歌单 + 手动歌单）。generate 的 body = { query, durationMin, language, maxPerArtist, exploreRatio, excludeArtists } */
         playlists: () => request('/dsh-music/api/playlists'),
@@ -6844,6 +6978,33 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         return p;
       }
       return { source: store, load, generate, get, rename, remove, create, createStory, addTracks, removeTrack };
+    }
+
+    /* v0.9.0：声音琥珀服务（收藏此刻歌词 + 天气 + 注脚） */
+    function createAmberService(api) {
+      const store = createStore({ status: 'idle', items: [], total: 0, error: null });
+      async function load() {
+        const cur = store.getSnapshot();
+        if (cur.status !== 'ready') store.set({ status: cur.items.length ? 'ready' : 'loading', error: null });
+        try {
+          const data = await api.amberList();
+          const items = (data && Array.isArray(data.items)) ? data.items : [];
+          store.set({ status: 'ready', items, total: Number(data && data.total) || items.length, error: null });
+        } catch (err) {
+          store.set({ status: cur.items.length ? 'ready' : 'error', error: (err && err.message) || String(err) });
+        }
+      }
+      async function add(body) {
+        const res = await api.amberAdd(body);
+        const item = res && res.item ? res.item : res;
+        await load();
+        return item;
+      }
+      async function remove(id) {
+        await api.amberRemove(id);
+        await load();
+      }
+      return { source: store, load, add, remove };
     }
 
     /* ================================================================
@@ -8297,6 +8458,15 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
     const LOUD_K_OFFSET_DB = -0.691;     // ITU-R BS.1770-4 K 加权在 997 Hz 的归一化补偿
     const LOUD_BLOCK_SEC = 0.4;          // 一块 0.4 秒：比这短的瞬时不左右整体响度
     const dbToGain = (db) => Math.pow(10, db / 20);
+    const AMBIENCE_MODES = Object.freeze(['off', 'auto', 'rain', 'snow', 'night']);
+    function resolveAmbienceKind(mode, weatherScene) {
+      if (mode === 'rain' || mode === 'snow' || mode === 'night') return mode;
+      if (mode !== 'auto') return 'off';
+      if (weatherScene === 'rain' || weatherScene === 'storm') return 'rain';
+      if (weatherScene === 'snow') return 'snow';
+      if (weatherScene === 'moon' || weatherScene === 'mist' || weatherScene === 'overcast') return 'night';
+      return 'off';
+    }
 
     /* ── §3.10 均衡器（十段，31 Hz – 16 kHz）——只借 dsh-music-panel 的形状（频点、±12 dB、预设品类），代码自己写 ──
      * 频点照倍频程排：第一段低搁架、最后一段高搁架、中间 peaking（RBJ cookbook 的系数，Web Audio 的 BiquadFilterNode 就是它；
@@ -8656,6 +8826,10 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         /* 响度均衡：开关存在偏好里（loudness），状态给设置页显示（idle 没接管 / waiting 等页面被点一下 / active 正在补 / unavailable 这个环境用不了） */
         loudnessEnabled: prefs.loudness !== false,
         loudness: { state: 'idle', measuredDb: null, gainDb: 0, peakDb: null, saved: Object.keys(loudRecs.recs).length, from: null }, /* from：这个数从哪来（record 自己量的 / tag 文件标签 / null 现场量的） */
+        /* v0.9.0：专注心流态与程序化天气声场（随歌呼吸退让） */
+        focusMode: prefs.focusMode === true,
+        ambience: AMBIENCE_MODES.includes(prefs.ambience) ? prefs.ambience : 'off',
+        weatherScene: null,
       });
 
       const hasAudio = typeof Audio !== 'undefined';
@@ -9976,8 +10150,22 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           } : {}),
           ...extra,
         };
-        /* 当前这首不是库里的（在线 / 试听）→ 报 null：主机只认曲库 id，带上去整份上报都会被退回 */
-        const patch = { ...merged, trackId: merged.trackId && isLibraryId(merged.trackId) ? merged.trackId : null };
+        /* 当前这首不是库里的（在线 / 试听）→ 报 null：主机只认曲库 id，带上去整份上报都会被退回；
+         * nowMeta 仅在主机内存保留，让 music_context 感知未入库在线曲与专注/声场态 */
+        const nowMeta = s.track
+          ? {
+              id: s.track.id || null,
+              title: s.track.title || '',
+              artist: s.track.artist || '',
+              album: s.track.album || '',
+              duration: Number(s.track.duration) > 0 ? Number(s.track.duration) : null,
+              coverUrl: s.track.coverUrl || null,
+              onlineSource: s.track.onlineSource || null,
+              focusMode: !!s.focusMode,
+              ambience: resolveAmbienceKind(s.ambience, s.weatherScene),
+            }
+          : null;
+        const patch = { ...merged, trackId: merged.trackId && isLibraryId(merged.trackId) ? merged.trackId : null, ...(light ? {} : { nowMeta }) };
         api.playback(patch, opts).catch(() => { /* Host not installed yet — local playback still works */ });
       }
 
@@ -10420,6 +10608,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         set({ volume });
         applyVolume();
         writePrefs({ volume });
+        syncAmbienceAudio();
       }
 
       function toggleMute() {
@@ -10427,6 +10616,113 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         if (audio) audio.muted = muted;
         set({ muted });
         writePrefs({ muted });
+        syncAmbienceAudio();
+      }
+
+      /* ── v0.9.0 程序化天气声场引擎（纯 Web Audio 数学合成，零音频素材体积） ──
+       * 播放中音乐响度升高时，环境声自动柔和退让 ~40%；间奏或暂停时温柔浮上来。 */
+      let ambCtx = null;
+      let ambNodes = null;
+      let ambKind = 'off';
+      function stopAmbienceAudio() {
+        if (!ambNodes) return;
+        try { ambNodes.src.stop(); } catch { /* ignore */ }
+        try { ambNodes.src.disconnect(); ambNodes.f1.disconnect(); ambNodes.f2.disconnect(); ambNodes.gain.disconnect(); } catch { /* ignore */ }
+        ambNodes = null;
+        ambKind = 'off';
+      }
+      function ensureAmbienceNodes(kind) {
+        if (!AudioCtor || disposed) return null;
+        const ctx = actx || ambCtx || new AudioCtor({ latencyHint: 'playback' });
+        if (!actx && !ambCtx) ambCtx = ctx;
+        if (ctx.state === 'suspended' && ctx.resume) ctx.resume().catch(() => {});
+        if (ambNodes && ambKind === kind && ambNodes.ctx === ctx) return ambNodes;
+        stopAmbienceAudio();
+        const sr = ctx.sampleRate || 48000;
+        const len = sr * 3;
+        const buf = ctx.createBuffer(1, len, sr);
+        const data = buf.getChannelData(0);
+        let b0 = 0, b1 = 0, b2 = 0, last = 0;
+        for (let i = 0; i < len; i += 1) {
+          const w = Math.random() * 2 - 1;
+          b0 = 0.99765 * b0 + w * 0.099046;
+          b1 = 0.96300 * b1 + w * 0.2965164;
+          b2 = 0.57000 * b2 + w * 1.0526913;
+          const pink = (b0 + b1 + b2 + w * 0.1848) * 0.16;
+          last = (last + 0.025 * w) / 1.025;
+          data[i] = kind === 'night' ? last * 1.8 : kind === 'snow' ? pink * 0.72 + last * 0.55 : pink;
+        }
+        /* 3 秒环尾淡接，消除循环边界咔哒 */
+        const seam = Math.min(2048, Math.floor(len / 8));
+        for (let i = 0; i < seam; i += 1) {
+          const k = i / seam;
+          data[i] = data[i] * k + data[len - seam + i] * (1 - k);
+        }
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        src.loop = true;
+        const f1 = ctx.createBiquadFilter();
+        const f2 = ctx.createBiquadFilter();
+        if (kind === 'rain') {
+          f1.type = 'bandpass'; f1.frequency.value = 1150; f1.Q.value = 0.55;
+          f2.type = 'lowpass'; f2.frequency.value = 3400;
+        } else if (kind === 'snow') {
+          f1.type = 'bandpass'; f1.frequency.value = 480; f1.Q.value = 0.7;
+          f2.type = 'lowpass'; f2.frequency.value = 1350;
+        } else {
+          f1.type = 'lowpass'; f1.frequency.value = 360;
+          f2.type = 'highpass'; f2.frequency.value = 55;
+        }
+        const gain = ctx.createGain();
+        gain.gain.value = 0;
+        src.connect(f1); f1.connect(f2); f2.connect(gain); gain.connect(ctx.destination);
+        src.start();
+        ambKind = kind;
+        ambNodes = { ctx, src, f1, f2, gain };
+        return ambNodes;
+      }
+      function syncAmbienceAudio(allowCreate = false) {
+        const s = snap();
+        const kind = resolveAmbienceKind(s.ambience, s.weatherScene);
+        if (kind === 'off' || s.muted || disposed) {
+          if (ambNodes) {
+            try { ambNodes.gain.gain.setTargetAtTime(0, ambNodes.ctx.currentTime, 0.15); } catch { /* ignore */ }
+            setTimeout(() => { if (resolveAmbienceKind(snap().ambience, snap().weatherScene) === 'off') stopAmbienceAudio(); }, 450);
+          }
+          return;
+        }
+        if (!allowCreate && !ambNodes && !s.playing) return;
+        let nodes = null;
+        try { nodes = ensureAmbienceNodes(kind); } catch { nodes = null; }
+        if (!nodes) return;
+        const db = s.loudness && Number.isFinite(s.loudness.measuredDb) ? s.loudness.measuredDb : -14;
+        const energyDuck = s.playing ? Math.max(0.45, Math.min(0.72, 0.62 - (db + 14) * 0.02)) : 1;
+        const base = kind === 'rain' ? 0.048 : kind === 'snow' ? 0.042 : 0.036;
+        const focusBoost = s.focusMode ? 1.15 : 1;
+        const target = Math.min(0.08, base * s.volume * energyDuck * focusBoost);
+        try { nodes.gain.gain.setTargetAtTime(target, nodes.ctx.currentTime, 0.35); } catch { /* ignore */ }
+      }
+      function setAmbience(mode) {
+        const next = AMBIENCE_MODES.includes(mode) ? mode : 'off';
+        if (next === snap().ambience) return;
+        set({ ambience: next });
+        writePrefs({ ambience: next });
+        syncAmbienceAudio(true);
+        syncHost({}, { keepalive: false }, true);
+      }
+      function setWeatherScene(scene) {
+        const next = typeof scene === 'string' && scene ? scene : null;
+        if (next === snap().weatherScene) return;
+        set({ weatherScene: next });
+        syncAmbienceAudio(false);
+      }
+      function setFocusMode(on) {
+        const next = !!on;
+        if (next === snap().focusMode) return;
+        set({ focusMode: next });
+        writePrefs({ focusMode: next });
+        syncAmbienceAudio(next);
+        syncHost({}, { keepalive: false }, true);
       }
 
       /* ================================================================
@@ -10630,9 +10926,9 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             publishCard();
           });
         }
-        listen(el, 'play', () => { if (el !== audio || awaitingSrc) return; suppressPause = false; set({ playing: true, error: null }); loudOnPlay(); });
-        listen(el, 'pause', () => { if (el !== audio || awaitingSrc || suppressPause) return; wantPlay = false; if (fade) stopFade(true); set({ playing: false }); flushLoudness(); stopProgress(); reportProgress('paused'); scheduleArm(); /* §3.9：暂停了就不留装着歌的备用元素 */ });
-        listen(el, 'playing', () => { if (el !== audio || awaitingSrc) return; suppressPause = false; failStreak = 0; startPlaySession(snap().track); set({ playing: true, loading: false, error: null, errorCase: null, soundSeq: (snap().soundSeq || 0) + 1 }); publishCard(); loudOnPlay(); startProgress(); reportProgress('playing'); }); /* 出声了：上一次的失败结论作废；顺带记下这一段播放的开始时刻 */
+        listen(el, 'play', () => { if (el !== audio || awaitingSrc) return; suppressPause = false; set({ playing: true, error: null }); loudOnPlay(); syncAmbienceAudio(true); });
+        listen(el, 'pause', () => { if (el !== audio || awaitingSrc || suppressPause) return; wantPlay = false; if (fade) stopFade(true); set({ playing: false }); flushLoudness(); stopProgress(); reportProgress('paused'); scheduleArm(); syncAmbienceAudio(false); /* §3.9：暂停了就不留装着歌的备用元素 */ });
+        listen(el, 'playing', () => { if (el !== audio || awaitingSrc) return; suppressPause = false; failStreak = 0; startPlaySession(snap().track); set({ playing: true, loading: false, error: null, errorCase: null, soundSeq: (snap().soundSeq || 0) + 1 }); publishCard(); loudOnPlay(); startProgress(); reportProgress('playing'); syncAmbienceAudio(true); }); /* 出声了：上一次的失败结论作废；顺带记下这一段播放的开始时刻 */
         listen(el, 'waiting', () => { if (el !== audio) return; set({ loading: true }); });
         listen(el, 'canplay', () => { if (el !== audio || awaitingSrc) return; set({ loading: false }); });
         listen(el, 'ended', () => { if (el !== audio || awaitingSrc) return; wantPlay = false; flushLoudness(); advance(true); });
@@ -10677,6 +10973,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         for (const fn of cleanups.splice(0)) { try { fn(); } catch { /* ignore */ } }
         for (const el of [...elCleanups.keys()]) unbind(el); /* 主元素、备用元素、池里的：监听全摘 */
         if (audio) { audio.pause(); audio.removeAttribute('src'); audio.load(); }
+        stopAmbienceAudio();
+        if (ambCtx) { try { const p = ambCtx.close(); if (p && p.catch) p.catch(() => {}); } catch { /* ignore */ } ambCtx = null; }
         if (actx) { try { const p = actx.close(); if (p && p.catch) p.catch(() => {}); } catch { /* ignore */ } actx = null; }
         detachGraph();
         if (duckTimer) { clearTimeout(duckTimer); duckTimer = null; }
@@ -10708,6 +11006,9 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         setEqOn,
         setEqBands,
         setEqPreset,
+        setFocusMode,
+        setAmbience,
+        setWeatherScene,
         /* §3.9 曲间衔接：0 = 播完直接接着放；1 / 2 / 3 = 曲末交叉淡入几秒 */
         setCrossfade(sec) {
           const n = FADE_CHOICES.includes(Number(sec)) ? Number(sec) : 0;
@@ -10743,7 +11044,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         kickLoudnessJob,
         rules: Object.freeze({ loudSourceFor, tagToSource, RG_REF_DB, PREMEASURE_MAX_BYTES, kWeightCoefficients, createKWeightFilter, LOUD_K_OFFSET_DB, afterFailure, classifyFailure, hasNextTrack, SKIP_DELAY_MS, wordFill, FINE_CLOCK_MS, MAX_CONSECUTIVE_SKIPS, queueInsertAfter, queueMove, queueRemove, resumeEntry, resumeView, resumeTrack, RESUME_MAX, PROGRESS_MS,
           EQ_FREQS, EQ_MAX_DB, EQ_PRESETS, EQ_CURVE_HZ, eqNormalizeBands, eqIsFlat, eqPresetFor, eqCoefficients, eqResponseDb, eqHeadroomDb,
-          FADE_CHOICES, FADE_STEP_MS, canPreload, predictNextIndex }),
+          FADE_CHOICES, FADE_STEP_MS, canPreload, predictNextIndex, AMBIENCE_MODES, resolveAmbienceKind }),
         stop,
         dispose,
       };
@@ -11196,16 +11497,16 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 
     const FISH_PALETTES = Object.freeze({
       light: Object.freeze({
-        k: '#0b2e8a', b: '#1b5ffd', s: '#0f46d6', h: '#7fb0ff', u: '#eef4ff',
-        c: '#c8dafc', m: '#082575', t: '#5b92ff', w: '#ffffff', n: '#ffffff', p: '#bdd6f2',
+        k: 'rgba(15, 58, 168, 0.72)', b: '#2568ff', s: '#134be0', h: '#92beff', u: '#f2f6ff',
+        c: '#cfe0fc', m: '#0c3088', t: '#649aff', w: '#ffffff', n: '#ffffff', p: '#bdd6f2',
       }),
       darkDock: Object.freeze({
-        k: '#13348c', b: '#2b6fff', s: '#1750de', h: '#8ec2ff', u: '#dce9ff',
-        c: '#b2caf7', m: '#0a266e', t: '#6ba2ff', w: '#f4f8ff', n: '#eef6ff', p: '#8db4de',
+        k: 'rgba(104, 160, 255, 0.74)', b: '#2f74ff', s: '#1a56e8', h: '#96c8ff', u: '#dfecff',
+        c: '#b8cff8', m: '#0f2f7c', t: '#74abff', w: '#f5f9ff', n: '#eef6ff', p: '#8db4de',
       }),
       darkSwim: Object.freeze({
-        k: '#5c93ff', b: '#3b82ff', s: '#1f5be8', h: '#9accff', u: '#bdd4ff',
-        c: '#94b8f5', m: '#1a4299', t: '#7cb0ff', w: '#e6f0ff', n: '#e6f2ff', p: '#8db4de',
+        k: 'rgba(118, 174, 255, 0.56)', b: '#3c84ff', s: '#2260ea', h: '#a2d2ff', u: '#c4daff',
+        c: '#9ac0f8', m: '#1b47a4', t: '#82b6ff', w: '#eaf2ff', n: '#eaf3ff', p: '#8db4de',
       }),
     });
     const fishPalette = (dark, mode) => (!dark ? FISH_PALETTES.light : mode === 'swim' ? FISH_PALETTES.darkSwim : FISH_PALETTES.darkDock);
@@ -11868,10 +12169,10 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       ctx.fill();
       ctx.restore();
 
-      /* 身体深蓝外描边 */
+      /* 身体半透明质感描边 */
       bodyPath();
       ctx.strokeStyle = pal.k;
-      ctx.lineWidth = 1.25;
+      ctx.lineWidth = 0.95;
       ctx.stroke();
 
       /* 5. 右胸鳍（近侧，贴在肚皮右下方） */
@@ -11884,7 +12185,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       ctx.fillStyle = pal.b;
       ctx.fill();
       ctx.strokeStyle = pal.k;
-      ctx.lineWidth = 1.15;
+      ctx.lineWidth = 0.9;
       ctx.stroke();
 
       /* 6. 眼睛（睁眼大圆眼 + 双高光 / 眨眼弯弯笑眼）与开心笑嘴 */
@@ -11960,7 +12261,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       ctx.beginPath();
       ctx.ellipse(27.0, 14.9, 4.7, 5.2, -0.22, 0, Math.PI * 2);
       ctx.strokeStyle = pal.k;
-      ctx.lineWidth = 1.25;
+      ctx.lineWidth = 0.95;
       ctx.stroke();
       /* 蓝色圆形盖板 */
       ctx.beginPath();
@@ -12948,6 +13249,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       }, label);
       const crossfade = usePlayer((s) => s.crossfade || 0);
       const autoSkip = usePlayer((s) => s.autoSkip);
+      const focusMode = usePlayer((s) => !!s.focusMode);
+      const ambience = usePlayer((s) => s.ambience || 'off');
       const composerControls = useUi((s) => s.composerControls);
       const composerLyrics = useUi((s) => s.composerLyrics);
 
@@ -13159,6 +13462,33 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                 checked: autoSkip,
                 labelledBy: 'dshm-set-autoskip-label',
                 onChange: (val) => { player.setAutoSkip(val); },
+              }),
+            }),
+            h(SettingRow, {
+              label: t('focusModeLabel'),
+              labelId: 'dshm-set-focus-label',
+              desc: t('focusModeHint'),
+              control: h(SettingSwitch, {
+                checked: focusMode,
+                labelledBy: 'dshm-set-focus-label',
+                onChange: (val) => { if (player.setFocusMode) player.setFocusMode(val); },
+              }),
+            }),
+            h(SettingRow, {
+              label: t('ambienceTitle'),
+              labelId: 'dshm-set-ambience-label',
+              desc: t('ambienceHint'),
+              control: h(SettingSegmented, {
+                labelledBy: 'dshm-set-ambience-label',
+                value: ambience,
+                onChange: (m) => { if (player.setAmbience) player.setAmbience(m); },
+                options: [
+                  { value: 'off', label: t('ambienceOff') },
+                  { value: 'auto', label: t('ambienceAuto') },
+                  { value: 'rain', label: t('ambienceRain') },
+                  { value: 'snow', label: t('ambienceSnow') },
+                  { value: 'night', label: t('ambienceNight') },
+                ],
               }),
             }),
             h(SettingRow, {
@@ -14360,11 +14690,45 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
     }
 
 
-    /* 三十四期：手动建单——先起名字建一张空单，建好直接进详情（空态里有「添加歌曲」）。
-     * 名字必填（≤60 字），简介可选（≤200 字）；Enter = 创建。 */
-    function PlaylistNewDialog({ t, playlists, onClose, onDone }) {
+    /* v0.9.0：无后端 Mixtape 配方编解码（DSHM-MIX-v1:<base64url>） */
+    function encodeMixtapeRecipe(pl) {
+      const payload = {
+        v: 1,
+        title: String((pl && pl.title) || '').slice(0, 80),
+        desc: String((pl && pl.desc) || '').slice(0, 200),
+        items: ((pl && pl.items) || []).slice(0, 100).map((it) => ({
+          title: it.title || '', artist: it.artist || '', album: it.album || '', durationMs: it.durationMs || 0,
+        })),
+      };
+      const json = JSON.stringify(payload);
+      const bytes = new TextEncoder().encode(json);
+      let bin = '';
+      for (let i = 0; i < bytes.length; i += 1) bin += String.fromCharCode(bytes[i]);
+      return 'DSHM-MIX-v1:' + btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+    function decodeMixtapeRecipe(raw) {
+      const s = String(raw || '').trim();
+      if (!s.startsWith('DSHM-MIX-v1:')) return null;
+      try {
+        const b64Raw = s.slice('DSHM-MIX-v1:'.length).replace(/-/g, '+').replace(/_/g, '/');
+        const b64 = b64Raw + '='.repeat((4 - (b64Raw.length % 4)) % 4);
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+        const obj = JSON.parse(new TextDecoder().decode(bytes));
+        if (!obj || obj.v !== 1 || !obj.title || !Array.isArray(obj.items)) return null;
+        return obj;
+      } catch {
+        return null;
+      }
+    }
+
+    /* 三十四期：手动建单 / 导入 Mixtape 配方：起名字建空单，或粘贴 DSHM-MIX-v1 配方从本地曲库重建。 */
+    function PlaylistNewDialog({ t, playlists, tracks, onClose, onDone }) {
+      const [mode, setMode] = useState('manual');
       const [title, setTitle] = useState('');
       const [desc, setDesc] = useState('');
+      const [recipeText, setRecipeText] = useState('');
       const [busy, setBusy] = useState(false);
       const [err, setErr] = useState('');
       const inputRef = useRef(null);
@@ -14376,6 +14740,32 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       }, [onClose]);
       const go = async () => {
         if (busy) return;
+        if (mode === 'import') {
+          const parsed = decodeMixtapeRecipe(recipeText);
+          if (!parsed) { setErr(t('mixtapeCodeInvalid')); return; }
+          setErr(''); setBusy(true);
+          try {
+            const lib = Array.isArray(tracks) ? tracks : [];
+            const matchedIds = [];
+            for (const item of parsed.items) {
+              const tKey = normalizeZh(item.title);
+              const aKey = normalizeZh(item.artist);
+              const hit = lib.find((tr) => normalizeZh(tr.title) === tKey && (!aKey || normalizeZh(tr.artist) === aKey))
+                || lib.find((tr) => normalizeZh(tr.title) === tKey);
+              if (hit && hit.id && !matchedIds.includes(hit.id)) matchedIds.push(hit.id);
+            }
+            if (!matchedIds.length) {
+              setErr(fmt(t('mixtapeImportNoMatch'), { hit: 0, total: parsed.items.length }));
+              setBusy(false);
+              return;
+            }
+            const summary = fmt(t('mixtapeImportSummary'), { hit: matchedIds.length, total: parsed.items.length });
+            const created = await playlists.create(parsed.title, parsed.desc ? parsed.desc + ' · ' + summary : summary);
+            const full = await playlists.addTracks(created.id, matchedIds);
+            onDone(full);
+          } catch (e) { setErr((e && e.message) || String(e)); setBusy(false); }
+          return;
+        }
         const name = title.trim();
         if (!name) { setErr(t('playlistNamePh')); return; }
         setErr('');
@@ -14392,26 +14782,37 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             h('h3', { className: 'dshm-modal-title' }, h(IconPlus, { size: 14 }), ' ', t('playlistNew')),
             h(IconButton, { label: t('closeNotice'), disabled: busy, onClick: onClose }, h(IconClose, { size: 14 }))),
           h('div', { className: 'dshm-modal-body' },
-            h('label', { className: 'dshm-plgen-label', htmlFor: 'dshm-plnew-title' }, t('playlistNameLabel')),
-            h('input', {
-              id: 'dshm-plnew-title', ref: inputRef, className: 'dshm-lyricsfix-input', value: title,
-              placeholder: t('playlistNamePh'), maxLength: 60, disabled: busy, autoComplete: 'off',
-              onChange: (e) => setTitle(e.target.value),
-              onKeyDown: (e) => { if (e.key === 'Enter') { e.preventDefault(); go(); } },
-            }),
-            h('label', { className: 'dshm-plgen-label', htmlFor: 'dshm-plnew-desc' }, t('playlistDescLabel')),
-            h('textarea', {
-              id: 'dshm-plnew-desc', className: 'dshm-textarea', value: desc, rows: 3, maxLength: 200, disabled: busy,
-              onChange: (e) => setDesc(e.target.value),
-              onKeyDown: (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); go(); } },
-            }),
+            h('div', { className: 'dshm-plgen-chips', style: { marginBottom: '10px' } },
+              h('button', { type: 'button', className: cx('dshm-chipbtn', mode === 'manual' && 'dshm-chipbtn-on'), onClick: () => { setMode('manual'); setErr(''); } }, t('mixtapeManualTab')),
+              h('button', { type: 'button', className: cx('dshm-chipbtn', mode === 'import' && 'dshm-chipbtn-on'), onClick: () => { setMode('import'); setErr(''); } }, t('mixtapeImportTab'))),
+            mode === 'import'
+              ? h(React.Fragment, null,
+                  h('label', { className: 'dshm-plgen-label', htmlFor: 'dshm-mix-recipe' }, t('mixtapeCodeLabel')),
+                  h('textarea', {
+                    id: 'dshm-mix-recipe', className: 'dshm-textarea', value: recipeText, rows: 4, disabled: busy,
+                    placeholder: t('mixtapeCodePh'), onChange: (e) => setRecipeText(e.target.value),
+                  }))
+              : h(React.Fragment, null,
+                  h('label', { className: 'dshm-plgen-label', htmlFor: 'dshm-plnew-title' }, t('playlistNameLabel')),
+                  h('input', {
+                    id: 'dshm-plnew-title', ref: inputRef, className: 'dshm-lyricsfix-input', value: title,
+                    placeholder: t('playlistNamePh'), maxLength: 60, disabled: busy, autoComplete: 'off',
+                    onChange: (e) => setTitle(e.target.value),
+                    onKeyDown: (e) => { if (e.key === 'Enter') { e.preventDefault(); go(); } },
+                  }),
+                  h('label', { className: 'dshm-plgen-label', htmlFor: 'dshm-plnew-desc' }, t('playlistDescLabel')),
+                  h('textarea', {
+                    id: 'dshm-plnew-desc', className: 'dshm-textarea', value: desc, rows: 3, maxLength: 200, disabled: busy,
+                    onChange: (e) => setDesc(e.target.value),
+                    onKeyDown: (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); go(); } },
+                  })),
             err ? h('div', { className: 'dshm-errorline', role: 'alert' }, h(IconAlert, { size: 14 }), err) : null),
           h('div', { className: 'dshm-modal-actions' },
             h('button', { type: 'button', className: 'dshm-wbtn', disabled: busy, onClick: onClose }, t('cancelBtn')),
             h('button', {
-              type: 'button', className: 'dshm-wbtn dshm-wbtn-primary', disabled: busy || !title.trim(),
+              type: 'button', className: 'dshm-wbtn dshm-wbtn-primary', disabled: busy || (mode === 'import' ? !recipeText.trim() : !title.trim()),
               'aria-busy': busy || undefined, onClick: go,
-            }, h(IconPlus, { size: 14, className: busy ? 'dshm-spin' : undefined }), t('playlistCreate'))))));
+            }, h(IconPlus, { size: 14, className: busy ? 'dshm-spin' : undefined }), mode === 'import' ? t('mixtapeImportBtn') : t('playlistCreate'))))));
     }
 
     /* 三十四期：往歌单里加歌——曲库曲目按歌名/歌手搜（§3.12：纯字母搜索词也走汉字首字母），多选，底部「添加 N 首」。
@@ -14582,7 +14983,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 
     /* 歌单区：列表 ⇄ 详情；详情里的行 = 曲库行（trackId 回查曲库拿 audioUrl，文件没了的行置灰）+ 每行一句「为什么是它」
      * 播放用 playTracks(…, { shuffle:false })：歌单的价值就在编排顺序，不跟随随机模式 */
-    function PlaylistsSection({ t, playlists, usePlaylists, player, usePlayer, tracks, likes, useLikes, openArtistPage, genWish, onGenWishDone, listMode, openWish, onOpenWishDone, onOpenIdChange, online, useOnline, onOpenOnline, gen, creating, onGenChange, onCreatingChange }) {
+    function PlaylistsSection({ t, playlists, usePlaylists, player, usePlayer, tracks, likes, useLikes, openArtistPage, genWish, onGenWishDone, listMode, openWish, onOpenWishDone, onOpenIdChange, online, useOnline, onOpenOnline, gen, creating, onGenChange, onCreatingChange, coverAccent }) {
       const status = usePlaylists((s) => s.status);
       const list = usePlaylists((s) => s.playlists);
       const loadError = usePlaylists((s) => s.error);
@@ -14602,6 +15003,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const setCreating = (v) => onCreatingChange(v); // 三十四期：手动建单弹窗
       const [adding, setAdding] = useState(false); // 三十四期：往当前歌单加歌的弹窗
       const [editing, setEditing] = useState(false);
+      const [mixtapeOpen, setMixtapeOpen] = useState(false);
       const [draft, setDraft] = useState('');
       const [saveError, setSaveError] = useState('');
       const [askConfirm, confirmDialog] = useConfirm(t);
@@ -14702,13 +15104,33 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       /* 三十四期：手动建单 / 往歌单加歌两个弹窗——列表视图和详情视图都要挂着（加歌的入口在详情页页头） */
       const dialogs = [
         creating ? h(PlaylistNewDialog, {
-          t, playlists, onClose: () => setCreating(false),
+          t, playlists, tracks, onClose: () => setCreating(false),
           onDone: (p) => { setCreating(false); setRowError(''); setOpen({ id: p.id, data: p }); },
         }) : null,
         adding && open && open.data ? h(PlaylistAddDialog, {
           t, tracks, playlist: open.data, playlists, onClose: () => setAdding(false),
           onDone: (p) => { setAdding(false); setRowError(''); setOpen({ id: p.id, data: p }); },
         }) : null,
+        mixtapeOpen && open && open.data ? portalToBody(h(CardPreviewModal, {
+          t, title: fmt(t('mixtapeCardTitle'), { title: open.data.title || '' }), kind: 'mixtape', coverAccent,
+          coverUrls: rows.map((r) => r.coverUrl).filter(Boolean).slice(0, 4),
+          meta: { year: String(new Date().getFullYear()) },
+          card: {
+            kind: 'mixtape', title: open.data.title, desc: open.data.desc,
+            durationLabel: open.data.durationMs ? fmt(t('playlistGenMinutes'), { n: Math.round(open.data.durationMs / 60000) }) : '',
+            items: rows.map((r) => ({ title: r.title, artist: r.artist })),
+          },
+          extraActions: (say) => h('button', {
+            type: 'button', className: 'dshm-wbtn',
+            onClick: () => {
+              const code = encodeMixtapeRecipe(open.data);
+              if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(code).then(() => say(t('mixtapeCodeCopied')), () => say(t('rptCopyFail'), true));
+              }
+            },
+          }, h(IconCopy, { size: 14 }), ' ', t('mixtapeCopyCode')),
+          onClose: () => setMixtapeOpen(false),
+        })) : null,
       ];
 
       if (open && open.data) {
@@ -14804,6 +15226,9 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                           type: 'button', className: 'dshm-chipbtn', title: t('playlistRename'),
                           onClick: () => { setDraft(d.title || ''); setSaveError(''); setEditing(true); },
                         }, h(IconEdit, { size: 13 }), t('playlistRename'))
+                      : null,
+                    rows.length > 0
+                      ? h('button', { type: 'button', className: 'dshm-chipbtn', title: t('mixtapeCardBtn'), onClick: () => setMixtapeOpen(true) }, h(IconImage, { size: 13 }), t('mixtapeCardBtn'))
                       : null,
                     h('button', { type: 'button', className: 'dshm-chipbtn', title: t('playlistDelete'), onClick: () => remove(d) }, h(IconTrash, { size: 13 }), t('playlistDelete')))
                     : null),
@@ -14947,13 +15372,13 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const hours = Math.floor((sec || 0) / 3600), mins = Math.round(((sec || 0) % 3600) / 60);
       return hours > 0 ? fmt(t('libHeroHours'), { h: hours }) : fmt(t('libHeroMinutes'), { m: mins });
     };
-    function TabHero({ t, label, covers, title, sub, play }) {
+    function TabHero({ t, label, covers, title, sub, play, strip }) {
       const cells = [0, 1, 2, 3].map((i) => (covers && covers[i]) || null);
       const p = play || {};
       const active = !!p.active;
       const on = active && !!p.playing;
       const name = active ? (on ? t('pause') : t('resume')) : fmt(t('tabHeroPlayTip'), { scope: p.scope || '' });
-      return h('section', { className: 'dshm-hero dshm-hero-compact dshm-libhero', 'aria-label': label },
+      return h('section', { className: cx('dshm-hero dshm-hero-compact dshm-libhero', strip && 'dshm-libhero-strip'), 'aria-label': label },
         h('div', { className: 'dshm-hero-bg', style: cells[0] && cells[0].coverUrl ? { backgroundImage: 'url("' + imgUrl(cells[0].coverUrl) + '")' } : undefined, 'aria-hidden': true }),
         h('div', { className: 'dshm-hero-in' },
           h('button', {
@@ -14976,7 +15401,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             sub ? h('span', { className: 'dshm-hero-sub' }, sub) : null)));
     }
 
-    function LibraryView({ t, player, library, sync, download, preview, likes, openArtistPage, artistImages, likedSync, openSettings, ingest, warm, useWarm, useSync, useDownload, useLibrary, usePlayer, useLikes, useArtistImages, useIngest, tabWish, onTabWishDone, playlists, usePlaylists, genWish, onGenWishDone, openWish, onOpenWishDone, openNow, history, useHistory, albumWish, queryWish, onLocChange, online, useOnline, useUi, openView }) {
+    function LibraryView({ t, player, library, sync, download, preview, likes, openArtistPage, artistImages, likedSync, openSettings, ingest, warm, useWarm, useSync, useDownload, useLibrary, usePlayer, useLikes, useArtistImages, useIngest, tabWish, onTabWishDone, playlists, usePlaylists, genWish, onGenWishDone, openWish, onOpenWishDone, openNow, history, useHistory, albumWish, queryWish, onLocChange, online, useOnline, useUi, openView, coverAccent }) {
       const status = useLibrary((s) => s.status);
       const tracks = useLibrary((s) => s.tracks);
       const error = useLibrary((s) => s.error);
@@ -15601,7 +16026,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         : null;
       const libHead = libTab === 'songs' && !searching && tracks.length > 0
         ? h('div', { className: 'dshm-tabhero' }, h(TabHero, {
-            t, label: t('tabLibrary'), covers: libCovers,
+            t, label: t('tabLibrary'), covers: libCovers, strip: true,
             title: fmt(t('libHeroTitle'), { songs: fmt(t('playlistGenSongs'), { n: tracks.length }), dur: heroDur(t, libStats.sec) }),
             sub: fmt(t('libHeroSub'), { a: libStats.artists, b: libStats.albums }),
             play: { active: curInList, playing, scope: t('tabHeroScopeLibrary'), onPlay: () => player.playAll(shownList), onToggle: player.toggle },
@@ -15635,7 +16060,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
               const el = (e && e.currentTarget) || null;
               if (el && online && typeof online.loadMore === 'function' && el.scrollTop + el.clientHeight >= el.scrollHeight - 240) online.loadMore();
             } }, h(OnlinePlaylistView, { t, online, useOnline, player, usePlayer, likes, useLikes, useLibrary, download, useDownload, useIngest, listMode, openArtistPage }))
-          : h(PlaylistsSection, { t, playlists, usePlaylists, player, usePlayer, tracks, likes, useLikes, openArtistPage, genWish, onGenWishDone, listMode, openWish, onOpenWishDone,
+          : h(PlaylistsSection, { t, playlists, usePlaylists, player, usePlayer, tracks, likes, useLikes, openArtistPage, genWish, onGenWishDone, listMode, openWish, onOpenWishDone, coverAccent,
             online, useOnline, gen: plGen, creating: plCreating, onGenChange: setPlGen, onCreatingChange: setPlCreating,
             onOpenIdChange: (id) => { playlistIdRef.current = id || null; reportLoc(); } });
       } else if (libTab === 'likes') {
@@ -15903,11 +16328,12 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
     /* ================================================================
      * 10. Now-playing view — hero + transport + queue
      * ================================================================ */
-    function NowPlayingView({ t, player, lyrics, usePlayer, useLyrics, useLibrary, download, useDownload, useIngest, openView, openArtistPage, artistImages, useArtistImages, likes, useLikes, fixWish, onFixWishDone, openSource, coverAccent, noTint }) {
+    function NowPlayingView({ t, player, lyrics, amber, weatherNow, usePlayer, useLyrics, useLibrary, download, useDownload, useIngest, openView, openArtistPage, artistImages, useArtistImages, likes, useLikes, fixWish, onFixWishDone, openSource, coverAccent, noTint }) {
       const track = usePlayer((s) => s.track);
       const playing = usePlayer((s) => s.playing);
       const loading = usePlayer((s) => !!s.loading);
       const resumable = usePlayer((s) => s.resumable); /* §3.2：摆回来的那一首，播放键叫「继续播放」 */
+      const focusMode = usePlayer((s) => !!s.focusMode);
       const position = usePlayer((s) => s.position);
       const duration = usePlayer((s) => s.duration);
       const volume = usePlayer((s) => s.volume);
@@ -15982,7 +16408,16 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                       ? h('button', { type: 'button', className: 'dshm-source-chip dshm-source-chip-from', title: t('favsTitle'), 'aria-label': t('favsTitle'), onClick: () => openSource(src) },
                         h(IconHeart, { size: 12 }), t('nowFromLikes'))
                       : null,
-                  h(LocalBadge, { t, item: track, likes, useLikes, useLibrary, download, useDownload, useIngest, showText: true })),
+                  h(LocalBadge, { t, item: track, likes, useLikes, useLibrary, download, useDownload, useIngest, showText: true }),
+                  player && player.setFocusMode
+                    ? h('button', {
+                        type: 'button',
+                        className: cx('dshm-chipbtn dshm-focus-pill', focusMode && 'dshm-chipbtn-on'),
+                        'aria-pressed': focusMode,
+                        title: t('focusModeHint'),
+                        onClick: () => player.setFocusMode(!focusMode),
+                      }, h(IconFocus, { size: 12 }), t(focusMode ? 'focusModeOn' : 'focusMode'))
+                    : null),
                 h('h2', { className: 'dshm-now-title' }, track.title || t('untitled')),
                 h('p', { className: 'dshm-now-sub dshm-ellipsis' },
                   h('button', {
@@ -16039,7 +16474,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             /* 三十八期：队列的形态键紧挨页签（与曲库同一枚 ListModeToggle） */
             activeRightTab === 'queue' ? h(ListModeToggle, { key: 'lm', t, listMode, onToggle: setListMode, compact: true }) : null,
             activeRightTab === 'lyrics'
-              ? h(LyricsPanel, { t, lyrics, player, useLyrics, usePlayer, bare: true })
+              ? h(LyricsPanel, { t, lyrics, player, amber, weatherNow, coverAccent, useLyrics, usePlayer, bare: true })
               : h('div', { className: 'dshm-queue' },
                   /* 0.8.23：无歌词自动切到队列时，修正入口不能跟着藏起来——队列顶上留一条「没找到歌词 · 重新查找 / 手动贴歌词」 */
                   lyricsEmpty && lyrSnap.data
@@ -18156,7 +18591,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
     const pad2 = (n) => String(n).padStart(2, '0');
     const clockOf = (ts) => { const d = new Date(ts); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); };
     const mdOf = (dateKey, t) => (/^\d{4}-\d{2}-\d{2}$/.test(String(dateKey || '')) ? dayLabel(new Date(dateKey + 'T12:00:00').getTime(), t) : String(dateKey || ''));
-    const RPT_FOOT = { cover: 'rptFootCover', hours: 'rptFootHours', bookends: 'rptFootBookends', artist: 'rptFootArtist', song: 'rptFootSong', rhythm: 'rptFootRhythm', dayslice: 'rptFootSlice', craziest: 'rptFootCraziest', reach: 'rptFootReach', streak: 'rptFootStreak', playlist: 'rptFootPlaylist', memories: 'memCardFoot' };
+    const RPT_FOOT = { cover: 'rptFootCover', hours: 'rptFootHours', bookends: 'rptFootBookends', artist: 'rptFootArtist', song: 'rptFootSong', rhythm: 'rptFootRhythm', dayslice: 'rptFootSlice', craziest: 'rptFootCraziest', reach: 'rptFootReach', streak: 'rptFootStreak', playlist: 'rptFootPlaylist', memories: 'memCardFoot', amber: 'amberCardFoot', mixtape: 'mixtapeCardFoot' };
     const rptSignVal = (row) => (row.threshold <= 1 ? Math.round(row.value * 100) + '%' : String(row.value));
     const rptSignName = (key, t) => t('rptSign_' + key);
     function reportFootnote(card, t, meta) {
@@ -18164,6 +18599,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         const row = (card.table || []).find((r) => r.key === card.key) || card;
         return t('rptSignFootHow') + '；' + t('rptSignFoot_' + card.key) + ' · ' + fmt(t('rptSignYou'), { v: rptSignVal(row), t: rptSignVal({ value: row.threshold, threshold: 0 }) });
       }
+      if (card.kind === 'amber') return t('amberCardFoot');
+      if (card.kind === 'mixtape') return t('mixtapeCardFoot');
       return fmt(t(RPT_FOOT[card.kind] || ''), { from: meta.from, to: meta.to, n: statInt(meta.plays) });
     }
     const rptNum = (n, dec = 0) => (dec ? Number(n).toFixed(dec) : statInt(n));
@@ -18194,8 +18631,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 .dshm-rptk-foot{flex:none;font-size:28px;line-height:1.5;color:var(--i2);margin-top:36px}
 .dshm-rptk-brand{display:flex;justify-content:space-between;flex:none;margin-top:18px;padding-top:16px;border-top:2px solid var(--rule);font-size:20px;color:var(--i3)}
 .dshm-rptk-cover{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover}
-.dshm-rptk-scrim{position:absolute;left:0;top:0;width:100%;height:100%;background:linear-gradient(180deg,rgba(0,0,0,0) 32%,rgba(0,0,0,.8) 100%)}
-.dshm-rptk-coverbody{position:relative;margin-top:auto;color:#fff}
+.dshm-rptk-scrim{position:absolute;left:0;top:0;width:100%;height:100%;background:linear-gradient(180deg,rgba(0,0,0,0) 18%,rgba(0,0,0,.48) 54%,rgba(0,0,0,.9) 100%)}
+.dshm-rptk-coverbody{position:relative;margin-top:auto;color:#fff;text-shadow:0 2px 14px rgba(0,0,0,.55)}
 .dshm-rptk-year{font-size:300px;font-weight:700;line-height:.9;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
 .dshm-rptk-kicker{font-size:40px;font-weight:600;margin-top:24px}
 .dshm-rptk-since{font-size:28px;opacity:.82;margin-top:10px;font-variant-numeric:tabular-nums}
@@ -18246,7 +18683,14 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 .dshm-rptk-sq .dshm-rptk-bars{height:210px}
 .dshm-rptk-sq .dshm-rptk-opt{height:96px}
 .dshm-rptk-sq .dshm-rptk-row{padding:9px 0}
-.dshm-rptk-sq .dshm-rptk-grid i{height:30px}`;
+.dshm-rptk-sq .dshm-rptk-grid i{height:30px}
+.dshm-rptk-amber-quote{font-family:var(--serif);font-size:66px;font-weight:700;line-height:1.28;letter-spacing:-.01em;margin:0;word-break:break-word;display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden}
+.dshm-rptk-amber-trans{font-size:32px;line-height:1.45;color:var(--i2);margin-top:22px}
+.dshm-rptk-amber-note{font-size:30px;line-height:1.45;color:var(--a);margin-top:28px;padding-left:20px;border-left:4px solid var(--a)}
+.dshm-rptk-amber-meta{display:flex;align-items:center;gap:24px;margin-top:44px}
+.dshm-rptk-amber-meta img{width:84px;height:84px;border-radius:12px;object-fit:cover;flex:none}
+.dshm-rptk-sq .dshm-rptk-amber-quote{font-size:52px;-webkit-line-clamp:4}
+.dshm-rptk-tall .dshm-rptk-amber-quote{font-size:74px;-webkit-line-clamp:8}`;
 
     /** 一页书。数字全部来自 card（主机）；文案全部走 t()；同一串既显示也导出。asking = 年度歌手的四选一（还没揭晓）。
      *  必须是合法 XML（导出走 <img>）：所有标签闭合、属性带引号、动态文本过 escXml。 */
@@ -18324,10 +18768,27 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           + `<div class="dshm-rptk-title">${e(card.label || t('memTitle'))}</div>`
           + say(fmt(t('memCardSub'), { plays: statInt(card.plays || 0), songs: statInt(card.songs || items.length) }), 'dshm-rptk-sub')
           + `<div class="dshm-rptk-rows" style="margin-top:28px">${items.slice(0, 3).map((it, i) => `<div class="dshm-rptk-row"><span class="dshm-rptk-n">${pad2(i + 1)}</span><div><div class="dshm-rptk-rowtitle">${e(it.title || t('untitled'))}</div><div class="dshm-rptk-rowsub">${e((it.artist || t('unknownArtist')) + (it.plays > 1 ? ' × ' + it.plays : ''))}</div></div></div>`).join('')}</div>`;
+      } else if (k === 'amber') {
+        const u = covers && covers[0];
+        const when = [card.dateText, card.timeLabel, card.weatherLabel].filter(Boolean).join(' · ');
+        body = (when ? `<div class="dshm-rptk-time">${e(when)}</div>` : '')
+          + `<p class="dshm-rptk-amber-quote">“${e(card.lyric || card.title || '')}”</p>`
+          + (card.trans ? `<p class="dshm-rptk-amber-trans">${e(card.trans)}</p>` : '')
+          + (card.note ? `<p class="dshm-rptk-amber-note">${e(card.note)}</p>` : '')
+          + `<div class="dshm-rptk-amber-meta">${u ? `<img src="${u}" alt=""/>` : ''}<div><div class="dshm-rptk-rowtitle">${e(quoted(card.title || ''))}</div><div class="dshm-rptk-rowsub">${e(card.artist || '')}${card.album ? ' · ' + e(card.album) : ''}</div></div></div>`;
+      } else if (k === 'mixtape') {
+        const items = card.items || [];
+        const mini = (covers || []).slice(0, 4).map((x) => `<img src="${x}" alt=""/>`).join('');
+        body = (mini ? `<div class="dshm-rptk-mini">${mini}</div>` : '')
+          + `<div class="dshm-rptk-title">${e(card.title || '')}</div>`
+          + (card.desc ? say(card.desc, 'dshm-rptk-sub') : '')
+          + `<div class="dshm-rptk-rows" style="margin-top:24px">${items.slice(0, 8).map((it, i) => `<div class="dshm-rptk-row"><span class="dshm-rptk-n">${pad2(i + 1)}</span><div><div class="dshm-rptk-rowtitle">${e(it.title || '')}</div><div class="dshm-rptk-rowsub">${e(it.artist || '')}</div></div></div>`).join('')}</div>`
+          + (items.length > 8 ? say(fmt(t('rptMore'), { n: items.length - 8 }), 'dshm-rptk-sub') : '');
+        if (card.durationLabel) strip = [[fmt(t('mixtapeTrackCount'), { n: items.length }), 'SIDE A'], [card.durationLabel, t('rptDaysLabel')]];
       }
       const brand = `<div class="dshm-rptk-brand${k === 'cover' && cls === '' ? ' dshm-rptk-brandimg' : ''}"><span>${e(t('rptFooter'))}</span><span>${e(t('rptBrand'))}</span></div>`;
-      const headL = skin === 'terminal' ? '$ dsh-music ' + kind + (year ? ' ' + year : '') : (k === 'memories' ? t('memTitle') : t(week ? 'rptTitleWeek' : 'rptTitle'));
-      const headR = k === 'memories' ? (card.dateText || year) : (week ? mdOf(meta.from, t) : year);
+      const headL = skin === 'terminal' ? '$ dsh-music ' + kind + (year ? ' ' + year : '') : (k === 'memories' ? t('memTitle') : k === 'amber' ? t('amberTitle') : k === 'mixtape' ? 'MIXTAPE' : t(week ? 'rptTitleWeek' : 'rptTitle'));
+      const headR = (k === 'memories' || k === 'amber') ? (card.dateText || year) : k === 'mixtape' ? (card.durationLabel || year) : (week ? mdOf(meta.from, t) : year);
       const page = `<div xmlns="http://www.w3.org/1999/xhtml" class="dshm-rptk dshm-rptk-k-${k}${cls}${rCls}${skin === 'terminal' ? ' dshm-rptk-term' : ''}" style="${vars}"><style>${RPT_CSS}</style>`
         + (head ? `<div class="dshm-rptk-head"><span>${e(headL)}</span><span>${e(headR)}</span></div>` : '')
         + (k === 'cover' ? body : `<div class="dshm-rptk-body">${body}</div>`)
@@ -18387,7 +18848,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         say(fmt(t('rptExportFail'), { msg: (err && err.message) || String(err) }), true);
       }
     }
-    function CardPreviewModal({ t, title, card, meta = {}, kind = 'memories', coverUrls = [], coverAccent, onClose }) {
+    function CardPreviewModal({ t, title, card, meta = {}, kind = 'memories', coverUrls = [], coverAccent, extraActions = null, onClose }) {
       const [skin, setSkin] = useState('almanac');
       const [ratio, setRatio] = useState('4:5');
       const [notice, setNotice] = useState('');
@@ -18434,8 +18895,85 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             h('div', { className: 'dshm-rpt-card', 'data-ratio': ratio, role: 'img', 'aria-label': title, dangerouslySetInnerHTML: { __html: html } })),
           note ? h('div', { className: 'dshm-rpt-notice', role: note.alert ? 'alert' : 'status' }, note.text) : null,
           h('div', { className: 'dshm-modal-actions' },
+            extraActions ? (typeof extraActions === 'function' ? extraActions(say) : extraActions) : null,
             h('button', { type: 'button', className: 'dshm-wbtn dshm-mem-copy', onClick: () => runCardExport({ html, name, copy: true, t, say }) }, h(IconCopy, { size: 14 }), ' ', t('rptCopy')),
             h('button', { type: 'button', className: 'dshm-wbtn dshm-wbtn-primary dshm-mem-export', onClick: () => runCardExport({ html, name, copy: false, t, say }) }, h(IconDownload, { size: 14 }), ' ', t('rptExportPng')))));
+    }
+
+    function AmberSaveDialog({ t, track, lyric, trans, timeSec, weather, amber, coverAccent, onClose, onSaved }) {
+      const [note, setNote] = useState('');
+      const [busy, setBusy] = useState(false);
+      const [savedItem, setSavedItem] = useState(null);
+      const [err, setErr] = useState('');
+      const inputRef = useRef(null);
+      useEffect(() => {
+        if (inputRef.current && inputRef.current.focus) inputRef.current.focus();
+        const onKey = (e) => { if (e && e.key === 'Escape') { e.stopPropagation(); onClose(); } };
+        window.addEventListener('keydown', onKey, true);
+        return () => window.removeEventListener('keydown', onKey, true);
+      }, [onClose]);
+      if (savedItem) {
+        const dStr = new Date(savedItem.createdAt || Date.now()).toISOString().slice(0, 10);
+        return h(CardPreviewModal, {
+          t, title: t('amberTitle'), kind: 'amber', coverAccent,
+          coverUrls: savedItem.coverUrl ? [savedItem.coverUrl] : [],
+          meta: { year: dStr.slice(0, 4), date: dStr },
+          card: {
+            kind: 'amber', title: savedItem.title, artist: savedItem.artist, album: savedItem.album,
+            lyric: savedItem.lyric, trans: savedItem.trans, note: savedItem.note,
+            dateText: dayLabel(savedItem.createdAt || Date.now(), t),
+            timeLabel: savedItem.timeSec != null ? fmt(t('amberPlaysAt'), { time: formatTime(savedItem.timeSec) }) : '',
+            weatherLabel: savedItem.weather && savedItem.weather.label ? savedItem.weather.label : '',
+          },
+          onClose,
+        });
+      }
+      const save = async () => {
+        if (busy || !amber) return;
+        setBusy(true); setErr('');
+        try {
+          const item = await amber.add({
+            trackId: track && track.id ? track.id : null,
+            title: (track && track.title) || t('untitled'),
+            artist: (track && track.artist) || t('unknownArtist'),
+            album: (track && track.album) || '',
+            coverUrl: (track && track.coverUrl) || null,
+            lyric: lyric || ((track && track.title) || ''),
+            trans: trans || '',
+            timeSec: Number.isFinite(timeSec) ? timeSec : null,
+            weather: weather && weather.scene ? { scene: weather.scene, phase: weather.phase || null, label: weather.scene } : null,
+            note: note.trim(),
+            source: 'panel',
+          });
+          setSavedItem(item);
+          if (onSaved) onSaved(item);
+        } catch (e) {
+          setErr((e && e.message) || String(e));
+        } finally {
+          setBusy(false);
+        }
+      };
+      return h('div', { className: 'dshm-modal-mask', role: 'presentation', onClick: (e) => { if (e.target === e.currentTarget && !busy) onClose(); } },
+        h('div', { className: 'dshm-modal dshm-amber-modal', role: 'dialog', 'aria-modal': true, 'aria-label': t('amberSaveTitle') },
+          h('div', { className: 'dshm-lyricsfix-head' },
+            h('h3', { className: 'dshm-modal-title' }, h(IconAmber, { size: 15 }), ' ', t('amberSaveTitle')),
+            h(IconButton, { label: t('closeBtn'), disabled: busy, onClick: onClose }, h(IconClose, { size: 16 }))),
+          h('div', { className: 'dshm-amber-preview' },
+            h('p', { className: 'dshm-amber-quote' }, '“', lyric || ((track && track.title) || t('untitled')), '”'),
+            trans ? h('p', { className: 'dshm-amber-trans' }, trans) : null,
+            h('div', { className: 'dshm-amber-by' }, (track && track.title) || '', ' — ', (track && track.artist) || '')),
+          h('label', { className: 'dshm-plgen-label', htmlFor: 'dshm-amber-note' }, t('amberNoteLabel')),
+          h('input', {
+            id: 'dshm-amber-note', ref: inputRef, className: 'dshm-lyricsfix-input', value: note,
+            maxLength: 300, placeholder: t('amberNotePh'), disabled: busy,
+            onChange: (e) => setNote(e.target.value),
+            onKeyDown: (e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } },
+          }),
+          err ? h('div', { className: 'dshm-errorline', role: 'alert' }, h(IconAlert, { size: 14 }), err) : null,
+          h('div', { className: 'dshm-modal-actions' },
+            h('button', { type: 'button', className: 'dshm-wbtn', disabled: busy, onClick: onClose }, t('cancelBtn')),
+            h('button', { type: 'button', className: 'dshm-wbtn dshm-wbtn-primary', disabled: busy, onClick: save },
+              h(IconAmber, { size: 14 }), ' ', busy ? t('amberSaving') : t('amberSaveBtn')))));
     }
     /* 封面：取图 → 缩到 720px 内 → data URL 内联进书页（SVG 当图片用时不引外部图；导出同一串）。拿不到就返回 null，封面退成平装 */
     const coverDataUrl = async (url) => {
@@ -18664,7 +19202,58 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       return h('div', { className: 'dshm-rpt', 'data-dshm-view': 'report' }, bar, body, nav);
     }
 
-    function HistoryView({ t, history, player, openArtistPage, artistImages, likes, useHistory, useLibrary, useArtistImages, useLikes, usePlayer, warm, useWarm, openView, coverAccent }) {
+    /* v0.9.0 声音琥珀架：展示用户封存的歌词书签卡，点卡片可导图，点删除可移除 */
+    function AmberShelf({ t, amber, useAmber, tracks, player, coverAccent, onNotice }) {
+      const snap = useAmber ? useAmber((st) => st) : { status: 'idle', items: [] };
+      const [preview, setPreview] = useState(null);
+      const [askConfirm, confirmDialog] = useConfirm(t);
+      const items = Array.isArray(snap.items) ? snap.items : [];
+      useEffect(() => { if (amber && snap.status === 'idle') amber.load(); }, [amber, snap.status]);
+      if (!amber || !items.length) return null;
+      const playAmber = (it) => {
+        const tr = it.trackId ? tracks.find((x) => x.id === it.trackId) : tracks.find((x) => normalizeZh(x.title) === normalizeZh(it.title) && normalizeZh(x.artist) === normalizeZh(it.artist));
+        if (!tr) { if (onNotice) onNotice(t('topUnplayable')); return; }
+        player.playTracks([tr], 0);
+      };
+      const del = async (e, it) => {
+        e.stopPropagation();
+        const ok = await askConfirm({ title: t('amberDelete'), body: fmt(t('amberDeleteConfirm'), { title: it.title || '' }), confirmLabel: t('deleteTrack'), danger: true });
+        if (ok) amber.remove(it.id).catch(() => {});
+      };
+      const dStr = preview ? new Date(preview.createdAt || Date.now()).toISOString().slice(0, 10) : '';
+      return h('section', { className: 'dshm-amber-shelf', 'aria-label': t('amberTitle') },
+        h('div', { className: 'dshm-mem-head' }, h(IconAmber, { size: 13 }), h('span', { className: 'dshm-mem-title' }, t('amberTitle')), h('span', { className: 'dshm-count' }, String(items.length))),
+        h('div', { className: 'dshm-amber-grid', role: 'list' },
+          items.slice(0, 12).map((it) => h('div', {
+            key: it.id, className: 'dshm-amber-card', role: 'listitem',
+            onClick: () => setPreview(it),
+          },
+            h('div', { className: 'dshm-amber-card-top' },
+              h('span', { className: 'dshm-amber-card-date' }, dayLabel(it.createdAt || Date.now(), t)),
+              h(IconButton, { label: t('amberDelete'), onClick: (e) => del(e, it) }, h(IconClose, { size: 12 }))),
+            h('p', { className: 'dshm-amber-card-quote' }, '“', it.lyric || it.title, '”'),
+            it.note ? h('p', { className: 'dshm-amber-card-note dshm-ellipsis' }, it.note) : null,
+            h('div', { className: 'dshm-amber-card-foot' },
+              h(Thumb, { src: it.coverUrl, size: 24 }),
+              h('span', { className: 'dshm-ellipsis' }, (it.title || '') + (it.artist ? ' · ' + it.artist : '')),
+              h(IconButton, { label: t('playTrack'), onClick: (e) => { e.stopPropagation(); playAmber(it); } }, h(IconPlay, { size: 12 })))))),
+        preview ? portalToBody(h(CardPreviewModal, {
+          t, title: t('amberTitle'), kind: 'amber', coverAccent,
+          coverUrls: preview.coverUrl ? [preview.coverUrl] : [],
+          meta: { year: dStr.slice(0, 4), date: dStr },
+          card: {
+            kind: 'amber', title: preview.title, artist: preview.artist, album: preview.album,
+            lyric: preview.lyric, trans: preview.trans, note: preview.note,
+            dateText: dayLabel(preview.createdAt || Date.now(), t),
+            timeLabel: preview.timeSec != null ? fmt(t('amberPlaysAt'), { time: formatTime(preview.timeSec) }) : '',
+            weatherLabel: preview.weather && preview.weather.label ? preview.weather.label : '',
+          },
+          onClose: () => setPreview(null),
+        })) : null,
+        confirmDialog);
+    }
+
+    function HistoryView({ t, history, player, openArtistPage, artistImages, likes, amber, useAmber, useHistory, useLibrary, useArtistImages, useLikes, usePlayer, warm, useWarm, openView, coverAccent }) {
       const s = useHistory((st) => st);
       const [notice, setNotice] = useState('');
       const [listMode, setListMode] = useListMode();
@@ -18837,6 +19426,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         h(StatToolbar, { t, range: statRange, onRange: chooseRange, onWeek: openView && new Date().getDay() === 1 ? () => openView('report', { reportKind: 'week' }) : null }),
         h(StatsCharts, { t, chart, tracks, player, openArtistPage, artistImages, useArtistImages, onNotice: setNotice, onRetry: () => history.useChart(statRange) }),
         h(MemoriesBlock, { t, memories: s.memories, tracks, player, onNotice: setNotice, coverAccent }),
+        amber ? h(AmberShelf, { t, amber, useAmber, tracks, player, coverAccent, onNotice: setNotice }) : null,
         list);
     }
 
@@ -19029,7 +19619,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           }, busy === 'feedback' ? t('lyricsFixBusy') : t('lyricsFixSend')))));
     }
 
-    function LyricsPanel({ t, lyrics, player, useLyrics, usePlayer }) {
+    function LyricsPanel({ t, lyrics, player, amber, weatherNow, coverAccent, useLyrics, usePlayer }) {
       const track = usePlayer((s) => s.track);
       const position = usePlayer((s) => s.position);
       const duration = usePlayer((s) => s.duration);
@@ -19039,7 +19629,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const [lyricOffset, setLyricOffset] = useLyricOffset(trackId);
       const [showTrans, setShowTrans] = useLyricTrans();
       const [fixOpen, setFixOpen] = useState(false);
-      useEffect(() => { setFixOpen(false); }, [trackId]);
+      const [amberOpen, setAmberOpen] = useState(false);
+      useEffect(() => { setFixOpen(false); setAmberOpen(false); }, [trackId]);
 
       useEffect(() => { if (trackId) lyrics.load(trackId, { track }); }, [trackId]);
 
@@ -19181,9 +19772,20 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             type: 'button', className: 'dshm-chipbtn dshm-lyricsfix-open', disabled: snap.status === 'loading',
             onClick: () => lyrics.fix(trackId, 'reset', {}, track).catch(() => {}),
           }, t('lyricsFixUndo')) : null,
+          amber && hasLyrics ? h('button', {
+            type: 'button', className: 'dshm-chipbtn dshm-amber-trigger',
+            title: t('amberSaveAria'), 'aria-label': t('amberSaveAria'),
+            onClick: () => setAmberOpen(true),
+          }, h(IconAmber, { size: 12 }), t('amberSave')) : null,
           synced ? h('span', { className: 'dshm-lyrics-hint' }, t('lyricsClickHint')) : null),
         body,
-        fixOpen && track ? portalToBody(h(LyricsFixDialog, { t, track, lyrics, current: snap.data, onClose: () => setFixOpen(false) })) : null);
+        fixOpen && track ? portalToBody(h(LyricsFixDialog, { t, track, lyrics, current: snap.data, onClose: () => setFixOpen(false) })) : null,
+        amberOpen && track && amber ? portalToBody(h(AmberSaveDialog, {
+          t, track, amber, coverAccent, weather: weatherNow, timeSec: position,
+          lyric: (lines && activeIdx >= 0 && lines[activeIdx].text) || (lines && lines[0] && lines[0].text) || '',
+          trans: (lines && activeIdx >= 0 && lines[activeIdx].trans) || '',
+          onClose: () => setAmberOpen(false),
+        })) : null);
     }
 
     /* ================================================================
@@ -19199,7 +19801,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
     /* ================================================================
      * 12. Music panel (main slot): header + tabs + per-view body
      * ================================================================ */
-    function MusicPanel({ t, weatherApi, player, library, lyrics, reco, platformReco, playlists, download, sync, history, likes, preview, warm, openView, openArtistPage, goBack, backLabel, setMiniHidden, setComposerControls, setComposerLyrics, ui, artistImages, artistPage, onboarding, likedSync, appleSync, ingest, useUi, useLibrary, usePlayer, useLyrics, useReco, usePlatformReco, useDownload, useSync, useHistory, useLikes, usePreview, useWarm, useArtistImages, useArtistPage, useOnboarding, useLikedSync, useAppleSync, useIngest, usePlaylists, hostSettings, useSettings, online, useOnline, hostUpdate, useUpdate, coverAccent, dataMap, useData }) {
+    function MusicPanel({ t, weatherApi, player, library, lyrics, reco, platformReco, playlists, download, sync, history, amber, likes, preview, warm, openView, openArtistPage, goBack, backLabel, setMiniHidden, setComposerControls, setComposerLyrics, ui, artistImages, artistPage, onboarding, likedSync, appleSync, ingest, useUi, useLibrary, usePlayer, useLyrics, useReco, usePlatformReco, useDownload, useSync, useHistory, useAmber, useLikes, usePreview, useWarm, useArtistImages, useArtistPage, useOnboarding, useLikedSync, useAppleSync, useIngest, usePlaylists, hostSettings, useSettings, online, useOnline, hostUpdate, useUpdate, coverAccent, dataMap, useData }) {
       const view = useUi((s) => s.view);
       const lyricsFixWish = useUi((s) => s.lyricsFix);
       const reportKind = useUi((s) => s.reportKind);
@@ -19219,11 +19821,15 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const hasTrack = usePlayer((s) => !!s.track);
       const count = useLibrary((s) => s.tracks.length);
       const playing = usePlayer((s) => s.playing);
+      const focusMode = usePlayer((s) => !!s.focusMode);
       const rawFishStyle = useUi((s) => s.fishStyle);
       const rawMotion = useUi((s) => s.nowMotion);
       const quietWeather = !!useUi((s) => s.quietWeather);
       const noTint = !!useUi((s) => s.noTint);
       const weather = usePanelWeather(ui, useUi, weatherApi);
+      useEffect(() => {
+        if (player && typeof player.setWeatherScene === 'function') player.setWeatherScene(weather.scene || null);
+      }, [player, weather.scene]);
       /* 天气随歌轻调：封面冷暖 + 响度力度（见 weatherMood）。响度均衡关着或关闭封面染色时不混入色温。 */
       const coverUrl = usePlayer((s) => (s.track ? s.track.coverUrl : null));
       const loudDb = usePlayer((s) => (s.loudnessEnabled && s.loudness ? s.loudness.measuredDb : null));
@@ -19235,8 +19841,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const fishMotion = nowMotionId(rawMotion);
       const swimActive = fishStyle !== 'off' && view === 'now' && fishMotion === 'swim';
       const dockActive = fishStyle !== 'off' && view !== 'report' && !swimActive;
-      const ambienceMode = (noTint && quietWeather) ? 'pure' : (quietWeather || noTint) ? 'quiet' : undefined;
-      const weatherLayer = weather.scene ? h(WeatherLayer, { key: weather.scene, scene: weather.scene, phase: weather.phase, wind: weather.wind, power: weather.power, still: swimActive || quietWeather, mood }) : null;
+      const ambienceMode = (noTint && quietWeather) ? 'pure' : (quietWeather || noTint || focusMode) ? 'quiet' : undefined;
+      const weatherLayer = weather.scene ? h(WeatherLayer, { key: weather.scene, scene: weather.scene, phase: weather.phase, wind: weather.wind, power: weather.power, still: swimActive || quietWeather || focusMode, mood }) : null;
       /* 「先随便看看」时曲库是空的，主机不会写 onboarding.json；之后曲库变非空，主机要到下一次读状态才自动标记完成。
        * 曲库数从 0 变正的那一刻替它读一次，设置页才是老用户版式（不用等刷新页面）；store 没读回来（status 非 ready）时不抢跑，免得与启动那次重读撞车 */
       useEffect(() => {
@@ -19468,10 +20074,10 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const recoProps = { t, reco, platformReco, download, player, library, likes, preview, history, openArtistPage, warm,
         openSettings, openOnlinePlaylist,
         useReco, usePlatformReco, useDownload, useIngest, useLibrary, useLikes, usePlayer, useHistory, useWarm };
-      const nowProps = { t, player, lyrics, usePlayer, useLyrics, useLibrary, download, useDownload, useIngest, openView, openArtistPage, artistImages, useArtistImages, likes, useLikes, openSource, coverAccent, noTint };
+      const nowProps = { t, player, lyrics, amber, weatherNow: weather, usePlayer, useLyrics, useLibrary, download, useDownload, useIngest, openView, openArtistPage, artistImages, useArtistImages, likes, useLikes, openSource, coverAccent, noTint };
       const body = view === 'library'
         /* 三十六期：tabWish 之外再带专辑 / 搜索词两个愿望（返回时原样恢复）；onLocChange 收曲库「现在在哪」——离开时压栈，返回时从这里回到原位 */
-        ? h(LibraryView, { ...libraryProps, tabWish: libTabWish,
+        ? h(LibraryView, { ...libraryProps, coverAccent, tabWish: libTabWish,
             albumWish: libAlbumWish, queryWish: libQueryWish, onLocChange: (loc) => ui.set({ libLoc: loc }),
             onTabWishDone: () => ui.set({ libTabWish: null, libAlbumWish: null, libQueryWish: null }) })
         : view === 'reco'
@@ -19479,7 +20085,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           : view === 'artist'
             ? h(ArtistPageView, { t, reco, player, likes, preview, library, download, openView, openArtistPage, goBack, backLabel, artistImages, artistPage, warm, useUi, useLikes, useLibrary, usePlayer, useWarm, useArtistImages, useArtistPage, useDownload, useIngest })
             : view === 'history'
-              ? h(HistoryView, { t, history, player, openArtistPage, artistImages, likes, useHistory, useLibrary, useArtistImages, useLikes, usePlayer, warm, useWarm, openView, coverAccent })
+              ? h(HistoryView, { t, history, player, openArtistPage, artistImages, likes, amber, useAmber, useHistory, useLibrary, useArtistImages, useLikes, usePlayer, warm, useWarm, openView, coverAccent })
               : view === 'now' ? h(NowPlayingView, { ...nowProps, fixWish: !!lyricsFixWish, onFixWishDone: () => ui.set({ lyricsFix: false }) }) : null;
 
       const toastNode = toast
@@ -19514,6 +20120,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           className: 'dshm-panel',
           'data-dshm-view': view,
           'data-dshm-ambience': ambienceMode,
+          'data-dshm-focus': focusMode ? 'on' : undefined,
           'data-dshm-fish-dock': dockActive ? 'on' : undefined,
           'data-dshm-now-motion': swimActive ? fishStyle : undefined,
         },
@@ -20580,7 +21187,7 @@ const DRAG_THRESHOLD = 4;
           if (!first) return { ok: false, reason: 'missing' };
           const queue = (Array.isArray(action.queue) ? action.queue : [action.trackId]).map((id) => byId.get(id)).filter(Boolean);
           if (!queue.some((t) => t.id === first.id)) queue.unshift(first);
-          return playSettled(() => player.playTracks(queue, queue.findIndex((t) => t.id === first.id)));
+          return playSettled(() => player.playTracks(queue, queue.findIndex((t) => t.id === first.id), action.source ? { source: action.source } : undefined));
         }
         if (kind === 'pause') {
           if (!snap().playing) return { ok: false, reason: 'not-playing' };
@@ -20667,6 +21274,7 @@ const DRAG_THRESHOLD = 4;
       });
       const syncService = createSyncService(api);
       const historyService = createHistoryService(api);
+      const amberService = createAmberService(api);
       /* ---- 自诊断：客户端错误落盘 ----------------------------------------------
        * DSH 的 SlotErrorBoundary 会把 slot 入口的渲染异常吞掉并 abdicate 该入口（之后点侧栏永远空白），
        * 且不会把异常文本持久化。所以：① 面板内部包一层自己的错误边界（更近的边界先接住 → 不会 abdicate）；
@@ -20813,7 +21421,7 @@ const DRAG_THRESHOLD = 4;
         refresh: {
           likes: () => likesService.load(),
           playlists: () => playlistsService.load(),
-          history: () => historyService.refreshSoon(),
+          history: () => { historyService.refreshSoon(); amberService.load(); },
           reco: () => { platformRecoService.forget(); platformRecoService.loadPlatforms(); },
           settings: () => { settingsService.load(); updateService.load(); },
           cache: () => library.load(),
@@ -20823,6 +21431,8 @@ const DRAG_THRESHOLD = 4;
         onClientKey: (key) => {
           if (key === 'dsh-music.prefs') {
             ui.set({ bg: 'logo', miniHidden: false, miniCollapsed: false, fishStyle: 'classic', nowMotion: 'dock', quietWeather: false, noTint: false, weatherCity: null, weatherNow: null, snowUntil: 0, weatherCover: null });
+            if (player.setFocusMode) player.setFocusMode(false);
+            if (player.setAmbience) player.setAmbience('off');
             notifyLyricPrefs();
           }
           if (key === 'dsh-music.loudness') player.forgetLoudness();
@@ -21045,9 +21655,11 @@ const DRAG_THRESHOLD = 4;
         if (!box || typeof box.querySelector !== 'function') return false;
         return scrollRowIntoView(box.querySelector('.dshm-queue-list'), box.querySelector('.dshm-row-current'), true);
       }
-      function ComposerPopover({ t, player, usePlayer, id, style, anchor, track, playing, btnRef, popRef, onClose, lyrics, likes, library, download, ui, useLyrics, useLikes, useLibrary, useDownload, useIngest, openNow, openLyricsFix, openArtistPage }) {
+      function ComposerPopover({ t, player, usePlayer, useUi, id, style, anchor, track, playing, btnRef, popRef, onClose, lyrics, likes, library, download, amber, coverAccent, ui, useLyrics, useLikes, useLibrary, useDownload, useIngest, openNow, openLyricsFix, openArtistPage }) {
         const resumable = usePlayer((s) => s.resumable); /* §3.2：摆回来的那一首，播放键叫「继续播放」 */
         const loading = usePlayer((s) => !!s.loading);
+        const focusMode = usePlayer((s) => !!s.focusMode);
+        const weatherNow = useUi ? useUi((s) => s.weatherNow) : null;
         const duration = usePlayer((s) => s.duration) || 0;
         const position = usePlayer((s) => s.position) || 0;
         const volume = usePlayer((s) => s.volume);
@@ -21183,7 +21795,7 @@ const DRAG_THRESHOLD = 4;
             },
           })));
         const lyricsBody = lyrics && useLyrics && lyrSnap
-          ? h(LyricsPanel, { t, lyrics, player, useLyrics, usePlayer, bare: true })
+          ? h(LyricsPanel, { t, lyrics, player, amber, weatherNow, coverAccent, useLyrics, usePlayer, bare: true })
           : h('div', { className: 'dshm-pop-hint' }, t('lyricsLoading'));
         return h(React.Fragment, null,
           portalToBody(h('div', {
@@ -21249,6 +21861,14 @@ const DRAG_THRESHOLD = 4;
                     label: t('composerLocate'),
                     onClick: () => { if (tab === 'queue') scrollQueueCurrent(popRef); else pickTab('queue'); },
                   }, h(IconLocate, { size: 15 })),
+                  player && player.setFocusMode
+                    ? h(IconButton, {
+                        label: t(focusMode ? 'focusModeOn' : 'focusMode'),
+                        title: t('focusModeHint'),
+                        active: focusMode,
+                        onClick: safeCall(() => player.setFocusMode(!focusMode)),
+                      }, h(IconFocus, { size: 15 }))
+                    : null,
                   h(SleepButton, { t, player, usePlayer, size: 15 })),
                 h('div', { className: 'dshm-pop-ctl' },
                   h(IconButton, { label: t('prev'), onClick: safeCall(() => player.prev()) }, h(IconPrev, { size: 15 })),
@@ -21268,7 +21888,7 @@ const DRAG_THRESHOLD = 4;
                   h(Slider, { value: muted ? 0 : volume, label: t('volume'), className: 'dshm-pop-vol', onChange: (v) => player.setVolume(v) })))))),
           confirmDialog ? portalToBody(confirmDialog) : null);
       }
-      function ComposerControls({ t, player, ui, usePlayer, useUi, lyrics, likes, library, download, useLyrics, useLikes, useLibrary, useDownload, useIngest, openNow, openLyricsFix, openArtistPage }) {
+      function ComposerControls({ t, player, ui, usePlayer, useUi, lyrics, likes, library, download, amber, coverAccent, useLyrics, useLikes, useLibrary, useDownload, useIngest, openNow, openLyricsFix, openArtistPage }) {
         const on = useUi((s) => s.composerControls);
         const track = usePlayer((s) => s.track);
         const playing = usePlayer((s) => s.playing);
@@ -21298,9 +21918,9 @@ const DRAG_THRESHOLD = 4;
             h(EqBars, { playing })),
           open
             ? h(ComposerPopover, {
-              t, player, usePlayer, id: popId, style: pop ? pop.style : null, anchor: pop ? pop.anchor : null,
+              t, player, usePlayer, useUi, id: popId, style: pop ? pop.style : null, anchor: pop ? pop.anchor : null,
               track, playing, btnRef, popRef, onClose: () => setOpen(false),
-              lyrics, likes, library, download, ui, useLyrics, useLikes, useLibrary, useDownload, useIngest, openNow, openLyricsFix, openArtistPage,
+              lyrics, likes, library, download, amber, coverAccent, ui, useLyrics, useLikes, useLibrary, useDownload, useIngest, openNow, openLyricsFix, openArtistPage,
             })
             : null);
       }
@@ -21327,7 +21947,7 @@ const DRAG_THRESHOLD = 4;
         try {
           return h(ComposerBoundary, null, h(ComposerControls, {
             t: props.t, player, ui, usePlayer, useUi,
-            lyrics: props.lyrics, likes: props.likes, library: props.library, download: props.download,
+            lyrics: props.lyrics, likes: props.likes, library: props.library, download: props.download, amber: props.amber, coverAccent: props.coverAccent,
             useLyrics: props.useLyrics || (typeof props.lyrics === 'function' ? props.lyrics : null),
             useLikes: props.useLikes || (typeof props.likes === 'function' ? props.likes : null),
             useLibrary: props.useLibrary || (typeof props.library === 'function' ? props.library : null),
@@ -21415,7 +22035,7 @@ const DRAG_THRESHOLD = 4;
         locale: NS,
         inject: () => ({
           player, library, lyrics: lyricsService, artist: artistService, artistImages: artistImageService, onboarding: onboardingService,
-          reco: recoService, platformReco: platformRecoService, playlists: playlistsService, download: downloadService, sync: syncService, history: historyService,
+          reco: recoService, platformReco: platformRecoService, playlists: playlistsService, download: downloadService, sync: syncService, history: historyService, amber: amberService,
           likes: likesService, preview: previewService, warm: warmService, likedSync: likedSyncService, appleSync: appleSyncService, ingest: ingestService, online: onlineService,
           hostSettings: settingsService, hostUpdate: updateService, coverAccent, dataMap: dataService, pixelScene, weatherApi: api.weather,
           openView, openArtistPage, goBack, backLabel, setMiniHidden, setComposerControls, setComposerLyrics, ui, artistPage: artistPageService,
@@ -21423,7 +22043,7 @@ const DRAG_THRESHOLD = 4;
             player: player.source, library: library.source, ui,
             lyrics: lyricsService.source, artist: artistService.source, artistPage: artistPageService.source, artistImages: artistImageService.source, onboarding: onboardingService.source,
             reco: recoService.source, platformReco: platformRecoService.source, playlists: playlistsService.source, download: downloadService.source,
-            sync: syncService.source, history: historyService.source,
+            sync: syncService.source, history: historyService.source, amber: amberService.source,
             likes: likesService.source, preview: previewService.source,
             warm: warmService.source, likedSync: likedSyncService.source, appleSync: appleSyncService.source, ingest: ingestService.source, online: onlineService.source,
             settings: settingsService.source,
@@ -21468,12 +22088,12 @@ const DRAG_THRESHOLD = 4;
         id: 'dsh-music.composer-controls',
         locale: NS,
         inject: () => ({
-          player, lyrics: lyricsService, likes: likesService, library, download: downloadService, ui,
+          player, lyrics: lyricsService, likes: likesService, library, download: downloadService, amber: amberService, coverAccent, ui,
           /* 迷你页在面板外：去整页（正在播放 / 歌词修正 / 歌手页）要先把音乐面板选中，同迷你条的 inject */
           openNow: () => { openView('now'); ctx.layout.selectPanel(PANEL_ID); },
           openLyricsFix: () => { openView('now', { lyricsFix: true }); ctx.layout.selectPanel(PANEL_ID); },
           openArtistPage: (name) => { if (!name) return; openArtistPage(name); ctx.layout.selectPanel(PANEL_ID); },
-          hooks: { player: player.source, ui, lyrics: lyricsService.source, likes: likesService.source, library: library.source, download: downloadService.source, ingest: ingestService.source }, /* ui 本身就是 store（同 main / 迷你条的 inject） */
+          hooks: { player: player.source, ui, lyrics: lyricsService.source, likes: likesService.source, library: library.source, download: downloadService.source, ingest: ingestService.source, amber: amberService.source }, /* ui 本身就是 store（同 main / 迷你条的 inject） */
         }),
       }, ComposerRoot)), 'dsh-music: composer controls');
 

@@ -1,11 +1,12 @@
     /* ================================================================
      * 10. Now-playing view — hero + transport + queue
      * ================================================================ */
-    function NowPlayingView({ t, player, lyrics, usePlayer, useLyrics, useLibrary, download, useDownload, useIngest, openView, openArtistPage, artistImages, useArtistImages, likes, useLikes, fixWish, onFixWishDone, openSource, coverAccent, noTint }) {
+    function NowPlayingView({ t, player, lyrics, amber, weatherNow, usePlayer, useLyrics, useLibrary, download, useDownload, useIngest, openView, openArtistPage, artistImages, useArtistImages, likes, useLikes, fixWish, onFixWishDone, openSource, coverAccent, noTint }) {
       const track = usePlayer((s) => s.track);
       const playing = usePlayer((s) => s.playing);
       const loading = usePlayer((s) => !!s.loading);
       const resumable = usePlayer((s) => s.resumable); /* §3.2：摆回来的那一首，播放键叫「继续播放」 */
+      const focusMode = usePlayer((s) => !!s.focusMode);
       const position = usePlayer((s) => s.position);
       const duration = usePlayer((s) => s.duration);
       const volume = usePlayer((s) => s.volume);
@@ -80,7 +81,16 @@
                       ? h('button', { type: 'button', className: 'dshm-source-chip dshm-source-chip-from', title: t('favsTitle'), 'aria-label': t('favsTitle'), onClick: () => openSource(src) },
                         h(IconHeart, { size: 12 }), t('nowFromLikes'))
                       : null,
-                  h(LocalBadge, { t, item: track, likes, useLikes, useLibrary, download, useDownload, useIngest, showText: true })),
+                  h(LocalBadge, { t, item: track, likes, useLikes, useLibrary, download, useDownload, useIngest, showText: true }),
+                  player && player.setFocusMode
+                    ? h('button', {
+                        type: 'button',
+                        className: cx('dshm-chipbtn dshm-focus-pill', focusMode && 'dshm-chipbtn-on'),
+                        'aria-pressed': focusMode,
+                        title: t('focusModeHint'),
+                        onClick: () => player.setFocusMode(!focusMode),
+                      }, h(IconFocus, { size: 12 }), t(focusMode ? 'focusModeOn' : 'focusMode'))
+                    : null),
                 h('h2', { className: 'dshm-now-title' }, track.title || t('untitled')),
                 h('p', { className: 'dshm-now-sub dshm-ellipsis' },
                   h('button', {
@@ -137,7 +147,7 @@
             /* 三十八期：队列的形态键紧挨页签（与曲库同一枚 ListModeToggle） */
             activeRightTab === 'queue' ? h(ListModeToggle, { key: 'lm', t, listMode, onToggle: setListMode, compact: true }) : null,
             activeRightTab === 'lyrics'
-              ? h(LyricsPanel, { t, lyrics, player, useLyrics, usePlayer, bare: true })
+              ? h(LyricsPanel, { t, lyrics, player, amber, weatherNow, coverAccent, useLyrics, usePlayer, bare: true })
               : h('div', { className: 'dshm-queue' },
                   /* 0.8.23：无歌词自动切到队列时，修正入口不能跟着藏起来——队列顶上留一条「没找到歌词 · 重新查找 / 手动贴歌词」 */
                   lyricsEmpty && lyrSnap.data

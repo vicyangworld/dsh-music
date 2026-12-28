@@ -17,6 +17,7 @@ import { createLibrary } from '../bundle/host/library.js'
 import { createLikes } from '../bundle/host/likes.js'
 import { createPlaylists } from '../bundle/host/playlists.js'
 import { createHistory } from '../bundle/host/history.js'
+import { createAmber } from '../bundle/host/amber.js'
 import { createSettings } from '../bundle/host/settings.js'
 import { createAccounts } from '../bundle/host/accounts.js'
 import { createLikedSync } from '../bundle/host/liked-sync.js'
@@ -78,6 +79,7 @@ async function build(t, { starterCatalog = [], starterVerify = null, likedProvid
   await storage.ready
   const library = createLibrary({ storage, config: { directories: [{ source: 'test', path: music }] }, logger: quiet })
   const history = createHistory({ storage, library, logger: quiet })
+  const amber = createAmber({ storage, logger: quiet })
   const likes = createLikes({ storage, library, history, logger: quiet })
   const playlists = createPlaylists({ storage, library, history, logger: quiet })
   const settings = createSettings({ storage, logger: quiet })
@@ -113,12 +115,12 @@ async function build(t, { starterCatalog = [], starterVerify = null, likedProvid
   await library.scan()
   assert.equal(library.snapshot().tracks.length, 2, '夹具：曲库里有两条')
   const e = {
-    tmp, dataDir, music, extra, storage, library, history, likes, playlists, settings, accounts,
+    tmp, dataDir, music, extra, storage, library, history, amber, likes, playlists, settings, accounts,
     likedSync, appleSync, playback, diagnostics, download, preview, starter, onboarding, trash, updateCheck, platformReco,
   }
   e.ids = library.snapshot().tracks.map((x) => x.id).sort()
   e.stores = (over = {}) => ({
-    storage, library, likes, playlists, history, settings, accounts, likedSync, appleSync, playback,
+    storage, library, likes, playlists, history, amber, settings, accounts, likedSync, appleSync, playback,
     diagnostics, starter, download, preview, onboarding, trash, updateCheck, platformReco, ...over,
   })
   t.after(async () => {
@@ -137,6 +139,7 @@ async function seed(e) {
   await e.likes.setDislike({ trackId: b, disliked: true })
   await e.playlists.create({ title: '歌单一', items: [{ trackId: a, artist: '甲', title: '一' }] })
   await e.history.append({ trackId: a, completion: 1 })
+  await e.amber.add({ trackId: a, title: '一', artist: '甲', lyric: '测试句子' })
   await e.settings.set({ autoRescan: false })
   await e.accounts.set('netease', { uid: 'u1', nickname: '小杨', cookie: 'x' })
   await put(join(dataDir, 'downloads.json'), '{"runs":[]}')
@@ -368,15 +371,18 @@ await test('清「歌单」：文件没了、内存里的歌单和自增序号�
   assert.equal((await e.playlists.list()).map((p) => p.title).join(), '清完新建')
 })
 
-await test('清「播放与下载记录」：播放时间线和下载批次记录两个文件都走', async (t) => {
+await test('清「播放与下载记录」：播放时间线、声音琥珀和下载批次记录都走（内存 forget() 也调用）', async (t) => {
   const e = await build(t)
   const [a] = e.ids
   await e.history.append({ trackId: a, completion: 1 })
+  await e.amber.add({ trackId: a, title: '一', artist: '甲', lyric: '测试句子' })
   await put(join(e.dataDir, 'downloads.json'), '{"runs":[]}')
   assert.equal((await e.history.stats()).totalPlays, 1)
+  assert.equal((await e.amber.list()).total, 1)
   const r = await createDataMap(e.stores()).clear('history')
-  assert.deepEqual([r.cleared, r.removed.map((x) => x.path).sort()], ['history', ['downloads.json', 'history.jsonl']])
+  assert.deepEqual([r.cleared, r.removed.map((x) => x.path).sort()], ['history', ['amber.json', 'downloads.json', 'history.jsonl']])
   assert.equal((await e.history.stats()).totalPlays, 0)
+  assert.equal((await e.amber.list()).total, 0)
   assert.equal(await exists(join(e.dataDir, 'downloads.json')), false)
 })
 

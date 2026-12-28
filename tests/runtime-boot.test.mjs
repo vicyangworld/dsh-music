@@ -685,16 +685,18 @@ test('§4.5 清空一类（§4.2）端到端：真删文件、丢内存、自动
   assert.deepEqual(after.externalFetches, [])
 })
 
-test('§4.5 工具：挂上 tools 服务就注册两个，能调；没有这个服务就一个都不注册', async (t) => {
+test('§4.5 工具：挂上 tools 服务就注册五个（诊断 / 点歌 / 感官 / 策展 / 琥珀），能调；没有这个服务就一个都不注册', async (t) => {
   const app = boot()
   t.after(() => app.shutdown())
-  assert.deepEqual([...app.tools.keys()].sort(), ['music_control', 'music_diagnostics'])
+  assert.deepEqual([...app.tools.keys()].sort(), ['music_amber', 'music_context', 'music_control', 'music_curate', 'music_diagnostics'])
   for (const [name, tool] of app.tools) {
     assert.equal(tool.name, name)
     assert.equal(typeof tool.execute, 'function')
     assert.ok(tool.description && tool.description.length > 20, `${name} 要有像样的说明`)
     assert.equal(tool.parameters?.type, 'object', `${name} 的参数表`)
-    assert.ok(Array.isArray(tool.parameters.required) && tool.parameters.required.includes('action'), `${name} 必须要 action`)
+    if (name === 'music_diagnostics' || name === 'music_control' || name === 'music_amber') {
+      assert.ok(Array.isArray(tool.parameters.required) && tool.parameters.required.includes('action'), `${name} 必须要 action`)
+    }
     assert.equal(tool.output?.schema?.type, 'object', `${name} 的输出声明`)
     assert.deepEqual(tool.output.render({ text: '你好' }), [{ type: 'text', text: '你好' }])
   }
@@ -706,6 +708,9 @@ test('§4.5 工具：挂上 tools 服务就注册两个，能调；没有这个�
   assert.equal(miss.ok, false)
   assert.equal(miss.reason, 'not-found')
   assert.match(miss.text, /根本没有这首歌/)
+  const ctxTool = app.tools.get('music_context')
+  const ctxRes = await ctxTool.execute({})
+  assert.equal(ctxRes.ok, true)
   const diag = await app.tools.get('music_diagnostics').execute({ action: 'summary' })
   assert.ok(typeof diag?.text === 'string' && diag.text.length > 0)
   const after = await app.shutdown()

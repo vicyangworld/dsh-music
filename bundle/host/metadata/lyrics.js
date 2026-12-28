@@ -694,6 +694,31 @@ export function createLyricsPipeline({ library, cache, embedded, sidecar, logger
     return { ok: true }
   }
 
+  /** 仅本地瞬时读取歌词（缓存 → 同名 .lrc/.yrc/.qrc/.krc → 内嵌标签），绝不发网络请求；供 music_context 零延迟感知用。 */
+  async function peek(trackId, opts = {}) {
+    let record = resolveRecord(trackId, opts.artist ?? null, opts.title ?? null)
+    if ((!record || record.error) && (opts.artist || opts.title)) {
+      record = resolveSynthetic(`liked::${opts.artist ?? ''}::${opts.title ?? ''}`, opts.artist ?? null, opts.title ?? null)
+    }
+    if (!record || record.error) return null
+    const id = record.id
+    const meta = record.meta ?? {}
+    try {
+      const hit = await cache.readJson(cache.lyricsFile(id))
+      if (hit && (hit.picked || (hit.source && hit.source !== 'none'))) {
+        if (hit.source === 'instrumental' || hit.data) return cachedPayload(id, hit)
+      }
+    } catch { /* 读缓存失败忽略 */ }
+    if (record.filePath) {
+      const attempts = []
+      const fromSidecar = await useSidecar(record, meta, attempts).catch(() => null)
+      if (fromSidecar) return fromSidecar
+      const fromEmbedded = await useEmbedded(record, meta, attempts).catch(() => null)
+      if (fromEmbedded) return fromEmbedded
+    }
+    return null
+  }
+
   return {
     /** @returns 歌词载荷，或 {error:'notfound'|'unmatched'}（id 不在曲库、合成 id 也没对上）。 */
     async get(trackId, opts = {}) {
@@ -705,6 +730,7 @@ export function createLyricsPipeline({ library, cache, embedded, sidecar, logger
       inflight.set(key, job)
       return job
     },
+    peek,
     candidates,
     pick,
     edit,

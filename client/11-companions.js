@@ -104,16 +104,16 @@
 
     const FISH_PALETTES = Object.freeze({
       light: Object.freeze({
-        k: '#0b2e8a', b: '#1b5ffd', s: '#0f46d6', h: '#7fb0ff', u: '#eef4ff',
-        c: '#c8dafc', m: '#082575', t: '#5b92ff', w: '#ffffff', n: '#ffffff', p: '#bdd6f2',
+        k: 'rgba(15, 58, 168, 0.72)', b: '#2568ff', s: '#134be0', h: '#92beff', u: '#f2f6ff',
+        c: '#cfe0fc', m: '#0c3088', t: '#649aff', w: '#ffffff', n: '#ffffff', p: '#bdd6f2',
       }),
       darkDock: Object.freeze({
-        k: '#13348c', b: '#2b6fff', s: '#1750de', h: '#8ec2ff', u: '#dce9ff',
-        c: '#b2caf7', m: '#0a266e', t: '#6ba2ff', w: '#f4f8ff', n: '#eef6ff', p: '#8db4de',
+        k: 'rgba(104, 160, 255, 0.74)', b: '#2f74ff', s: '#1a56e8', h: '#96c8ff', u: '#dfecff',
+        c: '#b8cff8', m: '#0f2f7c', t: '#74abff', w: '#f5f9ff', n: '#eef6ff', p: '#8db4de',
       }),
       darkSwim: Object.freeze({
-        k: '#5c93ff', b: '#3b82ff', s: '#1f5be8', h: '#9accff', u: '#bdd4ff',
-        c: '#94b8f5', m: '#1a4299', t: '#7cb0ff', w: '#e6f0ff', n: '#e6f2ff', p: '#8db4de',
+        k: 'rgba(118, 174, 255, 0.56)', b: '#3c84ff', s: '#2260ea', h: '#a2d2ff', u: '#c4daff',
+        c: '#9ac0f8', m: '#1b47a4', t: '#82b6ff', w: '#eaf2ff', n: '#eaf3ff', p: '#8db4de',
       }),
     });
     const fishPalette = (dark, mode) => (!dark ? FISH_PALETTES.light : mode === 'swim' ? FISH_PALETTES.darkSwim : FISH_PALETTES.darkDock);
@@ -776,10 +776,10 @@
       ctx.fill();
       ctx.restore();
 
-      /* 身体深蓝外描边 */
+      /* 身体半透明质感描边 */
       bodyPath();
       ctx.strokeStyle = pal.k;
-      ctx.lineWidth = 1.25;
+      ctx.lineWidth = 0.95;
       ctx.stroke();
 
       /* 5. 右胸鳍（近侧，贴在肚皮右下方） */
@@ -792,7 +792,7 @@
       ctx.fillStyle = pal.b;
       ctx.fill();
       ctx.strokeStyle = pal.k;
-      ctx.lineWidth = 1.15;
+      ctx.lineWidth = 0.9;
       ctx.stroke();
 
       /* 6. 眼睛（睁眼大圆眼 + 双高光 / 眨眼弯弯笑眼）与开心笑嘴 */
@@ -868,7 +868,7 @@
       ctx.beginPath();
       ctx.ellipse(27.0, 14.9, 4.7, 5.2, -0.22, 0, Math.PI * 2);
       ctx.strokeStyle = pal.k;
-      ctx.lineWidth = 1.25;
+      ctx.lineWidth = 0.95;
       ctx.stroke();
       /* 蓝色圆形盖板 */
       ctx.beginPath();

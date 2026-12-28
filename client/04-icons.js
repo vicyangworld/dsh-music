@@ -203,4 +203,19 @@
       ['circle', { cx: 12, cy: 10.5, r: .9, ...FILLED }],
       ['circle', { cx: 14.8, cy: 10.5, r: .9, ...FILLED }],
     ]);
+    /* 专注心流态：内外双环共鸣 */
+    const IconFocus = makeIcon([
+      ['circle', { cx: 12, cy: 12, r: 8.2 }],
+      ['circle', { cx: 12, cy: 12, r: 3.4 }],
+    ]);
+    /* 声音琥珀：六边形结晶书签 */
+    const IconAmber = makeIcon([
+      ['path', { d: 'M12 3.2 18.6 7v10L12 20.8 5.4 17V7z' }],
+      ['path', { d: 'M12 8.2v7.6M8.7 10.1l6.6 3.8M15.3 10.1l-6.6 3.8' }],
+    ]);
+    /* 环境声场：微风细雨波纹 */
+    const IconWaves = makeIcon([
+      ['path', { d: 'M3.5 8.5c2.2-2 4.8-2 7 0s4.8 2 7 0 2.5-1 3-.5' }],
+      ['path', { d: 'M3.5 15.5c2.2-2 4.8-2 7 0s4.8 2 7 0 2.5-1 3-.5' }],
+    ]);
 

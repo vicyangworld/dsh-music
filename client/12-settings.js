@@ -537,6 +537,8 @@
       }, label);
       const crossfade = usePlayer((s) => s.crossfade || 0);
       const autoSkip = usePlayer((s) => s.autoSkip);
+      const focusMode = usePlayer((s) => !!s.focusMode);
+      const ambience = usePlayer((s) => s.ambience || 'off');
       const composerControls = useUi((s) => s.composerControls);
       const composerLyrics = useUi((s) => s.composerLyrics);
 
@@ -748,6 +750,33 @@
                 checked: autoSkip,
                 labelledBy: 'dshm-set-autoskip-label',
                 onChange: (val) => { player.setAutoSkip(val); },
+              }),
+            }),
+            h(SettingRow, {
+              label: t('focusModeLabel'),
+              labelId: 'dshm-set-focus-label',
+              desc: t('focusModeHint'),
+              control: h(SettingSwitch, {
+                checked: focusMode,
+                labelledBy: 'dshm-set-focus-label',
+                onChange: (val) => { if (player.setFocusMode) player.setFocusMode(val); },
+              }),
+            }),
+            h(SettingRow, {
+              label: t('ambienceTitle'),
+              labelId: 'dshm-set-ambience-label',
+              desc: t('ambienceHint'),
+              control: h(SettingSegmented, {
+                labelledBy: 'dshm-set-ambience-label',
+                value: ambience,
+                onChange: (m) => { if (player.setAmbience) player.setAmbience(m); },
+                options: [
+                  { value: 'off', label: t('ambienceOff') },
+                  { value: 'auto', label: t('ambienceAuto') },
+                  { value: 'rain', label: t('ambienceRain') },
+                  { value: 'snow', label: t('ambienceSnow') },
+                  { value: 'night', label: t('ambienceNight') },
+                ],
               }),
             }),
             h(SettingRow, {

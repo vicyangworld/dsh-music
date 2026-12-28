@@ -20,7 +20,7 @@ export const CATEGORIES = Object.freeze([
 const META = {
   likes: { label: '我喜欢', hint: '点过 ♥ 的歌、不喜欢的记录和「取消喜欢」名单。歌单和播放记录不受影响。' },
   playlists: { label: '歌单', hint: '自己建的和生成的歌单（含生成条件）。歌还在原处，只是列表没了。' },
-  history: { label: '播放与下载记录', hint: '播放时间线、播放次数和下载批次记录。已入库的歌不受影响。' },
+  history: { label: '播放与下载记录', hint: '播放时间线、播放次数、声音琥珀和下载批次记录。已入库的歌不受影响。' },
   reco: { label: '推荐页', hint: '推荐页看过的记录、状态和抓下来的榜单。下次打开重新拉。' },
   settings: { label: '偏好', hint: '主机设置回默认（自动重扫、新版本提示），播放器的界面和播放偏好回默认，上次查版本的结果清掉。' },
   cache: { label: '缓存', hint: '曲库索引（会自动重扫重建）、封面、歌手资料、试听缓存、上次播到哪、入库续跑清单和陈旧的临时文件。正在用的临时目录不动。' },
@@ -44,6 +44,7 @@ export const HOST_PATHS = Object.freeze([
   entry('likes.json', 'likes', '点过 ♥ 的歌、不喜欢的记录、取消喜欢名单'),
   entry('playlists.json', 'playlists', '歌单'),
   entry('history.jsonl', 'history', '播放时间线'),
+  entry('amber.json', 'history', '声音琥珀（收藏的歌词时刻卡片）'),
   entry('downloads.json', 'history', '下载批次记录'),
   entry('reco-history.json', 'reco', '推荐页看过的记录'),
   entry('reco-state.json', 'reco', '推荐页状态'),
@@ -320,6 +321,7 @@ export function createDataMap(stores = {}) {
     for (const id of target) {
       if (id === 'likes') await drop(() => stores.likes?.forget?.())
       if (id === 'playlists') await drop(() => stores.playlists?.forget?.())
+      if (id === 'history') await drop(() => stores.amber?.forget?.())
       if (id === 'settings') {
         await drop(() => stores.settings?.reset?.())
         await drop(() => stores.updateCheck?.reset?.())

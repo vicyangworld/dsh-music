@@ -85,6 +85,11 @@ let rptRatioDefault = null;
 let rptGuessDefault = null; /* 先猜后揭：ReportView 的 useState(null) 换成 { pick }（consume-once） */
 let rptPlDefault = null; /* 歌单卡：ReportView 的 useState(false) 换成 { id } / { error }（consume-once） */
 let memCardDefault = null; /* 路线图第三期：MemoriesBlock 卡片预览弹窗的选中组（consume-once） */
+let amberCardDefault = null; /* v0.9.0：AmberShelf 预览弹窗选中条（consume-once） */
+let mixtapeCardDefault = false; /* v0.9.0：PlaylistsSection Mixtape J-Card 预览弹窗（consume-once） */
+let plNewImportDefault = false; /* v0.9.0：PlaylistNewDialog 默认切到导入配方页签 */
+let plNewRecipeDefault = null; /* v0.9.0：PlaylistNewDialog 预填 Mixtape 配方字符串 */
+let plNewEmptySeen = 0;
 /* 微信交流群弹窗 test hook：模拟二维码图片 404 触发 onError 后的占位态 */
 let wechatQrFailedDefault = false;
 /* 推荐页 test hook：让 RecoView 的 axis 默认切到指定分区（consume-once） */
@@ -131,6 +136,8 @@ const React = {
     if (v === null && rptGuessDefault && hookCallerIs('useState', 'ReportView')) { v = rptGuessDefault; rptGuessDefault = null; }
     if (v === false && rptPlDefault && hookCallerIs('useState', 'ReportView')) { v = rptPlDefault; rptPlDefault = null; }
     if (v === null && memCardDefault && hookCallerIs('useState', 'MemoriesBlock')) { v = memCardDefault; memCardDefault = null; }
+    if (v === null && amberCardDefault && hookCallerIs('useState', 'AmberShelf')) { v = amberCardDefault; amberCardDefault = null; }
+    if (v === 'manual' && plNewImportDefault && hookCallerIs('useState', 'PlaylistNewDialog')) { v = 'import'; plNewImportDefault = false; plNewEmptySeen = 0; }
     if (v === false && wechatQrFailedDefault && hookCallerIs('useState', 'WechatGroupModal')) { v = true; wechatQrFailedDefault = false; }
     if (v === 'today' && recoAxisDefault && hookCallerIs('useState', 'RecoView')) { v = recoAxisDefault; recoAxisDefault = null; }
     /* 0.8.23 test hooks (consume-once; only meaningful when the panel / dialog is rendered in isolation) */
@@ -151,10 +158,15 @@ const React = {
       else if (libFalseSeen === 2 && playlistsNewDefault) { playlistsNewDefault = false; v = true; }
     }
     if (v === false && useStateInPlaylists) {
-      plFalseSeen = plFalseSeen >= 2 ? 1 : plFalseSeen + 1;
+      plFalseSeen = plFalseSeen >= 3 ? 1 : plFalseSeen + 1;
       if (plFalseSeen === 1 && playlistsAddDefault) { playlistsAddDefault = false; v = true; }
+      else if (plFalseSeen === 3 && mixtapeCardDefault) { mixtapeCardDefault = false; v = true; }
     }
-    if (v === '' && plNewTitle !== null && /PlaylistNewDialog/.test(new Error().stack || '')) { v = plNewTitle; plNewTitle = null; }
+    if (v === '' && hookCallerIs('useState', 'PlaylistNewDialog')) {
+      plNewEmptySeen = plNewEmptySeen >= 4 ? 1 : plNewEmptySeen + 1;
+      if (plNewEmptySeen === 1 && plNewTitle !== null) { v = plNewTitle; plNewTitle = null; }
+      else if (plNewEmptySeen === 3 && plNewRecipeDefault !== null) { v = plNewRecipeDefault; plNewRecipeDefault = null; }
+    }
     /* 十七期 test hook: 预置「音源候选弹窗」状态（setter 是 noop，异步 setState 后树不会自己变） */
     if (v === null && pickerDefault) v = pickerDefault;
     /* 设置页自己那个 useConfirm 的格子不算进名单（下面 §4.2 的钩子专管它），免得抢走弹窗那一串里的一个 */
@@ -652,7 +664,7 @@ const sandbox = { window: windowMock, localStorage, console, setTimeout, clearTi
   CustomEvent: class CustomEvent { constructor(type, init) { this.type = type; this.detail = init ? init.detail : undefined; } },
   document: { baseURI: 'dsh-app://app/', createElement: () => ({ setAttribute: noop, textContent: '', remove: noop }), head: { appendChild: noop }, addEventListener: noop, removeEventListener: noop,
     querySelector: () => null, activeElement: null },
-  Audio: AudioMock, TextEncoder, URL };
+  Audio: AudioMock, TextEncoder, TextDecoder, btoa, atob, URL };
 sandbox.globalThis = sandbox;
 vm.createContext(sandbox);
 vm.runInContext(src, sandbox, { filename: 'client/index.js' });
@@ -703,10 +715,11 @@ const useWarm = (sel) => {
   return sel(svcWarm ? svcWarm.source.getSnapshot() : { pending: {}, running: false });
 };
 const usePlaylists = (sel) => { const p = (services['music'] || {}).playlists; return sel(p ? p.source.getSnapshot() : { status: 'idle', playlists: [], error: null, generating: false, lastId: null }); };
+const useAmber = (sel) => { const a = (services['music'] || {}).amber; return sel(a ? a.source.getSnapshot() : { status: 'idle', items: [], saving: false, error: null }); };
 /* §3.17 在线歌单：默认一组都不出（没登录）；具体场景在 §3.17 段里临时换掉这个状态 */
 const onlineMockState = { loaded: true, providers: {}, open: null };
 const useOnline = (sel) => sel(onlineMockState);
-const hooks = { usePlayer, useLibrary, useLyrics, useUi, useHistory, useReco, usePlaylists, useDownload, useSync, useLikes, usePreview, useWarm, useArtistImages, useOnboarding, useOnline };
+const hooks = { usePlayer, useLibrary, useLyrics, useUi, useHistory, useReco, usePlaylists, useAmber, useDownload, useSync, useLikes, usePreview, useWarm, useArtistImages, useOnboarding, useOnline };
 const svc = services['music'] || services['shell.overlay'] || {};
 const music = comps['music'];
 const mini = comps['dsh-music.mini-player'];
@@ -6678,7 +6691,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       && src.includes("tabHeroScopePlaylist: 'a playlist'") && src.includes("tabHeroScopeLikes: 'liked songs'"));
     check('one shared TabHero skeleton: no per-tab hero component left (LibHero / RecoHero-on-likes gone), every tab passes covers + play (no primary / secondary props anywhere)',
       !/\bfunction LibHero\(/.test(src) && !/h\(RecoHero, \{\s*key: 'favs-hero'/.test(src) && (src.match(/\bh\(TabHero, \{/g) || []).length === 4
-      && /function TabHero\(\{ t, label, covers, title, sub, play \}\)/.test(src)
+      && /function TabHero\(\{ t, label, covers, title, sub, play, strip \}\)/.test(src)
       && (src.match(/\bplay: \{\s*active:/g) || []).length === 4 && !/\b(primary|secondary): \{ icon:/.test(src));
     playerSvc.playTracks = libKeep; playerSvc.playAll = realPlayAll;
     playlistsMock.list = []; playlistsMock.seq = 1;
@@ -8583,11 +8596,11 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       const gR = groups4[2] === 'dshm-pop-group dshm-pop-group-end' ? row4.children[2] : null;
       const labels4 = (node) => (node ? walk(node).filter((nd) => nd.type === 'button').map((b) => b.props['aria-label'] || ('[' + cls(b) + ']')) : []);
       const slidersIn = (node) => (node ? walk(node).filter((nd) => nd.type && nd.type.name === 'Slider').length : -1);
-      check('§3.7 改版（五）：工具行与走带行并成一行——页头 = 封面 / 歌名 / 歌手 + 右端操作簇（下载状态 / 删除本地文件 / ···）；那一行从左到右三组：喜欢 · 不喜欢 · 在播放列表中定位 · 定时停止 | 上一首 · 播放暂停 · 下一首 | 播放模式 · 静音 + 音量条（整行只有这一根滑杆）',
+      check('§3.7 改版（五）+ v0.9.0：工具行与走带行并成一行——页头 = 封面 / 歌名 / 歌手 + 右端操作簇（下载状态 / 删除本地文件 / ···）；那一行从左到右三组：喜欢 · 不喜欢 · 在播放列表中定位 · 专注开关 · 定时停止 | 上一首 · 播放暂停 · 下一首 | 播放模式 · 静音 + 音量条（整行只有这一根滑杆）',
         !!head4 && labels4(head4).join(',') === 'openNow,[dshm-pop-title],[dshm-mini-artist],deleteLocalBtn,miniMore'
         && has(head4, (nd) => cls(nd).split(' ').includes('dshm-pop-dl'))
         && !!row4 && (row4.children || []).length === 3
-        && labels4(gL).join(',') === 'likeBtn,dislikeBtn,composerLocate,sleepTitle' && slidersIn(gL) === 0
+        && labels4(gL).join(',') === 'likeBtn,dislikeBtn,composerLocate,focusMode,sleepTitle' && slidersIn(gL) === 0
         && labels4(gC).join(',') === 'prev,pause,next' && slidersIn(gC) === 0
         && labels4(gR).join(',') === 'modeOne,mute' && slidersIn(gR) === 1 && slidersIn(row4) === 1,
         JSON.stringify({ head: labels4(head4), groups: groups4, left: labels4(gL), mid: labels4(gC), right: labels4(gR), sliders: [slidersIn(gL), slidersIn(gC), slidersIn(gR)] }));
@@ -10984,6 +10997,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   sandbox.fetch = realFetch6;
   const zh = { setPlayTitle: '播放', setComposerTitle: '聊天栏集成', setLoudnessLabel: '响度均衡', setLoudnessOn: '开', setLoudnessOff: '关',
     setPlayAutoSkipLabel: '放不出来时自动跳下一首', setPlayAutoSkipHint: '播放失败 3 秒后自动跳下一首，连续失败两首则暂停。',
+    focusModeHint: 'focusModeHint', ambienceHint: 'ambienceHint',
     setComposerLabel: '在聊天输入框显示播放控制',
     setComposerHint: '在输入框旁显示播控图标，点击弹出迷你播控与歌词；开启后隐藏悬浮条。',
     setComposerLyricsLabel: '在聊天输入框上方显示歌词条',
@@ -11019,9 +11033,10 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     && !!loudSw1 && loudSw1.props['aria-checked'] === true && cls(loudSw1).includes('dshm-switch-on')
     && !statusOf(sec1), textOf(sec1).slice(0, 200));
   const hints1 = walk(sec1).filter((nd) => cls(nd).split(' ').includes('dshm-whint'));
-  check('设置页「播放与音效」页签只保留 4 项纯播放控件（自动跳曲 / 响度均衡 / 曲间衔接 / 均衡器），聊天栏集成归入「外观与集成」',
-    hints1.length === 4 && textOf(hints1[0]) === zh.setPlayAutoSkipHint && textOf(hints1[1]) === zh.setLoudnessHint
-    && textOf(hints1[2]) === zh.setFadeHint && textOf(hints1[3]) === zh.setEqHint,
+  check('设置页「播放与音效」页签保留 6 项纯播放控件（自动跳曲 / 专注模式 / 天气声场 / 响度均衡 / 曲间衔接 / 均衡器），聊天栏集成归入「外观与集成」',
+    hints1.length === 6 && textOf(hints1[0]) === zh.setPlayAutoSkipHint && textOf(hints1[1]) === zh.focusModeHint
+    && textOf(hints1[2]) === zh.ambienceHint && textOf(hints1[3]) === zh.setLoudnessHint
+    && textOf(hints1[4]) === zh.setFadeHint && textOf(hints1[5]) === zh.setEqHint,
     JSON.stringify(hints1.map(textOf)));
   const st = (loudState, name, want) => {
     const sec = playSec(setView(loudState)); const s2 = statusOf(sec);
@@ -12095,11 +12110,11 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     check(P + '文案：11 个 key 中英各一份', ['nowMotionTitle', 'fishStyleLabel', 'fishStyleHint', 'fishStyleClassic', 'fishStylePixel', 'fishStyleOff', 'nowMotionLabel', 'nowMotionHint', 'nowMotionStatic', 'nowMotionPixel', 'fishPokeAria']
       .every((k) => (src.match(new RegExp('\\b' + k + ": '[^']+',", 'g')) || []).length === 2));
     check(P + '样式：角落陪伴与游动层均区分 pixel 最近邻渲染，且暗色底有柔和轮廓外晕防吞边',
-      /\.dshm-now-motion\{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0;opacity:\.3;\}/.test(src)
-      && /\.dshm-now-motion\[data-dshm-motion="pixel"\] canvas\{image-rendering:pixelated;\}/.test(src)
-      && /\[data-ds-dark-theme\] \.dshm-now-motion\{opacity:\.38;\}/.test(src)
+      /\.dshm-now-motion\{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0;opacity:\.26;\}/.test(src)
+      && /\.dshm-now-motion\[data-dshm-motion="pixel"\] canvas\{image-rendering:pixelated;filter:none;\}/.test(src)
+      && /\[data-ds-dark-theme\] \.dshm-now-motion\{opacity:\.28;\}/.test(src)
       && /\.dshm-fish-dock\[data-dshm-fish-style="pixel"\] canvas\{image-rendering:pixelated;\}/.test(src)
-      && /\[data-ds-dark-theme\] \.dshm-fish-dock canvas\{filter:drop-shadow\(0 0 1px rgba\(140,192,255,\.72\)\)/.test(src));
+      && /\[data-ds-dark-theme\] \.dshm-fish-dock canvas\{filter:drop-shadow\(0 0 5px rgba\(110,168,255,\.28\)\) drop-shadow\(0 6px 14px rgba\(0,0,0,\.38\)\);\}/.test(src));
   } finally {
     sandbox.fetch = fetchKeepM;
     if (prefsKeepM == null) localStorage.removeItem('dsh-music.prefs'); else localStorage.setItem('dsh-music.prefs', prefsKeepM);
@@ -13496,6 +13511,91 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     check(P + '第三期第 4 步中英文案键成对齐全',
       ['memCardOpen', 'memCardTitle', 'memCardSub', 'memCardFoot', 'rptRatio', 'rptRatio45', 'rptRatio916', 'rptRatio11']
         .every((k) => (src.match(new RegExp('\\b' + k + ": '[^']+',", 'g')) || []).length === 2));
+
+    /* ---- v0.9.0 四幕冒烟：专注心流态、程序化天气声场、声音琥珀、Mixtape 配方、首屏呼吸条 ---- */
+    const playerSvc09 = (services['music'] || {}).player;
+    const prefsNow09 = () => JSON.parse(localStorage.getItem('dsh-music.prefs') || '{}');
+    playerSvc09.setFocusMode(true);
+    playerSvc09.setAmbience('auto');
+    playerSvc09.setWeatherScene('snow');
+    const st09 = playerSvc09.source.getSnapshot();
+    const ambKind09 = playerSvc09.rules.resolveAmbienceKind(st09.ambience, st09.weatherScene);
+    check('v0.9.0 专注态与程序化天气声场：setFocusMode/setAmbience 持久化且 auto+snow → snow',
+      st09.focusMode === true && st09.ambience === 'auto' && ambKind09 === 'snow'
+      && prefsNow09().focusMode === true && prefsNow09().ambience === 'auto');
+    playerSvc09.setFocusMode(false);
+    playerSvc09.setAmbience('off');
+    playerSvc09.setWeatherScene(null);
+
+    /* 首屏歌曲 tab 呼吸条：保留 dshm-libhero 骨架的同时挂上 dshm-libhero-strip 瘦身类 */
+    const keepTabStrip = libTabDefault;
+    libTabDefault = 'songs';
+    const libStripTree = expand(music({ ...baseProps, useUi: (sel) => sel({ ...uiStore.getSnapshot(), view: 'library', libTabWish: 'songs', firstRun: false }) }));
+    libTabDefault = keepTabStrip;
+    check('v0.9.0 曲库首屏呼吸条：歌曲 tab 挂 dshm-libhero-strip，保留四宫格播放键',
+      !!walk(libStripTree).find((n) => cls(n).includes('dshm-libhero-strip'))
+      && !!walk(libStripTree).find((n) => cls(n).includes('dshm-libhero-cover')));
+
+    /* 声音琥珀（Amber）：AmberShelf 渲染琥珀卡片 + 打开 CardPreviewModal 输出 kind="amber" 合法 XML */
+    const amberSvc = (services['music'] || {}).amber;
+    const keepAmber = amberSvc.source.getSnapshot();
+    const amberItem = {
+      id: 'amb_smoke_1', createdAt: Date.now(), trackId: 't1', title: '晴天', artist: '周杰伦', album: '叶惠美',
+      lyric: '故事的小黄花', trans: 'Little yellow flowers', note: '凌晨两点修完 bug', timeSec: 12,
+      weather: { scene: 'snow', label: 'snow' },
+    };
+    amberSvc.source.set({ status: 'ready', items: [amberItem], saving: false, error: null });
+    amberCardDefault = amberItem;
+    const amberTree = expand(music({ ...baseProps, useHistory: (sel) => sel(histSvc.source.getSnapshot()), useUi: (sel) => sel({ ...uiStore.getSnapshot(), view: 'history', firstRun: false }) }));
+    const amberCardBtn = walk(amberTree).find((n) => cls(n).includes('dshm-amber-card'));
+    const amberModal = walk(amberTree).find((n) => cls(n).includes('dshm-mem-card-modal'));
+    const amberCardEl = amberModal ? walk(amberModal).find((n) => cls(n).split(' ').includes('dshm-rpt-card')) : null;
+    const amberSvg = amberCardEl && amberCardEl.props.dangerouslySetInnerHTML ? String(amberCardEl.props.dangerouslySetInnerHTML.__html) : '';
+    amberSvc.source.set(keepAmber);
+    check('v0.9.0 声音琥珀书页卡：AmberShelf 渲染且预览 Modal 输出合法 XML（含歌词与笔记）',
+      !!amberCardBtn && !!amberCardEl && amberSvg.includes('dshm-rptk-k-amber') && amberSvg.includes('故事的小黄花') && amberSvg.includes('凌晨两点修完 bug') && wellFormedXml(amberSvg) === '',
+      amberSvg ? wellFormedXml(amberSvg) : 'no amberSvg');
+
+    /* Mixtape J-Card 预览 + 无后端配方码（DSHM-MIX-v1）复制与导入匹配本地曲库 */
+    const mixPl = {
+      id: 'pl_mix_09', title: '深夜编码心流', desc: '留一盏暖灯', source: 'generate', durationMs: 3600000,
+      items: [{ trackId: 't1', title: '晴天', artist: '周杰伦', album: '叶惠美', durationMs: 269000 }],
+    };
+    const keepNav = sandbox.navigator;
+    const copiedCodes = [];
+    sandbox.navigator = { clipboard: { writeText: async (txt) => { copiedCodes.push(txt); } } };
+    const keepTab09 = libTabDefault;
+    libTabDefault = 'playlists';
+    playlistsOpenDefault = { id: mixPl.id, data: mixPl };
+    mixtapeCardDefault = true;
+    const mixTree = expand(music({ ...baseProps, useUi: (sel) => sel({ ...uiStore.getSnapshot(), view: 'library', libTabWish: 'playlists', playlistOpenId: mixPl.id, firstRun: false }) }));
+    const mixModal = walk(mixTree).find((n) => cls(n).includes('dshm-mem-card-modal'));
+    const mixCardEl = mixModal ? walk(mixModal).find((n) => cls(n).split(' ').includes('dshm-rpt-card')) : null;
+    const mixSvg = mixCardEl && mixCardEl.props.dangerouslySetInnerHTML ? String(mixCardEl.props.dangerouslySetInnerHTML.__html) : '';
+    const mixCopyBtn = mixModal ? walk(mixModal).find((n) => n.type === 'button' && textOf(n).includes('mixtapeCopyCode')) : null;
+    if (mixCopyBtn && mixCopyBtn.props.onClick) { await mixCopyBtn.props.onClick(); await tick(); }
+    const exportedCode = copiedCodes[0] || '';
+    /* 将配方字符串填回新建弹窗「导入 Mixtape」页签并提交，断言命中本地曲库并创建歌单 */
+    const keepLibState = libState;
+    libState = { ...libState, tracks: [{ id: 't1', title: '晴天', artist: '周杰伦', album: '叶惠美', duration: 269 }] };
+    playlistsMock.tracks = libState.tracks;
+    libTabDefault = 'playlists';
+    playlistsNewDefault = true;
+    plNewImportDefault = true;
+    plNewRecipeDefault = exportedCode;
+    const importTree = expand(music({ ...baseProps, useUi: (sel) => sel({ ...uiStore.getSnapshot(), view: 'library', libTabWish: 'playlists', firstRun: false }) }));
+    const importSubmit = walk(importTree).find((n) => n.type === 'button' && textOf(n).includes('mixtapeImportBtn'));
+    const plBefore = playlistsMock.list.length;
+    if (importSubmit && importSubmit.props.onClick) { await importSubmit.props.onClick(); await tick(); }
+    const plCreated = playlistsMock.list[playlistsMock.list.length - 1];
+    libTabDefault = keepTab09;
+    libState = keepLibState;
+    sandbox.navigator = keepNav;
+    check('v0.9.0 Mixtape J-Card 与无后端配方码：合法 XML + 复制 DSHM-MIX-v1 并导入命中本地曲库',
+      !!mixCardEl && mixSvg.includes('dshm-rptk-k-mixtape') && mixSvg.includes('深夜编码心流') && wellFormedXml(mixSvg) === ''
+      && exportedCode.startsWith('DSHM-MIX-v1:')
+      && playlistsMock.list.length === plBefore + 1 && !!plCreated && plCreated.title === '深夜编码心流' && plCreated.items.some((x) => x.trackId === 't1'),
+      JSON.stringify({ xml: wellFormedXml(mixSvg), codePrefix: exportedCode.slice(0, 14), created: plCreated }));
   } finally {
     sandbox.document.createElement = keepCE;
     sandbox.document.body = keepBody;

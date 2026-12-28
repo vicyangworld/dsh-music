@@ -378,7 +378,8 @@ export function createPlaylists({ storage, library, history, discover = null, no
     // 展示用偏好：标签换成中文词，去重；语言单独一项
     const prefTags = [...new Set(params.wantedGenres.filter((g) => !TAG_LANG[g]).map((g) => params.tagLabels?.[g] ?? g))]
     const pref = [...prefTags, ...(params.language ? [params.language.label] : [])].join(' / ')
-    const desc = [
+    const customDesc = typeof body.linerNotes === 'string' ? body.linerNotes.trim().slice(0, 260) : ''
+    const autoDesc = [
       `${items.length} 首 · 约 ${mins} 分钟`,
       ordered.counts.core - unplayed ? `常听 ${ordered.counts.core - unplayed} 首` : '',
       unplayed ? `没听过 ${unplayed} 首` : '',
@@ -387,7 +388,9 @@ export function createPlaylists({ storage, library, history, discover = null, no
       pref ? `偏好「${pref}」` : '',
       params.era?.length ? '年代偏好暂无法在本地曲库识别' : '',
     ].filter(Boolean).join(' · ')
-    const title = `${params.label} · ${params.durationMin} 分钟`
+    const desc = customDesc ? `${customDesc}（${items.length} 首 · 约 ${mins} 分钟）` : autoDesc
+    const customTitle = typeof body.title === 'string' ? body.title.trim().slice(0, 80) : ''
+    const title = customTitle || `${params.label} · ${params.durationMin} 分钟`
     const playlist = await create({ title, desc, items, source: 'generate', params: { ...params, styleTerms: undefined, scene: undefined, era: undefined } })
     warn?.(`dsh-music: 生成歌单 ${playlist.id}「${title}」${items.length} 首/${mins} 分钟（候选 ${candidates.length}，估算 ${estCount} 首，均长 ${Math.round(avgMs / 1000)}s，截断 ${ordered.truncated}）`)
     return playlist

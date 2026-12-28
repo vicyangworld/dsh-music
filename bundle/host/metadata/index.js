@@ -75,13 +75,22 @@ function sendFixResult(res, result) {
   return sendJson(res, 400, { error: result.error, message: result.message ?? '请求不完整' })
 }
 
-export function registerMetadataRoutes(webServer, { library, storage, logger, config = {} }) {
-  const warn = (msg) => logger?.warn?.(msg)
+export function createMetadataServices({ library, storage, logger, config = {} }) {
   const cache = createMetadataCache(storage.dataDir)
   const embedded = createEmbeddedLyrics(config)
   const sidecar = createSidecarLyrics()
   const lyrics = createLyricsPipeline({ library, cache, embedded, sidecar, logger })
   const artist = createArtistContent({ cache, logger })
+  return { cache, lyrics, artist }
+}
+
+export function registerMetadataRoutes(webServer, { library, storage, logger, config = {}, lyrics: injectedLyrics = null, artist: injectedArtist = null }) {
+  const warn = (msg) => logger?.warn?.(msg)
+  const services = (!injectedLyrics || !injectedArtist)
+    ? createMetadataServices({ library, storage, logger, config })
+    : null
+  const lyrics = injectedLyrics || services.lyrics
+  const artist = injectedArtist || services.artist
   const disposers = []
 
   disposers.push(

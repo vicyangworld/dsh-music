@@ -792,18 +792,19 @@
 [data-ds-dark-theme] .dshm-bg[data-dshm-bg="logo"]{background:radial-gradient(120% 95% at 88% 104%,color-mix(in srgb,#2c72ff 36%,transparent) 0%,color-mix(in srgb,#1a5bf6 18%,transparent) 54%,color-mix(in srgb,#1a5bf6 8%,transparent) 100%);}
 /* 三套非海蓝预设全部重做：色彩浓度从 6–20% 提到 40–60%，色块位置从「藏在角外」改成铺进画面，
    暗色（宿主 body[data-ds-dark-theme]）单独再提一档，不然深底会把颜色吸掉。 */
-/* 独立小蓝鱼·正在播放页游动层（原画风与像素风共用同一坐标与尺寸，浅/暗主题双调色板 + 暗色柔光防吞边，不挡歌词） */
-.dshm-now-motion{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0;opacity:.3;}
-.dshm-now-motion canvas{display:block;}
-.dshm-now-motion[data-dshm-motion="pixel"] canvas{image-rendering:pixelated;}
-[data-ds-dark-theme] .dshm-now-motion{opacity:.38;}
-[data-ds-dark-theme] .dshm-now-motion canvas{filter:drop-shadow(0 0 1.5px rgba(140,192,255,.55));}
-/* 独立小蓝鱼·角落陪伴层（原画风与像素风严格同尺寸 88×54px 鱼体 + 上方气泡/音符区，实体质感、浅暗一致、仅鱼身热区可点） */
-.dshm-fish-dock{position:absolute;right:14px;bottom:84px;z-index:2;width:112px;height:88px;pointer-events:none;user-select:none;transition:transform .2s ease;}
+/* 独立小蓝鱼·正在播放页游动层（原画风与像素风共用同一坐标与尺寸，水中光影柔化不抢歌词） */
+.dshm-now-motion{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0;opacity:.26;}
+.dshm-now-motion canvas{display:block;filter:blur(.25px);}
+.dshm-now-motion[data-dshm-motion="pixel"] canvas{image-rendering:pixelated;filter:none;}
+[data-ds-dark-theme] .dshm-now-motion{opacity:.28;}
+[data-ds-dark-theme] .dshm-now-motion canvas{filter:blur(.25px) drop-shadow(0 0 2px rgba(140,192,255,.45));}
+[data-ds-dark-theme] .dshm-now-motion[data-dshm-motion="pixel"] canvas{filter:drop-shadow(0 0 1.5px rgba(140,192,255,.42));}
+/* 独立小蓝鱼·角落陪伴层（原画风与像素风严格同尺寸 88×54px 鱼体 + 琉璃质感，浅暗一致、仅鱼身热区可点） */
+.dshm-fish-dock{position:absolute;right:14px;bottom:84px;z-index:2;width:112px;height:88px;pointer-events:none;user-select:none;opacity:.92;transition:transform .2s ease,opacity .2s ease;}
 .dshm-fish-dock[data-dshm-no-bar="true"]{bottom:18px;}
-.dshm-fish-dock canvas{display:block;width:112px;height:88px;filter:drop-shadow(0 4px 10px rgba(15,70,214,.22));}
+.dshm-fish-dock canvas{display:block;width:112px;height:88px;filter:drop-shadow(0 6px 14px rgba(26,91,246,.16));}
 .dshm-fish-dock[data-dshm-fish-style="pixel"] canvas{image-rendering:pixelated;}
-[data-ds-dark-theme] .dshm-fish-dock canvas{filter:drop-shadow(0 0 1px rgba(140,192,255,.72)) drop-shadow(0 5px 12px rgba(0,0,0,.44));}
+[data-ds-dark-theme] .dshm-fish-dock canvas{filter:drop-shadow(0 0 5px rgba(110,168,255,.28)) drop-shadow(0 6px 14px rgba(0,0,0,.38));}
 .dshm-fish-dock-hit{position:absolute;right:8px;bottom:4px;width:88px;height:54px;padding:0;border:0;background:transparent;pointer-events:auto;cursor:pointer;border-radius:26px;}
 .dshm-fish-dock-hit:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;}
 .dshm-fish-dock:has(.dshm-fish-dock-hit:hover){transform:translateY(-2px);}
@@ -1668,6 +1669,16 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 .dshm-libhero-grid{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:3px;width:100%;height:100%;}
 .dshm-libhero-cell{display:flex;align-items:center;justify-content:center;min-width:0;min-height:0;overflow:hidden;background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-tertiary);}
 .dshm-libhero-cell .dshm-tile{border-radius:0;border:0;}
+/* v0.9.0 首屏呼吸感：歌曲 tab 顶栏收敛成轻磨砂条（保留完整四宫格播放键，高度减半把首屏还给歌曲列表） */
+.dshm-libhero-strip{padding:10px 14px;gap:14px;border-radius:14px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 76%,transparent);border:1px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-primary);}
+.dshm-libhero-strip::after{background:linear-gradient(100deg,color-mix(in srgb,var(--dsw-alias-bg-layer-1) 86%,transparent) 0%,color-mix(in srgb,var(--dsw-alias-bg-layer-1) 66%,transparent) 100%);}
+.dshm-libhero-strip .dshm-hero-bg{opacity:.22;filter:blur(26px) saturate(1.25);}
+.dshm-libhero-strip .dshm-hero-in{gap:14px;}
+.dshm-libhero-strip .dshm-hero-cover{width:58px;height:58px;border-radius:10px;box-shadow:0 4px 12px var(--dsw-alias-bg-mask-1);}
+.dshm-libhero-strip .dshm-hero-text{flex-direction:row;align-items:baseline;flex-wrap:wrap;gap:4px 10px;}
+.dshm-libhero-strip .dshm-hero-kicker{color:var(--dsw-alias-label-tertiary);}
+.dshm-libhero-strip .dshm-hero-title{font-size:17px;line-height:1.3;color:var(--dsw-alias-label-primary);}
+.dshm-libhero-strip .dshm-hero-sub{font-size:12.5px;color:var(--dsw-alias-label-secondary);}
 .dshm-row-why{color:var(--dsw-alias-label-tertiary);}
 .dshm-row-current .dshm-row-why{color:var(--dsw-alias-brand-text);}
 /* 0.8.23 歌词修正弹窗 + 面板入口 */
@@ -1899,3 +1910,24 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
   .dshm-st-kpis{grid-template-columns:repeat(2,minmax(0,1fr));}
   .dshm-st-spark,.dshm-st-move{display:none;}
 }
+/* v0.9.0 专注心流态 + 声音琥珀 */
+.dshm-panel[data-dshm-focus="on"] .dshm-weather{opacity:.52;}
+.dshm-panel[data-dshm-focus="on"] .dshm-fish-dock{opacity:.68;}
+.dshm-panel[data-dshm-focus="on"] .dshm-now-motion{opacity:.18;}
+.dshm-focus-pill{font-size:11.5px;gap:5px;border-radius:99px;padding:3px 10px;}
+.dshm-amber-trigger{display:inline-flex;align-items:center;gap:4px;font-size:11px;line-height:16px;padding:1px 8px;border-radius:99px;margin-left:2px;}
+.dshm-amber-modal{width:min(460px,calc(100% - 32px));display:flex;flex-direction:column;gap:10px;}
+.dshm-amber-preview{padding:14px 16px;border-radius:12px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-2) 72%,transparent);border:1px solid var(--dsw-alias-border-l1);}
+.dshm-amber-quote{margin:0;font-size:15px;font-weight:600;line-height:1.5;color:var(--dsw-alias-label-primary);}
+.dshm-amber-trans{margin:6px 0 0;font-size:12.5px;line-height:1.4;color:var(--dsw-alias-label-secondary);}
+.dshm-amber-by{margin-top:8px;font-size:12px;color:var(--dsw-alias-label-tertiary);}
+.dshm-amber-shelf{display:flex;flex-direction:column;gap:10px;margin:14px 0 0;padding:12px 14px;border-radius:16px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 66%,transparent);border:1px solid var(--dsw-alias-border-l1);}
+.dshm-amber-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;}
+.dshm-amber-card{display:flex;flex-direction:column;gap:6px;padding:11px 12px;border-radius:12px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-2) 64%,transparent);border:1px solid var(--dsw-alias-border-l1);cursor:pointer;transition:border-color .15s,background .15s;}
+.dshm-amber-card:hover{border-color:var(--dsw-alias-border-l2);background:color-mix(in srgb,var(--dsw-alias-bg-layer-2) 92%,transparent);}
+.dshm-amber-card-top{display:flex;align-items:center;justify-content:space-between;gap:6px;}
+.dshm-amber-card-date{font-size:11px;color:var(--dsw-alias-label-tertiary);}
+.dshm-amber-card-quote{margin:0;font-size:13px;font-weight:600;line-height:1.45;color:var(--dsw-alias-label-primary);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.dshm-amber-card-note{margin:0;font-size:11.5px;color:var(--dsw-alias-brand-text);}
+.dshm-amber-card-foot{display:flex;align-items:center;gap:7px;margin-top:auto;padding-top:4px;font-size:11.5px;color:var(--dsw-alias-label-secondary);}
+.dshm-amber-card-foot>span{flex:1;min-width:0;}

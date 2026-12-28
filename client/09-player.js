@@ -15,6 +15,15 @@
     const LOUD_K_OFFSET_DB = -0.691;     // ITU-R BS.1770-4 K 加权在 997 Hz 的归一化补偿
     const LOUD_BLOCK_SEC = 0.4;          // 一块 0.4 秒：比这短的瞬时不左右整体响度
     const dbToGain = (db) => Math.pow(10, db / 20);
+    const AMBIENCE_MODES = Object.freeze(['off', 'auto', 'rain', 'snow', 'night']);
+    function resolveAmbienceKind(mode, weatherScene) {
+      if (mode === 'rain' || mode === 'snow' || mode === 'night') return mode;
+      if (mode !== 'auto') return 'off';
+      if (weatherScene === 'rain' || weatherScene === 'storm') return 'rain';
+      if (weatherScene === 'snow') return 'snow';
+      if (weatherScene === 'moon' || weatherScene === 'mist' || weatherScene === 'overcast') return 'night';
+      return 'off';
+    }
 
     /* ── §3.10 均衡器（十段，31 Hz – 16 kHz）——只借 dsh-music-panel 的形状（频点、±12 dB、预设品类），代码自己写 ──
      * 频点照倍频程排：第一段低搁架、最后一段高搁架、中间 peaking（RBJ cookbook 的系数，Web Audio 的 BiquadFilterNode 就是它；
@@ -374,6 +383,10 @@
         /* 响度均衡：开关存在偏好里（loudness），状态给设置页显示（idle 没接管 / waiting 等页面被点一下 / active 正在补 / unavailable 这个环境用不了） */
         loudnessEnabled: prefs.loudness !== false,
         loudness: { state: 'idle', measuredDb: null, gainDb: 0, peakDb: null, saved: Object.keys(loudRecs.recs).length, from: null }, /* from：这个数从哪来（record 自己量的 / tag 文件标签 / null 现场量的） */
+        /* v0.9.0：专注心流态与程序化天气声场（随歌呼吸退让） */
+        focusMode: prefs.focusMode === true,
+        ambience: AMBIENCE_MODES.includes(prefs.ambience) ? prefs.ambience : 'off',
+        weatherScene: null,
       });
 
       const hasAudio = typeof Audio !== 'undefined';
@@ -1694,8 +1707,22 @@
           } : {}),
           ...extra,
         };
-        /* 当前这首不是库里的（在线 / 试听）→ 报 null：主机只认曲库 id，带上去整份上报都会被退回 */
-        const patch = { ...merged, trackId: merged.trackId && isLibraryId(merged.trackId) ? merged.trackId : null };
+        /* 当前这首不是库里的（在线 / 试听）→ 报 null：主机只认曲库 id，带上去整份上报都会被退回；
+         * nowMeta 仅在主机内存保留，让 music_context 感知未入库在线曲与专注/声场态 */
+        const nowMeta = s.track
+          ? {
+              id: s.track.id || null,
+              title: s.track.title || '',
+              artist: s.track.artist || '',
+              album: s.track.album || '',
+              duration: Number(s.track.duration) > 0 ? Number(s.track.duration) : null,
+              coverUrl: s.track.coverUrl || null,
+              onlineSource: s.track.onlineSource || null,
+              focusMode: !!s.focusMode,
+              ambience: resolveAmbienceKind(s.ambience, s.weatherScene),
+            }
+          : null;
+        const patch = { ...merged, trackId: merged.trackId && isLibraryId(merged.trackId) ? merged.trackId : null, ...(light ? {} : { nowMeta }) };
         api.playback(patch, opts).catch(() => { /* Host not installed yet — local playback still works */ });
       }
 
@@ -2138,6 +2165,7 @@
         set({ volume });
         applyVolume();
         writePrefs({ volume });
+        syncAmbienceAudio();
       }
 
       function toggleMute() {
@@ -2145,6 +2173,113 @@
         if (audio) audio.muted = muted;
         set({ muted });
         writePrefs({ muted });
+        syncAmbienceAudio();
+      }
+
+      /* ── v0.9.0 程序化天气声场引擎（纯 Web Audio 数学合成，零音频素材体积） ──
+       * 播放中音乐响度升高时，环境声自动柔和退让 ~40%；间奏或暂停时温柔浮上来。 */
+      let ambCtx = null;
+      let ambNodes = null;
+      let ambKind = 'off';
+      function stopAmbienceAudio() {
+        if (!ambNodes) return;
+        try { ambNodes.src.stop(); } catch { /* ignore */ }
+        try { ambNodes.src.disconnect(); ambNodes.f1.disconnect(); ambNodes.f2.disconnect(); ambNodes.gain.disconnect(); } catch { /* ignore */ }
+        ambNodes = null;
+        ambKind = 'off';
+      }
+      function ensureAmbienceNodes(kind) {
+        if (!AudioCtor || disposed) return null;
+        const ctx = actx || ambCtx || new AudioCtor({ latencyHint: 'playback' });
+        if (!actx && !ambCtx) ambCtx = ctx;
+        if (ctx.state === 'suspended' && ctx.resume) ctx.resume().catch(() => {});
+        if (ambNodes && ambKind === kind && ambNodes.ctx === ctx) return ambNodes;
+        stopAmbienceAudio();
+        const sr = ctx.sampleRate || 48000;
+        const len = sr * 3;
+        const buf = ctx.createBuffer(1, len, sr);
+        const data = buf.getChannelData(0);
+        let b0 = 0, b1 = 0, b2 = 0, last = 0;
+        for (let i = 0; i < len; i += 1) {
+          const w = Math.random() * 2 - 1;
+          b0 = 0.99765 * b0 + w * 0.099046;
+          b1 = 0.96300 * b1 + w * 0.2965164;
+          b2 = 0.57000 * b2 + w * 1.0526913;
+          const pink = (b0 + b1 + b2 + w * 0.1848) * 0.16;
+          last = (last + 0.025 * w) / 1.025;
+          data[i] = kind === 'night' ? last * 1.8 : kind === 'snow' ? pink * 0.72 + last * 0.55 : pink;
+        }
+        /* 3 秒环尾淡接，消除循环边界咔哒 */
+        const seam = Math.min(2048, Math.floor(len / 8));
+        for (let i = 0; i < seam; i += 1) {
+          const k = i / seam;
+          data[i] = data[i] * k + data[len - seam + i] * (1 - k);
+        }
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        src.loop = true;
+        const f1 = ctx.createBiquadFilter();
+        const f2 = ctx.createBiquadFilter();
+        if (kind === 'rain') {
+          f1.type = 'bandpass'; f1.frequency.value = 1150; f1.Q.value = 0.55;
+          f2.type = 'lowpass'; f2.frequency.value = 3400;
+        } else if (kind === 'snow') {
+          f1.type = 'bandpass'; f1.frequency.value = 480; f1.Q.value = 0.7;
+          f2.type = 'lowpass'; f2.frequency.value = 1350;
+        } else {
+          f1.type = 'lowpass'; f1.frequency.value = 360;
+          f2.type = 'highpass'; f2.frequency.value = 55;
+        }
+        const gain = ctx.createGain();
+        gain.gain.value = 0;
+        src.connect(f1); f1.connect(f2); f2.connect(gain); gain.connect(ctx.destination);
+        src.start();
+        ambKind = kind;
+        ambNodes = { ctx, src, f1, f2, gain };
+        return ambNodes;
+      }
+      function syncAmbienceAudio(allowCreate = false) {
+        const s = snap();
+        const kind = resolveAmbienceKind(s.ambience, s.weatherScene);
+        if (kind === 'off' || s.muted || disposed) {
+          if (ambNodes) {
+            try { ambNodes.gain.gain.setTargetAtTime(0, ambNodes.ctx.currentTime, 0.15); } catch { /* ignore */ }
+            setTimeout(() => { if (resolveAmbienceKind(snap().ambience, snap().weatherScene) === 'off') stopAmbienceAudio(); }, 450);
+          }
+          return;
+        }
+        if (!allowCreate && !ambNodes && !s.playing) return;
+        let nodes = null;
+        try { nodes = ensureAmbienceNodes(kind); } catch { nodes = null; }
+        if (!nodes) return;
+        const db = s.loudness && Number.isFinite(s.loudness.measuredDb) ? s.loudness.measuredDb : -14;
+        const energyDuck = s.playing ? Math.max(0.45, Math.min(0.72, 0.62 - (db + 14) * 0.02)) : 1;
+        const base = kind === 'rain' ? 0.048 : kind === 'snow' ? 0.042 : 0.036;
+        const focusBoost = s.focusMode ? 1.15 : 1;
+        const target = Math.min(0.08, base * s.volume * energyDuck * focusBoost);
+        try { nodes.gain.gain.setTargetAtTime(target, nodes.ctx.currentTime, 0.35); } catch { /* ignore */ }
+      }
+      function setAmbience(mode) {
+        const next = AMBIENCE_MODES.includes(mode) ? mode : 'off';
+        if (next === snap().ambience) return;
+        set({ ambience: next });
+        writePrefs({ ambience: next });
+        syncAmbienceAudio(true);
+        syncHost({}, { keepalive: false }, true);
+      }
+      function setWeatherScene(scene) {
+        const next = typeof scene === 'string' && scene ? scene : null;
+        if (next === snap().weatherScene) return;
+        set({ weatherScene: next });
+        syncAmbienceAudio(false);
+      }
+      function setFocusMode(on) {
+        const next = !!on;
+        if (next === snap().focusMode) return;
+        set({ focusMode: next });
+        writePrefs({ focusMode: next });
+        syncAmbienceAudio(next);
+        syncHost({}, { keepalive: false }, true);
       }
 
       /* ================================================================
@@ -2348,9 +2483,9 @@
             publishCard();
           });
         }
-        listen(el, 'play', () => { if (el !== audio || awaitingSrc) return; suppressPause = false; set({ playing: true, error: null }); loudOnPlay(); });
-        listen(el, 'pause', () => { if (el !== audio || awaitingSrc || suppressPause) return; wantPlay = false; if (fade) stopFade(true); set({ playing: false }); flushLoudness(); stopProgress(); reportProgress('paused'); scheduleArm(); /* §3.9：暂停了就不留装着歌的备用元素 */ });
-        listen(el, 'playing', () => { if (el !== audio || awaitingSrc) return; suppressPause = false; failStreak = 0; startPlaySession(snap().track); set({ playing: true, loading: false, error: null, errorCase: null, soundSeq: (snap().soundSeq || 0) + 1 }); publishCard(); loudOnPlay(); startProgress(); reportProgress('playing'); }); /* 出声了：上一次的失败结论作废；顺带记下这一段播放的开始时刻 */
+        listen(el, 'play', () => { if (el !== audio || awaitingSrc) return; suppressPause = false; set({ playing: true, error: null }); loudOnPlay(); syncAmbienceAudio(true); });
+        listen(el, 'pause', () => { if (el !== audio || awaitingSrc || suppressPause) return; wantPlay = false; if (fade) stopFade(true); set({ playing: false }); flushLoudness(); stopProgress(); reportProgress('paused'); scheduleArm(); syncAmbienceAudio(false); /* §3.9：暂停了就不留装着歌的备用元素 */ });
+        listen(el, 'playing', () => { if (el !== audio || awaitingSrc) return; suppressPause = false; failStreak = 0; startPlaySession(snap().track); set({ playing: true, loading: false, error: null, errorCase: null, soundSeq: (snap().soundSeq || 0) + 1 }); publishCard(); loudOnPlay(); startProgress(); reportProgress('playing'); syncAmbienceAudio(true); }); /* 出声了：上一次的失败结论作废；顺带记下这一段播放的开始时刻 */
         listen(el, 'waiting', () => { if (el !== audio) return; set({ loading: true }); });
         listen(el, 'canplay', () => { if (el !== audio || awaitingSrc) return; set({ loading: false }); });
         listen(el, 'ended', () => { if (el !== audio || awaitingSrc) return; wantPlay = false; flushLoudness(); advance(true); });
@@ -2395,6 +2530,8 @@
         for (const fn of cleanups.splice(0)) { try { fn(); } catch { /* ignore */ } }
         for (const el of [...elCleanups.keys()]) unbind(el); /* 主元素、备用元素、池里的：监听全摘 */
         if (audio) { audio.pause(); audio.removeAttribute('src'); audio.load(); }
+        stopAmbienceAudio();
+        if (ambCtx) { try { const p = ambCtx.close(); if (p && p.catch) p.catch(() => {}); } catch { /* ignore */ } ambCtx = null; }
         if (actx) { try { const p = actx.close(); if (p && p.catch) p.catch(() => {}); } catch { /* ignore */ } actx = null; }
         detachGraph();
         if (duckTimer) { clearTimeout(duckTimer); duckTimer = null; }
@@ -2426,6 +2563,9 @@
         setEqOn,
         setEqBands,
         setEqPreset,
+        setFocusMode,
+        setAmbience,
+        setWeatherScene,
         /* §3.9 曲间衔接：0 = 播完直接接着放；1 / 2 / 3 = 曲末交叉淡入几秒 */
         setCrossfade(sec) {
           const n = FADE_CHOICES.includes(Number(sec)) ? Number(sec) : 0;
@@ -2461,7 +2601,7 @@
         kickLoudnessJob,
         rules: Object.freeze({ loudSourceFor, tagToSource, RG_REF_DB, PREMEASURE_MAX_BYTES, kWeightCoefficients, createKWeightFilter, LOUD_K_OFFSET_DB, afterFailure, classifyFailure, hasNextTrack, SKIP_DELAY_MS, wordFill, FINE_CLOCK_MS, MAX_CONSECUTIVE_SKIPS, queueInsertAfter, queueMove, queueRemove, resumeEntry, resumeView, resumeTrack, RESUME_MAX, PROGRESS_MS,
           EQ_FREQS, EQ_MAX_DB, EQ_PRESETS, EQ_CURVE_HZ, eqNormalizeBands, eqIsFlat, eqPresetFor, eqCoefficients, eqResponseDb, eqHeadroomDb,
-          FADE_CHOICES, FADE_STEP_MS, canPreload, predictNextIndex }),
+          FADE_CHOICES, FADE_STEP_MS, canPreload, predictNextIndex, AMBIENCE_MODES, resolveAmbienceKind }),
         stop,
         dispose,
       };

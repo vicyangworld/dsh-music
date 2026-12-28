@@ -65,7 +65,7 @@
           if (!first) return { ok: false, reason: 'missing' };
           const queue = (Array.isArray(action.queue) ? action.queue : [action.trackId]).map((id) => byId.get(id)).filter(Boolean);
           if (!queue.some((t) => t.id === first.id)) queue.unshift(first);
-          return playSettled(() => player.playTracks(queue, queue.findIndex((t) => t.id === first.id)));
+          return playSettled(() => player.playTracks(queue, queue.findIndex((t) => t.id === first.id), action.source ? { source: action.source } : undefined));
         }
         if (kind === 'pause') {
           if (!snap().playing) return { ok: false, reason: 'not-playing' };
@@ -152,6 +152,7 @@
       });
       const syncService = createSyncService(api);
       const historyService = createHistoryService(api);
+      const amberService = createAmberService(api);
       /* ---- 自诊断：客户端错误落盘 ----------------------------------------------
        * DSH 的 SlotErrorBoundary 会把 slot 入口的渲染异常吞掉并 abdicate 该入口（之后点侧栏永远空白），
        * 且不会把异常文本持久化。所以：① 面板内部包一层自己的错误边界（更近的边界先接住 → 不会 abdicate）；
@@ -298,7 +299,7 @@
         refresh: {
           likes: () => likesService.load(),
           playlists: () => playlistsService.load(),
-          history: () => historyService.refreshSoon(),
+          history: () => { historyService.refreshSoon(); amberService.load(); },
           reco: () => { platformRecoService.forget(); platformRecoService.loadPlatforms(); },
           settings: () => { settingsService.load(); updateService.load(); },
           cache: () => library.load(),
@@ -308,6 +309,8 @@
         onClientKey: (key) => {
           if (key === 'dsh-music.prefs') {
             ui.set({ bg: 'logo', miniHidden: false, miniCollapsed: false, fishStyle: 'classic', nowMotion: 'dock', quietWeather: false, noTint: false, weatherCity: null, weatherNow: null, snowUntil: 0, weatherCover: null });
+            if (player.setFocusMode) player.setFocusMode(false);
+            if (player.setAmbience) player.setAmbience('off');
             notifyLyricPrefs();
           }
           if (key === 'dsh-music.loudness') player.forgetLoudness();
@@ -530,9 +533,11 @@
         if (!box || typeof box.querySelector !== 'function') return false;
         return scrollRowIntoView(box.querySelector('.dshm-queue-list'), box.querySelector('.dshm-row-current'), true);
       }
-      function ComposerPopover({ t, player, usePlayer, id, style, anchor, track, playing, btnRef, popRef, onClose, lyrics, likes, library, download, ui, useLyrics, useLikes, useLibrary, useDownload, useIngest, openNow, openLyricsFix, openArtistPage }) {
+      function ComposerPopover({ t, player, usePlayer, useUi, id, style, anchor, track, playing, btnRef, popRef, onClose, lyrics, likes, library, download, amber, coverAccent, ui, useLyrics, useLikes, useLibrary, useDownload, useIngest, openNow, openLyricsFix, openArtistPage }) {
         const resumable = usePlayer((s) => s.resumable); /* §3.2：摆回来的那一首，播放键叫「继续播放」 */
         const loading = usePlayer((s) => !!s.loading);
+        const focusMode = usePlayer((s) => !!s.focusMode);
+        const weatherNow = useUi ? useUi((s) => s.weatherNow) : null;
         const duration = usePlayer((s) => s.duration) || 0;
         const position = usePlayer((s) => s.position) || 0;
         const volume = usePlayer((s) => s.volume);
@@ -668,7 +673,7 @@
             },
           })));
         const lyricsBody = lyrics && useLyrics && lyrSnap
-          ? h(LyricsPanel, { t, lyrics, player, useLyrics, usePlayer, bare: true })
+          ? h(LyricsPanel, { t, lyrics, player, amber, weatherNow, coverAccent, useLyrics, usePlayer, bare: true })
           : h('div', { className: 'dshm-pop-hint' }, t('lyricsLoading'));
         return h(React.Fragment, null,
           portalToBody(h('div', {
@@ -734,6 +739,14 @@
                     label: t('composerLocate'),
                     onClick: () => { if (tab === 'queue') scrollQueueCurrent(popRef); else pickTab('queue'); },
                   }, h(IconLocate, { size: 15 })),
+                  player && player.setFocusMode
+                    ? h(IconButton, {
+                        label: t(focusMode ? 'focusModeOn' : 'focusMode'),
+                        title: t('focusModeHint'),
+                        active: focusMode,
+                        onClick: safeCall(() => player.setFocusMode(!focusMode)),
+                      }, h(IconFocus, { size: 15 }))
+                    : null,
                   h(SleepButton, { t, player, usePlayer, size: 15 })),
                 h('div', { className: 'dshm-pop-ctl' },
                   h(IconButton, { label: t('prev'), onClick: safeCall(() => player.prev()) }, h(IconPrev, { size: 15 })),
@@ -753,7 +766,7 @@
                   h(Slider, { value: muted ? 0 : volume, label: t('volume'), className: 'dshm-pop-vol', onChange: (v) => player.setVolume(v) })))))),
           confirmDialog ? portalToBody(confirmDialog) : null);
       }
-      function ComposerControls({ t, player, ui, usePlayer, useUi, lyrics, likes, library, download, useLyrics, useLikes, useLibrary, useDownload, useIngest, openNow, openLyricsFix, openArtistPage }) {
+      function ComposerControls({ t, player, ui, usePlayer, useUi, lyrics, likes, library, download, amber, coverAccent, useLyrics, useLikes, useLibrary, useDownload, useIngest, openNow, openLyricsFix, openArtistPage }) {
         const on = useUi((s) => s.composerControls);
         const track = usePlayer((s) => s.track);
         const playing = usePlayer((s) => s.playing);
@@ -783,9 +796,9 @@
             h(EqBars, { playing })),
           open
             ? h(ComposerPopover, {
-              t, player, usePlayer, id: popId, style: pop ? pop.style : null, anchor: pop ? pop.anchor : null,
+              t, player, usePlayer, useUi, id: popId, style: pop ? pop.style : null, anchor: pop ? pop.anchor : null,
               track, playing, btnRef, popRef, onClose: () => setOpen(false),
-              lyrics, likes, library, download, ui, useLyrics, useLikes, useLibrary, useDownload, useIngest, openNow, openLyricsFix, openArtistPage,
+              lyrics, likes, library, download, amber, coverAccent, ui, useLyrics, useLikes, useLibrary, useDownload, useIngest, openNow, openLyricsFix, openArtistPage,
             })
             : null);
       }
@@ -812,7 +825,7 @@
         try {
           return h(ComposerBoundary, null, h(ComposerControls, {
             t: props.t, player, ui, usePlayer, useUi,
-            lyrics: props.lyrics, likes: props.likes, library: props.library, download: props.download,
+            lyrics: props.lyrics, likes: props.likes, library: props.library, download: props.download, amber: props.amber, coverAccent: props.coverAccent,
             useLyrics: props.useLyrics || (typeof props.lyrics === 'function' ? props.lyrics : null),
             useLikes: props.useLikes || (typeof props.likes === 'function' ? props.likes : null),
             useLibrary: props.useLibrary || (typeof props.library === 'function' ? props.library : null),
@@ -900,7 +913,7 @@
         locale: NS,
         inject: () => ({
           player, library, lyrics: lyricsService, artist: artistService, artistImages: artistImageService, onboarding: onboardingService,
-          reco: recoService, platformReco: platformRecoService, playlists: playlistsService, download: downloadService, sync: syncService, history: historyService,
+          reco: recoService, platformReco: platformRecoService, playlists: playlistsService, download: downloadService, sync: syncService, history: historyService, amber: amberService,
           likes: likesService, preview: previewService, warm: warmService, likedSync: likedSyncService, appleSync: appleSyncService, ingest: ingestService, online: onlineService,
           hostSettings: settingsService, hostUpdate: updateService, coverAccent, dataMap: dataService, pixelScene, weatherApi: api.weather,
           openView, openArtistPage, goBack, backLabel, setMiniHidden, setComposerControls, setComposerLyrics, ui, artistPage: artistPageService,
@@ -908,7 +921,7 @@
             player: player.source, library: library.source, ui,
             lyrics: lyricsService.source, artist: artistService.source, artistPage: artistPageService.source, artistImages: artistImageService.source, onboarding: onboardingService.source,
             reco: recoService.source, platformReco: platformRecoService.source, playlists: playlistsService.source, download: downloadService.source,
-            sync: syncService.source, history: historyService.source,
+            sync: syncService.source, history: historyService.source, amber: amberService.source,
             likes: likesService.source, preview: previewService.source,
             warm: warmService.source, likedSync: likedSyncService.source, appleSync: appleSyncService.source, ingest: ingestService.source, online: onlineService.source,
             settings: settingsService.source,
@@ -953,12 +966,12 @@
         id: 'dsh-music.composer-controls',
         locale: NS,
         inject: () => ({
-          player, lyrics: lyricsService, likes: likesService, library, download: downloadService, ui,
+          player, lyrics: lyricsService, likes: likesService, library, download: downloadService, amber: amberService, coverAccent, ui,
           /* 迷你页在面板外：去整页（正在播放 / 歌词修正 / 歌手页）要先把音乐面板选中，同迷你条的 inject */
           openNow: () => { openView('now'); ctx.layout.selectPanel(PANEL_ID); },
           openLyricsFix: () => { openView('now', { lyricsFix: true }); ctx.layout.selectPanel(PANEL_ID); },
           openArtistPage: (name) => { if (!name) return; openArtistPage(name); ctx.layout.selectPanel(PANEL_ID); },
-          hooks: { player: player.source, ui, lyrics: lyricsService.source, likes: likesService.source, library: library.source, download: downloadService.source, ingest: ingestService.source }, /* ui 本身就是 store（同 main / 迷你条的 inject） */
+          hooks: { player: player.source, ui, lyrics: lyricsService.source, likes: likesService.source, library: library.source, download: downloadService.source, ingest: ingestService.source, amber: amberService.source }, /* ui 本身就是 store（同 main / 迷你条的 inject） */
         }),
       }, ComposerRoot)), 'dsh-music: composer controls');
 

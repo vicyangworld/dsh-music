@@ -1317,3 +1317,30 @@
       return { source: store, load, generate, get, rename, remove, create, createStory, addTracks, removeTrack };
     }
 
+    /* v0.9.0：声音琥珀服务（收藏此刻歌词 + 天气 + 注脚） */
+    function createAmberService(api) {
+      const store = createStore({ status: 'idle', items: [], total: 0, error: null });
+      async function load() {
+        const cur = store.getSnapshot();
+        if (cur.status !== 'ready') store.set({ status: cur.items.length ? 'ready' : 'loading', error: null });
+        try {
+          const data = await api.amberList();
+          const items = (data && Array.isArray(data.items)) ? data.items : [];
+          store.set({ status: 'ready', items, total: Number(data && data.total) || items.length, error: null });
+        } catch (err) {
+          store.set({ status: cur.items.length ? 'ready' : 'error', error: (err && err.message) || String(err) });
+        }
+      }
+      async function add(body) {
+        const res = await api.amberAdd(body);
+        const item = res && res.item ? res.item : res;
+        await load();
+        return item;
+      }
+      async function remove(id) {
+        await api.amberRemove(id);
+        await load();
+      }
+      return { source: store, load, add, remove };
+    }
+
