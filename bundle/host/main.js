@@ -243,8 +243,10 @@ export function apply(ctx, config = {}) {
 
   ctx.effect(() => {
     /* 媒体路由的栅栏放行（media-cors.js authorizeMediaRequest）：排在宿主自带的 webserver/authorize 之前（prepend），
-     * 只接三条匿名媒体路由、只放自己人，其余交回宿主裁决。 */
-    const authorize = ctx.on('webserver/authorize', (request, policy) => authorizeMediaRequest(request, policy, { origin: hostOrigin(ctx) }), true)
+     * 只接三条匿名媒体路由、只放自己人，其余交回宿主裁决。
+     * DSH 0.4 的 Cordis 不再认第三个参数传布尔值（true）当 prepend，必须传 { prepend: true }；
+     * 否则听者被排到 client-connection 的栅栏之后，dsh-app://app 来的 <audio> 直接 403 → 播放报网络错误。 */
+    const authorize = ctx.on('webserver/authorize', (request, policy) => authorizeMediaRequest(request, policy, { origin: hostOrigin(ctx) }), { prepend: true })
     const disposers = [
       authorize,
       ...registerRoutes(ctx.webServer, { library, playback, storage, logger }),

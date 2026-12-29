@@ -136,7 +136,7 @@ const isLoopback = (url) => /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?
 const leftTimers = () => process._getActiveHandles().filter((h) => h?.constructor?.name === 'Timeout').length
 
 /** 起一次真插件。config 覆盖插件配置；返回打请求 / 停用的把手。 */
-function boot(config = {}, { withTools = true } = {}) {
+function boot(config = {}, { withTools = true, beforeApply = null } = {}) {
   const root = fs.mkdtempSync(join(tmpdir(), 'dshm-boot-'))
   const dataDir = config.dataDir || join(root, 'data')
   const music = config.directories ? config.directories[0].path : join(root, '音乐')
@@ -174,10 +174,12 @@ function boot(config = {}, { withTools = true } = {}) {
   }
   const ctx = {
     webServer,
-    /* 事件监听器表：与 cordis 一致，prepend 的排前面；bail 取第一个非 undefined 的结果。 */
-    on(name, listener, options) {
+    /* 事件监听器表：与 Cordis 0.4 一致——第三个参数只认 EventOptions 对象，
+     * 布尔值不再当 prepend 简写（DSH 0.4.0-alpha.1 升级说明）；prepend 的排前面，
+     * bail 取第一个非 undefined 的结果。 */
+    on(name, listener, options = {}) {
       const list = listeners.get(name) ?? []
-      if (typeof options === 'object' ? options.prepend : options) list.unshift(listener)
+      if (options && typeof options === 'object' && options.prepend === true) list.unshift(listener)
       else list.push(listener)
       listeners.set(name, list)
       return () => {
@@ -209,6 +211,8 @@ function boot(config = {}, { withTools = true } = {}) {
       }
     },
   }
+  /* 宿主（DSH）自己的监听器先挂上——模拟 client-connection 的信任栅栏已经就位 */
+  if (typeof beforeApply === 'function') beforeApply(ctx)
   entry.apply(ctx, {
     updateCheck: false,
     appleMusic: false,
@@ -1073,4 +1077,37 @@ test('webserver/authorize 排在宿主栅栏之前：只给三条匿名媒体路
   await app.stop()
   assert.equal(app.listeners.get('webserver/authorize')?.length ?? 0, 0)
   assert.equal(app.logs.filter(([kind, msg]) => kind === 'dispose-error').length, 0, '授权监听器的 disposer 不该抛')
+})
+
+test('Cordis 0.4 只用 EventOptions：{ prepend: true } 让媒体放行排在宿主信任栅栏之前', async (t) => {
+  /* DSH 0.4.0-rc.1 的 client-connection 先挂了自己的 webserver/authorize 栅栏：桌面页面 dsh-app://app
+   * 直连回环源的 <audio> 在它看来是 cross-site，会被它拒（403）。插件只传布尔 true 时 Cordis 0.4 不再
+   * 把它当前置（升级说明 v0.4.0-alpha.1/cordis-event-options），于是这条测试会退到真实故障的样子。 */
+  let hostFenceCalls = 0
+  const app = boot({}, {
+    beforeApply(ctx) {
+      ctx.on('webserver/authorize', (request) => {
+        hostFenceCalls++
+        const origin = request.headers.origin
+        if (origin === 'dsh-app://app' || request.headers['sec-fetch-site'] === 'cross-site') return { kind: 'deny', status: 403 }
+        return undefined
+      })
+    },
+  })
+  t.after(() => app.shutdown())
+  const HOST = new URL(ORIGIN).host
+  const order = app.listeners.get('webserver/authorize') ?? []
+  assert.equal(order.length, 2)
+  const before = hostFenceCalls
+  /* 桌面版 <audio>（带 Origin）与不带 Origin 的 cross-site 媒体请求：插件先放行，宿主栅栏轮不到 */
+  for (const headers of [
+    { host: HOST, origin: 'dsh-app://app', 'sec-fetch-site': 'cross-site', 'sec-fetch-dest': 'audio' },
+    { host: HOST, 'sec-fetch-site': 'cross-site', 'sec-fetch-dest': 'audio' },
+  ]) {
+    assert.deepEqual(app.authorize('GET', '/dsh-music/audio/abc', headers, 'anonymous'), { kind: 'allow' }, JSON.stringify(headers))
+  }
+  assert.equal(hostFenceCalls, before, '媒体放行命中时不该再问宿主栅栏')
+  /* 同样来自桌面页面的 API 请求：插件不接，交回宿主，由宿主栅栏拒 */
+  assert.deepEqual(app.authorize('GET', '/dsh-music/api/library', { host: HOST, origin: 'dsh-app://app' }, 'required'), { kind: 'deny', status: 403 })
+  assert.equal(hostFenceCalls, before + 1, '非媒体路由必须继续交给宿主裁决')
 })
