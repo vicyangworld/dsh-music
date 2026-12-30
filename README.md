@@ -25,7 +25,7 @@
 4. **静水流深的视觉克制**
    - 琉璃质感小蓝鱼、歌曲页签轻量化呼吸条、明暗双主题实时跟随、网易云 / QQ / 汽水 / Apple Music / Spotify 收藏单向只读汇流——只取流、不改云端，点 ♥ 才经由核实入库。
 
-> 版本说明：当前已发布稳定版为 `0.8.33`；下一里程碑为 **`v0.9.0`**（随后按 `v0.9.1`、`v0.9.2` 递增，不使用 `v1.0`）。完整逐版演进历史见 [CHANGELOG.md](CHANGELOG.md)。
+> 版本说明：当前已发布稳定版为 `0.9.0`（AI-Native 演进四幕：Agent 感官与策展、程序化声场与专注、声音琥珀与 Mixtape、视觉提纯；随后按 `0.9.1`、`0.9.2` 递增，不使用 `v1.0`）。完整逐版演进历史见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 界面预览
 
@@ -39,7 +39,7 @@
 在 DSH Desktop 中通过 `plugin_manager install_bundle` 安装（不要手改 profile 配置）：
 
 ```text
-plugin_manager install_bundle  target=@vicyangorg/dsh-music@0.8.33
+plugin_manager install_bundle  target=@vicyangorg/dsh-music@0.9.0
 # 或使用本地开发目录：target=<项目>/bundle
 ```
 

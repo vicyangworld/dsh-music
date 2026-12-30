@@ -4,6 +4,7 @@
 
 ## 功能
 
+- **AI-Native 演进四幕（0.9.0）**：对话里的模型长出耳朵——`music_context` 只读感知正在播放的歌、前后歌词、近 30 天口味与最近声音琥珀；`music_curate` 只用你已入库的真实曲目编排歌单并写策展序言（零幻觉，可选直接起播）；`music_amber` 在对话里把此刻歌词凝固成「声音琥珀」。零素材 Web Audio 程序化声景（雨 / 雪 / 夜，`auto` 随天气联动）会随音乐发声自动 Ducking，并可一键进入专注心流态 `focusMode`；声音琥珀书签卡与 Mixtape J-Card 走同一套纸感书页引擎导出 2x PNG，`DSHM-MIX-v1:` 纯本地配方码可跨机还原歌单。界面侧：曲库移除独立「专辑」页签（专辑页仍从榜单等入口进入）、聊天栏歌词条改为静态只读并带关闭叉号、年终总结入口缩到历史页签旁（1 月 5 日自动收起）。
 - **独立小蓝鱼** 默认为**原画风 · 角落陪伴**，在「设置 → 外观与集成 → 小蓝鱼」可切换 **原画风 / 像素风 / 关闭** 与 **角落陪伴 / 正在播放游动**。两种画风共享同一物理状态机、逻辑尺寸、浅/暗双调色板与动态能力：暂停原地呼吸、播放律动飘音符与气泡、轻点跃起回应、下雪时耳机积雪并在停雪后约 90 秒消融；海蓝背景预设调整为纯净海蓝渐变。
 - **天气** 默认关闭。在「设置 → 外观与集成 → 天气」可离线预览 30 秒飘雪，或打开「跟随当地天气」并手动选城市。每种天气都有自己的画面：晴有斜光、晴夜有月牙与星点、多云与阴各有云团、雾有缓慢漂移的雾带、雨与雷雨有落在两侧的雨丝（雷雨另有压低云幕和一枚不闪的远景闪电）、朝霞与晚霞有暖色地平线；设置页显示当前场景的离线插画。
   - 风力改变雨雪的斜向与飘动，降水量决定雨丝/雪花的疏密与积雪厚度。雪停后，页签旁与小蓝鱼耳机上的余雪保留约 90 秒慢慢消融；开启系统的「减少动态效果」或正在播放页开启游动模式时保留静态部分。
@@ -75,9 +76,9 @@
 
 1. 安装插件包：在 DSH 插件市场安装，或用 `plugin_manager` 安装本包（目录、`.tgz` 或 `link:` 源码目录）。
    ```text
-   plugin_manager(install_bundle, target: "@vicyangorg/dsh-music@0.8.33")
+   plugin_manager(install_bundle, target: "@vicyangorg/dsh-music@0.9.0")
    ```
-   也支持本地 tgz 或 GitHub Release 附件：`target: "/path/to/vicyangorg-dsh-music-0.8.33.tgz"`、`target: "https://github.com/vicyangworld/dsh-music/releases/download/v0.8.33/vicyangorg-dsh-music-0.8.33.tgz"`。
+   也支持本地 tgz 或 GitHub Release 附件：`target: "/path/to/vicyangorg-dsh-music-0.9.0.tgz"`、`target: "https://github.com/vicyangworld/dsh-music/releases/download/v0.8.33/vicyangorg-dsh-music-0.9.0.tgz"`。
 2. 刷新 DSH 页面，左侧栏出现「音乐」面板图标，点开即用。
 3. 可选：安装 `yt-dlp` 与 `ffmpeg`（macOS: `brew install yt-dlp ffmpeg`），用于在线试听与「喜欢才入库」；不装也能播放本地曲库。
 
