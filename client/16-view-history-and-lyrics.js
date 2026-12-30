@@ -857,7 +857,7 @@
     const RPT_RATIOS = { '4:5': { w: 1080, h: 1350, label: 'rptRatio45' }, '9:16': { w: 1080, h: 1920, label: 'rptRatio916' }, '1:1': { w: 1080, h: 1080, label: 'rptRatio11' } };
     const RPT_SANS = `-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Helvetica Neue','Microsoft YaHei',sans-serif`;
     const RPT_MONO = `ui-monospace,'SF Mono',Menlo,Consolas,'PingFang SC',monospace`;
-    const RPT_SERIF = `'Songti SC','Noto Serif CJK SC','Source Han Serif SC',STSong,serif`;
+    const RPT_SERIF = `'Instrument Serif','Newsreader',Georgia,'Noto Serif SC','Songti SC','Noto Serif CJK SC','Source Han Serif SC',STSong,serif`;
     const cssVar = (name, fb) => { try { if (typeof document === 'undefined') return fb; const v = getComputedStyle(document.body || document.documentElement).getPropertyValue(name); return (v && v.trim()) || fb; } catch { return fb; } };
     const parseColor = (c) => {
       const s = String(c || '').trim();
@@ -891,11 +891,20 @@
       try { if (typeof document !== 'undefined' && document.body) f = getComputedStyle(document.body).fontFamily || ''; } catch { f = ''; }
       return (rptUiFont = f && f.length <= 240 ? f : RPT_SANS);
     };
-    /* 灰字一律主色加透明度（62% ≈ 4.9:1 小字下限、45% 只给页脚那种装饰性的、26% 给悬停底） */
+    /* 灰字一律主色加透明度（62% ≈ 4.9:1 小字下限、45% 只给页脚那种装饰性的、26% 给悬停底）。
+     * 年鉴/琥珀/记忆卡皮肤遵循 DESIGN.md（Oura 暖纸出版物体系）：浅色暖米纸 #f7f1e8 + 温润墨黑 #1c1b1a + 琥珀金 #af751b；
+     * 暗色转译暖炭暗带 #19191c + 象牙墨 #f7f4ef + 柔琥珀 #ddaa61；若封面取色存在仍尊重用户封面主色（fitAccent ≥ 3:1）。 */
     function rptPalette(skin, accent) {
       if (skin === 'terminal') return { bg: '#0b0e0d', ink: '#d6f5df', font: RPT_MONO, serif: RPT_MONO, accent: '#6fe39a', rgba: (a) => `rgba(214,245,223,${a})` };
-      const bg = cssVar('--dsw-alias-bg-layer-1', '#f4f4f4'), ink = cssVar('--dsw-alias-label-primary', '#1b1b1b'), rgb = parseColor(ink) || [27, 27, 27];
-      return { bg, ink, font: rptFont(), serif: RPT_SERIF, accent: fitAccent(accent, bg) || cssVar('--dsw-alias-brand-primary', '#8a5a2b'), rgba: (a) => `rgba(${rgb.join(',')},${a})` };
+      const hostBg = parseColor(cssVar('--dsw-alias-bg-layer-1', '#f4f4f4'));
+      const body = typeof document !== 'undefined' ? document.body : null;
+      const isDark = !!(body && typeof body.hasAttribute === 'function' && body.hasAttribute('data-ds-dark-theme'))
+        || (!!hostBg && lumOf(hostBg) < 0.3);
+      const bg = isDark ? '#19191c' : '#f7f1e8';
+      const ink = isDark ? '#f7f4ef' : '#1c1b1a';
+      const rgb = isDark ? [247, 244, 239] : [28, 27, 26];
+      const fallbackAccent = isDark ? '#ddaa61' : '#af751b';
+      return { bg, ink, font: rptFont(), serif: RPT_SERIF, accent: fitAccent(accent, bg) || fallbackAccent, rgba: (a) => `rgba(${rgb.join(',')},${a})` };
     }
     const escXml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));
     const pad2 = (n) => String(n).padStart(2, '0');
@@ -915,20 +924,20 @@
     }
     const rptNum = (n, dec = 0) => (dec ? Number(n).toFixed(dec) : statInt(n));
     /* 书页自带的样式（随导出一起走）。这里是 XML 里的 <style>：不能出现 < 和 &；选择器全部 .dshm-rptk- 前缀，内联进面板也不碰别的 */
-    const RPT_CSS = `.dshm-rptk{position:relative;display:flex;flex-direction:column;width:100%;height:100%;box-sizing:border-box;margin:0;padding:72px 84px 64px;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:28px;line-height:1.4;text-align:left;overflow:hidden}
+    const RPT_CSS = `.dshm-rptk{position:relative;display:flex;flex-direction:column;width:100%;height:100%;box-sizing:border-box;margin:0;padding:72px 84px 64px;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:28px;line-height:1.4;text-align:left;overflow:hidden;box-shadow:inset 0 0 0 2px var(--rule)}
 .dshm-rptk *{box-sizing:border-box}
 .dshm-rptk p{margin:0}
-.dshm-rptk-head{display:flex;justify-content:space-between;flex:none;font-size:24px;color:var(--i2);font-variant-numeric:tabular-nums}
+.dshm-rptk-head{display:flex;justify-content:space-between;flex:none;font-size:23px;letter-spacing:.04em;color:var(--i2);font-variant-numeric:tabular-nums;padding-bottom:18px;border-bottom:1px solid var(--rule)}
 .dshm-rptk-term .dshm-rptk-head{color:var(--a)}
 .dshm-rptk-body{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:flex-end}
 .dshm-rptk-big{display:flex;align-items:baseline;font-weight:600;letter-spacing:-.035em;line-height:.95;font-variant-numeric:tabular-nums}
 .dshm-rptk-unit{font-size:56px;font-weight:500;letter-spacing:0;margin-left:18px;color:var(--i2)}
-.dshm-rptk-say{font-size:40px;line-height:1.35;margin-top:32px;max-width:17em}
-.dshm-rptk-sub{font-size:30px;line-height:1.4;color:var(--i2);margin-top:14px}
+.dshm-rptk-say{font-size:40px;line-height:1.38;margin-top:32px;max-width:17em}
+.dshm-rptk-sub{font-size:30px;line-height:1.45;color:var(--i2);margin-top:14px}
 .dshm-rptk-accent{color:var(--a)}
-.dshm-rptk-name{font-size:120px;font-weight:600;line-height:1.08;letter-spacing:-.02em;word-break:break-word;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-.dshm-rptk-date{font-size:140px;font-weight:600;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
-.dshm-rptk-title{font-size:68px;font-weight:600;line-height:1.18;letter-spacing:-.01em;word-break:break-word;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.dshm-rptk-name{font-family:var(--serif);font-size:116px;font-weight:600;line-height:1.12;letter-spacing:-.015em;word-break:break-word;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.dshm-rptk-date{font-size:136px;font-weight:600;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.dshm-rptk-title{font-family:var(--serif);font-size:66px;font-weight:600;line-height:1.22;letter-spacing:-.01em;word-break:break-word;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .dshm-rptk-artist{font-size:30px;color:var(--i2);margin-top:8px}
 .dshm-rptk-time{font-size:30px;color:var(--a);font-variant-numeric:tabular-nums;margin-bottom:6px}
 .dshm-rptk-fig{font-size:40px;font-weight:500;color:var(--a);font-variant-numeric:tabular-nums;margin-top:8px}
@@ -994,9 +1003,9 @@
 .dshm-rptk-sq .dshm-rptk-opt{height:96px}
 .dshm-rptk-sq .dshm-rptk-row{padding:9px 0}
 .dshm-rptk-sq .dshm-rptk-grid i{height:30px}
-.dshm-rptk-amber-quote{font-family:var(--serif);font-size:66px;font-weight:700;line-height:1.28;letter-spacing:-.01em;margin:0;word-break:break-word;display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden}
-.dshm-rptk-amber-trans{font-size:32px;line-height:1.45;color:var(--i2);margin-top:22px}
-.dshm-rptk-amber-note{font-size:30px;line-height:1.45;color:var(--a);margin-top:28px;padding-left:20px;border-left:4px solid var(--a)}
+.dshm-rptk-amber-quote{font-family:var(--serif);font-size:64px;font-weight:600;line-height:1.34;letter-spacing:-.01em;margin:0;word-break:break-word;display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden}
+.dshm-rptk-amber-trans{font-size:31px;line-height:1.5;color:var(--i2);margin-top:22px}
+.dshm-rptk-amber-note{font-size:30px;line-height:1.5;color:var(--a);margin-top:28px;padding-left:22px;border-left:4px solid var(--a)}
 .dshm-rptk-amber-meta{display:flex;align-items:center;gap:24px;margin-top:44px}
 .dshm-rptk-amber-meta img{width:84px;height:84px;border-radius:12px;object-fit:cover;flex:none}
 .dshm-rptk-sq .dshm-rptk-amber-quote{font-size:52px;-webkit-line-clamp:4}

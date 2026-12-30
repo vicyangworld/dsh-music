@@ -13519,6 +13519,16 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       && /\.dshm-history-page\{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;[^}]*width:100%;padding:0 max\(var\(--dshm-pad\),calc\(\(100% - var\(--dshm-axis\)\) \/ 2\)\) 28px;\}/.test(src)
       && /\.dshm-rpt-entry\{[^}]*background:color-mix\(in srgb,var\(--dsw-alias-bg-layer-1\) 66%,transparent\);/.test(src)
       && /\.dshm-rpt-entry-hist\{margin:12px 0 0;\}/.test(src));
+
+    /* DESIGN.md 视觉提纯层：Suno 深色正在播放 + Raycast 深色曲库/聊天栏浮层 + Oura 暖纸/暖炭书页与历史页优化 */
+    check('DESIGN.md 视觉提纯层：Suno 象牙主控与逐字底字 / Raycast 深色浮层与行细线 / Oura 暖纸与暖炭书页及历史页分层',
+      src.includes('[data-ds-dark-theme] .dshm-now .dshm-playbtn{background:#f7f4ef;color:#101012;')
+      && src.includes('[data-ds-dark-theme] .dshm-now .dshm-lyric-line-active .dshm-word{color:rgba(247,244,239,.72);}')
+      && src.includes('[data-ds-dark-theme] .dshm-pop{')
+      && src.includes('[data-ds-dark-theme] .dshm-row-current{')
+      && src.includes('[data-ds-dark-theme] .dshm-st-delta-up{color:#59d499;}')
+      && src.includes("const bg = isDark ? '#19191c' : '#f7f1e8';")
+      && src.includes("const fallbackAccent = isDark ? '#ddaa61' : '#af751b';"));
   } finally {
     sandbox.document.createElement = keepCE;
     sandbox.document.body = keepBody;
