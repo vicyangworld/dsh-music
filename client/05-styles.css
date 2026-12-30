@@ -248,17 +248,17 @@
 .dshm-skel{padding:8px 16px;}
 .dshm-skel-row{display:flex;gap:12px;align-items:center;padding:8px;}
 .dshm-skel-box{border-radius:8px;background:var(--dsw-alias-bg-skeleton);animation:dshm-pulse 1.4s ease-in-out infinite;}
-.dshm-now{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;width:100%;max-width:var(--dshm-axis);margin:0 auto;padding:0 var(--dshm-pad);overflow:hidden;}
-.dshm-now-glow{position:absolute;inset:-40px;pointer-events:none;z-index:0;opacity:.085;filter:blur(72px) saturate(1.15);transform:scale(1.15);background-position:center;background-size:cover;mask-image:radial-gradient(ellipse 72% 68% at 28% 46%,#000 0%,transparent 76%);transition:background-image .6s ease,opacity .6s ease;}
+.dshm-now{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;width:100%;overflow:hidden;}
+.dshm-now-glow{position:absolute;inset:0;pointer-events:none;z-index:0;opacity:.085;filter:blur(72px) saturate(1.15);transform:scale(1.08);background-position:center;background-size:cover;-webkit-mask-image:radial-gradient(ellipse 56% 52% at 28% 50%,#000 0%,transparent 72%);mask-image:radial-gradient(ellipse 56% 52% at 28% 50%,#000 0%,transparent 72%);transition:background-image .6s ease,opacity .6s ease;}
 /* §3.13 封面取色：取到主色 → 正在播放页背景一层低饱和渐变（主色先朝页面底色靠 72%，再压到 22%），迷你条的底纹换成同一份；
    进度 / 音量条的填充 = 主色 60% + 文字色 40%（明暗两种模式下都和轨道拉得开）。对比度的算式在 client-render-smoke §3.13 段：
    染色最浓处主文字 ≥ 7、次文字 ≥ 4.5、辅助文字 ≥ 3。取不到色（黑白封面 / 读不出来）两处都不挂 --dshm-ac，回到主题品牌色。 */
-.dshm-now-tint{position:absolute;inset:0;pointer-events:none;z-index:0;opacity:0;transition:opacity .6s ease;background:radial-gradient(120% 90% at 22% 18%,color-mix(in srgb,color-mix(in srgb,var(--dshm-ac) 72%,var(--dsw-alias-bg-base)) 22%,transparent) 0%,transparent 68%);}
+.dshm-now-tint{position:absolute;inset:0;pointer-events:none;z-index:0;opacity:0;transition:opacity .6s ease;-webkit-mask-image:linear-gradient(180deg,transparent 0%,#000 18%,#000 86%,transparent 100%);mask-image:linear-gradient(180deg,transparent 0%,#000 18%,#000 86%,transparent 100%);background:radial-gradient(120% 90% at 22% 18%,color-mix(in srgb,color-mix(in srgb,var(--dshm-ac) 72%,var(--dsw-alias-bg-base)) 22%,transparent) 0%,transparent 68%);}
 .dshm-now[data-dshm-ac="on"] .dshm-now-tint{opacity:1;}
 .dshm-now[data-dshm-ac="on"] .dshm-slider-fill,.dshm-now[data-dshm-ac="on"] .dshm-slider-thumb{background:color-mix(in srgb,var(--dshm-ac) 60%,var(--dsw-alias-label-primary));}
 .dshm-mini[data-dshm-ac="on"]{--dshm-brand:color-mix(in srgb,var(--dshm-ac) 72%,var(--dsw-alias-bg-base));}
 .dshm-mini[data-dshm-ac="on"] .dshm-slider-fill,.dshm-mini[data-dshm-ac="on"] .dshm-slider-thumb{background:color-mix(in srgb,var(--dshm-ac) 60%,var(--dsw-alias-label-primary));}
-.dshm-now-stage{position:relative;z-index:1;flex:1;min-height:0;display:grid;grid-template-columns:minmax(280px,380px) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:stretch;padding:18px 0 8px;}
+.dshm-now-stage{position:relative;z-index:1;flex:1;min-height:0;display:grid;grid-template-columns:minmax(280px,380px) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:stretch;width:100%;max-width:var(--dshm-axis);margin:0 auto;padding:18px var(--dshm-pad) 8px;}
 .dshm-now-side{display:flex;flex-direction:column;gap:14px;min-width:0;align-self:center;position:sticky;top:0;}
 .dshm-now-hero{display:flex;flex-direction:column;gap:16px;min-width:0;}
 .dshm-now-cover{width:100%;max-width:340px;aspect-ratio:1;height:auto;border-radius:16px;box-shadow:0 18px 44px -10px var(--dsw-alias-bg-mask-2),0 2px 10px var(--dsw-alias-bg-mask-1),inset 0 1px 0 rgba(255,255,255,.14);border:1px solid var(--dsw-alias-border-l1);}
@@ -1398,7 +1398,7 @@
   .dshm-header{padding:12px 12px 0;}
   .dshm-reco-page{padding:10px 12px 24px;}
   .dshm-apage{padding:14px 12px 24px;}
-  .dshm-now{padding:0 12px;}
+  .dshm-now-stage{padding:18px 12px 8px;}
 }
 /* 窄容器下缩小横幅封面与内边距，墙的格子变密（.dshm-body 是 inline-size 容器） */
 @container (max-width:560px){
@@ -1411,8 +1411,14 @@
   .dshm-song-acts .dshm-like-btn,.dshm-song-acts .dshm-dislike-btn,.dshm-song-acts .dshm-song-queue{width:22px;height:22px;}
 }
 /* 历史页自己就是滚动容器（同 reco/apage）：.dshm-body 不滚动，缺了这条长历史会被裁掉且滚不动；
+   全幅铺满 .dshm-body 并用对称 padding 居中内容轴，让滚动条紧贴视口右缘而非悬浮切进面板背景；
    日期分组标签的 position:sticky 也依赖这个容器才能吸顶 */
-.dshm-history-page{flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--dsw-alias-scrollbar-bg-l2) transparent;width:100%;max-width:var(--dshm-axis);margin:0 auto;padding:0 0 28px;}
+.dshm-history-page{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:var(--dsw-alias-scrollbar-bg-l2) transparent;width:100%;padding:0 max(var(--dshm-pad),calc((100% - var(--dshm-axis)) / 2)) 28px;}
+.dshm-history-page::-webkit-scrollbar{width:10px;}
+.dshm-history-page::-webkit-scrollbar-track{background:transparent;}
+.dshm-history-page::-webkit-scrollbar-thumb{background:var(--dsw-alias-scrollbar-bg-l2);border-radius:6px;border:2px solid transparent;background-clip:content-box;}
+.dshm-history-page::-webkit-scrollbar-thumb:hover{background:var(--dsw-alias-scrollbar-hover-l2);background-clip:content-box;}
+@media (max-width:980px){.dshm-history-page{padding:0 12px 28px;}}
 /* 顶部留白放在统计工具栏的 margin 上而不是滚动容器 padding-top：否则吸顶的日期标签会停在
    padding 下缘、上方露出一条滚动中的行 */
 .dshm-top-row{display:flex;align-items:center;gap:10px;height:46px;padding:0 8px;border-radius:10px;font-size:13px;min-width:0;outline:none;}
@@ -1427,7 +1433,7 @@
 .dshm-top-row .dshm-count{margin-left:auto;min-width:44px;text-align:right;flex:none;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-tertiary);}
 .dshm-hgroup{margin-top:14px;}
 /* 三十二期：按日分组头 = 日期 + 数量 + 一条细线（与封面墙的组头同一语言），仍吸顶 */
-.dshm-hgroup-label{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--dsw-alias-bg-base);margin-bottom:2px;font-size:12.5px;font-weight:620;color:var(--dsw-alias-label-secondary);}
+.dshm-hgroup-label{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:8px;background:var(--dsw-alias-bg-base);margin-bottom:2px;font-size:12.5px;font-weight:620;color:var(--dsw-alias-label-secondary);}
 .dshm-hgroup-label::after{content:'';flex:1;height:1px;background:var(--dsw-alias-border-l1);}
 .dshm-hbadge{font-size:12px;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;}
 .dshm-hbadge-good{color:var(--dsw-alias-label-secondary);}
@@ -1746,7 +1752,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 .dshm-crash-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;}
 
 /* 收听统计图表：工具栏、指标卡、面积图、树图、榜单。颜色只用现有令牌 */
-.dshm-st-bar{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;margin:16px 2px 12px;}
+.dshm-st-bar{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;margin:16px 0 12px;}
 .dshm-st-bar-title{font-size:13px;font-weight:600;color:var(--dsw-alias-label-primary);}
 .dshm-st-bar-ctl{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
 /* 耳朵年鉴（三版）：故事层 = 纸 + 两个角落的控件（上：关闭 / 刊名 / ⋯；下：‹ 进度条 › 下一张）；卡片是一页 HTML 排版的书页（<svg><foreignObject>，预览与导出同一串，见 11c） */
@@ -1806,10 +1812,10 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 @keyframes dshm-rpt-fade{from{opacity:0}to{opacity:1}}
 @media (prefers-reduced-motion:reduce){.dshm-rpt-card,.rpt-sign-char,.rpt-sign-seal,.rpt-sign-name,.rpt-sign-mod,.rpt-guess-line,.dshm-rpt-unsealing .dshm-rpt-seal-stamp,.dshm-rpt-stage.dshm-rpt-from-r .dshm-rpt-card,.dshm-rpt-stage.dshm-rpt-from-l .dshm-rpt-card{animation:none!important;}.dshm-rpt-card,.dshm-rpt-seg{transition:none;}}
 /* 入口：一行「册子」——历史页顶上常驻；首页只在年末年初（12 月 1 日 – 1 月 14 日）上架。没拆过带一个小圆点 */
-.dshm-rpt-entry{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:10px 12px;border-radius:12px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);cursor:pointer;font:inherit;transition:background .15s,border-color .15s;}
+.dshm-rpt-entry{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:10px 12px;border-radius:12px;border:1px solid var(--dsw-alias-border-l2);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 66%,transparent);color:var(--dsw-alias-label-primary);cursor:pointer;font:inherit;transition:background .15s,border-color .15s;}
 .dshm-rpt-entry:hover{background:var(--dsw-alias-interactive-bg-hover);border-color:var(--dsw-alias-border-l1);}
 .dshm-rpt-entry-home{margin:0 0 12px;}
-.dshm-rpt-entry-hist{margin:12px 2px 0;}
+.dshm-rpt-entry-hist{margin:12px 0 0;}
 .dshm-rpt-entry-covers{display:grid;grid-template-columns:1fr 1fr;gap:2px;width:44px;height:44px;border-radius:8px;overflow:hidden;flex:none;background:var(--dsw-alias-bg-layer-3);}
 .dshm-rpt-entry-covers i{display:block;background-size:cover;background-position:center;}
 .dshm-rpt-entry-spine{width:44px;height:44px;border-radius:8px;flex:none;background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary-inverted);display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;}

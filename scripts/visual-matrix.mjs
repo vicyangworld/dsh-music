@@ -445,6 +445,24 @@ ${scriptTags}
             layoutIssues.push('rpt-card bad rect=' + Math.round(rc.width) + 'x' + Math.round(rc.height) + ' b=' + Math.round(rc.bottom));
           }
         }
+        const panel = document.querySelector('.dshm-panel');
+        if (panel) {
+          const pr = panel.getBoundingClientRect();
+          const nowEl = panel.querySelector('.dshm-now');
+          if (nowEl && Math.abs(nowEl.getBoundingClientRect().width - pr.width) > 1) {
+            layoutIssues.push('now-canvas-clipped nowW=' + Math.round(nowEl.getBoundingClientRect().width) + ' panelW=' + Math.round(pr.width));
+          }
+          const histEl = panel.querySelector('.dshm-history-page');
+          if (histEl) {
+            const hr = histEl.getBoundingClientRect();
+            if (Math.abs(hr.width - pr.width) > 1) {
+              layoutIssues.push('history-scrollbox-narrow histW=' + Math.round(hr.width) + ' panelW=' + Math.round(pr.width));
+            }
+            if (histEl.scrollWidth > histEl.clientWidth + 1) {
+              layoutIssues.push('history-overflow-x sw=' + histEl.scrollWidth + ' cw=' + histEl.clientWidth);
+            }
+          }
+        }
         return { errors: window.__errors.slice(), brokenImgs, overflowX, canvases, layoutIssues };
       },
     };

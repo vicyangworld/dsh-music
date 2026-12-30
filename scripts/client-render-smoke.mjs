@@ -13510,6 +13510,15 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       && exportedCode.startsWith('DSHM-MIX-v1:')
       && playlistsMock.list.length === plBefore + 1 && !!plCreated && plCreated.title === '深夜编码心流' && plCreated.items.some((x) => x.trackId === 't1'),
       JSON.stringify({ xml: wellFormedXml(mixSvg), codePrefix: exportedCode.slice(0, 14), created: plCreated }));
+
+    /* 背景连续性回归：正在播放页画布全幅无中轴裁切 + 顶底羽化；历史页全幅滚动无中轴悬空滚动条、耳朵年鉴卡半透无横向溢出 */
+    check('背景连续性：正在播放页全幅画布与中轴解耦、染色层上下羽化；历史页全幅滚动无横向溢出且耳朵年鉴卡半透',
+      /\.dshm-now\{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;width:100%;overflow:hidden;\}/.test(src)
+      && /\.dshm-now-stage\{[^}]*width:100%;max-width:var\(--dshm-axis\);margin:0 auto;padding:18px var\(--dshm-pad\) 8px;\}/.test(src)
+      && /\.dshm-now-tint\{[^}]*mask-image:linear-gradient\(180deg,transparent 0%,#000 18%,#000 86%,transparent 100%\);/.test(src)
+      && /\.dshm-history-page\{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;[^}]*width:100%;padding:0 max\(var\(--dshm-pad\),calc\(\(100% - var\(--dshm-axis\)\) \/ 2\)\) 28px;\}/.test(src)
+      && /\.dshm-rpt-entry\{[^}]*background:color-mix\(in srgb,var\(--dsw-alias-bg-layer-1\) 66%,transparent\);/.test(src)
+      && /\.dshm-rpt-entry-hist\{margin:12px 0 0;\}/.test(src));
   } finally {
     sandbox.document.createElement = keepCE;
     sandbox.document.body = keepBody;
