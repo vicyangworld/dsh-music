@@ -251,7 +251,7 @@
           h('button', { type: 'button', className: 'dshm-wbtn', onClick: onClose }, t('closeBtn')))));
     }
 
-    function SettingsView({ t, weather, onboarding, useOnboarding, sync, useSync, likedSync, useLikedSync, appleSync, useAppleSync, section, onExit, onRoute, onViewLikes, useUi, onBg, onFishStyle, onNowMotion, onQuietWeather, onNoTint, onAmbiencePreset, onComposerControls, onComposerLyrics, useLikes, likes, library, useLibrary, player, usePlayer, hostSettings, useSettings, updateCheck, useUpdate, dataMap, useData, onOpenWechatGroup }) {
+    function SettingsView({ t, weather, onboarding, useOnboarding, sync, useSync, likedSync, useLikedSync, appleSync, useAppleSync, section, onExit, onRoute, onViewLikes, useUi, onBg, onFishStyle, onNowMotion, onQuietWeather, onNoTint, onAmbiencePreset, onComposerControls, onComposerLyrics, onWorkflowPulse, useLikes, likes, library, useLibrary, player, usePlayer, hostSettings, useSettings, updateCheck, useUpdate, dataMap, useData, onOpenWechatGroup }) {
       const snap = useOnboarding((st) => st) || {};
       const firstRun = snap.completed !== true;
       /* 导入过的「我喜欢」里还没入库的数量：决定首启出口落到哪里（有 → 「我喜欢」列表，把「入库」摆到眼前；导入只标 ♥，新用户在这里最容易断线） */
@@ -539,8 +539,12 @@
       const autoSkip = usePlayer((s) => s.autoSkip);
       const focusMode = usePlayer((s) => !!s.focusMode);
       const ambience = usePlayer((s) => s.ambience || 'off');
+      const stage = usePlayer((s) => s.stage || 'direct');
       const composerControls = useUi((s) => s.composerControls);
       const composerLyrics = useUi((s) => s.composerLyrics);
+      /* 心流开关只在外观页画出来，但选择器必须每次渲染都调：写进外观页的 JSX 里，
+         从别的页签切过来就会多一个 Hook（React #310，整页被错误边界换成崩溃卡）。 */
+      const workflowPulse = useUi((s) => s.workflowPulse !== false);
 
       /* ── 首启选 starter 后的进度面板 ── */
       const starterPanel = h('div', { className: 'dshm-welcome-panel dshm-set-section' },
@@ -780,6 +784,22 @@
               }),
             }),
             h(SettingRow, {
+              label: t('stageTitle'),
+              labelId: 'dshm-set-stage-label',
+              desc: t('stageHint'),
+              control: h(SettingSegmented, {
+                labelledBy: 'dshm-set-stage-label',
+                value: stage,
+                onChange: (m) => { if (player.setStage) player.setStage(m); },
+                options: [
+                  { value: 'direct', label: t('stageDirect') },
+                  { value: 'vinyl', label: t('stageVinyl') },
+                  { value: 'hall', label: t('stageHall') },
+                  { value: 'car', label: t('stageCar') },
+                ],
+              }),
+            }),
+            h(SettingRow, {
               label: t('setLoudnessLabel'),
               labelId: 'dshm-set-loudness-label',
               desc: t('setLoudnessHint'),
@@ -900,7 +920,9 @@
                       h('span', { className: 'dshm-scene-swatch', 'aria-hidden': true },
                         h(BgLayer, { bg: p.bg, kind: 'tile' })),
                       h('span', { className: 'dshm-scene-copy' },
-                        h('strong', { className: 'dshm-scene-name' }, t(p.nameKey)),
+                        h('strong', { className: 'dshm-scene-name' },
+                          t(p.nameKey),
+                          p.id === 'spring' && festiveSeason().active ? h('span', { className: 'dshm-scene-badge' }, t('sceneSpringBadge')) : null),
                         h('span', { className: 'dshm-scene-desc' }, t(p.descKey))),
                       h('span', { className: 'dshm-scene-check', 'aria-hidden': true }, h(IconCheck, { size: 11 })))))))
             : null,
@@ -942,6 +964,18 @@
                           checked: composerLyrics,
                           labelledBy: 'dshm-set-composerlyrics-label',
                           onChange: (val) => { onComposerLyrics(val); },
+                        }),
+                      })
+                    : null,
+                  typeof onWorkflowPulse === 'function'
+                    ? h(SettingRow, {
+                        label: t('workflowPulseLabel'),
+                        labelId: 'dshm-set-wfpulse-label',
+                        desc: t('workflowPulseHint'),
+                        control: h(SettingSwitch, {
+                          checked: workflowPulse,
+                          labelledBy: 'dshm-set-wfpulse-label',
+                          onChange: (val) => { onWorkflowPulse(val); },
                         }),
                       })
                     : null))

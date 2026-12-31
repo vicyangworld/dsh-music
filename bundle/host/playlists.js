@@ -13,6 +13,7 @@ import { interpretStyle, STYLE_DICT } from './reco/style.js'
 import { normKey } from './reco/quota.js'
 import { detectLanguage } from './reco/diversity.js'
 import { scoreCandidate, describeCandidate, orderTracks, exploreEveryOf } from './reco/sequence.js'
+import { onlineTrackFromLike } from './playable-pool.js'
 
 const FILE = 'playlists.json'
 const MAX_PLAYLISTS = 60
@@ -216,10 +217,13 @@ export function createPlaylists({ storage, library, history, discover = null, no
   async function readLikes() {
     const saved = await storage.readJson(join(storage.dataDir, 'likes.json'), null)
     const likedKeys = new Set(), dislikeKeys = new Set(), dislikeArtists = new Set()
+    const onlineTracks = []
     // likes.json v2：items 是以 key 索引的对象（也兼容数组）
     const items = Array.isArray(saved?.items) ? saved.items : Object.values(saved?.items ?? {})
     for (const it of items) {
       if (it && it.artist && it.title) likedKeys.add(normKey(it.artist, it.title))
+      const online = it && !it.trackId ? onlineTrackFromLike(it) : null
+      if (online) onlineTracks.push(online)
     }
     const dislikes = saved && typeof saved.dislikes === 'object' && saved.dislikes ? saved.dislikes : {}
     for (const d of Object.values(dislikes)) {
@@ -227,7 +231,7 @@ export function createPlaylists({ storage, library, history, discover = null, no
       dislikeKeys.add(normKey(d.artist, d.title))
       dislikeArtists.add(String(d.artist))
     }
-    return { likedKeys, dislikeKeys, dislikeArtists }
+    return { likedKeys, dislikeKeys, dislikeArtists, onlineTracks }
   }
   /** 歌手 MB 标签（可选、整体限时）：只取曲库里曲目最多的前 80 位歌手；任何失败都退回空标签。 */
   async function artistTagsFor(tracks, timeoutMs = 8000) {
@@ -351,15 +355,23 @@ export function createPlaylists({ storage, library, history, discover = null, no
     return commitItems(p)
   }
 
-  /** 生成一首曲库内智能歌单：候选全在本地；返回完整歌单（已持久化）。 */
+  /** 生成一首曲库内智能歌单：候选来自本地曲库 + 已核实音源的在线「我喜欢」；返回完整歌单（已持久化）。 */
   async function generate(body = {}) {
     await load()
     const params = normalizeParams(body)
     if (typeof library.ensureScanned === 'function') await library.ensureScanned()
-    const tracks = (library.snapshot()?.tracks ?? []).filter((t) => t && t.title)
-    if (!tracks.length) throw new PlaylistError('曲库还是空的：先在设置里添加音乐文件夹', 400)
-    const events = history && typeof history.read === 'function' ? (await history.read({ limit: 5000 })).events : []
+    const localTracks = (library.snapshot()?.tracks ?? []).filter((t) => t && t.title)
     const likes = await readLikes()
+    const seen = new Set(localTracks.map((t) => normKey(t.artist, t.title)))
+    const extraOnline = body.includeOnlineLikes === false ? [] : (likes.onlineTracks || []).filter((t) => {
+      const k = normKey(t.artist, t.title)
+      if (seen.has(k)) return false
+      seen.add(k)
+      return true
+    })
+    const tracks = [...localTracks, ...extraOnline]
+    if (!tracks.length) throw new PlaylistError('曲库还是空的：先在设置里添加音乐文件夹或同步喜欢列表', 400)
+    const events = history && typeof history.read === 'function' ? (await history.read({ limit: 5000 })).events : []
     const stats = aggregateStats(events, { now: now() })
     /* 无约束（随心听）时标签用不上，不碰 MusicBrainz；有约束才查，整体限时 */
     const artistTags = params.hasConstraints ? await artistTagsFor(tracks, tagTimeoutMs) : new Map()

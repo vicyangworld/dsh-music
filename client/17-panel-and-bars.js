@@ -41,6 +41,7 @@
       const fishMotion = nowMotionId(rawMotion);
       const swimActive = fishStyle !== 'off' && view === 'now' && fishMotion === 'swim';
       const dockActive = fishStyle !== 'off' && view !== 'report' && !swimActive;
+      const festiveFish = bg === 'spring';
       const ambienceMode = (noTint && quietWeather) ? 'pure' : (quietWeather || noTint || focusMode) ? 'quiet' : undefined;
       const weatherLayer = weather.scene ? h(WeatherLayer, { key: weather.scene, scene: weather.scene, phase: weather.phase, wind: weather.wind, power: weather.power, still: swimActive || quietWeather || focusMode, mood }) : null;
       /* 「先随便看看」时曲库是空的，主机不会写 onboarding.json；之后曲库变非空，主机要到下一次读状态才自动标记完成。
@@ -191,6 +192,7 @@
         onOpenWechatGroup: openWechatGroup,
         onComposerControls: setComposerControls,
         onComposerLyrics: setComposerLyrics,
+        onWorkflowPulse: (val) => { const on = !!val; ui.set({ workflowPulse: on }); writePrefs({ workflowPulse: on }); },
         onBg: (id) => { ui.set({ bg: id }); writePrefs({ bg: id }); },
         onFishStyle: (id) => { id = fishStyleId(id, 'classic'); ui.set({ fishStyle: id }); writePrefs({ fishStyle: id }); },
         onNowMotion: (id) => { id = nowMotionId(id); ui.set({ nowMotion: id }); writePrefs({ fishMotion: id, nowMotion: id }); },
@@ -229,14 +231,9 @@
       const wechatNode = wechatOpen ? h(WechatGroupModal, { t, onClose: closeWechatGroup }) : null;
 
       if (settings) {
-        return h('div', {
-          className: 'dshm-panel',
-          'data-dshm-view': 'settings',
-          'data-dshm-ambience': ambienceMode,
-          'data-dshm-fish-dock': dockActive ? 'on' : undefined,
-        },
+        return h('div', { className: 'dshm-panel', 'data-dshm-view': 'settings', 'data-dshm-bg': bg, 'data-dshm-ambience': ambienceMode, 'data-dshm-fish-dock': dockActive ? 'on' : undefined },
           h(BgLayer, { bg, kind: 'panel' }), weatherLayer, settings, bar,
-          dockActive ? h(FishDockLayer, { style: fishStyle, playing, snow: weather.cover, noBar: !bar, t }) : null,
+          dockActive ? h(FishDockLayer, { style: fishStyle, playing, snow: weather.cover, festive: festiveFish, noBar: !bar, t }) : null,
           wechatNode);
       }
 
@@ -319,6 +316,7 @@
         h('div', {
           className: 'dshm-panel',
           'data-dshm-view': view,
+          'data-dshm-bg': bg,
           'data-dshm-ambience': ambienceMode,
           'data-dshm-focus': focusMode ? 'on' : undefined,
           'data-dshm-fish-dock': dockActive ? 'on' : undefined,
@@ -326,7 +324,7 @@
         },
           h(BgLayer, { bg, kind: 'panel' }),
           weatherLayer,
-          swimActive ? h(NowMotionLayer, { style: fishStyle, playing, snow: weather.cover }) : null,
+          swimActive ? h(NowMotionLayer, { style: fishStyle, playing, snow: weather.cover, festive: festiveFish }) : null,
           h('header', { className: 'dshm-header' },
             h('div', { className: 'dshm-header-inner' },
               h('div', { className: 'dshm-title-row' },
@@ -361,7 +359,7 @@
                 weather.cover ? h(SnowDrift, weather.cover) : null))),
           h('div', { className: 'dshm-body', role: 'tabpanel' }, body),
           bar,
-          dockActive ? h(FishDockLayer, { style: fishStyle, playing, snow: weather.cover, noBar: !bar, t }) : null),
+          dockActive ? h(FishDockLayer, { style: fishStyle, playing, snow: weather.cover, festive: festiveFish, noBar: !bar, t }) : null),
         wechatNode,
         dlPickerNode,
         toastNode);
@@ -931,6 +929,7 @@ const DRAG_THRESHOLD = 4;
       return portalToBody(h('div', {
         ref: boxRef, style,
         className: cx('dshm-mini', dragging && 'dshm-mini-dragging'),
+        'data-dshm-bg': bg,
         'data-dshm-ac': coverAccentColor ? 'on' : undefined,
         role: 'region', 'aria-label': t('miniLabel'),
         onPointerDown: barDown, onPointerMove: barMove,

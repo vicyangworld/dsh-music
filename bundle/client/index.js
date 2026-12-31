@@ -170,6 +170,7 @@ window.__ModuleLoader__.load({
       bgMist: '晨雾',
       bgDune: '暖沙',
       bgVinyl: '唱片',
+      bgSpring: '岁华',
       setSceneTitle: '氛围场景',
       setSceneHint: '一键搭配面板底纹、小蓝鱼与天气静动节奏；也可展开下方细节微调。',
       setSceneCustom: '当前为自定义组合',
@@ -182,6 +183,9 @@ window.__ModuleLoader__.load({
       sceneFocusDesc: '晨雾柔底与静止天气，角落安静相伴',
       scenePureName: '纯净',
       scenePureDesc: '关掉小蓝鱼与染色，专注听歌看词',
+      sceneSpringName: '迎春 · 丁未',
+      sceneSpringDesc: '朱砂鎏金底纹、顶栏双宫灯与小蓝鱼新春福帽',
+      sceneSpringBadge: '新春当季',
       setQuietTitle: '景深与安静模式',
       setQuietWeatherLabel: '安静天气',
       setQuietWeatherHint: '天气保留柔和色彩基调，暂停雨雪下落粒子。',
@@ -1130,6 +1134,7 @@ window.__ModuleLoader__.load({
       rptSkin: '皮肤',
       rptSkinAlmanac: '年鉴',
       rptSkinTerminal: '终端',
+      rptSkinSpring: '红笺',
       rptRatio: '画幅',
       rptRatio45: '4:5 书页（1080×1350）',
       rptRatio916: '9:16 海报（1080×1920）',
@@ -1222,6 +1227,34 @@ window.__ModuleLoader__.load({
       mixtapeImportSummary: '由配方重建（本地命中 {hit} / {total} 首）',
       mixtapeTrackCount: '共 {n} 首',
       mixtapeCardFoot: 'Mixtape 配方 · 本地生成 · 0 字节上传',
+      workflowPulseLabel: '工作流心流伴飞',
+      workflowPulseHint: '子代理并发时自动切入专注态，长回合收官时在对话尾展示轻提示（绝不自动切歌）',
+      trigSection: '音乐现场',
+      trigNowLabel: '正在播放与实时歌词',
+      trigNowDesc: '把此刻曲目与前后双语歌词注入本条消息',
+      trigTasteLabel: '近 30 天听歌画像',
+      trigTasteDesc: '注入常听歌手、完播率与听歌头衔',
+      trigAmberLabel: '最近封存的声音琥珀',
+      trigAmberDesc: '注入最近凝固的歌词时刻与私人注脚',
+      cmdOpenPlaylist: '打开歌单',
+      cmdOpenAmber: '琥珀书架',
+      cmdReplayMoment: '回到此刻',
+      tailRitualText: '鏖战 {mins} 分钟收官',
+      tailPlayCheers: '播首庆功曲',
+      tailSaveAmber: '记此刻琥珀',
+      stageTitle: '声学空间舱',
+      stageHint: '零外部素材实时合成空间混响，点选即切换听感纵深',
+      stageDirect: '原音监听',
+      stageVinyl: '黑胶客厅',
+      stageHall: '音乐厅',
+      stageCar: '雨夜车厢',
+      stageCycleHint: '点击切换声学空间舱',
+      tabNowStage: '唱片',
+      stageVinylNote: '光学黑胶 · 实时声场呼吸',
+      cinemaMode: '剧场',
+      cinemaModeExit: '退出剧场',
+      cinemaModeHint: '沉浸剧场态：隐去多余壳层，专注封面、唱片与声学光影',
+      libFeaturedPlay: '立即播放 {title}',
     };
     const en = {
       panel: 'Music',
@@ -1348,6 +1381,7 @@ window.__ModuleLoader__.load({
       bgMist: 'Mist',
       bgDune: 'Dune',
       bgVinyl: 'Vinyl',
+      bgSpring: 'Spring',
       setSceneTitle: 'Ambience scenes',
       setSceneHint: 'Switch backdrop, blue fish, and weather motion together, or fine-tune below.',
       setSceneCustom: 'Custom combination',
@@ -1360,6 +1394,9 @@ window.__ModuleLoader__.load({
       sceneFocusDesc: 'Soft mist backdrop, still weather, quiet corner fish',
       scenePureName: 'Pure',
       scenePureDesc: 'No blue fish, motion, or cover tint—just music and lyrics',
+      sceneSpringName: 'New Year 2027',
+      sceneSpringDesc: 'Cinnabar-gold theme, swaying lanterns & blue fish New Year cap',
+      sceneSpringBadge: 'In season',
       setQuietTitle: 'Depth & calm',
       setQuietWeatherLabel: 'Calm weather',
       setQuietWeatherHint: 'Keep subtle weather glow while pausing falling rain or snow.',
@@ -2287,6 +2324,7 @@ window.__ModuleLoader__.load({
       rptSkin: 'Skin',
       rptSkinAlmanac: 'Almanac',
       rptSkinTerminal: 'Terminal',
+      rptSkinSpring: 'Crimson',
       rptRatio: 'Ratio',
       rptRatio45: '4:5 Page (1080×1350)',
       rptRatio916: '9:16 Story (1080×1920)',
@@ -2380,6 +2418,34 @@ window.__ModuleLoader__.load({
       mixtapeTrackCount: '{n} tracks',
       rptTabPill: '{year} Wrapped', rptTabPillTitle: 'New Year is near — open your {year} Ears Almanac (closes Jan 5)',
       mixtapeCardFoot: 'Mixtape card · generated locally · 0 bytes uploaded',
+      workflowPulseLabel: 'Workflow flow companion',
+      workflowPulseHint: 'Auto-enter focus mode during subagent runs and show a gentle capsule after long turns (never auto-skips)',
+      trigSection: 'Music context',
+      trigNowLabel: 'Now playing & live lyrics',
+      trigNowDesc: 'Attach current track and synced bilingual lyrics',
+      trigTasteLabel: '30-day listening profile',
+      trigTasteDesc: 'Attach top artists, completion rate, and listening titles',
+      trigAmberLabel: 'Recent Lyric Amber cards',
+      trigAmberDesc: 'Attach recently saved lyric bookmarks and notes',
+      cmdOpenPlaylist: 'Open playlist',
+      cmdOpenAmber: 'Amber shelf',
+      cmdReplayMoment: 'Replay moment',
+      tailRitualText: 'Wrapped a {mins}-min deep turn',
+      tailPlayCheers: 'Play celebratory track',
+      tailSaveAmber: 'Save Amber',
+      stageTitle: 'Acoustic stage',
+      stageHint: 'Zero-asset real-time spatial reverb synthesized locally in Web Audio',
+      stageDirect: 'Studio Direct',
+      stageVinyl: 'Vinyl Lounge',
+      stageHall: 'Concert Hall',
+      stageCar: 'Rainy Car',
+      stageCycleHint: 'Click to switch acoustic stage',
+      tabNowStage: 'Vinyl',
+      stageVinylNote: 'Optical vinyl · live acoustic breathing',
+      cinemaMode: 'Cinema',
+      cinemaModeExit: 'Exit Cinema',
+      cinemaModeHint: 'Cinema listening room: dim chrome and center artwork, vinyl, and optics',
+      libFeaturedPlay: 'Play {title}',
     };
 
     /* ================================================================
@@ -3237,6 +3303,31 @@ window.__ModuleLoader__.load({
     }
     /* QR-END */
 
+    function parseOnlineTrackIdClient(id) {
+      const m = /^online:(netease|qq|qishui|youtube):([^:\s]+)$/.exec(String(id || ''));
+      if (!m) return null;
+      const provider = m[1], pid = m[2];
+      return {
+        provider,
+        id: pid,
+        audioUrl: '/dsh-music/stream?provider=' + encodeURIComponent(provider) + '&id=' + encodeURIComponent(pid),
+        onlineSource: { provider, id: pid },
+      };
+    }
+
+    function parseCommandCardEnvelope(rawText) {
+      const s = String(rawText == null ? '' : rawText);
+      const start = s.lastIndexOf('<!--dshm-card:');
+      if (start < 0) return { cleanText: s.trim(), card: null };
+      const end = s.indexOf('-->', start + 14);
+      if (end < 0) return { cleanText: s.trim(), card: null };
+      const jsonStr = s.slice(start + 14, end);
+      let card = null;
+      try { card = JSON.parse(jsonStr); } catch { card = null; }
+      const cleanText = (s.slice(0, start) + s.slice(end + 3)).trim();
+      return { cleanText, card };
+    }
+
     /* ================================================================
      * 3. Original icon set (hand-drawn paths, currentColor, 24 viewBox)
      * ================================================================ */
@@ -3457,6 +3548,17 @@ window.__ModuleLoader__.load({
       ['path', { d: 'M3.5 8.5c2.2-2 4.8-2 7 0s4.8 2 7 0 2.5-1 3-.5' }],
       ['path', { d: 'M3.5 15.5c2.2-2 4.8-2 7 0s4.8 2 7 0 2.5-1 3-.5' }],
     ]);
+    /* 声学空间舱：同心声场波弧 */
+    const IconStage = makeIcon([
+      ['circle', { cx: 12, cy: 12, r: 2.2, ...FILLED }],
+      ['path', { d: 'M7.8 8.2a5.6 5.6 0 0 0 0 7.6M16.2 8.2a5.6 5.6 0 0 1 0 7.6' }],
+      ['path', { d: 'M4.8 5.6a9.4 9.4 0 0 0 0 12.8M19.2 5.6a9.4 9.4 0 0 1 0 12.8' }],
+    ]);
+    /* 沉浸剧场态：电影宽银幕取景角 */
+    const IconCinema = makeIcon([
+      ['path', { d: 'M4 8.5V6a1.5 1.5 0 0 1 1.5-1.5H8.5M15.5 4.5H18.5A1.5 1.5 0 0 1 20 6v2.5' }],
+      ['path', { d: 'M20 15.5V18a1.5 1.5 0 0 1-1.5 1.5H15.5M8.5 19.5H5.5A1.5 1.5 0 0 1 4 18v-2.5' }],
+    ]);
 
     /* ================================================================
      * 4. Styles — every color is a host theme token (--dsw-alias-*)
@@ -3508,8 +3610,6 @@ window.__ModuleLoader__.load({
 .dshm-winput:focus{border-color:var(--dsw-alias-brand-primary);}
 .dshm-winput::placeholder{color:var(--dsw-alias-label-secondary);}
 .dshm-whint-err{color:var(--dsw-alias-state-error-primary);}
-/* 设置里均衡器那一块（预设标签 / 预设芯片 / 曲线与十段 / 旁路提示）竖着排。类名特意不叫 .dshm-eq——那是 EqBars 三根柱的小图标
- * （下面另有 .dshm-eq 的规则：inline-flex、12px 高），同名会被它盖掉：整块缩成 12px 高的一行、内容往上溢到前几行上（曾是显示 bug）。 */
 .dshm-eq-panel{display:flex;flex-direction:column;gap:14px;}
 .dshm-eq-panel>.dshm-wlabel{margin-bottom:0;}
 .dshm-eq-curve{display:block;width:100%;height:64px;border-radius:10px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);}
@@ -3564,9 +3664,6 @@ window.__ModuleLoader__.load({
 .dshm-body{flex:1;min-height:0;display:flex;flex-direction:column;container-type:inline-size;}
 .dshm-toolbar{flex:none;display:flex;align-items:center;gap:8px;padding:10px var(--dshm-pad);border-bottom:1px solid var(--dsw-alias-border-l1);flex-wrap:wrap;width:100%;max-width:var(--dshm-axis);margin:0 auto;}
 .dshm-libtabs{display:flex;align-items:center;gap:4px;padding:8px var(--dshm-pad) 0;width:100%;max-width:var(--dshm-axis);margin:0 auto;flex:none;}
-/* 列表页那一条（ListBar）：曲库工具栏与「我喜欢」页头共用。身份在左（只有喜欢页有），搜索吃掉中间，
- * 主动作簇（播放 · 模式 · 同步中）永远贴右缘。不折行：窄屏搜索收缩到 72px。
- * 搜索默认幽灵（与喜欢页 0.8.13 一致），悬停 / 聚焦才显底色。 */
 .dshm-listbar{flex:none;display:flex;align-items:center;gap:8px;padding:10px var(--dshm-pad);border-bottom:1px solid var(--dsw-alias-border-l1);width:100%;max-width:var(--dshm-axis);margin:0 auto;min-width:0;flex-wrap:nowrap;}
 .dshm-listbar-id{display:flex;align-items:baseline;gap:6px;flex:none;min-width:0;margin-right:2px;}
 .dshm-listbar-title{font-size:15px;font-weight:650;letter-spacing:.2px;color:var(--dsw-alias-label-primary);line-height:1.2;white-space:nowrap;}
@@ -3578,7 +3675,6 @@ window.__ModuleLoader__.load({
 .dshm-listbar .dshm-chipbtn{height:32px;border-radius:8px;}
 .dshm-listbar-quiet{border-color:transparent;background:transparent;color:var(--dsw-alias-label-secondary);padding:0 8px;font-variant-numeric:tabular-nums;}
 .dshm-listbar-quiet:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);}
-/* 四十一期：曲库四个 tab 右上角同一簇——子区上报的动作（歌单：生成 / 新建）与模式键 / 正在播放键同款 32px 幽灵图标钮，图标 15px */
 .dshm-listbar-acts{display:flex;align-items:center;gap:2px;flex:none;margin-left:auto;}
 .dshm-listbar .dshm-chipbtn-icon.dshm-listbar-act{width:32px;height:32px;padding:0;border-radius:8px;}
 .dshm-listbar-count{white-space:nowrap;flex:none;}
@@ -3597,17 +3693,14 @@ window.__ModuleLoader__.load({
 .dshm-search{display:flex;align-items:center;gap:8px;flex:1;min-width:180px;max-width:340px;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l1);border-radius:9px;padding:6px 10px;color:var(--dsw-alias-label-tertiary);transition:border-color .15s;}
 .dshm-search:focus-within{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-secondary);}
 .dshm-search input{flex:1;min-width:0;border:0;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;outline:none;box-shadow:none;}
-/* 搜索框内层 input 永不画焦点框：焦点态由外层 .dshm-search:focus-within 的边框变化提示（覆盖上面 .dshm-panel :is(input,select):focus-visible 的通用焦点框） */
 .dshm-search input:focus,.dshm-search input:focus-visible,.dshm-panel .dshm-search input:focus-visible{outline:none;outline-offset:0;box-shadow:none;}
 .dshm-search input::placeholder{color:var(--dsw-alias-label-tertiary);}
 .dshm-chipbtn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;border-radius:9px;padding:6px 12px;cursor:pointer;transition:background .15s,color .15s,border-color .15s,transform .1s;}
 .dshm-chipbtn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);}
 .dshm-chipbtn:active:not(:disabled){transform:scale(.97);}
 .dshm-chipbtn:disabled{opacity:.5;cursor:default;}
-/* 行内「试听」：无边框幽灵按钮，hover 才浮出来（让位给歌名） */
 .dshm-chipbtn-ghost{border-color:transparent;background:transparent;padding:6px;opacity:0;}
 .dshm-row:hover .dshm-chipbtn-ghost,.dshm-row:focus-within .dshm-chipbtn-ghost{opacity:1;}
-/* 在线搜索结果行尾的「下一首播放 / 加入播放列表末尾」：同幽灵钮一样悬停才显（.dshm-row-remote-tail 把它们和播放键摆成一行） */
 .dshm-row-remote-tail{display:flex;align-items:center;flex:none;}
 .dshm-row-remote-q{opacity:0;}
 .dshm-row:hover .dshm-row-remote-q,.dshm-row:focus-within .dshm-row-remote-q{opacity:1;}
@@ -3636,17 +3729,11 @@ window.__ModuleLoader__.load({
 .dshm-row-current{background:var(--dsw-alias-interactive-bg-active);box-shadow:inset 3px 0 0 var(--dsw-alias-brand-primary);}
 .dshm-row-current:focus-visible{box-shadow:0 0 0 2px var(--dsw-alias-brand-primary),inset 3px 0 0 var(--dsw-alias-brand-primary);}
 .dshm-row-current .dshm-row-title{color:var(--dsw-alias-brand-text);}
-/* 进入列表 / 点「定位」胶囊时，当前行闪一下品牌色再回到常态（约 1.4s；JS 在 animationend 后摘掉这个类） */
 .dshm-row-flash{animation:dshm-row-flash 1.4s ease-out;}
-/* 三十二期④：封面墙里被定位到的 tile 也闪一下（:where 压低优先级，减少动效清单里的 .dshm-row-flash{animation:none} 仍然生效） */
 :where(.dshm-song).dshm-row-flash{animation:dshm-row-flash 1.4s ease-out;border-radius:12px;}
 @keyframes dshm-row-flash{0%,60%{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 22%,transparent);}100%{background:var(--dsw-alias-interactive-bg-active);}}
-/* 二十八期：点歌反馈——被点的推荐行品牌色轻闪 + 轻微按压回弹，结束时回到透明（不像 dshm-row-flash 那样停在当前行底色）。
-   transform-origin 默认居中；系统「减少动态效果」时整段动画关掉（见下方 reduced-motion 列表）。 */
 .dshm-srow-flash{animation:dshm-srow-flash 1.1s ease-out;}
 @keyframes dshm-srow-flash{0%{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 26%,transparent);transform:scale(.985);}35%{transform:scale(1);}100%{background:transparent;transform:scale(1);}}
-/* 三十期：行还在忙（试听准备中 / 排队中）时，轻闪结束落到「忙」底色而不是透明，免得闪完再突然染一层。
-   :where() 把特异度压到 0,1,0，下方 reduced-motion 列表里的 animation:none 仍然压得住。 */
 :where(.dshm-srow-busy).dshm-srow-flash{animation-name:dshm-srow-flash-busy;}
 @keyframes dshm-srow-flash-busy{0%{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 26%,transparent);transform:scale(.985);}35%{transform:scale(1);}100%{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,transparent);transform:scale(1);}}
 .dshm-row-info{min-width:0;flex:1;}
@@ -3654,20 +3741,16 @@ window.__ModuleLoader__.load({
 .dshm-row-sub{font-size:12px;color:var(--dsw-alias-label-tertiary);margin-top:2px;}
 .dshm-row-dur{font-size:12px;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums;flex:none;}
 .dshm-row-tail{display:flex;align-items:center;gap:2px;margin-left:auto;flex:none;}
-/* 三十七期：行尾 ♥ / 👎 只在悬停 / 键盘聚焦时浮出（未表态时），与卡片上的操作钮同一手感；已喜欢 / 已不喜欢的心常驻（是信息）。 */
 .dshm-row-tail .dshm-like-btn:not(.dshm-like-btn-on),.dshm-row-tail .dshm-dislike-btn:not(.dshm-dislike-btn-on){opacity:0;transition:opacity .15s;}
 .dshm-row:hover .dshm-row-tail :is(.dshm-like-btn,.dshm-dislike-btn):not(.dshm-like-btn-on):not(.dshm-dislike-btn-on),.dshm-row:focus-within .dshm-row-tail :is(.dshm-like-btn,.dshm-dislike-btn):not(.dshm-like-btn-on):not(.dshm-dislike-btn-on){opacity:1;}
-/* 搜索结果里的歌手行：整行可点，右侧一枚安静 › */
 .dshm-row-chev{color:var(--dsw-alias-label-tertiary);opacity:.6;transition:opacity .15s,transform .15s;}
 .dshm-row:hover .dshm-row-chev{opacity:1;transform:translateX(2px);}
 .dshm-row-play{appearance:none;border:0;background:transparent;padding:0;width:28px;height:28px;border-radius:7px;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--dsw-alias-label-secondary);opacity:0;transition:opacity .12s,background .12s;}
 .dshm-row:hover .dshm-row-play,.dshm-row:focus-within .dshm-row-play,.dshm-row-play:focus-visible{opacity:1;}
 .dshm-row-play:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);}
 .dshm-row-current .dshm-row-play{opacity:0;}
-/* 当前行（父组件传了 onToggle）的行尾按钮常显：在播 ⏸、暂停 ▶，颜色跟歌名一样用品牌色 */
 .dshm-row-current .dshm-row-play-cur{opacity:1;color:var(--dsw-alias-brand-text);}
 .dshm-row-current .dshm-row-play-cur:hover{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 14%,transparent);color:var(--dsw-alias-brand-text);}
-/* 「定位」胶囊：当前曲在这一列表里但滚出视野时，贴在列表底部正中（列表的最后一个子元素，sticky bottom） */
 .dshm-locate-pill{position:sticky;bottom:12px;z-index:2;display:flex;align-items:center;gap:7px;width:max-content;max-width:min(480px,100%);height:32px;margin:10px auto 0;padding:0 5px 0 12px;border-radius:16px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;cursor:pointer;box-shadow:0 1px 4px var(--dsw-alias-bg-mask-2),0 8px 24px var(--dsw-alias-bg-mask-2);transition:background .12s,transform .12s;}
 .dshm-locate-pill:hover{background:var(--dsw-alias-bg-layer-2);}
 .dshm-locate-pill:active{transform:scale(.98);}
@@ -3693,7 +3776,6 @@ window.__ModuleLoader__.load({
 .dshm-iconbtn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px;}
 .dshm-iconbtn-active{color:var(--dsw-alias-brand-text);}
 .dshm-iconbtn-active:hover:not(:disabled){color:var(--dsw-alias-brand-text);}
-/* 二十九期：迷你条开关「开着」要看得出来——品牌色底 + 品牌色图标（不只换文字色）；关着时图标本身换成虚线空框 + 斜杠 */
 .dshm-minitoggle-on,.dshm-minitoggle-on:hover:not(:disabled){color:var(--dsw-alias-brand-text);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 16%,transparent);}
 .dshm-minitoggle-on:hover:not(:disabled){background:color-mix(in srgb,var(--dsw-alias-brand-primary) 26%,transparent);}
 .dshm-iconbtn-danger:hover:not(:disabled){color:var(--dsw-alias-state-error-primary);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 10%,transparent);}
@@ -3714,9 +3796,6 @@ window.__ModuleLoader__.load({
 .dshm-skel-box{border-radius:8px;background:var(--dsw-alias-bg-skeleton);animation:dshm-pulse 1.4s ease-in-out infinite;}
 .dshm-now{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;width:100%;overflow:hidden;}
 .dshm-now-glow{position:absolute;inset:0;pointer-events:none;z-index:0;opacity:.085;filter:blur(72px) saturate(1.15);transform:scale(1.08);background-position:center;background-size:cover;-webkit-mask-image:radial-gradient(ellipse 56% 52% at 28% 50%,#000 0%,transparent 72%);mask-image:radial-gradient(ellipse 56% 52% at 28% 50%,#000 0%,transparent 72%);transition:background-image .6s ease,opacity .6s ease;}
-/* §3.13 封面取色：取到主色 → 正在播放页背景一层低饱和渐变（主色先朝页面底色靠 72%，再压到 22%），迷你条的底纹换成同一份；
-   进度 / 音量条的填充 = 主色 60% + 文字色 40%（明暗两种模式下都和轨道拉得开）。对比度的算式在 client-render-smoke §3.13 段：
-   染色最浓处主文字 ≥ 7、次文字 ≥ 4.5、辅助文字 ≥ 3。取不到色（黑白封面 / 读不出来）两处都不挂 --dshm-ac，回到主题品牌色。 */
 .dshm-now-tint{position:absolute;inset:0;pointer-events:none;z-index:0;opacity:0;transition:opacity .6s ease;-webkit-mask-image:linear-gradient(180deg,transparent 0%,#000 18%,#000 86%,transparent 100%);mask-image:linear-gradient(180deg,transparent 0%,#000 18%,#000 86%,transparent 100%);background:radial-gradient(120% 90% at 22% 18%,color-mix(in srgb,color-mix(in srgb,var(--dshm-ac) 72%,var(--dsw-alias-bg-base)) 22%,transparent) 0%,transparent 68%);}
 .dshm-now[data-dshm-ac="on"] .dshm-now-tint{opacity:1;}
 .dshm-now[data-dshm-ac="on"] .dshm-slider-fill,.dshm-now[data-dshm-ac="on"] .dshm-slider-thumb{background:color-mix(in srgb,var(--dshm-ac) 60%,var(--dsw-alias-label-primary));}
@@ -3749,10 +3828,8 @@ window.__ModuleLoader__.load({
 .dshm-volumerow{display:grid;grid-template-columns:40px minmax(40px,1fr) 40px;align-items:center;gap:10px;width:100%;}
 .dshm-volume-pct{font-size:12px;color:var(--dsw-alias-label-tertiary);min-width:0;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap;}
 .dshm-errorline{display:flex;align-items:center;gap:7px;color:var(--dsw-alias-state-error-primary);font-size:12px;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l1);border-radius:9px;padding:8px 12px;}
-/* §3.1 播放出错的一行：文案 + 「文件不在了」时的「重新扫描」小钮（播放栏 / 迷你条 / 唱片抽屉 / 正在播放页共用） */
 .dshm-playerror-row{display:inline-flex;align-items:center;gap:8px;min-width:0;max-width:100%;}
 .dshm-playerror-row>.dshm-ellipsis{min-width:0;}
-/* §3.17 在线歌单：「歌单」页里按平台分组的一块，一张歌单一张卡（曲目单形态）/ 一块 tile（封面墙形态），与本地的歌单同一套外形；点开的歌单详情在下面 */
 .dshm-onpl{--dshm-onpl-pad:var(--dshm-pad);display:flex;flex-direction:column;gap:8px;min-width:0;margin:0 0 4px;}
 .dshm-onpl-head{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--dsw-alias-label-secondary);padding:0 var(--dshm-onpl-pad);}
 .dshm-onpl-group{display:flex;flex-direction:column;gap:6px;min-width:0;}
@@ -3787,46 +3864,34 @@ window.__ModuleLoader__.load({
 .dshm-wall-compact{grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:16px 14px;padding:6px 8px 14px;}
 .dshm-queue-list{flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin;}
 @container (max-width:760px){
-  .dshm-now-stage{grid-template-columns:1fr;gap:14px;}
-  .dshm-now-side{position:static;align-self:auto;}
-  .dshm-now-cover{max-width:200px;}
-  .dshm-now-hero{align-items:center;text-align:center;}
-  .dshm-now-meta{align-items:center;width:100%;}
-  .dshm-source-chip{align-self:center;}
-  .dshm-now-chips{align-self:center;justify-content:center;}
-  .dshm-transport{justify-content:center;}
+.dshm-now-stage{grid-template-columns:1fr;gap:14px;}
+.dshm-now-side{position:static;align-self:auto;}
+.dshm-now-cover{max-width:200px;}
+.dshm-now-hero{align-items:center;text-align:center;}
+.dshm-now-meta{align-items:center;width:100%;}
+.dshm-source-chip{align-self:center;}
+.dshm-now-chips{align-self:center;justify-content:center;}
+.dshm-transport{justify-content:center;}
 }
 .dshm-mini{position:fixed;right:16px;bottom:16px;z-index:1100;width:min(440px,calc(100% - 32px));background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);border-radius:14px;box-shadow:0 10px 30px var(--dsw-alias-bg-mask-2);animation:dshm-mini-in .22s ease-out;}
 .dshm-mini-fab{position:fixed;right:16px;bottom:16px;z-index:1100;width:48px;height:48px;border-radius:50%;padding:0;overflow:hidden;display:flex;align-items:center;justify-content:center;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);box-shadow:0 10px 30px var(--dsw-alias-bg-mask-2);cursor:grab;touch-action:none;animation:dshm-mini-in .18s ease-out;}
 .dshm-mini-fab:hover{box-shadow:0 12px 34px var(--dsw-alias-bg-mask-2);}
 .dshm-mini-fab:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;}
 .dshm-mini-fab-dragging{cursor:grabbing;animation:none;box-shadow:0 16px 40px var(--dsw-alias-bg-mask-2);}
-/* 借鉴清单 §3.7（2026-12-11 改版）：对话输入框里只放一枚小图标（跳动的 EQ 柱，28px 高对齐模型选择器），点开一张迷你播放页。 */
 .dshm-composer{display:flex;align-items:center;gap:6px;flex:none;}
-/* 图标与模型选择器同尺寸同手感（数值照宿主 .JZLxKW_select：高 28、小圆角、次文字色、悬停 interactive-bg-hover） */
 .dshm-composer .dshm-ci{position:relative;width:28px;height:28px;flex:none;padding:0;border:0;border-radius:var(--dsw-radius-sm,6px);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;background:transparent;color:var(--dsw-alias-label-secondary);transition:background .13s,color .13s,transform .1s;}
 .dshm-composer .dshm-ci:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);}
 .dshm-composer .dshm-ci:active{transform:scale(.94);}
 .dshm-composer .dshm-ci:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;}
 .dshm-composer .dshm-ci.dshm-ci-open,.dshm-composer .dshm-ci.dshm-ci-open:hover{box-shadow:0 0 0 1.5px var(--dsw-alias-brand-primary) inset;}
-/* 柱状图：三根 3px 宽的柱，13×12。暂停 = 三根高矮不齐的静止柱（跟图标同色）；播放中 = 跳动（.dshm-eq-on）并染品牌色。
- * .dshm-eq 自带的上边距（均衡器页的）在这里归零。 */
 .dshm-ci .dshm-eq{margin:0;height:12px;gap:2px;}
 .dshm-ci .dshm-eq i{width:3px;border-radius:1.5px;background:currentColor;height:42%;}
 .dshm-ci .dshm-eq i:nth-child(2){height:100%;}
 .dshm-ci .dshm-eq i:nth-child(3){height:68%;}
 .dshm-ci .dshm-eq.dshm-eq-on{color:var(--dsw-alias-brand-primary);}
-/* 迷你播放页（同 §3.7）：portal 到 body 的 fixed 浮层，贴着输入框里的小图标上方——不在 .dshm-panel 里，
- * 所以焦点环、--dshm-* 变量、字号、行高都自己带一份；宽 min(320, 视口 - 16)、高 360（不够高时按剩余空间压）。
- * 从上到下：页头 →「歌词 / 播放列表」页签 + 内容（页内滚）→ 走带条贴底。整页按「紧凑」排（当天三次调整：第一版 340×420 显得稀疏）：
- * 留白一律 2–8px、圆钮 26、播放键 32、音量条 52、字号 10.5–12.5；歌词行 / 播放列表行仍是面板里那两套组件
- * （LyricsPanel / TrackRow），用 .dshm-pop 作用域把行高、内边距、字号各收一档。
- * 裁切是双保险（0.8.30）：页与内容区各自 overflow:hidden 当硬边界，页内歌词滚动框的 min-height 从面板的 120 归零——
- * 以前只有最里层的滚动框会裁，flex 链任一环在真机里不收缩，歌词就整列盖到走带条上、穿出页底（2026-12-14 真机截图）。 */
 .dshm-pop{--dshm-love:#e5485b;--dshm-brand:#1a5bf6;position:fixed;z-index:1200;display:flex;flex-direction:column;height:360px;min-height:0;overflow:hidden;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);border-radius:12px;box-shadow:0 14px 40px var(--dsw-alias-bg-mask-2);color:var(--dsw-alias-label-primary);font-size:13px;line-height:1.45;animation:dshm-pop .18s ease-out;}
 .dshm-pop:focus{outline:none;}
 .dshm-pop :is(button,[role="button"],[role="slider"],[tabindex]):focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;}
-/* 页头：32 像素封面 + 歌名 / 歌手两行（12.5 / 11.5）——控制都在页底控制区 */
 .dshm-pop-main{display:flex;flex-direction:column;gap:3px;padding:8px 8px 2px 10px;flex:none;min-height:0;}
 .dshm-pop-head{display:flex;align-items:center;gap:8px;min-width:0;}
 .dshm-pop-head .dshm-iconbtn{width:26px;height:26px;}
@@ -3839,16 +3904,13 @@ window.__ModuleLoader__.load({
 .dshm-pop-meta .dshm-mini-artist{font-size:11.5px;line-height:14px;}
 .dshm-pop-error{max-height:56px;overflow:hidden;}
 .dshm-pop .dshm-errorline{padding:5px 10px;font-size:11.5px;}
-/* ··· 菜单也收一档（它在走带行右端，向上展开，盖在内容 / 页签上） */
 .dshm-pop .dshm-mini-menu{min-width:196px;padding:4px;}
 .dshm-pop .dshm-mini-menuitem{padding:5px 9px;font-size:12px;}
-/* 页签 = 「正在播放」那套分段控件（.dshm-now-tabs / .dshm-now-tab），字号与内边距收紧两档 */
 .dshm-pop-tabs{flex:none;margin:0 10px 4px;padding:2px;}
 .dshm-pop-tabs .dshm-now-tab{padding:2px 9px;font-size:11.5px;gap:4px;border-radius:6px;}
 .dshm-pop-tabs .dshm-now-tab .dshm-count{font-size:10.5px;}
 .dshm-pop-body{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;padding:0 2px 2px;}
 .dshm-pop-hint{flex:1;display:flex;align-items:center;justify-content:center;color:var(--dsw-alias-label-tertiary);font-size:12px;}
-/* 歌词页签里的行 = 面板 LyricsPanel 同一套，行高 / 内边距 / 字号各收一档（面板 14px·1.6·上下 6px、当前句 17 → 这里 13px·1.45·上下 3px、当前句 15） */
 .dshm-pop .dshm-lyrics{gap:2px;min-height:0;overflow:hidden;}
 .dshm-pop .dshm-lyrics-head{min-height:18px;font-size:11px;gap:4px;}
 .dshm-pop .dshm-lyrics-head .dshm-source-chip{padding:0 7px;font-size:10.5px;line-height:15px;}
@@ -3858,17 +3920,12 @@ window.__ModuleLoader__.load({
 .dshm-pop .dshm-lyric-line{padding:3px 8px;border-radius:6px;font-size:13px;line-height:1.45;}
 .dshm-pop .dshm-lyric-line-active{font-size:15px;}
 .dshm-pop .dshm-plain-lyrics{flex:1;min-height:0;overflow:auto;padding:2px 6px;font-size:12.5px;line-height:1.6;}
-/* 播放列表页签里的行 = TrackRow：内边距与行尾钮各收一档（320 宽里歌名才放得下） */
 .dshm-pop .dshm-row{padding:4px 6px;gap:8px;border-radius:8px;}
 .dshm-pop .dshm-row-actions .dshm-iconbtn{width:24px;height:24px;}
 .dshm-pop .dshm-row-title{font-size:12.5px;}
 .dshm-pop .dshm-row-sub{font-size:11.5px;margin-top:0;}
 .dshm-pop .dshm-row-dur{font-size:11px;}
 .dshm-pop .dshm-row-current{box-shadow:inset 2px 0 0 var(--dsw-alias-brand-primary);}
-/* 页底控制区，两行（五次调整：工具行与走带行并成一行）——进度（两端时刻）→ 一行摆满全部的钮：
- * 左 喜欢 · 不喜欢 · 在播放列表中定位 · 定时停止 | 中 上一首 / 播放暂停 / 下一首 | 右 播放模式 · 静音 + 音量。
- * 钮一律 26（.dshm-iconbtn / .dshm-like-btn / 播放键同一个尺寸，图标一律 15）；三组 space-between——左右各 104px，走带正好居中；
- * 页窄时先压音量条（最短 32）。··· 回到页头右端（打开正在播放 / 歌词不对 / 定时停止一组，向下展开）。 */
 .dshm-pop-bar{flex:none;display:flex;flex-direction:column;gap:2px;padding:5px 8px 7px;border-top:1px solid var(--dsw-alias-border-l1);}
 .dshm-pop-seek{display:grid;grid-template-columns:30px minmax(40px,1fr) 30px;align-items:center;gap:8px;}
 .dshm-pop-seek .dshm-time{font-size:10.5px;}
@@ -3880,8 +3937,6 @@ window.__ModuleLoader__.load({
 .dshm-pop-ctl{display:flex;align-items:center;gap:2px;}
 .dshm-pop-play.dshm-playbtn{width:26px;height:26px;box-shadow:none;}
 .dshm-pop-vol{flex:0 1 52px;min-width:32px;}
-/* 借鉴清单 §3.7 第 5 步：输入框上方的歌词条（conversation.input.dock）——聊天框正上方的一行：音符 + EQ + 当前句；
-   整行是一颗按钮，点进「正在播放」。强调色默认跟主题品牌色，封面取到了颜色（createCoverAccent）就用 --dshm-cl-accent 盖上。 */
 .dshm-cl{display:flex;align-items:center;gap:8px;width:100%;min-width:0;margin:0 0 6px;padding:5px 10px;border-radius:10px;background:transparent;color:color-mix(in srgb,var(--dsw-alias-label-primary) 76%,var(--dsw-alias-label-secondary));font:inherit;font-size:12.5px;line-height:18px;text-align:left;cursor:default;}
 .dshm-cl-docked{position:fixed;z-index:45;margin:0;box-sizing:border-box;}
 .dshm-composer-anchor{position:absolute;width:0;height:0;overflow:hidden;pointer-events:none;}
@@ -3931,7 +3986,6 @@ window.__ModuleLoader__.load({
 .dshm-mini-like.dshm-like-btn-on{color:var(--dshm-love);}
 .dshm-mini-titlebtn{appearance:none;border:0;background:transparent;padding:0;margin:0;color:inherit;font:inherit;text-align:left;cursor:pointer;max-width:100%;border-radius:4px;}
 .dshm-mini-titlebtn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px;}
-/* ··· 菜单：默认向上展开（贴底停靠不被裁切），拖到视口上半部时自动切为向下 */
 .dshm-mini-more{position:relative;display:flex;}
 .dshm-mini-menu{position:absolute;right:0;bottom:calc(100% + 8px);top:auto;min-width:208px;padding:5px;border-radius:11px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);box-shadow:0 12px 32px var(--dsw-alias-bg-mask-2);z-index:1200;display:flex;flex-direction:column;gap:2px;}
 .dshm-mini-menu-down{top:calc(100% + 8px);bottom:auto;}
@@ -3946,7 +4000,6 @@ window.__ModuleLoader__.load({
 .dshm-now-like.dshm-like-btn-on{background:transparent;}
 .dshm-transport>.dshm-now-actions{margin:0 4px 0 12px;}
 .dshm-transport>.dshm-now-actions .dshm-now-like{width:30px;height:30px;color:var(--dsw-alias-label-tertiary);}
-/* 底部播放栏：曲目封面保持原位，歌词和控件轮流显示。 */
 @keyframes dshm-playbar-in{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:none;}}
 .dshm-playbar{flex:none;position:relative;z-index:1;height:60px;cursor:pointer;--dshm-playbar-info-width:clamp(114px,18cqi,200px);display:grid;grid-template-columns:var(--dshm-playbar-info-width) auto minmax(0,1fr) auto;grid-template-rows:minmax(0,1fr);align-items:center;gap:0 14px;padding:0 var(--dshm-pad);box-sizing:border-box;border-top:1px solid var(--dsw-alias-border-l1);background:color-mix(in srgb,var(--dsw-alias-bg-base) 84%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);animation:dshm-playbar-in .22s ease-out;}
 .dshm-playbar-lyric{position:absolute;inset:0 calc(var(--dshm-pad) + var(--dshm-playbar-info-width) + 14px);display:flex;align-items:center;justify-content:center;padding:0;appearance:none;border:0;background:transparent;margin:0;font:inherit;font-size:15px;font-weight:500;letter-spacing:.01em;color:var(--dsw-alias-label-secondary);text-align:center;cursor:pointer;visibility:var(--dshm-playbar-lyric-visibility,visible);}
@@ -3959,11 +4012,9 @@ window.__ModuleLoader__.load({
 .dshm-playbar-lyric-next{text-align:start;}
 .dshm-playbar-lyric-text{display:block;}
 .dshm-playbar-lyric-out{position:absolute;inset:0;opacity:0;}
-/* 前奏 / 整首没有同步歌词时的中央位：前奏给倒计时 + 首句预览，没有同步歌词给一枚纯音乐 / 暂无歌词胶囊。
- * 两者都只读本地歌词时间轴与播放位置，不发请求；和前奏无关的空白（还在加载）保持空。 */
 .dshm-playbar-intro{display:flex;align-items:center;justify-content:center;gap:10px;min-width:0;max-width:100%;animation:dshm-playbar-intro-in .2s ease-out;}
 .dshm-playbar-intro-pill{display:inline-flex;align-items:center;gap:6px;flex:none;height:20px;padding:0 8px;border-radius:999px;
-  background:color-mix(in srgb,var(--dsw-alias-bg-layer-2) 55%,transparent);font-size:11px;line-height:1;color:var(--dsw-alias-label-secondary);white-space:nowrap;font-variant-numeric:tabular-nums;}
+background:color-mix(in srgb,var(--dsw-alias-bg-layer-2) 55%,transparent);font-size:11px;line-height:1;color:var(--dsw-alias-label-secondary);white-space:nowrap;font-variant-numeric:tabular-nums;}
 .dshm-playbar-intro-eq{display:inline-flex;align-items:flex-end;gap:2px;height:9px;}
 .dshm-playbar-intro-eq i{width:2px;height:100%;border-radius:1px;background:var(--dsw-alias-brand-primary);opacity:.55;transform-origin:50% 100%;animation:dshm-playbar-intro-eq 1.1s ease-in-out infinite;}
 .dshm-playbar-intro-eq i:nth-child(2){animation-delay:.18s;}
@@ -3976,34 +4027,29 @@ window.__ModuleLoader__.load({
 @keyframes dshm-playbar-lyric-step{0%,25%{transform:translateX(6px);opacity:0;}}
 @keyframes dshm-playbar-lyric-exit{from{opacity:1;}70%,to{transform:translateX(-6px);opacity:0;}}
 @media (prefers-reduced-motion:no-preference){
-  .dshm-playbar-lyric-step .dshm-playbar-lyric-text{animation:dshm-playbar-lyric-step .18s ease-out;}
-  .dshm-playbar-lyric-step .dshm-playbar-lyric-out{animation:dshm-playbar-lyric-exit .18s ease-out;}
+.dshm-playbar-lyric-step .dshm-playbar-lyric-text{animation:dshm-playbar-lyric-step .18s ease-out;}
+.dshm-playbar-lyric-step .dshm-playbar-lyric-out{animation:dshm-playbar-lyric-exit .18s ease-out;}
 }
 .dshm-playbar-progress{position:absolute;inset:auto 0 0;height:2px;background:var(--dsw-alias-border-l1);pointer-events:none;visibility:var(--dshm-playbar-lyric-visibility,visible);}
 .dshm-playbar-progress>span{display:block;height:100%;background:var(--dsw-alias-brand-primary);opacity:.62;}
 .dshm-playbar-ui{display:contents;}
 .dshm-playbar-ui>*{opacity:var(--dshm-playbar-ui-opacity,0);pointer-events:var(--dshm-playbar-ui-events,none);transition:var(--dshm-playbar-ui-transition,none);}
-/* 保留歌词按钮的键盘焦点；控件只在淡入时过渡，退出时立即让出歌词的位置。 */
 .dshm-playbar:is(:hover,:has(.dshm-playbar-info :focus-visible,.dshm-playbar-ui :focus-visible,.dshm-slider-drag)):not(:has(.dshm-playbar-lyric:focus-visible)){
-  --dshm-playbar-lyric-visibility:hidden;
-  --dshm-playbar-ui-opacity:1;
-  --dshm-playbar-ui-events:auto;
-  --dshm-playbar-ui-transition:opacity .14s ease-out;
-  --dshm-playbar-info-end:2;
+--dshm-playbar-lyric-visibility:hidden;
+--dshm-playbar-ui-opacity:1;
+--dshm-playbar-ui-events:auto;
+--dshm-playbar-ui-transition:opacity .14s ease-out;
+--dshm-playbar-info-end:2;
 }
 @media (hover:none){
-  .dshm-playbar{--dshm-playbar-lyric-visibility:hidden;--dshm-playbar-ui-opacity:1;--dshm-playbar-ui-events:auto;--dshm-playbar-info-end:2;}
-  /* 三十五期：触屏没有 hover——歌曲 tile 封面正中的 ▶ 常显，让人看得出封面是播放键（桌面仍悬停才显，墙面不变） */
-  .dshm-song .dshm-song-ico,.dshm-alb-hero-play .dshm-song-ico{opacity:1;transform:scale(1);}
+.dshm-playbar{--dshm-playbar-lyric-visibility:hidden;--dshm-playbar-ui-opacity:1;--dshm-playbar-ui-events:auto;--dshm-playbar-info-end:2;}
+.dshm-song .dshm-song-ico,.dshm-alb-hero-play .dshm-song-ico{opacity:1;transform:scale(1);}
 }
 @media (prefers-reduced-motion:reduce){.dshm-playbar-ui>*{transition:none;}.dshm-playbar-intro{animation:none;}.dshm-playbar-intro-eq i{animation:none;}}
 .dshm-playbar-info{position:relative;grid-area:1/1;display:flex;align-items:center;gap:8px;min-width:0;}
-/* 歌名 / 歌手两行常驻（专辑封面旁一直看得见歌手）：整块 32px 在 40px 封面里上下各留 4px，
- * flex 居中的就是这两行；不再靠悬停把歌手淡出来（旧做法是歌手绝对定位、整块上移 8px）。 */
 .dshm-playbar-text{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;}
 .dshm-playbar-title,.dshm-playbar-artist{appearance:none;border:0;background:transparent;padding:0;margin:0;font:inherit;text-align:left;cursor:pointer;max-width:100%;border-radius:4px;}
 .dshm-playbar-title{display:block;font-size:13px;line-height:16px;font-weight:600;color:var(--dsw-alias-label-primary);}
-/* §3.16 平台 30s 试听：标题旁的小标，和行尾来源 chip 同一套观感 */
 .dshm-playbar-titlerow{display:flex;align-items:center;gap:6px;min-width:0;}
 .dshm-playbar-titlerow .dshm-playbar-title{min-width:0;}
 .dshm-playbar-badge{flex:none;font-size:10px;line-height:1;border:1px solid var(--dsw-alias-border-l1);border-radius:99px;padding:2px 6px;color:var(--dsw-alias-label-tertiary);background:var(--dsw-alias-bg-layer-2);}
@@ -4023,27 +4069,26 @@ window.__ModuleLoader__.load({
 .dshm-playbar-like{width:32px;height:32px;}
 .dshm-playbar-mode{min-width:32px;}
 @container (max-width:760px){
-  .dshm-playbar{column-gap:10px;}
-  .dshm-playbar-lyric{inset-inline:calc(var(--dshm-pad) + var(--dshm-playbar-info-width) + 10px);}
-  .dshm-playbar .dshm-time{display:none;}
+.dshm-playbar{column-gap:10px;}
+.dshm-playbar-lyric{inset-inline:calc(var(--dshm-pad) + var(--dshm-playbar-info-width) + 10px);}
+.dshm-playbar .dshm-time{display:none;}
 }
 @container (max-width:560px){
-  .dshm-playbar{height:84px;grid-template-columns:minmax(0,1fr) auto auto;grid-template-rows:minmax(0,1fr) 24px;padding-block:4px;}
-  /* 窄条：常态信息区占整行不被隐藏控件挤成 1 个字，悬停 / 聚焦 / 触屏让出第 2–3 列给紧凑走带；歌词常驻第二行 */
-  .dshm-playbar-info{grid-column:1 / var(--dshm-playbar-info-end,-1);}
-  .dshm-playbar-controls,.dshm-playbar-side{gap:0;}
-  .dshm-playbar-controls .dshm-iconbtn,.dshm-playbar-side .dshm-iconbtn,.dshm-playbar-like{width:28px;height:28px;}
-  .dshm-playbar-play{width:32px;height:32px;}
-  .dshm-playbar-mode{min-width:28px;}
-  .dshm-playbar-lyric{inset:auto var(--dshm-pad) 2px;height:22px;}
-  .dshm-playbar-lyric-lines{grid-template-columns:minmax(0,1fr) fit-content(62%) minmax(0,1fr);column-gap:8px;}
-  .dshm-playbar-seek{grid-area:2/1/3/-1;}
+.dshm-playbar{height:84px;grid-template-columns:minmax(0,1fr) auto auto;grid-template-rows:minmax(0,1fr) 24px;padding-block:4px;}
+.dshm-playbar-info{grid-column:1 / var(--dshm-playbar-info-end,-1);}
+.dshm-playbar-controls,.dshm-playbar-side{gap:0;}
+.dshm-playbar-controls .dshm-iconbtn,.dshm-playbar-side .dshm-iconbtn,.dshm-playbar-like{width:28px;height:28px;}
+.dshm-playbar-play{width:32px;height:32px;}
+.dshm-playbar-mode{min-width:28px;}
+.dshm-playbar-lyric{inset:auto var(--dshm-pad) 2px;height:22px;}
+.dshm-playbar-lyric-lines{grid-template-columns:minmax(0,1fr) fit-content(62%) minmax(0,1fr);column-gap:8px;}
+.dshm-playbar-seek{grid-area:2/1/3/-1;}
 }
 @container (max-width:440px){
-  .dshm-playbar{column-gap:6px;}
-  .dshm-playbar-controls .dshm-iconbtn,.dshm-playbar-side .dshm-iconbtn,.dshm-playbar-like{width:25px;height:26px;}
-  .dshm-playbar-play{width:28px;height:28px;}
-  .dshm-playbar-mode{min-width:25px;}
+.dshm-playbar{column-gap:6px;}
+.dshm-playbar-controls .dshm-iconbtn,.dshm-playbar-side .dshm-iconbtn,.dshm-playbar-like{width:25px;height:26px;}
+.dshm-playbar-play{width:28px;height:28px;}
+.dshm-playbar-mode{min-width:25px;}
 }
 .dshm-transport>.dshm-now-actions .dshm-now-like:hover{color:var(--dsw-alias-label-primary);}
 .dshm-transport>.dshm-now-actions .dshm-now-like.dshm-like-btn-on{color:var(--dshm-love);}
@@ -4100,7 +4145,6 @@ window.__ModuleLoader__.load({
 .dshm-sync-detail{font-size:12px;color:var(--dsw-alias-label-tertiary);line-height:1.7;}
 .dshm-sync-chip-ok{color:var(--dsw-alias-state-success-primary);border-color:currentColor;}
 .dshm-sync-chip-warn{color:var(--dsw-alias-state-warn-primary);border-color:currentColor;}
-/* 九期：同步结果里「已取消喜欢未加回」是入口按钮——重置按钮样式，hover 给可点的反馈 */
 .dshm-sync-chip-btn{display:inline-flex;align-items:center;gap:4px;cursor:pointer;font:inherit;background:transparent;}
 .dshm-sync-chip-btn:hover,.dshm-sync-chip-btn:focus-visible{background:var(--dsw-alias-interactive-bg-hover);}
 .dshm-imp-result{display:flex;flex-direction:column;gap:8px;}
@@ -4128,13 +4172,9 @@ window.__ModuleLoader__.load({
 .dshm-imp-cookie{font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l1);border-radius:9px;padding:9px 11px;box-sizing:border-box;width:100%;outline:none;}
 .dshm-imp-actions{display:flex;gap:8px;flex-wrap:wrap;}
 .dshm-qr{display:block;}
-/* 主机直接下发 PNG 的二维码（汽水 passport 是 512×512、自带 logo、四周没有静区）：盒子 196px 固定、overflow:hidden，
-   img 不限尺寸就只露出中间 38% 的裁片，手机扫不出来。白底包一层 + 16px 静区，img 以 max-width/max-height 收进 164px，小图不放大。 */
 .dshm-qr-img-wrap{width:100%;height:100%;background:#fff;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;border-radius:10px;}
 .dshm-qr-img{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;}
 .dshm-sync-bare{margin:0;padding:10px 0 0;border-top:1px dashed var(--dsw-alias-border-l1);border-radius:0;background:transparent;border-left:0;border-right:0;border-bottom:0;}
-/* 三十一期：平台从「一行一个的手风琴」改成「一排卡片 + 下方正文」。卡片 = 平台 logo（已点亮用品牌色，没点亮灰色）
- * + 名称 + 状态；点亮的卡右上角有绿勾。展开的正文接在网格下面，卡片位置不会跳。品牌色只在 .dshm-prv-lit 下生效 */
 .dshm-prv-wrap{display:flex;flex-direction:column;gap:10px;min-width:0;}
 .dshm-prvs{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:10px;}
 .dshm-prv{position:relative;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:12px;overflow:hidden;transition:border-color .15s ease,box-shadow .15s ease;}
@@ -4210,8 +4250,6 @@ window.__ModuleLoader__.load({
 .dshm-row-add-ready:hover{filter:brightness(1.08);background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-inverted);}
 .dshm-row-add-slot{width:32px;height:32px;flex:none;display:inline-flex;align-items:center;justify-content:center;color:var(--dsw-alias-state-success-primary);}
 .dshm-row-add-none{opacity:.6;border:1px dashed var(--dsw-alias-border-l3);}
-/* 十九期：行尾「入库」的动态态——进行中（核实转圈 / 排队 / 下载进度环）不禁用成淡灰、保持可见；排队位次角标；有候选待选 = 虚线 + 角点；
-   失败 / 时长不符 = 红 / 黄描边，悬停看原因、点了重试 */
 .dshm-row-add{position:relative;}
 .dshm-iconbtn.dshm-row-add-busy,.dshm-iconbtn.dshm-row-add-busy:disabled{opacity:.92;cursor:progress;color:var(--dsw-alias-label-primary);}
 .dshm-row-add-pos{position:absolute;top:-5px;right:-5px;min-width:15px;height:15px;line-height:15px;padding:0 4px;border-radius:8px;font-size:9px;font-weight:600;text-align:center;background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-inverted);pointer-events:none;}
@@ -4219,7 +4257,6 @@ window.__ModuleLoader__.load({
 .dshm-row-add-cands::after{content:'';position:absolute;top:3px;right:3px;width:7px;height:7px;border-radius:50%;background:var(--dsw-alias-state-warn-primary);}
 .dshm-iconbtn.dshm-row-add-fail{color:var(--dsw-alias-state-error-primary);border:1px solid var(--dsw-alias-state-error-primary);}
 .dshm-iconbtn.dshm-row-add-warn{color:var(--dsw-alias-state-warn-primary);border:1px solid var(--dsw-alias-state-warn-primary);}
-/* 「是否已在本地下载」小标 / 一键下载钮：已下载 = 柔和绿 ✓；未下载 = 可点 ⬇（核实转圈 / 排队位次 / 下载进度环 / 失败重试） */
 .dshm-localbadge{position:relative;appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:4px;width:24px;height:24px;padding:0;border-radius:999px;flex:none;font:inherit;font-size:11px;line-height:1;color:var(--dsw-alias-label-tertiary);border:1px dashed var(--dsw-alias-border-l3);background:transparent;box-sizing:border-box;transition:background .13s,color .13s,border-color .13s;}
 .dshm-localbadge-btn{cursor:pointer;}
 .dshm-localbadge-btn:hover:not(:disabled){color:var(--dsw-alias-label-primary);border-style:solid;border-color:var(--dsw-alias-brand-primary);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 12%,transparent);}
@@ -4246,31 +4283,21 @@ window.__ModuleLoader__.load({
 .dshm-panel-icon-on{background:var(--dsw-alias-interactive-bg-active);}
 .dshm-title-logo{display:flex;align-items:center;flex:none;margin-right:-4px;}
 .dshm-mini-fab-logo{width:48px;height:48px;display:flex;align-items:center;justify-content:center;}
-/* 背景层：铺满容器但不接事件；内容抬到 z-index:1（panel 是 flex，子项静态也吃 z-index） */
 .dshm-bg{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0;border-radius:inherit;}
 .dshm-panel > .dshm-header,.dshm-panel > .dshm-body,.dshm-panel > .dshm-playbar{z-index:1;}
-/* 设置页也在 .dshm-panel 里（和主面板共用 BgLayer）：settings 自身 height:100%+overflow:auto 改走 flex 填满，并抬到背景之上 */
 .dshm-panel > .dshm-settings{flex:1 1 0;min-height:0;height:auto;z-index:1;}
 .dshm-mini-inner,.dshm-mini-seek,.dshm-mini-lyrics{position:relative;z-index:1;}
-/* ··· 菜单向上/向下都能盖住进度条和歌词：菜单的 z-index:1200 被关在 .dshm-mini-inner 的层叠上下文里，
- * 而 .dshm-mini-seek / .dshm-mini-lyrics 是同一层级、DOM 更靠后的兄弟（同为 z-index:1 → 后者画在上面）。
- * 条在屏幕上半部时菜单向下展开，正好压在歌词上，于是歌词透出来、菜单项也点不到。
- * 把 .dshm-mini-inner 抬到兄弟之上即可（子元素 1200 在本上下文内仍高于兄弟层的 1）。 */
 .dshm-mini-inner{z-index:3;}
 .dshm-mini-fab > :not(.dshm-bg){z-index:1;}
 .dshm-panel,.dshm-mini,.dshm-mini-fab,.dshm-bg-tile,.dshm-bg-tilebtn{--dshm-brand:#1a5bf6;}
 .dshm-bg[data-dshm-bg="logo"]{background:radial-gradient(120% 95% at 88% 104%,color-mix(in srgb,var(--dshm-brand) 28%,transparent) 0%,color-mix(in srgb,var(--dshm-brand) 14%,transparent) 52%,color-mix(in srgb,var(--dshm-brand) 6%,transparent) 100%);}
 [data-ds-dark-theme] .dshm-bg[data-dshm-bg="logo"]{background:radial-gradient(120% 95% at 88% 104%,color-mix(in srgb,#2c72ff 36%,transparent) 0%,color-mix(in srgb,#1a5bf6 18%,transparent) 54%,color-mix(in srgb,#1a5bf6 8%,transparent) 100%);}
-/* 三套非海蓝预设全部重做：色彩浓度从 6–20% 提到 40–60%，色块位置从「藏在角外」改成铺进画面，
-   暗色（宿主 body[data-ds-dark-theme]）单独再提一档，不然深底会把颜色吸掉。 */
-/* 独立小蓝鱼·正在播放页游动层（原画风与像素风共用同一坐标与尺寸，水中光影柔化不抢歌词） */
 .dshm-now-motion{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0;opacity:.26;}
 .dshm-now-motion canvas{display:block;filter:blur(.25px);}
 .dshm-now-motion[data-dshm-motion="pixel"] canvas{image-rendering:pixelated;filter:none;}
 [data-ds-dark-theme] .dshm-now-motion{opacity:.28;}
 [data-ds-dark-theme] .dshm-now-motion canvas{filter:blur(.25px) drop-shadow(0 0 2px rgba(140,192,255,.45));}
 [data-ds-dark-theme] .dshm-now-motion[data-dshm-motion="pixel"] canvas{filter:drop-shadow(0 0 1.5px rgba(140,192,255,.42));}
-/* 独立小蓝鱼·角落陪伴层（原画风与像素风严格同尺寸 88×54px 鱼体 + 琉璃质感，浅暗一致、仅鱼身热区可点） */
 .dshm-fish-dock{position:absolute;right:14px;bottom:84px;z-index:2;width:112px;height:88px;pointer-events:none;user-select:none;opacity:.92;transition:transform .2s ease,opacity .2s ease;}
 .dshm-fish-dock[data-dshm-no-bar="true"]{bottom:18px;}
 .dshm-fish-dock canvas{display:block;width:112px;height:88px;filter:drop-shadow(0 6px 14px rgba(26,91,246,.16));}
@@ -4280,7 +4307,6 @@ window.__ModuleLoader__.load({
 .dshm-fish-dock-hit:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;}
 .dshm-fish-dock:has(.dshm-fish-dock-hit:hover){transform:translateY(-2px);}
 @container (max-width:440px){.dshm-fish-dock{transform:scale(.82);transform-origin:100% 100%;right:8px;}.dshm-fish-dock:has(.dshm-fish-dock-hit:hover){transform:scale(.82) translateY(-2px);}}
-/* 天气和预设同层，位于文字与交互之下。晴有斜光、晴夜有月牙星点、云与阴有云团、雾有横带、雨雪有粒子、雷雨压暗并带一枚远景闪电；中央留给歌词。 */
 .dshm-weather{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none;border-radius:inherit;animation:dshm-weather-in 1.1s ease-out both;transition:color 3s ease;}
 .dshm-weather[data-weather="snow"]{background:radial-gradient(80% 68% at 88% 0%,#8dc8ec48,transparent 72%),linear-gradient(120deg,#ebf8ff40,transparent 40%);--tone:#fff;}
 .dshm-weather[data-weather="rain"]{background:linear-gradient(180deg,#4a759752,transparent 46%),linear-gradient(146deg,#6590b43b,transparent 58%);--tone:#5785a9;}
@@ -4299,7 +4325,6 @@ window.__ModuleLoader__.load({
 [data-ds-dark-theme] .dshm-weather[data-weather="moon"]{color:#fff2bb;}
 [data-ds-dark-theme] .dshm-weather[data-weather="cloud"]{color:#d6e6f5;}
 [data-ds-dark-theme] .dshm-weather[data-weather="overcast"]{color:#c1cedc;}
-/* 雨雪粒子颜色 = 场景基色 + 封面冷暖（封顶 22%） */
 .dshm-weather:is([data-weather="snow"],[data-weather="rain"],[data-weather="storm"]){color:color-mix(in srgb,var(--tone,#fff),var(--mood-tint,#808080) var(--mood-mix,0%));}
 .dshm-weather::after{content:"";position:absolute;inset:0;background:radial-gradient(62% 58% at 12% 108%,var(--mood-tint,#0000),transparent 72%);opacity:var(--mood-glow,0);transition:opacity 3s ease;}
 .dshm-sun-rays{position:absolute;left:-118px;top:-126px;width:300px;height:300px;border-radius:50%;background:repeating-conic-gradient(from 198deg,transparent 0 10deg,#ffe2a46b 10deg 11.5deg,transparent 11.5deg 23deg);-webkit-mask-image:radial-gradient(closest-side,transparent 30%,#000 38%,transparent 78%);mask-image:radial-gradient(closest-side,transparent 30%,#000 38%,transparent 78%);animation:dshm-rays 16s ease-in-out infinite alternate;}
@@ -4336,15 +4361,15 @@ window.__ModuleLoader__.load({
 .dshm-weather-art{display:block;width:100%;aspect-ratio:24/5;height:auto;object-fit:cover;margin:0 0 10px;border-radius:10px;pointer-events:none;animation:dshm-weather-in 1.1s ease-out both;}
 @keyframes dshm-weather-in{from{opacity:0;}to{opacity:1;}}
 @keyframes dshm-snowfall{
-  0%{transform:translate(calc(var(--wind-x,0px)*-.3),-3%);opacity:0;}
-  15%{opacity:.82;}
-  35%{transform:translate(calc(var(--wind-x,0px)*.25 + var(--sway,0px)),35%);}
-  66%{transform:translate(calc(var(--wind-x,0px)*.65),66%);opacity:.62;}
-  100%{transform:translate(calc(var(--wind-x,0px)*1.1 + var(--sway,0px)),100%);opacity:0;}}
+0%{transform:translate(calc(var(--wind-x,0px)*-.3),-3%);opacity:0;}
+15%{opacity:.82;}
+35%{transform:translate(calc(var(--wind-x,0px)*.25 + var(--sway,0px)),35%);}
+66%{transform:translate(calc(var(--wind-x,0px)*.65),66%);opacity:.62;}
+100%{transform:translate(calc(var(--wind-x,0px)*1.1 + var(--sway,0px)),100%);opacity:0;}}
 @keyframes dshm-rainfall{
-  0%{transform:translate(calc(var(--wind-x,0px)*-.5),-4%);opacity:0;}
-  18%,65%{opacity:.6;}
-  100%{transform:translate(var(--wind-x,0px),100%);opacity:0;}}
+0%{transform:translate(calc(var(--wind-x,0px)*-.5),-4%);opacity:0;}
+18%,65%{opacity:.6;}
+100%{transform:translate(var(--wind-x,0px),100%);opacity:0;}}
 @keyframes dshm-rays{from{transform:rotate(-4deg);opacity:.6;}to{transform:rotate(5deg);opacity:1;}}
 @keyframes dshm-breathe{from{transform:scale(.94);opacity:.58;}to{transform:scale(1.04);opacity:.78;}}
 @keyframes dshm-twinkle{from{opacity:.2;}to{opacity:.85;}}
@@ -4367,15 +4392,44 @@ window.__ModuleLoader__.load({
 .dshm-weather-search [role=status]:not(:empty){margin-top:10px;}
 .dshm-weather-search input{flex:1;min-width:0;}
 .dshm-weather-search .dshm-chipbtn{white-space:normal;text-align:left;max-width:100%;}
-/* 晨雾：三团横向雾带（左上青 / 右中薄荷 / 底部晨曦橘），横向拉长互相叠透 */
 .dshm-bg[data-dshm-bg="mist"]{background-image:radial-gradient(110% 55% at 8% -8%,color-mix(in srgb,#4fb6b0 44%,transparent),transparent 70%),radial-gradient(120% 60% at 96% 38%,color-mix(in srgb,#8fd0c9 48%,transparent),transparent 68%),radial-gradient(130% 55% at 40% 108%,color-mix(in srgb,#f3b98f 42%,transparent),transparent 70%);}
 [data-ds-dark-theme] .dshm-bg[data-dshm-bg="mist"]{background-image:radial-gradient(110% 55% at 8% -8%,color-mix(in srgb,#4fb6b0 56%,transparent),transparent 72%),radial-gradient(120% 60% at 96% 38%,color-mix(in srgb,#8fd0c9 40%,transparent),transparent 70%),radial-gradient(130% 55% at 40% 108%,color-mix(in srgb,#f3b98f 46%,transparent),transparent 72%);}
-/* 暖沙：右下亮沙丘 + 左下暗沙丘 + 顶部一线天光 */
 .dshm-bg[data-dshm-bg="dune"]{background-image:radial-gradient(95% 80% at 100% 112%,color-mix(in srgb,#e9a962 60%,transparent),transparent 70%),radial-gradient(90% 70% at -8% 110%,color-mix(in srgb,#c6783f 46%,transparent),transparent 68%),radial-gradient(120% 36% at 50% -12%,color-mix(in srgb,#9db3cf 30%,transparent),transparent 72%),linear-gradient(180deg,transparent 42%,color-mix(in srgb,#e9a962 22%,transparent) 100%);}
 [data-ds-dark-theme] .dshm-bg[data-dshm-bg="dune"]{background-image:radial-gradient(95% 80% at 100% 112%,color-mix(in srgb,#e9a962 50%,transparent),transparent 72%),radial-gradient(90% 70% at -8% 110%,color-mix(in srgb,#c6783f 42%,transparent),transparent 70%),radial-gradient(120% 30% at 50% -12%,color-mix(in srgb,#9db3cf 32%,transparent),transparent 74%),linear-gradient(180deg,transparent 42%,color-mix(in srgb,#e9a962 18%,transparent) 100%);}
-/* 唱片：右下角为轴心的密纹（12px 一道）+ 每 52px 一道分隔纹 + 紫色标签芯 */
 .dshm-bg[data-dshm-bg="vinyl"]{background-image:radial-gradient(45% 32% at 94% 112%,color-mix(in srgb,#8b5cf6 46%,transparent) 0%,color-mix(in srgb,#8b5cf6 16%,transparent) 55%,transparent 100%),repeating-radial-gradient(circle at 94% 112%,transparent 0 51px,color-mix(in srgb,var(--dsw-alias-label-primary) 14%,transparent) 51px 52px),repeating-radial-gradient(circle at 94% 112%,color-mix(in srgb,var(--dsw-alias-label-primary) 17%,transparent) 0 1px,transparent 1px 12px);}
 [data-ds-dark-theme] .dshm-bg[data-dshm-bg="vinyl"]{background-image:radial-gradient(45% 32% at 94% 112%,color-mix(in srgb,#a78bfa 48%,transparent) 0%,color-mix(in srgb,#a78bfa 16%,transparent) 55%,transparent 100%),repeating-radial-gradient(circle at 94% 112%,transparent 0 51px,color-mix(in srgb,var(--dsw-alias-label-primary) 18%,transparent) 51px 52px),repeating-radial-gradient(circle at 94% 112%,color-mix(in srgb,var(--dsw-alias-label-primary) 24%,transparent) 0 1px,transparent 1px 12px);}
+.dshm-panel[data-dshm-bg="spring"],.dshm-mini[data-dshm-bg="spring"]{--dsw-alias-bg-base:#fdf6ee;--dsw-alias-bg-layer-1:#fffaf3;--dsw-alias-bg-layer-2:#f6e8d9;--dsw-alias-bg-layer-3:#eed9c5;--dsw-alias-border-l1:rgba(182,42,32,.14);--dsw-alias-border-l2:rgba(182,42,32,.24);--dsw-alias-border-l3:rgba(182,42,32,.34);--dsw-alias-brand-primary:#c4201c;--dsw-alias-brand-text:#991512;--dsw-alias-button-primary-fill:#c4201c;--dsw-alias-button-primary-hover:#a61916;--dsw-alias-interactive-bg-hover:rgba(196,32,28,.07);--dsw-alias-interactive-bg-active:rgba(196,32,28,.13);--dsw-alias-link:#991512;--dshm-sp-hero-bg:linear-gradient(112deg,#9e1b18 0%,#c42822 52%,#8d1715 100%);--dshm-sp-hero-ink:#fff6e6;--dshm-sp-hero-gold:#fce0a2;}
+[data-ds-dark-theme] .dshm-panel[data-dshm-bg="spring"],[data-ds-dark-theme] .dshm-mini[data-dshm-bg="spring"]{--dsw-alias-bg-base:#190e10;--dsw-alias-bg-layer-1:#241417;--dsw-alias-bg-layer-2:#301a1e;--dsw-alias-bg-layer-3:#3d2227;--dsw-alias-border-l1:rgba(243,193,104,.14);--dsw-alias-border-l2:rgba(243,193,104,.24);--dsw-alias-border-l3:rgba(243,193,104,.34);--dsw-alias-brand-primary:#e03c32;--dsw-alias-brand-text:#f4c56a;--dsw-alias-button-primary-fill:#cf2c24;--dsw-alias-button-primary-hover:#e23c33;--dsw-alias-interactive-bg-hover:rgba(243,193,104,.09);--dsw-alias-interactive-bg-active:rgba(243,193,104,.16);--dsw-alias-link:#f4c56a;}
+.dshm-bg[data-dshm-bg="spring"]{background-image:linear-gradient(180deg,color-mix(in srgb,#c82420 11%,transparent) 0%,transparent 26%),radial-gradient(90% 60% at 96% -4%,color-mix(in srgb,#d92b24 30%,transparent),transparent 66%),radial-gradient(84% 56% at 4% -4%,color-mix(in srgb,#d92b24 18%,transparent),transparent 62%),radial-gradient(90% 66% at 8% 106%,color-mix(in srgb,#e5a638 30%,transparent),transparent 68%),radial-gradient(82% 58% at 94% 106%,color-mix(in srgb,#d43a2e 26%,transparent),transparent 66%),repeating-linear-gradient(45deg,rgba(196,42,32,.028) 0 1px,transparent 1px 22px),repeating-linear-gradient(-45deg,rgba(218,154,48,.028) 0 1px,transparent 1px 22px);}
+[data-ds-dark-theme] .dshm-bg[data-dshm-bg="spring"]{background-image:linear-gradient(180deg,color-mix(in srgb,#c82420 34%,transparent) 0%,transparent 32%),radial-gradient(92% 62% at 96% -4%,color-mix(in srgb,#e0382e 42%,transparent),transparent 68%),radial-gradient(88% 60% at 4% -4%,color-mix(in srgb,#c82420 32%,transparent),transparent 64%),radial-gradient(90% 66% at 8% 106%,color-mix(in srgb,#e8aa42 28%,transparent),transparent 70%),radial-gradient(82% 58% at 94% 106%,color-mix(in srgb,#c82b24 30%,transparent),transparent 68%),repeating-linear-gradient(45deg,rgba(243,193,104,.032) 0 1px,transparent 1px 24px),repeating-linear-gradient(-45deg,rgba(243,193,104,.032) 0 1px,transparent 1px 24px);}
+.dshm-bg[data-dshm-bg="spring"][data-dshm-bg-kind="tile"]{background-image:radial-gradient(96% 80% at 94% 4%,color-mix(in srgb,#d44038 56%,transparent),transparent 72%),radial-gradient(92% 76% at 8% 102%,color-mix(in srgb,#e5a93c 54%,transparent),transparent 70%),radial-gradient(76% 60% at 92% 100%,color-mix(in srgb,#c93730 40%,transparent),transparent 68%);}
+[data-ds-dark-theme] .dshm-bg[data-dshm-bg="spring"][data-dshm-bg-kind="tile"]{background-image:radial-gradient(96% 80% at 94% 4%,color-mix(in srgb,#e14b42 62%,transparent),transparent 74%),radial-gradient(92% 76% at 8% 102%,color-mix(in srgb,#eab24c 52%,transparent),transparent 72%),radial-gradient(76% 60% at 92% 100%,color-mix(in srgb,#c83831 44%,transparent),transparent 70%);}
+.dshm-spring-orn{position:absolute;inset:0;pointer-events:none;overflow:hidden;}
+.dshm-spring-lantern{position:absolute;top:0;transform-origin:50% 0;animation:dshm-lantern-sway 4.8s ease-in-out infinite alternate;filter:drop-shadow(0 6px 14px rgba(180,28,22,.28));}
+.dshm-spring-lantern-a{right:154px;width:42px;height:74px;animation-delay:-1.1s;}
+.dshm-spring-lantern-b{right:204px;top:-4px;width:32px;height:58px;opacity:.92;animation-duration:5.6s;animation-delay:-2.4s;}
+.dshm-spring-sparks{position:absolute;inset:0;}
+.dshm-spring-sparks i{position:absolute;top:-8px;width:5px;height:5px;border-radius:1px;background:linear-gradient(135deg,#ffe294,#d99a2b);box-shadow:0 0 6px rgba(240,185,78,.55);animation:dshm-gold-fall linear infinite;}
+.dshm-spring-sparks i:nth-child(odd){border-radius:50%;background:radial-gradient(circle,#ff8e7a,#d92b24);width:4px;height:4px;box-shadow:0 0 5px rgba(217,43,36,.45);}
+@keyframes dshm-lantern-sway{0%{transform:rotate(-3.2deg);}100%{transform:rotate(3.2deg);}}
+@keyframes dshm-gold-fall{0%{transform:translate(0,-10px) rotate(0deg);opacity:0;}15%{opacity:.78;}80%{opacity:.52;}100%{transform:translate(var(--sx,18px),102vh) rotate(220deg);opacity:0;}}
+.dshm-panel[data-dshm-bg="spring"] .dshm-libhero-strip{position:relative;overflow:hidden;background:var(--dshm-sp-hero-bg);border:1px solid rgba(243,193,104,.55);color:var(--dshm-sp-hero-ink);box-shadow:0 12px 30px -10px rgba(158,27,24,.45),inset 0 1px 0 rgba(255,228,166,.35);}
+.dshm-panel[data-dshm-bg="spring"] .dshm-libhero-strip::after{content:"丁未 · 2027";position:absolute;inset:auto 16px auto auto;top:10px;right:16px;width:auto;height:auto;z-index:3;padding:2px 8px;border-radius:6px;border:1px solid rgba(244,197,106,.58);background:rgba(122,18,16,.66);color:var(--dshm-sp-hero-gold);font-family:var(--dm-serif);font-size:11px;font-weight:600;letter-spacing:.1em;pointer-events:none;}
+.dshm-panel[data-dshm-bg="spring"] .dshm-libhero-strip .dshm-hero-title{color:var(--dshm-sp-hero-ink);}
+.dshm-panel[data-dshm-bg="spring"] .dshm-libhero-strip .dshm-hero-kicker,.dshm-panel[data-dshm-bg="spring"] .dshm-libhero-strip .dshm-hero-sub{color:rgba(255,236,198,.84);}
+.dshm-panel[data-dshm-bg="spring"] .dshm-libhero-sleeve{background:rgba(70,12,12,.45);border-color:rgba(244,197,106,.34);color:var(--dshm-sp-hero-ink);}
+.dshm-panel[data-dshm-bg="spring"] .dshm-libhero-sleeve:hover{background:rgba(96,18,16,.68);border-color:rgba(244,197,106,.65);}
+.dshm-panel[data-dshm-bg="spring"] .dshm-libhero-sleeve-meta i{color:rgba(255,228,176,.78);}
+.dshm-panel[data-dshm-bg="spring"] .dshm-tabhero-gallery .dshm-libhero-sleeves{right:112px;}
+.dshm-panel[data-dshm-bg="spring"] .dshm-header{border-bottom-color:rgba(196,32,28,.18);}
+[data-ds-dark-theme] .dshm-panel[data-dshm-bg="spring"] .dshm-header{border-bottom-color:rgba(244,197,106,.18);}
+.dshm-panel[data-dshm-bg="spring"] .dshm-playbar{border-top-color:rgba(196,32,28,.22);}
+[data-ds-dark-theme] .dshm-panel[data-dshm-bg="spring"] .dshm-playbar{border-top-color:rgba(244,197,106,.22);background:color-mix(in srgb,#190e10 92%,#0d0607);}
+.dshm-panel[data-dshm-bg="spring"] .dshm-turntable-ring{border-color:rgba(244,197,106,.55);box-shadow:0 0 calc(28px + var(--dshm-pulse) * 44px) rgba(224,60,50,.38);}
+.dshm-panel[data-dshm-bg="spring"] .dshm-turntable-disc{box-shadow:0 28px 64px -10px rgba(0,0,0,.68),inset 0 0 0 1.5px rgba(244,197,106,.45),inset 0 0 0 10px rgba(224,60,50,.12);}
+.dshm-panel[data-dshm-bg="spring"][data-dshm-ambience="quiet"] .dshm-spring-sparks,.dshm-panel[data-dshm-bg="spring"][data-dshm-focus="on"] .dshm-spring-sparks{display:none;}
+@container (max-width:560px){.dshm-spring-lantern-a{right:124px;width:26px;height:48px;opacity:.85;}.dshm-spring-lantern-b{display:none;}.dshm-panel[data-dshm-bg="spring"] .dshm-libhero-strip::after{display:none;}}
+@media (prefers-reduced-motion:reduce){.dshm-spring-lantern,.dshm-spring-sparks i{animation:none!important;}.dshm-spring-sparks{display:none;}}
 .dshm-bg-tiles{display:flex;gap:10px;flex-wrap:wrap;}
 .dshm-bg-tilebtn{appearance:none;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);border-radius:12px;padding:8px 8px 7px;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;color:var(--dsw-alias-label-secondary);font-size:12px;}
 .dshm-bg-tilebtn[aria-checked="true"]{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary);box-shadow:0 0 0 1px var(--dsw-alias-brand-primary);}
@@ -4395,7 +4449,6 @@ window.__ModuleLoader__.load({
 .dshm-set-back{appearance:none;border:0;margin:0 0 0 -14px;padding:0;width:28px;height:28px;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:background .15s,color .15s;}
 .dshm-set-back:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);}
 .dshm-set-back:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;}
-/* ── 老用户设置页（方案 A）：左侧分类导航 + 右侧分组卡片，统一 Toggle / 分段控件与弹窗清理 ── */
 .dshm-settings-returning .dshm-settings-inner{max-width:960px;padding:0 clamp(20px,3vw,36px) 56px;gap:0;}
 .dshm-settings-returning .dshm-set-top{position:sticky;top:0;z-index:3;gap:10px;margin:0 calc(-1 * clamp(20px,3vw,36px));padding:18px clamp(20px,3vw,36px) 15px;background:color-mix(in srgb,var(--dsw-alias-bg-base) 82%,transparent);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);}
 .dshm-settings-returning .dshm-set-title{margin:0;font-size:20px;font-weight:650;letter-spacing:-.25px;line-height:1.25;}
@@ -4442,7 +4495,6 @@ window.__ModuleLoader__.load({
 .dshm-set-seg-btn{appearance:none;border:1px solid transparent;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;font-weight:500;padding:5px 12px;border-radius:7px;cursor:pointer;white-space:nowrap;transition:background .15s,color .15s,border-color .15s,box-shadow .15s;}
 .dshm-set-seg-btn:hover{color:var(--dsw-alias-label-primary);}
 .dshm-set-seg-on{background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);border-color:var(--dsw-alias-border-l1);font-weight:600;box-shadow:0 1px 3px var(--dsw-alias-bg-mask-2);}
-/* §3.14 有新版本了：顶栏之下一行（只在真有更新时出）；「关于」卡给当前版本、自动检查开关与手动检查 */
 .dshm-set-update{display:flex;flex-direction:column;gap:6px;margin:14px 0 0;}
 .dshm-set-update-new{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 14px;border-radius:12px;border:1px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 38%,transparent);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 9%,var(--dsw-alias-bg-layer-1));}
 .dshm-set-update-new>svg{flex:none;color:var(--dsw-alias-brand-primary);}
@@ -4454,7 +4506,6 @@ window.__ModuleLoader__.load({
 .dshm-set-update-copy:hover{background:var(--dsw-alias-interactive-bg-hover);}
 .dshm-set-update-copy:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;}
 .dshm-set-about-version{margin:0;font-size:12.5px;line-height:1.55;color:var(--dsw-alias-label-secondary);}
-/* §4.2 清空插件数据弹窗：主面板只留摘要行，明细与清空动作全部收进弹窗 */
 .dshm-datamodal{width:min(580px,92vw);max-height:82vh;overflow:hidden;}
 .dshm-datamodal-head{display:flex;align-items:center;justify-content:space-between;gap:12px;}
 .dshm-datamodal-head .dshm-iconbtn{margin:-4px -6px -4px 0;}
@@ -4479,7 +4530,6 @@ window.__ModuleLoader__.load({
 .dshm-data-kept{margin:0;font-size:12px;line-height:1.55;color:var(--dsw-alias-label-tertiary);}
 .dshm-data-note{margin:0;font-size:12.5px;line-height:1.55;color:var(--dsw-alias-label-primary);}
 .dshm-data-note[role=alert]{color:var(--dsw-alias-state-error-primary);}
-/* 九期：名单入口（兼容旧类名，老用户设置页作为分组卡片行渲染） */
 .dshm-set-listlink{color:var(--dsw-alias-label-primary);}
 .dshm-set-listlink:hover,.dshm-set-listlink:focus-visible{color:var(--dsw-alias-brand-primary);}
 .dshm-listmodal{width:min(480px,92vw);}
@@ -4488,28 +4538,29 @@ window.__ModuleLoader__.load({
 .dshm-removed-actions{display:flex;gap:6px;flex:none;}
 .dshm-removed-actions .dshm-chipbtn{height:26px;padding:0 10px;font-size:12px;}
 .dshm-mini-menuitem-on{color:var(--dsw-alias-brand-primary);}
-/* §3.3 睡眠定时器：··· 菜单里的一组（小标题 + 剩余时间）；没设定时「取消」是灰的 */
 .dshm-mini-menugroup{display:flex;flex-direction:column;gap:2px;padding-top:5px;margin-top:3px;border-top:1px solid var(--dsw-alias-border-l1);}
 .dshm-mini-menulabel{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:3px 10px 4px;font-size:11px;color:var(--dsw-alias-label-tertiary);}
 .dshm-mini-menuitem:disabled{opacity:.5;cursor:default;}
 .dshm-mini-menuitem:disabled:hover{background:transparent;}
 .dshm-settings-returning .dshm-set-row .dshm-wgroup,.dshm-settings-returning .dshm-set-row .dshm-whint{margin:0;}
 .dshm-settings-returning .dshm-set-row .dshm-wpath{margin-top:0;}
-.dshm-settings-returning .dshm-bg-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;}
+.dshm-settings-returning .dshm-bg-tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;}
 .dshm-settings-returning .dshm-bg-tilebtn{width:100%;padding:8px 8px 9px;gap:7px;transition:border-color .15s,background .15s;}
 .dshm-settings-returning .dshm-bg-tilebtn:hover{background:var(--dsw-alias-interactive-bg-hover);}
 .dshm-settings-returning .dshm-bg-tile{width:100%;height:auto;aspect-ratio:16/10;}
-/* 氛围场景卡片：四档预设收束视觉开关，高级细节原生折叠 */
 .dshm-scene-head{display:flex;align-items:center;justify-content:space-between;gap:10px;}
 .dshm-scene-custom{font-size:11.5px;color:var(--dsw-alias-brand-text);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,var(--dsw-alias-bg-layer-1));padding:2px 8px;border-radius:999px;border:1px solid color-mix(in srgb,var(--dsw-alias-brand-primary) 26%,transparent);}
 .dshm-scene-hint{margin:0 0 12px;}
 .dshm-scenes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
 .dshm-scene-btn{appearance:none;position:relative;display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:12px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);cursor:pointer;text-align:left;transition:border-color .15s,background .15s,box-shadow .15s;}
+.dshm-scene-btn:nth-child(5):last-child{grid-column:1 / -1;}
 .dshm-scene-btn:hover{background:var(--dsw-alias-interactive-bg-hover);}
 .dshm-scene-btn[aria-checked="true"]{border-color:var(--dsw-alias-brand-primary);box-shadow:0 0 0 1px var(--dsw-alias-brand-primary);}
 .dshm-scene-swatch{position:relative;flex:none;width:44px;height:36px;border-radius:8px;overflow:hidden;background:var(--dsw-alias-bg-base);border:1px solid var(--dsw-alias-border-l1);}
 .dshm-scene-copy{min-width:0;flex:1;display:flex;flex-direction:column;gap:2px;}
-.dshm-scene-name{font-size:13px;font-weight:600;line-height:1.35;color:var(--dsw-alias-label-primary);}
+.dshm-scene-name{font-size:13px;font-weight:600;line-height:1.35;color:var(--dsw-alias-label-primary);display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.dshm-scene-badge{display:inline-flex;align-items:center;padding:1px 7px;border-radius:999px;font-size:10.5px;font-weight:600;line-height:1.35;color:#b4322b;background:color-mix(in srgb,#d8483e 12%,transparent);border:1px solid color-mix(in srgb,#d8483e 26%,transparent);}
+[data-ds-dark-theme] .dshm-scene-badge{color:#f2b66d;background:color-mix(in srgb,#e0a545 14%,transparent);border-color:color-mix(in srgb,#e0a545 30%,transparent);}
 .dshm-scene-desc{font-size:11.5px;line-height:1.45;color:var(--dsw-alias-label-secondary);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
 .dshm-scene-check{display:inline-flex;flex:none;width:18px;height:18px;border-radius:50%;border:1px solid var(--dsw-alias-border-l2);background:transparent;color:transparent;align-items:center;justify-content:center;transition:background .15s,border-color .15s,color .15s;}
 .dshm-scene-btn[aria-checked="true"] .dshm-scene-check{border-color:var(--dsw-alias-brand-primary);background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary-inverted);}
@@ -4521,7 +4572,6 @@ window.__ModuleLoader__.load({
 .dshm-set-adv-sum:hover{color:var(--dsw-alias-label-primary);}
 .dshm-set-adv-sum:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;border-radius:8px;}
 .dshm-set-adv-body{display:flex;flex-direction:column;gap:20px;padding:6px 2px 14px;border-top:1px solid var(--dsw-alias-border-l1);}
-/* 景深与避让礼仪：歌词页/窄屏降低背景与天气存在感，安静/纯净模式收敛微光；角落小蓝鱼出现时列表底部留出避让区 */
 .dshm-bg,.dshm-weather,.dshm-now-motion{transition:opacity .35s ease;}
 .dshm-panel[data-dshm-view="now"] .dshm-bg{opacity:.72;}
 .dshm-panel[data-dshm-view="now"] .dshm-weather{opacity:.56;}
@@ -4536,18 +4586,22 @@ window.__ModuleLoader__.load({
 .dshm-panel[data-dshm-fish-dock="on"] :is(.dshm-list,.dshm-reco-page,.dshm-apage,.dshm-history-page,.dshm-list.dshm-plgrid){padding-bottom:92px;}
 .dshm-panel[data-dshm-fish-dock="on"] .dshm-settings-inner{padding-bottom:120px;}
 @container (max-width:680px){
-  .dshm-set-layout{grid-template-columns:1fr;row-gap:20px;padding-top:16px;}
-  .dshm-set-nav{position:static;flex-direction:row;overflow-x:auto;gap:6px;padding-bottom:12px;border-bottom:1px solid var(--dsw-alias-border-l1);scrollbar-width:none;}
-  .dshm-set-nav-btn{width:auto;flex:none;height:34px;padding:0 12px;white-space:nowrap;}
-  .dshm-set-row-main{flex-wrap:wrap;gap:12px;}
-  .dshm-settings-returning .dshm-bg-tiles{grid-template-columns:repeat(2,minmax(0,1fr));}
+.dshm-set-layout{grid-template-columns:1fr;row-gap:20px;padding-top:16px;}
+.dshm-set-nav{position:static;flex-direction:row;overflow-x:auto;gap:6px;padding-bottom:12px;border-bottom:1px solid var(--dsw-alias-border-l1);scrollbar-width:none;}
+.dshm-set-nav-btn{width:auto;flex:none;height:34px;padding:0 12px;white-space:nowrap;}
+.dshm-set-row-main{flex-wrap:wrap;gap:12px;}
+.dshm-settings-returning .dshm-bg-tiles{grid-template-columns:repeat(2,minmax(0,1fr));}
+.dshm-settings-returning .dshm-bg-tilebtn:nth-child(5):last-child{grid-column:1 / -1;}
+.dshm-settings-returning .dshm-bg-tilebtn:nth-child(5):last-child .dshm-bg-tile{aspect-ratio:32/9;}
 }
 @media (max-width:680px){
-  .dshm-set-layout{grid-template-columns:1fr;row-gap:20px;padding-top:16px;}
-  .dshm-set-nav{position:static;flex-direction:row;overflow-x:auto;gap:6px;padding-bottom:12px;border-bottom:1px solid var(--dsw-alias-border-l1);scrollbar-width:none;}
-  .dshm-set-nav-btn{width:auto;flex:none;height:34px;padding:0 12px;white-space:nowrap;}
-  .dshm-set-row-main{flex-wrap:wrap;gap:12px;}
-  .dshm-settings-returning .dshm-bg-tiles{grid-template-columns:repeat(2,minmax(0,1fr));}
+.dshm-set-layout{grid-template-columns:1fr;row-gap:20px;padding-top:16px;}
+.dshm-set-nav{position:static;flex-direction:row;overflow-x:auto;gap:6px;padding-bottom:12px;border-bottom:1px solid var(--dsw-alias-border-l1);scrollbar-width:none;}
+.dshm-set-nav-btn{width:auto;flex:none;height:34px;padding:0 12px;white-space:nowrap;}
+.dshm-set-row-main{flex-wrap:wrap;gap:12px;}
+.dshm-settings-returning .dshm-bg-tiles{grid-template-columns:repeat(2,minmax(0,1fr));}
+.dshm-settings-returning .dshm-bg-tilebtn:nth-child(5):last-child{grid-column:1 / -1;}
+.dshm-settings-returning .dshm-bg-tilebtn:nth-child(5):last-child .dshm-bg-tile{aspect-ratio:32/9;}
 }
 .dshm-imp-logged{display:flex;flex-direction:column;gap:10px;min-width:0;}
 .dshm-imp-account{max-width:100%;}
@@ -4573,13 +4627,9 @@ window.__ModuleLoader__.load({
 .dshm-hskip{font-size:11px;color:var(--dsw-alias-label-tertiary);border:1px solid var(--dsw-alias-border-l2);border-radius:99px;padding:1px 7px;line-height:1.4;white-space:nowrap;}
 .dshm-hskip-off{visibility:hidden;}
 .dshm-htime{font-size:12px;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right;}
-/* 历史时间线：每日播放记录 = 时间线。
- * 左栏是开始时刻（等宽数字），中间一根从第一颗节点渐入、到最后一颗渐出的细轴，节点按完成度三档着色。
- * 时间线只是把原来的行重新排进「时刻 · 轴 · 内容」三列，不合并、不去重；hover / 键盘 / 点歌都不变。
- * 竖轴只画在首末节点之间（行高 52 → 上 26 / 下 26），所以不会戳出列表头尾。 */
 .dshm-tl{list-style:none;margin:0;padding:0;position:relative;}
 .dshm-tl::before{content:'';position:absolute;left:62px;top:26px;bottom:26px;width:1px;z-index:0;pointer-events:none;
-  background:linear-gradient(to bottom,transparent,var(--dsw-alias-border-l2) 10px,var(--dsw-alias-border-l2) calc(100% - 10px),transparent);}
+background:linear-gradient(to bottom,transparent,var(--dsw-alias-border-l2) 10px,var(--dsw-alias-border-l2) calc(100% - 10px),transparent);}
 .dshm-tl-row{display:grid;grid-template-columns:44px 16px 40px minmax(0,1fr) auto;column-gap:10px;align-items:center;padding:6px 10px 6px 0;}
 .dshm-tl-time{font-size:11.5px;line-height:1;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap;}
 .dshm-tl-node{justify-self:center;width:7px;height:7px;border-radius:50%;position:relative;z-index:1;box-sizing:border-box;background:var(--dsw-alias-label-secondary);}
@@ -4590,8 +4640,6 @@ window.__ModuleLoader__.load({
 .dshm-hlist .dshm-queue-head .dshm-col-play{margin-left:auto;}
 .dshm-explore-chip{flex:none;font-size:12px;font-weight:600;padding:1px 6px;border-radius:99px;background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-primary);border:1px solid var(--dsw-alias-border-l1);}
 .dshm-explore-note{display:flex;align-items:flex-start;gap:7px;margin:10px 0 0;padding:8px 11px;border-radius:9px;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-secondary);font-size:12px;line-height:1.5;}
-/* 推荐页：与曲库同款顶栏分段（今日 / 新歌 / 歌手 / 平台）+ 紧凑主打横幅 + 连续封面墙，无外框与收口区。
- * 墙的 tile 见 SongTile：封面即按钮，♥ / 👎 悬停浮在封面右上，正在播放 = 品牌色环 + 均衡器。 */
 .dshm-flow{flex:none;display:flex;flex-direction:column;gap:18px;padding-bottom:24px;}
 .dshm-sec{display:flex;flex-direction:column;}
 .dshm-sec-head{display:flex;align-items:center;gap:8px;padding:0 2px 10px;}
@@ -4602,13 +4650,11 @@ window.__ModuleLoader__.load({
 .dshm-gcount{font-size:12px;color:var(--dsw-alias-label-tertiary);}
 .dshm-grule{flex:1;height:1px;background:var(--dsw-alias-border-l1);}
 .dshm-ghead .dshm-ghead-play{flex:none;}
-/* 生成中：形状与真内容一致的骨架（紧凑横幅 + 一面墙），出来时不跳 */
 .dshm-gen-head{display:flex;align-items:center;gap:8px;padding:2px 2px 0;font-size:13px;color:var(--dsw-alias-label-secondary);}
 .dshm-gen-head .dshm-spin{display:inline-block;width:14px;height:14px;border-radius:50%;border:2px solid currentColor;border-top-color:transparent;box-sizing:border-box;}
 .dshm-skel-hero{height:144px;border-radius:16px;}
 .dshm-skel-tile{display:flex;flex-direction:column;gap:8px;}
 .dshm-skel-tile .dshm-skel-box{border-radius:10px;}
-/* 横幅骨架：模糊封面做底 + 深色蒙版（与曲库 TabHero 共用 .dshm-hero-compact；封面本身就是播放键） */
 .dshm-hero{position:relative;isolation:isolate;flex:none;display:flex;align-items:stretch;gap:20px;min-height:232px;padding:26px 28px;border-radius:16px;overflow:hidden;background:var(--dsw-alias-bg-layer-2);color:#fff;}
 .dshm-hero-bg{position:absolute;inset:-40px;z-index:-2;background-size:cover;background-position:center;filter:blur(34px) saturate(1.5) brightness(1.15);transform:scale(1.12);}
 .dshm-hero::after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(100deg,rgba(15,17,21,.74) 0%,rgba(15,17,21,.52) 52%,rgba(15,17,21,.34) 100%);}
@@ -4621,7 +4667,6 @@ window.__ModuleLoader__.load({
 .dshm-reco-hero-play .dshm-spin{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;color:#fff;border:2.5px solid currentColor;border-top-color:transparent;border-radius:50%;box-sizing:border-box;z-index:1;}
 .dshm-reco-hero-play.dshm-chipbtn-busy::after{background:var(--dsw-alias-bg-mask-1);}
 .dshm-reco-hero-play.dshm-hero-play-fail .dshm-song-ico{background:var(--dsw-alias-state-error-primary);color:#fff;}
-/* 三十八期：封面墙最小 124px（与专辑网格同一尺寸）——容得下右上角 111px 的四钮操作条；窄屏 108px（四钮 100px） */
 .dshm-wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(124px,1fr));gap:22px 16px;}
 .dshm-song{position:relative;display:flex;flex-direction:column;gap:8px;min-width:0;}
 .dshm-song-cover{position:relative;display:block;width:100%;aspect-ratio:1;padding:0;border:0;border-radius:10px;overflow:hidden;background:var(--dsw-alias-bg-layer-2);cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.06),0 6px 18px var(--dsw-alias-bg-mask-2);transition:transform .18s,box-shadow .18s;}
@@ -4639,17 +4684,10 @@ window.__ModuleLoader__.load({
 .dshm-song-eq .dshm-eq{height:10px;}
 .dshm-song-eq .dshm-eq i{background:#fff;}
 .dshm-song-tag{position:absolute;left:6px;top:6px;max-width:calc(100% - 12px);padding:2px 7px;border-radius:99px;background:rgba(15,17,21,.66);color:#fff;font-size:11px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:opacity .15s;}
-/* 三十八期：卡片的统一悬浮操作条——固定右上角，一排「队列 | 喜欢」四钮（每颗 24、间距 3、内边距 3 = 111px），
- * 封面墙最小 124px 容得下；悬停时左上角的场景标签让位（淡出），不与操作条打架。
- * 三十九期：操作条与封面正中的播放键是同一盏灯——光标悬浮 / 键盘聚焦一起亮，光标离去一起灭；
- * 正在播放、播放失败的卡片跟着播放键常驻。触发条件与上面 .dshm-song-ico 那条逐项相同，改一条必须同改另一条。
- * 正在播放页的队列墙不在此列（保持原样）：那里仍是三十八期的规矩，见下。 */
 .dshm-song-acts{position:absolute;right:6px;top:6px;z-index:2;display:flex;gap:3px;padding:3px;border-radius:99px;background:rgba(15,17,21,.72);backdrop-filter:blur(6px);opacity:0;transform:translateY(-4px);transition:opacity .15s,transform .15s;}
 .dshm-song:hover .dshm-song-acts,.dshm-song:focus-within .dshm-song-acts,.dshm-song-current:not(.dshm-now .dshm-song) .dshm-song-acts,.dshm-song-fail:not(.dshm-now .dshm-song) .dshm-song-acts{opacity:1;transform:translateY(0);}
-/* 正在播放页（.dshm-now 里的队列墙）保持原样：已表态的 ♥ / 👎 让操作条常驻，其余仍只认悬浮 / 聚焦 */
 .dshm-now .dshm-song-acts:has(.dshm-like-btn-on),.dshm-now .dshm-song-acts:has(.dshm-dislike-btn-on){opacity:1;transform:translateY(0);}
 .dshm-song:hover .dshm-song-tag,.dshm-song:focus-within .dshm-song-tag{opacity:0;}
-/* 四十二期：音乐盲盒——遮面：封面模糊只剩色块、问号浮在上面；盲盒标不随 hover 消失；开关选中态用品牌色 */
 .dshm-song-mystery .dshm-tile img,.dshm-srow-mystery .dshm-tile img,.dshm-hero-mystery .dshm-hero-cover img{filter:blur(16px) saturate(1.2);transform:scale(1.18);}
 .dshm-mystery-q{display:flex;align-items:center;justify-content:center;width:100%;height:100%;font-size:22px;font-weight:700;color:var(--dsw-alias-label-secondary);}
 .dshm-mystery-mark{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:700;color:#fff;text-shadow:0 1px 10px rgba(0,0,0,.6);pointer-events:none;}
@@ -4667,7 +4705,6 @@ window.__ModuleLoader__.load({
 .dshm-song-fail .dshm-song-status{color:var(--dsw-alias-state-error-primary);}
 .dshm-song-flash{animation:dshm-srow-flash .5s ease-out;}
 :where(.dshm-song-busy).dshm-song-flash{animation-name:dshm-srow-flash-busy;}
-/* 歌手头像墙 */
 .dshm-ava-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:18px 14px;}
 .dshm-ava{min-width:0;}
 .dshm-ava-btn{display:flex;flex-direction:column;align-items:center;gap:8px;width:100%;padding:6px 4px;border:0;border-radius:12px;background:transparent;color:inherit;font:inherit;cursor:pointer;text-align:center;transition:background .15s;}
@@ -4675,7 +4712,6 @@ window.__ModuleLoader__.load({
 .dshm-ava-btn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-1px;}
 .dshm-ava-name{font-size:13px;font-weight:560;color:var(--dsw-alias-label-primary);width:100%;}
 .dshm-ava-hint{font-size:12px;color:var(--dsw-alias-label-tertiary);width:100%;}
-/* 平台推荐（独立 tab，无外框；仅在切换胶囊与登录空态图标处保留 克制的品牌色辨识度） */
 .dshm-preco-sec{--dshm-preco-accent:var(--dsw-alias-brand-primary);gap:18px;}
 .dshm-preco-sec.dshm-prv-netease,.dshm-preco-sec.dshm-prv-qq,.dshm-preco-sec.dshm-prv-qishui{--dshm-preco-accent:var(--dshm-prv-brand);}
 .dshm-preco-bar{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;}
@@ -4696,7 +4732,6 @@ window.__ModuleLoader__.load({
 .dshm-preco-warn{display:flex;align-items:center;gap:6px;padding:7px 11px;border-radius:9px;font-size:12px;color:var(--dsw-alias-label-secondary);background:color-mix(in srgb,var(--dsw-alias-bg-layer-2) 80%,transparent);}
 .dshm-preco-refresh{width:28px;height:28px;padding:0;justify-content:center;border-color:transparent;background:transparent;color:var(--dsw-alias-label-secondary);}
 .dshm-preco-refresh:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);}
-/* 紧凑横幅（曲库 TabHero 与推荐页 RecoHero 共用）+ 封面墙形态 */
 .dshm-hero-compact{min-height:0;padding:16px 20px;gap:16px;}
 .dshm-hero-compact .dshm-hero-cover{width:112px;height:112px;border-radius:12px;}
 .dshm-hero-compact .dshm-hero-title{font-size:22px;}
@@ -4704,18 +4739,17 @@ window.__ModuleLoader__.load({
 .dshm-list-wall{padding:6px 16px 24px;}
 .dshm-list-wall>.dshm-wall{padding:2px 6px 8px;}
 .dshm-chipbtn.dshm-listmode{width:32px;height:32px;padding:0;justify-content:center;}
-/* 三十二期⑥：曲库「歌曲 / 专辑」子标签（胶囊分段控件）、专辑网格（封面即入口）、专辑页 */
 .dshm-seg{display:inline-flex;align-items:center;gap:2px;padding:2px;border-radius:99px;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l1);flex:none;max-width:100%;}
 .dshm-seg-btn{appearance:none;border:0;background:transparent;color:var(--dsw-alias-label-tertiary);height:26px;padding:0 12px;border-radius:99px;font:inherit;font-size:12.5px;font-weight:600;white-space:nowrap;flex:none;display:inline-flex;align-items:center;justify-content:center;gap:4px;cursor:pointer;transition:background .12s,color .12s;}
 .dshm-seg-btn:hover{color:var(--dsw-alias-label-primary);}
 .dshm-seg-btn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px;}
 .dshm-seg-btn-on,.dshm-seg-btn-on:hover{background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-inverted);}
 @container (max-width:600px){
-  .dshm-listbar{flex-wrap:wrap;gap:6px 8px;padding:8px var(--dshm-pad);}
-  .dshm-listbar .dshm-search{min-width:110px;}
-  .dshm-listbar:has(>.dshm-seg) .dshm-search{flex:1 1 200px;min-width:100px;}
-  .dshm-seg{overflow-x:auto;scrollbar-width:none;}
-  .dshm-seg-btn{padding:0 10px;font-size:12px;}
+.dshm-listbar{flex-wrap:wrap;gap:6px 8px;padding:8px var(--dshm-pad);}
+.dshm-listbar .dshm-search{min-width:110px;}
+.dshm-listbar:has(>.dshm-seg) .dshm-search{flex:1 1 200px;min-width:100px;}
+.dshm-seg{overflow-x:auto;scrollbar-width:none;}
+.dshm-seg-btn{padding:0 10px;font-size:12px;}
 }
 .dshm-list-albums{padding:6px 16px 24px;}
 .dshm-albums{display:grid;grid-template-columns:repeat(auto-fill,minmax(124px,1fr));gap:22px 16px;padding:6px 4px 4px;}
@@ -4723,14 +4757,12 @@ window.__ModuleLoader__.load({
 .dshm-alb-cover{position:relative;width:100%;aspect-ratio:1;border-radius:10px;overflow:hidden;background:var(--dsw-alias-bg-layer-2);box-shadow:0 1px 2px rgba(0,0,0,.06),0 6px 18px var(--dsw-alias-bg-mask-2);transition:box-shadow .18s,transform .18s;}
 .dshm-alb-cover .dshm-tile{width:100%!important;height:100%!important;min-width:0;min-height:0;border-radius:0!important;}
 .dshm-alb-cover .dshm-tile img{max-width:100%;max-height:100%;}
-/* 三十五期：专辑墙 tile 复用歌曲 / 歌单 tile 的骨架（.dshm-song：封面 = 进专辑页，正中常显键 = 播放 / 暂停 / 继续），只保留网格这一层的专辑名 */
 .dshm-alb-name{font-size:13px;font-weight:560;color:var(--dsw-alias-label-primary);line-height:1.3;}
 .dshm-alb-sub{font-size:12px;color:var(--dsw-alias-label-tertiary);line-height:1.3;}
 .dshm-albpage{display:flex;flex-direction:column;gap:14px;padding:4px 2px 8px;}
 .dshm-alb-back{align-self:flex-start;height:30px;}
 .dshm-alb-hero{display:flex;align-items:center;gap:18px;padding:4px 2px;}
 .dshm-alb-cover.dshm-alb-cover-lg{flex:none;width:120px;height:120px;}
-/* 三十五期：专辑页 / 歌单页的大封面 = 播放键（页里唯一的播放入口，所以中心键常显；在播 = 色环 + 压暗 + 均衡器 + 暂停键；触屏同样常显） */
 .dshm-alb-hero-play{appearance:none;border:0;padding:0;cursor:pointer;}
 .dshm-alb-hero-play::after{content:'';position:absolute;inset:0;background:rgba(15,17,21,0);transition:background .18s;pointer-events:none;}
 .dshm-alb-hero-play:hover::after,.dshm-alb-hero-play:focus-visible::after,.dshm-alb-hero-play.dshm-song-current::after{background:var(--dsw-alias-bg-mask-1);}
@@ -4746,7 +4778,6 @@ window.__ModuleLoader__.load({
 .dshm-alb-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;}
 .dshm-albpage .dshm-wall{padding:2px 0 4px;}
 @container (max-width:560px){.dshm-albums{grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:18px 12px;}.dshm-alb-hero{gap:14px;}.dshm-alb-cover.dshm-alb-cover-lg{width:96px;height:96px;}
-/* 窄容器里大封面缩到 96px，中心键跟着缩到 tile 同款 38px */
 .dshm-alb-hero-play .dshm-song-ico.dshm-song-ico{width:38px;height:38px;margin:-19px 0 0 -19px;}.dshm-alb-name.dshm-alb-name{font-size:20px;}}
 .dshm-col-head{flex:none;display:flex;align-items:center;gap:8px;padding:12px 10px 8px;}
 .dshm-col-title{font-size:13.5px;font-weight:680;color:var(--dsw-alias-label-primary);display:flex;align-items:center;gap:6px;}
@@ -4759,15 +4790,9 @@ window.__ModuleLoader__.load({
 .dshm-col-loading{display:flex;align-items:center;gap:6px;padding:0 10px 6px;font-size:12px;color:var(--dsw-alias-label-secondary);}
 .dshm-refresh-note{color:var(--dsw-alias-label-secondary);}
 .dshm-playround-busy{background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-inverted);opacity:.7;}
-/* 三十期：右下角试听浮层的行（.dshm-dl-row > span.dshm-spin）和推荐行封面上的转圈也补进这份「圆环」清单——
-   .dshm-spin 本身只带 animation，没有尺寸和边框；不在清单里的 span 转圈是 0×0，看不见（0.8.23 的两个漏网）。 */
 .dshm-playround .dshm-spin,.dshm-col-refresh .dshm-spin,.dshm-preco-refresh .dshm-spin,.dshm-col-loading .dshm-spin,.dshm-row-play .dshm-spin,.dshm-dl-row>.dshm-spin,.dshm-srow .dshm-playcover .dshm-spin{display:inline-block;width:12px;height:12px;border-radius:50%;border:2px solid currentColor;border-top-color:transparent;box-sizing:border-box;}
 .dshm-srow{display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:10px;padding:6px;border-radius:10px;transition:background .12s;}
 .dshm-srow:hover{background:var(--dsw-alias-interactive-bg-hover);}
-/* 三十期：点歌后的行级状态——不能只靠右下角浮层说「试听准备中」。
-   · loading / queued（整栏播放里还没轮到的行）：品牌色浅底 + 封面上白色转圈 + 理由行的位置换成状态文字；
-   · error：错误色浅底 + 封面警示标 + 「试听失败：原因」；浮层那一行 12 秒后收走，行也跟着回常态；期间点一下 = 重试。
-   hover 时也保持各自的底色（不然一悬停就变回普通行的悬停灰，像状态丢了）。 */
 .dshm-srow-busy,.dshm-srow-busy:hover{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,transparent);}
 .dshm-srow-fail,.dshm-srow-fail:hover{background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 9%,transparent);}
 .dshm-srow-main{min-width:0;display:flex;flex-direction:column;gap:1px;border:0;background:transparent;font:inherit;color:inherit;text-align:left;padding:0;cursor:pointer;outline:none;}
@@ -4778,8 +4803,6 @@ window.__ModuleLoader__.load({
 .dshm-srow-artist:hover{color:var(--dsw-alias-brand-text);text-decoration:underline;text-underline-offset:3px;}
 .dshm-srow-artist:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px;}
 .dshm-srow-reason{font-size:12px;color:var(--dsw-alias-label-secondary);line-height:1.45;margin-top:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
-/* 理由与状态文字叠在同一个 grid 格里：换成状态文字时理由只是 visibility:hidden（仍占着两行的高度），
-   行高不变 → 列表不跳；没有理由的行（歌手页）状态文字就是单独一行。 */
 .dshm-srow-slot{display:grid;min-width:0;}
 .dshm-srow-slot>*{grid-area:1/1;min-width:0;}
 .dshm-srow-status{font-size:12px;line-height:1.45;margin-top:3px;color:var(--dsw-alias-brand-text);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
@@ -4796,7 +4819,6 @@ window.__ModuleLoader__.load({
 .dshm-srow .dshm-playcover:hover::after,.dshm-srow .dshm-playcover:focus-visible::after{opacity:.35;}
 .dshm-srow .dshm-playcover:hover .dshm-playcover-ico,.dshm-srow .dshm-playcover:focus-visible .dshm-playcover-ico,.dshm-srow .dshm-playcover[data-on="true"] .dshm-playcover-ico{opacity:1;}
 .dshm-srow .dshm-playcover[data-on="true"]::after{opacity:.45;}
-/* 三十期：转圈 / 失败标不用等 hover——行在被缓存或刚失败时封面就压暗，转圈（白，16px）或 ⚠ 浮在上面；颜色与 .dshm-playcover-ico 同一套 #fff */
 .dshm-srow .dshm-playcover[data-state="busy"]::after,.dshm-srow .dshm-playcover[data-state="error"]::after{opacity:.45;}
 .dshm-srow .dshm-playcover[data-state="error"] .dshm-playcover-ico{opacity:1;}
 .dshm-srow .dshm-playcover .dshm-spin{position:absolute;left:50%;top:50%;width:16px;height:16px;margin:-8px 0 0 -8px;color:#fff;z-index:1;}
@@ -4810,7 +4832,6 @@ window.__ModuleLoader__.load({
 .dshm-row-off:hover{background:transparent;}
 .dshm-row-off[data-dshm-track-state="online"]{opacity:.9;cursor:pointer;}
 .dshm-row-off[data-dshm-track-state="online"]:hover{background:var(--dsw-alias-interactive-bg-hover);}
-/* 👎 的开态要一眼看得出「已经点上了」：以前只是灰度加一档 + 悬停底色，点了像没反应；现在与 .dshm-chipbtn-on 同一套（实底 + 主文字色），图标同时实心。 */
 .dshm-dislike-btn-on,.dshm-dislike-btn-on:hover{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-active);}
 .dshm-removed-del{color:var(--dsw-alias-state-error-primary);}
 .dshm-removed-del:hover:not(:disabled){color:var(--dsw-alias-state-error-primary);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 10%,transparent);}
@@ -4859,32 +4880,26 @@ window.__ModuleLoader__.load({
 .dshm-mode-hint{font-size:12px;color:var(--dsw-alias-label-tertiary);margin-top:6px;}
 .dshm-apage-ava{width:76px;height:76px;border-radius:50%;background:var(--dsw-alias-bg-module-platform);border:1px solid var(--dsw-alias-border-l2);display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:700;color:var(--dsw-alias-label-secondary);flex:none;}
 @media (max-width:980px){
-  .dshm-header{padding:12px 12px 0;}
-  .dshm-reco-page{padding:10px 12px 24px;}
-  .dshm-apage{padding:14px 12px 24px;}
-  .dshm-now-stage{padding:18px 12px 8px;}
+.dshm-header{padding:12px 12px 0;}
+.dshm-reco-page{padding:10px 12px 24px;}
+.dshm-apage{padding:14px 12px 24px;}
+.dshm-now-stage{padding:18px 12px 8px;}
 }
-/* 窄容器下缩小横幅封面与内边距，墙的格子变密（.dshm-body 是 inline-size 容器） */
 @container (max-width:560px){
-  .dshm-hero{min-height:0;padding:14px 16px;}
-  .dshm-hero-in{gap:14px;}
-  .dshm-hero-cover{width:96px;height:96px;}
-  .dshm-hero-title{font-size:20px;}
-  .dshm-wall{grid-template-columns:repeat(auto-fill,minmax(108px,1fr));}
-  .dshm-song-acts{gap:2px;}
-  .dshm-song-acts .dshm-like-btn,.dshm-song-acts .dshm-dislike-btn,.dshm-song-acts .dshm-song-queue{width:22px;height:22px;}
+.dshm-hero{min-height:0;padding:14px 16px;}
+.dshm-hero-in{gap:14px;}
+.dshm-hero-cover{width:96px;height:96px;}
+.dshm-hero-title{font-size:20px;}
+.dshm-wall{grid-template-columns:repeat(auto-fill,minmax(108px,1fr));}
+.dshm-song-acts{gap:2px;}
+.dshm-song-acts .dshm-like-btn,.dshm-song-acts .dshm-dislike-btn,.dshm-song-acts .dshm-song-queue{width:22px;height:22px;}
 }
-/* 历史页自己就是滚动容器（同 reco/apage）：.dshm-body 不滚动，缺了这条长历史会被裁掉且滚不动；
-   全幅铺满 .dshm-body 并用对称 padding 居中内容轴，让滚动条紧贴视口右缘而非悬浮切进面板背景；
-   日期分组标签的 position:sticky 也依赖这个容器才能吸顶 */
 .dshm-history-page{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:var(--dsw-alias-scrollbar-bg-l2) transparent;width:100%;padding:0 max(var(--dshm-pad),calc((100% - var(--dshm-axis)) / 2)) 28px;}
 .dshm-history-page::-webkit-scrollbar{width:10px;}
 .dshm-history-page::-webkit-scrollbar-track{background:transparent;}
 .dshm-history-page::-webkit-scrollbar-thumb{background:var(--dsw-alias-scrollbar-bg-l2);border-radius:6px;border:2px solid transparent;background-clip:content-box;}
 .dshm-history-page::-webkit-scrollbar-thumb:hover{background:var(--dsw-alias-scrollbar-hover-l2);background-clip:content-box;}
 @media (max-width:980px){.dshm-history-page{padding:0 12px 28px;}}
-/* 顶部留白放在统计工具栏的 margin 上而不是滚动容器 padding-top：否则吸顶的日期标签会停在
-   padding 下缘、上方露出一条滚动中的行 */
 .dshm-top-row{display:flex;align-items:center;gap:10px;height:46px;padding:0 8px;border-radius:10px;font-size:13px;min-width:0;outline:none;}
 .dshm-top-row:hover{background:var(--dsw-alias-interactive-bg-hover);}
 .dshm-top-rank{width:22px;height:22px;flex:none;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;font-size:11.5px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-tertiary);}
@@ -4896,7 +4911,6 @@ window.__ModuleLoader__.load({
 .dshm-top-sub{color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:1.25;}
 .dshm-top-row .dshm-count{margin-left:auto;min-width:44px;text-align:right;flex:none;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-tertiary);}
 .dshm-hgroup{margin-top:14px;}
-/* 三十二期：按日分组头 = 日期 + 数量 + 一条细线（与封面墙的组头同一语言），仍吸顶 */
 .dshm-hgroup-label{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:8px;background:var(--dsw-alias-bg-base);margin-bottom:2px;font-size:12.5px;font-weight:620;color:var(--dsw-alias-label-secondary);}
 .dshm-hgroup-label::after{content:'';flex:1;height:1px;background:var(--dsw-alias-border-l1);}
 .dshm-hbadge{font-size:12px;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;}
@@ -4905,19 +4919,18 @@ window.__ModuleLoader__.load({
 .dshm-hbadge-low{color:var(--dsw-alias-label-tertiary);}
 .dshm-hrow-info{flex:1;min-width:0;}
 @media (max-width:680px){
-  .dshm-hrow .dshm-hskip,.dshm-hrow .dshm-htime{display:none;}
-  .dshm-hrow-meta{grid-template-columns:30px 38px;}
+.dshm-hrow .dshm-hskip,.dshm-hrow .dshm-htime{display:none;}
+.dshm-hrow-meta{grid-template-columns:30px 38px;}
 }
 .dshm-state-spin{animation:dshm-spin 1.4s linear infinite;}
 .dshm-toolbar-flat{margin:0;padding:8px 0;border-bottom:0;}
 @media (max-width:560px){
-  .dshm-hrow .dshm-hbar,.dshm-hrow .dshm-hskip,.dshm-hrow .dshm-htime{display:none;}
-  .dshm-hrow-meta{grid-template-columns:38px;}
-  .dshm-sync{margin:12px 12px 0;}
+.dshm-hrow .dshm-hbar,.dshm-hrow .dshm-hskip,.dshm-hrow .dshm-htime{display:none;}
+.dshm-hrow-meta{grid-template-columns:38px;}
+.dshm-sync{margin:12px 12px 0;}
 }
 .dshm-lyrics{flex:1;min-height:0;display:flex;flex-direction:column;gap:6px;}
 .dshm-lyrics-head{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:12px;font-weight:600;color:var(--dsw-alias-label-secondary);padding:0 8px;min-height:22px;}
-/* 正在播放的紧凑头：上面已有「歌词」页签，不重复标题；来源只显示名字，一行排完 */
 .dshm-lyrics-head-bare{padding:0;font-weight:400;}
 .dshm-lyrics-head .dshm-source-chip{align-self:center;padding:1px 8px;font-size:11px;line-height:16px;}
 .dshm-lyrics-hint{color:var(--dsw-alias-label-tertiary);font-size:11px;margin-left:auto;font-weight:400;white-space:nowrap;}
@@ -4927,7 +4940,6 @@ window.__ModuleLoader__.load({
 .dshm-lyric-line:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px;}
 .dshm-lyric-line-past{color:var(--dsw-alias-label-secondary);}
 .dshm-lyric-line-active{color:var(--dsw-alias-label-primary);font-weight:600;font-size:17px;background:transparent;opacity:1;transform:translateX(2px);}
-/* §3.15 逐字高亮：只在带词级时间的当前句里出现。底字 = 还没唱到的颜色；盖在上面的一份同文字的「已唱」层跟当前句的颜色走，按进度从左往右露出 */
 .dshm-word{position:relative;display:inline-block;}
 .dshm-lyric-line-active .dshm-word{color:var(--dsw-alias-label-tertiary);}
 .dshm-lyric-trans{display:block;font-size:12.5px;line-height:1.45;font-weight:400;color:var(--dsw-alias-label-secondary);margin-top:2px;opacity:.88;}
@@ -4999,7 +5011,6 @@ window.__ModuleLoader__.load({
 .dshm-wechat-empty p{margin:0;font-size:12px;line-height:1.55;color:var(--dsw-alias-label-tertiary);word-break:break-word;}
 .dshm-wechat-tip{margin:0;font-size:12px;color:var(--dsw-alias-label-tertiary);}
 .dshm-wechat-modal .dshm-modal-actions{justify-content:center;}
-/* 0.8.28 三十三期：歌单——生成弹窗 / 歌单卡 / 详情 / 工具条；全部走主题 tokens（暗色自动跟随） */
 .dshm-plgen-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;}
 .dshm-plgen-head .dshm-modal-title{display:inline-flex;align-items:center;gap:6px;}
 .dshm-plgen .dshm-modal-body{display:flex;flex-direction:column;gap:12px;}
@@ -5010,19 +5021,15 @@ window.__ModuleLoader__.load({
 .dshm-plgen-field{display:flex;flex-direction:column;gap:6px;}
 .dshm-plgen-chips{display:flex;flex-wrap:wrap;gap:6px;}
 .dshm-plgen .dshm-errorline{margin-top:2px;padding:8px 10px;}
-/* 三十三期：歌单 tab 工具条下的那行提示（「正在播哪张 · 第几首」/ 一句说明）。四十一期起右端的「生成歌单 / 新建歌单」上收到 ListBar，
- * 这里只剩左侧提示语，不再 space-between；与 ListBar 同一条 1px 分隔线上下对齐 */
 .dshm-pltoolbar{display:flex;align-items:center;gap:12px;padding:6px var(--dshm-pad) 2px;width:100%;max-width:var(--dshm-axis);margin:0 auto;box-sizing:border-box;flex:none;}
 .dshm-pltoolbar-hint{font-size:12px;color:var(--dsw-alias-label-tertiary);line-height:1.5;min-width:0;}
 .dshm-pltoolbar-hint-on{display:inline-flex;align-items:center;gap:7px;color:var(--dsw-alias-label-secondary);}
-/* 三十三期⑤：工具条右端「正在播放」入口——封面缩略键，在播时封面底部一条半透明均衡器 */
 .dshm-nowkey{position:relative;padding:4px;border-radius:9px;}
 .dshm-nowkey .dshm-tile{border-radius:6px;}
 .dshm-nowkey-eq{position:absolute;left:7px;right:7px;bottom:7px;display:flex;align-items:flex-end;justify-content:center;height:10px;border-radius:3px;background:var(--dsw-alias-bg-mask-1);}
 .dshm-nowkey-eq .dshm-eq{height:9px;gap:2px;}
 .dshm-nowkey-eq .dshm-eq i{background:var(--dsw-alias-label-primary-inverted);height:100%;}
 .dshm-pltoolbar-eq{flex:none;}
-/* 三十四期：手动歌单——「添加歌曲」弹窗（搜索 + 多选曲库曲目） */
 .dshm-pladd{width:min(540px,calc(100% - 32px));}
 .dshm-pladd .dshm-modal-body{display:flex;flex-direction:column;gap:10px;min-height:0;}
 .dshm-pladd .dshm-search{max-width:none;min-width:0;width:100%;}
@@ -5055,30 +5062,17 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 .dshm-plcard-main{appearance:none;border:0;background:none;padding:0;margin:0;flex:1;min-width:0;display:flex;align-items:center;gap:12px;text-align:left;color:inherit;font:inherit;cursor:pointer;}
 .dshm-plcard-main:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:3px;border-radius:8px;}
 .dshm-plcard-cover{position:relative;overflow:hidden;flex:none;width:44px;height:44px;border-radius:10px;display:flex;align-items:center;justify-content:center;color:var(--dsw-alias-label-primary-inverted);background:linear-gradient(135deg,var(--dsw-alias-brand-primary),var(--dsw-alias-button-primary-fill));}
-/* 三十三期②：在播歌单卡——封面品牌色环 + 底部均衡器，meta 前缀「正在播放 / 已暂停」 */
 .dshm-plcard-on{border-color:var(--dsw-alias-brand-primary);}
 .dshm-plcard-on .dshm-plcard-cover{box-shadow:0 0 0 2px var(--dsw-alias-bg-base),0 0 0 4px var(--dsw-alias-brand-primary);}
 .dshm-plcard-eq{position:absolute;inset:auto 0 0;display:flex;align-items:flex-end;justify-content:center;height:18px;background:linear-gradient(transparent,rgba(0,0,0,.45));border-radius:0 0 8px 8px;color:var(--dsw-alias-label-primary-inverted);}
 .dshm-plcard-now{color:var(--dsw-alias-brand-text);font-weight:600;}
-/* 曲目单形态：一行一张卡；封面墙形态复用 .dshm-wall + .dshm-song tile 外形，无封面时用歌单纹样 */
 .dshm-list.dshm-plgrid-list{grid-template-columns:1fr;}
 .dshm-pltile-cover{display:flex;align-items:center;justify-content:center;width:100%;height:100%;background:linear-gradient(135deg,var(--dsw-alias-brand-primary),var(--dsw-alias-button-primary-fill));color:var(--dsw-alias-label-primary-inverted);}
-/* 容器 tile（歌单 / 专辑）：封面 / 文字点开详情，封面正中的键可点（.dshm-song-ico 默认 pointer-events:none，只做装饰）；
- * 三十七期：键悬停才显（与卡片上的操作钮同一手感）——封面本身可点、可聚焦（键盘 Tab 落上去就浮出），
- * 正在播的那张常驻（不然看不见暂停 / 均衡器的归属）。 */
 .dshm-pltile .dshm-song-cover{cursor:pointer;}
 .dshm-pltile-play.dshm-song-ico{opacity:0;transform:scale(.86);border:0;padding:0;cursor:pointer;appearance:none;pointer-events:auto;transition:opacity .18s,transform .18s;}
 .dshm-pltile:hover .dshm-pltile-play.dshm-song-ico,.dshm-pltile:focus-within .dshm-pltile-play.dshm-song-ico,.dshm-song-current .dshm-pltile-play.dshm-song-ico{opacity:1;transform:scale(1);}
 .dshm-pltile-play.dshm-song-ico:hover{background:#fff;transform:scale(1.06);}
-/* 三十五期：歌曲 tile 的封面本身就是那枚键（一个控件、一个焦点位，中心图标只做装饰）；指针压在封面上时图标提亮，和容器 tile 的键同一手感。
- * :where() 把 hover 的权重归零，失败 tile 的红色 ⚠（.dshm-song-fail .dshm-song-ico）仍然压过它 */
 :where(.dshm-song-cover:hover) .dshm-song-ico{background:#fff;}
-
-/* 四十期：三种卡片各有一套外形，共用同一面墙、同一个网格、同一套悬停操作条——
- * 单曲（.dshm-song，不带容器类）= 裸方形封面，什么都不加；
- * 专辑（.dshm-albtile）= 唱片套：封面内缩在纸套里，左侧留书脊，右侧露出一圈黑胶，悬停时黑胶抽出一点；
- * 歌单（.dshm-pltile）= 一摞封面：背后两层错开，悬停再散开一点，封面右下角挂首数。
- * 三者都在播时同一枚品牌色环 + 均衡器（.dshm-song-current），年龄、位置、操作手感一致。 */
 .dshm-pltile-art{position:relative;width:100%;aspect-ratio:1;isolation:isolate;}
 .dshm-pltile-art .dshm-song-cover{position:relative;z-index:1;height:100%;transition:transform .18s,box-shadow .18s;}
 .dshm-pltile-stack,.dshm-pltile-stack::after{content:'';position:absolute;inset:0;border-radius:10px;background:color-mix(in srgb,var(--dsw-alias-label-primary) 13%,var(--dsw-alias-bg-layer-1));border:1px solid var(--dsw-alias-border-l2);box-shadow:0 2px 6px rgba(0,0,0,.16);transition:transform .18s;}
@@ -5088,7 +5082,6 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 .dshm-pltile:hover .dshm-pltile-stack::after,.dshm-pltile:focus-within .dshm-pltile-stack::after{transform:translate(6px,-6px);}
 .dshm-pltile:hover .dshm-pltile-art .dshm-song-cover,.dshm-pltile:focus-within .dshm-pltile-art .dshm-song-cover{transform:translateY(-1px);}
 .dshm-pltile-count{position:absolute;right:7px;bottom:7px;z-index:2;display:inline-flex;align-items:center;justify-content:center;min-width:16px;height:16px;padding:0 4px;border-radius:99px;background:rgba(15,17,21,.62);color:#fff;font-size:10px;font-weight:650;line-height:1;font-variant-numeric:tabular-nums;box-shadow:0 1px 3px rgba(0,0,0,.22);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);pointer-events:none;}
-
 .dshm-albtile{overflow:visible;}
 .dshm-alb-face{position:relative;display:flex;width:100%;aspect-ratio:1;box-sizing:border-box;padding:9px 9px 9px 15px;border-radius:12px;border:1px solid var(--dsw-alias-border-l2);background:linear-gradient(150deg,color-mix(in srgb,var(--dsw-alias-label-primary) 11%,var(--dsw-alias-bg-layer-1)) 0%,var(--dsw-alias-bg-layer-1) 58%,color-mix(in srgb,var(--dsw-alias-label-primary) 5%,var(--dsw-alias-bg-layer-1)) 100%);box-shadow:0 1px 2px rgba(0,0,0,.08),0 6px 18px var(--dsw-alias-bg-mask-2);transition:transform .18s,box-shadow .18s;}
 .dshm-alb-face::before{content:'';position:absolute;left:11px;top:9px;bottom:9px;width:1px;background:var(--dsw-alias-border-l2);}
@@ -5099,28 +5092,22 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 .dshm-albtile:hover .dshm-alb-face .dshm-song-cover,.dshm-albtile:focus-within .dshm-alb-face .dshm-song-cover{transform:translateX(-2px);}
 .dshm-albtile.dshm-song-current .dshm-alb-face{box-shadow:0 0 0 2px var(--dsw-alias-bg-base),0 0 0 4px var(--dsw-alias-brand-primary),0 6px 18px var(--dsw-alias-bg-mask-2);}
 .dshm-albtile.dshm-song-current .dshm-song-cover{box-shadow:none;}
-
-/* 歌单行卡：封面也摆成一摞（背后两层错开，悬停再散开一点），与封面墙上的歌单 tile 同一套外形 */
 .dshm-plcard-art{position:relative;flex:none;width:44px;height:44px;isolation:isolate;}
 .dshm-plcard-art::before,.dshm-plcard-art::after{content:'';position:absolute;inset:0;border-radius:10px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);box-shadow:0 1px 2px rgba(0,0,0,.05);z-index:0;transform:translate(3px,-3px);transition:transform .18s;}
 .dshm-plcard-art::after{transform:translate(6px,-6px);border-color:var(--dsw-alias-border-l1);opacity:.7;}
 .dshm-plcard-art .dshm-plcard-cover{position:relative;z-index:1;width:100%;height:100%;}
 .dshm-plcard:hover .dshm-plcard-art::before,.dshm-plcard:focus-within .dshm-plcard-art::before{transform:translate(4px,-4px);}
 .dshm-plcard:hover .dshm-plcard-art::after,.dshm-plcard:focus-within .dshm-plcard-art::after{transform:translate(8px,-8px);}
-
 @container (max-width:560px){
-  .dshm-alb-face{padding:7px 7px 7px 12px;border-radius:10px;}
-  .dshm-alb-face::before{left:9px;top:7px;bottom:7px;}
-  .dshm-alb-disc{right:-5%;}
+.dshm-alb-face{padding:7px 7px 7px 12px;border-radius:10px;}
+.dshm-alb-face::before{left:9px;top:7px;bottom:7px;}
+.dshm-alb-disc{right:-5%;}
 }
-
 .dshm-plcard-cover-lg{width:56px;height:56px;border-radius:14px;}
 .dshm-plcard-text{display:flex;flex-direction:column;gap:3px;min-width:0;}
 .dshm-plcard-title{font-size:13.5px;font-weight:650;color:var(--dsw-alias-label-primary);}
 .dshm-plcard-meta{font-size:12px;color:var(--dsw-alias-label-tertiary);}
 .dshm-plcard-desc{font-size:12px;color:var(--dsw-alias-label-secondary);}
-/* 三十七期：歌单卡的右侧操作簇（播放全部 / 暂停继续 + 删除，在线歌单卡还有一枚 › 打开）悬停才显——
- * 与卡片上的其他操作钮同一手感；卡片本体可点可聚焦（键盘 Tab 落上去就浮出）。 */
 .dshm-plcard-acts{display:flex;gap:2px;flex:none;opacity:0;transition:opacity .15s;}
 .dshm-plcard:hover .dshm-plcard-acts,.dshm-plcard:focus-within .dshm-plcard-acts{opacity:1;}
 .dshm-pldetail{padding:12px var(--dshm-pad) 4px;width:100%;max-width:var(--dshm-axis);margin:0 auto;box-sizing:border-box;flex:none;}
@@ -5133,20 +5120,14 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 .dshm-pldetail-edit .dshm-lyricsfix-input{flex:1;min-width:0;margin:0;}
 .dshm-pldetail-acts{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
 .dshm-pldetail-hint{margin:0;}
-/* 三十三期④：歌单详情复用专辑页骨架（.dshm-albpage）；只补歌单自己的两处：无封面时的歌单纹样底、简介的行距 */
 .dshm-plpage-cover{display:flex;align-items:center;justify-content:center;color:var(--dsw-alias-label-primary-inverted);background:linear-gradient(135deg,var(--dsw-alias-brand-primary),var(--dsw-alias-button-primary-fill));}
 .dshm-plpage-desc{margin-top:4px;white-space:normal;}
 .dshm-list.dshm-plpage>.dshm-wall{padding:2px 0 4px;}
-/* 三十三期④：「我喜欢」tab 里横幅上下的留白（横幅在滚动容器里，和列表一起滚） */
 .dshm-tabhero{margin:8px 0 14px;}
-/* 三十三期⑥：曲库横幅的四宫格封面（骨架复用 .dshm-hero-compact）
- * 三十六期：封面本身就是播放键（外壳 <button>，复用专辑页 / 歌单页大封面的 .dshm-alb-hero-play：中心键常显、在播 = 色环 + 压暗 + 均衡器 + 暂停键），
- * 文字区不再挂按钮行；外壳不自带按钮底色/边框，四宫格铺满 */
 .dshm-libhero-cover.dshm-alb-hero-play{display:block;background:var(--dsw-alias-bg-layer-2);}
 .dshm-libhero-grid{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:3px;width:100%;height:100%;}
 .dshm-libhero-cell{display:flex;align-items:center;justify-content:center;min-width:0;min-height:0;overflow:hidden;background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-tertiary);}
 .dshm-libhero-cell .dshm-tile{border-radius:0;border:0;}
-/* v0.9.0 首屏呼吸感：歌曲 tab 顶栏收敛成轻磨砂条（保留完整四宫格播放键，高度减半把首屏还给歌曲列表） */
 .dshm-libhero-strip{padding:10px 14px;gap:14px;border-radius:14px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 76%,transparent);border:1px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-primary);}
 .dshm-libhero-strip::after{background:linear-gradient(100deg,color-mix(in srgb,var(--dsw-alias-bg-layer-1) 86%,transparent) 0%,color-mix(in srgb,var(--dsw-alias-bg-layer-1) 66%,transparent) 100%);}
 .dshm-libhero-strip .dshm-hero-bg{opacity:.22;filter:blur(26px) saturate(1.25);}
@@ -5158,7 +5139,6 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 .dshm-libhero-strip .dshm-hero-sub{font-size:12.5px;color:var(--dsw-alias-label-secondary);}
 .dshm-row-why{color:var(--dsw-alias-label-tertiary);}
 .dshm-row-current .dshm-row-why{color:var(--dsw-alias-brand-text);}
-/* 0.8.23 歌词修正弹窗 + 面板入口 */
 .dshm-lyricsfix{width:min(560px,calc(100% - 32px));max-height:calc(100vh - 48px);overflow:auto;}
 .dshm-lyricsfix-head{display:flex;align-items:center;justify-content:space-between;gap:8px;}
 .dshm-lyricsfix-head .dshm-iconbtn{margin:-6px -8px -6px 0;}
@@ -5177,7 +5157,6 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 .dshm-lyricsfix-ok{color:var(--dsw-alias-state-success-primary);}
 .dshm-lyricsfix-cur{color:var(--dsw-alias-brand-text);font-weight:600;}
 .dshm-lyricsfix-actions{justify-content:flex-end;flex-wrap:wrap;}
-/* 「歌词不对？」/「撤销」：透明小字按钮，紧跟来源 chip（不再靠 margin:auto 甩到行尾），hover 才浮出底色 */
 .dshm-lyricsfix-open{display:inline-flex;align-items:center;gap:4px;font:inherit;font-size:11px;line-height:16px;padding:1px 8px;border-radius:99px;border:1px solid transparent;background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer;white-space:nowrap;transition:background .15s,color .15s,border-color .15s;}
 .dshm-lyricsfix-open:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2);border-color:var(--dsw-alias-border-l1);color:var(--dsw-alias-label-primary);}
 .dshm-lyricsfix-open:disabled{opacity:.5;cursor:default;}
@@ -5188,38 +5167,28 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 .dshm-lyrics-emptybar .dshm-chipbtn{font-size:11px;padding:3px 9px;border-radius:99px;}
 .dshm-wbtn-danger{background:var(--dsw-alias-state-error-primary);border-color:transparent;color:var(--dsw-alias-label-primary-inverted);}
 .dshm-wbtn-danger:hover{background:var(--dsw-alias-state-error-primary);filter:brightness(1.08);color:var(--dsw-alias-label-primary-inverted);}
-/* Background continuity: large content surfaces go translucent so the panel wash
-   reads as one continuous field instead of being chopped by opaque white cards;
-   sticky heads frost instead of going solid. Floating UI (toast/menu/modal/drawer)
-   stays opaque on purpose. */
 .dshm-reco-card,.dshm-acard,.dshm-prv,.dshm-prv-body,.dshm-sync,.dshm-dl,.dshm-wcard{background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 66%,transparent);}
-/* 历史页 sticky 日期头不能全透明（滚动时行会透进文字），改成 46% 底色 + 12px 磨砂。 */
 .dshm-hgroup-label{background:color-mix(in srgb,var(--dsw-alias-bg-base) 46%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);}
 .dshm-group-head,.dshm-set-foot{background:color-mix(in srgb,var(--dsw-alias-bg-base) 82%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);}
 @media (prefers-reduced-motion:reduce){
-  .dshm-eq-on i,.dshm-tab-dot,.dshm-skel-box,.dshm-spin,.dshm-state-spin,.dshm-mini,.dshm-mini-fab,.dshm-playbar,.dshm-drawer,.dshm-welcome-fish,.dshm-settings,.dshm-set-stage,.dshm-logo,.dshm-toast,.dshm-dl-float,.dshm-dl-pill,.dshm-modal,.dshm-modal-mask,.dshm-row-flash,.dshm-srow-flash{animation:none;}
-  .dshm-row,.dshm-iconbtn,.dshm-chipbtn,.dshm-playbtn,.dshm-playbar-play,.dshm-slider-thumb,.dshm-mini-progress>div,.dshm-reco-card,.dshm-dl-bar>div,.dshm-dl-pill-bar>span,.dshm-like-btn,.dshm-playround,.dshm-artcard,.dshm-mode-btn,.dshm-prv,.dshm-prv-icon,.dshm-lyric-line,.dshm-row-actions,.dshm-srow-tail,.dshm-playcover::after,.dshm-playcover-ico,.dshm-locate-pill,.dshm-now-tint,.dshm-plcard-acts{transition:none;}
-  .dshm-bg,.dshm-weather,.dshm-now-motion,.dshm-scene-btn,.dshm-scene-check,.dshm-set-adv-sum svg{transition:none;}
-  .dshm-switch,.dshm-switch-thumb,.dshm-set-nav-btn,.dshm-set-seg-btn,.dshm-set-navrow,.dshm-set-stage{transition:none;animation:none;}
-  /* §3.7 改版：输入框那枚图标的按压回弹、迷你播放页的进场，同归零（页里复用的钮 / 条 / 歌词行已在上面的名单里） */
-  .dshm-ci,.dshm-pop{animation:none;transition:none;}
-  .dshm-song-cover,.dshm-song-ico,.dshm-song-acts,.dshm-ava-btn,.dshm-alb-hero-play,.dshm-alb-hero-play::after,.dshm-pltile-stack,.dshm-pltile-stack::after,.dshm-pltile-art .dshm-song-cover,.dshm-alb-face,.dshm-alb-disc,.dshm-alb-face .dshm-song-cover,.dshm-plcard-art::before,.dshm-plcard-art::after{transition:none;}
-  .dshm-song-flash{animation:none;}
-  .dshm-lyric-line{transform:none;}
-  .dshm-word-fill{transition:none;}
+.dshm-eq-on i,.dshm-tab-dot,.dshm-skel-box,.dshm-spin,.dshm-state-spin,.dshm-mini,.dshm-mini-fab,.dshm-playbar,.dshm-drawer,.dshm-welcome-fish,.dshm-settings,.dshm-set-stage,.dshm-logo,.dshm-toast,.dshm-dl-float,.dshm-dl-pill,.dshm-modal,.dshm-modal-mask,.dshm-row-flash,.dshm-srow-flash{animation:none;}
+.dshm-row,.dshm-iconbtn,.dshm-chipbtn,.dshm-playbtn,.dshm-playbar-play,.dshm-slider-thumb,.dshm-mini-progress>div,.dshm-reco-card,.dshm-dl-bar>div,.dshm-dl-pill-bar>span,.dshm-like-btn,.dshm-playround,.dshm-artcard,.dshm-mode-btn,.dshm-prv,.dshm-prv-icon,.dshm-lyric-line,.dshm-row-actions,.dshm-srow-tail,.dshm-playcover::after,.dshm-playcover-ico,.dshm-locate-pill,.dshm-now-tint,.dshm-plcard-acts{transition:none;}
+.dshm-bg,.dshm-weather,.dshm-now-motion,.dshm-scene-btn,.dshm-scene-check,.dshm-set-adv-sum svg{transition:none;}
+.dshm-switch,.dshm-switch-thumb,.dshm-set-nav-btn,.dshm-set-seg-btn,.dshm-set-navrow,.dshm-set-stage{transition:none;animation:none;}
+.dshm-ci,.dshm-pop{animation:none;transition:none;}
+.dshm-song-cover,.dshm-song-ico,.dshm-song-acts,.dshm-ava-btn,.dshm-alb-hero-play,.dshm-alb-hero-play::after,.dshm-pltile-stack,.dshm-pltile-stack::after,.dshm-pltile-art .dshm-song-cover,.dshm-alb-face,.dshm-alb-disc,.dshm-alb-face .dshm-song-cover,.dshm-plcard-art::before,.dshm-plcard-art::after{transition:none;}
+.dshm-song-flash{animation:none;}
+.dshm-lyric-line{transform:none;}
+.dshm-word-fill{transition:none;}
 }
-/* 面板级错误卡（PanelErrorBoundary 兜底页）。只用主题 token。 */
 .dshm-crash{position:relative;z-index:1;flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;width:100%;max-width:var(--dshm-axis);margin:0 auto;padding:32px var(--dshm-pad);text-align:center;color:var(--dsw-alias-label-secondary);}
 .dshm-crash h2{margin:0;font-size:16px;font-weight:650;color:var(--dsw-alias-label-primary);}
 .dshm-crash p{margin:0;font-size:13px;line-height:1.5;}
 .dshm-crash pre{margin:0;max-width:100%;max-height:36vh;overflow:auto;text-align:left;font-size:11px;line-height:1.5;padding:10px 12px;border-radius:10px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-secondary);white-space:pre-wrap;word-break:break-word;user-select:text;}
 .dshm-crash-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;}
-
-/* 收听统计图表：工具栏、指标卡、面积图、树图、榜单。颜色只用现有令牌 */
 .dshm-st-bar{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;margin:16px 0 12px;}
 .dshm-st-bar-title{font-size:13px;font-weight:600;color:var(--dsw-alias-label-primary);}
 .dshm-st-bar-ctl{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
-/* 耳朵年鉴（三版）：故事层 = 纸 + 两个角落的控件（上：关闭 / 刊名 / ⋯；下：‹ 进度条 › 下一张）；卡片是一页 HTML 排版的书页（<svg><foreignObject>，预览与导出同一串，见 11c） */
 .dshm-rpt{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;background:var(--dsw-alias-bg-base);}
 .dshm-rpt-top{display:flex;align-items:center;gap:4px;padding:10px 10px 2px 10px;flex:none;min-height:44px;}
 .dshm-rpt-title{font-size:13px;font-weight:600;color:var(--dsw-alias-label-primary);margin-left:4px;white-space:nowrap;}
@@ -5228,7 +5197,6 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 .dshm-rpt-spacer{flex:1;}
 .dshm-rpt-stage{flex:1;min-height:0;position:relative;display:flex;align-items:center;justify-content:center;padding:4px 16px 6px;container-type:size;cursor:pointer;}
 .dshm-rpt-stage.dshm-rpt-ask{cursor:default;}
-/* 卡片 = 一页书：宽 = min(舞台宽, 舞台高 × 4/5)，不随舞台拉伸变形；一道纸边 + 一层投影，落在同色的舞台底上 */
 .dshm-rpt-card{width:min(100%,calc(80cqh - 64px));aspect-ratio:4/5;border-radius:18px;overflow:hidden;box-shadow:0 1px 2px rgba(0,0,0,.08),0 18px 48px rgba(0,0,0,.16);outline:1px solid var(--dsw-alias-border-l2);animation:dshm-rpt-in .35s ease-out;transition:transform .25s ease,filter .5s ease;touch-action:pan-y;user-select:none;}
 .dshm-rpt-card[data-ratio="9:16"]{width:min(96cqw,calc(96cqh * 9 / 16));height:min(96cqh,calc(96cqw * 16 / 9));aspect-ratio:9/16;}
 .dshm-rpt-card[data-ratio="1:1"]{width:min(96cqw,96cqh);height:min(96cqw,96cqh);aspect-ratio:1/1;}
@@ -5243,7 +5211,6 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 .dshm-rpt-next{display:inline-flex;align-items:center;gap:2px;height:32px;padding:0 10px 0 12px;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;flex:none;}
 .dshm-rpt-next:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);}
 .dshm-rpt-next:disabled{opacity:.4;cursor:default;}
-/* ⋯ 菜单：复用迷你条的菜单项样式；hidden 时 display:none（菜单自己的 display:flex 会盖掉 UA 的） */
 .dshm-rpt-more{position:relative;flex:none;}
 .dshm-rpt-menu{position:absolute;right:0;top:calc(100% + 6px);min-width:204px;padding:5px;border-radius:11px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);box-shadow:0 12px 32px var(--dsw-alias-bg-mask-2);z-index:1200;display:flex;flex-direction:column;gap:2px;}
 .dshm-rpt-menu[hidden]{display:none;}
@@ -5251,7 +5218,6 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 .dshm-rpt-check{visibility:hidden;}
 .dshm-mini-menuitem-on .dshm-rpt-check{visibility:visible;}
 .dshm-rpt-menu .dshm-mini-menuitem:disabled{opacity:.45;cursor:default;}
-/* 拆封：封面虚着，一枚印章（强调色，字用纸色）盖在中间，点一下印章弹走、纸清晰 */
 .dshm-rpt-stage.dshm-rpt-sealed .dshm-rpt-card{filter:blur(10px) saturate(.8) brightness(.92);transform:scale(.985);}
 .dshm-rpt-seal{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;border:0;background:transparent;cursor:pointer;color:var(--dsw-alias-label-primary);font:inherit;padding:0;}
 .dshm-rpt-seal-stamp{position:relative;width:124px;height:124px;border-radius:18px;background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-bg-layer-1);display:flex;align-items:center;justify-content:center;font-size:60px;font-weight:700;font-family:'Songti SC','Noto Serif CJK SC','Source Han Serif SC',Georgia,serif;transform:rotate(-6deg);box-shadow:0 14px 36px rgba(0,0,0,.24);}
@@ -5262,12 +5228,10 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 .dshm-rpt-stage.dshm-rpt-unsealing .dshm-rpt-card{filter:none;transform:none;}
 @keyframes dshm-rpt-unseal{to{transform:rotate(-6deg) scale(1.3);opacity:0}}
 @keyframes dshm-rpt-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-/* 翻页有方向：下一张从右推入、上一张从左推入 */
 .dshm-rpt-stage.dshm-rpt-from-r .dshm-rpt-card{animation:dshm-rpt-in-r .42s cubic-bezier(.2,.7,.2,1);}
 .dshm-rpt-stage.dshm-rpt-from-l .dshm-rpt-card{animation:dshm-rpt-in-l .42s cubic-bezier(.2,.7,.2,1);}
 @keyframes dshm-rpt-in-r{from{opacity:0;transform:translateX(48px)}to{opacity:1;transform:none}}
 @keyframes dshm-rpt-in-l{from{opacity:0;transform:translateX(-48px)}to{opacity:1;transform:none}}
-/* 年度字：字浮起，印章随后落下，名字 / 修饰词最后浮现。钩子类在导出的那串里也有，但那里没有 keyframes → 纸上是终态 */
 .rpt-sign-char{animation:dshm-rpt-char .6s cubic-bezier(.2,.8,.2,1) both;}
 .rpt-sign-seal{animation:dshm-rpt-seal-in .5s cubic-bezier(.3,1.4,.5,1) .4s both;}
 .rpt-sign-name,.rpt-sign-mod,.rpt-guess-line{animation:dshm-rpt-fade .4s ease .75s both;}
@@ -5275,7 +5239,6 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 @keyframes dshm-rpt-seal-in{from{opacity:0;transform:rotate(-7deg) scale(1.8)}60%{opacity:1;transform:rotate(-7deg) scale(.96)}to{opacity:1;transform:rotate(-7deg) scale(1)}}
 @keyframes dshm-rpt-fade{from{opacity:0}to{opacity:1}}
 @media (prefers-reduced-motion:reduce){.dshm-rpt-card,.rpt-sign-char,.rpt-sign-seal,.rpt-sign-name,.rpt-sign-mod,.rpt-guess-line,.dshm-rpt-unsealing .dshm-rpt-seal-stamp,.dshm-rpt-stage.dshm-rpt-from-r .dshm-rpt-card,.dshm-rpt-stage.dshm-rpt-from-l .dshm-rpt-card{animation:none!important;}.dshm-rpt-card,.dshm-rpt-seg{transition:none;}}
-/* 入口：一行「册子」——历史页顶上常驻；首页只在年末年初（12 月 1 日 – 1 月 14 日）上架。没拆过带一个小圆点 */
 .dshm-rpt-entry{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:10px 12px;border-radius:12px;border:1px solid var(--dsw-alias-border-l2);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 66%,transparent);color:var(--dsw-alias-label-primary);cursor:pointer;font:inherit;transition:background .15s,border-color .15s;}
 .dshm-rpt-entry:hover{background:var(--dsw-alias-interactive-bg-hover);border-color:var(--dsw-alias-border-l1);}
 .dshm-rpt-entry-home{margin:0 0 12px;}
@@ -5331,7 +5294,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 .dshm-st-leaf:disabled{cursor:default;}
 .dshm-st-leaf>img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;}
 .dshm-st-leaf-txt{position:absolute;inset:auto 0 0 0;display:flex;flex-direction:column;gap:1px;padding:20px 8px 6px;background:linear-gradient(180deg,transparent,rgba(0,0,0,.7));pointer-events:none;}
-.dshm-st-leaf-txt-plain{padding:4px 6px;background:none;} /* 没封面的块：不垫黑底，字用正文色 */
+.dshm-st-leaf-txt-plain{padding:4px 6px;background:none;}
 .dshm-st-leaf-cover{color:#fff;}
 .dshm-st-leaf-name{font-size:12px;font-weight:600;}
 .dshm-st-leaf-sub{font-size:11px;opacity:.85;}
@@ -5346,7 +5309,6 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 .dshm-st-spark-line{fill:none;stroke:var(--dsw-alias-brand-primary);stroke-width:1.3;stroke-linejoin:round;}
 .dshm-st-note{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-radius:12px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 66%,transparent);border:1px solid var(--dsw-alias-border-l1);font-size:12.5px;color:var(--dsw-alias-label-secondary);}
 .dshm-st-scope{margin:2px 4px 0;font-size:12px;line-height:1.6;color:var(--dsw-alias-label-tertiary);}
-/* 四十二期：听歌头衔（图表形态，指标卡下面一行）*/
 .dshm-st-titles{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;margin:0;}
 .dshm-st-titles-label{font-size:12px;color:var(--dsw-alias-label-tertiary);margin-right:2px;}
 .dshm-st-title{display:inline-flex;align-items:center;gap:6px;padding:4px 10px 4px 8px;border-radius:99px;font-size:12px;font-weight:600;color:var(--dsw-alias-label-primary);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 66%,transparent);border:1px solid var(--dsw-alias-border-l1);}
@@ -5357,7 +5319,6 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 .dshm-st-title-loyalist .dshm-st-title-dot{background:#d4488b;}
 .dshm-st-title-marathon .dshm-st-title-dot{background:#c99a2e;}
 .dshm-st-title-detail{font-style:normal;font-weight:500;font-size:11.5px;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums;}
-/* 四十二期：那年今日（历史页统计区下面的回响带）：每组「标签列 + 歌曲列」 */
 .dshm-mem{display:flex;flex-direction:column;gap:8px;margin:14px 0 0;padding:12px 14px;border-radius:16px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 66%,transparent);border:1px solid var(--dsw-alias-border-l1);}
 .dshm-mem-head{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--dsw-alias-label-primary);}
 .dshm-mem-group{display:grid;grid-template-columns:196px minmax(0,1fr);gap:4px 14px;align-items:start;}
@@ -5381,13 +5342,12 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 .dshm-mem-more{font-size:11.5px;color:var(--dsw-alias-label-tertiary);padding-left:45px;}
 @container (max-width:680px){.dshm-mem-group{grid-template-columns:1fr;}.dshm-mem-label{padding-top:0;}}
 @container (max-width:860px){
-  .dshm-st-kpis{grid-template-columns:repeat(3,minmax(0,1fr));}
+.dshm-st-kpis{grid-template-columns:repeat(3,minmax(0,1fr));}
 }
 @container (max-width:560px){
-  .dshm-st-kpis{grid-template-columns:repeat(2,minmax(0,1fr));}
-  .dshm-st-spark,.dshm-st-move{display:none;}
+.dshm-st-kpis{grid-template-columns:repeat(2,minmax(0,1fr));}
+.dshm-st-spark,.dshm-st-move{display:none;}
 }
-/* v0.9.0 专注心流态 + 声音琥珀 */
 .dshm-panel[data-dshm-focus="on"] .dshm-weather{opacity:.52;}
 .dshm-panel[data-dshm-focus="on"] .dshm-fish-dock{opacity:.68;}
 .dshm-panel[data-dshm-focus="on"] .dshm-now-motion{opacity:.18;}
@@ -5408,110 +5368,287 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 .dshm-amber-card-note{margin:0;font-size:11.5px;color:var(--dsw-alias-brand-text);}
 .dshm-amber-card-foot{display:flex;align-items:center;gap:7px;margin-top:auto;padding-top:4px;font-size:11.5px;color:var(--dsw-alias-label-secondary);}
 .dshm-amber-card-foot>span{flex:1;min-width:0;}
-/* ============================================================================
- * DESIGN.md 视觉提纯层（宿主为基 + 分区正交调制）
- * 1) 深色「正在播放」 ← Suno：封面供色，UI 退为象牙中性，拉开歌词景深
- * 2) 深色曲库与聊天栏浮层 ← Raycast：表面阶梯 + 1px 半透明细线，杜绝发糊与透穿
- * 3) 历史页与记忆书架 ← Raycast 卡片秩序 + Oura 出版物温度
- * ============================================================================ */
-
-/* --- 1. 深色「正在播放」（Suno 聆听室） --- */
-[data-ds-dark-theme] .dshm-now-glow{opacity:.12;filter:blur(76px) saturate(1.22);}
-[data-ds-dark-theme] .dshm-panel[data-dshm-focus="on"] .dshm-now-glow{opacity:.07;}
-[data-ds-dark-theme] .dshm-now-cover{border-color:rgba(247,244,239,.14);box-shadow:0 24px 56px -12px rgba(0,0,0,.64),0 2px 12px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.16);}
-[data-ds-dark-theme] .dshm-now-title{color:#f7f4ef;letter-spacing:-.015em;}
-[data-ds-dark-theme] .dshm-now-sub{color:#c2c2c1;}
-[data-ds-dark-theme] .dshm-now .dshm-playbtn{background:#f7f4ef;color:#101012;box-shadow:0 8px 24px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.65);}
-[data-ds-dark-theme] .dshm-now .dshm-playbtn:hover{background:#fcfbf9;transform:scale(1.05);}
-[data-ds-dark-theme] .dshm-now .dshm-slider-track{background:rgba(247,244,239,.14);}
-[data-ds-dark-theme] .dshm-now:not([data-dshm-ac="on"]) .dshm-slider-fill,[data-ds-dark-theme] .dshm-now:not([data-dshm-ac="on"]) .dshm-slider-thumb{background:#f7f4ef;}
-[data-ds-dark-theme] .dshm-now .dshm-time,[data-ds-dark-theme] .dshm-now .dshm-volume-pct{color:rgba(247,244,239,.56);}
-[data-ds-dark-theme] .dshm-now .dshm-iconbtn{color:rgba(247,244,239,.72);}
-[data-ds-dark-theme] .dshm-now .dshm-iconbtn:hover:not(:disabled){background:rgba(247,244,239,.1);color:#f7f4ef;}
-[data-ds-dark-theme] .dshm-now-tabs{background:rgba(28,28,31,.66);border-color:rgba(247,244,239,.11);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);}
-[data-ds-dark-theme] .dshm-now-tab{color:rgba(247,244,239,.66);}
-[data-ds-dark-theme] .dshm-now-tab:hover{color:#f7f4ef;}
-[data-ds-dark-theme] .dshm-now-tab[aria-selected="true"]{background:rgba(247,244,239,.13);color:#f7f4ef;box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 1px 4px rgba(0,0,0,.35);}
-[data-ds-dark-theme] .dshm-now :is(.dshm-source-chip,.dshm-focus-pill,.dshm-lyr-offset,.dshm-lyr-transbtn,.dshm-amber-trigger){background:rgba(28,28,31,.64);border-color:rgba(247,244,239,.12);color:rgba(247,244,239,.78);}
-[data-ds-dark-theme] .dshm-now .dshm-lyricsfix-open{color:rgba(247,244,239,.56);}
-[data-ds-dark-theme] .dshm-now .dshm-lyricsfix-open:hover:not(:disabled){background:rgba(247,244,239,.1);border-color:rgba(247,244,239,.14);color:#f7f4ef;}
-[data-ds-dark-theme] .dshm-now .dshm-lyrics-hint{color:rgba(247,244,239,.46);}
-[data-ds-dark-theme] .dshm-now .dshm-lyric-line{color:rgba(247,244,239,.46);opacity:.78;}
-[data-ds-dark-theme] .dshm-now .dshm-lyric-line-past{color:rgba(247,244,239,.62);opacity:.86;}
-[data-ds-dark-theme] .dshm-now .dshm-lyric-line:hover{background:rgba(247,244,239,.07);color:rgba(247,244,239,.88);opacity:1;}
-[data-ds-dark-theme] .dshm-now .dshm-lyric-line-active{color:#f7f4ef;opacity:1;text-shadow:0 2px 18px rgba(0,0,0,.36);}
+:root{--dm-serif:'Instrument Serif','Newsreader',Georgia,'Noto Serif SC','Songti SC',serif;--dm-mono:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;}
+[data-ds-dark-theme]{--dm-np:#f7f4ef;--dm-ln:rgba(255,255,255,.09);--dm-ln2:rgba(255,255,255,.14);--dm-pl:rgba(247,244,239,.12);--dm-n6:rgba(247,244,239,.65);--dm-n7:rgba(247,244,239,.74);}
+.dshm-panel:has(.dshm-now) .dshm-now-motion{opacity:.14;-webkit-mask-image:radial-gradient(ellipse 68% 64% at 48% 50%,rgba(0,0,0,.18),rgba(0,0,0,.55) 56%,#000);mask-image:radial-gradient(ellipse 68% 64% at 48% 50%,rgba(0,0,0,.18),rgba(0,0,0,.55) 56%,#000);}
+[data-ds-dark-theme] .dshm-panel:has(.dshm-now) .dshm-now-motion{opacity:.2;}
+.dshm-now{--dshm-pulse:0;--dshm-mid:0;--dshm-air:0;background:transparent;}
+.dshm-now:not([data-dshm-cinema="on"]) :is(.dshm-now-tint,.dshm-now-glow){opacity:0!important;}
+.dshm-now-mesh{position:absolute;inset:-14%;pointer-events:none;z-index:0;overflow:hidden;opacity:0;transition:opacity .5s ease;}
+.dshm-now-orb{position:absolute;border-radius:50%;filter:blur(92px);will-change:transform,opacity;transition:background .7s ease;}
+.dshm-now-orb-a{left:4%;top:6%;width:58%;height:70%;background:radial-gradient(circle,color-mix(in srgb,var(--dshm-ac,#64748b) 78%,transparent),transparent 70%);opacity:calc(.42 + var(--dshm-pulse) * .24);transform:scale(calc(1 + var(--dshm-pulse) * .1));animation:dshm-orb-a 24s ease-in-out infinite alternate;}
+.dshm-now-orb-b{right:-6%;bottom:-8%;width:60%;height:68%;background:radial-gradient(circle,color-mix(in srgb,var(--dshm-ac2,var(--dshm-ac,#94a3b8)) 68%,transparent),transparent 72%);opacity:calc(.34 + var(--dshm-mid) * .18);transform:scale(calc(1 + var(--dshm-mid) * .08));animation:dshm-orb-b 30s ease-in-out infinite alternate;}
+.dshm-now-orb-c{left:34%;top:32%;width:46%;height:52%;background:radial-gradient(circle,color-mix(in srgb,var(--dshm-ac3,#1c1c1f) 80%,transparent),transparent 72%);opacity:.4;animation:dshm-orb-c 34s ease-in-out infinite alternate;}
+body:not([data-ds-dark-theme]) .dshm-now-glow{opacity:.14;filter:blur(84px) saturate(1.3);transform:scale(1.24);mask-image:radial-gradient(ellipse 68% 66% at 32% 48%,#000,rgba(0,0,0,.35) 56%,transparent 88%);}
+[data-ds-dark-theme] .dshm-now-glow{opacity:.22;filter:blur(88px) saturate(1.45) brightness(.74);transform:scale(1.28);mask-image:radial-gradient(ellipse 70% 68% at 32% 48%,#000,rgba(0,0,0,.4) 56%,transparent 88%);}
+[data-ds-dark-theme] .dshm-panel[data-dshm-focus="on"] .dshm-now-glow{opacity:.12;}
+.dshm-now-grain{position:absolute;inset:0;pointer-events:none;z-index:0;opacity:0;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");mix-blend-mode:overlay;transition:opacity .45s ease;}
+@keyframes dshm-orb-a{0%{translate:0 0;}100%{translate:4% -3%;}}
+@keyframes dshm-orb-b{0%{translate:0 0;}100%{translate:-5% 4%;}}
+@keyframes dshm-orb-c{0%{translate:0 0;}100%{translate:3% 5%;}}
+.dshm-now-cover img{transform:scale(var(--dshm-cover-scale,1));transition:transform .35s ease;}
+.dshm-now .dshm-now-stage{max-width:1260px;grid-template-columns:minmax(320px,416px) minmax(0,1fr);gap:clamp(34px,4.8vw,72px);padding:26px clamp(24px,3.8vw,52px) 18px;}
+.dshm-now .dshm-now-hero{gap:20px;}
+.dshm-now-sleeve{position:relative;width:100%;max-width:340px;aspect-ratio:1;display:flex;align-items:center;}
+.dshm-now .dshm-now-cover{position:relative;z-index:2;width:100%;max-width:320px;border-radius:16px;box-shadow:0 24px 54px -14px rgba(15,15,20,.28),0 4px 14px rgba(15,15,20,.1),0 0 calc(26px + var(--dshm-pulse) * 32px) color-mix(in srgb,var(--dshm-ac,transparent) 26%,transparent),inset 0 1px 0 rgba(255,255,255,.32);border:1px solid rgba(0,0,0,.07);}
+[data-ds-dark-theme] .dshm-now .dshm-now-cover{border-color:rgba(247,244,239,.14);box-shadow:0 32px 72px -12px rgba(0,0,0,.78),0 8px 24px rgba(0,0,0,.52),0 0 calc(34px + var(--dshm-pulse) * 44px) color-mix(in srgb,var(--dshm-ac,transparent) 32%,transparent),inset 0 1px 0 rgba(255,255,255,.16);}
+.dshm-now-vinyl{position:absolute;top:4%;left:4%;width:92%;height:92%;border-radius:50%;z-index:1;background:radial-gradient(circle,#19191d,#0b0b0e 56%,#17171c 74%,#09090c);box-shadow:0 18px 42px rgba(0,0,0,.44),inset 0 0 0 1px rgba(255,255,255,.12);transform:translateX(8%) scale(.96);opacity:.74;transition:transform .7s cubic-bezier(.22,1,.36,1),opacity .5s ease;overflow:hidden;pointer-events:none;}
+.dshm-now[data-dshm-playing="on"] .dshm-now-vinyl{transform:translateX(21%) scale(.985);opacity:1;}
+.dshm-now[data-dshm-rtab="stage"] .dshm-now-vinyl{transform:translateX(0) scale(.92);opacity:0;}
+.dshm-now-vinyl-grooves{position:absolute;inset:3%;border-radius:50%;background:repeating-radial-gradient(circle,rgba(255,255,255,.045) 0 1px,transparent 1px 4px);animation:dshm-vinyl-spin 18s linear infinite;animation-play-state:paused;}
+.dshm-now[data-dshm-playing="on"] .dshm-now-vinyl-grooves{animation-play-state:running;}
+.dshm-now-vinyl-sheen{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 25deg,transparent,rgba(255,255,255,.14) 38deg,transparent 82deg,transparent 180deg,rgba(255,255,255,.11) 216deg,transparent 262deg);mix-blend-mode:screen;}
+.dshm-now-vinyl-core{position:absolute;left:50%;top:50%;width:28%;height:28%;margin:-14% 0 0 -14%;border-radius:50%;background:radial-gradient(circle,#121215 0 18%,color-mix(in srgb,var(--dshm-ac,#ddaa61) 78%,#242428) 20% 88%,#0d0d10 92%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.22);}
+@keyframes dshm-vinyl-spin{to{transform:rotate(360deg);}}
+.dshm-now .dshm-now-title{font-family:var(--dm-serif);font-size:clamp(26px,2.55vw,34px);font-weight:500;line-height:1.18;letter-spacing:-.015em;}
+.dshm-now .dshm-now-sub{font-size:13.5px;letter-spacing:.01em;}
+.dshm-now-spec{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:1px;}
+.dshm-spec-tag,.dshm-spec-btn{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 8px;border-radius:99px;font-family:var(--dm-mono);font-size:10.5px;font-weight:500;letter-spacing:.06em;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.dshm-spec-tag{color:var(--dsw-alias-label-secondary);background:color-mix(in srgb,var(--dsw-alias-bg-layer-2) 72%,transparent);border:1px solid var(--dsw-alias-border-l1);}
+.dshm-spec-btn{appearance:none;border:1px solid var(--dsw-alias-border-l2);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 76%,transparent);color:var(--dsw-alias-label-secondary);cursor:pointer;transition:background .15s,border-color .15s,color .15s,transform .12s;}
+.dshm-spec-btn:hover{color:var(--dsw-alias-label-primary);border-color:var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-layer-1);}
+.dshm-spec-btn:active{transform:scale(.96);}
+.dshm-spec-btn-on{color:#ffffff;background:#151515;border-color:#151515;box-shadow:0 3px 10px rgba(0,0,0,.16);}
+[data-ds-dark-theme] .dshm-spec-tag{color:rgba(247,244,239,.66);background:rgba(247,244,239,.055);border-color:var(--dm-pl);}
+[data-ds-dark-theme] .dshm-spec-btn{color:var(--dm-n7);background:rgba(247,244,239,.06);border-color:var(--dm-ln2);backdrop-filter:blur(10px);}
+[data-ds-dark-theme] .dshm-spec-btn:hover{color:var(--dm-np);background:var(--dm-pl);border-color:rgba(247,244,239,.26);}
+[data-ds-dark-theme] .dshm-spec-btn-on{color:#101012;background:var(--dm-np);border-color:var(--dm-np);box-shadow:0 4px 18px rgba(247,244,239,.2);}
+.dshm-now .dshm-now-chips{order:6;margin-top:4px;justify-content:center;opacity:0;transform:translateY(3px);transition:opacity .22s,transform .22s;}
+.dshm-now :is(.dshm-now-side:hover,.dshm-now-side:focus-within) .dshm-now-chips,.dshm-now .dshm-now-chips:has(.dshm-focus-pill[aria-pressed="true"]){opacity:.9;transform:none;}
+.dshm-now .dshm-now-chips :is(.dshm-source-chip,.dshm-focus-pill,.dshm-localbadge){font-size:11px;padding:2px 9px;background:transparent;border-color:color-mix(in srgb,var(--dsw-alias-border-l2) 68%,transparent);box-shadow:none;}
+.dshm-now .dshm-now-main,.dshm-now .dshm-lyrics{position:relative;gap:0;}
+.dshm-now .dshm-now-tabs{align-self:flex-end;padding:3px;border-radius:99px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 52%,transparent);border-color:var(--dsw-alias-border-l1);backdrop-filter:blur(12px);opacity:.78;transition:opacity .2s,background .2s,border-color .2s;}
+.dshm-now :is(.dshm-now-main:hover,.dshm-now-main:focus-within) .dshm-now-tabs,.dshm-now .dshm-now-tabs:has(.dshm-now-tab:not(:first-child)[aria-selected="true"]){opacity:1;}
+.dshm-now .dshm-now-tab{padding:4px 12px;border-radius:99px;font-size:12px;}
+.dshm-now .dshm-lyrics-head{position:absolute;inset:0 0 auto;z-index:2;padding:4px 4px 8px;opacity:0;pointer-events:none;transform:translateY(-3px);transition:opacity .2s,transform .2s;}
+.dshm-now :is(.dshm-now-main:hover,.dshm-now-main:focus-within) .dshm-lyrics-head,.dshm-now .dshm-lyrics-head:has(.dshm-lyr-offval-on){opacity:1;pointer-events:auto;transform:none;}
+.dshm-now .dshm-lyrics-hint{opacity:.45;}
+.dshm-now .dshm-lyrics-scroll{padding:36% 12px 46%;gap:10px;scrollbar-width:none;mask-image:linear-gradient(180deg,transparent,#000 18%,#000 82%,transparent);}
+.dshm-now .dshm-lyrics-scroll::-webkit-scrollbar{display:none;}
+.dshm-now .dshm-lyric-line{padding:7px 12px;border-radius:12px;font-size:clamp(17px,1.75vw,21px);font-weight:560;line-height:1.46;letter-spacing:-.01em;opacity:.28;transition:opacity .3s,color .28s,filter .3s,background .18s;}
+.dshm-now .dshm-lyric-line[data-dshm-dist="1"]{opacity:.46;}
+.dshm-now .dshm-lyric-line[data-dshm-dist="2"]{opacity:.3;}
+.dshm-now .dshm-lyric-line[data-dshm-dist="3"]{opacity:.2;filter:blur(.45px);}
+.dshm-now .dshm-lyric-line[data-dshm-dist="4"]{opacity:.14;filter:blur(.75px);}
+.dshm-now .dshm-lyrics-scroll:hover .dshm-lyric-line:not(.dshm-lyric-line-active){filter:none;opacity:.52;}
+.dshm-now .dshm-lyrics-scroll:hover .dshm-lyric-line:hover{opacity:.95;}
+.dshm-now .dshm-lyric-line-active{font-size:clamp(24px,2.55vw,31px);font-weight:700;line-height:1.36;letter-spacing:-.02em;opacity:1;filter:none;transform:none;}
+.dshm-now .dshm-lyric-trans{font-size:clamp(13px,1.2vw,14.5px);line-height:1.5;margin-top:4px;opacity:.75;}
+.dshm-now .dshm-lyric-line-active .dshm-lyric-trans{font-size:clamp(15px,1.35vw,17px);margin-top:6px;opacity:.86;}
+.dshm-now .dshm-seekrow{margin-top:4px;}
+.dshm-now .dshm-slider-track{height:3px;border-radius:99px;transition:height .15s;}
+.dshm-now :is(.dshm-slider:hover,.dshm-slider-drag) .dshm-slider-track{height:5px;}
+.dshm-now .dshm-transport{gap:10px;margin-top:6px;}
+.dshm-now .dshm-playbtn{width:52px;height:52px;}
+.dshm-now .dshm-volumerow{max-width:200px;margin:2px auto 0;grid-template-columns:28px minmax(40px,1fr) 34px;gap:8px;opacity:.38;transition:opacity .2s;}
+.dshm-now .dshm-volumerow:is(:hover,:focus-within){opacity:.96;}
+.dshm-now .dshm-volumerow :is(.dshm-slider-fill,.dshm-slider-thumb){background:var(--dsw-alias-label-secondary);}
+body:not([data-ds-dark-theme]) .dshm-now :is(.dshm-lyric-line,.dshm-lyric-line-active .dshm-word-fill){color:var(--dsw-alias-label-primary);}
+body:not([data-ds-dark-theme]) .dshm-now .dshm-lyric-line-active .dshm-word{color:color-mix(in srgb,var(--dsw-alias-label-primary) 58%,transparent);}
+body:not([data-ds-dark-theme]) .dshm-now .dshm-playbtn{background:linear-gradient(180deg,#252528,#151515);color:#fff;box-shadow:0 10px 26px rgba(15,15,20,.24),0 0 0 4px color-mix(in srgb,var(--dshm-ac,#151515) 16%,transparent),inset 0 1px 0 rgba(255,255,255,.26);}
+body:not([data-ds-dark-theme]) .dshm-now .dshm-playbtn:hover{background:linear-gradient(180deg,#2f2f34,#18181b);transform:scale(1.06);}
+body:not([data-ds-dark-theme]) .dshm-now .dshm-seekrow :is(.dshm-slider-fill,.dshm-slider-thumb){background:#151515;}
+body:not([data-ds-dark-theme]) .dshm-now .dshm-now-tab[aria-selected="true"]{background:#151515;color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.16);}
+[data-ds-dark-theme] .dshm-now :is(.dshm-now-title,.dshm-lyric-line,.dshm-lyric-line-active,.dshm-lyric-line:hover,.dshm-lyric-line-active .dshm-word-fill,.dshm-now-tab:hover,.dshm-now-tab[aria-selected="true"],.dshm-vinyl-note){color:var(--dm-np);}
+[data-ds-dark-theme] .dshm-now :is(.dshm-now-sub,.dshm-lyric-trans,.dshm-now-tab,.dshm-vinyl-meta){color:var(--dm-n6);}
+[data-ds-dark-theme] .dshm-now .dshm-playbtn{background:#f7f4ef;color:#101012;box-shadow:0 10px 28px rgba(0,0,0,.48),inset 0 1px 0 rgba(255,255,255,.7);}
+[data-ds-dark-theme] .dshm-now .dshm-playbtn:hover{background:#fcfbf9;transform:scale(1.06);}
+[data-ds-dark-theme] .dshm-now .dshm-slider-track{background:var(--dm-ln2);}
+[data-ds-dark-theme] .dshm-now .dshm-seekrow :is(.dshm-slider-fill,.dshm-slider-thumb){background:var(--dm-np);}
+[data-ds-dark-theme] .dshm-now .dshm-volumerow :is(.dshm-slider-fill,.dshm-slider-thumb){background:var(--dm-n6);}
+[data-ds-dark-theme] .dshm-now :is(.dshm-time,.dshm-volume-pct,.dshm-lyrics-hint,.dshm-lyricsfix-open){color:rgba(247,244,239,.54);}
+[data-ds-dark-theme] .dshm-now .dshm-iconbtn{color:var(--dm-n7);}
+[data-ds-dark-theme] .dshm-now :is(.dshm-iconbtn,.dshm-lyricsfix-open):hover:not(:disabled){background:var(--dm-pl);color:var(--dm-np);}
+[data-ds-dark-theme] .dshm-now .dshm-now-tabs{background:rgba(247,244,239,.06);border-color:var(--dm-pl);}
+[data-ds-dark-theme] .dshm-now-tab[aria-selected="true"]{background:var(--dm-ln2);box-shadow:inset 0 1px 0 var(--dm-pl);}
+[data-ds-dark-theme] .dshm-now :is(.dshm-source-chip,.dshm-focus-pill,.dshm-lyr-offset,.dshm-lyr-transbtn,.dshm-amber-trigger){background:rgba(16,17,22,.62);border-color:var(--dm-pl);color:var(--dm-n7);backdrop-filter:blur(10px);}
+[data-ds-dark-theme] .dshm-now .dshm-lyric-line:hover{background:rgba(247,244,239,.07);}
+[data-ds-dark-theme] .dshm-now .dshm-lyric-line-active{text-shadow:0 4px 28px rgba(0,0,0,.45);}
 [data-ds-dark-theme] .dshm-now .dshm-lyric-line-active .dshm-word{color:rgba(247,244,239,.72);}
-[data-ds-dark-theme] .dshm-now .dshm-lyric-line-active .dshm-word-fill{color:#f7f4ef;}
-[data-ds-dark-theme] .dshm-now .dshm-lyric-trans{color:rgba(247,244,239,.62);}
-[data-ds-dark-theme] .dshm-now .dshm-lyric-line-active .dshm-lyric-trans{color:rgba(247,244,239,.74);}
-
-/* --- 2. 深色曲库与聊天栏浮层（Raycast 表面阶梯 + 1px 亮细线） --- */
-[data-ds-dark-theme] .dshm-header,[data-ds-dark-theme] .dshm-listbar{border-bottom-color:rgba(255,255,255,.08);}
-[data-ds-dark-theme] .dshm-libhero-strip{background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 84%,rgba(255,255,255,.03));border-color:rgba(255,255,255,.11);box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 6px 20px rgba(0,0,0,.22);}
-[data-ds-dark-theme] .dshm-listbar .dshm-search:hover{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.1);}
-[data-ds-dark-theme] .dshm-listbar .dshm-search:focus-within{background:rgba(255,255,255,.07);border-color:var(--dsw-alias-brand-primary);box-shadow:0 0 0 1px color-mix(in srgb,var(--dsw-alias-brand-primary) 35%,transparent);}
-[data-ds-dark-theme] .dshm-row:hover{background:rgba(255,255,255,.055);}
-[data-ds-dark-theme] .dshm-row-current{background:rgba(255,255,255,.08);box-shadow:inset 3px 0 0 var(--dsw-alias-brand-primary),inset 0 0 0 1px rgba(255,255,255,.09);}
-[data-ds-dark-theme] .dshm-row-current:focus-visible{box-shadow:0 0 0 2px var(--dsw-alias-brand-primary),inset 3px 0 0 var(--dsw-alias-brand-primary),inset 0 0 0 1px rgba(255,255,255,.12);}
-[data-ds-dark-theme] .dshm-cover{border-color:rgba(255,255,255,.1);}
-[data-ds-dark-theme] .dshm-plcard{background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 82%,transparent);border-color:rgba(255,255,255,.09);box-shadow:inset 0 1px 0 rgba(255,255,255,.04);}
+[data-ds-dark-theme] .dshm-now .dshm-lyric-line-active .dshm-lyric-trans{color:var(--dm-n7);}
+.dshm-panel:has(.dshm-now[data-dshm-cinema="on"])>:is(.dshm-header,.dshm-tabs,.dshm-playbar,.dshm-fish-dock){display:none!important;}
+.dshm-panel:has(.dshm-now[data-dshm-cinema="on"])>:is(.dshm-bg,.dshm-weather,.dshm-now-motion){opacity:0!important;pointer-events:none;}
+body .dshm-now[data-dshm-cinema="on"]{position:absolute;inset:0;z-index:20;background:#07080b;}
+body .dshm-now[data-dshm-cinema="on"]::before{content:'';position:absolute;inset:0;pointer-events:none;z-index:0;background:radial-gradient(ellipse 76% 70% at 50% 44%,rgba(8,9,13,.08),rgba(5,6,9,.72) 74%,rgba(3,4,6,.94));}
+body .dshm-now[data-dshm-cinema="on"] .dshm-now-mesh{opacity:1;}
+body .dshm-now[data-dshm-cinema="on"] .dshm-now-grain{opacity:.055;}
+body .dshm-now[data-dshm-cinema="on"] .dshm-now-glow{opacity:.52;filter:blur(96px) saturate(1.9) brightness(.62);transform:scale(1.42);mask-image:radial-gradient(ellipse 88% 84% at 50% 46%,#000,rgba(0,0,0,.55) 60%,transparent 96%);}
+.dshm-cinema-hud{position:absolute;top:18px;right:24px;z-index:10;display:flex;align-items:center;gap:8px;}
+.dshm-cinema-seg{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:99px;background:rgba(247,244,239,.07);border:1px solid rgba(247,244,239,.14);backdrop-filter:blur(16px);}
+.dshm-cinema-tab{appearance:none;border:0;background:transparent;color:rgba(247,244,239,.66);font:inherit;font-size:12px;font-weight:500;padding:5px 12px;border-radius:99px;display:inline-flex;align-items:center;gap:5px;cursor:pointer;transition:background .15s,color .15s;}
+.dshm-cinema-tab:hover{color:#f7f4ef;}
+.dshm-cinema-tab-on{background:rgba(247,244,239,.16);color:#f7f4ef;font-weight:600;}
+.dshm-cinema-pill{appearance:none;height:32px;padding:0 13px;border-radius:99px;border:1px solid rgba(247,244,239,.16);background:rgba(16,17,22,.62);backdrop-filter:blur(16px);color:rgba(247,244,239,.84);font-family:var(--dm-mono);font-size:11px;font-weight:500;letter-spacing:.04em;display:inline-flex;align-items:center;gap:6px;cursor:pointer;transition:background .15s,border-color .15s,color .15s;}
+.dshm-cinema-pill:hover{background:rgba(247,244,239,.14);border-color:rgba(247,244,239,.3);color:#f7f4ef;}
+.dshm-cinema-pill-on{background:#f7f4ef;color:#101012;border-color:#f7f4ef;}
+.dshm-cinema-pill-on:hover{background:#fcfbf9;color:#101012;}
+.dshm-cinema-kbd{font-family:var(--dm-mono);font-size:9.5px;padding:1px 5px;border-radius:4px;border:1px solid rgba(247,244,239,.22);color:rgba(247,244,239,.62);margin-left:2px;}
+body .dshm-now[data-dshm-cinema="on"] .dshm-now-tabs{display:none;}
+body .dshm-now[data-dshm-cinema="on"] .dshm-now-chips{display:none;}
+body .dshm-now[data-dshm-cinema="on"] :is(.dshm-now-title,.dshm-lyric-line,.dshm-lyric-line-active,.dshm-lyric-line-active .dshm-word-fill,.dshm-vinyl-note,.dshm-vinyl-song){color:#f7f4ef;}
+body .dshm-now[data-dshm-cinema="on"] .dshm-lyric-line-active .dshm-word{color:rgba(247,244,239,.48);}
+body .dshm-now[data-dshm-cinema="on"] .dshm-cover{background:#121318;}
+body .dshm-now[data-dshm-cinema="on"] :is(.dshm-now-sub,.dshm-lyric-trans,.dshm-time,.dshm-volume-pct,.dshm-vinyl-meta,.dshm-vinyl-artist){color:rgba(247,244,239,.62);}
+body .dshm-now[data-dshm-cinema="on"] .dshm-iconbtn{color:rgba(247,244,239,.78);}
+body .dshm-now[data-dshm-cinema="on"] .dshm-iconbtn:hover:not(:disabled){background:rgba(247,244,239,.12);color:#f7f4ef;}
+body .dshm-now[data-dshm-cinema="on"] .dshm-playbtn{background:#f7f4ef;color:#101012;box-shadow:0 12px 34px rgba(0,0,0,.62),inset 0 1px 0 rgba(255,255,255,.7);}
+body .dshm-now[data-dshm-cinema="on"] .dshm-seekrow :is(.dshm-slider-fill,.dshm-slider-thumb){background:#f7f4ef;}
+body .dshm-now[data-dshm-cinema="on"] .dshm-slider-track{background:rgba(247,244,239,.18);}
+body .dshm-now[data-dshm-cinema="on"] .dshm-spec-tag{color:rgba(247,244,239,.68);background:rgba(247,244,239,.06);border-color:rgba(247,244,239,.13);}
+body .dshm-now[data-dshm-cinema="on"] .dshm-spec-btn{display:none;}
+body .dshm-now[data-dshm-cinema="on"] .dshm-now-stage{max-width:1360px;grid-template-columns:minmax(360px,440px) minmax(0,1fr);gap:clamp(48px,6vw,96px);padding:64px clamp(32px,5vw,76px) 36px;}
+body .dshm-now[data-dshm-cinema="on"] .dshm-now-sleeve{max-width:388px;}
+body .dshm-now[data-dshm-cinema="on"] .dshm-now-cover{max-width:368px;border-radius:20px;border-color:rgba(247,244,239,.16);box-shadow:0 40px 96px -14px rgba(0,0,0,.86),0 10px 30px rgba(0,0,0,.6);}
+body .dshm-now[data-dshm-cinema="on"] .dshm-now-title{font-size:clamp(30px,2.8vw,38px);}
+body .dshm-now[data-dshm-cinema="on"] .dshm-lyric-line{font-size:clamp(20px,2.2vw,26px);padding:10px 14px;}
+body .dshm-now[data-dshm-cinema="on"] .dshm-lyric-line-active{font-size:clamp(32px,3.6vw,44px);line-height:1.28;text-shadow:0 8px 40px rgba(0,0,0,.65);}
+body .dshm-now[data-dshm-cinema="on"] .dshm-lyric-line-active .dshm-lyric-trans{font-size:clamp(16px,1.5vw,20px);}
+body .dshm-now[data-dshm-cinema="on"][data-dshm-rtab="stage"] .dshm-now-stage{display:flex;flex-direction:column;align-items:center;justify-content:space-between;max-width:960px;padding:64px 32px 26px;gap:12px;}
+body .dshm-now[data-dshm-cinema="on"][data-dshm-rtab="stage"] .dshm-now-main{order:1;flex:1;width:100%;display:flex;align-items:center;justify-content:center;}
+body .dshm-now[data-dshm-cinema="on"][data-dshm-rtab="stage"] .dshm-turntable{width:min(390px,46vh);}
+body .dshm-now[data-dshm-cinema="on"][data-dshm-rtab="stage"] .dshm-vinyl-stage{gap:22px;padding:0;}
+body .dshm-now[data-dshm-cinema="on"][data-dshm-rtab="stage"] .dshm-vinyl-note{display:none;}
+body .dshm-now[data-dshm-cinema="on"][data-dshm-rtab="stage"] .dshm-now-side{order:2;position:static;width:min(640px,100%);padding:14px 22px 12px;border-radius:20px;background:rgba(18,19,24,.72);border:1px solid rgba(247,244,239,.13);backdrop-filter:blur(22px);box-shadow:0 24px 64px rgba(0,0,0,.55),inset 0 1px 0 rgba(247,244,239,.08);}
+body .dshm-now[data-dshm-cinema="on"][data-dshm-rtab="stage"] .dshm-now-hero{gap:6px;}
+body .dshm-now[data-dshm-cinema="on"][data-dshm-rtab="stage"] .dshm-now-sleeve,body .dshm-now[data-dshm-cinema="on"][data-dshm-rtab="stage"] .dshm-now-title,body .dshm-now[data-dshm-cinema="on"][data-dshm-rtab="stage"] .dshm-now-sub,body .dshm-now[data-dshm-cinema="on"][data-dshm-rtab="stage"] .dshm-now-spec{display:none;}
+body .dshm-now[data-dshm-cinema="on"][data-dshm-rtab="stage"] .dshm-now-meta{gap:6px;}
+body .dshm-now[data-dshm-cinema="on"][data-dshm-rtab="stage"] .dshm-volumerow{display:none;}
+body .dshm-now[data-dshm-cinema="on"][data-dshm-rtab="stage"] .dshm-playbtn{width:46px;height:46px;}
+.dshm-vinyl-song{font-family:var(--dm-serif);font-size:clamp(28px,2.8vw,38px);font-weight:500;line-height:1.18;letter-spacing:-.015em;}
+.dshm-vinyl-artist{font-size:14px;margin-bottom:4px;}
+.dshm-vinyl-stage{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;padding:12px 8px 20px;}
+.dshm-turntable{position:relative;width:min(300px,44vh);aspect-ratio:1;display:flex;align-items:center;justify-content:center;}
+.dshm-turntable-ring{position:absolute;inset:-14px;border-radius:50%;border:1px solid color-mix(in srgb,var(--dshm-ac,#ddaa61) 36%,transparent);box-shadow:0 0 calc(26px + var(--dshm-pulse) * 42px) color-mix(in srgb,var(--dshm-ac,#ddaa61) 24%,transparent);transform:scale(calc(1 + var(--dshm-pulse) * .045));transition:transform .12s ease-out;}
+.dshm-turntable-disc{position:relative;width:100%;height:100%;border-radius:50%;background:radial-gradient(circle,#1f1f24,#0b0b0e 52%,#18181d 74%,#08080a);box-shadow:0 28px 64px -10px rgba(0,0,0,.62),inset 0 0 0 1px rgba(255,255,255,.14),inset 0 0 0 10px rgba(255,255,255,.025);display:flex;align-items:center;justify-content:center;overflow:hidden;animation:dshm-vinyl-spin 16s linear infinite;animation-play-state:paused;}
+.dshm-now[data-dshm-playing="on"] .dshm-turntable-disc{animation-play-state:running;}
+.dshm-turntable-grooves{position:absolute;inset:4%;border-radius:50%;background:repeating-radial-gradient(circle,rgba(255,255,255,.055) 0 1px,transparent 1px 4.5px);}
+.dshm-turntable-sheen{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 18deg,transparent,rgba(255,255,255,.18) 34deg,transparent 76deg,transparent 180deg,rgba(255,255,255,.14) 216deg,transparent 260deg);mix-blend-mode:screen;}
+.dshm-turntable-label{position:relative;z-index:2;width:40%;height:40%;border-radius:50%;overflow:hidden;box-shadow:0 0 0 3px #111114,0 0 0 4px rgba(255,255,255,.18);display:flex;align-items:center;justify-content:center;}
+.dshm-turntable-label .dshm-cover{width:100%!important;height:100%!important;border-radius:50%;border:0;}
+.dshm-turntable-spindle{position:absolute;width:12px;height:12px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#f7f4ef,#8e8e94 65%,#2b2b30);box-shadow:0 1px 4px rgba(0,0,0,.6);}
+.dshm-turntable-arm{position:absolute;right:-16px;top:14px;width:72px;height:172px;transform-origin:48px 20px;transform:rotate(-24deg);transition:transform .8s cubic-bezier(.22,1,.36,1);pointer-events:none;z-index:3;}
+.dshm-now[data-dshm-playing="on"] .dshm-turntable-arm{transform:rotate(5deg);}
+.dshm-turntable-pivot{position:absolute;right:12px;top:8px;width:24px;height:24px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#e4e4e7,#71717a 68%,#27272a);box-shadow:0 4px 12px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.5);}
+.dshm-turntable-wand{position:absolute;right:22px;top:24px;width:3px;height:126px;border-radius:2px;background:linear-gradient(90deg,#a1a1aa,#f4f4f5,#52525b);transform:rotate(14deg);transform-origin:top center;}
+.dshm-turntable-head{position:absolute;left:12px;bottom:14px;width:12px;height:22px;border-radius:3px;background:linear-gradient(180deg,#27272a,#18181b);border:1px solid rgba(255,255,255,.22);transform:rotate(20deg);box-shadow:0 4px 10px rgba(0,0,0,.4);}
+.dshm-harmonic{display:flex;align-items:center;justify-content:center;gap:5px;height:38px;}
+.dshm-harmonic i{display:block;width:3px;height:calc(8px + 24px * var(--dshm-hw,.5) * (.35 + var(--dshm-pulse) * .85 + var(--dshm-mid) * .5));border-radius:99px;background:color-mix(in srgb,var(--dshm-ac,var(--dsw-alias-label-primary)) 72%,var(--dsw-alias-label-primary));opacity:.78;transition:height .1s ease-out;}
+.dshm-now[data-dshm-playing="on"] .dshm-harmonic i{animation:dshm-harm-wave 1.8s ease-in-out infinite alternate;animation-delay:calc(var(--dshm-hi,0) * -.11s);}
+@keyframes dshm-harm-wave{0%{transform:scaleY(.62);opacity:.56;}100%{transform:scaleY(1.16);opacity:.95;}}
+.dshm-vinyl-caption{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;}
+.dshm-vinyl-note{font-family:var(--dm-serif);font-size:17px;font-weight:500;letter-spacing:.01em;color:var(--dsw-alias-label-primary);}
+.dshm-vinyl-meta{font-family:var(--dm-mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums;}
+[data-ds-dark-theme] :is(.dshm-header,.dshm-listbar,.dshm-hgroup-label){border-bottom-color:var(--dm-ln);}
+[data-ds-dark-theme] .dshm-listbar .dshm-search:hover{background:rgba(255,255,255,.05);border-color:var(--dm-ln);}
+[data-ds-dark-theme] .dshm-listbar .dshm-search:focus-within{background:rgba(255,255,255,.07);border-color:var(--dsw-alias-brand-primary);}
+[data-ds-dark-theme] :is(.dshm-row,.dshm-hrow):hover{background:rgba(255,255,255,.055);}
+[data-ds-dark-theme] .dshm-row-current{background:rgba(255,255,255,.08);box-shadow:inset 3px 0 0 var(--dsw-alias-brand-primary),inset 0 0 0 1px var(--dm-ln);}
+[data-ds-dark-theme] .dshm-row-current:focus-visible{box-shadow:0 0 0 2px var(--dsw-alias-brand-primary),inset 3px 0 0 var(--dsw-alias-brand-primary),inset 0 0 0 1px var(--dm-pl);}
+[data-ds-dark-theme] .dshm-cover{border-color:var(--dm-ln);}
+[data-ds-dark-theme] .dshm-plcard{background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 82%,transparent);border-color:var(--dm-ln);box-shadow:inset 0 1px 0 rgba(255,255,255,.04);}
 [data-ds-dark-theme] .dshm-plcard:hover{border-color:rgba(255,255,255,.16);background:color-mix(in srgb,var(--dsw-alias-bg-layer-2) 88%,transparent);}
-[data-ds-dark-theme] .dshm-playbar{border-top-color:rgba(255,255,255,.1);background:color-mix(in srgb,var(--dsw-alias-bg-base) 90%,#0b0d14);}
-[data-ds-dark-theme] .dshm-pop{background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 96%,#101116);border-color:rgba(255,255,255,.15);box-shadow:0 22px 56px rgba(0,0,0,.68),0 2px 10px rgba(0,0,0,.48),inset 0 1px 0 rgba(255,255,255,.09);}
-[data-ds-dark-theme] .dshm-pop-tabs{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.09);}
-[data-ds-dark-theme] .dshm-pop-tabs .dshm-now-tab[aria-selected="true"]{background:rgba(255,255,255,.12);color:#f7f4ef;box-shadow:inset 0 1px 0 rgba(255,255,255,.1);}
-[data-ds-dark-theme] .dshm-pop .dshm-lyrics-head :is(.dshm-source-chip,.dshm-lyr-offset,.dshm-lyr-transbtn,.dshm-amber-trigger){background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.1);color:rgba(247,244,239,.8);}
+[data-ds-dark-theme] .dshm-playbar{border-top-color:var(--dm-ln);background:color-mix(in srgb,var(--dsw-alias-bg-base) 90%,#0b0d14);}
+.dshm-tabhero-gallery{position:relative;display:flex;align-items:center;}
+.dshm-tabhero-gallery .dshm-libhero-strip{flex:1;min-width:0;padding-right:clamp(16px,2vw,24px);}
+.dshm-tabhero-gallery .dshm-libhero-sleeves{position:absolute;right:14px;top:50%;transform:translateY(-50%);z-index:2;display:flex;align-items:center;gap:8px;flex:none;}
+.dshm-libhero-strip{padding:12px 16px;border-radius:16px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 82%,transparent);border:1px solid var(--dsw-alias-border-l1);box-shadow:0 4px 18px rgba(0,0,0,.04),inset 0 1px 0 rgba(255,255,255,.55);}
+[data-ds-dark-theme] .dshm-libhero-strip{background:linear-gradient(120deg,rgba(28,28,33,.88),rgba(20,20,24,.74));border-color:rgba(247,244,239,.1);box-shadow:inset 0 1px 0 rgba(247,244,239,.07),0 10px 28px rgba(0,0,0,.32);}
+.dshm-libhero-strip .dshm-hero-title{font-family:var(--dm-serif);font-size:21px;font-weight:500;letter-spacing:-.01em;}
+.dshm-libhero-strip .dshm-hero-kicker{font-family:var(--dm-mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;}
+.dshm-libhero-sleeve{display:flex;align-items:center;gap:8px;padding:4px 10px 4px 4px;border-radius:11px;border:1px solid var(--dsw-alias-border-l1);background:color-mix(in srgb,var(--dsw-alias-bg-base) 74%,transparent);color:var(--dsw-alias-label-primary);font:inherit;cursor:pointer;max-width:164px;transition:transform .16s ease,border-color .16s ease,background .16s ease,box-shadow .16s ease;}
+.dshm-libhero-sleeve-img{width:38px;height:38px;border-radius:7px;overflow:hidden;flex:none;background:var(--dsw-alias-bg-layer-2);}
+.dshm-libhero-sleeve-img img{display:block;width:100%;height:100%;object-fit:cover;}
+.dshm-libhero-sleeve-meta{display:flex;flex-direction:column;min-width:0;text-align:left;gap:1px;}
+.dshm-libhero-sleeve-meta b{font-size:12px;font-weight:600;line-height:1.25;}
+.dshm-libhero-sleeve-meta i{font-style:normal;font-size:10.5px;color:var(--dsw-alias-label-tertiary);line-height:1.2;}
+.dshm-libhero-sleeve:hover{transform:translateY(-2px);border-color:var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-base);box-shadow:0 8px 18px rgba(0,0,0,.09);}
+[data-ds-dark-theme] .dshm-libhero-sleeve{background:rgba(247,244,239,.05);border-color:rgba(247,244,239,.1);}
+[data-ds-dark-theme] .dshm-libhero-sleeve:hover{background:rgba(247,244,239,.1);border-color:rgba(247,244,239,.22);box-shadow:0 10px 24px rgba(0,0,0,.42);}
+@container (max-width:840px){.dshm-libhero-sleeves{display:none!important;}}
+.dshm-reco-hero{background:#121317;border:1px solid rgba(247,244,239,.12);border-radius:18px;padding:22px 24px;box-shadow:0 18px 46px -14px rgba(0,0,0,.38),inset 0 1px 0 rgba(247,244,239,.1);}
+.dshm-reco-hero .dshm-hero-bg{opacity:.54;filter:blur(56px) saturate(1.45) brightness(.78);transform:scale(1.22);}
+.dshm-reco-hero::after{background:radial-gradient(ellipse 64% 110% at 88% 20%,rgba(221,170,97,.12),transparent 58%),linear-gradient(108deg,rgba(14,14,18,.86),rgba(16,16,20,.62) 55%,rgba(14,14,18,.82));}
+.dshm-reco-hero .dshm-hero-cover{width:118px;height:118px;border-radius:14px;box-shadow:0 16px 36px rgba(0,0,0,.58),0 0 0 1px rgba(247,244,239,.18);transition:transform .22s ease,box-shadow .22s ease;}
+.dshm-reco-hero .dshm-hero-cover:hover{transform:translateY(-2px) scale(1.02);}
+.dshm-reco-hero .dshm-hero-kicker{font-family:var(--dm-mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:rgba(247,244,239,.62);}
+.dshm-reco-hero .dshm-hero-title{font-family:var(--dm-serif);font-size:28px;font-weight:500;letter-spacing:-.01em;color:#f7f4ef;}
+.dshm-reco-hero .dshm-hero-sub{color:rgba(247,244,239,.68);font-size:13px;}
+.dshm-reco-hero.dshm-hero-mystery .dshm-mystery-mark{font-family:var(--dm-serif);font-size:44px;font-weight:400;color:#f7f4ef;text-shadow:0 4px 20px rgba(0,0,0,.55);}
+.dshm-pop{border-radius:16px;backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);}
+body:not([data-ds-dark-theme]) .dshm-pop{background:rgba(252,252,250,.92);border-color:rgba(15,23,42,.1);box-shadow:0 20px 52px rgba(15,23,42,.14),0 2px 8px rgba(15,23,42,.06),inset 0 1px 0 rgba(255,255,255,.9);}
+body:not([data-ds-dark-theme]) .dshm-pop-play.dshm-playbtn{background:linear-gradient(180deg,#252528,#151515);color:#fff;}
+[data-ds-dark-theme] .dshm-pop{background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 96%,#101116);border-color:var(--dm-ln2);box-shadow:0 22px 56px rgba(0,0,0,.68),0 2px 10px rgba(0,0,0,.48),inset 0 1px 0 var(--dm-ln);}
+[data-ds-dark-theme] :is(.dshm-pop-tabs,.dshm-pop .dshm-lyrics-head :is(.dshm-source-chip,.dshm-lyr-offset,.dshm-lyr-transbtn,.dshm-amber-trigger)){background:rgba(255,255,255,.05);border-color:var(--dm-ln);color:rgba(247,244,239,.8);}
+[data-ds-dark-theme] .dshm-pop-tabs .dshm-now-tab[aria-selected="true"]{background:rgba(255,255,255,.12);color:var(--dm-np);box-shadow:inset 0 1px 0 var(--dm-ln);}
 [data-ds-dark-theme] .dshm-pop .dshm-lyric-line{color:rgba(247,244,239,.48);opacity:.82;}
-[data-ds-dark-theme] .dshm-pop .dshm-lyric-line-active{color:#f7f4ef;opacity:1;}
-[data-ds-dark-theme] .dshm-pop .dshm-lyric-line-active .dshm-word{color:rgba(247,244,239,.72);}
-[data-ds-dark-theme] .dshm-pop .dshm-lyric-line-active .dshm-word-fill{color:#f7f4ef;}
-[data-ds-dark-theme] .dshm-pop .dshm-lyric-line-active .dshm-lyric-trans{color:rgba(247,244,239,.72);}
-[data-ds-dark-theme] .dshm-pop-bar{border-top-color:rgba(255,255,255,.09);background:rgba(0,0,0,.22);}
-[data-ds-dark-theme] .dshm-pop-play.dshm-playbtn{background:#f7f4ef;color:#101012;}
-[data-ds-dark-theme] .dshm-pop-play.dshm-playbtn:hover{background:#fcfbf9;}
-[data-ds-dark-theme] .dshm-mini,[data-ds-dark-theme] .dshm-modal,[data-ds-dark-theme] .dshm-rpt-menu{border-color:rgba(255,255,255,.14);box-shadow:0 22px 56px rgba(0,0,0,.62),inset 0 1px 0 rgba(255,255,255,.08);}
-[data-ds-dark-theme] .dshm-rpt-card{outline-color:rgba(247,241,232,.14);box-shadow:0 2px 6px rgba(0,0,0,.3),0 24px 60px rgba(0,0,0,.55);}
-
-/* --- 3. 历史页与记忆书架（Raycast 卡片秩序 + Oura 温润出版物锚点） --- */
-.dshm-rpt-entry{padding:12px 14px;border-radius:14px;background:linear-gradient(105deg,color-mix(in srgb,#ddaa61 11%,var(--dsw-alias-bg-layer-1)) 0%,color-mix(in srgb,var(--dsw-alias-bg-layer-1) 76%,transparent) 56%);border-color:color-mix(in srgb,#af751b 24%,var(--dsw-alias-border-l2));transition:background .15s,border-color .15s,transform .15s;}
-.dshm-rpt-entry:hover{border-color:color-mix(in srgb,#af751b 42%,var(--dsw-alias-border-l2));background:linear-gradient(105deg,color-mix(in srgb,#ddaa61 17%,var(--dsw-alias-bg-layer-1)) 0%,var(--dsw-alias-interactive-bg-hover) 62%);}
-.dshm-rpt-entry-spine{background:linear-gradient(145deg,#f7f1e8,#ebe1cf);color:#af751b;border:1px solid #dfd3bd;font-family:'Instrument Serif','Newsreader',Georgia,'Noto Serif SC','Songti SC',serif;font-size:18px;letter-spacing:-.02em;box-shadow:inset 0 1px 0 rgba(255,255,255,.7);}
+[data-ds-dark-theme] .dshm-pop :is(.dshm-lyric-line-active,.dshm-lyric-line-active .dshm-word-fill){color:var(--dm-np);opacity:1;}
+[data-ds-dark-theme] .dshm-pop .dshm-lyric-line-active :is(.dshm-word,.dshm-lyric-trans){color:rgba(247,244,239,.72);}
+[data-ds-dark-theme] .dshm-pop-bar{border-top-color:var(--dm-ln);background:rgba(0,0,0,.22);}
+[data-ds-dark-theme] .dshm-pop-play.dshm-playbtn{background:var(--dm-np);color:#101012;}
+.dshm-pop .dshm-lyrics-head{max-height:0;opacity:0;margin:0;padding:0 8px;overflow:hidden;pointer-events:none;transition:max-height .18s ease,opacity .18s ease,padding .18s ease;}
+.dshm-pop :is(.dshm-pop-body:hover,.dshm-pop-body:focus-within) .dshm-lyrics-head,.dshm-pop .dshm-lyrics-head:has(.dshm-lyr-offval-on){max-height:64px;opacity:1;padding:2px 8px 4px;pointer-events:auto;}
+.dshm-pop .dshm-lyrics-scroll{padding:10px 4px 12px;}
+.dshm-pop .dshm-lyric-line{padding:4px 10px;font-size:13px;line-height:1.5;}
+.dshm-pop .dshm-lyric-line-active{font-size:15.5px;font-weight:650;}
+[data-ds-dark-theme] :is(.dshm-mini,.dshm-modal,.dshm-rpt-menu){border-color:var(--dm-ln2);box-shadow:0 22px 56px rgba(0,0,0,.62),inset 0 1px 0 rgba(255,255,255,.08);}
+[data-ds-dark-theme] .dshm-rpt-card{outline-color:var(--dm-ln2);box-shadow:0 2px 6px rgba(0,0,0,.3),0 24px 60px rgba(0,0,0,.55);}
+.dshm-rpt-entry{padding:12px 14px;border-radius:14px;background:linear-gradient(105deg,color-mix(in srgb,#ddaa61 11%,var(--dsw-alias-bg-layer-1)),color-mix(in srgb,var(--dsw-alias-bg-layer-1) 76%,transparent) 56%);border-color:color-mix(in srgb,#af751b 24%,var(--dsw-alias-border-l2));}
+.dshm-rpt-entry:hover{border-color:color-mix(in srgb,#af751b 42%,var(--dsw-alias-border-l2));}
+.dshm-rpt-entry-spine{background:linear-gradient(145deg,#f7f1e8,#ebe1cf);color:#af751b;border:1px solid #dfd3bd;font-family:var(--dm-serif);font-size:18px;letter-spacing:-.02em;box-shadow:inset 0 1px 0 rgba(255,255,255,.7);}
 .dshm-rpt-entry-cta{color:#9a6412;}
-[data-ds-dark-theme] .dshm-rpt-entry{background:linear-gradient(105deg,rgba(221,170,97,.12) 0%,rgba(255,255,255,.035) 54%);border-color:rgba(221,170,97,.26);box-shadow:inset 0 1px 0 rgba(247,241,232,.07);}
-[data-ds-dark-theme] .dshm-rpt-entry:hover{border-color:rgba(221,170,97,.42);background:linear-gradient(105deg,rgba(221,170,97,.17) 0%,rgba(255,255,255,.06) 58%);}
+[data-ds-dark-theme] .dshm-rpt-entry{background:linear-gradient(105deg,rgba(221,170,97,.12),rgba(255,255,255,.035) 54%);border-color:rgba(221,170,97,.26);box-shadow:inset 0 1px 0 rgba(247,241,232,.07);}
+[data-ds-dark-theme] .dshm-rpt-entry:hover{border-color:rgba(221,170,97,.42);}
 [data-ds-dark-theme] .dshm-rpt-entry-spine{background:linear-gradient(145deg,#2c241b,#1d1917);color:#ddaa61;border-color:rgba(221,170,97,.34);box-shadow:inset 0 1px 0 rgba(247,241,232,.09);}
 [data-ds-dark-theme] .dshm-rpt-entry-dot{background:#ddaa61;}
-[data-ds-dark-theme] .dshm-rpt-entry-cta{color:#ddaa61;}
+[data-ds-dark-theme] :is(.dshm-rpt-entry-cta,.dshm-amber-card-note){color:#ddaa61;}
 .dshm-st-bar{margin:18px 0 14px;gap:10px 14px;}
 .dshm-st-bar-title{font-size:14px;font-weight:650;letter-spacing:-.01em;}
 .dshm-st-bar-ctl{gap:8px 10px;}
-.dshm-st-title{padding:3px 10px 3px 8px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-2) 60%,transparent);border-color:var(--dsw-alias-border-l1);font-weight:550;}
+.dshm-st-title{padding:3px 10px 3px 8px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-2) 60%,transparent);font-weight:550;}
 .dshm-st-charts{gap:14px;}
-.dshm-st-kpis{gap:10px;}
-.dshm-st-kpi{padding:14px 16px 13px;gap:4px;border-radius:12px;transition:border-color .15s,background .15s;}
-.dshm-st-kpi-label{font-size:11.5px;letter-spacing:.01em;}
-.dshm-st-kpi-num{font-size:24px;font-weight:680;letter-spacing:-.03em;}
-.dshm-st-kpi-text{font-size:17px;font-weight:650;letter-spacing:-.02em;}
+.dshm-st-kpis{gap:0;border-radius:16px;overflow:hidden;border:1px solid var(--dsw-alias-border-l1);background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 72%,transparent);}
+.dshm-st-kpi{border:0;border-radius:0;background:transparent;padding:16px 18px 15px;gap:4px;box-shadow:none;transition:background .15s;}
+.dshm-st-kpi:not(:last-child){border-right:1px solid var(--dsw-alias-border-l1);}
+.dshm-st-kpi-label{font-family:var(--dm-mono);font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;}
+.dshm-st-kpi-num{font-family:var(--dm-serif);font-size:32px;font-weight:500;line-height:1.1;letter-spacing:-.02em;}
+.dshm-st-kpi-text{font-family:var(--dm-serif);font-size:22px;font-weight:500;line-height:1.25;}
 .dshm-st-delta-up{color:#1d8a5a;font-weight:600;}
 .dshm-st-card{padding:16px 18px 14px;border-radius:14px;}
-.dshm-st-card-head{margin-bottom:2px;}
 .dshm-st-card-title{font-size:13.5px;font-weight:620;}
 .dshm-mem,.dshm-amber-shelf{margin:16px 0 0;padding:14px 16px;border-radius:14px;}
-.dshm-amber-card-quote{font-family:'Instrument Serif','Newsreader',Georgia,'Noto Serif SC','Songti SC',serif;font-size:14px;line-height:1.5;}
-[data-ds-dark-theme] .dshm-st-kpi{background:rgba(255,255,255,.032);border-color:rgba(255,255,255,.09);box-shadow:inset 0 1px 0 rgba(255,255,255,.045);}
-[data-ds-dark-theme] .dshm-st-kpi:hover{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.15);}
+.dshm-amber-card-quote{font-family:var(--dm-serif);font-size:14px;line-height:1.5;}
+[data-ds-dark-theme] .dshm-st-kpis{background:rgba(247,244,239,.028);border-color:rgba(247,244,239,.09);box-shadow:inset 0 1px 0 rgba(247,244,239,.06);}
+[data-ds-dark-theme] .dshm-st-kpi{background:transparent;border-color:rgba(247,244,239,.08);box-shadow:none;}
+[data-ds-dark-theme] .dshm-st-kpi:hover{background:rgba(247,244,239,.04);}
+[data-ds-dark-theme] :is(.dshm-st-kpi-num,.dshm-st-kpi-text){color:var(--dm-np);}
+[data-ds-dark-theme] .dshm-st-card{background:rgba(255,255,255,.03);border-color:var(--dm-ln);box-shadow:inset 0 1px 0 rgba(255,255,255,.045);}
 [data-ds-dark-theme] .dshm-st-delta-up{color:#59d499;}
-[data-ds-dark-theme] .dshm-st-card{background:rgba(255,255,255,.028);border-color:rgba(255,255,255,.09);box-shadow:inset 0 1px 0 rgba(255,255,255,.045);}
-[data-ds-dark-theme] .dshm-st-title{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.09);}
-[data-ds-dark-theme] .dshm-mem,[data-ds-dark-theme] .dshm-amber-shelf{background:linear-gradient(180deg,rgba(221,170,97,.055) 0%,rgba(255,255,255,.025) 100%);border-color:rgba(221,170,97,.18);box-shadow:inset 0 1px 0 rgba(247,241,232,.05);}
-[data-ds-dark-theme] .dshm-amber-card{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.09);}
+[data-ds-dark-theme] :is(.dshm-st-title,.dshm-amber-card){background:rgba(255,255,255,.04);border-color:var(--dm-ln);}
+[data-ds-dark-theme] :is(.dshm-mem,.dshm-amber-shelf){background:linear-gradient(180deg,rgba(221,170,97,.055),rgba(255,255,255,.025));border-color:rgba(221,170,97,.18);box-shadow:inset 0 1px 0 rgba(247,241,232,.05);}
 [data-ds-dark-theme] .dshm-amber-card:hover{background:rgba(255,255,255,.065);border-color:rgba(221,170,97,.32);}
-[data-ds-dark-theme] .dshm-amber-card-quote{color:#f7f4ef;}
-[data-ds-dark-theme] .dshm-amber-card-note{color:#ddaa61;}
-[data-ds-dark-theme] .dshm-hgroup-label{border-bottom-color:rgba(255,255,255,.08);}
-[data-ds-dark-theme] .dshm-hgroup-label::after{background:rgba(255,255,255,.09);}
-[data-ds-dark-theme] .dshm-hrow:hover{background:rgba(255,255,255,.05);}
-@media (prefers-reduced-motion:reduce){.dshm-rpt-entry,.dshm-st-kpi{transition:none;}}
+[data-ds-dark-theme] .dshm-amber-card-quote{color:var(--dm-np);}
+[data-ds-dark-theme] .dshm-hgroup-label::after{background:var(--dm-ln);}
+.dshm-cmdcard{margin:4px 0;padding:12px 14px;border-radius:12px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-primary);display:flex;flex-direction:column;gap:8px;max-width:540px;}
+.dshm-cmdcard-amber{background:linear-gradient(145deg,color-mix(in srgb,#f7f1e8 65%,var(--dsw-alias-bg-layer-1)),var(--dsw-alias-bg-layer-1));border-color:color-mix(in srgb,#af751b 26%,var(--dsw-alias-border-l1));}
+[data-ds-dark-theme] .dshm-cmdcard-amber{background:linear-gradient(145deg,rgba(221,170,97,.1),var(--dsw-alias-bg-layer-1) 62%);border-color:rgba(221,170,97,.26);}
+.dshm-cmdcard-head{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.dshm-cmdcard-title{display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:620;min-width:0;}
+.dshm-cmdcard-desc{font-size:12px;color:var(--dsw-alias-label-secondary);line-height:1.45;margin:0;}
+.dshm-cmdcard-quote{font-family:var(--dm-serif);font-size:16px;line-height:1.45;margin:2px 0;}
+.dshm-cmdcard-list{display:flex;flex-direction:column;gap:4px;}
+.dshm-cmdcard-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border-radius:8px;background:var(--dsw-alias-bg-layer-2);border:1px solid transparent;color:inherit;text-align:left;cursor:pointer;font-size:12.5px;}
+.dshm-cmdcard-row:hover{border-color:var(--dsw-alias-border-l2);}
+.dshm-cmdcard-row-main{display:flex;align-items:center;gap:7px;min-width:0;flex:1;}
+.dshm-cmdcard-row-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:520;}
+.dshm-cmdcard-row-sub{font-size:11.5px;color:var(--dsw-alias-label-tertiary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:44%;}
+.dshm-turntail{display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px 8px;margin:4px 0 2px;padding:4px 8px 4px 10px;border-radius:999px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);font-size:12px;color:var(--dsw-alias-label-secondary);}
+.dshm-turntail-act{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font-size:11.5px;cursor:pointer;}
+.dshm-turntail-act:hover{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-primary);}
+.dshm-turntail-close{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:999px;border:none;background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer;padding:0;}
+.dshm-turntail-close:hover{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-2);}
+@container (max-width:860px){.dshm-st-kpi{border-bottom:1px solid var(--dsw-alias-border-l1);}}
+@container (max-width:760px){.dshm-now .dshm-now-stage{grid-template-columns:1fr;gap:14px;padding:14px var(--dshm-pad) 10px;}.dshm-now-sleeve{max-width:210px;}.dshm-now .dshm-now-cover{max-width:196px;border-radius:14px;}.dshm-now[data-dshm-playing="on"] .dshm-now-vinyl{transform:translateX(14%) scale(.96);}.dshm-now .dshm-now-title{font-size:22px;}.dshm-now-spec{justify-content:center;}.dshm-now .dshm-lyrics-scroll{padding:18% 6px 26%;gap:6px;}.dshm-now .dshm-lyric-line{font-size:15px;}.dshm-now .dshm-lyric-line-active{font-size:21px;}.dshm-now .dshm-playbtn{width:46px;height:46px;}.dshm-now .dshm-now-tabs{align-self:center;opacity:.9;}.dshm-now .dshm-now-chips{opacity:.82;transform:none;}.dshm-turntable{width:210px;}}
+@media (prefers-reduced-motion:reduce){.dshm-now-orb-a,.dshm-now-orb-b,.dshm-now-orb-c,.dshm-now-vinyl-grooves,.dshm-turntable-disc,.dshm-harmonic i{animation:none!important;}.dshm-rpt-entry,.dshm-st-kpi,.dshm-now-cover img,.dshm-now-vinyl,.dshm-turntable-arm,.dshm-turntable-ring,.dshm-libhero-sleeve,.dshm-pop .dshm-lyrics-head,.dshm-now :is(.dshm-now-chips,.dshm-now-tabs,.dshm-lyrics-head,.dshm-volumerow){transition:none;}}
 `;
 
     /* ================================================================
@@ -5776,6 +5913,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           if (Array.isArray(Q.skip) && Q.skip.length) qs += '&skip=' + encodeURIComponent(Q.skip.join(','));
           return request('/dsh-music/stream-find?' + qs);
         },
+        agentSnapshot: (ref, signal) => request('/dsh-music/api/agent-snapshot?ref=' + encodeURIComponent(ref || 'now'), signal ? { signal } : undefined),
       };
     }
 
@@ -8577,6 +8715,171 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
     const LOUD_BLOCK_SEC = 0.4;          // 一块 0.4 秒：比这短的瞬时不左右整体响度
     const dbToGain = (db) => Math.pow(10, db / 20);
     const AMBIENCE_MODES = Object.freeze(['off', 'auto', 'rain', 'snow', 'night']);
+    /* 方向 A 零素材声学空间舱：原音监听 / 黑胶客厅 / 音乐厅 / 雨夜车厢
+     * 关键工程校准：① 主干路径施加真实空间频响（黑胶高频柔化+胆机温润 / 音乐厅空气高频 / 车厢 110Hz 低频包裹与 8.5kHz 暖柔滚降，湿声 2.6kHz 阻尼反射）；
+     * ② ConvolverNode 显式 normalize=false + 手动目标能量标定（避免 Web Audio 默认静音尾归一化把湿声压掉 20dB 听不见）；
+     * ③ 黑胶客厅与雨夜车厢附带纯内存生成的唱针暖沙 / 车顶雨声纹理（随播停与静音平滑淡入淡出）；
+     * ④ 纹理缓冲区构建时归一到 RMS −20 dBFS，落到喇叭上的电平由 STAGE_TEXTURE_LEVEL_DB 按 dBFS 标定——
+     *    2026-12-31 修：此前雨声用 ×0.036 的裸增益，实测只有 −49 dBFS、比 −14 dBFS 的母带低 35 dB，用户听来就是「没有雨声」。 */
+    const STAGE_MODES = Object.freeze(['direct', 'vinyl', 'hall', 'car']);
+    const STAGE_TEXTURE_RMS = 0.1;      // 纹理缓冲区归一后的 RMS（−20 dBFS）
+    /* 音量 1.0 且在播时纹理落在喇叭上的 RMS（dBFS）。车厢雨声 −25：比 −14 dBFS 的常见母带低 11 dB、比经车厢主图抬了
+     * 约 3.7 dB 的音乐低约 15 dB——隔着音乐稳稳在场、又不抢歌（真实 Chrome 离线渲染实测：旧版 −49 = 比音乐低 38 dB，等于没有）；
+     * 黑胶唱针底纹维持原来的 −47 微弱水位（只改为同一套标定，听感不变）。 */
+    const STAGE_TEXTURE_LEVEL_DB = Object.freeze({ car: -25, vinyl: -47 });
+    function stageTextureGain(mode, volume) {
+      const db = STAGE_TEXTURE_LEVEL_DB[mode];
+      if (typeof db !== 'number') return 0;
+      const v = typeof volume === 'number' && volume > 0 ? Math.min(1, volume) : 0;
+      return dbToGain(db + 20) * Math.pow(v, 0.75);
+    }
+    const STAGE_SPECS = Object.freeze({
+      vinyl: { sec: 0.68, decay: 3.1, dry: 0.80, wet: 0.34, irGain: 0.72, dampHz: 3600, mainLpHz: 4600, mainLpQ: 0.6, lowHz: 200, lowGain: 4.5, midType: 'peaking', midHz: 3400, midQ: 0.85, midGain: -4.0, drive: 1.5, taps: [0.0087, 0.0163, 0.0274, 0.0419], texture: 'vinyl' },
+      hall:  { sec: 2.50, decay: 2.0, dry: 0.74, wet: 0.58, irGain: 0.72, dampHz: 6200, mainLpHz: 0, mainLpQ: 0.7, lowHz: 140, lowGain: 3.0, midType: 'highshelf', midHz: 5500, midQ: 0.7, midGain: 3.5, drive: 0, taps: [0.0217, 0.0361, 0.0533, 0.0719, 0.0941], texture: null },
+      car:   { sec: 0.24, decay: 4.2, dry: 0.72, wet: 0.28, irGain: 0.62, dampHz: 2600, mainLpHz: 8500, mainLpQ: 0.55, lowHz: 110, lowGain: 3.5, midType: 'peaking', midHz: 340, midQ: 0.85, midGain: -1.5, drive: 0, taps: [0.0043, 0.0097, 0.0161, 0.0238], texture: 'car' },
+    });
+    function buildStageIr(ctx, mode) {
+      const spec = STAGE_SPECS[mode];
+      if (!spec || !ctx || typeof ctx.createBuffer !== 'function') return null;
+      const sr = ctx.sampleRate || 44100;
+      const len = Math.max(1024, Math.floor(sr * spec.sec));
+      const buf = ctx.createBuffer(2, len, sr);
+      let seed = mode === 'hall' ? 0x243f6a88 : mode === 'car' ? 0x85a308d3 : 0x13198a2e;
+      const nextRand = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return (seed / 2147483648) - 1; };
+      const alpha = Math.min(0.95, Math.max(0.06, (2 * Math.PI * spec.dampHz) / (sr + 2 * Math.PI * spec.dampHz)));
+      const pre = Math.min(len - 1, Math.floor(sr * (spec.taps[0] || 0.008)));
+      for (let ch = 0; ch < 2; ch += 1) {
+        const out = buf.getChannelData(ch);
+        let lp = 0;
+        let energy = 0;
+        for (let i = pre; i < len; i += 1) {
+          const t = (i - pre) / (len - pre);
+          const env = Math.pow(1 - t, spec.decay) * (t < 0.04 ? (0.35 + 0.65 * (t / 0.04)) : 1);
+          lp += alpha * (nextRand() - lp);
+          const v = lp * env;
+          out[i] = v;
+          energy += v * v;
+        }
+        /* 左右声道错位且正负交替的非整毫秒早反射，构建自然宽广空间并避免 1kHz 梳状滤波尖峰 */
+        spec.taps.forEach((secTap, idx) => {
+          const pos = Math.min(len - 1, Math.floor(sr * (secTap + (ch ? 0.0047 : 0))));
+          const sign = (idx + ch) % 2 === 0 ? 1 : -1;
+          const amp = sign * (0.28 / (idx + 1)) * (idx % 2 === ch ? 1 : 0.72);
+          out[pos] += amp;
+          energy += amp * amp;
+        });
+        /* 显式能量标定：搭配 conv.normalize = false 保证不同长度 IR 湿声电平精准可听 */
+        const scale = energy > 1e-8 ? (spec.irGain / Math.sqrt(energy)) : 1;
+        for (let i = 0; i < len; i += 1) out[i] = Math.max(-1, Math.min(1, out[i] * scale));
+      }
+      return buf;
+    }
+    function buildDriveCurve(drive) {
+      const n = 256;
+      const curve = new Float32Array(n);
+      const norm = drive || 1;
+      for (let i = 0; i < n; i += 1) {
+        const x = (i * 2) / (n - 1) - 1;
+        curve[i] = Math.tanh(x * drive) / norm;
+      }
+      return curve;
+    }
+    function buildStageTexture(ctx, kind) {
+      if (!ctx || typeof ctx.createBuffer !== 'function') return null;
+      const sr = ctx.sampleRate || 44100;
+      const len = Math.floor(sr * (kind === 'car' ? 6 : 4));
+      const buf = ctx.createBuffer(2, len, sr);
+      let seed = kind === 'car' ? 0x9e3779b9 : 0x6a09e667;
+      const rand = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return (seed / 2147483648) - 1; };
+      const rand01 = () => (rand() + 1) * 0.5;
+      const seam = Math.min(2048, Math.floor(len / 8));
+      const chs = [buf.getChannelData(0), buf.getChannelData(1)];
+      /* 两声道一起归一到同一 RMS（保留左右平衡），电平标定见 STAGE_TEXTURE_LEVEL_DB */
+      const normalize = () => {
+        let sq = 0;
+        for (const d of chs) for (let i = 0; i < d.length; i += 1) sq += d[i] * d[i];
+        const g = sq > 1e-12 ? STAGE_TEXTURE_RMS / Math.sqrt(sq / (2 * len)) : 1;
+        for (const d of chs) for (let i = 0; i < d.length; i += 1) d[i] *= g;
+      };
+      /* 真正的环尾交叉：多生成 seam 个样本，把环点之后那一段淡进开头，环点两侧连续不靠运气 */
+      const loopSeam = (d, gen) => {
+        d.set(gen.subarray(seam, len), seam);
+        for (let i = 0; i < seam; i += 1) {
+          const k = i / seam;
+          d[i] = gen[len + i] * (1 - k) + gen[i] * k;
+        }
+      };
+      /* 一颗阻尼雨滴：余弦起音、指数衰减、略下滑的频率；pan 0–1 分到左右 */
+      const addDrop = (start, pan, f0, tau, attSec, amp) => {
+        const dur = Math.ceil(tau * 6 * sr);
+        const att = Math.max(1, Math.floor(attSec * sr));
+        const gL = Math.cos(pan * Math.PI * 0.5);
+        const gR = Math.sin(pan * Math.PI * 0.5);
+        let phase = 0;
+        for (let k = 0; k < dur; k += 1) {
+          const t = k / sr;
+          const f = f0 * (1 - 0.15 * Math.min(1, t / 0.03));
+          phase += (2 * Math.PI * f) / sr;
+          const env = (k < att ? 0.5 * (1 - Math.cos((Math.PI * k) / att)) : 1) * Math.exp(-t / tau);
+          const v = Math.sin(phase) * env * amp;
+          const idx = (start + k) % len;
+          chs[0][idx] += v * gL;
+          chs[1][idx] += v * gR;
+        }
+      };
+      if (kind === 'car') {
+        /* 雨幕：粉红噪声给车身低频体，叠一份白噪给玻璃与车顶的细密雨丝（2–6 kHz 是耳朵认出「雨」的那段）；
+         * 120 Hz 高通去低闷底噪、6 kHz 二阶滚降柔化刺耳高频，不抢音乐；gust 慢起伏让雨势有呼吸。
+         * 2026-12-31 之前：只过滤到 1.9 kHz 的粉红噪声，像远处闷响不像雨，而且电平只有 −49 dBFS。 */
+        const aHp = Math.min(0.5, (2 * Math.PI * 120) / (sr + 2 * Math.PI * 120));
+        const aLp = Math.min(0.95, (2 * Math.PI * 6000) / (sr + 2 * Math.PI * 6000));
+        const total = len + seam;
+        for (let ch = 0; ch < 2; ch += 1) {
+          const gen = new Float32Array(total);
+          let b0 = 0, b1 = 0, b2 = 0, hpPrev = 0, hpOut = 0, lp1 = 0, lp2 = 0;
+          for (let i = 0; i < total; i += 1) {
+            const w = rand();
+            b0 = 0.99765 * b0 + w * 0.099046;
+            b1 = 0.96300 * b1 + w * 0.2965164;
+            b2 = 0.57000 * b2 + w * 1.0526913;
+            const mix = (b0 + b1 + b2 + w * 0.1848) * 0.16 + w * 0.12;
+            hpOut = (1 - aHp) * (hpOut + mix - hpPrev);
+            hpPrev = mix;
+            lp1 += aLp * (hpOut - lp1);
+            lp2 += aLp * (lp1 - lp2);
+            const gust = 0.86 + 0.14 * Math.sin(2 * Math.PI * ((2 * i) / len + ch * 0.27));
+            gen[i] = lp2 * gust;
+          }
+          loopSeam(chs[ch], gen);
+        }
+        normalize();
+        /* 雨滴按归一后的绝对幅度给（缓冲区 RMS 0.1）：玻璃短滴每秒约 70 颗是雨里的细碎沙沙，车顶闷敲每秒约 3 颗是偶尔的大点子 */
+        const glassCount = Math.round((len / sr) * 70);
+        for (let n = 0; n < glassCount; n += 1) {
+          addDrop(Math.floor(rand01() * len), 0.15 + rand01() * 0.7, 900 + rand01() * 2300, 0.002 + rand01() * 0.004, 0.0006, 0.06 + rand01() * 0.08);
+        }
+        const roofCount = Math.round((len / sr) * 3);
+        for (let n = 0; n < roofCount; n += 1) {
+          addDrop(Math.floor(rand01() * len), 0.3 + rand01() * 0.4, 140 + rand01() * 120, 0.015 + rand01() * 0.010, 0.0025, 0.08 + rand01() * 0.08);
+        }
+      } else {
+        for (let ch = 0; ch < 2; ch += 1) {
+          const gen = new Float32Array(len + seam);
+          let lp = 0;
+          for (let i = 0; i < len + seam; i += 1) {
+            /* 黑胶唱针温润底纹：细腻暖沙底噪 + 稀疏柔和唱针噼啪 */
+            const w = rand();
+            lp = lp * 0.90 + w * 0.10;
+            const crack = Math.abs(w) > 0.9986 ? w * 2.1 : 0;
+            gen[i] = lp * 0.95 + crack * 0.85;
+          }
+          loopSeam(chs[ch], gen);
+        }
+        normalize();
+      }
+      for (const d of chs) for (let i = 0; i < d.length; i += 1) d[i] = Math.max(-0.95, Math.min(0.95, d[i]));
+      return buf;
+    }
     function resolveAmbienceKind(mode, weatherScene) {
       if (mode === 'rain' || mode === 'snow' || mode === 'night') return mode;
       if (mode !== 'auto') return 'off';
@@ -8947,6 +9250,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         /* v0.9.0：专注心流态与程序化天气声场（随歌呼吸退让） */
         focusMode: prefs.focusMode === true,
         ambience: AMBIENCE_MODES.includes(prefs.ambience) ? prefs.ambience : 'off',
+        stage: STAGE_MODES.includes(prefs.stage) ? prefs.stage : 'direct',
         weatherScene: null,
       });
 
@@ -9438,7 +9742,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       }
       const loudOn = () => snap().loudnessEnabled;
       const eqActive = () => { const e = snap().eq; return !!(e && e.on && !eqIsFlat(e.bands)); };   // §3.10：开着且不平才接滤波器
-      const graphWanted = () => loudOn() || eqActive();
+      const stageActive = () => { const st = snap().stage; return !!st && st !== 'direct'; };
+      const graphWanted = () => loudOn() || eqActive() || stageActive();
       const withCorsParam = (url) => url + (url.includes('?') ? '&' : '?') + 'cors=1';
       const isCorsSrc = (url) => /[?&]cors=1(&|$)/.test(url);
 
@@ -9635,20 +9940,158 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       function stopMeter() {
         if (timer) { clearInterval(timer); timer = null; }
       }
+      let stageBus = null;
+      const stageIrs = new Map();
+      const stageTexBufs = new Map();
+      let freqBuf = null;
+      function dropStageBus() {
+        const b = stageBus;
+        stageBus = null;
+        if (!b) return;
+        if (b.texSrc) { try { b.texSrc.stop(); } catch { /* ignore */ } }
+        for (const n of b.nodes || []) { try { if (n) n.disconnect(); } catch { /* ignore */ } }
+      }
+      function syncStageTexture() {
+        const b = stageBus;
+        if (!b || !b.texGain || !actx) return;
+        const s = snap();
+        const active = s.playing && !s.muted && s.volume > 0 && !disposed;
+        const target = active ? stageTextureGain(b.mode, s.volume) : 0;
+        try { b.texGain.gain.setTargetAtTime(target, actx.currentTime, 0.14); } catch { /* ignore */ }
+      }
+      function wireStageFrom(g) {
+        dropStageBus();
+        if (!g || !actx) return;
+        const mode = snap().stage;
+        if (!mode || mode === 'direct' || typeof actx.createBiquadFilter !== 'function') {
+          g.connect(actx.destination);
+          return;
+        }
+        try {
+          const spec = STAGE_SPECS[mode];
+          const nodes = [];
+          /* 主干频响塑形：同时作用于直达声与湿声；模拟饱和置于主低通之前，确保黑胶 8kHz 高频滚降真实生效 */
+          const low = actx.createBiquadFilter(); low.type = 'lowshelf'; low.frequency.value = spec.lowHz; low.gain.value = spec.lowGain;
+          const mid = actx.createBiquadFilter(); mid.type = spec.midType; mid.frequency.value = spec.midHz; mid.Q.value = spec.midQ; mid.gain.value = spec.midGain;
+          nodes.push(low, mid);
+          g.connect(low);
+          low.connect(mid);
+          let mainOut = mid;
+          if (spec.drive > 0 && typeof actx.createWaveShaper === 'function') {
+            const shaper = actx.createWaveShaper();
+            shaper.curve = buildDriveCurve(spec.drive);
+            shaper.oversample = '2x';
+            mainOut.connect(shaper); mainOut = shaper; nodes.push(shaper);
+          }
+          if (spec.mainLpHz > 0) {
+            const mlp = actx.createBiquadFilter(); mlp.type = 'lowpass'; mlp.frequency.value = spec.mainLpHz; mlp.Q.value = spec.mainLpQ;
+            mainOut.connect(mlp); mainOut = mlp; nodes.push(mlp);
+          }
+          const dry = actx.createGain(); dry.gain.value = spec.dry;
+          mainOut.connect(dry); dry.connect(actx.destination);
+          nodes.push(dry);
+          if (typeof actx.createConvolver === 'function') {
+            let ir = stageIrs.get(mode);
+            if (!ir) { ir = buildStageIr(actx, mode); if (ir) stageIrs.set(mode, ir); }
+            if (ir) {
+              const tone = actx.createBiquadFilter(); tone.type = 'lowpass'; tone.frequency.value = spec.dampHz;
+              const conv = actx.createConvolver(); conv.normalize = false; conv.buffer = ir;
+              const wet = actx.createGain(); wet.gain.value = spec.wet;
+              mainOut.connect(tone); tone.connect(conv); conv.connect(wet); wet.connect(actx.destination);
+              nodes.push(tone, conv, wet);
+            }
+          }
+          let texSrc = null, texGain = null;
+          if (spec.texture && typeof actx.createBufferSource === 'function') {
+            let tb = stageTexBufs.get(spec.texture);
+            if (!tb) { tb = buildStageTexture(actx, spec.texture); if (tb) stageTexBufs.set(spec.texture, tb); }
+            if (tb) {
+              texSrc = actx.createBufferSource(); texSrc.buffer = tb; texSrc.loop = true;
+              texGain = actx.createGain(); texGain.gain.value = 0;
+              texSrc.connect(texGain); texGain.connect(actx.destination);
+              texSrc.start();
+              nodes.push(texSrc, texGain);
+            }
+          }
+          stageBus = { mode, nodes, texSrc, texGain };
+          syncStageTexture();
+        } catch {
+          dropStageBus();
+          try { g.connect(actx.destination); } catch { /* ignore */ }
+        }
+      }
+      function applyStageChange() {
+        if (!trim || !actx) return;
+        try { trim.disconnect(); } catch { /* ignore */ }
+        wireStageFrom(trim);
+      }
+      function setStage(mode) {
+        const next = STAGE_MODES.includes(mode) ? mode : 'direct';
+        if (next === snap().stage) return;
+        set({ stage: next });
+        writePrefs({ stage: next });
+        if (actx && actx.state !== 'running' && typeof actx.resume === 'function') {
+          const p = actx.resume();
+          if (p && p.then) p.then(() => { if (actx && actx.state === 'running') { if (!source) loudOnPlay(); else if (trim) applyStageChange(); } }, () => {});
+        }
+        if (trim && actx) {
+          applyStageChange();
+        } else if (next !== 'direct' && audio && snap().track && !loudDead && AudioCtor) {
+          const url = audio.currentSrc || audio.src || '';
+          const prefix = mediaRoutePrefix(url);
+          const corsBlocked = !!(prefix && (noCorsFor.has(prefix) || corsMemo.get(prefix) === false));
+          if (isCrossOriginUrl(url) && audio.crossOrigin !== 'anonymous' && !corsBlocked) {
+            loadTrack(snap().track, !audio.paused, { resumeAt: audio.currentTime || 0 });
+          } else if (!audio.paused && !source) {
+            loudOnPlay();
+          }
+        }
+        if (!graphWanted()) stopMeter();
+      }
+      function cycleStage() {
+        const cur = snap().stage || 'direct';
+        const idx = STAGE_MODES.indexOf(cur);
+        const next = STAGE_MODES[(idx + 1) % STAGE_MODES.length];
+        setStage(next);
+        return next;
+      }
+      /* 零分配实时三频段声学能量采样（供正在播放光学呼吸与谐波丝带按需读取；无界面读取时零开销） */
+      function sampleEnergy() {
+        if (!analyser || !snap().playing || typeof analyser.getByteFrequencyData !== 'function') return { bass: 0, mid: 0, air: 0, rms: 0 };
+        const bins = analyser.frequencyBinCount || 0;
+        if (!(bins > 0)) return { bass: 0, mid: 0, air: 0, rms: 0 };
+        if (!freqBuf || freqBuf.length !== bins) freqBuf = new Uint8Array(bins);
+        try { analyser.getByteFrequencyData(freqBuf); } catch { return { bass: 0, mid: 0, air: 0, rms: 0 }; }
+        const sr = (actx && actx.sampleRate) || 44100;
+        const hzPerBin = sr / (bins * 2);
+        const avgRange = (loHz, hiHz) => {
+          const a = Math.max(1, Math.floor(loHz / hzPerBin));
+          const b = Math.min(bins - 1, Math.max(a + 1, Math.ceil(hiHz / hzPerBin)));
+          let sum = 0;
+          for (let i = a; i < b; i += 1) sum += freqBuf[i];
+          return Math.min(1, sum / ((b - a) * 255));
+        };
+        const bass = avgRange(38, 150);
+        const mid = avgRange(300, 2400);
+        const air = avgRange(4000, 12000);
+        return { bass, mid, air, rms: Math.min(1, bass * 0.5 + mid * 0.35 + air * 0.15) };
+      }
+
       function detachGraph() {
         stopMeter();
+        dropStageBus();
         source = analyser = trim = wave = eqChain = eqBandsLive = null;
       }
 
       /* ── §3.9 图跟着元素走：三个小步 ──
-       * wireOutputs：从分析器到喇叭这一段——补偿增益（均衡器开着且不平就再串一串滤波器）。都是能重建的，每次接回时重建。 */
+       * wireOutputs：从分析器到喇叭这一段——补偿增益（均衡器开着且不平就再串一串滤波器；空间舱开着则经并行湿/干混响总线）。都是能重建的，每次接回时重建。 */
       function wireOutputs() {
         let chain = null;
         let chainErr = null;
         try { chain = eqActive() && eqSupported() ? buildEqChain(snap().eq.bands) : null; } catch (err) { chainErr = err; }
         const g = actx.createGain();
         if (chain) chain.tail.connect(g); else analyser.connect(g);
-        g.connect(actx.destination);
+        wireStageFrom(g);
         if (chain) analyser.connect(chain.head);
         trim = g;
         eqChain = chain;
@@ -9668,6 +10111,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           eqChain.filters.forEach((f) => { try { f.disconnect(); } catch (e) { /* 同上 */ } });
           try { eqChain.head.disconnect(); } catch (e) { /* 同上 */ }
         }
+        dropStageBus();
         try { if (trim) trim.disconnect(); } catch { /* 同上 */ }
         try { if (analyser) analyser.disconnect(); } catch { /* 同上 */ }
         source = analyser = trim = wave = eqChain = eqBandsLive = null;
@@ -9992,7 +10436,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         if (!enabled) {
           jobGen += 1; /* §3.8：正在后台量的那一遍作废 */
           flushLoudness();
-          if (!eqActive()) stopMeter();
+          if (!graphWanted()) stopMeter();
           applyTrim(0, 0.3);   // 图还留着（元素接管后回不去），只是不再补
           setLoud({ state: 'idle', gainDb: 0, from: null });
           applyEqChange();
@@ -10482,7 +10926,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           next = queueIndex + 1;
           if (next >= queue.length) {
             if (repeat === 'all' || !auto) next = 0;
-            else { set({ playing: false }); return; }
+            else { set({ playing: false }); syncAmbienceAudio(false); return; }
           }
         }
         set({ queueIndex: next });
@@ -10509,7 +10953,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         const cur = snap().track;
         if (cur) report(cur, !auto);
         /* §3.3「播完这首停」：这一首放完就停，不往下走（一次性；听歌记录照常报了） */
-        if (auto && snap().sleepAfter) { wantPlay = false; clearSleep(); set({ playing: false }); return; }
+        if (auto && snap().sleepAfter) { wantPlay = false; clearSleep(); set({ playing: false }); syncAmbienceAudio(false); return; }
         if (auto) {
           /* §3.4 挂着「下一首播放」：先放它（顺序 / 随机都照插，不去问主机的下一首） */
           const up = takeUpNext();
@@ -10534,7 +10978,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
               return;
             }
             const data = await api.playbackNext(cur.id);
-            if (!data || !data.trackId) { set({ playing: false }); return; }
+            if (!data || !data.trackId) { set({ playing: false }); syncAmbienceAudio(false); return; }
             if (data.reason === 'replay' || data.trackId === cur.id) {
               if (audio) { audio.currentTime = 0; startPlaySession(snap().track); const p = audio.play(); if (p && p.catch) p.catch(() => {}); }
               return;
@@ -10800,6 +11244,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         return ambNodes;
       }
       function syncAmbienceAudio(allowCreate = false) {
+        syncStageTexture();
         const s = snap();
         const kind = resolveAmbienceKind(s.ambience, s.weatherScene);
         if (kind === 'off' || s.muted || disposed) {
@@ -11008,6 +11453,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         if (spare) { unbind(spare); spare = null; }
         if (audio) { audio.pause(); audio.removeAttribute('src'); audio.load(); }
         set({ track: null, playing: false, loading: false, position: 0, duration: 0, queue: [], queueIndex: -1, source: null, upNext: [], error: null, errorCase: null, rescanning: false, resumable: false });
+        syncStageTexture();
         /* §3.2：停 = 上次的队列和位置一起清掉，重开之后不再摆回来 */
         stopProgress();
         syncHost({ status: 'stopped', position: 0, trackId: null, queue: [], queueFull: [], queueIndex: -1 });
@@ -11126,6 +11572,9 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         setEqPreset,
         setFocusMode,
         setAmbience,
+        setStage,
+        cycleStage,
+        sampleEnergy,
         setWeatherScene,
         /* §3.9 曲间衔接：0 = 播完直接接着放；1 / 2 / 3 = 曲末交叉淡入几秒 */
         setCrossfade(sec) {
@@ -11162,7 +11611,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         kickLoudnessJob,
         rules: Object.freeze({ loudSourceFor, tagToSource, RG_REF_DB, PREMEASURE_MAX_BYTES, kWeightCoefficients, createKWeightFilter, LOUD_K_OFFSET_DB, afterFailure, classifyFailure, hasNextTrack, SKIP_DELAY_MS, wordFill, FINE_CLOCK_MS, MAX_CONSECUTIVE_SKIPS, queueInsertAfter, queueMove, queueRemove, resumeEntry, resumeView, resumeTrack, RESUME_MAX, PROGRESS_MS,
           EQ_FREQS, EQ_MAX_DB, EQ_PRESETS, EQ_CURVE_HZ, eqNormalizeBands, eqIsFlat, eqPresetFor, eqCoefficients, eqResponseDb, eqHeadroomDb,
-          FADE_CHOICES, FADE_STEP_MS, canPreload, predictNextIndex, AMBIENCE_MODES, resolveAmbienceKind }),
+          FADE_CHOICES, FADE_STEP_MS, canPreload, predictNextIndex, AMBIENCE_MODES, resolveAmbienceKind, STAGE_MODES, STAGE_SPECS, STAGE_TEXTURE_RMS, STAGE_TEXTURE_LEVEL_DB, stageTextureGain, buildStageTexture }),
         stop,
         dispose,
       };
@@ -11324,8 +11773,8 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       else h = ((r - g) / 255 / d + 4) * 60;
       return [h, s, l];
     }
-    /* 纯函数：RGBA 像素（Uint8ClampedArray 或数组）→ 'hsl(h s% l%)' 或 null */
-    function accentFromPixels(rgba) {
+    /* 纯函数：RGBA 像素 → 三锚点光学调色板 { primary, secondary, deep } 或 null；accentFromPixels 直接复用主光色 */
+    function paletteFromPixels(rgba) {
       const count = Math.floor(((rgba && rgba.length) || 0) / 4);
       if (!(count >= 1)) return null;
       const weight = new Array(ACCENT_BUCKETS).fill(0);
@@ -11334,39 +11783,88 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const tally = new Array(ACCENT_BUCKETS).fill(0);
       const cosSum = new Array(ACCENT_BUCKETS).fill(0);
       const sinSum = new Array(ACCENT_BUCKETS).fill(0);
-      let used = 0;
-      let satMax = 0;
+      let used = 0, satMax = 0;
       for (let p = 0; p < count; p++) {
         const o = p * 4;
-        if (rgba[o + 3] < 128) continue; /* 透明的丢掉 */
+        if (rgba[o + 3] < 128) continue;
         const [hue, sat, lig] = rgbToHsl(rgba[o], rgba[o + 1], rgba[o + 2]);
-        if (lig < 0.06 || lig > 0.96) continue; /* 纯黑 / 纯白的底不算颜色 */
-        const bucket = Math.min(ACCENT_BUCKETS - 1, Math.floor(hue / (360 / ACCENT_BUCKETS)));
-        weight[bucket] += 0.2 + sat * (1 - Math.abs(lig - 0.5));
-        satSum[bucket] += sat;
-        ligSum[bucket] += lig;
-        tally[bucket] += 1;
+        if (lig < 0.06 || lig > 0.96) continue;
+        const b = Math.min(ACCENT_BUCKETS - 1, Math.floor(hue / (360 / ACCENT_BUCKETS)));
+        weight[b] += 0.2 + sat * (1 - Math.abs(lig - 0.5));
+        satSum[b] += sat; ligSum[b] += lig; tally[b] += 1;
         const rad = (hue * Math.PI) / 180;
-        cosSum[bucket] += Math.cos(rad);
-        sinSum[bucket] += Math.sin(rad);
+        cosSum[b] += Math.cos(rad); sinSum[b] += Math.sin(rad);
         used += 1;
         if (sat > satMax) satMax = sat;
       }
-      if (!used || satMax < 0.18) return null; /* 黑白 / 灰封面：不染色 */
+      if (!used || satMax < 0.18) return null;
+      const hueOf = (b) => Math.round(Math.atan2(sinSum[b], cosSum[b]) * (180 / Math.PI) + 360) % 360;
+      const dist = (a, b) => { const d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; };
       let best = 0;
-      for (let bucket = 1; bucket < ACCENT_BUCKETS; bucket++) if (weight[bucket] > weight[best]) best = bucket;
-      /* 桶内取圆均值（cos / sin 各自求和再 atan2）：纯红落在 0°，不会被推到桶中心（10°） */
-      const hue = Math.round(Math.atan2(sinSum[best], cosSum[best]) * (180 / Math.PI) + 360) % 360;
-      const sat = Math.max(0.35, Math.min(0.8, (satSum[best] / tally[best]) * 1.15));
-      const lig = Math.max(0.42, Math.min(0.62, ligSum[best] / tally[best]));
-      return 'hsl(' + hue + ' ' + Math.round(sat * 100) + '% ' + Math.round(lig * 100) + '%)';
+      for (let b = 1; b < ACCENT_BUCKETS; b++) if (weight[b] > weight[best]) best = b;
+      const h1 = hueOf(best);
+      const s1 = Math.max(0.35, Math.min(0.8, (satSum[best] / tally[best]) * 1.15));
+      const l1 = Math.max(0.42, Math.min(0.62, ligSum[best] / tally[best]));
+      let second = -1, best2 = 0;
+      for (let b = 0; b < ACCENT_BUCKETS; b++) {
+        if (!tally[b] || b === best) continue;
+        if (dist(hueOf(b), h1) >= 36 && weight[b] > best2) { best2 = weight[b]; second = b; }
+      }
+      const h2 = second >= 0 ? hueOf(second) : (h1 + 34) % 360;
+      const s2 = second >= 0 ? Math.max(0.34, Math.min(0.76, (satSum[second] / tally[second]) * 1.08)) : Math.max(0.32, s1 * 0.86);
+      const l2 = second >= 0 ? Math.max(0.4, Math.min(0.6, ligSum[second] / tally[second])) : Math.max(0.36, l1 - 0.06);
+      const h3 = (h1 + 335) % 360;
+      return {
+        primary: 'hsl(' + h1 + ' ' + Math.round(s1 * 100) + '% ' + Math.round(l1 * 100) + '%)',
+        secondary: 'hsl(' + h2 + ' ' + Math.round(s2 * 100) + '% ' + Math.round(l2 * 100) + '%)',
+        deep: 'hsl(' + h3 + ' ' + Math.round(Math.min(0.54, s1 * 0.72) * 100) + '% 18%)',
+      };
+    }
+    function accentFromPixels(rgba) {
+      const p = paletteFromPixels(rgba);
+      return p ? p.primary : null;
+    }
+    function trimScaleFromPixels(pixels) {
+      if (!pixels || pixels.length < ACCENT_SIDE * ACCENT_SIDE * 4) return 1;
+      const S = ACCENT_SIDE;
+      const at = (x, y) => (y * S + x) * 4;
+      let cSum = 0, cCnt = 0;
+      for (let y = 4; y < S - 4; y++) for (let x = 4; x < S - 4; x++) {
+        const o = at(x, y); if (pixels[o + 3] < 200) continue;
+        cSum += pixels[o] * 0.299 + pixels[o + 1] * 0.587 + pixels[o + 2] * 0.114; cCnt++;
+      }
+      if (!cCnt) return 1;
+      const cLum = cSum / cCnt;
+      const match = (v, idx, w) => {
+        let hit = 0;
+        for (let t = 0; t < S; t++) {
+          const o = v ? at(idx, t) : at(t, idx), r = pixels[o], g = pixels[o + 1], b = pixels[o + 2];
+          if (pixels[o + 3] >= 200 && (w ? r >= 230 && g >= 230 && b >= 230 : r <= 14 && g <= 14 && b <= 14)) hit++;
+        }
+        return hit / S >= 0.85;
+      };
+      let best = 0;
+      for (const w of [true, false]) {
+        if ((w && cLum > 215) || (!w && cLum < 40)) continue;
+        for (const v of [true, false]) {
+          let k = 0;
+          for (let i = 0; i < 3; i++) { if (match(v, i, w) && match(v, S - 1 - i, w)) k = i + 1; else break; }
+          if (k > best) best = k;
+        }
+      }
+      return best ? Math.min(1.42, Number(((S / (S - 2 * best)) * 1.03).toFixed(3))) : 1;
     }
     function createCoverAccent() {
       const cache = new Map(); /* url → Promise<string|null>；null（灰图 / 读不出来）也记着，不反复试 */
       const done = new Map(); /* url → 已经算出来的 string|null：同步可取，换回听过的歌不用再等一帧 */
+      const pals = new Map(); /* url → { primary, secondary, deep } | null */
+      const trims = new Map(); /* url → 安全裁切倍率（1 = 无留边） */
       let sampler = null;
       const trim = () => {
-        while (done.size > ACCENT_CACHE_MAX) done.delete(done.keys().next().value);
+        while (done.size > ACCENT_CACHE_MAX) {
+          const k = done.keys().next().value;
+          done.delete(k); pals.delete(k); trims.delete(k);
+        }
       };
       /* 默认采样器：Image → 16×16 canvas → getImageData。cors=true 先按跨源规范取（对方给了 CORS 头才读得出来） */
       function canvasSample(url, cors) {
@@ -11401,14 +11899,20 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         if (!key) return Promise.resolve(null);
         if (done.has(key)) return Promise.resolve(done.get(key));
         if (cache.has(key)) return cache.get(key);
-        const job = sample(key).then((pixels) => accentFromPixels(pixels)).catch(() => null)
+        const job = sample(key).then((pixels) => {
+          trims.set(key, trimScaleFromPixels(pixels));
+          pals.set(key, paletteFromPixels(pixels));
+          return accentFromPixels(pixels);
+        }).catch(() => { pals.set(key, null); return null; })
           .then((color) => { done.set(key, color || null); cache.delete(key); trim(); return color || null; });
         cache.set(key, job);
         if (cache.size > ACCENT_CACHE_MAX) cache.delete(cache.keys().next().value);
         return job;
       }
       const peek = (url) => done.get(String(url || '')); /* 没算过 → undefined；算过 → string | null */
-      return Object.freeze({ pick, peek, quantize: accentFromPixels, setSampler: (fn) => { sampler = typeof fn === 'function' ? fn : null; } });
+      const peekPalette = (url) => pals.get(String(url || '')) || null;
+      const trimOf = (url) => trims.get(String(url || '')) || 1;
+      return Object.freeze({ pick, peek, peekPalette, trim: trimOf, quantize: accentFromPixels, paletteFromPixels, setSampler: (fn) => { sampler = typeof fn === 'function' ? fn : null; } });
     }
     /* 当前这张封面的强调色（歌词条 / 正在播放页 / 迷你条共用）：算过的当场就有（peek），没算过先返回空、算出来再重渲染。
      * 状态按封面地址记：换歌后旧颜色不跟着走；这张封面以前算过 → 当场就用，不闪一下主题色。 */
@@ -11428,14 +11932,16 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       return got.url === url ? got.color : known(url);
     }
 
-    function Cover({ track, size, className }) {
+    function Cover({ track, size, className, trim }) {
       const [failed, setFailed] = useState(false);
       const id = track && track.id;
       useEffect(() => { setFailed(false); }, [id]);
       const url = track && track.coverUrl && !failed ? resolveUrl(track.coverUrl) : null;
       // With `size`, dimensions are inline; without it, a CSS class owns them
       // (the now-playing hero shrinks through a container query).
-      const style = size ? { width: size, height: size } : undefined;
+      const style = size
+        ? (trim > 1 ? { width: size, height: size, '--dshm-cover-scale': String(trim) } : { width: size, height: size })
+        : (trim > 1 ? { '--dshm-cover-scale': String(trim) } : undefined);
       const glyph = size ? Math.max(14, Math.round(size * 0.4)) : 64;
       return h('div', { className: cx('dshm-cover', className), style },
         url
@@ -11539,14 +12045,61 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       { id: 'mist', nameKey: 'bgMist' },
       { id: 'dune', nameKey: 'bgDune' },
       { id: 'vinyl', nameKey: 'bgVinyl' },
+      { id: 'spring', nameKey: 'bgSpring' },
     ];
     const BG_IDS = BG_PRESETS.map((p) => p.id);
 
-    /* 背景层：只负责四套氛围底纹（海蓝 / 晨雾 / 暖沙 / 唱片），浅/暗两套主题各有专属色阶；
-     * 小蓝鱼已拆成独立动态视觉元素，不再绑死在海蓝背景的水印里。 */
+    const SPRING_SPARKS = [[4,11,-2,14],[11,15,-8,-12],[18,13,-5,18],[82,12,-3,-16],[89,16,-10,12],[95,14,-6,-14],[26,18,-9,10],[74,17,-4,-10]];
+    function SpringLanternSvg({ cls, ch }) {
+      return h('svg', { className: 'dshm-spring-lantern ' + cls, viewBox: '0 0 44 78', focusable: 'false' },
+        h('line', { x1: 22, y1: 0, x2: 22, y2: 12, stroke: '#e8b34a', strokeWidth: 1.6 }),
+        h('rect', { x: 16, y: 11, width: 12, height: 4, rx: 1.5, fill: '#e8b34a' }),
+        h('ellipse', { cx: 22, cy: 31, rx: 17, ry: 17, fill: '#c82420', stroke: '#f0bf62', strokeWidth: 1.3 }),
+        h('ellipse', { cx: 22, cy: 31, rx: 10, ry: 16.5, fill: 'none', stroke: 'rgba(244,197,106,.55)', strokeWidth: 1 }),
+        h('ellipse', { cx: 22, cy: 30, rx: 6, ry: 9, fill: 'rgba(255,222,138,.28)' }),
+        h('text', { x: 22, y: 36, textAnchor: 'middle', fill: '#fde29f', fontSize: 13, fontWeight: 700, fontFamily: 'Songti SC,STSong,serif' }, ch),
+        h('rect', { x: 16, y: 47, width: 12, height: 4, rx: 1.5, fill: '#e8b34a' }),
+        h('line', { x1: 22, y1: 51, x2: 22, y2: 72, stroke: '#e8b34a', strokeWidth: 1.8 }),
+        h('line', { x1: 19, y1: 53, x2: 18, y2: 68, stroke: '#d9382e', strokeWidth: 1.2 }),
+        h('line', { x1: 25, y1: 53, x2: 26, y2: 68, stroke: '#d9382e', strokeWidth: 1.2 }));
+    }
+    /* 背景层：五套氛围底纹；选中岁华时在主面板安全留白区挂出双宫灯「福/羊」与边缘金箔微粒。 */
     function BgLayer({ bg, kind }) {
       const id = BG_IDS.includes(bg) ? bg : 'logo';
-      return h('div', { className: 'dshm-bg', 'data-dshm-bg': id, 'data-dshm-bg-kind': kind || 'panel', 'aria-hidden': true });
+      const isSpringPanel = id === 'spring' && (kind || 'panel') === 'panel';
+      return h('div', { className: 'dshm-bg', 'data-dshm-bg': id, 'data-dshm-bg-kind': kind || 'panel', 'aria-hidden': true },
+        isSpringPanel ? h('div', { className: 'dshm-spring-orn' },
+          h(SpringLanternSvg, { cls: 'dshm-spring-lantern-a', ch: '福' }),
+          h(SpringLanternSvg, { cls: 'dshm-spring-lantern-b', ch: '羊' }),
+          h('div', { className: 'dshm-spring-sparks' }, SPRING_SPARKS.map(([x, dur, del, sx], i) => h('i', { key: i, style: { left: x + '%', animationDuration: dur + 's', animationDelay: del + 's', '--sx': sx + 'px' } })))) : null);
+    }
+
+    /* 零码表农历与跨年节庆窗判断（Node/Chromium V8 内置 en-US-u-ca-chinese，覆盖元旦 12/28–01/05 与非闰月腊月廿三–正月十五）。 */
+    const FESTIVE_LUNAR_FMT = typeof Intl !== 'undefined' && Intl.DateTimeFormat
+      ? new Intl.DateTimeFormat('en-US-u-ca-chinese', { year: 'numeric', month: 'numeric', day: 'numeric' })
+      : null;
+    function festiveSeason(now = new Date()) {
+      const m = now.getMonth() + 1;
+      const d = now.getDate();
+      const y = now.getFullYear();
+      if ((m === 12 && d >= 28) || (m === 1 && d <= 5)) {
+        return { active: true, kind: 'newyear', targetYear: m === 12 ? y + 1 : y };
+      }
+      if (FESTIVE_LUNAR_FMT) {
+        try {
+          const map = {};
+          for (const p of FESTIVE_LUNAR_FMT.formatToParts(now)) map[p.type] = p.value;
+          const rawM = String(map.month || '');
+          const isLeap = /bis/i.test(rawM);
+          const lm = Number(rawM.replace(/\D/g, ''));
+          const ld = Number(map.day);
+          const ry = Number(map.relatedYear) || y;
+          if (!isLeap && ((lm === 12 && ld >= 23) || (lm === 1 && ld <= 15))) {
+            return { active: true, kind: 'cny', targetYear: lm === 12 ? ry + 1 : ry };
+          }
+        } catch { /* Intl 不可用时退回公历窗口 */ }
+      }
+      return { active: false, kind: null, targetYear: y };
     }
 
     /* ================================================================
@@ -11593,6 +12146,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       { id: 'night', nameKey: 'sceneNightName', descKey: 'sceneNightDesc', bg: 'vinyl', fishStyle: 'classic', nowMotion: 'swim', quietWeather: false, noTint: false },
       { id: 'focus', nameKey: 'sceneFocusName', descKey: 'sceneFocusDesc', bg: 'mist', fishStyle: 'classic', nowMotion: 'dock', quietWeather: true, noTint: false },
       { id: 'pure', nameKey: 'scenePureName', descKey: 'scenePureDesc', bg: 'logo', fishStyle: 'off', nowMotion: 'dock', quietWeather: true, noTint: true },
+      { id: 'spring', nameKey: 'sceneSpringName', descKey: 'sceneSpringDesc', bg: 'spring', fishStyle: 'classic', nowMotion: 'dock', quietWeather: false, noTint: false },
     ];
     function findAmbiencePreset(id) {
       return AMBIENCE_PRESETS.find((p) => p.id === id) || null;
@@ -11617,14 +12171,17 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       light: Object.freeze({
         k: 'rgba(15, 58, 168, 0.72)', b: '#2568ff', s: '#134be0', h: '#92beff', u: '#f2f6ff',
         c: '#cfe0fc', m: '#0c3088', t: '#649aff', w: '#ffffff', n: '#ffffff', p: '#bdd6f2',
+        r: '#d9382e', y: '#f2be4a', g: '#ffe599',
       }),
       darkDock: Object.freeze({
         k: 'rgba(104, 160, 255, 0.74)', b: '#2f74ff', s: '#1a56e8', h: '#96c8ff', u: '#dfecff',
         c: '#b8cff8', m: '#0f2f7c', t: '#74abff', w: '#f5f9ff', n: '#eef6ff', p: '#8db4de',
+        r: '#ef5347', y: '#f5c75c', g: '#fff0ad',
       }),
       darkSwim: Object.freeze({
         k: 'rgba(118, 174, 255, 0.56)', b: '#3c84ff', s: '#2260ea', h: '#a2d2ff', u: '#c4daff',
         c: '#9ac0f8', m: '#1b47a4', t: '#82b6ff', w: '#eaf2ff', n: '#eaf3ff', p: '#8db4de',
+        r: '#e25a4e', y: '#ebb853', g: '#ffe49e',
       }),
     });
     const fishPalette = (dark, mode) => (!dark ? FISH_PALETTES.light : mode === 'swim' ? FISH_PALETTES.darkSwim : FISH_PALETTES.darkDock);
@@ -11797,6 +12354,14 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       'kwwk..',
       '.kk...',
     ];
+    /* 新春红金福帽（11×5，稳稳戴在耳机顶梁正上方，一眼可见） */
+    const PIXEL_FISH_LANTERN = [
+      '....yyy....',
+      '..yyrrryy..',
+      '.yrrrggrry.',
+      'yrrrrrrrrry',
+      'yyyyyyyyyyy',
+    ];
 
     /* 点阵 → 按色槽归组的横条 [x, y, 宽, …]：运行时按浅/暗调色板取色，不写死色值 */
     function pixelRuns(rows) {
@@ -11835,6 +12400,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         bubble: [pixelRuns(PIXEL_BUBBLE_S), pixelRuns(PIXEL_BUBBLE_L)],
         pop: pixelRuns(PIXEL_BUBBLE_POP),
         note: pixelRuns(PIXEL_NOTE),
+        lantern: bothWays(PIXEL_FISH_LANTERN),
       };
     })();
     function paintSprite(ctx, spr, x, y, pal) {
@@ -12097,6 +12663,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         const snowY = Math.max(0, by + earDy);
         paintSprite(ctx, PIXEL_SPRITES.snow[idx][way], bx + (left ? 8 : 10), snowY, pal);
       }
+      if (o.festive) paintSprite(ctx, PIXEL_SPRITES.lantern[way], bx + (left ? 11 : 14), Math.max(0, by + earDy - 3), pal);
     }
 
     /* ── 原画风矢量渲染器（与像素风共享完全一致的 44×27 / 15×7 逻辑坐标、调色板与动态状态） ── */
@@ -12159,7 +12726,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       ctx.restore();
     }
 
-    function drawClassicHero(ctx, scene, pal, snowLevel) {
+    function drawClassicHero(ctx, scene, pal, snowLevel, festive) {
       const { hero } = scene;
       const { yOff, earLift, pokeLift } = heroMotionOffsets(scene);
       const left = hero.dir < 0;
@@ -12421,6 +12988,38 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         ctx.stroke();
       }
       ctx.restore();
+      if (festive) {
+        ctx.save();
+        ctx.translate(0, earY);
+        /* 新春红金福帽：稳稳戴在耳机顶梁正上方，一眼可见 */
+        ctx.beginPath();
+        ctx.moveTo(10.2, 3.6);
+        ctx.bezierCurveTo(11.4, -2.6, 21.6, -2.6, 22.8, 3.6);
+        ctx.closePath();
+        ctx.fillStyle = pal.r;
+        ctx.fill();
+        ctx.strokeStyle = pal.y;
+        ctx.lineWidth = 0.85;
+        ctx.stroke();
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(9.2, 2.5, 14.6, 2.1, 1.0);
+        else ctx.rect(9.2, 2.5, 14.6, 2.1);
+        ctx.fillStyle = pal.y;
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(16.5, -1.3, 1.5, 0, Math.PI * 2);
+        ctx.fillStyle = pal.g;
+        ctx.fill();
+        ctx.strokeStyle = pal.y;
+        ctx.lineWidth = 0.6;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(16.5, 0.2); ctx.lineTo(18.0, 1.4); ctx.lineTo(16.5, 2.5); ctx.lineTo(15.0, 1.4);
+        ctx.closePath();
+        ctx.fillStyle = pal.g;
+        ctx.fill();
+        ctx.restore();
+      }
       ctx.restore();
     }
 
@@ -12493,7 +13092,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       }
 
       /* 主角小蓝鱼 */
-      drawClassicHero(ctx, scene, pal, snowLevel);
+      drawClassicHero(ctx, scene, pal, snowLevel, !!o.festive);
       ctx.restore();
     }
 
@@ -12513,6 +13112,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const mode = cfg.mode === 'dock' ? 'dock' : 'swim';
       const style = cfg.style === 'classic' ? 'classic' : 'pixel';
       const snowRef = cfg.snowRef || null;
+      const festiveRef = cfg.festiveRef || null;
       const pokeRef = cfg.pokeRef || null;
       const box = canvas.parentElement;
       const mq = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
@@ -12538,6 +13138,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           style,
           dark: isDarkTheme(),
           snow: currentSnow(),
+          festive: !!(festiveRef && festiveRef.current),
           scale: style === 'classic' ? fit.scale : 1,
         });
       };
@@ -12616,40 +13217,47 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       scenes: AMBIENCE_PRESETS,
       findScene: findAmbiencePreset,
       matchScene: matchAmbiencePreset,
+      festiveSeason,
     });
 
     /* 正在播放页游动层（原画风与像素风共享同一引擎、尺寸与动效，铺在背景底纹之上、内容之下） */
-    function NowMotionLayer({ style, playing, snow }) {
+    function NowMotionLayer({ style, playing, snow, festive }) {
       const canvasRef = useRef(null);
       const playingRef = useRef(playing);
       const snowRef = useRef(snow);
+      const festiveRef = useRef(festive);
       playingRef.current = playing;
       snowRef.current = snow;
-      useEffect(() => startPixelMotion(canvasRef.current, playingRef, { mode: 'swim', style, snowRef }), [style]);
+      festiveRef.current = festive;
+      useEffect(() => startPixelMotion(canvasRef.current, playingRef, { mode: 'swim', style, snowRef, festiveRef }), [style]);
       const snowKey = snow ? ((snow.power || 2) + ':' + (snow.melting ? 1 : 0)) : '0';
       return h('div', {
         className: 'dshm-now-motion',
         'data-dshm-motion': style,
         'data-dshm-fish-snow': snow ? (snow.melting ? 'melting' : String(snow.power || 2)) : undefined,
+        'data-dshm-fish-festive': festive ? 'on' : undefined,
         'data-snow-key': snowKey,
         'aria-hidden': true,
       }, h('canvas', { ref: canvasRef }));
     }
 
-    /* 独立小蓝鱼·角落陪伴层（全页面右下角可常驻；原画风与像素风严格同尺寸 88×54px 鱼身、同动画、同雪帽、同点击互动） */
-    function FishDockLayer({ style, playing, snow, noBar, t }) {
+    /* 独立小蓝鱼·角落陪伴层（全页面右下角可常驻；原画风与像素风严格同尺寸 88×54px 鱼身、同动画、同雪帽、同新春小灯笼、同点击互动） */
+    function FishDockLayer({ style, playing, snow, festive, noBar, t }) {
       const canvasRef = useRef(null);
       const playingRef = useRef(playing);
       const snowRef = useRef(snow);
+      const festiveRef = useRef(festive);
       const pokeRef = useRef(null);
       playingRef.current = playing;
       snowRef.current = snow;
-      useEffect(() => startPixelMotion(canvasRef.current, playingRef, { mode: 'dock', style, snowRef, pokeRef }), [style]);
+      festiveRef.current = festive;
+      useEffect(() => startPixelMotion(canvasRef.current, playingRef, { mode: 'dock', style, snowRef, festiveRef, pokeRef }), [style]);
       return h('div', {
         className: 'dshm-fish-dock',
         'data-dshm-fish-style': style,
         'data-dshm-no-bar': noBar ? 'true' : undefined,
         'data-dshm-fish-snow': snow ? (snow.melting ? 'melting' : String(snow.power || 2)) : undefined,
+        'data-dshm-fish-festive': festive ? 'on' : undefined,
       },
         h('canvas', { ref: canvasRef, 'aria-hidden': true }),
         h('button', {
@@ -13081,7 +13689,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           h('button', { type: 'button', className: 'dshm-wbtn', onClick: onClose }, t('closeBtn')))));
     }
 
-    function SettingsView({ t, weather, onboarding, useOnboarding, sync, useSync, likedSync, useLikedSync, appleSync, useAppleSync, section, onExit, onRoute, onViewLikes, useUi, onBg, onFishStyle, onNowMotion, onQuietWeather, onNoTint, onAmbiencePreset, onComposerControls, onComposerLyrics, useLikes, likes, library, useLibrary, player, usePlayer, hostSettings, useSettings, updateCheck, useUpdate, dataMap, useData, onOpenWechatGroup }) {
+    function SettingsView({ t, weather, onboarding, useOnboarding, sync, useSync, likedSync, useLikedSync, appleSync, useAppleSync, section, onExit, onRoute, onViewLikes, useUi, onBg, onFishStyle, onNowMotion, onQuietWeather, onNoTint, onAmbiencePreset, onComposerControls, onComposerLyrics, onWorkflowPulse, useLikes, likes, library, useLibrary, player, usePlayer, hostSettings, useSettings, updateCheck, useUpdate, dataMap, useData, onOpenWechatGroup }) {
       const snap = useOnboarding((st) => st) || {};
       const firstRun = snap.completed !== true;
       /* 导入过的「我喜欢」里还没入库的数量：决定首启出口落到哪里（有 → 「我喜欢」列表，把「入库」摆到眼前；导入只标 ♥，新用户在这里最容易断线） */
@@ -13369,8 +13977,12 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const autoSkip = usePlayer((s) => s.autoSkip);
       const focusMode = usePlayer((s) => !!s.focusMode);
       const ambience = usePlayer((s) => s.ambience || 'off');
+      const stage = usePlayer((s) => s.stage || 'direct');
       const composerControls = useUi((s) => s.composerControls);
       const composerLyrics = useUi((s) => s.composerLyrics);
+      /* 心流开关只在外观页画出来，但选择器必须每次渲染都调：写进外观页的 JSX 里，
+         从别的页签切过来就会多一个 Hook（React #310，整页被错误边界换成崩溃卡）。 */
+      const workflowPulse = useUi((s) => s.workflowPulse !== false);
 
       /* ── 首启选 starter 后的进度面板 ── */
       const starterPanel = h('div', { className: 'dshm-welcome-panel dshm-set-section' },
@@ -13610,6 +14222,22 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
               }),
             }),
             h(SettingRow, {
+              label: t('stageTitle'),
+              labelId: 'dshm-set-stage-label',
+              desc: t('stageHint'),
+              control: h(SettingSegmented, {
+                labelledBy: 'dshm-set-stage-label',
+                value: stage,
+                onChange: (m) => { if (player.setStage) player.setStage(m); },
+                options: [
+                  { value: 'direct', label: t('stageDirect') },
+                  { value: 'vinyl', label: t('stageVinyl') },
+                  { value: 'hall', label: t('stageHall') },
+                  { value: 'car', label: t('stageCar') },
+                ],
+              }),
+            }),
+            h(SettingRow, {
               label: t('setLoudnessLabel'),
               labelId: 'dshm-set-loudness-label',
               desc: t('setLoudnessHint'),
@@ -13730,7 +14358,9 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                       h('span', { className: 'dshm-scene-swatch', 'aria-hidden': true },
                         h(BgLayer, { bg: p.bg, kind: 'tile' })),
                       h('span', { className: 'dshm-scene-copy' },
-                        h('strong', { className: 'dshm-scene-name' }, t(p.nameKey)),
+                        h('strong', { className: 'dshm-scene-name' },
+                          t(p.nameKey),
+                          p.id === 'spring' && festiveSeason().active ? h('span', { className: 'dshm-scene-badge' }, t('sceneSpringBadge')) : null),
                         h('span', { className: 'dshm-scene-desc' }, t(p.descKey))),
                       h('span', { className: 'dshm-scene-check', 'aria-hidden': true }, h(IconCheck, { size: 11 })))))))
             : null,
@@ -13772,6 +14402,18 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                           checked: composerLyrics,
                           labelledBy: 'dshm-set-composerlyrics-label',
                           onChange: (val) => { onComposerLyrics(val); },
+                        }),
+                      })
+                    : null,
+                  typeof onWorkflowPulse === 'function'
+                    ? h(SettingRow, {
+                        label: t('workflowPulseLabel'),
+                        labelId: 'dshm-set-wfpulse-label',
+                        desc: t('workflowPulseHint'),
+                        control: h(SettingSwitch, {
+                          checked: workflowPulse,
+                          labelledBy: 'dshm-set-wfpulse-label',
+                          onChange: (val) => { onWorkflowPulse(val); },
                         }),
                       })
                     : null))
@@ -15150,11 +15792,14 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       }, [tracks]);
       const rowsOf = useCallback((data) => ((data && Array.isArray(data.items)) ? data.items : []).map((it, i) => {
         const tr = it.trackId ? byId.get(it.trackId) : null;
+        const online = !tr && it.trackId ? parseOnlineTrackIdClient(it.trackId) : null;
+        const audioUrl = tr ? tr.audioUrl : (online ? online.audioUrl : null);
         return {
           id: it.trackId || ('pl::' + i), title: it.title || '', artist: it.artist || '', album: it.album || '',
           duration: it.durationMs ? Math.round(it.durationMs / 1000) : (tr ? tr.duration : 0),
-          audioUrl: tr ? tr.audioUrl : null, coverUrl: tr ? tr.coverUrl : null,
-          muted: !tr || !tr.audioUrl,
+          audioUrl, coverUrl: tr ? tr.coverUrl : (it.coverUrl || null),
+          ...(online ? { onlineSource: online.onlineSource, provider: online.provider, platformId: online.id } : {}),
+          muted: !audioUrl,
           reason: it.reason || '', affinity: it.affinity || null, position: i,
         };
       }), [byId]);
@@ -16138,13 +16783,29 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const remoteList = searching && searchState.status === 'ready' ? searchState.remote : [];
       /* 三十三期⑥：歌曲 tab 顶部挂曲库横幅（和「我喜欢」tab 的横幅同一个位置、同一套骨架）；搜索时让位给结果。
        * 三十六期：封面即播放键——「随机播放整个曲库」（playAll 随机起点）；当前曲在列表里 → 暂停 / 继续 */
+      const libSleevePicks = useMemo(() => libCovers.filter((tr) => tr && tr.coverUrl).slice(0, 3), [libCovers]);
       const libHead = libTab === 'songs' && !searching && tracks.length > 0
-        ? h('div', { className: 'dshm-tabhero' }, h(TabHero, {
-            t, label: t('tabLibrary'), covers: libCovers, strip: true,
-            title: fmt(t('libHeroTitle'), { songs: fmt(t('playlistGenSongs'), { n: tracks.length }), dur: heroDur(t, libStats.sec) }),
-            sub: fmt(t('libHeroSub'), { a: libStats.artists, b: libStats.albums }),
-            play: { active: curInList, playing, scope: t('tabHeroScopeLibrary'), onPlay: () => player.playAll(shownList), onToggle: player.toggle },
-          }))
+        ? h('div', { className: cx('dshm-tabhero', libSleevePicks.length > 0 && 'dshm-tabhero-gallery') },
+            h(TabHero, {
+              t, label: t('tabLibrary'), covers: libCovers, strip: true,
+              title: fmt(t('libHeroTitle'), { songs: fmt(t('playlistGenSongs'), { n: tracks.length }), dur: heroDur(t, libStats.sec) }),
+              sub: fmt(t('libHeroSub'), { a: libStats.artists, b: libStats.albums }),
+              play: { active: curInList, playing, scope: t('tabHeroScopeLibrary'), onPlay: () => player.playAll(shownList), onToggle: player.toggle },
+            }),
+            libSleevePicks.length > 0
+              ? h('div', { className: 'dshm-libhero-sleeves', role: 'group', 'aria-label': t('tabLibrary') },
+                  libSleevePicks.map((tr, i) => h('button', {
+                    key: tr.id || i, type: 'button', className: 'dshm-libhero-sleeve',
+                    title: fmt(t('libFeaturedPlay'), { title: (tr.title || t('untitled')) + (tr.artist ? ' · ' + tr.artist : '') }),
+                    'aria-label': fmt(t('libFeaturedPlay'), { title: tr.title || t('untitled') }),
+                    onClick: () => playFromFiltered(tr),
+                  },
+                    h('span', { className: 'dshm-libhero-sleeve-img' },
+                      h('img', { src: imgUrl(tr.coverUrl), alt: '', draggable: false })),
+                    h('span', { className: 'dshm-libhero-sleeve-meta' },
+                      h('b', { className: 'dshm-ellipsis' }, tr.title || t('untitled')),
+                      h('i', { className: 'dshm-ellipsis' }, tr.artist || t('unknownArtist'))))))
+              : null)
         : null;
       /* 三十三期⑦：「我喜欢」tab 横幅——四宫格 = 最近添加的 4 首有封面的。
        * 三十六期：封面即播放键——「随机播放我喜欢」（队列 source 标 likes）；当前曲 ∈ 喜欢 → 暂停 / 继续 */
@@ -16416,12 +17077,17 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
     /* ================================================================
      * 10. Now-playing view — hero + transport + queue
      * ================================================================ */
+    const STAGE_LABEL_KEY = { direct: 'stageDirect', vinyl: 'stageVinyl', hall: 'stageHall', car: 'stageCar' };
+    const HARMONIC_WEIGHTS = [0.42, 0.72, 0.96, 1.0, 0.84, 0.68, 0.92, 0.78, 0.62, 0.88, 0.74, 0.56, 0.66, 0.48, 0.36, 0.28];
+
     function NowPlayingView({ t, player, lyrics, amber, weatherNow, usePlayer, useLyrics, useLibrary, download, useDownload, useIngest, openView, openArtistPage, artistImages, useArtistImages, likes, useLikes, fixWish, onFixWishDone, openSource, coverAccent, noTint }) {
       const track = usePlayer((s) => s.track);
       const playing = usePlayer((s) => s.playing);
       const loading = usePlayer((s) => !!s.loading);
       const resumable = usePlayer((s) => s.resumable); /* §3.2：摆回来的那一首，播放键叫「继续播放」 */
       const focusMode = usePlayer((s) => !!s.focusMode);
+      const stageMode = usePlayer((s) => s.stage || 'direct');
+      const loudDb = usePlayer((s) => (s.loudness && Number.isFinite(s.loudness.measuredDb) ? s.loudness.measuredDb : null));
       const position = usePlayer((s) => s.position);
       const duration = usePlayer((s) => s.duration);
       const volume = usePlayer((s) => s.volume);
@@ -16436,12 +17102,57 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const src = usePlayer((s) => s.source || null); // 队列来自哪张列表：playlist | likes | null（曲库行 / 专辑 / 歌手页…）
       const trackId = track ? track.id : null;
       const lyrSnap = useLyrics((s) => (trackId && s.trackId === trackId ? s : null));
-      /* §3.13：封面取到了主色 → 这一页的染色层和进度 / 音量条跟封面走；取不到或关闭染色回主题品牌色 */
+      /* §3.13 + 方向 A：封面三锚点光学取色（主光色 / 对比辅光色 / 影底色），驱动活体三球光雾与胶片暗角 */
       const rawCoverAccentColor = useCoverAccent(coverAccent, track ? track.coverUrl : null);
       const coverAccentColor = noTint ? null : rawCoverAccentColor;
+      const coverPal = !noTint && track && track.coverUrl && coverAccent && typeof coverAccent.peekPalette === 'function'
+        ? coverAccent.peekPalette(track.coverUrl) : null;
+      const coverTrim = track && track.coverUrl && coverAccent && typeof coverAccent.trim === 'function' ? coverAccent.trim(track.coverUrl) : 1;
       const [rightTab, setRightTab] = useState(null);
       const [fixOpen, setFixOpen] = useState(false);
+      const [cinema, setCinema] = useState(false);
+      const nowRef = useRef(null);
       useEffect(() => { setRightTab(null); setFixOpen(false); }, [trackId]);
+      /* 方向 A：低功耗声学呼吸 rAF 桥（仅在正在播放、页面可见且未开启减动效时运行，直接写 CSS 变量零 React 重绘） */
+      useEffect(() => {
+        const el = nowRef.current;
+        if (!el || !playing || typeof requestAnimationFrame !== 'function' || !player || typeof player.sampleEnergy !== 'function') {
+          if (el) { el.style.setProperty('--dshm-pulse', '0'); el.style.setProperty('--dshm-mid', '0'); el.style.setProperty('--dshm-air', '0'); }
+          return undefined;
+        }
+        const reduced = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+          && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (reduced) return undefined;
+        let raf = 0, last = 0, sBass = 0, sMid = 0, sAir = 0;
+        const step = (ts) => {
+          raf = requestAnimationFrame(step);
+          if (ts - last < 36) return;
+          if (typeof document !== 'undefined' && document.hidden) return;
+          last = ts;
+          const e = player.sampleEnergy();
+          sBass = sBass * 0.72 + e.bass * 0.28;
+          sMid = sMid * 0.74 + e.mid * 0.26;
+          sAir = sAir * 0.76 + e.air * 0.24;
+          el.style.setProperty('--dshm-pulse', sBass.toFixed(3));
+          el.style.setProperty('--dshm-mid', sMid.toFixed(3));
+          el.style.setProperty('--dshm-air', sAir.toFixed(3));
+        };
+        raf = requestAnimationFrame(step);
+        return () => { cancelAnimationFrame(raf); };
+      }, [playing, player, trackId]);
+      /* 剧场模式按 Esc 优雅退出，不穿透到面板返回逻辑 */
+      useEffect(() => {
+        if (!cinema || typeof window === 'undefined' || typeof window.addEventListener !== 'function') return undefined;
+        const onKey = (e) => {
+          if (!e || e.key !== 'Escape') return;
+          if (typeof document !== 'undefined' && document.querySelector && document.querySelector('.dshm-modal-mask')) return;
+          e.preventDefault();
+          e.stopPropagation();
+          setCinema(false);
+        };
+        window.addEventListener('keydown', onKey, true);
+        return () => window.removeEventListener('keydown', onKey, true);
+      }, [cinema]);
       /* 0.8.23：播放栏 / 迷你条 ··· 的「歌词不对」入口把人带到这里——愿望只消费一次，弹窗直接打开 */
       useEffect(() => {
         if (!fixWish || !trackId) return;
@@ -16467,20 +17178,49 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const activeRightTab = rightTab || (lyricsEmpty ? 'queue' : 'lyrics');
 
       const sourceName = nowSourceLabel(track, t);
+      const fmtBadge = track.format ? String(track.format).toUpperCase() : (track.audioUrl && String(track.audioUrl).includes('/dsh-music/stream') ? 'STREAM' : '');
+      const stageLabel = t(STAGE_LABEL_KEY[stageMode] || 'stageDirect');
+      const meshStyle = coverAccentColor && coverPal
+        ? { '--dshm-ac2': coverPal.secondary, '--dshm-ac3': coverPal.deep }
+        : undefined;
       return h('div', {
-        className: 'dshm-now', 'data-dshm-ac': coverAccentColor ? 'on' : undefined,
+        ref: nowRef,
+        className: 'dshm-now',
+        'data-dshm-playing': playing ? 'on' : undefined,
+        'data-dshm-ac': coverAccentColor ? 'on' : undefined,
+        'data-dshm-cinema': cinema ? 'on' : undefined,
+        'data-dshm-rtab': activeRightTab,
+        'data-dshm-stage': stageMode !== 'direct' ? stageMode : undefined,
         style: coverAccentColor ? { '--dshm-ac': coverAccentColor } : undefined,
       },
         h('div', { className: 'dshm-now-tint', 'aria-hidden': true }),
+        !noTint ? h('div', { className: 'dshm-now-mesh', style: meshStyle, 'aria-hidden': true },
+          h('span', { className: 'dshm-now-orb dshm-now-orb-a' }),
+          h('span', { className: 'dshm-now-orb dshm-now-orb-b' }),
+          h('span', { className: 'dshm-now-orb dshm-now-orb-c' })) : null,
         track.coverUrl && !noTint ? h('div', {
           className: 'dshm-now-glow', 'aria-hidden': true,
           style: { backgroundImage: 'url("' + imgUrl(track.coverUrl) + '")' },
         }) : null,
+        h('div', { className: 'dshm-now-grain', 'aria-hidden': true }),
+        cinema ? h('div', { className: 'dshm-cinema-hud', role: 'toolbar', 'aria-label': t('cinemaMode') },
+          h('div', { className: 'dshm-cinema-seg' },
+            h('button', { type: 'button', className: cx('dshm-cinema-tab', activeRightTab === 'lyrics' && 'dshm-cinema-tab-on'), onClick: () => setRightTab('lyrics') }, h(IconNote, { size: 12 }), t('lyricsTitle')),
+            h('button', { type: 'button', className: cx('dshm-cinema-tab', activeRightTab === 'stage' && 'dshm-cinema-tab-on'), onClick: () => setRightTab('stage') }, h(IconDisc, { size: 12 }), t('tabNowStage'))),
+          player && player.cycleStage
+            ? h('button', { type: 'button', className: cx('dshm-cinema-pill', stageMode !== 'direct' && 'dshm-cinema-pill-on'), onClick: () => player.cycleStage(), title: t('stageCycleHint') }, h(IconStage, { size: 12 }), stageLabel)
+            : null,
+          h('button', { type: 'button', className: 'dshm-cinema-pill dshm-cinema-exit', onClick: () => setCinema(false) }, h(IconClose, { size: 12 }), t('cinemaModeExit'), h('kbd', { className: 'dshm-cinema-kbd' }, 'ESC'))) : null,
         h('div', { className: 'dshm-now-stage' },
-          /* 左栏：封面 + 标题 + 控台。粘滞垂直居中，宽屏下像一台独立的唱机。 */
+          /* 左栏：光学黑胶封套 + 出版物大标题 + 精密声学铭牌 + 控台。 */
           h('div', { className: 'dshm-now-side' },
             h('div', { className: 'dshm-now-hero' },
-              h(Cover, { track, className: 'dshm-now-cover' }),
+              h('div', { className: 'dshm-now-sleeve' },
+                h('div', { className: 'dshm-now-vinyl', 'aria-hidden': true },
+                  h('span', { className: 'dshm-now-vinyl-grooves' }),
+                  h('span', { className: 'dshm-now-vinyl-sheen' }),
+                  h('span', { className: 'dshm-now-vinyl-core' })),
+                h(Cover, { track, className: 'dshm-now-cover', trim: coverTrim })),
               h('div', { className: 'dshm-now-meta' },
                 /* 三十三期④：「正在播的是哪张列表」说在这里（标准位置），点一下回到那张列表；并列显示「已下载 / 下载到本地」状态钮 */
                 h('div', { className: 'dshm-now-chips' },
@@ -16516,6 +17256,30 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                     h(ArtistAvatar, { name: track.artist || '', size: 18, service: artistImages, useArtistImages }),
                     h('span', null, track.artist || t('unknownArtist'))),
                   track.album ? ' · ' + track.album : ''),
+                /* 方向 A 精密等宽声学铭牌（格式 · 响度 · 一键切换零素材声学空间舱 · 剧场态） */
+                h('div', { className: 'dshm-now-spec' },
+                  fmtBadge ? h('span', { className: 'dshm-spec-tag' }, fmtBadge) : null,
+                  loudDb !== null ? h('span', { className: 'dshm-spec-tag' }, loudDb.toFixed(1) + ' LUFS') : null,
+                  player && player.cycleStage
+                    ? h('button', {
+                        type: 'button',
+                        className: cx('dshm-spec-btn', stageMode !== 'direct' && 'dshm-spec-btn-on'),
+                        'aria-pressed': stageMode !== 'direct',
+                        title: t('stageTitle') + ' · ' + stageLabel + '（' + t('stageCycleHint') + '）',
+                        onClick: () => player.cycleStage(),
+                      }, h(IconStage, { size: 11 }), stageLabel)
+                    : null,
+                  h('button', {
+                    type: 'button',
+                    className: cx('dshm-spec-btn dshm-cinema-btn', cinema && 'dshm-spec-btn-on'),
+                    'aria-pressed': cinema,
+                    title: t('cinemaModeHint'),
+                    onClick: () => setCinema((v) => {
+                      const next = !v;
+                      if (next && activeRightTab === 'queue') setRightTab('stage');
+                      return next;
+                    }),
+                  }, h(IconCinema, { size: 11 }), t(cinema ? 'cinemaModeExit' : 'cinemaMode'))),
                 error ? h(PlayError, { t, player, usePlayer, icon: h(IconAlert, { size: 15 }) }) : null,
                 h('div', { className: 'dshm-seekrow' },
                   h('span', { className: 'dshm-time' }, formatTime(position)),
@@ -16546,7 +17310,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                     h(muted || volume === 0 ? IconMute : IconVolume, { size: 17 })),
                   h(Slider, { value: muted ? 0 : volume, label: t('volume'), onChange: (f) => player.setVolume(f) }),
                   h('span', { className: 'dshm-volume-pct' }, Math.round((muted ? 0 : volume) * 100) + '%'))))),
-          /* 右栏：轻量切换「歌词 / 接下来播放」，让歌词独占全高呼吸；无歌词时自动切到队列 */
+          /* 右栏：轻量切换「歌词 / 接下来播放 / 光学唱片」；无歌词时仍自动切到队列并保留修正栏 */
           h('div', { className: 'dshm-now-main' },
             h('div', { className: 'dshm-now-tabs', role: 'tablist', 'aria-label': t('tabNow') },
               h('button', {
@@ -16558,10 +17322,36 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                 type: 'button', role: 'tab', className: 'dshm-now-tab',
                 'aria-selected': activeRightTab === 'queue',
                 onClick: () => setRightTab('queue'),
-              }, h(IconQueue, { size: 13 }), t('tabNowQueue'), h('span', { className: 'dshm-count' }, String(queue.length)))),
+              }, h(IconQueue, { size: 13 }), t('tabNowQueue'), h('span', { className: 'dshm-count' }, String(queue.length))),
+              h('button', {
+                type: 'button', role: 'tab', className: 'dshm-now-tab',
+                'aria-selected': activeRightTab === 'stage',
+                onClick: () => setRightTab('stage'),
+              }, h(IconDisc, { size: 13 }), t('tabNowStage'))),
             /* 三十八期：队列的形态键紧挨页签（与曲库同一枚 ListModeToggle） */
             activeRightTab === 'queue' ? h(ListModeToggle, { key: 'lm', t, listMode, onToggle: setListMode, compact: true }) : null,
-            activeRightTab === 'lyrics'
+            activeRightTab === 'stage'
+              ? h('div', { className: 'dshm-vinyl-stage', role: 'region', 'aria-label': t('tabNowStage') },
+                  h('div', { className: 'dshm-turntable' },
+                    h('div', { className: 'dshm-turntable-ring', 'aria-hidden': true }),
+                    h('div', { className: 'dshm-turntable-disc' },
+                      h('div', { className: 'dshm-turntable-grooves', 'aria-hidden': true }),
+                      h('div', { className: 'dshm-turntable-sheen', 'aria-hidden': true }),
+                      h('div', { className: 'dshm-turntable-label' },
+                        h(Cover, { track, size: 112, trim: coverTrim }),
+                        h('span', { className: 'dshm-turntable-spindle', 'aria-hidden': true }))),
+                    h('div', { className: 'dshm-turntable-arm', 'aria-hidden': true },
+                      h('span', { className: 'dshm-turntable-pivot' }),
+                      h('span', { className: 'dshm-turntable-wand' }),
+                      h('span', { className: 'dshm-turntable-head' }))),
+                  h('div', { className: 'dshm-harmonic', 'aria-hidden': true },
+                    HARMONIC_WEIGHTS.map((w, idx) => h('i', { key: idx, style: { '--dshm-hw': String(w), '--dshm-hi': String(idx) } }))),
+                  h('div', { className: 'dshm-vinyl-caption' },
+                    cinema ? h('div', { className: 'dshm-vinyl-song' }, track.title || t('untitled')) : null,
+                    cinema ? h('div', { className: 'dshm-vinyl-artist' }, (track.artist || t('unknownArtist')) + (track.album ? ' · ' + track.album : '')) : null,
+                    h('span', { className: 'dshm-vinyl-note' }, t('stageVinylNote')),
+                    h('span', { className: 'dshm-vinyl-meta' }, [stageLabel, fmtBadge, loudDb !== null ? loudDb.toFixed(1) + ' LUFS' : ''].filter(Boolean).join(' · '))))
+              : activeRightTab === 'lyrics'
               ? h(LyricsPanel, { t, lyrics, player, amber, weatherNow, coverAccent, useLyrics, usePlayer, bare: true })
               : h('div', { className: 'dshm-queue' },
                   /* 0.8.23：无歌词自动切到队列时，修正入口不能跟着藏起来——队列顶上留一条「没找到歌词 · 重新查找 / 手动贴歌词」 */
@@ -16923,8 +17713,12 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         onPlay ? h('button', { type: 'button', className: 'dshm-chipbtn dshm-col-play dshm-ghead-play', title: playLabel, 'aria-label': playLabel + ' · ' + name, onClick: onPlay }, h(IconPlay, { size: 13 })) : null);
     }
 
-    /* 推荐理由解析：挑主打曲（优先意外之喜），以及给探索类推荐挂场景角标。 */
+    /* 推荐理由解析：挑主打曲（优先意外之喜），以及给探索类推荐挂场景角标。
+     * 意外之喜认槽位本身（axis=wildcard / sceneHint=意外之喜），不只认理由里那四个字：
+     * 核实失败后用别的轴替补时，槽位已改成 wildcard，理由却仍写着「探索·语言/场景」。
+     * 只认理由会让今天这批明明有意外之喜位，顶栏「盲盒」和遮面却整页消失。 */
     function whyOf(it) {
+      if (it && (it.axis === 'wildcard' || it.sceneHint === '意外之喜')) return { kind: 'surprise' };
       const reason = String((it && it.reason) || '');
       let m = reason.match(/常听\s*(.+?)，/) || reason.match(/与您常听的\s*(.+?)\s*曲风相近/);
       if (m && m[1]) return { kind: 'seed', seed: m[1].trim() };
@@ -18680,20 +19474,18 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       try { if (typeof document !== 'undefined' && document.body) f = getComputedStyle(document.body).fontFamily || ''; } catch { f = ''; }
       return (rptUiFont = f && f.length <= 240 ? f : RPT_SANS);
     };
-    /* 灰字一律主色加透明度（62% ≈ 4.9:1 小字下限、45% 只给页脚那种装饰性的、26% 给悬停底）。
-     * 年鉴/琥珀/记忆卡皮肤遵循 DESIGN.md（Oura 暖纸出版物体系）：浅色暖米纸 #f7f1e8 + 温润墨黑 #1c1b1a + 琥珀金 #af751b；
-     * 暗色转译暖炭暗带 #19191c + 象牙墨 #f7f4ef + 柔琥珀 #ddaa61；若封面取色存在仍尊重用户封面主色（fitAccent ≥ 3:1）。 */
+    /* Oura 暖纸/暖炭书页皮肤（保留封面 fitAccent≥3:1） */
     function rptPalette(skin, accent) {
       if (skin === 'terminal') return { bg: '#0b0e0d', ink: '#d6f5df', font: RPT_MONO, serif: RPT_MONO, accent: '#6fe39a', rgba: (a) => `rgba(214,245,223,${a})` };
+      if (skin === 'spring') return { bg: '#7d1b18', ink: '#fdf3df', font: rptFont(), serif: RPT_SERIF, accent: '#f0bf62', rgba: (a) => `rgba(253,243,223,${a})` };
       const hostBg = parseColor(cssVar('--dsw-alias-bg-layer-1', '#f4f4f4'));
-      const body = typeof document !== 'undefined' ? document.body : null;
-      const isDark = !!(body && typeof body.hasAttribute === 'function' && body.hasAttribute('data-ds-dark-theme'))
-        || (!!hostBg && lumOf(hostBg) < 0.3);
+      const b = typeof document !== 'undefined' ? document.body : null;
+      const isDark = !!(b && typeof b.hasAttribute === 'function' && b.hasAttribute('data-ds-dark-theme')) || (!!hostBg && lumOf(hostBg) < 0.3);
       const bg = isDark ? '#19191c' : '#f7f1e8';
       const ink = isDark ? '#f7f4ef' : '#1c1b1a';
-      const rgb = isDark ? [247, 244, 239] : [28, 27, 26];
+      const rgb = isDark ? '247,244,239' : '28,27,26';
       const fallbackAccent = isDark ? '#ddaa61' : '#af751b';
-      return { bg, ink, font: rptFont(), serif: RPT_SERIF, accent: fitAccent(accent, bg) || fallbackAccent, rgba: (a) => `rgba(${rgb.join(',')},${a})` };
+      return { bg, ink, font: rptFont(), serif: RPT_SERIF, accent: fitAccent(accent, bg) || fallbackAccent, rgba: (a) => `rgba(${rgb},${a})` };
     }
     const escXml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));
     const pad2 = (n) => String(n).padStart(2, '0');
@@ -18798,7 +19590,18 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
 .dshm-rptk-amber-meta{display:flex;align-items:center;gap:24px;margin-top:44px}
 .dshm-rptk-amber-meta img{width:84px;height:84px;border-radius:12px;object-fit:cover;flex:none}
 .dshm-rptk-sq .dshm-rptk-amber-quote{font-size:52px;-webkit-line-clamp:4}
-.dshm-rptk-tall .dshm-rptk-amber-quote{font-size:74px;-webkit-line-clamp:8}`;
+.dshm-rptk-tall .dshm-rptk-amber-quote{font-size:74px;-webkit-line-clamp:8}
+.dshm-rptk-memglow{position:absolute;left:-12%;top:-10%;width:82%;height:56%;border-radius:50%;background:radial-gradient(circle,var(--a),transparent 70%);opacity:.16;pointer-events:none}
+.dshm-rptk-k-memories .dshm-rptk-body{justify-content:center;gap:14px;position:relative;z-index:1}
+.dshm-rptk-memhero{display:flex;align-items:flex-end;gap:22px;margin-bottom:20px}
+.dshm-rptk-memlead{display:block;width:210px;height:210px;border-radius:20px;object-fit:cover;box-shadow:0 24px 56px rgba(0,0,0,.38),0 0 0 2px var(--rule);flex:none}
+.dshm-rptk-sq .dshm-rptk-memlead{width:176px;height:176px;border-radius:16px}
+.dshm-rptk-memside{display:flex;flex-direction:column;gap:10px;min-width:0}
+.dshm-rptk-memthumbs{display:flex;gap:10px}
+.dshm-rptk-memthumbs img{display:block;width:62px;height:62px;border-radius:10px;object-fit:cover;box-shadow:0 0 0 1px var(--rule)}
+.dshm-rptk-k-memories .dshm-rptk-title{font-size:76px;font-weight:500;line-height:1.15}
+.dshm-rptk-sq.dshm-rptk-k-memories .dshm-rptk-title{font-size:66px}
+.dshm-rptk-spring{box-shadow:inset 0 0 0 2px rgba(240,191,98,.42),inset 0 0 0 12px rgba(240,191,98,.08);background-image:radial-gradient(75% 55% at 88% 8%,rgba(240,191,98,.16),transparent 68%),radial-gradient(70% 55% at 12% 94%,rgba(240,191,98,.12),transparent 70%)}`;
 
     /** 一页书。数字全部来自 card（主机）；文案全部走 t()；同一串既显示也导出。asking = 年度歌手的四选一（还没揭晓）。
      *  必须是合法 XML（导出走 <img>）：所有标签闭合、属性带引号、动态文本过 escXml。 */
@@ -18870,12 +19673,14 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
           + (items.length > 9 ? say(fmt(t('rptMore'), { n: items.length - 9 }), 'dshm-rptk-sub') : '') + say(fmt(t(week ? 'rptPlaylistHookWeek' : 'rptPlaylistHook'), { n: items.length }), 'dshm-rptk-sub');
       } else if (k === 'memories') {
         const items = card.items || [];
-        const mini = (covers || []).slice(0, 4).map((x) => `<img src="${x}" alt=""/>`).join('');
-        body = (mini ? `<div class="dshm-rptk-mini">${mini}</div>` : '')
-          + (card.dateText ? `<div class="dshm-rptk-time">${e(card.dateText)}</div>` : '')
-          + `<div class="dshm-rptk-title">${e(card.label || t('memTitle'))}</div>`
+        const lead = covers && covers[0];
+        const rest = (covers || []).slice(1, 4).map((x) => `<img src="${x}" alt=""/>`).join('');
+        body = `<div class="dshm-rptk-memglow"></div>`
+          + (lead
+            ? `<div class="dshm-rptk-memhero"><img class="dshm-rptk-memlead" src="${lead}" alt=""/><div class="dshm-rptk-memside">${rest ? `<div class="dshm-rptk-memthumbs">${rest}</div>` : ''}${card.dateText ? `<div class="dshm-rptk-time">${e(card.dateText)}</div>` : ''}<div class="dshm-rptk-title">${e(card.label || t('memTitle'))}</div></div></div>`
+            : ((card.dateText ? `<div class="dshm-rptk-time">${e(card.dateText)}</div>` : '') + `<div class="dshm-rptk-title">${e(card.label || t('memTitle'))}</div>`))
           + say(fmt(t('memCardSub'), { plays: statInt(card.plays || 0), songs: statInt(card.songs || items.length) }), 'dshm-rptk-sub')
-          + `<div class="dshm-rptk-rows" style="margin-top:28px">${items.slice(0, 3).map((it, i) => `<div class="dshm-rptk-row"><span class="dshm-rptk-n">${pad2(i + 1)}</span><div><div class="dshm-rptk-rowtitle">${e(it.title || t('untitled'))}</div><div class="dshm-rptk-rowsub">${e((it.artist || t('unknownArtist')) + (it.plays > 1 ? ' × ' + it.plays : ''))}</div></div></div>`).join('')}</div>`;
+          + `<div class="dshm-rptk-rows" style="margin-top:20px">${items.slice(0, 3).map((it, i) => `<div class="dshm-rptk-row"><span class="dshm-rptk-n">${pad2(i + 1)}</span><div><div class="dshm-rptk-rowtitle">${e(it.title || t('untitled'))}</div><div class="dshm-rptk-rowsub">${e((it.artist || t('unknownArtist')) + (it.plays > 1 ? ' × ' + it.plays : ''))}</div></div></div>`).join('')}</div>`;
       } else if (k === 'amber') {
         const u = covers && covers[0];
         const when = [card.dateText, card.timeLabel, card.weatherLabel].filter(Boolean).join(' · ');
@@ -18897,7 +19702,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const brand = `<div class="dshm-rptk-brand${k === 'cover' && cls === '' ? ' dshm-rptk-brandimg' : ''}"><span>${e(t('rptFooter'))}</span><span>${e(t('rptBrand'))}</span></div>`;
       const headL = skin === 'terminal' ? '$ dsh-music ' + kind + (year ? ' ' + year : '') : (k === 'memories' ? t('memTitle') : k === 'amber' ? t('amberTitle') : k === 'mixtape' ? 'MIXTAPE' : t(week ? 'rptTitleWeek' : 'rptTitle'));
       const headR = (k === 'memories' || k === 'amber') ? (card.dateText || year) : k === 'mixtape' ? (card.durationLabel || year) : (week ? mdOf(meta.from, t) : year);
-      const page = `<div xmlns="http://www.w3.org/1999/xhtml" class="dshm-rptk dshm-rptk-k-${k}${cls}${rCls}${skin === 'terminal' ? ' dshm-rptk-term' : ''}" style="${vars}"><style>${RPT_CSS}</style>`
+      const page = `<div xmlns="http://www.w3.org/1999/xhtml" class="dshm-rptk dshm-rptk-k-${k}${cls}${rCls}${skin === 'terminal' ? ' dshm-rptk-term' : skin === 'spring' ? ' dshm-rptk-spring' : ''}" style="${vars}"><style>${RPT_CSS}</style>`
         + (head ? `<div class="dshm-rptk-head"><span>${e(headL)}</span><span>${e(headR)}</span></div>` : '')
         + (k === 'cover' ? body : `<div class="dshm-rptk-body">${body}</div>`)
         + (strip ? `<div class="dshm-rptk-strip">${strip.map(([v, l]) => `<div><b>${e(v)}</b><span>${e(l)}</span></div>`).join('')}</div>` : '')
@@ -18995,10 +19800,10 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                 'aria-pressed': ratio === r, onClick: () => setRatio(r),
               }, r))),
             h('div', { className: 'dshm-mem-ctl-group', role: 'group', 'aria-label': t('rptSkin') },
-              ['almanac', 'terminal'].map((s) => h('button', {
+              ['almanac', 'terminal', 'spring'].map((s) => h('button', {
                 key: s, type: 'button', className: cx('dshm-chipbtn', 'dshm-mem-skin-' + s, skin === s && 'dshm-chipbtn-on'),
                 'aria-pressed': skin === s, onClick: () => setSkin(s),
-              }, t(s === 'almanac' ? 'rptSkinAlmanac' : 'rptSkinTerminal'))))),
+              }, t(s === 'almanac' ? 'rptSkinAlmanac' : s === 'terminal' ? 'rptSkinTerminal' : 'rptSkinSpring'))))),
           h('div', { className: 'dshm-mem-stage' },
             h('div', { className: 'dshm-rpt-card', 'data-ratio': ratio, role: 'img', 'aria-label': title, dangerouslySetInnerHTML: { __html: html } })),
           note ? h('div', { className: 'dshm-rpt-notice', role: note.alert ? 'alert' : 'status' }, note.text) : null,
@@ -19262,10 +20067,10 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             h('button', { type: 'button', role: 'menuitem', className: 'dshm-mini-menuitem dshm-rpt-copy', disabled: !card || guessing || sealed, onClick: () => { setMenuOpen(false); exportCard(true); } }, h(IconCopy, { size: 14 }), h('span', null, t('rptCopy'))),
             hasSign ? h('button', { type: 'button', role: 'menuitem', className: 'dshm-mini-menuitem dshm-rpt-share', onClick: () => { setMenuOpen(false); shareText(); } }, h(IconLink, { size: 14 }), h('span', null, t('rptShare'))) : null,
             h('div', { className: 'dshm-rpt-menu-cap' }, t('rptSkin')),
-            ['almanac', 'terminal'].map((s) => h('button', {
+            ['almanac', 'terminal', 'spring'].map((s) => h('button', {
               key: s, type: 'button', role: 'menuitem', className: cx('dshm-mini-menuitem', 'dshm-rpt-skin-' + s, skin === s && 'dshm-mini-menuitem-on'), 'aria-pressed': skin === s,
               onClick: () => { setMenuOpen(false); setSkin(s); },
-            }, h(IconCheck, { size: 14, className: 'dshm-rpt-check' }), h('span', null, t(s === 'almanac' ? 'rptSkinAlmanac' : 'rptSkinTerminal')))),
+            }, h(IconCheck, { size: 14, className: 'dshm-rpt-check' }), h('span', null, t(s === 'almanac' ? 'rptSkinAlmanac' : s === 'terminal' ? 'rptSkinTerminal' : 'rptSkinSpring')))),
             h('div', { className: 'dshm-rpt-menu-cap' }, t('rptRatio')),
             Object.keys(RPT_RATIOS).map((rt) => h('button', {
               key: rt, type: 'button', role: 'menuitem', className: cx('dshm-mini-menuitem', 'dshm-rpt-ratio-' + rt.replace(':', 'x'), ratio === rt && 'dshm-mini-menuitem-on'), 'aria-pressed': ratio === rt,
@@ -19767,7 +20572,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         const el = activeRef.current, box = scrollRef.current;
         if (el && box) {
           box.scrollTo({
-            top: el.offsetTop - box.clientHeight / 2 + el.clientHeight / 2,
+            top: el.offsetTop - box.clientHeight * 0.42 + el.clientHeight / 2,
             behavior: 'smooth',
           });
         }
@@ -19821,6 +20626,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
             className: cx('dshm-lyric-line',
               i === activeIdx && 'dshm-lyric-line-active',
               i < activeIdx && 'dshm-lyric-line-past'),
+            'data-dshm-dist': activeIdx >= 0 ? String(Math.min(4, Math.abs(i - activeIdx))) : undefined,
             'aria-current': i === activeIdx ? 'true' : undefined,
             disabled: line.time == null,
             onClick: () => seekTo(line),
@@ -19954,6 +20760,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const fishMotion = nowMotionId(rawMotion);
       const swimActive = fishStyle !== 'off' && view === 'now' && fishMotion === 'swim';
       const dockActive = fishStyle !== 'off' && view !== 'report' && !swimActive;
+      const festiveFish = bg === 'spring';
       const ambienceMode = (noTint && quietWeather) ? 'pure' : (quietWeather || noTint || focusMode) ? 'quiet' : undefined;
       const weatherLayer = weather.scene ? h(WeatherLayer, { key: weather.scene, scene: weather.scene, phase: weather.phase, wind: weather.wind, power: weather.power, still: swimActive || quietWeather || focusMode, mood }) : null;
       /* 「先随便看看」时曲库是空的，主机不会写 onboarding.json；之后曲库变非空，主机要到下一次读状态才自动标记完成。
@@ -20104,6 +20911,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         onOpenWechatGroup: openWechatGroup,
         onComposerControls: setComposerControls,
         onComposerLyrics: setComposerLyrics,
+        onWorkflowPulse: (val) => { const on = !!val; ui.set({ workflowPulse: on }); writePrefs({ workflowPulse: on }); },
         onBg: (id) => { ui.set({ bg: id }); writePrefs({ bg: id }); },
         onFishStyle: (id) => { id = fishStyleId(id, 'classic'); ui.set({ fishStyle: id }); writePrefs({ fishStyle: id }); },
         onNowMotion: (id) => { id = nowMotionId(id); ui.set({ nowMotion: id }); writePrefs({ fishMotion: id, nowMotion: id }); },
@@ -20142,14 +20950,9 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
       const wechatNode = wechatOpen ? h(WechatGroupModal, { t, onClose: closeWechatGroup }) : null;
 
       if (settings) {
-        return h('div', {
-          className: 'dshm-panel',
-          'data-dshm-view': 'settings',
-          'data-dshm-ambience': ambienceMode,
-          'data-dshm-fish-dock': dockActive ? 'on' : undefined,
-        },
+        return h('div', { className: 'dshm-panel', 'data-dshm-view': 'settings', 'data-dshm-bg': bg, 'data-dshm-ambience': ambienceMode, 'data-dshm-fish-dock': dockActive ? 'on' : undefined },
           h(BgLayer, { bg, kind: 'panel' }), weatherLayer, settings, bar,
-          dockActive ? h(FishDockLayer, { style: fishStyle, playing, snow: weather.cover, noBar: !bar, t }) : null,
+          dockActive ? h(FishDockLayer, { style: fishStyle, playing, snow: weather.cover, festive: festiveFish, noBar: !bar, t }) : null,
           wechatNode);
       }
 
@@ -20232,6 +21035,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         h('div', {
           className: 'dshm-panel',
           'data-dshm-view': view,
+          'data-dshm-bg': bg,
           'data-dshm-ambience': ambienceMode,
           'data-dshm-focus': focusMode ? 'on' : undefined,
           'data-dshm-fish-dock': dockActive ? 'on' : undefined,
@@ -20239,7 +21043,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
         },
           h(BgLayer, { bg, kind: 'panel' }),
           weatherLayer,
-          swimActive ? h(NowMotionLayer, { style: fishStyle, playing, snow: weather.cover }) : null,
+          swimActive ? h(NowMotionLayer, { style: fishStyle, playing, snow: weather.cover, festive: festiveFish }) : null,
           h('header', { className: 'dshm-header' },
             h('div', { className: 'dshm-header-inner' },
               h('div', { className: 'dshm-title-row' },
@@ -20274,7 +21078,7 @@ button.dshm-source-chip-from>span{overflow:hidden;text-overflow:ellipsis;white-s
                 weather.cover ? h(SnowDrift, weather.cover) : null))),
           h('div', { className: 'dshm-body', role: 'tabpanel' }, body),
           bar,
-          dockActive ? h(FishDockLayer, { style: fishStyle, playing, snow: weather.cover, noBar: !bar, t }) : null),
+          dockActive ? h(FishDockLayer, { style: fishStyle, playing, snow: weather.cover, festive: festiveFish, noBar: !bar, t }) : null),
         wechatNode,
         dlPickerNode,
         toastNode);
@@ -20844,6 +21648,7 @@ const DRAG_THRESHOLD = 4;
       return portalToBody(h('div', {
         ref: boxRef, style,
         className: cx('dshm-mini', dragging && 'dshm-mini-dragging'),
+        'data-dshm-bg': bg,
         'data-dshm-ac': coverAccentColor ? 'on' : undefined,
         role: 'region', 'aria-label': t('miniLabel'),
         onPointerDown: barDown, onPointerMove: barMove,
@@ -21256,6 +22061,7 @@ const DRAG_THRESHOLD = 4;
       const MIN_GAP_MS = 1000;
       let stopped = false;
       let running = null;
+      let workflowAutoFocus = false;
       /* 这一扇窗口的固定标识：广播类动作（暂停 / 切歌）同一扇只给一次，刷新页面也算同一扇 */
       let cid = '';
       try { cid = String(sessionStorage.getItem('dshm-control-cid') || ''); } catch { cid = ''; }
@@ -21286,29 +22092,61 @@ const DRAG_THRESHOLD = 4;
       };
       /* 点下播放，等它出声或出错（settleMs 内）。上一首还在放时 playing 本来就是 true：只认「这一次之后」新出的声
        * （播放器每收到一次 playing 事件给 soundSeq +1），不拿旧状态交差 */
-      async function playSettled(start, extra) {
+      async function playSettled(start, extra, seekSec) {
         const before = snap().soundSeq || 0;
         await Promise.resolve().then(start).catch(() => { /* 装载自己出的错会落在 errorCase 里 */ });
         await until(() => (snap().soundSeq || 0) > before || snap().errorCase, settleMs);
-        return verdict((snap().soundSeq || 0) > before, extra);
+        const res = verdict((snap().soundSeq || 0) > before, extra);
+        if (res.ok && Number.isFinite(seekSec) && seekSec > 0 && typeof player.seek === 'function') {
+          try { player.seek(seekSec); } catch { /* ignore */ }
+        }
+        return res;
+      }
+      function hydrateActionTrack(id, byId, extraById) {
+        if (!id) return null;
+        if (byId && byId.has(id)) return byId.get(id);
+        const raw = extraById && extraById.get(id);
+        const online = parseOnlineTrackIdClient(id);
+        if (!raw && !online) return null;
+        const audioUrl = (raw && raw.audioUrl) || (online && online.audioUrl) || null;
+        if (!audioUrl) return null;
+        return {
+          id,
+          title: (raw && raw.title) || '',
+          artist: (raw && raw.artist) || '',
+          album: (raw && raw.album) || '',
+          duration: (raw && Number(raw.duration) > 0) ? Number(raw.duration) : 0,
+          coverUrl: (raw && raw.coverUrl) || null,
+          audioUrl,
+          ...(online ? { onlineSource: online.onlineSource, provider: online.provider, platformId: online.id } : {}),
+        };
       }
       async function execute(action) {
         const kind = action && action.action;
         if (kind === 'play') {
+          const seekSec = Number.isFinite(Number(action.seekSec)) && Number(action.seekSec) > 0 ? Number(action.seekSec) : 0;
           if (!action.trackId) {
             const s = snap();
-            if (s.playing) return { ok: true, track: pack(s.track) }; /* 已经在放：照放，不反过来暂停 */
-            if (s.track) return playSettled(() => player.toggle(), { resumed: true }); /* 暂停着的 / 摆回来的那一首：接着放 */
+            if (s.playing) {
+              if (seekSec > 0 && typeof player.seek === 'function') player.seek(seekSec);
+              return { ok: true, track: pack(s.track) }; /* 已经在放：照放，不反过来暂停 */
+            }
+            if (s.track) return playSettled(() => player.toggle(), { resumed: true }, seekSec); /* 暂停着的 / 摆回来的那一首：接着放 */
             const list = await readyTracks();
-            if (!list.length) return { ok: false, reason: 'empty-library' };
-            return playSettled(() => player.playAll(list)).then((r) => (r.ok ? { ...r, shuffle: true } : r));
+            if (list.length) return playSettled(() => player.playAll(list), undefined, seekSec).then((r) => (r.ok ? { ...r, shuffle: true } : r));
+            const fbRaw = Array.isArray(action.fallbackTracks) ? action.fallbackTracks : [];
+            const fbMap = new Map(fbRaw.filter((x) => x && x.id).map((x) => [x.id, x]));
+            const fbTracks = fbRaw.map((x) => hydrateActionTrack(x && x.id, null, fbMap)).filter(Boolean);
+            if (!fbTracks.length) return { ok: false, reason: 'empty-library' };
+            return playSettled(() => player.playTracks(fbTracks, 0), { shuffle: true }, seekSec);
           }
           const byId = new Map((await readyTracks()).map((t) => [t.id, t]));
-          const first = byId.get(action.trackId);
+          const extraById = new Map((Array.isArray(action.tracks) ? action.tracks : []).filter((x) => x && x.id).map((x) => [x.id, x]));
+          const first = hydrateActionTrack(action.trackId, byId, extraById);
           if (!first) return { ok: false, reason: 'missing' };
-          const queue = (Array.isArray(action.queue) ? action.queue : [action.trackId]).map((id) => byId.get(id)).filter(Boolean);
+          const queue = (Array.isArray(action.queue) ? action.queue : [action.trackId]).map((id) => hydrateActionTrack(id, byId, extraById)).filter(Boolean);
           if (!queue.some((t) => t.id === first.id)) queue.unshift(first);
-          return playSettled(() => player.playTracks(queue, queue.findIndex((t) => t.id === first.id), action.source ? { source: action.source } : undefined));
+          return playSettled(() => player.playTracks(queue, queue.findIndex((t) => t.id === first.id), action.source ? { source: action.source } : undefined), undefined, seekSec);
         }
         if (kind === 'pause') {
           if (!snap().playing) return { ok: false, reason: 'not-playing' };
@@ -21340,6 +22178,20 @@ const DRAG_THRESHOLD = 4;
             if (stopped) return;
             if (action && action.action === 'duck') { /* §3.6：主机登记簿的状态变了，不用回执 */
               player.setHostDuck(action.duck);
+              continue;
+            }
+            if (action && action.action === 'workflow-focus') { /* Phase 3：子代理并发脉搏伴飞，仅调节专注视觉态，绝不自动切歌 */
+              const pulseOn = readPrefs().workflowPulse !== false;
+              if (pulseOn && player.setFocusMode) {
+                const ps = snap();
+                if (action.active && ps.playing && !ps.focusMode) {
+                  workflowAutoFocus = true;
+                  player.setFocusMode(true);
+                } else if (!action.active && workflowAutoFocus) {
+                  workflowAutoFocus = false;
+                  if (ps.focusMode) player.setFocusMode(false);
+                }
+              }
               continue;
             }
             let result;
@@ -21530,6 +22382,8 @@ const DRAG_THRESHOLD = 4;
         composerControls: savedPrefs.composerControls === true,
         /* 借鉴清单 §3.7 第 5 步：聊天输入框上方的歌词条（设置里可开，默认关） */
         composerLyrics: savedPrefs.composerLyrics === true,
+        /* AI-Native 工作流心流伴飞（默认开，可在设置页关闭） */
+        workflowPulse: savedPrefs.workflowPulse !== false,
         /* 导航历史栈：返回 = 回到刚才的地方（不再写死「返回推荐」/「返回曲库」） */
         navStack: [],
         /* 三十六期：首启流程未完成——完成 / 跳过之前，任何导航（页签、迷你条、播放栏、唱片抽屉的遮罩与 X、Esc）都不能把人带离设置页；
@@ -21551,9 +22405,10 @@ const DRAG_THRESHOLD = 4;
         },
         onClientKey: (key) => {
           if (key === 'dsh-music.prefs') {
-            ui.set({ bg: 'logo', miniHidden: false, miniCollapsed: false, fishStyle: 'classic', nowMotion: 'dock', quietWeather: false, noTint: false, weatherCity: null, weatherNow: null, snowUntil: 0, weatherCover: null });
+            ui.set({ bg: 'logo', miniHidden: false, miniCollapsed: false, fishStyle: 'classic', nowMotion: 'dock', quietWeather: false, noTint: false, workflowPulse: true, weatherCity: null, weatherNow: null, snowUntil: 0, weatherCover: null });
             if (player.setFocusMode) player.setFocusMode(false);
             if (player.setAmbience) player.setAmbience('off');
+            if (player.setStage) player.setStage('direct');
             notifyLyricPrefs();
           }
           if (key === 'dsh-music.loudness') player.forgetLoudness();
@@ -21720,7 +22575,10 @@ const DRAG_THRESHOLD = 4;
       /* slot 入口：先包边界，再把壳层传来的全部 props（含 useXxx hooks）原样交给 MusicPanel。 */
       function ViewReporter({ useUi }) {
         const view = useUi((s) => s.view);
-        useEffect(() => { report({ kind: 'event', event: 'view', view }); }, [view]);
+        const section = useUi((s) => s.settingsSection);
+        /* client 标记跟着每次页签上报：外观页 #310 修在「选择器必须每次渲染都调」之后，
+           日志里出现 fix-hooks-310 才说明这份会话加载的是修好的客户端，而不是崩溃前的旧包。 */
+        useEffect(() => { report({ kind: 'event', event: 'view', view, section: view === 'settings' ? (section || 'sync') : undefined, client: 'fix-hooks-310' }); }, [view, section]);
         return null;
       }
       const PanelRoot = hasReactComponent ? class PanelRoot extends React.Component {
@@ -22303,10 +23161,253 @@ const DRAG_THRESHOLD = 4;
         }),
       }, ComposerLyricsRoot)), 'dsh-music: composer lyrics');
 
+      /* Phase 2a：输入框 `@music` 零税引用芯片（仅用户点名发送时按需拉取最新歌词/画像快照，日常零 Token 税） */
+      const triggerSource = {
+        trigger: '@',
+        name: 'dsh-music',
+        order: 20,
+        async candidates(_session, req) {
+          if (req && req.quoted === true) return [];
+          const q = String((req && req.query) || '').trim().toLowerCase();
+          const defs = [
+            { name: 'music:now', value: 'now', label: t('trigNowLabel'), description: t('trigNowDesc'), section: t('trigSection'), kw: 'music now playing song lyric 音乐 正在播放 歌曲 歌词' },
+            { name: 'music:taste', value: 'taste', label: t('trigTasteLabel'), description: t('trigTasteDesc'), section: t('trigSection'), kw: 'music taste profile history 音乐 口味 画像 听歌 历史' },
+            { name: 'music:amber', value: 'amber', label: t('trigAmberLabel'), description: t('trigAmberDesc'), section: t('trigSection'), kw: 'music amber quote bookmark 音乐 声音琥珀 书签 金句' },
+          ];
+          return defs
+            .filter((d) => !q || d.name.includes(q) || (d.label || '').toLowerCase().includes(q) || (d.description || '').toLowerCase().includes(q) || d.kw.includes(q))
+            .map(({ kw, ...item }) => item);
+        },
+        onPick({ candidate }) {
+          const ref = (candidate && candidate.value) || 'now';
+          return {
+            insert: {
+              source: 'dsh-music',
+              ref,
+              label: '♪ ' + ((candidate && candidate.label) || ('music:' + ref)),
+              clipboardText: '@' + ((candidate && candidate.name) || ('music:' + ref)),
+            },
+          };
+        },
+        lexicon() { return ['music:now', 'music:taste', 'music:amber']; },
+        codec: {
+          clipboardText(ref) { return '@music:' + (ref || 'now'); },
+          async serialize(ref, signal) {
+            const key = ref || 'now';
+            try {
+              const res = await api.agentSnapshot(key, signal);
+              if (res && typeof res.serialized === 'string' && res.serialized) return res.serialized;
+            } catch { /* 离线或主机尚未就绪时回退客户端热快照 */ }
+            const ps = player.source.getSnapshot();
+            const tr = ps && ps.track;
+            const line = tr ? ('正在聆听：《' + (tr.title || '') + '》— ' + (tr.artist || '')) : '当前没有正在播放的曲目。';
+            return '<music_context ref="' + key + '">\n' + line + '\n</music_context>';
+          },
+        },
+      };
+      ctx.effect(() => {
+        let off = null;
+        let offInj = null;
+        const mount = (svc) => {
+          if (off || !svc || typeof svc.registerSource !== 'function') return;
+          try { off = svc.registerSource(triggerSource); } catch { /* ignore duplicate */ }
+        };
+        const direct = (typeof ctx.get === 'function' ? ctx.get('inputTriggers') : null) || ctx.inputTriggers;
+        if (direct) mount(direct);
+        else if (typeof ctx.inject === 'function') {
+          offInj = ctx.inject(['inputTriggers'], (c) => mount((typeof c.get === 'function' ? c.get('inputTriggers') : null) || c.inputTriggers));
+        }
+        return () => {
+          if (typeof off === 'function') { try { off(); } catch { /* ignore */ } }
+          if (typeof offInj === 'function') { try { offInj(); } catch { /* ignore */ } }
+        };
+      }, 'dsh-music: @music input triggers');
+
+      /* Phase 2b：对话流内 `/dj` 与 `/amber` 斜杠命令交互卡片（conversation.chat.commandview） */
+      function playableFromCardItem(it) {
+        if (!it || (!it.id && !it.trackId)) return null;
+        const id = it.id || it.trackId;
+        const libTr = (library.source.getSnapshot().tracks || []).find((x) => x && x.id === id);
+        if (libTr) return libTr;
+        const online = parseOnlineTrackIdClient(id);
+        const audioUrl = it.audioUrl || (online && online.audioUrl) || (!String(id).startsWith('online:') ? '/dsh-music/audio/' + encodeURIComponent(id) : null);
+        if (!audioUrl) return null;
+        return {
+          id,
+          title: it.title || '',
+          artist: it.artist || '',
+          album: it.album || '',
+          duration: Number(it.duration) > 0 ? Number(it.duration) : (Number(it.durationMs) > 0 ? Math.round(Number(it.durationMs) / 1000) : 0),
+          coverUrl: it.coverUrl || (!online ? '/dsh-music/cover/' + encodeURIComponent(id) : null),
+          audioUrl,
+          ...(online ? { onlineSource: online.onlineSource, provider: online.provider, platformId: online.id } : {}),
+        };
+      }
+      function DjCommandCard(props) {
+        const cmd = props && props.node;
+        const outcome = cmd && cmd.outcome;
+        const useP = props.usePlayer || (typeof props.player === 'function' ? props.player : null);
+        const curTrack = useP ? useP((s) => s.track) : null;
+        const playing = useP ? useP((s) => !!s.playing) : false;
+        const parsed = parseCommandCardEnvelope(outcome && outcome.text);
+        const card = parsed.card;
+        const items = (card && Array.isArray(card.items)) ? card.items : [];
+        const playableList = items.map(playableFromCardItem).filter(Boolean);
+        return h(ComposerBoundary, { slot: 'conversation.chat.commandview' },
+          h('div', { className: 'dshm-cmdcard', 'data-dshm-cmd': 'dj' },
+            h('div', { className: 'dshm-cmdcard-head' },
+              h('div', { className: 'dshm-cmdcard-title' },
+                h(IconNote, { size: 15 }),
+                h('span', null, (card && card.title) || ('/dj ' + String((cmd && cmd.args) || '').trim()).trim())),
+              card && card.playlistId
+                ? h('button', {
+                  type: 'button', className: 'dshm-chipbtn',
+                  onClick: safeCall(() => {
+                    playlistsService.load();
+                    openView('library', { libTabWish: 'playlists', playlistOpenId: card.playlistId });
+                    if (ctx.layout && ctx.layout.selectPanel) ctx.layout.selectPanel(PANEL_ID);
+                  }, 'conversation.chat.commandview'),
+                }, t('cmdOpenPlaylist'))
+                : null),
+            parsed.cleanText ? h('p', { className: 'dshm-cmdcard-desc' }, parsed.cleanText) : null,
+            playableList.length ? h('div', { className: 'dshm-cmdcard-list' }, playableList.map((tr, idx) => {
+              const isCur = !!(curTrack && curTrack.id === tr.id);
+              const rawIt = items[idx] || {};
+              return h('button', {
+                key: tr.id + ':' + idx, type: 'button', className: 'dshm-cmdcard-row',
+                onClick: safeCall(() => {
+                  player.playTracks(playableList, idx, card && card.playlistId ? { source: { kind: 'playlist', id: card.playlistId, title: card.title } } : undefined);
+                }, 'conversation.chat.commandview'),
+              },
+                h('span', { className: 'dshm-cmdcard-row-main' },
+                  isCur && playing ? h(EqBars, { playing: true }) : h(IconPlay, { size: 12 }),
+                  h('span', { className: 'dshm-cmdcard-row-name' }, (tr.title || t('untitled')) + (tr.artist ? ' — ' + tr.artist : ''))),
+                rawIt.reason ? h('span', { className: 'dshm-cmdcard-row-sub' }, rawIt.reason) : null);
+            })) : null));
+      }
+      function AmberCommandCard(props) {
+        const cmd = props && props.node;
+        const outcome = cmd && cmd.outcome;
+        const parsed = parseCommandCardEnvelope(outcome && outcome.text);
+        const card = parsed.card;
+        const item = card && card.item;
+        const replayTr = item && item.trackId ? playableFromCardItem({ id: item.trackId, title: item.title, artist: item.artist, album: item.album, coverUrl: item.coverUrl }) : null;
+        return h(ComposerBoundary, { slot: 'conversation.chat.commandview' },
+          h('div', { className: 'dshm-cmdcard dshm-cmdcard-amber', 'data-dshm-cmd': 'amber' },
+            h('div', { className: 'dshm-cmdcard-head' },
+              h('div', { className: 'dshm-cmdcard-title' },
+                h(IconAmber, { size: 15 }),
+                h('span', null, item ? ((item.title || '') + (item.artist ? ' · ' + item.artist : '')) : t('amberTitle'))),
+              h('div', { style: { display: 'flex', gap: '6px' } },
+                replayTr ? h('button', {
+                  type: 'button', className: 'dshm-chipbtn',
+                  onClick: safeCall(() => {
+                    player.playTracks([replayTr], 0);
+                    if (Number.isFinite(item.timeSec) && item.timeSec > 0 && player.seek) {
+                      setTimeout(() => { try { player.seek(item.timeSec); } catch {} }, 240);
+                    }
+                  }, 'conversation.chat.commandview'),
+                }, h(IconPlay, { size: 11 }), t('cmdReplayMoment')) : null,
+                h('button', {
+                  type: 'button', className: 'dshm-chipbtn',
+                  onClick: safeCall(() => {
+                    amberService.load();
+                    openView('history');
+                    if (ctx.layout && ctx.layout.selectPanel) ctx.layout.selectPanel(PANEL_ID);
+                  }, 'conversation.chat.commandview'),
+                }, t('cmdOpenAmber')))),
+            item && item.lyric ? h('blockquote', { className: 'dshm-cmdcard-quote' }, '「' + item.lyric + '」') : null,
+            item && item.note ? h('p', { className: 'dshm-cmdcard-desc' }, item.note) : (parsed.cleanText ? h('p', { className: 'dshm-cmdcard-desc' }, parsed.cleanText) : null)));
+      }
+      ctx.effect(() => ctx.slots.inject('conversation.chat.commandview', () => {
+        const offDj = ctx.slots.register({
+          name: 'conversation.chat.commandview', key: 'dj', locale: NS,
+          inject: () => ({ player, hooks: { player: player.source } }),
+        }, DjCommandCard);
+        const offAmber = ctx.slots.register({
+          name: 'conversation.chat.commandview', key: 'amber', locale: NS,
+          inject: () => ({ player, hooks: { player: player.source } }),
+        }, AmberCommandCard);
+        return () => { if (typeof offDj === 'function') offDj(); if (typeof offAmber === 'function') offAmber(); };
+      }), 'dsh-music: command cards');
+
+      /* Phase 3：长回合收官微胶囊（conversation.chat.turnTail，单轮 >= 5 分钟正常结束时温和呈现，绝不自动切歌） */
+      const dismissedTailTurns = new Set();
+      function MusicTurnTailCapsule(props) {
+        const useU = props.useUi || (typeof props.ui === 'function' ? props.ui : null);
+        const useP = props.usePlayer || (typeof props.player === 'function' ? props.player : null);
+        const pulseOn = useU ? useU((s) => s.workflowPulse !== false) : true;
+        const track = useP ? useP((s) => s.track) : null;
+        const playing = useP ? useP((s) => !!s.playing) : false;
+        const [closed, setClosed] = useState(false);
+        const turn = props && props.turn;
+        if (!pulseOn || closed || !turn || turn.status !== 'closed') return null;
+        const reason = turn.end && turn.end.data && turn.end.data.reason && turn.end.data.reason.kind;
+        if (reason === 'aborted' || reason === 'interrupted' || reason === 'error') return null;
+        const elapsedMs = (turn.start && turn.end && Number.isFinite(turn.end.time - turn.start.time)) ? (turn.end.time - turn.start.time) : 0;
+        if (elapsedMs < 5 * 60 * 1000) return null;
+        const turnKey = String(props.seq != null ? props.seq : (turn.end && turn.end.time) || '');
+        if (turnKey && dismissedTailTurns.has(turnKey)) return null;
+        const mins = Math.max(5, Math.round(elapsedMs / 60000));
+        return h(ComposerBoundary, { slot: 'conversation.chat.turnTail' },
+          h('div', { className: 'dshm-turntail', role: 'region', 'data-dshm-turntail': mins },
+            h(IconNote, { size: 13 }),
+            h('span', null, fmt(t('tailRitualText'), { mins })),
+            h('button', {
+              type: 'button', className: 'dshm-turntail-act',
+              onClick: safeCall(async () => {
+                if (playing) {
+                  if (player.setFocusMode) player.setFocusMode(false);
+                  return;
+                }
+                if (track) { player.toggle(); return; }
+                const libList = library.source.getSnapshot().tracks || [];
+                if (libList.length) { player.playAll(libList); return; }
+                const likeItems = (likesService.source.getSnapshot().items || []);
+                for (const it of likeItems) {
+                  const srcs = it && it.sources;
+                  const prov = srcs && ['netease', 'qq', 'qishui'].find((k) => srcs[k] && srcs[k].id != null);
+                  if (prov) {
+                    const pid = String(srcs[prov].id);
+                    player.playTracks([{
+                      id: 'online:' + prov + ':' + pid, title: it.title || '', artist: it.artist || '', album: it.album || '',
+                      duration: it.durationMs ? Math.round(it.durationMs / 1000) : 0, coverUrl: it.coverUrl || null,
+                      audioUrl: '/dsh-music/stream?provider=' + encodeURIComponent(prov) + '&id=' + encodeURIComponent(pid),
+                      onlineSource: { provider: prov, id: pid }, provider: prov, platformId: pid,
+                    }], 0);
+                    return;
+                  }
+                }
+              }, 'conversation.chat.turnTail'),
+            }, h(IconPlay, { size: 11 }), t('tailPlayCheers')),
+            track ? h('button', {
+              type: 'button', className: 'dshm-turntail-act',
+              onClick: safeCall(async () => {
+                const ps = player.source.getSnapshot();
+                await amberService.add({
+                  trackId: track.id || null, title: track.title || '', artist: track.artist || '', album: track.album || '',
+                  coverUrl: track.coverUrl || null, lyric: '正在聆听《' + (track.title || '') + '》',
+                  timeSec: Math.round((Number(ps.position) || 0) * 10) / 10, note: fmt(t('tailRitualText'), { mins }), source: 'turn-tail',
+                });
+                ui.set({ toast: { kind: 'queue', text: t('amberSaved'), at: Date.now() } });
+              }, 'conversation.chat.turnTail'),
+            }, h(IconAmber, { size: 11 }), t('tailSaveAmber')) : null,
+            h('button', {
+              type: 'button', className: 'dshm-turntail-close', title: t('closeBtn'), 'aria-label': t('closeBtn'),
+              onClick: safeCall(() => { if (turnKey) dismissedTailTurns.add(turnKey); setClosed(true); }, 'conversation.chat.turnTail'),
+            }, h(IconClose, { size: 11 }))));
+      }
+      ctx.effect(() => ctx.slots.inject('conversation.chat.turnTail', () => ctx.slots.register({
+        name: 'conversation.chat.turnTail',
+        id: 'dsh-music.turn-tail',
+        locale: NS,
+        inject: () => ({ player, ui, hooks: { player: player.source, ui } }),
+      }, MusicTurnTailCapsule)), 'dsh-music: turn-tail ritual');
+
       /* 启动心跳：记录壳层实际看到的 main 入口（排查「点侧栏空白」时区分：入口没注册 / 入口被 abdicate / 渲染抛错）。 */
       try {
         const entriesMain = typeof ctx.slots.entries === 'function' ? ctx.slots.entries('main').map((e) => (e.options && e.options.key) || '?') : null;
-        report({ kind: 'event', event: 'boot', detail: { entriesMain, react: React.version, hasLayout: !!(ctx.layout && ctx.layout.selectPanel) } });
+        report({ kind: 'event', event: 'boot', client: 'fix-hooks-310', detail: { entriesMain, react: React.version, hasLayout: !!(ctx.layout && ctx.layout.selectPanel), client: 'fix-hooks-310' } });
       } catch { /* ignore */ }
       /* 自检（一次性）：主机数据目录存在 SELF_CHECK_NOW 标志时，等收藏列表加载完，挑一首「来源是扫描记录对象」
        * 的收藏曲目静默加载到播放器，再切到「正在播放」页并选中面板。

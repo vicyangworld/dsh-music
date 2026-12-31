@@ -853,3 +853,28 @@
     }
     /* QR-END */
 
+    function parseOnlineTrackIdClient(id) {
+      const m = /^online:(netease|qq|qishui|youtube):([^:\s]+)$/.exec(String(id || ''));
+      if (!m) return null;
+      const provider = m[1], pid = m[2];
+      return {
+        provider,
+        id: pid,
+        audioUrl: '/dsh-music/stream?provider=' + encodeURIComponent(provider) + '&id=' + encodeURIComponent(pid),
+        onlineSource: { provider, id: pid },
+      };
+    }
+
+    function parseCommandCardEnvelope(rawText) {
+      const s = String(rawText == null ? '' : rawText);
+      const start = s.lastIndexOf('<!--dshm-card:');
+      if (start < 0) return { cleanText: s.trim(), card: null };
+      const end = s.indexOf('-->', start + 14);
+      if (end < 0) return { cleanText: s.trim(), card: null };
+      const jsonStr = s.slice(start + 14, end);
+      let card = null;
+      try { card = JSON.parse(jsonStr); } catch { card = null; }
+      const cleanText = (s.slice(0, start) + s.slice(end + 3)).trim();
+      return { cleanText, card };
+    }
+

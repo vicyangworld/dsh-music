@@ -40,7 +40,7 @@ import { createStreamService, registerStreamRoutes } from './stream.js'
 import { createStreamFinder } from './stream-find.js'
 import { createMediaCore } from './media-core.js'
 import { createDiagnostics, createDiagnosticsTool, playbackChange } from './diagnostics.js'
-import { createAgentTools } from './agent-tools.js'
+import { attachWorkflowPulse, createAgentTools, registerAgentRoutes, registerMusicCommands } from './agent-tools.js'
 import { createEvents, registerEventRoutes } from './events.js'
 import { createSettings, registerSettingsRoutes } from './settings.js'
 import { createUpdateCheck, registerUpdateCheckRoutes } from './update-check.js'
@@ -241,6 +241,11 @@ export function apply(ctx, config = {}) {
     onboarding, trash, updateCheck, likedSync, platformReco, appleSync, appleWatcher, logger,
   })
 
+  const agentDeps = {
+    storage, playback, library, lyrics: metaServices.lyrics, history, likes, playlists, control, amber, diagnostics,
+  }
+  const agentTools = createAgentTools(agentDeps)
+
   ctx.effect(() => {
     /* 媒体路由的栅栏放行（media-cors.js authorizeMediaRequest）：排在宿主自带的 webserver/authorize 之前（prepend），
      * 只接三条匿名媒体路由、只放自己人，其余交回宿主裁决。
@@ -253,6 +258,7 @@ export function apply(ctx, config = {}) {
       ...registerMetadataRoutes(ctx.webServer, { library, storage, logger, config, ...metaServices }),
       ...registerHistoryRoutes(ctx.webServer, { history, likes, logger }),
       ...registerAmberRoutes(ctx.webServer, { amber, logger }),
+      ...registerAgentRoutes(ctx.webServer, { ...agentDeps, agentTools }),
       ...registerDownloadRoutes(ctx.webServer, { download, logger }),
       ...registerSyncRoutes(ctx.webServer, { sync, logger }),
       ...registerManageRoutes(ctx.webServer, { manage, logger }),
@@ -308,14 +314,14 @@ export function apply(ctx, config = {}) {
     ctx.effect(() => {
       const disposers = [
         tools.register(createDiagnosticsTool(diagnostics, { dir: diagnostics.dir, probe: envProbe }), {}),
-        tools.register(createControlTool({ control, library, diagnostics }), {}),
-        ...createAgentTools({
-          playback, library, lyrics: metaServices.lyrics, history, likes, playlists, control, amber, diagnostics,
-        }).map((tool) => tools.register(tool, {})),
+        tools.register(createControlTool({ control, library, likes, storage, diagnostics }), {}),
+        ...agentTools.map((tool) => tools.register(tool, {})),
       ]
       return () => { for (const d of disposers) if (typeof d === 'function') d() }
     })
   }
+  ctx.effect(() => registerMusicCommands(ctx, { ...agentDeps, agentTools }))
+  ctx.effect(() => attachWorkflowPulse(ctx, { control, diagnostics }))
 
   // 初次扫描异步进行，不阻塞激活；首个 library 请求会等待扫描完成。
   library.scan()

@@ -470,11 +470,14 @@
       }, [tracks]);
       const rowsOf = useCallback((data) => ((data && Array.isArray(data.items)) ? data.items : []).map((it, i) => {
         const tr = it.trackId ? byId.get(it.trackId) : null;
+        const online = !tr && it.trackId ? parseOnlineTrackIdClient(it.trackId) : null;
+        const audioUrl = tr ? tr.audioUrl : (online ? online.audioUrl : null);
         return {
           id: it.trackId || ('pl::' + i), title: it.title || '', artist: it.artist || '', album: it.album || '',
           duration: it.durationMs ? Math.round(it.durationMs / 1000) : (tr ? tr.duration : 0),
-          audioUrl: tr ? tr.audioUrl : null, coverUrl: tr ? tr.coverUrl : null,
-          muted: !tr || !tr.audioUrl,
+          audioUrl, coverUrl: tr ? tr.coverUrl : (it.coverUrl || null),
+          ...(online ? { onlineSource: online.onlineSource, provider: online.provider, platformId: online.id } : {}),
+          muted: !audioUrl,
           reason: it.reason || '', affinity: it.affinity || null, position: i,
         };
       }), [byId]);
@@ -1458,13 +1461,29 @@
       const remoteList = searching && searchState.status === 'ready' ? searchState.remote : [];
       /* 三十三期⑥：歌曲 tab 顶部挂曲库横幅（和「我喜欢」tab 的横幅同一个位置、同一套骨架）；搜索时让位给结果。
        * 三十六期：封面即播放键——「随机播放整个曲库」（playAll 随机起点）；当前曲在列表里 → 暂停 / 继续 */
+      const libSleevePicks = useMemo(() => libCovers.filter((tr) => tr && tr.coverUrl).slice(0, 3), [libCovers]);
       const libHead = libTab === 'songs' && !searching && tracks.length > 0
-        ? h('div', { className: 'dshm-tabhero' }, h(TabHero, {
-            t, label: t('tabLibrary'), covers: libCovers, strip: true,
-            title: fmt(t('libHeroTitle'), { songs: fmt(t('playlistGenSongs'), { n: tracks.length }), dur: heroDur(t, libStats.sec) }),
-            sub: fmt(t('libHeroSub'), { a: libStats.artists, b: libStats.albums }),
-            play: { active: curInList, playing, scope: t('tabHeroScopeLibrary'), onPlay: () => player.playAll(shownList), onToggle: player.toggle },
-          }))
+        ? h('div', { className: cx('dshm-tabhero', libSleevePicks.length > 0 && 'dshm-tabhero-gallery') },
+            h(TabHero, {
+              t, label: t('tabLibrary'), covers: libCovers, strip: true,
+              title: fmt(t('libHeroTitle'), { songs: fmt(t('playlistGenSongs'), { n: tracks.length }), dur: heroDur(t, libStats.sec) }),
+              sub: fmt(t('libHeroSub'), { a: libStats.artists, b: libStats.albums }),
+              play: { active: curInList, playing, scope: t('tabHeroScopeLibrary'), onPlay: () => player.playAll(shownList), onToggle: player.toggle },
+            }),
+            libSleevePicks.length > 0
+              ? h('div', { className: 'dshm-libhero-sleeves', role: 'group', 'aria-label': t('tabLibrary') },
+                  libSleevePicks.map((tr, i) => h('button', {
+                    key: tr.id || i, type: 'button', className: 'dshm-libhero-sleeve',
+                    title: fmt(t('libFeaturedPlay'), { title: (tr.title || t('untitled')) + (tr.artist ? ' · ' + tr.artist : '') }),
+                    'aria-label': fmt(t('libFeaturedPlay'), { title: tr.title || t('untitled') }),
+                    onClick: () => playFromFiltered(tr),
+                  },
+                    h('span', { className: 'dshm-libhero-sleeve-img' },
+                      h('img', { src: imgUrl(tr.coverUrl), alt: '', draggable: false })),
+                    h('span', { className: 'dshm-libhero-sleeve-meta' },
+                      h('b', { className: 'dshm-ellipsis' }, tr.title || t('untitled')),
+                      h('i', { className: 'dshm-ellipsis' }, tr.artist || t('unknownArtist'))))))
+              : null)
         : null;
       /* 三十三期⑦：「我喜欢」tab 横幅——四宫格 = 最近添加的 4 首有封面的。
        * 三十六期：封面即播放键——「随机播放我喜欢」（队列 source 标 likes）；当前曲 ∈ 喜欢 → 暂停 / 继续 */

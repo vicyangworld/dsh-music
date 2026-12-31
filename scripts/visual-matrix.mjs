@@ -107,7 +107,8 @@ function createFixtureData() {
   const recoToday = [
     { artist: '陈绮贞', title: '旅行的意义', album: '华丽的冒险', category: 'similar', reason: '因为你常听民谣与华语流行', coverUrl: '/dsh-music/cover/t3', verification: { source: 'MusicBrainz', url: 'https://musicbrainz.org/recording/1', verifiedAt: now } },
     { artist: 'Norah Jones', title: 'Come Away With Me', album: 'Come Away With Me', category: 'explore', axis: 'genre', tag: 'jazz', reason: '换换口味 · 深夜爵士', coverUrl: '/dsh-music/cover/t4', verification: { source: 'MusicBrainz', url: 'https://musicbrainz.org/recording/2', verifiedAt: now } },
-    { artist: '宇多田光', title: 'First Love', album: 'First Love', category: 'explore', axis: 'surprise', tag: 'surprise', reason: '意外之喜 · 跨语言盲盒', coverUrl: '/dsh-music/cover/t2', verification: { source: 'MusicBrainz', url: 'https://musicbrainz.org/recording/3', verifiedAt: now } },
+    /* 与真实批次同形：核实替补进意外之喜位后 axis=wildcard，理由仍是原轴的「探索·语言」。旧夹具用 axis:'surprise'，修完识别后既不遮面、顶栏也没有盲盒。 */
+    { artist: '宇多田光', title: 'First Love', album: 'First Love', category: 'explore', axis: 'wildcard', languageHint: '日语', reason: '探索·语言：试试日语——宇多田光《First Love》，换换口味', coverUrl: '/dsh-music/cover/t2', verification: { source: 'MusicBrainz', url: 'https://musicbrainz.org/recording/3', verifiedAt: now } },
   ]
   const historyEvents = [
     { playId: 'p1', trackId: 't1', title: '晴天', artist: '周杰伦', album: '叶惠美', durationSeconds: 269, completion: 0.98, skipped: false, startedAt: now - 3600 * 1000, timestamp: now - 3331 * 1000, coverUrl: '/dsh-music/cover/t1' },
@@ -384,6 +385,28 @@ ${scriptTags}
             const mr = document.querySelector('.dshm-mem-ratio-' + cfg.memoryRatio.replace(':', 'x'));
             if (mr) { mr.click(); await new Promise((r) => setTimeout(r, 150)); }
           }
+          if (cfg.memorySkin) {
+            const ms = document.querySelector('.dshm-mem-skin-' + cfg.memorySkin);
+            if (ms) { ms.click(); await new Promise((r) => setTimeout(r, 150)); }
+          }
+        }
+        if (cfg.nowStage === true) {
+          const tab = document.querySelector('.dshm-cinema-tab:nth-child(2)') || document.querySelectorAll('.dshm-now-tab')[2];
+          if (tab) { tab.click(); await new Promise((r) => setTimeout(r, 200)); }
+        } else if (cfg.nowStage === false) {
+          const tab = document.querySelector('.dshm-cinema-tab:nth-child(1)') || document.querySelectorAll('.dshm-now-tab')[0];
+          if (tab) { tab.click(); await new Promise((r) => setTimeout(r, 200)); }
+        }
+        if (cfg.nowCinema === true) {
+          const cbtn = document.querySelector('.dshm-cinema-btn');
+          if (cbtn && cbtn.getAttribute('aria-pressed') !== 'true') { cbtn.click(); await new Promise((r) => setTimeout(r, 180)); }
+        } else if (cfg.nowCinema === false) {
+          const exit = document.querySelector('.dshm-cinema-exit');
+          if (exit) { exit.click(); await new Promise((r) => setTimeout(r, 180)); }
+        }
+        if (cfg.acousticStage && injectProps.player && injectProps.player.setStage) {
+          injectProps.player.setStage(cfg.acousticStage);
+          await new Promise((r) => setTimeout(r, 120));
         }
         await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       },
@@ -411,7 +434,7 @@ ${scriptTags}
           layoutIssues.push('listbar too tall h=' + Math.round(lb.getBoundingClientRect().height));
         }
         const pbTitle = document.querySelector('.dshm-playbar-title');
-        if (pbTitle && pbTitle.getBoundingClientRect().width < 24) {
+        if (pbTitle && pbTitle.offsetParent !== null && pbTitle.getBoundingClientRect().width < 24) {
           layoutIssues.push('playbar-title squeezed w=' + Math.round(pbTitle.getBoundingClientRect().width));
         }
         const cl = document.querySelector('.dshm-cl');
@@ -720,7 +743,7 @@ async function main() {
       { file: '06-weather-snow-light.png', w: 1200, h: 800, state: { dark: false, view: 'library', bg: 'mist', fishStyle: 'classic', nowMotion: 'dock', weather: { scene: 'snow', phase: 'day', wind: -0.35, power: 3 } } },
       { file: '07-weather-snow-dark.png', w: 1200, h: 800, state: { dark: true, view: 'library', bg: 'mist', fishStyle: 'classic', nowMotion: 'dock', weather: { scene: 'snow', phase: 'night', wind: -0.35, power: 3 } } },
       { file: '08-settings-appearance-light.png', w: 1200, h: 800, state: { dark: false, view: 'settings', settingsSection: 'appearance', bg: 'logo', fishStyle: 'classic', nowMotion: 'dock', weather: null } },
-      { file: '09-reco-light.png', w: 1200, h: 800, state: { dark: false, view: 'reco', bg: 'dune', fishStyle: 'classic', nowMotion: 'dock', weather: null } },
+      { file: '09-reco-light.png', w: 1200, h: 800, state: { dark: false, view: 'reco', bg: 'dune', fishStyle: 'classic', nowMotion: 'dock', weather: null }, expectBlind: true },
       { file: '10-history-dark.png', w: 1200, h: 800, state: { dark: true, view: 'history', bg: 'logo', fishStyle: 'classic', nowMotion: 'dock', weather: null } },
       { file: '11-report-almanac.png', w: 1200, h: 800, state: { dark: false, view: 'report', reportKind: 'year', bg: 'logo', weather: null, unsealReport: true } },
       { file: '12-narrow-430-dark.png', w: 430, h: 760, state: { dark: true, view: 'library', bg: 'logo', fishStyle: 'classic', nowMotion: 'dock', weather: { scene: 'snow', phase: 'night', wind: -0.35, power: 2 } } },
@@ -728,6 +751,14 @@ async function main() {
       { file: '14-composer-dark-popover.png', w: 1200, h: 800, state: { dark: true, composer: { dockSide: true }, composerControls: true, composerLyrics: true, openComposerPopover: true, play: true, playing: true } },
       { file: '15-report-almanac-9x16.png', w: 1200, h: 800, state: { dark: false, view: 'report', reportKind: 'year', bg: 'logo', weather: null, unsealReport: true, reportPage: 10, reportRatio: '9:16' } },
       { file: '16-history-memory-card-dark.png', w: 1200, h: 800, state: { dark: true, view: 'history', bg: 'logo', fishStyle: 'classic', nowMotion: 'dock', openMemoryCard: true, memoryRatio: '1:1' } },
+      { file: '17-now-vinyl-stage-dark.png', w: 1200, h: 800, state: { dark: true, view: 'now', bg: 'logo', fishStyle: 'classic', nowMotion: 'dock', weather: null, play: true, playing: true, nowStage: true, acousticStage: 'vinyl' } },
+      { file: '18-now-cinema-light-to-dark.png', w: 1200, h: 800, state: { dark: false, view: 'now', bg: 'logo', fishStyle: 'classic', nowMotion: 'dock', weather: null, play: true, playing: true, nowStage: true, nowCinema: true, acousticStage: 'hall' } },
+      { file: '19-now-cinema-lyrics.png', w: 1200, h: 800, state: { dark: false, view: 'now', bg: 'logo', fishStyle: 'classic', nowMotion: 'dock', weather: null, play: true, playing: true, nowStage: false, nowCinema: true, acousticStage: 'car' } },
+      { file: '20-library-spring-light.png', w: 1200, h: 800, state: { dark: false, view: 'library', bg: 'spring', fishStyle: 'classic', nowMotion: 'dock', weather: null, play: true, playing: true } },
+      { file: '21-settings-spring-dark.png', w: 1200, h: 800, state: { dark: true, view: 'settings', settingsSection: 'appearance', bg: 'spring', fishStyle: 'pixel', nowMotion: 'dock', weather: null } },
+      { file: '22-memory-card-spring.png', w: 1200, h: 800, state: { dark: true, view: 'history', bg: 'spring', fishStyle: 'classic', nowMotion: 'dock', openMemoryCard: true, memorySkin: 'spring', memoryRatio: '4:5' } },
+      { file: '23-library-spring-dark.png', w: 1200, h: 800, state: { dark: true, view: 'library', bg: 'spring', fishStyle: 'pixel', nowMotion: 'dock', weather: null, play: true, playing: true } },
+      { file: '24-now-vinyl-spring-dark.png', w: 1200, h: 800, state: { dark: true, view: 'now', bg: 'spring', fishStyle: 'classic', nowMotion: 'dock', weather: null, play: true, playing: true, nowStage: true, acousticStage: 'vinyl' } },
     ]
 
     let failed = 0
@@ -735,11 +766,20 @@ async function main() {
       await cdp(ws, 'Emulation.setDeviceMetricsOverride', { width: s.w, height: s.h, deviceScaleFactor: 2, mobile: false })
       await evalJs(`window.__dshmVisual.setState(${JSON.stringify(s.state)})`)
       const audit = await evalJs('window.__dshmVisual.audit()')
+      const blind = s.expectBlind
+        ? await evalJs(`(() => {
+            const btn = document.querySelector('[data-blind-box]');
+            const hero = document.querySelector('.dshm-reco-hero');
+            const text = hero ? (hero.innerText || '') : '';
+            return { on: !!(btn && btn.getAttribute('data-blind-box') === 'on'), mystery: !!(hero && hero.classList.contains('dshm-hero-mystery')), leaked: /First Love|宇多田/.test(text) };
+          })()`)
+        : null
       const { data } = await cdp(ws, 'Page.captureScreenshot', { format: 'png' })
       writeFileSync(join(outDir, s.file), Buffer.from(data, 'base64'))
-      const ok = audit.errors.length === 0 && audit.brokenImgs.length === 0 && audit.overflowX <= 1 && (audit.layoutIssues || []).length === 0
+      const blindOk = !s.expectBlind || (blind && blind.on && blind.mystery && !blind.leaked)
+      const ok = audit.errors.length === 0 && audit.brokenImgs.length === 0 && audit.overflowX <= 1 && (audit.layoutIssues || []).length === 0 && blindOk
       if (!ok) failed++
-      console.log(`${ok ? 'PASS' : 'FAIL'} ${s.file.padEnd(32, ' ')} overflowX=${audit.overflowX} imgsBad=${audit.brokenImgs.length} canvases=${audit.canvases.length} layout=${(audit.layoutIssues || []).length} errs=${audit.errors.length}`)
+      console.log(`${ok ? 'PASS' : 'FAIL'} ${s.file.padEnd(32, ' ')} overflowX=${audit.overflowX} imgsBad=${audit.brokenImgs.length} canvases=${audit.canvases.length} layout=${(audit.layoutIssues || []).length} errs=${audit.errors.length}${blind ? ' blind=' + JSON.stringify(blind) : ''}`)
       if (!ok) console.log('  DETAIL:', JSON.stringify(audit))
     }
     console.log(`\n视觉矩阵完成：共 ${shots.length} 帧，失败 ${failed} 帧 → ${outDir}`)
@@ -748,6 +788,7 @@ async function main() {
     try { ws.close() } catch {}
     try { browserWs.close() } catch {}
     chrome.kill('SIGKILL')
+    if (typeof server.closeAllConnections === 'function') server.closeAllConnections()
     server.close()
     rmSync(profile, { recursive: true, force: true })
   }

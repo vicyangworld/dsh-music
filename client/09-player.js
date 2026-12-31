@@ -16,6 +16,171 @@
     const LOUD_BLOCK_SEC = 0.4;          // 一块 0.4 秒：比这短的瞬时不左右整体响度
     const dbToGain = (db) => Math.pow(10, db / 20);
     const AMBIENCE_MODES = Object.freeze(['off', 'auto', 'rain', 'snow', 'night']);
+    /* 方向 A 零素材声学空间舱：原音监听 / 黑胶客厅 / 音乐厅 / 雨夜车厢
+     * 关键工程校准：① 主干路径施加真实空间频响（黑胶高频柔化+胆机温润 / 音乐厅空气高频 / 车厢 110Hz 低频包裹与 8.5kHz 暖柔滚降，湿声 2.6kHz 阻尼反射）；
+     * ② ConvolverNode 显式 normalize=false + 手动目标能量标定（避免 Web Audio 默认静音尾归一化把湿声压掉 20dB 听不见）；
+     * ③ 黑胶客厅与雨夜车厢附带纯内存生成的唱针暖沙 / 车顶雨声纹理（随播停与静音平滑淡入淡出）；
+     * ④ 纹理缓冲区构建时归一到 RMS −20 dBFS，落到喇叭上的电平由 STAGE_TEXTURE_LEVEL_DB 按 dBFS 标定——
+     *    2026-12-31 修：此前雨声用 ×0.036 的裸增益，实测只有 −49 dBFS、比 −14 dBFS 的母带低 35 dB，用户听来就是「没有雨声」。 */
+    const STAGE_MODES = Object.freeze(['direct', 'vinyl', 'hall', 'car']);
+    const STAGE_TEXTURE_RMS = 0.1;      // 纹理缓冲区归一后的 RMS（−20 dBFS）
+    /* 音量 1.0 且在播时纹理落在喇叭上的 RMS（dBFS）。车厢雨声 −25：比 −14 dBFS 的常见母带低 11 dB、比经车厢主图抬了
+     * 约 3.7 dB 的音乐低约 15 dB——隔着音乐稳稳在场、又不抢歌（真实 Chrome 离线渲染实测：旧版 −49 = 比音乐低 38 dB，等于没有）；
+     * 黑胶唱针底纹维持原来的 −47 微弱水位（只改为同一套标定，听感不变）。 */
+    const STAGE_TEXTURE_LEVEL_DB = Object.freeze({ car: -25, vinyl: -47 });
+    function stageTextureGain(mode, volume) {
+      const db = STAGE_TEXTURE_LEVEL_DB[mode];
+      if (typeof db !== 'number') return 0;
+      const v = typeof volume === 'number' && volume > 0 ? Math.min(1, volume) : 0;
+      return dbToGain(db + 20) * Math.pow(v, 0.75);
+    }
+    const STAGE_SPECS = Object.freeze({
+      vinyl: { sec: 0.68, decay: 3.1, dry: 0.80, wet: 0.34, irGain: 0.72, dampHz: 3600, mainLpHz: 4600, mainLpQ: 0.6, lowHz: 200, lowGain: 4.5, midType: 'peaking', midHz: 3400, midQ: 0.85, midGain: -4.0, drive: 1.5, taps: [0.0087, 0.0163, 0.0274, 0.0419], texture: 'vinyl' },
+      hall:  { sec: 2.50, decay: 2.0, dry: 0.74, wet: 0.58, irGain: 0.72, dampHz: 6200, mainLpHz: 0, mainLpQ: 0.7, lowHz: 140, lowGain: 3.0, midType: 'highshelf', midHz: 5500, midQ: 0.7, midGain: 3.5, drive: 0, taps: [0.0217, 0.0361, 0.0533, 0.0719, 0.0941], texture: null },
+      car:   { sec: 0.24, decay: 4.2, dry: 0.72, wet: 0.28, irGain: 0.62, dampHz: 2600, mainLpHz: 8500, mainLpQ: 0.55, lowHz: 110, lowGain: 3.5, midType: 'peaking', midHz: 340, midQ: 0.85, midGain: -1.5, drive: 0, taps: [0.0043, 0.0097, 0.0161, 0.0238], texture: 'car' },
+    });
+    function buildStageIr(ctx, mode) {
+      const spec = STAGE_SPECS[mode];
+      if (!spec || !ctx || typeof ctx.createBuffer !== 'function') return null;
+      const sr = ctx.sampleRate || 44100;
+      const len = Math.max(1024, Math.floor(sr * spec.sec));
+      const buf = ctx.createBuffer(2, len, sr);
+      let seed = mode === 'hall' ? 0x243f6a88 : mode === 'car' ? 0x85a308d3 : 0x13198a2e;
+      const nextRand = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return (seed / 2147483648) - 1; };
+      const alpha = Math.min(0.95, Math.max(0.06, (2 * Math.PI * spec.dampHz) / (sr + 2 * Math.PI * spec.dampHz)));
+      const pre = Math.min(len - 1, Math.floor(sr * (spec.taps[0] || 0.008)));
+      for (let ch = 0; ch < 2; ch += 1) {
+        const out = buf.getChannelData(ch);
+        let lp = 0;
+        let energy = 0;
+        for (let i = pre; i < len; i += 1) {
+          const t = (i - pre) / (len - pre);
+          const env = Math.pow(1 - t, spec.decay) * (t < 0.04 ? (0.35 + 0.65 * (t / 0.04)) : 1);
+          lp += alpha * (nextRand() - lp);
+          const v = lp * env;
+          out[i] = v;
+          energy += v * v;
+        }
+        /* 左右声道错位且正负交替的非整毫秒早反射，构建自然宽广空间并避免 1kHz 梳状滤波尖峰 */
+        spec.taps.forEach((secTap, idx) => {
+          const pos = Math.min(len - 1, Math.floor(sr * (secTap + (ch ? 0.0047 : 0))));
+          const sign = (idx + ch) % 2 === 0 ? 1 : -1;
+          const amp = sign * (0.28 / (idx + 1)) * (idx % 2 === ch ? 1 : 0.72);
+          out[pos] += amp;
+          energy += amp * amp;
+        });
+        /* 显式能量标定：搭配 conv.normalize = false 保证不同长度 IR 湿声电平精准可听 */
+        const scale = energy > 1e-8 ? (spec.irGain / Math.sqrt(energy)) : 1;
+        for (let i = 0; i < len; i += 1) out[i] = Math.max(-1, Math.min(1, out[i] * scale));
+      }
+      return buf;
+    }
+    function buildDriveCurve(drive) {
+      const n = 256;
+      const curve = new Float32Array(n);
+      const norm = drive || 1;
+      for (let i = 0; i < n; i += 1) {
+        const x = (i * 2) / (n - 1) - 1;
+        curve[i] = Math.tanh(x * drive) / norm;
+      }
+      return curve;
+    }
+    function buildStageTexture(ctx, kind) {
+      if (!ctx || typeof ctx.createBuffer !== 'function') return null;
+      const sr = ctx.sampleRate || 44100;
+      const len = Math.floor(sr * (kind === 'car' ? 6 : 4));
+      const buf = ctx.createBuffer(2, len, sr);
+      let seed = kind === 'car' ? 0x9e3779b9 : 0x6a09e667;
+      const rand = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return (seed / 2147483648) - 1; };
+      const rand01 = () => (rand() + 1) * 0.5;
+      const seam = Math.min(2048, Math.floor(len / 8));
+      const chs = [buf.getChannelData(0), buf.getChannelData(1)];
+      /* 两声道一起归一到同一 RMS（保留左右平衡），电平标定见 STAGE_TEXTURE_LEVEL_DB */
+      const normalize = () => {
+        let sq = 0;
+        for (const d of chs) for (let i = 0; i < d.length; i += 1) sq += d[i] * d[i];
+        const g = sq > 1e-12 ? STAGE_TEXTURE_RMS / Math.sqrt(sq / (2 * len)) : 1;
+        for (const d of chs) for (let i = 0; i < d.length; i += 1) d[i] *= g;
+      };
+      /* 真正的环尾交叉：多生成 seam 个样本，把环点之后那一段淡进开头，环点两侧连续不靠运气 */
+      const loopSeam = (d, gen) => {
+        d.set(gen.subarray(seam, len), seam);
+        for (let i = 0; i < seam; i += 1) {
+          const k = i / seam;
+          d[i] = gen[len + i] * (1 - k) + gen[i] * k;
+        }
+      };
+      /* 一颗阻尼雨滴：余弦起音、指数衰减、略下滑的频率；pan 0–1 分到左右 */
+      const addDrop = (start, pan, f0, tau, attSec, amp) => {
+        const dur = Math.ceil(tau * 6 * sr);
+        const att = Math.max(1, Math.floor(attSec * sr));
+        const gL = Math.cos(pan * Math.PI * 0.5);
+        const gR = Math.sin(pan * Math.PI * 0.5);
+        let phase = 0;
+        for (let k = 0; k < dur; k += 1) {
+          const t = k / sr;
+          const f = f0 * (1 - 0.15 * Math.min(1, t / 0.03));
+          phase += (2 * Math.PI * f) / sr;
+          const env = (k < att ? 0.5 * (1 - Math.cos((Math.PI * k) / att)) : 1) * Math.exp(-t / tau);
+          const v = Math.sin(phase) * env * amp;
+          const idx = (start + k) % len;
+          chs[0][idx] += v * gL;
+          chs[1][idx] += v * gR;
+        }
+      };
+      if (kind === 'car') {
+        /* 雨幕：粉红噪声给车身低频体，叠一份白噪给玻璃与车顶的细密雨丝（2–6 kHz 是耳朵认出「雨」的那段）；
+         * 120 Hz 高通去低闷底噪、6 kHz 二阶滚降柔化刺耳高频，不抢音乐；gust 慢起伏让雨势有呼吸。
+         * 2026-12-31 之前：只过滤到 1.9 kHz 的粉红噪声，像远处闷响不像雨，而且电平只有 −49 dBFS。 */
+        const aHp = Math.min(0.5, (2 * Math.PI * 120) / (sr + 2 * Math.PI * 120));
+        const aLp = Math.min(0.95, (2 * Math.PI * 6000) / (sr + 2 * Math.PI * 6000));
+        const total = len + seam;
+        for (let ch = 0; ch < 2; ch += 1) {
+          const gen = new Float32Array(total);
+          let b0 = 0, b1 = 0, b2 = 0, hpPrev = 0, hpOut = 0, lp1 = 0, lp2 = 0;
+          for (let i = 0; i < total; i += 1) {
+            const w = rand();
+            b0 = 0.99765 * b0 + w * 0.099046;
+            b1 = 0.96300 * b1 + w * 0.2965164;
+            b2 = 0.57000 * b2 + w * 1.0526913;
+            const mix = (b0 + b1 + b2 + w * 0.1848) * 0.16 + w * 0.12;
+            hpOut = (1 - aHp) * (hpOut + mix - hpPrev);
+            hpPrev = mix;
+            lp1 += aLp * (hpOut - lp1);
+            lp2 += aLp * (lp1 - lp2);
+            const gust = 0.86 + 0.14 * Math.sin(2 * Math.PI * ((2 * i) / len + ch * 0.27));
+            gen[i] = lp2 * gust;
+          }
+          loopSeam(chs[ch], gen);
+        }
+        normalize();
+        /* 雨滴按归一后的绝对幅度给（缓冲区 RMS 0.1）：玻璃短滴每秒约 70 颗是雨里的细碎沙沙，车顶闷敲每秒约 3 颗是偶尔的大点子 */
+        const glassCount = Math.round((len / sr) * 70);
+        for (let n = 0; n < glassCount; n += 1) {
+          addDrop(Math.floor(rand01() * len), 0.15 + rand01() * 0.7, 900 + rand01() * 2300, 0.002 + rand01() * 0.004, 0.0006, 0.06 + rand01() * 0.08);
+        }
+        const roofCount = Math.round((len / sr) * 3);
+        for (let n = 0; n < roofCount; n += 1) {
+          addDrop(Math.floor(rand01() * len), 0.3 + rand01() * 0.4, 140 + rand01() * 120, 0.015 + rand01() * 0.010, 0.0025, 0.08 + rand01() * 0.08);
+        }
+      } else {
+        for (let ch = 0; ch < 2; ch += 1) {
+          const gen = new Float32Array(len + seam);
+          let lp = 0;
+          for (let i = 0; i < len + seam; i += 1) {
+            /* 黑胶唱针温润底纹：细腻暖沙底噪 + 稀疏柔和唱针噼啪 */
+            const w = rand();
+            lp = lp * 0.90 + w * 0.10;
+            const crack = Math.abs(w) > 0.9986 ? w * 2.1 : 0;
+            gen[i] = lp * 0.95 + crack * 0.85;
+          }
+          loopSeam(chs[ch], gen);
+        }
+        normalize();
+      }
+      for (const d of chs) for (let i = 0; i < d.length; i += 1) d[i] = Math.max(-0.95, Math.min(0.95, d[i]));
+      return buf;
+    }
     function resolveAmbienceKind(mode, weatherScene) {
       if (mode === 'rain' || mode === 'snow' || mode === 'night') return mode;
       if (mode !== 'auto') return 'off';
@@ -386,6 +551,7 @@
         /* v0.9.0：专注心流态与程序化天气声场（随歌呼吸退让） */
         focusMode: prefs.focusMode === true,
         ambience: AMBIENCE_MODES.includes(prefs.ambience) ? prefs.ambience : 'off',
+        stage: STAGE_MODES.includes(prefs.stage) ? prefs.stage : 'direct',
         weatherScene: null,
       });
 
@@ -877,7 +1043,8 @@
       }
       const loudOn = () => snap().loudnessEnabled;
       const eqActive = () => { const e = snap().eq; return !!(e && e.on && !eqIsFlat(e.bands)); };   // §3.10：开着且不平才接滤波器
-      const graphWanted = () => loudOn() || eqActive();
+      const stageActive = () => { const st = snap().stage; return !!st && st !== 'direct'; };
+      const graphWanted = () => loudOn() || eqActive() || stageActive();
       const withCorsParam = (url) => url + (url.includes('?') ? '&' : '?') + 'cors=1';
       const isCorsSrc = (url) => /[?&]cors=1(&|$)/.test(url);
 
@@ -1074,20 +1241,158 @@
       function stopMeter() {
         if (timer) { clearInterval(timer); timer = null; }
       }
+      let stageBus = null;
+      const stageIrs = new Map();
+      const stageTexBufs = new Map();
+      let freqBuf = null;
+      function dropStageBus() {
+        const b = stageBus;
+        stageBus = null;
+        if (!b) return;
+        if (b.texSrc) { try { b.texSrc.stop(); } catch { /* ignore */ } }
+        for (const n of b.nodes || []) { try { if (n) n.disconnect(); } catch { /* ignore */ } }
+      }
+      function syncStageTexture() {
+        const b = stageBus;
+        if (!b || !b.texGain || !actx) return;
+        const s = snap();
+        const active = s.playing && !s.muted && s.volume > 0 && !disposed;
+        const target = active ? stageTextureGain(b.mode, s.volume) : 0;
+        try { b.texGain.gain.setTargetAtTime(target, actx.currentTime, 0.14); } catch { /* ignore */ }
+      }
+      function wireStageFrom(g) {
+        dropStageBus();
+        if (!g || !actx) return;
+        const mode = snap().stage;
+        if (!mode || mode === 'direct' || typeof actx.createBiquadFilter !== 'function') {
+          g.connect(actx.destination);
+          return;
+        }
+        try {
+          const spec = STAGE_SPECS[mode];
+          const nodes = [];
+          /* 主干频响塑形：同时作用于直达声与湿声；模拟饱和置于主低通之前，确保黑胶 8kHz 高频滚降真实生效 */
+          const low = actx.createBiquadFilter(); low.type = 'lowshelf'; low.frequency.value = spec.lowHz; low.gain.value = spec.lowGain;
+          const mid = actx.createBiquadFilter(); mid.type = spec.midType; mid.frequency.value = spec.midHz; mid.Q.value = spec.midQ; mid.gain.value = spec.midGain;
+          nodes.push(low, mid);
+          g.connect(low);
+          low.connect(mid);
+          let mainOut = mid;
+          if (spec.drive > 0 && typeof actx.createWaveShaper === 'function') {
+            const shaper = actx.createWaveShaper();
+            shaper.curve = buildDriveCurve(spec.drive);
+            shaper.oversample = '2x';
+            mainOut.connect(shaper); mainOut = shaper; nodes.push(shaper);
+          }
+          if (spec.mainLpHz > 0) {
+            const mlp = actx.createBiquadFilter(); mlp.type = 'lowpass'; mlp.frequency.value = spec.mainLpHz; mlp.Q.value = spec.mainLpQ;
+            mainOut.connect(mlp); mainOut = mlp; nodes.push(mlp);
+          }
+          const dry = actx.createGain(); dry.gain.value = spec.dry;
+          mainOut.connect(dry); dry.connect(actx.destination);
+          nodes.push(dry);
+          if (typeof actx.createConvolver === 'function') {
+            let ir = stageIrs.get(mode);
+            if (!ir) { ir = buildStageIr(actx, mode); if (ir) stageIrs.set(mode, ir); }
+            if (ir) {
+              const tone = actx.createBiquadFilter(); tone.type = 'lowpass'; tone.frequency.value = spec.dampHz;
+              const conv = actx.createConvolver(); conv.normalize = false; conv.buffer = ir;
+              const wet = actx.createGain(); wet.gain.value = spec.wet;
+              mainOut.connect(tone); tone.connect(conv); conv.connect(wet); wet.connect(actx.destination);
+              nodes.push(tone, conv, wet);
+            }
+          }
+          let texSrc = null, texGain = null;
+          if (spec.texture && typeof actx.createBufferSource === 'function') {
+            let tb = stageTexBufs.get(spec.texture);
+            if (!tb) { tb = buildStageTexture(actx, spec.texture); if (tb) stageTexBufs.set(spec.texture, tb); }
+            if (tb) {
+              texSrc = actx.createBufferSource(); texSrc.buffer = tb; texSrc.loop = true;
+              texGain = actx.createGain(); texGain.gain.value = 0;
+              texSrc.connect(texGain); texGain.connect(actx.destination);
+              texSrc.start();
+              nodes.push(texSrc, texGain);
+            }
+          }
+          stageBus = { mode, nodes, texSrc, texGain };
+          syncStageTexture();
+        } catch {
+          dropStageBus();
+          try { g.connect(actx.destination); } catch { /* ignore */ }
+        }
+      }
+      function applyStageChange() {
+        if (!trim || !actx) return;
+        try { trim.disconnect(); } catch { /* ignore */ }
+        wireStageFrom(trim);
+      }
+      function setStage(mode) {
+        const next = STAGE_MODES.includes(mode) ? mode : 'direct';
+        if (next === snap().stage) return;
+        set({ stage: next });
+        writePrefs({ stage: next });
+        if (actx && actx.state !== 'running' && typeof actx.resume === 'function') {
+          const p = actx.resume();
+          if (p && p.then) p.then(() => { if (actx && actx.state === 'running') { if (!source) loudOnPlay(); else if (trim) applyStageChange(); } }, () => {});
+        }
+        if (trim && actx) {
+          applyStageChange();
+        } else if (next !== 'direct' && audio && snap().track && !loudDead && AudioCtor) {
+          const url = audio.currentSrc || audio.src || '';
+          const prefix = mediaRoutePrefix(url);
+          const corsBlocked = !!(prefix && (noCorsFor.has(prefix) || corsMemo.get(prefix) === false));
+          if (isCrossOriginUrl(url) && audio.crossOrigin !== 'anonymous' && !corsBlocked) {
+            loadTrack(snap().track, !audio.paused, { resumeAt: audio.currentTime || 0 });
+          } else if (!audio.paused && !source) {
+            loudOnPlay();
+          }
+        }
+        if (!graphWanted()) stopMeter();
+      }
+      function cycleStage() {
+        const cur = snap().stage || 'direct';
+        const idx = STAGE_MODES.indexOf(cur);
+        const next = STAGE_MODES[(idx + 1) % STAGE_MODES.length];
+        setStage(next);
+        return next;
+      }
+      /* 零分配实时三频段声学能量采样（供正在播放光学呼吸与谐波丝带按需读取；无界面读取时零开销） */
+      function sampleEnergy() {
+        if (!analyser || !snap().playing || typeof analyser.getByteFrequencyData !== 'function') return { bass: 0, mid: 0, air: 0, rms: 0 };
+        const bins = analyser.frequencyBinCount || 0;
+        if (!(bins > 0)) return { bass: 0, mid: 0, air: 0, rms: 0 };
+        if (!freqBuf || freqBuf.length !== bins) freqBuf = new Uint8Array(bins);
+        try { analyser.getByteFrequencyData(freqBuf); } catch { return { bass: 0, mid: 0, air: 0, rms: 0 }; }
+        const sr = (actx && actx.sampleRate) || 44100;
+        const hzPerBin = sr / (bins * 2);
+        const avgRange = (loHz, hiHz) => {
+          const a = Math.max(1, Math.floor(loHz / hzPerBin));
+          const b = Math.min(bins - 1, Math.max(a + 1, Math.ceil(hiHz / hzPerBin)));
+          let sum = 0;
+          for (let i = a; i < b; i += 1) sum += freqBuf[i];
+          return Math.min(1, sum / ((b - a) * 255));
+        };
+        const bass = avgRange(38, 150);
+        const mid = avgRange(300, 2400);
+        const air = avgRange(4000, 12000);
+        return { bass, mid, air, rms: Math.min(1, bass * 0.5 + mid * 0.35 + air * 0.15) };
+      }
+
       function detachGraph() {
         stopMeter();
+        dropStageBus();
         source = analyser = trim = wave = eqChain = eqBandsLive = null;
       }
 
       /* ── §3.9 图跟着元素走：三个小步 ──
-       * wireOutputs：从分析器到喇叭这一段——补偿增益（均衡器开着且不平就再串一串滤波器）。都是能重建的，每次接回时重建。 */
+       * wireOutputs：从分析器到喇叭这一段——补偿增益（均衡器开着且不平就再串一串滤波器；空间舱开着则经并行湿/干混响总线）。都是能重建的，每次接回时重建。 */
       function wireOutputs() {
         let chain = null;
         let chainErr = null;
         try { chain = eqActive() && eqSupported() ? buildEqChain(snap().eq.bands) : null; } catch (err) { chainErr = err; }
         const g = actx.createGain();
         if (chain) chain.tail.connect(g); else analyser.connect(g);
-        g.connect(actx.destination);
+        wireStageFrom(g);
         if (chain) analyser.connect(chain.head);
         trim = g;
         eqChain = chain;
@@ -1107,6 +1412,7 @@
           eqChain.filters.forEach((f) => { try { f.disconnect(); } catch (e) { /* 同上 */ } });
           try { eqChain.head.disconnect(); } catch (e) { /* 同上 */ }
         }
+        dropStageBus();
         try { if (trim) trim.disconnect(); } catch { /* 同上 */ }
         try { if (analyser) analyser.disconnect(); } catch { /* 同上 */ }
         source = analyser = trim = wave = eqChain = eqBandsLive = null;
@@ -1431,7 +1737,7 @@
         if (!enabled) {
           jobGen += 1; /* §3.8：正在后台量的那一遍作废 */
           flushLoudness();
-          if (!eqActive()) stopMeter();
+          if (!graphWanted()) stopMeter();
           applyTrim(0, 0.3);   // 图还留着（元素接管后回不去），只是不再补
           setLoud({ state: 'idle', gainDb: 0, from: null });
           applyEqChange();
@@ -1921,7 +2227,7 @@
           next = queueIndex + 1;
           if (next >= queue.length) {
             if (repeat === 'all' || !auto) next = 0;
-            else { set({ playing: false }); return; }
+            else { set({ playing: false }); syncAmbienceAudio(false); return; }
           }
         }
         set({ queueIndex: next });
@@ -1948,7 +2254,7 @@
         const cur = snap().track;
         if (cur) report(cur, !auto);
         /* §3.3「播完这首停」：这一首放完就停，不往下走（一次性；听歌记录照常报了） */
-        if (auto && snap().sleepAfter) { wantPlay = false; clearSleep(); set({ playing: false }); return; }
+        if (auto && snap().sleepAfter) { wantPlay = false; clearSleep(); set({ playing: false }); syncAmbienceAudio(false); return; }
         if (auto) {
           /* §3.4 挂着「下一首播放」：先放它（顺序 / 随机都照插，不去问主机的下一首） */
           const up = takeUpNext();
@@ -1973,7 +2279,7 @@
               return;
             }
             const data = await api.playbackNext(cur.id);
-            if (!data || !data.trackId) { set({ playing: false }); return; }
+            if (!data || !data.trackId) { set({ playing: false }); syncAmbienceAudio(false); return; }
             if (data.reason === 'replay' || data.trackId === cur.id) {
               if (audio) { audio.currentTime = 0; startPlaySession(snap().track); const p = audio.play(); if (p && p.catch) p.catch(() => {}); }
               return;
@@ -2239,6 +2545,7 @@
         return ambNodes;
       }
       function syncAmbienceAudio(allowCreate = false) {
+        syncStageTexture();
         const s = snap();
         const kind = resolveAmbienceKind(s.ambience, s.weatherScene);
         if (kind === 'off' || s.muted || disposed) {
@@ -2447,6 +2754,7 @@
         if (spare) { unbind(spare); spare = null; }
         if (audio) { audio.pause(); audio.removeAttribute('src'); audio.load(); }
         set({ track: null, playing: false, loading: false, position: 0, duration: 0, queue: [], queueIndex: -1, source: null, upNext: [], error: null, errorCase: null, rescanning: false, resumable: false });
+        syncStageTexture();
         /* §3.2：停 = 上次的队列和位置一起清掉，重开之后不再摆回来 */
         stopProgress();
         syncHost({ status: 'stopped', position: 0, trackId: null, queue: [], queueFull: [], queueIndex: -1 });
@@ -2565,6 +2873,9 @@
         setEqPreset,
         setFocusMode,
         setAmbience,
+        setStage,
+        cycleStage,
+        sampleEnergy,
         setWeatherScene,
         /* §3.9 曲间衔接：0 = 播完直接接着放；1 / 2 / 3 = 曲末交叉淡入几秒 */
         setCrossfade(sec) {
@@ -2601,7 +2912,7 @@
         kickLoudnessJob,
         rules: Object.freeze({ loudSourceFor, tagToSource, RG_REF_DB, PREMEASURE_MAX_BYTES, kWeightCoefficients, createKWeightFilter, LOUD_K_OFFSET_DB, afterFailure, classifyFailure, hasNextTrack, SKIP_DELAY_MS, wordFill, FINE_CLOCK_MS, MAX_CONSECUTIVE_SKIPS, queueInsertAfter, queueMove, queueRemove, resumeEntry, resumeView, resumeTrack, RESUME_MAX, PROGRESS_MS,
           EQ_FREQS, EQ_MAX_DB, EQ_PRESETS, EQ_CURVE_HZ, eqNormalizeBands, eqIsFlat, eqPresetFor, eqCoefficients, eqResponseDb, eqHeadroomDb,
-          FADE_CHOICES, FADE_STEP_MS, canPreload, predictNextIndex, AMBIENCE_MODES, resolveAmbienceKind }),
+          FADE_CHOICES, FADE_STEP_MS, canPreload, predictNextIndex, AMBIENCE_MODES, resolveAmbienceKind, STAGE_MODES, STAGE_SPECS, STAGE_TEXTURE_RMS, STAGE_TEXTURE_LEVEL_DB, stageTextureGain, buildStageTexture }),
         stop,
         dispose,
       };

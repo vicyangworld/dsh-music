@@ -248,7 +248,7 @@ test('music_control：名字和 panel 对齐；描述写明「两秒内生效、
   assert.match(tool.description, /面板不需要是打开的/)
   assert.match(tool.description, /music_diagnostics/)
   assert.deepEqual([...tool.parameters.properties.action.enum], [...ACTIONS])
-  assert.deepEqual(Object.keys(tool.parameters.properties).sort(), ['action', 'artist', 'query'])
+  assert.deepEqual(Object.keys(tool.parameters.properties).sort(), ['action', 'artist', 'mystery', 'query', 'seekSec'])
   assert.deepEqual(tool.parameters.required, ['action'])
   const bad = await tool.execute({ action: 'remove' })
   assert.equal(bad.ok, false)
@@ -377,5 +377,34 @@ test('main.js 接线：建队列、注册两条路由、停用时收尾、tools 
   assert.match(main, /const control = createControlQueue\(/)
   assert.match(main, /\.\.\.registerControlRoutes\(ctx\.webServer, \{ control, logger \}\)/)
   assert.match(main, /control\.dispose\(\)/)
-  assert.match(main, /tools\.register\(createControlTool\(\{ control, library, diagnostics \}\), \{\}\)/)
+  assert.match(main, /tools\.register\(createControlTool\(\{ control, library, likes, storage, diagnostics \}\), \{\}\)/)
+})
+
+test('music_control 扩展：合并在线可播喜欢池、支持精确 trackId、seekSec 秒数切入与 mystery 盲盒遮面', async () => {
+  const control = fakeControl((entry) => ({ ok: true, track: entry.tracks?.[0] || LIB[0] }))
+  const fakeLikes = {
+    async list() {
+      return {
+        items: [
+          { key: '万能青年旅店::杀死那个石家庄人', title: '杀死那个石家庄人', artist: '万能青年旅店', album: '同名专辑', durationMs: 344000, sources: { netease: { id: '386538' } } },
+        ],
+      }
+    },
+  }
+  const tool = createControlTool({ control, library: fakeLibrary(LIB), likes: fakeLikes })
+
+  // 1) 点播仅存在于在线喜欢列表的曲目
+  const onlineOut = await tool.execute({ action: 'play', query: '石家庄人', seekSec: 65 })
+  assert.equal(onlineOut.ok, true)
+  assert.equal(control.calls[0].trackId, 'online:netease:386538')
+  assert.equal(control.calls[0].seekSec, 65)
+  assert.equal(control.calls[0].tracks[0].audioUrl, '/dsh-music/stream?provider=netease&id=386538')
+  assert.match(onlineOut.text, /已跳至 1:05 切入/)
+
+  // 2) 精确 trackId 直达 + mystery 盲盒试听不剧透歌名
+  const blindOut = await tool.execute({ action: 'play', query: 'online:netease:386538', seekSec: 30, mystery: true })
+  assert.equal(blindOut.ok, true)
+  assert.equal(control.calls[1].mystery, true)
+  assert.match(blindOut.text, /盲盒试听（已跳至 0:30 切入）/)
+  assert.doesNotMatch(blindOut.text, /杀死那个石家庄人/)
 })

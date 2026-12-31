@@ -385,6 +385,8 @@ export function registerRoutes(webServer, { library, playback, storage, logger }
             kind: str(body.kind, 32) ?? 'unknown',
             event: str(body.event, 64),
             view: str(body.view, 32),
+            section: str(body.section, 32),
+            client: str(body.client, 64),
             message: str(body.message, 4000),
             stack: str(body.stack, 8000),
             componentStack: str(body.componentStack, 8000),

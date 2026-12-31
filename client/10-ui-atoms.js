@@ -154,8 +154,8 @@
       else h = ((r - g) / 255 / d + 4) * 60;
       return [h, s, l];
     }
-    /* 纯函数：RGBA 像素（Uint8ClampedArray 或数组）→ 'hsl(h s% l%)' 或 null */
-    function accentFromPixels(rgba) {
+    /* 纯函数：RGBA 像素 → 三锚点光学调色板 { primary, secondary, deep } 或 null；accentFromPixels 直接复用主光色 */
+    function paletteFromPixels(rgba) {
       const count = Math.floor(((rgba && rgba.length) || 0) / 4);
       if (!(count >= 1)) return null;
       const weight = new Array(ACCENT_BUCKETS).fill(0);
@@ -164,39 +164,88 @@
       const tally = new Array(ACCENT_BUCKETS).fill(0);
       const cosSum = new Array(ACCENT_BUCKETS).fill(0);
       const sinSum = new Array(ACCENT_BUCKETS).fill(0);
-      let used = 0;
-      let satMax = 0;
+      let used = 0, satMax = 0;
       for (let p = 0; p < count; p++) {
         const o = p * 4;
-        if (rgba[o + 3] < 128) continue; /* 透明的丢掉 */
+        if (rgba[o + 3] < 128) continue;
         const [hue, sat, lig] = rgbToHsl(rgba[o], rgba[o + 1], rgba[o + 2]);
-        if (lig < 0.06 || lig > 0.96) continue; /* 纯黑 / 纯白的底不算颜色 */
-        const bucket = Math.min(ACCENT_BUCKETS - 1, Math.floor(hue / (360 / ACCENT_BUCKETS)));
-        weight[bucket] += 0.2 + sat * (1 - Math.abs(lig - 0.5));
-        satSum[bucket] += sat;
-        ligSum[bucket] += lig;
-        tally[bucket] += 1;
+        if (lig < 0.06 || lig > 0.96) continue;
+        const b = Math.min(ACCENT_BUCKETS - 1, Math.floor(hue / (360 / ACCENT_BUCKETS)));
+        weight[b] += 0.2 + sat * (1 - Math.abs(lig - 0.5));
+        satSum[b] += sat; ligSum[b] += lig; tally[b] += 1;
         const rad = (hue * Math.PI) / 180;
-        cosSum[bucket] += Math.cos(rad);
-        sinSum[bucket] += Math.sin(rad);
+        cosSum[b] += Math.cos(rad); sinSum[b] += Math.sin(rad);
         used += 1;
         if (sat > satMax) satMax = sat;
       }
-      if (!used || satMax < 0.18) return null; /* 黑白 / 灰封面：不染色 */
+      if (!used || satMax < 0.18) return null;
+      const hueOf = (b) => Math.round(Math.atan2(sinSum[b], cosSum[b]) * (180 / Math.PI) + 360) % 360;
+      const dist = (a, b) => { const d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; };
       let best = 0;
-      for (let bucket = 1; bucket < ACCENT_BUCKETS; bucket++) if (weight[bucket] > weight[best]) best = bucket;
-      /* 桶内取圆均值（cos / sin 各自求和再 atan2）：纯红落在 0°，不会被推到桶中心（10°） */
-      const hue = Math.round(Math.atan2(sinSum[best], cosSum[best]) * (180 / Math.PI) + 360) % 360;
-      const sat = Math.max(0.35, Math.min(0.8, (satSum[best] / tally[best]) * 1.15));
-      const lig = Math.max(0.42, Math.min(0.62, ligSum[best] / tally[best]));
-      return 'hsl(' + hue + ' ' + Math.round(sat * 100) + '% ' + Math.round(lig * 100) + '%)';
+      for (let b = 1; b < ACCENT_BUCKETS; b++) if (weight[b] > weight[best]) best = b;
+      const h1 = hueOf(best);
+      const s1 = Math.max(0.35, Math.min(0.8, (satSum[best] / tally[best]) * 1.15));
+      const l1 = Math.max(0.42, Math.min(0.62, ligSum[best] / tally[best]));
+      let second = -1, best2 = 0;
+      for (let b = 0; b < ACCENT_BUCKETS; b++) {
+        if (!tally[b] || b === best) continue;
+        if (dist(hueOf(b), h1) >= 36 && weight[b] > best2) { best2 = weight[b]; second = b; }
+      }
+      const h2 = second >= 0 ? hueOf(second) : (h1 + 34) % 360;
+      const s2 = second >= 0 ? Math.max(0.34, Math.min(0.76, (satSum[second] / tally[second]) * 1.08)) : Math.max(0.32, s1 * 0.86);
+      const l2 = second >= 0 ? Math.max(0.4, Math.min(0.6, ligSum[second] / tally[second])) : Math.max(0.36, l1 - 0.06);
+      const h3 = (h1 + 335) % 360;
+      return {
+        primary: 'hsl(' + h1 + ' ' + Math.round(s1 * 100) + '% ' + Math.round(l1 * 100) + '%)',
+        secondary: 'hsl(' + h2 + ' ' + Math.round(s2 * 100) + '% ' + Math.round(l2 * 100) + '%)',
+        deep: 'hsl(' + h3 + ' ' + Math.round(Math.min(0.54, s1 * 0.72) * 100) + '% 18%)',
+      };
+    }
+    function accentFromPixels(rgba) {
+      const p = paletteFromPixels(rgba);
+      return p ? p.primary : null;
+    }
+    function trimScaleFromPixels(pixels) {
+      if (!pixels || pixels.length < ACCENT_SIDE * ACCENT_SIDE * 4) return 1;
+      const S = ACCENT_SIDE;
+      const at = (x, y) => (y * S + x) * 4;
+      let cSum = 0, cCnt = 0;
+      for (let y = 4; y < S - 4; y++) for (let x = 4; x < S - 4; x++) {
+        const o = at(x, y); if (pixels[o + 3] < 200) continue;
+        cSum += pixels[o] * 0.299 + pixels[o + 1] * 0.587 + pixels[o + 2] * 0.114; cCnt++;
+      }
+      if (!cCnt) return 1;
+      const cLum = cSum / cCnt;
+      const match = (v, idx, w) => {
+        let hit = 0;
+        for (let t = 0; t < S; t++) {
+          const o = v ? at(idx, t) : at(t, idx), r = pixels[o], g = pixels[o + 1], b = pixels[o + 2];
+          if (pixels[o + 3] >= 200 && (w ? r >= 230 && g >= 230 && b >= 230 : r <= 14 && g <= 14 && b <= 14)) hit++;
+        }
+        return hit / S >= 0.85;
+      };
+      let best = 0;
+      for (const w of [true, false]) {
+        if ((w && cLum > 215) || (!w && cLum < 40)) continue;
+        for (const v of [true, false]) {
+          let k = 0;
+          for (let i = 0; i < 3; i++) { if (match(v, i, w) && match(v, S - 1 - i, w)) k = i + 1; else break; }
+          if (k > best) best = k;
+        }
+      }
+      return best ? Math.min(1.42, Number(((S / (S - 2 * best)) * 1.03).toFixed(3))) : 1;
     }
     function createCoverAccent() {
       const cache = new Map(); /* url → Promise<string|null>；null（灰图 / 读不出来）也记着，不反复试 */
       const done = new Map(); /* url → 已经算出来的 string|null：同步可取，换回听过的歌不用再等一帧 */
+      const pals = new Map(); /* url → { primary, secondary, deep } | null */
+      const trims = new Map(); /* url → 安全裁切倍率（1 = 无留边） */
       let sampler = null;
       const trim = () => {
-        while (done.size > ACCENT_CACHE_MAX) done.delete(done.keys().next().value);
+        while (done.size > ACCENT_CACHE_MAX) {
+          const k = done.keys().next().value;
+          done.delete(k); pals.delete(k); trims.delete(k);
+        }
       };
       /* 默认采样器：Image → 16×16 canvas → getImageData。cors=true 先按跨源规范取（对方给了 CORS 头才读得出来） */
       function canvasSample(url, cors) {
@@ -231,14 +280,20 @@
         if (!key) return Promise.resolve(null);
         if (done.has(key)) return Promise.resolve(done.get(key));
         if (cache.has(key)) return cache.get(key);
-        const job = sample(key).then((pixels) => accentFromPixels(pixels)).catch(() => null)
+        const job = sample(key).then((pixels) => {
+          trims.set(key, trimScaleFromPixels(pixels));
+          pals.set(key, paletteFromPixels(pixels));
+          return accentFromPixels(pixels);
+        }).catch(() => { pals.set(key, null); return null; })
           .then((color) => { done.set(key, color || null); cache.delete(key); trim(); return color || null; });
         cache.set(key, job);
         if (cache.size > ACCENT_CACHE_MAX) cache.delete(cache.keys().next().value);
         return job;
       }
       const peek = (url) => done.get(String(url || '')); /* 没算过 → undefined；算过 → string | null */
-      return Object.freeze({ pick, peek, quantize: accentFromPixels, setSampler: (fn) => { sampler = typeof fn === 'function' ? fn : null; } });
+      const peekPalette = (url) => pals.get(String(url || '')) || null;
+      const trimOf = (url) => trims.get(String(url || '')) || 1;
+      return Object.freeze({ pick, peek, peekPalette, trim: trimOf, quantize: accentFromPixels, paletteFromPixels, setSampler: (fn) => { sampler = typeof fn === 'function' ? fn : null; } });
     }
     /* 当前这张封面的强调色（歌词条 / 正在播放页 / 迷你条共用）：算过的当场就有（peek），没算过先返回空、算出来再重渲染。
      * 状态按封面地址记：换歌后旧颜色不跟着走；这张封面以前算过 → 当场就用，不闪一下主题色。 */
@@ -258,14 +313,16 @@
       return got.url === url ? got.color : known(url);
     }
 
-    function Cover({ track, size, className }) {
+    function Cover({ track, size, className, trim }) {
       const [failed, setFailed] = useState(false);
       const id = track && track.id;
       useEffect(() => { setFailed(false); }, [id]);
       const url = track && track.coverUrl && !failed ? resolveUrl(track.coverUrl) : null;
       // With `size`, dimensions are inline; without it, a CSS class owns them
       // (the now-playing hero shrinks through a container query).
-      const style = size ? { width: size, height: size } : undefined;
+      const style = size
+        ? (trim > 1 ? { width: size, height: size, '--dshm-cover-scale': String(trim) } : { width: size, height: size })
+        : (trim > 1 ? { '--dshm-cover-scale': String(trim) } : undefined);
       const glyph = size ? Math.max(14, Math.round(size * 0.4)) : 64;
       return h('div', { className: cx('dshm-cover', className), style },
         url

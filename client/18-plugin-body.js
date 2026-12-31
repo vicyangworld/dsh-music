@@ -13,6 +13,7 @@
       const MIN_GAP_MS = 1000;
       let stopped = false;
       let running = null;
+      let workflowAutoFocus = false;
       /* 这一扇窗口的固定标识：广播类动作（暂停 / 切歌）同一扇只给一次，刷新页面也算同一扇 */
       let cid = '';
       try { cid = String(sessionStorage.getItem('dshm-control-cid') || ''); } catch { cid = ''; }
@@ -43,29 +44,61 @@
       };
       /* 点下播放，等它出声或出错（settleMs 内）。上一首还在放时 playing 本来就是 true：只认「这一次之后」新出的声
        * （播放器每收到一次 playing 事件给 soundSeq +1），不拿旧状态交差 */
-      async function playSettled(start, extra) {
+      async function playSettled(start, extra, seekSec) {
         const before = snap().soundSeq || 0;
         await Promise.resolve().then(start).catch(() => { /* 装载自己出的错会落在 errorCase 里 */ });
         await until(() => (snap().soundSeq || 0) > before || snap().errorCase, settleMs);
-        return verdict((snap().soundSeq || 0) > before, extra);
+        const res = verdict((snap().soundSeq || 0) > before, extra);
+        if (res.ok && Number.isFinite(seekSec) && seekSec > 0 && typeof player.seek === 'function') {
+          try { player.seek(seekSec); } catch { /* ignore */ }
+        }
+        return res;
+      }
+      function hydrateActionTrack(id, byId, extraById) {
+        if (!id) return null;
+        if (byId && byId.has(id)) return byId.get(id);
+        const raw = extraById && extraById.get(id);
+        const online = parseOnlineTrackIdClient(id);
+        if (!raw && !online) return null;
+        const audioUrl = (raw && raw.audioUrl) || (online && online.audioUrl) || null;
+        if (!audioUrl) return null;
+        return {
+          id,
+          title: (raw && raw.title) || '',
+          artist: (raw && raw.artist) || '',
+          album: (raw && raw.album) || '',
+          duration: (raw && Number(raw.duration) > 0) ? Number(raw.duration) : 0,
+          coverUrl: (raw && raw.coverUrl) || null,
+          audioUrl,
+          ...(online ? { onlineSource: online.onlineSource, provider: online.provider, platformId: online.id } : {}),
+        };
       }
       async function execute(action) {
         const kind = action && action.action;
         if (kind === 'play') {
+          const seekSec = Number.isFinite(Number(action.seekSec)) && Number(action.seekSec) > 0 ? Number(action.seekSec) : 0;
           if (!action.trackId) {
             const s = snap();
-            if (s.playing) return { ok: true, track: pack(s.track) }; /* 已经在放：照放，不反过来暂停 */
-            if (s.track) return playSettled(() => player.toggle(), { resumed: true }); /* 暂停着的 / 摆回来的那一首：接着放 */
+            if (s.playing) {
+              if (seekSec > 0 && typeof player.seek === 'function') player.seek(seekSec);
+              return { ok: true, track: pack(s.track) }; /* 已经在放：照放，不反过来暂停 */
+            }
+            if (s.track) return playSettled(() => player.toggle(), { resumed: true }, seekSec); /* 暂停着的 / 摆回来的那一首：接着放 */
             const list = await readyTracks();
-            if (!list.length) return { ok: false, reason: 'empty-library' };
-            return playSettled(() => player.playAll(list)).then((r) => (r.ok ? { ...r, shuffle: true } : r));
+            if (list.length) return playSettled(() => player.playAll(list), undefined, seekSec).then((r) => (r.ok ? { ...r, shuffle: true } : r));
+            const fbRaw = Array.isArray(action.fallbackTracks) ? action.fallbackTracks : [];
+            const fbMap = new Map(fbRaw.filter((x) => x && x.id).map((x) => [x.id, x]));
+            const fbTracks = fbRaw.map((x) => hydrateActionTrack(x && x.id, null, fbMap)).filter(Boolean);
+            if (!fbTracks.length) return { ok: false, reason: 'empty-library' };
+            return playSettled(() => player.playTracks(fbTracks, 0), { shuffle: true }, seekSec);
           }
           const byId = new Map((await readyTracks()).map((t) => [t.id, t]));
-          const first = byId.get(action.trackId);
+          const extraById = new Map((Array.isArray(action.tracks) ? action.tracks : []).filter((x) => x && x.id).map((x) => [x.id, x]));
+          const first = hydrateActionTrack(action.trackId, byId, extraById);
           if (!first) return { ok: false, reason: 'missing' };
-          const queue = (Array.isArray(action.queue) ? action.queue : [action.trackId]).map((id) => byId.get(id)).filter(Boolean);
+          const queue = (Array.isArray(action.queue) ? action.queue : [action.trackId]).map((id) => hydrateActionTrack(id, byId, extraById)).filter(Boolean);
           if (!queue.some((t) => t.id === first.id)) queue.unshift(first);
-          return playSettled(() => player.playTracks(queue, queue.findIndex((t) => t.id === first.id), action.source ? { source: action.source } : undefined));
+          return playSettled(() => player.playTracks(queue, queue.findIndex((t) => t.id === first.id), action.source ? { source: action.source } : undefined), undefined, seekSec);
         }
         if (kind === 'pause') {
           if (!snap().playing) return { ok: false, reason: 'not-playing' };
@@ -97,6 +130,20 @@
             if (stopped) return;
             if (action && action.action === 'duck') { /* §3.6：主机登记簿的状态变了，不用回执 */
               player.setHostDuck(action.duck);
+              continue;
+            }
+            if (action && action.action === 'workflow-focus') { /* Phase 3：子代理并发脉搏伴飞，仅调节专注视觉态，绝不自动切歌 */
+              const pulseOn = readPrefs().workflowPulse !== false;
+              if (pulseOn && player.setFocusMode) {
+                const ps = snap();
+                if (action.active && ps.playing && !ps.focusMode) {
+                  workflowAutoFocus = true;
+                  player.setFocusMode(true);
+                } else if (!action.active && workflowAutoFocus) {
+                  workflowAutoFocus = false;
+                  if (ps.focusMode) player.setFocusMode(false);
+                }
+              }
               continue;
             }
             let result;
@@ -287,6 +334,8 @@
         composerControls: savedPrefs.composerControls === true,
         /* 借鉴清单 §3.7 第 5 步：聊天输入框上方的歌词条（设置里可开，默认关） */
         composerLyrics: savedPrefs.composerLyrics === true,
+        /* AI-Native 工作流心流伴飞（默认开，可在设置页关闭） */
+        workflowPulse: savedPrefs.workflowPulse !== false,
         /* 导航历史栈：返回 = 回到刚才的地方（不再写死「返回推荐」/「返回曲库」） */
         navStack: [],
         /* 三十六期：首启流程未完成——完成 / 跳过之前，任何导航（页签、迷你条、播放栏、唱片抽屉的遮罩与 X、Esc）都不能把人带离设置页；
@@ -308,9 +357,10 @@
         },
         onClientKey: (key) => {
           if (key === 'dsh-music.prefs') {
-            ui.set({ bg: 'logo', miniHidden: false, miniCollapsed: false, fishStyle: 'classic', nowMotion: 'dock', quietWeather: false, noTint: false, weatherCity: null, weatherNow: null, snowUntil: 0, weatherCover: null });
+            ui.set({ bg: 'logo', miniHidden: false, miniCollapsed: false, fishStyle: 'classic', nowMotion: 'dock', quietWeather: false, noTint: false, workflowPulse: true, weatherCity: null, weatherNow: null, snowUntil: 0, weatherCover: null });
             if (player.setFocusMode) player.setFocusMode(false);
             if (player.setAmbience) player.setAmbience('off');
+            if (player.setStage) player.setStage('direct');
             notifyLyricPrefs();
           }
           if (key === 'dsh-music.loudness') player.forgetLoudness();
@@ -477,7 +527,10 @@
       /* slot 入口：先包边界，再把壳层传来的全部 props（含 useXxx hooks）原样交给 MusicPanel。 */
       function ViewReporter({ useUi }) {
         const view = useUi((s) => s.view);
-        useEffect(() => { report({ kind: 'event', event: 'view', view }); }, [view]);
+        const section = useUi((s) => s.settingsSection);
+        /* client 标记跟着每次页签上报：外观页 #310 修在「选择器必须每次渲染都调」之后，
+           日志里出现 fix-hooks-310 才说明这份会话加载的是修好的客户端，而不是崩溃前的旧包。 */
+        useEffect(() => { report({ kind: 'event', event: 'view', view, section: view === 'settings' ? (section || 'sync') : undefined, client: 'fix-hooks-310' }); }, [view, section]);
         return null;
       }
       const PanelRoot = hasReactComponent ? class PanelRoot extends React.Component {
@@ -1060,10 +1113,253 @@
         }),
       }, ComposerLyricsRoot)), 'dsh-music: composer lyrics');
 
+      /* Phase 2a：输入框 `@music` 零税引用芯片（仅用户点名发送时按需拉取最新歌词/画像快照，日常零 Token 税） */
+      const triggerSource = {
+        trigger: '@',
+        name: 'dsh-music',
+        order: 20,
+        async candidates(_session, req) {
+          if (req && req.quoted === true) return [];
+          const q = String((req && req.query) || '').trim().toLowerCase();
+          const defs = [
+            { name: 'music:now', value: 'now', label: t('trigNowLabel'), description: t('trigNowDesc'), section: t('trigSection'), kw: 'music now playing song lyric 音乐 正在播放 歌曲 歌词' },
+            { name: 'music:taste', value: 'taste', label: t('trigTasteLabel'), description: t('trigTasteDesc'), section: t('trigSection'), kw: 'music taste profile history 音乐 口味 画像 听歌 历史' },
+            { name: 'music:amber', value: 'amber', label: t('trigAmberLabel'), description: t('trigAmberDesc'), section: t('trigSection'), kw: 'music amber quote bookmark 音乐 声音琥珀 书签 金句' },
+          ];
+          return defs
+            .filter((d) => !q || d.name.includes(q) || (d.label || '').toLowerCase().includes(q) || (d.description || '').toLowerCase().includes(q) || d.kw.includes(q))
+            .map(({ kw, ...item }) => item);
+        },
+        onPick({ candidate }) {
+          const ref = (candidate && candidate.value) || 'now';
+          return {
+            insert: {
+              source: 'dsh-music',
+              ref,
+              label: '♪ ' + ((candidate && candidate.label) || ('music:' + ref)),
+              clipboardText: '@' + ((candidate && candidate.name) || ('music:' + ref)),
+            },
+          };
+        },
+        lexicon() { return ['music:now', 'music:taste', 'music:amber']; },
+        codec: {
+          clipboardText(ref) { return '@music:' + (ref || 'now'); },
+          async serialize(ref, signal) {
+            const key = ref || 'now';
+            try {
+              const res = await api.agentSnapshot(key, signal);
+              if (res && typeof res.serialized === 'string' && res.serialized) return res.serialized;
+            } catch { /* 离线或主机尚未就绪时回退客户端热快照 */ }
+            const ps = player.source.getSnapshot();
+            const tr = ps && ps.track;
+            const line = tr ? ('正在聆听：《' + (tr.title || '') + '》— ' + (tr.artist || '')) : '当前没有正在播放的曲目。';
+            return '<music_context ref="' + key + '">\n' + line + '\n</music_context>';
+          },
+        },
+      };
+      ctx.effect(() => {
+        let off = null;
+        let offInj = null;
+        const mount = (svc) => {
+          if (off || !svc || typeof svc.registerSource !== 'function') return;
+          try { off = svc.registerSource(triggerSource); } catch { /* ignore duplicate */ }
+        };
+        const direct = (typeof ctx.get === 'function' ? ctx.get('inputTriggers') : null) || ctx.inputTriggers;
+        if (direct) mount(direct);
+        else if (typeof ctx.inject === 'function') {
+          offInj = ctx.inject(['inputTriggers'], (c) => mount((typeof c.get === 'function' ? c.get('inputTriggers') : null) || c.inputTriggers));
+        }
+        return () => {
+          if (typeof off === 'function') { try { off(); } catch { /* ignore */ } }
+          if (typeof offInj === 'function') { try { offInj(); } catch { /* ignore */ } }
+        };
+      }, 'dsh-music: @music input triggers');
+
+      /* Phase 2b：对话流内 `/dj` 与 `/amber` 斜杠命令交互卡片（conversation.chat.commandview） */
+      function playableFromCardItem(it) {
+        if (!it || (!it.id && !it.trackId)) return null;
+        const id = it.id || it.trackId;
+        const libTr = (library.source.getSnapshot().tracks || []).find((x) => x && x.id === id);
+        if (libTr) return libTr;
+        const online = parseOnlineTrackIdClient(id);
+        const audioUrl = it.audioUrl || (online && online.audioUrl) || (!String(id).startsWith('online:') ? '/dsh-music/audio/' + encodeURIComponent(id) : null);
+        if (!audioUrl) return null;
+        return {
+          id,
+          title: it.title || '',
+          artist: it.artist || '',
+          album: it.album || '',
+          duration: Number(it.duration) > 0 ? Number(it.duration) : (Number(it.durationMs) > 0 ? Math.round(Number(it.durationMs) / 1000) : 0),
+          coverUrl: it.coverUrl || (!online ? '/dsh-music/cover/' + encodeURIComponent(id) : null),
+          audioUrl,
+          ...(online ? { onlineSource: online.onlineSource, provider: online.provider, platformId: online.id } : {}),
+        };
+      }
+      function DjCommandCard(props) {
+        const cmd = props && props.node;
+        const outcome = cmd && cmd.outcome;
+        const useP = props.usePlayer || (typeof props.player === 'function' ? props.player : null);
+        const curTrack = useP ? useP((s) => s.track) : null;
+        const playing = useP ? useP((s) => !!s.playing) : false;
+        const parsed = parseCommandCardEnvelope(outcome && outcome.text);
+        const card = parsed.card;
+        const items = (card && Array.isArray(card.items)) ? card.items : [];
+        const playableList = items.map(playableFromCardItem).filter(Boolean);
+        return h(ComposerBoundary, { slot: 'conversation.chat.commandview' },
+          h('div', { className: 'dshm-cmdcard', 'data-dshm-cmd': 'dj' },
+            h('div', { className: 'dshm-cmdcard-head' },
+              h('div', { className: 'dshm-cmdcard-title' },
+                h(IconNote, { size: 15 }),
+                h('span', null, (card && card.title) || ('/dj ' + String((cmd && cmd.args) || '').trim()).trim())),
+              card && card.playlistId
+                ? h('button', {
+                  type: 'button', className: 'dshm-chipbtn',
+                  onClick: safeCall(() => {
+                    playlistsService.load();
+                    openView('library', { libTabWish: 'playlists', playlistOpenId: card.playlistId });
+                    if (ctx.layout && ctx.layout.selectPanel) ctx.layout.selectPanel(PANEL_ID);
+                  }, 'conversation.chat.commandview'),
+                }, t('cmdOpenPlaylist'))
+                : null),
+            parsed.cleanText ? h('p', { className: 'dshm-cmdcard-desc' }, parsed.cleanText) : null,
+            playableList.length ? h('div', { className: 'dshm-cmdcard-list' }, playableList.map((tr, idx) => {
+              const isCur = !!(curTrack && curTrack.id === tr.id);
+              const rawIt = items[idx] || {};
+              return h('button', {
+                key: tr.id + ':' + idx, type: 'button', className: 'dshm-cmdcard-row',
+                onClick: safeCall(() => {
+                  player.playTracks(playableList, idx, card && card.playlistId ? { source: { kind: 'playlist', id: card.playlistId, title: card.title } } : undefined);
+                }, 'conversation.chat.commandview'),
+              },
+                h('span', { className: 'dshm-cmdcard-row-main' },
+                  isCur && playing ? h(EqBars, { playing: true }) : h(IconPlay, { size: 12 }),
+                  h('span', { className: 'dshm-cmdcard-row-name' }, (tr.title || t('untitled')) + (tr.artist ? ' — ' + tr.artist : ''))),
+                rawIt.reason ? h('span', { className: 'dshm-cmdcard-row-sub' }, rawIt.reason) : null);
+            })) : null));
+      }
+      function AmberCommandCard(props) {
+        const cmd = props && props.node;
+        const outcome = cmd && cmd.outcome;
+        const parsed = parseCommandCardEnvelope(outcome && outcome.text);
+        const card = parsed.card;
+        const item = card && card.item;
+        const replayTr = item && item.trackId ? playableFromCardItem({ id: item.trackId, title: item.title, artist: item.artist, album: item.album, coverUrl: item.coverUrl }) : null;
+        return h(ComposerBoundary, { slot: 'conversation.chat.commandview' },
+          h('div', { className: 'dshm-cmdcard dshm-cmdcard-amber', 'data-dshm-cmd': 'amber' },
+            h('div', { className: 'dshm-cmdcard-head' },
+              h('div', { className: 'dshm-cmdcard-title' },
+                h(IconAmber, { size: 15 }),
+                h('span', null, item ? ((item.title || '') + (item.artist ? ' · ' + item.artist : '')) : t('amberTitle'))),
+              h('div', { style: { display: 'flex', gap: '6px' } },
+                replayTr ? h('button', {
+                  type: 'button', className: 'dshm-chipbtn',
+                  onClick: safeCall(() => {
+                    player.playTracks([replayTr], 0);
+                    if (Number.isFinite(item.timeSec) && item.timeSec > 0 && player.seek) {
+                      setTimeout(() => { try { player.seek(item.timeSec); } catch {} }, 240);
+                    }
+                  }, 'conversation.chat.commandview'),
+                }, h(IconPlay, { size: 11 }), t('cmdReplayMoment')) : null,
+                h('button', {
+                  type: 'button', className: 'dshm-chipbtn',
+                  onClick: safeCall(() => {
+                    amberService.load();
+                    openView('history');
+                    if (ctx.layout && ctx.layout.selectPanel) ctx.layout.selectPanel(PANEL_ID);
+                  }, 'conversation.chat.commandview'),
+                }, t('cmdOpenAmber')))),
+            item && item.lyric ? h('blockquote', { className: 'dshm-cmdcard-quote' }, '「' + item.lyric + '」') : null,
+            item && item.note ? h('p', { className: 'dshm-cmdcard-desc' }, item.note) : (parsed.cleanText ? h('p', { className: 'dshm-cmdcard-desc' }, parsed.cleanText) : null)));
+      }
+      ctx.effect(() => ctx.slots.inject('conversation.chat.commandview', () => {
+        const offDj = ctx.slots.register({
+          name: 'conversation.chat.commandview', key: 'dj', locale: NS,
+          inject: () => ({ player, hooks: { player: player.source } }),
+        }, DjCommandCard);
+        const offAmber = ctx.slots.register({
+          name: 'conversation.chat.commandview', key: 'amber', locale: NS,
+          inject: () => ({ player, hooks: { player: player.source } }),
+        }, AmberCommandCard);
+        return () => { if (typeof offDj === 'function') offDj(); if (typeof offAmber === 'function') offAmber(); };
+      }), 'dsh-music: command cards');
+
+      /* Phase 3：长回合收官微胶囊（conversation.chat.turnTail，单轮 >= 5 分钟正常结束时温和呈现，绝不自动切歌） */
+      const dismissedTailTurns = new Set();
+      function MusicTurnTailCapsule(props) {
+        const useU = props.useUi || (typeof props.ui === 'function' ? props.ui : null);
+        const useP = props.usePlayer || (typeof props.player === 'function' ? props.player : null);
+        const pulseOn = useU ? useU((s) => s.workflowPulse !== false) : true;
+        const track = useP ? useP((s) => s.track) : null;
+        const playing = useP ? useP((s) => !!s.playing) : false;
+        const [closed, setClosed] = useState(false);
+        const turn = props && props.turn;
+        if (!pulseOn || closed || !turn || turn.status !== 'closed') return null;
+        const reason = turn.end && turn.end.data && turn.end.data.reason && turn.end.data.reason.kind;
+        if (reason === 'aborted' || reason === 'interrupted' || reason === 'error') return null;
+        const elapsedMs = (turn.start && turn.end && Number.isFinite(turn.end.time - turn.start.time)) ? (turn.end.time - turn.start.time) : 0;
+        if (elapsedMs < 5 * 60 * 1000) return null;
+        const turnKey = String(props.seq != null ? props.seq : (turn.end && turn.end.time) || '');
+        if (turnKey && dismissedTailTurns.has(turnKey)) return null;
+        const mins = Math.max(5, Math.round(elapsedMs / 60000));
+        return h(ComposerBoundary, { slot: 'conversation.chat.turnTail' },
+          h('div', { className: 'dshm-turntail', role: 'region', 'data-dshm-turntail': mins },
+            h(IconNote, { size: 13 }),
+            h('span', null, fmt(t('tailRitualText'), { mins })),
+            h('button', {
+              type: 'button', className: 'dshm-turntail-act',
+              onClick: safeCall(async () => {
+                if (playing) {
+                  if (player.setFocusMode) player.setFocusMode(false);
+                  return;
+                }
+                if (track) { player.toggle(); return; }
+                const libList = library.source.getSnapshot().tracks || [];
+                if (libList.length) { player.playAll(libList); return; }
+                const likeItems = (likesService.source.getSnapshot().items || []);
+                for (const it of likeItems) {
+                  const srcs = it && it.sources;
+                  const prov = srcs && ['netease', 'qq', 'qishui'].find((k) => srcs[k] && srcs[k].id != null);
+                  if (prov) {
+                    const pid = String(srcs[prov].id);
+                    player.playTracks([{
+                      id: 'online:' + prov + ':' + pid, title: it.title || '', artist: it.artist || '', album: it.album || '',
+                      duration: it.durationMs ? Math.round(it.durationMs / 1000) : 0, coverUrl: it.coverUrl || null,
+                      audioUrl: '/dsh-music/stream?provider=' + encodeURIComponent(prov) + '&id=' + encodeURIComponent(pid),
+                      onlineSource: { provider: prov, id: pid }, provider: prov, platformId: pid,
+                    }], 0);
+                    return;
+                  }
+                }
+              }, 'conversation.chat.turnTail'),
+            }, h(IconPlay, { size: 11 }), t('tailPlayCheers')),
+            track ? h('button', {
+              type: 'button', className: 'dshm-turntail-act',
+              onClick: safeCall(async () => {
+                const ps = player.source.getSnapshot();
+                await amberService.add({
+                  trackId: track.id || null, title: track.title || '', artist: track.artist || '', album: track.album || '',
+                  coverUrl: track.coverUrl || null, lyric: '正在聆听《' + (track.title || '') + '》',
+                  timeSec: Math.round((Number(ps.position) || 0) * 10) / 10, note: fmt(t('tailRitualText'), { mins }), source: 'turn-tail',
+                });
+                ui.set({ toast: { kind: 'queue', text: t('amberSaved'), at: Date.now() } });
+              }, 'conversation.chat.turnTail'),
+            }, h(IconAmber, { size: 11 }), t('tailSaveAmber')) : null,
+            h('button', {
+              type: 'button', className: 'dshm-turntail-close', title: t('closeBtn'), 'aria-label': t('closeBtn'),
+              onClick: safeCall(() => { if (turnKey) dismissedTailTurns.add(turnKey); setClosed(true); }, 'conversation.chat.turnTail'),
+            }, h(IconClose, { size: 11 }))));
+      }
+      ctx.effect(() => ctx.slots.inject('conversation.chat.turnTail', () => ctx.slots.register({
+        name: 'conversation.chat.turnTail',
+        id: 'dsh-music.turn-tail',
+        locale: NS,
+        inject: () => ({ player, ui, hooks: { player: player.source, ui } }),
+      }, MusicTurnTailCapsule)), 'dsh-music: turn-tail ritual');
+
       /* 启动心跳：记录壳层实际看到的 main 入口（排查「点侧栏空白」时区分：入口没注册 / 入口被 abdicate / 渲染抛错）。 */
       try {
         const entriesMain = typeof ctx.slots.entries === 'function' ? ctx.slots.entries('main').map((e) => (e.options && e.options.key) || '?') : null;
-        report({ kind: 'event', event: 'boot', detail: { entriesMain, react: React.version, hasLayout: !!(ctx.layout && ctx.layout.selectPanel) } });
+        report({ kind: 'event', event: 'boot', client: 'fix-hooks-310', detail: { entriesMain, react: React.version, hasLayout: !!(ctx.layout && ctx.layout.selectPanel), client: 'fix-hooks-310' } });
       } catch { /* ignore */ }
       /* 自检（一次性）：主机数据目录存在 SELF_CHECK_NOW 标志时，等收藏列表加载完，挑一首「来源是扫描记录对象」
        * 的收藏曲目静默加载到播放器，再切到「正在播放」页并选中面板。

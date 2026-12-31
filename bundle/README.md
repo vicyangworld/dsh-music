@@ -4,6 +4,7 @@
 
 ## 功能
 
+- **AI-Native 进阶（0.9.1）**：`music_context` 新增 `lyricQuery` 跨本地歌词库按意象 / 台词寻宝（带 `seekSec` 高光切入点）；`music_curate` 支持 `recall → commit` 两阶段故事歌单编排并可纳入已核实的在线喜欢曲目；`music_control` 支持 `seekSec` 与 `mystery` 盲盒试听。聊天输入框支持 `@music:now / taste / amber` 引用芯片，`/dj`、`/amber` 斜杠命令在对话内渲染迷你歌单 / 暖纸琥珀卡；子代理并发时自动专注伴飞，长回合收官在对话尾给出不打断播放的轻胶囊。新增 `direct / vinyl / hall / car` 四档零素材 Web Audio 声学空间舱、全屏暗房剧场态（唱片 / 巨幕歌词切换、`Esc` 退出）与 2027 丁未羊年「岁华」浅 / 暗红金限定主题（双宫灯、贺岁横幅、黑胶鎏金环、小蓝鱼新春福帽与「红笺」书页皮肤）。
 - **视觉提纯（0.8.34，`docs/DESIGN.md`）**：深色「正在播放」封面供色 + 象牙中性主控与歌词景深（Suno 式聆听室）；深色曲库 / 聊天栏浮层改用表面阶梯 + 1px 半透明细线（Raycast 式），历史页统计卡 / 记忆书架改暖纸质感（Oura 式）；年鉴 / 声音琥珀 / Mixtape 书页浅色暖米纸 `#f7f1e8` + 墨黑 `#1c1b1a` + 琥珀金 `#af751b`，暗色暖炭 `#19191c` + 象牙 `#f7f4ef` + 柔琥珀 `#ddaa61`，标题轻衬线、数据无衬线，明暗双主题实时跟随。
 - **AI-Native 演进四幕（0.8.34）**：对话里的模型长出耳朵——`music_context` 只读感知正在播放的歌、前后歌词、近 30 天口味与最近声音琥珀；`music_curate` 只用你已入库的真实曲目编排歌单并写策展序言（零幻觉，可选直接起播）；`music_amber` 在对话里把此刻歌词凝固成「声音琥珀」。零素材 Web Audio 程序化声景（雨 / 雪 / 夜，`auto` 随天气联动）会随音乐发声自动 Ducking，并可一键进入专注心流态 `focusMode`；声音琥珀书签卡与 Mixtape J-Card 走同一套纸感书页引擎导出 2x PNG，`DSHM-MIX-v1:` 纯本地配方码可跨机还原歌单。界面侧：曲库移除独立「专辑」页签（专辑页仍从榜单等入口进入）、聊天栏歌词条改为静态只读并带关闭叉号、年终总结入口缩到历史页签旁（1 月 5 日自动收起）。
 - **独立小蓝鱼** 默认为**原画风 · 角落陪伴**，在「设置 → 外观与集成 → 小蓝鱼」可切换 **原画风 / 像素风 / 关闭** 与 **角落陪伴 / 正在播放游动**。两种画风共享同一物理状态机、逻辑尺寸、浅/暗双调色板与动态能力：暂停原地呼吸、播放律动飘音符与气泡、轻点跃起回应、下雪时耳机积雪并在停雪后约 90 秒消融；海蓝背景预设调整为纯净海蓝渐变。
@@ -77,9 +78,9 @@
 
 1. 安装插件包：在 DSH 插件市场安装，或用 `plugin_manager` 安装本包（目录、`.tgz` 或 `link:` 源码目录）。
    ```text
-   plugin_manager(install_bundle, target: "@vicyangorg/dsh-music@0.8.34")
+   plugin_manager(install_bundle, target: "@vicyangorg/dsh-music@0.9.1")
    ```
-   也支持本地 tgz 或 GitHub Release 附件：`target: "/path/to/vicyangorg-dsh-music-0.8.34.tgz"`、`target: "https://github.com/vicyangworld/dsh-music/releases/download/v0.8.33/vicyangorg-dsh-music-0.8.34.tgz"`。
+   也支持本地 tgz 或 GitHub Release 附件：`target: "/path/to/vicyangorg-dsh-music-0.9.1.tgz"`、`target: "https://github.com/vicyangworld/dsh-music/releases/download/v0.9.1/vicyangorg-dsh-music-0.9.1.tgz"`。
 2. 刷新 DSH 页面，左侧栏出现「音乐」面板图标，点开即用。
 3. 可选：安装 `yt-dlp` 与 `ffmpeg`（macOS: `brew install yt-dlp ffmpeg`），用于在线试听与「喜欢才入库」；不装也能播放本地曲库。
 

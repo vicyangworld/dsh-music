@@ -891,20 +891,18 @@
       try { if (typeof document !== 'undefined' && document.body) f = getComputedStyle(document.body).fontFamily || ''; } catch { f = ''; }
       return (rptUiFont = f && f.length <= 240 ? f : RPT_SANS);
     };
-    /* 灰字一律主色加透明度（62% ≈ 4.9:1 小字下限、45% 只给页脚那种装饰性的、26% 给悬停底）。
-     * 年鉴/琥珀/记忆卡皮肤遵循 DESIGN.md（Oura 暖纸出版物体系）：浅色暖米纸 #f7f1e8 + 温润墨黑 #1c1b1a + 琥珀金 #af751b；
-     * 暗色转译暖炭暗带 #19191c + 象牙墨 #f7f4ef + 柔琥珀 #ddaa61；若封面取色存在仍尊重用户封面主色（fitAccent ≥ 3:1）。 */
+    /* Oura 暖纸/暖炭书页皮肤（保留封面 fitAccent≥3:1） */
     function rptPalette(skin, accent) {
       if (skin === 'terminal') return { bg: '#0b0e0d', ink: '#d6f5df', font: RPT_MONO, serif: RPT_MONO, accent: '#6fe39a', rgba: (a) => `rgba(214,245,223,${a})` };
+      if (skin === 'spring') return { bg: '#7d1b18', ink: '#fdf3df', font: rptFont(), serif: RPT_SERIF, accent: '#f0bf62', rgba: (a) => `rgba(253,243,223,${a})` };
       const hostBg = parseColor(cssVar('--dsw-alias-bg-layer-1', '#f4f4f4'));
-      const body = typeof document !== 'undefined' ? document.body : null;
-      const isDark = !!(body && typeof body.hasAttribute === 'function' && body.hasAttribute('data-ds-dark-theme'))
-        || (!!hostBg && lumOf(hostBg) < 0.3);
+      const b = typeof document !== 'undefined' ? document.body : null;
+      const isDark = !!(b && typeof b.hasAttribute === 'function' && b.hasAttribute('data-ds-dark-theme')) || (!!hostBg && lumOf(hostBg) < 0.3);
       const bg = isDark ? '#19191c' : '#f7f1e8';
       const ink = isDark ? '#f7f4ef' : '#1c1b1a';
-      const rgb = isDark ? [247, 244, 239] : [28, 27, 26];
+      const rgb = isDark ? '247,244,239' : '28,27,26';
       const fallbackAccent = isDark ? '#ddaa61' : '#af751b';
-      return { bg, ink, font: rptFont(), serif: RPT_SERIF, accent: fitAccent(accent, bg) || fallbackAccent, rgba: (a) => `rgba(${rgb.join(',')},${a})` };
+      return { bg, ink, font: rptFont(), serif: RPT_SERIF, accent: fitAccent(accent, bg) || fallbackAccent, rgba: (a) => `rgba(${rgb},${a})` };
     }
     const escXml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));
     const pad2 = (n) => String(n).padStart(2, '0');
@@ -1009,7 +1007,18 @@
 .dshm-rptk-amber-meta{display:flex;align-items:center;gap:24px;margin-top:44px}
 .dshm-rptk-amber-meta img{width:84px;height:84px;border-radius:12px;object-fit:cover;flex:none}
 .dshm-rptk-sq .dshm-rptk-amber-quote{font-size:52px;-webkit-line-clamp:4}
-.dshm-rptk-tall .dshm-rptk-amber-quote{font-size:74px;-webkit-line-clamp:8}`;
+.dshm-rptk-tall .dshm-rptk-amber-quote{font-size:74px;-webkit-line-clamp:8}
+.dshm-rptk-memglow{position:absolute;left:-12%;top:-10%;width:82%;height:56%;border-radius:50%;background:radial-gradient(circle,var(--a),transparent 70%);opacity:.16;pointer-events:none}
+.dshm-rptk-k-memories .dshm-rptk-body{justify-content:center;gap:14px;position:relative;z-index:1}
+.dshm-rptk-memhero{display:flex;align-items:flex-end;gap:22px;margin-bottom:20px}
+.dshm-rptk-memlead{display:block;width:210px;height:210px;border-radius:20px;object-fit:cover;box-shadow:0 24px 56px rgba(0,0,0,.38),0 0 0 2px var(--rule);flex:none}
+.dshm-rptk-sq .dshm-rptk-memlead{width:176px;height:176px;border-radius:16px}
+.dshm-rptk-memside{display:flex;flex-direction:column;gap:10px;min-width:0}
+.dshm-rptk-memthumbs{display:flex;gap:10px}
+.dshm-rptk-memthumbs img{display:block;width:62px;height:62px;border-radius:10px;object-fit:cover;box-shadow:0 0 0 1px var(--rule)}
+.dshm-rptk-k-memories .dshm-rptk-title{font-size:76px;font-weight:500;line-height:1.15}
+.dshm-rptk-sq.dshm-rptk-k-memories .dshm-rptk-title{font-size:66px}
+.dshm-rptk-spring{box-shadow:inset 0 0 0 2px rgba(240,191,98,.42),inset 0 0 0 12px rgba(240,191,98,.08);background-image:radial-gradient(75% 55% at 88% 8%,rgba(240,191,98,.16),transparent 68%),radial-gradient(70% 55% at 12% 94%,rgba(240,191,98,.12),transparent 70%)}`;
 
     /** 一页书。数字全部来自 card（主机）；文案全部走 t()；同一串既显示也导出。asking = 年度歌手的四选一（还没揭晓）。
      *  必须是合法 XML（导出走 <img>）：所有标签闭合、属性带引号、动态文本过 escXml。 */
@@ -1081,12 +1090,14 @@
           + (items.length > 9 ? say(fmt(t('rptMore'), { n: items.length - 9 }), 'dshm-rptk-sub') : '') + say(fmt(t(week ? 'rptPlaylistHookWeek' : 'rptPlaylistHook'), { n: items.length }), 'dshm-rptk-sub');
       } else if (k === 'memories') {
         const items = card.items || [];
-        const mini = (covers || []).slice(0, 4).map((x) => `<img src="${x}" alt=""/>`).join('');
-        body = (mini ? `<div class="dshm-rptk-mini">${mini}</div>` : '')
-          + (card.dateText ? `<div class="dshm-rptk-time">${e(card.dateText)}</div>` : '')
-          + `<div class="dshm-rptk-title">${e(card.label || t('memTitle'))}</div>`
+        const lead = covers && covers[0];
+        const rest = (covers || []).slice(1, 4).map((x) => `<img src="${x}" alt=""/>`).join('');
+        body = `<div class="dshm-rptk-memglow"></div>`
+          + (lead
+            ? `<div class="dshm-rptk-memhero"><img class="dshm-rptk-memlead" src="${lead}" alt=""/><div class="dshm-rptk-memside">${rest ? `<div class="dshm-rptk-memthumbs">${rest}</div>` : ''}${card.dateText ? `<div class="dshm-rptk-time">${e(card.dateText)}</div>` : ''}<div class="dshm-rptk-title">${e(card.label || t('memTitle'))}</div></div></div>`
+            : ((card.dateText ? `<div class="dshm-rptk-time">${e(card.dateText)}</div>` : '') + `<div class="dshm-rptk-title">${e(card.label || t('memTitle'))}</div>`))
           + say(fmt(t('memCardSub'), { plays: statInt(card.plays || 0), songs: statInt(card.songs || items.length) }), 'dshm-rptk-sub')
-          + `<div class="dshm-rptk-rows" style="margin-top:28px">${items.slice(0, 3).map((it, i) => `<div class="dshm-rptk-row"><span class="dshm-rptk-n">${pad2(i + 1)}</span><div><div class="dshm-rptk-rowtitle">${e(it.title || t('untitled'))}</div><div class="dshm-rptk-rowsub">${e((it.artist || t('unknownArtist')) + (it.plays > 1 ? ' × ' + it.plays : ''))}</div></div></div>`).join('')}</div>`;
+          + `<div class="dshm-rptk-rows" style="margin-top:20px">${items.slice(0, 3).map((it, i) => `<div class="dshm-rptk-row"><span class="dshm-rptk-n">${pad2(i + 1)}</span><div><div class="dshm-rptk-rowtitle">${e(it.title || t('untitled'))}</div><div class="dshm-rptk-rowsub">${e((it.artist || t('unknownArtist')) + (it.plays > 1 ? ' × ' + it.plays : ''))}</div></div></div>`).join('')}</div>`;
       } else if (k === 'amber') {
         const u = covers && covers[0];
         const when = [card.dateText, card.timeLabel, card.weatherLabel].filter(Boolean).join(' · ');
@@ -1108,7 +1119,7 @@
       const brand = `<div class="dshm-rptk-brand${k === 'cover' && cls === '' ? ' dshm-rptk-brandimg' : ''}"><span>${e(t('rptFooter'))}</span><span>${e(t('rptBrand'))}</span></div>`;
       const headL = skin === 'terminal' ? '$ dsh-music ' + kind + (year ? ' ' + year : '') : (k === 'memories' ? t('memTitle') : k === 'amber' ? t('amberTitle') : k === 'mixtape' ? 'MIXTAPE' : t(week ? 'rptTitleWeek' : 'rptTitle'));
       const headR = (k === 'memories' || k === 'amber') ? (card.dateText || year) : k === 'mixtape' ? (card.durationLabel || year) : (week ? mdOf(meta.from, t) : year);
-      const page = `<div xmlns="http://www.w3.org/1999/xhtml" class="dshm-rptk dshm-rptk-k-${k}${cls}${rCls}${skin === 'terminal' ? ' dshm-rptk-term' : ''}" style="${vars}"><style>${RPT_CSS}</style>`
+      const page = `<div xmlns="http://www.w3.org/1999/xhtml" class="dshm-rptk dshm-rptk-k-${k}${cls}${rCls}${skin === 'terminal' ? ' dshm-rptk-term' : skin === 'spring' ? ' dshm-rptk-spring' : ''}" style="${vars}"><style>${RPT_CSS}</style>`
         + (head ? `<div class="dshm-rptk-head"><span>${e(headL)}</span><span>${e(headR)}</span></div>` : '')
         + (k === 'cover' ? body : `<div class="dshm-rptk-body">${body}</div>`)
         + (strip ? `<div class="dshm-rptk-strip">${strip.map(([v, l]) => `<div><b>${e(v)}</b><span>${e(l)}</span></div>`).join('')}</div>` : '')
@@ -1206,10 +1217,10 @@
                 'aria-pressed': ratio === r, onClick: () => setRatio(r),
               }, r))),
             h('div', { className: 'dshm-mem-ctl-group', role: 'group', 'aria-label': t('rptSkin') },
-              ['almanac', 'terminal'].map((s) => h('button', {
+              ['almanac', 'terminal', 'spring'].map((s) => h('button', {
                 key: s, type: 'button', className: cx('dshm-chipbtn', 'dshm-mem-skin-' + s, skin === s && 'dshm-chipbtn-on'),
                 'aria-pressed': skin === s, onClick: () => setSkin(s),
-              }, t(s === 'almanac' ? 'rptSkinAlmanac' : 'rptSkinTerminal'))))),
+              }, t(s === 'almanac' ? 'rptSkinAlmanac' : s === 'terminal' ? 'rptSkinTerminal' : 'rptSkinSpring'))))),
           h('div', { className: 'dshm-mem-stage' },
             h('div', { className: 'dshm-rpt-card', 'data-ratio': ratio, role: 'img', 'aria-label': title, dangerouslySetInnerHTML: { __html: html } })),
           note ? h('div', { className: 'dshm-rpt-notice', role: note.alert ? 'alert' : 'status' }, note.text) : null,
@@ -1473,10 +1484,10 @@
             h('button', { type: 'button', role: 'menuitem', className: 'dshm-mini-menuitem dshm-rpt-copy', disabled: !card || guessing || sealed, onClick: () => { setMenuOpen(false); exportCard(true); } }, h(IconCopy, { size: 14 }), h('span', null, t('rptCopy'))),
             hasSign ? h('button', { type: 'button', role: 'menuitem', className: 'dshm-mini-menuitem dshm-rpt-share', onClick: () => { setMenuOpen(false); shareText(); } }, h(IconLink, { size: 14 }), h('span', null, t('rptShare'))) : null,
             h('div', { className: 'dshm-rpt-menu-cap' }, t('rptSkin')),
-            ['almanac', 'terminal'].map((s) => h('button', {
+            ['almanac', 'terminal', 'spring'].map((s) => h('button', {
               key: s, type: 'button', role: 'menuitem', className: cx('dshm-mini-menuitem', 'dshm-rpt-skin-' + s, skin === s && 'dshm-mini-menuitem-on'), 'aria-pressed': skin === s,
               onClick: () => { setMenuOpen(false); setSkin(s); },
-            }, h(IconCheck, { size: 14, className: 'dshm-rpt-check' }), h('span', null, t(s === 'almanac' ? 'rptSkinAlmanac' : 'rptSkinTerminal')))),
+            }, h(IconCheck, { size: 14, className: 'dshm-rpt-check' }), h('span', null, t(s === 'almanac' ? 'rptSkinAlmanac' : s === 'terminal' ? 'rptSkinTerminal' : 'rptSkinSpring')))),
             h('div', { className: 'dshm-rpt-menu-cap' }, t('rptRatio')),
             Object.keys(RPT_RATIOS).map((rt) => h('button', {
               key: rt, type: 'button', role: 'menuitem', className: cx('dshm-mini-menuitem', 'dshm-rpt-ratio-' + rt.replace(':', 'x'), ratio === rt && 'dshm-mini-menuitem-on'), 'aria-pressed': ratio === rt,
@@ -1978,7 +1989,7 @@
         const el = activeRef.current, box = scrollRef.current;
         if (el && box) {
           box.scrollTo({
-            top: el.offsetTop - box.clientHeight / 2 + el.clientHeight / 2,
+            top: el.offsetTop - box.clientHeight * 0.42 + el.clientHeight / 2,
             behavior: 'smooth',
           });
         }
@@ -2032,6 +2043,7 @@
             className: cx('dshm-lyric-line',
               i === activeIdx && 'dshm-lyric-line-active',
               i < activeIdx && 'dshm-lyric-line-past'),
+            'data-dshm-dist': activeIdx >= 0 ? String(Math.min(4, Math.abs(i - activeIdx))) : undefined,
             'aria-current': i === activeIdx ? 'true' : undefined,
             disabled: line.time == null,
             onClick: () => seekTo(line),

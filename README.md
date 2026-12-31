@@ -25,7 +25,17 @@
 4. **静水流深的视觉克制**
    - 琉璃质感小蓝鱼、歌曲页签轻量化呼吸条、明暗双主题实时跟随、网易云 / QQ / 汽水 / Apple Music / Spotify 收藏单向只读汇流——只取流、不改云端，点 ♥ 才经由核实入库。
 
-> 版本说明：当前已发布稳定版为 `0.8.34`（AI-Native 演进四幕 + `docs/DESIGN.md` 视觉提纯）；**`0.9.0` 预留给下一次大变化**，随后按 `0.9.x` 递增，不使用 `v1.0`。完整逐版演进历史见 [CHANGELOG.md](CHANGELOG.md)。
+> 版本说明：当前已发布稳定版为 `0.9.1`（AI-Native 进阶：故事歌单 / 歌词寻宝 / @music 引用与斜杠卡片 / 声学空间舱 / 2027 岁华主题 / DESIGN.md 方向 A）；`0.9.0` 曾被误发并弃用，版本号按 `0.9.x` 递增，不使用 `v1.0`。完整逐版演进历史见 [CHANGELOG.md](CHANGELOG.md)。
+
+## 0.9.1 新增
+
+- **Agent 再进阶**：`music_context` 支持 `lyricQuery` 跨本地歌词库按意象 / 台词寻宝，带高光切入点 `seekSec`；`music_curate` 支持 `recall → commit` 两阶段故事歌单编排（可纳入已核实的在线喜欢曲目）；`music_control` 支持 `seekSec` 与 `mystery` 盲盒试听。
+- **聊天里的音乐入口**：输入框 `@music:now / taste / amber` 零税引用芯片，按需注入现场歌词、听歌画像或最近琥珀；`/dj`、`/amber` 免模型往返斜杠命令并在对话内渲染迷你歌单 / 暖纸琥珀卡；子代理并发时自动进入专注伴飞，长回合收官在对话尾给出不打断播放的轻胶囊。
+- **零素材声学空间舱**：`direct` 原音监听 / `vinyl` 黑胶客厅 / `hall` 音乐厅 / `car` 雨夜车厢四档 Web Audio 实时合成声场，与天气底噪、响度均衡、十段均衡器共存。
+- **全屏暗房剧场**：正在播放页一键进入全屏剧场态（隐去顶栏、页签、底栏与角落小蓝鱼），唱片 / 巨幕歌词切换，`Esc` 退出；常规正在播放页与全站统一背景零断层。
+- **2027 岁华新春限定**：`岁华` 浅 / 暗双色朱砂暖金作用域主题、双宫灯、窗棂暗纹、金箔微粒、贺岁横幅、黑胶鎏金环、小蓝鱼新春福帽与「红笺」书页皮肤；元旦与腊月廿三至正月十五自动亮出「新春当季」徽章。
+- **设计方向 A**：`docs/DESIGN.md` 升级为私享暗房聆听室 × Mac 触感画廊 × 精密等宽铭牌 × Oura 暖纸记忆；声学空间舱铭牌、年鉴 / 记忆卡三款皮肤与推荐页盲盒槽位随本版落地。
+- **验证**：`verify-all --quick`、面板渲染冒烟、打包自检、冷装冒烟、24 帧离线真实 Chrome 视觉矩阵（含 4 档声学空间舱 OfflineAudioContext 频响校验）全绿；活体 DSH 窗口与真机扬声器听感待用户复核（详见 [功能地图](docs/功能地图.md)）。
 
 ## 界面预览
 
@@ -39,7 +49,7 @@
 在 DSH Desktop 中通过 `plugin_manager install_bundle` 安装（不要手改 profile 配置）：
 
 ```text
-plugin_manager install_bundle  target=@vicyangorg/dsh-music@0.8.34
+plugin_manager install_bundle  target=@vicyangorg/dsh-music@0.9.1
 # 或使用本地开发目录：target=<项目>/bundle
 ```
 
@@ -61,7 +71,7 @@ plugin_manager install_bundle  target=@vicyangorg/dsh-music@0.8.34
 ```bash
 node scripts/build-client.mjs          # 零依赖组装 client/ 19 个模块 → bundle/client/index.js
 node scripts/verify-all.mjs            # 全量自动化测试与一致性门禁
-node scripts/visual-matrix.mjs         # 离线真实 Chrome 多视口/双主题/聊天栏 16 帧视觉矩阵巡检
+node scripts/visual-matrix.mjs         # 离线真实 Chrome 多视口/双主题/聊天栏/剧场/岁华 24 帧视觉矩阵巡检
 ```
 
 - 演进细节与历史版本：`CHANGELOG.md`

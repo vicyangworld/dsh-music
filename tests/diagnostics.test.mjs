@@ -294,9 +294,13 @@ test('面板上报：出错类走 logger.error（带 kind / view），响度均�
       assert.equal(res.calls[0][1], 200)
     }
     await post(JSON.stringify({ kind: 'error', view: '正在播放', message: 'obj is not valid' }))
-    await post(JSON.stringify({ kind: 'event', view: '推荐' }))
+    await post(JSON.stringify({ kind: 'event', view: 'settings', section: 'appearance', client: 'fix-hooks-310' }))
     await post(JSON.stringify({ kind: 'loudness', event: 'loudness.escape', view: '正在播放', detail: { reason: 'silent', route: 'http://127.0.0.1:3080/dsh-music/audio' } }))
-    assert.equal((await readFile(join(dataDir, 'client-report.log'), 'utf8')).split('\n').filter(Boolean).length, 3, 'client-report.log 照旧全量落盘')
+    const logged = (await readFile(join(dataDir, 'client-report.log'), 'utf8')).split('\n').filter(Boolean)
+    assert.equal(logged.length, 3, 'client-report.log 照旧全量落盘')
+    const viewRow = JSON.parse(logged[1])
+    assert.equal(viewRow.section, 'appearance', '设置页签要落盘，否则外观页崩溃只能看到 view=settings')
+    assert.equal(viewRow.client, 'fix-hooks-310', '客户端标记要落盘，用来区分旧包和新包')
   }
   assert.equal(calls.length, 2)
   assert.deepEqual(calls[0], ['error', 'dsh-music: 客户端 error @正在播放: obj is not valid', { kind: 'error', view: '正在播放' }])

@@ -131,7 +131,7 @@ const React = {
     if (v === 'lyrics' && composerTabQueue && hookCallerIs('useState', 'ComposerPopover')) v = 'queue';
     if (v === 'songs' && rankTabDefault && hookCallerIs('useState', 'RankList')) { v = rankTabDefault; rankTabDefault = null; }
     if (v === 0 && rptPageDefault != null && hookCallerIs('useState', 'ReportView')) { v = rptPageDefault; rptPageDefault = null; }
-    if (v === 'almanac' && rptSkinDefault && hookCallerIs('useState', 'ReportView')) { v = 'terminal'; rptSkinDefault = false; }
+    if (v === 'almanac' && rptSkinDefault && hookCallerIs('useState', 'ReportView')) { v = typeof rptSkinDefault === 'string' ? rptSkinDefault : 'terminal'; rptSkinDefault = false; }
     if (v === '4:5' && rptRatioDefault && hookCallerIs('useState', 'ReportView')) { v = rptRatioDefault; rptRatioDefault = null; }
     if (v === null && rptGuessDefault && hookCallerIs('useState', 'ReportView')) { v = rptGuessDefault; rptGuessDefault = null; }
     if (v === false && rptPlDefault && hookCallerIs('useState', 'ReportView')) { v = rptPlDefault; rptPlDefault = null; }
@@ -680,10 +680,12 @@ const mod = captured.factory(requireMock);
 const comps = {};
 const services = {};
 const registrations = [];
+let capturedTriggerSource = null;
 const ctx = {
   effect: (fn) => { const r = fn(); return typeof r === 'function' ? r : noop; },
   locale: { register: noop, bind: () => (k) => k },
   layout: { selectPanel: noop },
+  inputTriggers: { registerSource: (s) => { capturedTriggerSource = s; return noop; } },
   slots: {
     inject: (name, fn) => fn(),
     register: (def, comp) => {
@@ -1513,9 +1515,9 @@ check('floating badge hides the bar controls', !has(collapsedTree, (n) => cls(n)
     && ['mist', 'dune', 'vinyl'].every((id) => new RegExp('\\[data-ds-dark-theme\\] \\.dshm-bg\\[data-dshm-bg="' + id + '"\\]\\{background-image:').test(src))
     && /\[data-ds-dark-theme\] \.dshm-bg\[data-dshm-bg="mist"\]\{background-image:radial-gradient\(110% 55% at 8% -8%,color-mix\(in srgb,#4fb6b0 56%,transparent\)/.test(src)
     && /\[data-ds-dark-theme\] \.dshm-bg\[data-dshm-bg="vinyl"\]\{background-image:[^}]*var\(--dsw-alias-label-primary\) 24%,transparent\) 0 1px/.test(src));
-  check('dot-matrix (plain) preset is fully removed: no CSS rule, no preset entry, no locale key',
+  check('dot-matrix (plain) preset is fully removed and 5 background presets (including spring) are registered cleanly',
     !/data-dshm-bg="plain"\]/.test(src) && !/id: 'plain'/.test(src) && !/bgPlain/.test(src)
-    && /const BG_PRESETS = \[\s*\{ id: 'logo', nameKey: 'bgLogo' \},\s*\{ id: 'mist', nameKey: 'bgMist' \},\s*\{ id: 'dune', nameKey: 'bgDune' \},\s*\{ id: 'vinyl', nameKey: 'bgVinyl' \},\s*\];/.test(src));
+    && /const BG_PRESETS = \[\s*\{ id: 'logo', nameKey: 'bgLogo' \},\s*\{ id: 'mist', nameKey: 'bgMist' \},\s*\{ id: 'dune', nameKey: 'bgDune' \},\s*\{ id: 'vinyl', nameKey: 'bgVinyl' \},\s*\{ id: 'spring', nameKey: 'bgSpring' \},\s*\];/.test(src));
   check('other big surfaces 66%; sticky heads frosted (the transparent history stats cards of the removed 简洁形态 are gone)',
     !/\.dshm-hist-hero|\.dshm-tops\b|\.dshm-dislikes\{/.test(src)
     && /\.dshm-reco-card,\.dshm-acard,\.dshm-prv,\.dshm-prv-body,\.dshm-sync,\.dshm-dl,\.dshm-wcard\{background:color-mix\(in srgb,var\(--dsw-alias-bg-layer-1\) 66%,transparent\);\}/.test(src)
@@ -2059,17 +2061,17 @@ const backBtn = walk(realSettingsTree).find((n) => cls(n) === 'dshm-set-back');
 check('returning settings has a back arrow in the title row and NO footer / save button', !!backBtn && (backBtn.props || {})['aria-label'] === 'settingsBack'
   && !has(realSettingsTree, (n) => /dshm-set-foot/.test(cls(n))) && !has(realSettingsTree, (n) => /dshm-wbtn/.test(cls(n)) && (n.children || []).includes('settingsSave')));
 const tileChecks = walk(appTabTree).filter((n) => cls(n) === 'dshm-bg-tilecheck');
-check('every background tile carries a check badge node (shown only on the checked tile, not colour alone)', tileChecks.length === 4
+check('every background tile carries a check badge node (shown only on the checked tile, not colour alone)', tileChecks.length === 5
   && tileChecks.every((n) => (n.props || {})['aria-hidden'] === true && has(n, (x) => x.type === 'svg'))
   && /\.dshm-bg-tilebtn\[aria-checked="true"\] \.dshm-bg-tilecheck\{display:inline-flex;\}/.test(src),
   'badges=' + tileChecks.length);
 
-/* 5a3b) 设置页背景选择：四个 radio（小蓝鱼/晨雾/暖沙/唱片，点阵版已删），点选立即写 ui store + prefs（面板/迷你条同步） */
+/* 5a3b) 设置页背景选择：五个 radio（小蓝鱼/晨雾/暖沙/唱片/岁华，点阵版已删），点选立即写 ui store + prefs（面板/迷你条同步） */
 {
   const tiles = walk(appTabTree).filter((n) => cls(n) === 'dshm-bg-tilebtn');
   const tileIds = tiles.map((n) => walk(n).map((x) => (x.props || {})['data-dshm-bg']).find(Boolean));
-  check('settings offers four background presets in order (logo/mist/dune/vinyl) with logo checked', tiles.length === 4
-    && tileIds.join(',') === 'logo,mist,dune,vinyl' && tiles[0].props['aria-checked'] === true
+  check('settings offers five background presets in order (logo/mist/dune/vinyl/spring) with logo checked', tiles.length === 5
+    && tileIds.join(',') === 'logo,mist,dune,vinyl,spring' && tiles[0].props['aria-checked'] === true
     && tiles.slice(1).every((n) => n.props['aria-checked'] === false), 'ids=' + tileIds.join(','));
   const beforeBg = uiStore.getSnapshot().bg;
   tiles[2].props.onClick();
@@ -5715,6 +5717,16 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     tree = renderReco();
     check(P + '今天这批没有意外之喜位：没有遮面、顶栏没有「盲盒」开关',
       !has(tree, (n) => /-mystery\b/.test(cls(n))) && !walk(tree).some((n) => /\bdshm-blind-toggle\b/.test(cls(n))));
+    /* 6b) 核实替补：槽位已是 wildcard，理由却还写着「探索·语言」——仍是盲盒。只认理由四个字时，开关和遮面会整页消失。 */
+    const borrowed = { ...mk('突然好想你', '五月天', '探索·语言：试试中文——五月天《突然好想你》，换换口味', 'https://img.test/mayday.jpg'), axis: 'wildcard', languageHint: '中文' };
+    recoState = { ...recoState, sections: { today: [borrowed, ...plain], artist: [], new: [] } };
+    tree = renderReco();
+    hero = heroOf(tree);
+    check(P + '替补进意外之喜位（axis=wildcard，理由没有「意外之喜」四个字）仍遮面，顶栏仍有开关，歌名一个字都不露',
+      !!hero && /\bdshm-hero-mystery\b/.test(cls(hero)) && noLeak(hero)
+      && !texts(hero).some((s) => s.includes('突然好想你') || s.includes('五月天'))
+      && walk(tree).some((n) => /\bdshm-blind-toggle\b/.test(cls(n)) && n.props['aria-pressed'] === 'true'),
+      hero ? JSON.stringify(texts(hero)) : 'no hero');
     /* 7) 文案键成对 + 遮面样式在 */
     const keyCount = (name) => (src.match(new RegExp('\\b' + name + ':', 'g')) || []).length;
     const keys = ['statTitles', 'titleCompletist', 'titleSkipper', 'titleOwl', 'titleWanderer', 'titleLoyalist', 'titleMarathon', 'memTitle', 'memYearAgo1', 'memYearsAgo', 'memMonthAgo1', 'memHalfYearAgo', 'memReplay', 'memMore', 'blindBoxTitle', 'blindBoxClue', 'blindBoxTag', 'blindBoxHint', 'blindToggleHint'];
@@ -6617,6 +6629,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       && /\.dshm-alb-hero-play:disabled \.dshm-song-ico\{opacity:\.45;\}/.test(src)
       && /\.dshm-libhero-grid\{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:3px;/.test(src)
       && /\.dshm-libhero-cell\{[^}]*var\(--dsw-alias-bg-layer-3\)/.test(src) && /\.dshm-libhero-cell \.dshm-tile\{border-radius:0;border:0;\}/.test(src)
+      /* 分发产物会剥掉 CSS 注释，规则可能和上一行粘在一起；认规则本身，不认「必须另起一行」 */
       && !/\.dshm-libhero[^{]*\{[^}]*#[0-9a-f]{3,6}/i.test(src));
   }
 /* ================================================================
@@ -10902,11 +10915,13 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   sandbox.fetch = realFetch6;
   const zh = { setPlayTitle: '播放', setComposerTitle: '聊天栏集成', setLoudnessLabel: '响度均衡', setLoudnessOn: '开', setLoudnessOff: '关',
     setPlayAutoSkipLabel: '放不出来时自动跳下一首', setPlayAutoSkipHint: '播放失败 3 秒后自动跳下一首，连续失败两首则暂停。',
-    focusModeHint: 'focusModeHint', ambienceHint: 'ambienceHint',
+    focusModeHint: 'focusModeHint', ambienceHint: 'ambienceHint', stageHint: 'stageHint',
     setComposerLabel: '在聊天输入框显示播放控制',
     setComposerHint: '在输入框旁显示播控图标，点击弹出迷你播控与歌词；开启后隐藏悬浮条。',
     setComposerLyricsLabel: '在聊天输入框上方显示歌词条',
     setComposerLyricsHint: '播放时在输入框上方展示当前句歌词，点击跳转正在播放页。',
+    workflowPulseLabel: '工作流心流伴飞',
+    workflowPulseHint: '子代理并发时自动切入专注态，长回合收官时在对话尾展示轻提示（绝不自动切歌）',
     setLoudnessHint: '自动平衡曲目音量，记录仅留本机，关闭即恢复原样输出。',
     setLoudnessActive: '已测得 {db} dBFS，补偿 {gain} dB', setLoudnessMeasuring: '正在测这首歌的响度…',
     setLoudnessWaiting: '点一下页面任意处后开始（浏览器要求先有一次操作才允许处理声音）', setLoudnessUnavailable: '当前这首歌用不了响度均衡，播放不受影响',
@@ -10938,10 +10953,10 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     && !!loudSw1 && loudSw1.props['aria-checked'] === true && cls(loudSw1).includes('dshm-switch-on')
     && !statusOf(sec1), textOf(sec1).slice(0, 200));
   const hints1 = walk(sec1).filter((nd) => cls(nd).split(' ').includes('dshm-whint'));
-  check('设置页「播放与音效」页签保留 6 项纯播放控件（自动跳曲 / 专注模式 / 天气声场 / 响度均衡 / 曲间衔接 / 均衡器），聊天栏集成归入「外观与集成」',
-    hints1.length === 6 && textOf(hints1[0]) === zh.setPlayAutoSkipHint && textOf(hints1[1]) === zh.focusModeHint
-    && textOf(hints1[2]) === zh.ambienceHint && textOf(hints1[3]) === zh.setLoudnessHint
-    && textOf(hints1[4]) === zh.setFadeHint && textOf(hints1[5]) === zh.setEqHint,
+  check('设置页「播放与音效」页签保留 7 项纯播放控件（自动跳曲 / 专注模式 / 天气声场 / 声学空间舱 / 响度均衡 / 曲间衔接 / 均衡器），聊天栏集成归入「外观与集成」',
+    hints1.length === 7 && textOf(hints1[0]) === zh.setPlayAutoSkipHint && textOf(hints1[1]) === zh.focusModeHint
+    && textOf(hints1[2]) === zh.ambienceHint && textOf(hints1[3]) === zh.stageHint && textOf(hints1[4]) === zh.setLoudnessHint
+    && textOf(hints1[5]) === zh.setFadeHint && textOf(hints1[6]) === zh.setEqHint,
     JSON.stringify(hints1.map(textOf)));
   const st = (loudState, name, want) => {
     const sec = playSec(setView(loudState)); const s2 = statusOf(sec);
@@ -11000,6 +11015,17 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   clSwOn.props.onClick();
   check('§3.7 歌词条 设置页：关闭开关 → 一起关', uiStore.getSnapshot().composerLyrics === false && prefsNow().composerLyrics === false);
   uiStore.set({ composerLyrics: wasCL });
+  const pulseSw = switchIn(cSec37, 'dshm-set-wfpulse-label');
+  const wasPulse = uiStore.getSnapshot().workflowPulse;
+  check('外观页「工作流心流伴飞」在歌词条之下、默认开，且选择器不写在页签分支里（切页不会多一个 Hook，React #310）',
+    !!pulseSw && pulseSw.props['aria-checked'] === true && cls(pulseSw).includes('dshm-switch-on')
+    && posOf('dshm-set-composerlyrics-label') < posOf('dshm-set-wfpulse-label')
+    && textOf(setNodes37.find((nd) => nd.props && nd.props.id === 'dshm-set-wfpulse-label')) === zh.workflowPulseLabel
+    && !/checked:\s*useUi\s*\?\s*useUi\(/.test(src),
+    pulseSw ? textOf(setNodes37.find((nd) => nd.props && nd.props.id === 'dshm-set-wfpulse-label')) : '(没有心流开关)');
+  pulseSw.props.onClick();
+  check('外观页：关闭心流伴飞 → ui.workflowPulse 与偏好一起关', uiStore.getSnapshot().workflowPulse === false && prefsNow().workflowPulse === false);
+  uiStore.set({ workflowPulse: wasPulse !== false });
 { /* 独立作用域：变量名不与前面的用例打架 */
   /* §3.10 均衡器：在播放与音效页签、曲间衔接之下，默认关；开着才出预设和滑条 */
   const eqTree = (eq, eqBypassed = false) => {
@@ -12355,7 +12381,7 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     check(P + '封面卡（没有封面图 → 平装）：<svg><foreignObject> 里的 .dshm-rptk 书页、平装类、大年份 2026、刊名、记录自、1,774 次播放、页脚 rptFooter / rptBrand；没有 <img>；是合法 XML；卡片 role=img 带 aria-label',
       html.startsWith('<svg') && html.includes('<foreignObject') && html.includes('class="dshm-rptk dshm-rptk-k-cover dshm-rptk-flat"') && html.includes('>2026<') && html.includes('rptTitle') && html.includes('rptSince') && html.includes('1,774') && html.includes('rptFooter') && html.includes('rptBrand') && !html.includes('<img') && wellFormed(html) === '' && find(tree, 'dshm-rpt-card')[0].props.role === 'img' && String(find(tree, 'dshm-rpt-card')[0].props['aria-label']).includes('rptFootCover'),
       wellFormed(html) || strip(html).slice(0, 200));
-    check(P + '⋯ 菜单里：存 PNG / 复制图片 / 分享文案 / 皮肤两项（当前年鉴 aria-pressed）', !!menuItem(tree, 'dshm-rpt-export') && !!menuItem(tree, 'dshm-rpt-copy') && !!menuItem(tree, 'dshm-rpt-share') && textOf(menuItem(tree, 'dshm-rpt-export')).includes('rptExportPng') && menuItem(tree, 'dshm-rpt-skin-almanac').props['aria-pressed'] === true && menuItem(tree, 'dshm-rpt-skin-terminal').props['aria-pressed'] === false, textOf(menu));
+    check(P + '⋯ 菜单里：存 PNG / 复制图片 / 分享文案 / 皮肤三项（年鉴 / 终端 / 红笺，当前年鉴 aria-pressed）', !!menuItem(tree, 'dshm-rpt-export') && !!menuItem(tree, 'dshm-rpt-copy') && !!menuItem(tree, 'dshm-rpt-share') && textOf(menuItem(tree, 'dshm-rpt-export')).includes('rptExportPng') && menuItem(tree, 'dshm-rpt-skin-almanac').props['aria-pressed'] === true && menuItem(tree, 'dshm-rpt-skin-terminal').props['aria-pressed'] === false && menuItem(tree, 'dshm-rpt-skin-spring').props['aria-pressed'] === false, textOf(menu));
     check(P + '关闭键 → goBack', (() => { navBtn(tree, 'rptClose').props.onClick(); return uiStore.getSnapshot().view !== 'report'; })(), 'view=' + uiStore.getSnapshot().view);
     /* 4) 翻页：每页的关键内容（文案键 + 主机给的数字）；每页都是合法 XML；页脚每页都有 */
     const pages = [
@@ -13017,13 +13043,14 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
   const sceneMod = services['music'] ? services['music'].pixelScene : null;
   const keepUi = { ...uiStore.getSnapshot() };
   try {
-    check(P + '暴露 4 档场景预设（window / night / focus / pure）且状态映射精确',
+    check(P + '暴露 5 档场景预设（window / night / focus / pure / spring）且状态映射精确',
       !!sceneMod && Array.isArray(sceneMod.scenes)
-      && sceneMod.scenes.map((s) => s.id).join(',') === 'window,night,focus,pure'
+      && sceneMod.scenes.map((s) => s.id).join(',') === 'window,night,focus,pure,spring'
       && sceneMod.matchScene({ bg: 'logo', fishStyle: 'classic', nowMotion: 'dock', quietWeather: false, noTint: false }) === 'window'
       && sceneMod.matchScene({ bg: 'vinyl', fishStyle: 'classic', nowMotion: 'swim', quietWeather: false, noTint: false }) === 'night'
       && sceneMod.matchScene({ bg: 'mist', fishStyle: 'classic', nowMotion: 'dock', quietWeather: true, noTint: false }) === 'focus'
       && sceneMod.matchScene({ bg: 'logo', fishStyle: 'off', nowMotion: 'swim', quietWeather: true, noTint: true }) === 'pure'
+      && sceneMod.matchScene({ bg: 'spring', fishStyle: 'classic', nowMotion: 'dock', quietWeather: false, noTint: false }) === 'spring'
       && sceneMod.matchScene({ bg: 'dune', fishStyle: 'classic', nowMotion: 'dock', quietWeather: false, noTint: false }) === null);
 
     uiStore.set({
@@ -13033,9 +13060,9 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
     const treeWin = expand(music(realProps));
     const sceneBtns = walk(treeWin).filter((n) => cls(n) === 'dshm-scene-btn');
     const advWin = walk(treeWin).find((n) => cls(n) === 'dshm-set-adv');
-    check(P + '设置 → 外观显示 4 档场景卡（随窗默认选中）并把细项收进原生折叠区',
-      sceneBtns.length === 4
-      && sceneBtns.map((b) => (b.props || {})['data-dshm-scene']).join(',') === 'window,night,focus,pure'
+    check(P + '设置 → 外观显示 5 档场景卡（随窗默认选中，第 5 档为迎春 · 丁未）并把细项收进原生折叠区',
+      sceneBtns.length === 5
+      && sceneBtns.map((b) => (b.props || {})['data-dshm-scene']).join(',') === 'window,night,focus,pure,spring'
       && sceneBtns[0].props['aria-checked'] === true
       && advWin && advWin.type === 'details' && advWin.props.open === false);
 
@@ -13520,19 +13547,279 @@ function saysRow(node, text) { return !!node && has(node, (x) => (x.children || 
       && /\.dshm-rpt-entry\{[^}]*background:color-mix\(in srgb,var\(--dsw-alias-bg-layer-1\) 66%,transparent\);/.test(src)
       && /\.dshm-rpt-entry-hist\{margin:12px 0 0;\}/.test(src));
 
-    /* DESIGN.md 视觉提纯层：Suno 深色正在播放 + Raycast 深色曲库/聊天栏浮层 + Oura 暖纸/暖炭书页与历史页优化 */
-    check('DESIGN.md 视觉提纯层：Suno 象牙主控与逐字底字 / Raycast 深色浮层与行细线 / Oura 暖纸与暖炭书页及历史页分层',
-      src.includes('[data-ds-dark-theme] .dshm-now .dshm-playbtn{background:#f7f4ef;color:#101012;')
+    /* DESIGN.md 视觉提纯层：Suno/Apple 正在播放沉浸舞台 + Raycast 深色曲库/聊天栏浮层 + Oura 暖纸/暖炭书页与历史页优化 */
+    const caTrim = services['music'] && services['music'].coverAccent;
+    const padPx = new Uint8ClampedArray(16 * 16 * 4);
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const o = (y * 16 + x) * 4, edge = x < 2 || x >= 14;
+      padPx[o] = edge ? 252 : 120; padPx[o + 1] = edge ? 252 : 54; padPx[o + 2] = edge ? 252 : 48; padPx[o + 3] = 255;
+    }
+    caTrim.setSampler(async () => padPx);
+    await caTrim.pick('/padded-cover.jpg');
+    caTrim.setSampler(null);
+    check('DESIGN.md 视觉提纯层：封面白边自动裁切 / Apple+Suno 沉浸歌词舞台 / Raycast 深色浮层与行细线 / Oura 暖纸与暖炭书页',
+      caTrim.trim('/padded-cover.jpg') > 1.25 && caTrim.trim('/unknown.jpg') === 1
+      && src.includes('data-dshm-dist')
+      && src.includes('[data-ds-dark-theme] .dshm-now .dshm-playbtn{background:#f7f4ef;color:#101012;')
       && src.includes('[data-ds-dark-theme] .dshm-now .dshm-lyric-line-active .dshm-word{color:rgba(247,244,239,.72);}')
       && src.includes('[data-ds-dark-theme] .dshm-pop{')
       && src.includes('[data-ds-dark-theme] .dshm-row-current{')
       && src.includes('[data-ds-dark-theme] .dshm-st-delta-up{color:#59d499;}')
       && src.includes("const bg = isDark ? '#19191c' : '#f7f1e8';")
       && src.includes("const fallbackAccent = isDark ? '#ddaa61' : '#af751b';"));
+
+    /* 主会话高阶 AI 三期：@music 零税引用芯片 + /dj & /amber 对话流交互卡 + 长回合收官微胶囊 + 在线喜欢歌单行可播 */
+    const djComp = comps['dj'];
+    const amberComp = comps['amber'];
+    const tailComp = comps['dsh-music.turn-tail'];
+    const djEnvelope = '已策展歌单\n<!--dshm-card:{"kind":"dj","mode":"playlist","playlistId":"pl_story_1","title":"微醺庆功台","items":[{"id":"online:netease:386540","title":"十万嬉皮","artist":"万能青年旅店","reason":"卸下紧绷"}]}-->';
+    const djTree = djComp ? expand(React.createElement(djComp, { node: { name: 'dj', args: '微醺', outcome: { kind: 'success', text: djEnvelope } }, player: svc.player, usePlayer })) : null;
+    const djHtmlText = textOf(djTree);
+    const djRowBtn = djTree ? walk(djTree).find((n) => n && n.type === 'button' && cls(n).includes('dshm-cmdcard-row')) : null;
+    const djOpenBtn = djTree ? walk(djTree).find((n) => n && n.type === 'button' && textOf(n).includes('cmdOpenPlaylist')) : null;
+    if (djOpenBtn && djOpenBtn.props.onClick) djOpenBtn.props.onClick();
+
+    const amberEnvelope = '已封存\n<!--dshm-card:{"kind":"amber","mode":"saved","item":{"id":"amb_1","trackId":"online:netease:386540","title":"十万嬉皮","artist":"万能青年旅店","lyric":"大梦一场的董二千先生","note":"死锁破局","timeSec":42}}-->';
+    const amberCmdTree = amberComp ? expand(React.createElement(amberComp, { node: { name: 'amber', outcome: { kind: 'success', text: amberEnvelope } }, player: svc.player, usePlayer })) : null;
+    const amberCmdText = textOf(amberCmdTree);
+
+    // turnTail：< 5 分钟不渲染；>= 5 分钟且正常 closed 才渲染微胶囊
+    const shortTail = tailComp ? expand(React.createElement(tailComp, { turn: { status: 'closed', start: { time: 1000 }, end: { time: 61000, data: { reason: { kind: 'complete' } } } }, seq: 10, ui: uiStore, useUi, player: svc.player, usePlayer })) : 'missing';
+    const longTail = tailComp ? expand(React.createElement(tailComp, { turn: { status: 'closed', start: { time: 1000 }, end: { time: 1000 + 12 * 60 * 1000, data: { reason: { kind: 'complete' } } } }, seq: 11, ui: uiStore, useUi, player: svc.player, usePlayer })) : null;
+    const errorTail = tailComp ? expand(React.createElement(tailComp, { turn: { status: 'closed', start: { time: 1000 }, end: { time: 1000 + 12 * 60 * 1000, data: { reason: { kind: 'error' } } } }, seq: 12, ui: uiStore, useUi, player: svc.player, usePlayer })) : 'missing';
+
+    // @music 输入触发器（已在主 ctx 激活时注册进 capturedTriggerSource）
+    const trigCands = capturedTriggerSource ? await capturedTriggerSource.candidates({ sessionId: 's1' }, { query: 'amber', quoted: false }) : [];
+    const trigPick = capturedTriggerSource && trigCands[0] ? capturedTriggerSource.onPick({ candidate: trigCands[0] }) : null;
+    const trigSerialized = capturedTriggerSource ? await capturedTriggerSource.codec.serialize('now') : '';
+
+    check('主会话高阶 AI 三期：@music 引用芯片 + /dj & /amber 对话卡片 + 长回合收官微胶囊与防打扰门限',
+      !!djComp && djHtmlText.includes('微醺庆功台') && djHtmlText.includes('十万嬉皮') && djHtmlText.includes('卸下紧绷') && !djHtmlText.includes('dshm-card') && !!djRowBtn
+      && uiStore.getSnapshot().playlistOpenId === 'pl_story_1'
+      && !!amberComp && amberCmdText.includes('大梦一场的董二千先生') && amberCmdText.includes('死锁破局')
+      && shortTail === null && errorTail === null
+      && !!longTail && walk(longTail).some((n) => cls(n).includes('dshm-turntail'))
+      && !!capturedTriggerSource && capturedTriggerSource.trigger === '@'
+      && trigCands.length === 1 && trigCands[0].name === 'music:amber'
+      && trigPick && trigPick.insert && trigPick.insert.source === 'dsh-music' && trigPick.insert.ref === 'amber'
+      && trigSerialized.includes('<music_context ref="now">'));
+
+    /* 方向 A 旗舰视觉与零素材声学一期：三锚点封面色板 + 声学空间舱状态与循环 + 实时能量采样 + 正在播放三球光雾/黑胶/铭牌/唱片页签 + 曲库封面速播 */
+    const twoTone = new Uint8ClampedArray(16 * 16 * 4);
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const o = (y * 16 + x) * 4;
+      if (x < 8) { twoTone[o] = 220; twoTone[o + 1] = 88; twoTone[o + 2] = 62; }
+      else { twoTone[o] = 48; twoTone[o + 1] = 112; twoTone[o + 2] = 216; }
+      twoTone[o + 3] = 255;
+    }
+    const pal = caTrim.paletteFromPixels(twoTone);
+    const keepStageA = svc.player.source.getSnapshot().stage;
+    svc.player.setStage('direct');
+    const c1 = svc.player.cycleStage();
+    const c2 = svc.player.cycleStage();
+    const e0 = svc.player.sampleEnergy();
+    const dirATrack = { id: 't1', title: '晴天', artist: '周杰伦', album: '叶惠美', format: 'flac', duration: 269, audioUrl: '/dsh-music/audio/t1', coverUrl: '/dsh-music/cover/t1' };
+    const useDirAPlayer = (sel) => sel({ ...svc.player.source.getSnapshot(), track: dirATrack, playing: true, duration: 269, position: 12, queue: [dirATrack], queueIndex: 0 });
+    const useDirALib = (sel) => sel({ status: 'ready', tracks: [dirATrack], error: null });
+    const nowDirATree = expand(music({ ...baseProps, usePlayer: useDirAPlayer, useLibrary: useDirALib, useUi: (sel) => sel({ ...uiStore.getSnapshot(), view: 'now', firstRun: false }) }));
+    const keepTabDirA = libTabDefault;
+    libTabDefault = 'songs';
+    const libDirATree = expand(music({ ...baseProps, usePlayer: useDirAPlayer, useLibrary: useDirALib, useUi: (sel) => sel({ ...uiStore.getSnapshot(), view: 'library', libTabWish: 'songs', firstRun: false }) }));
+    libTabDefault = keepTabDirA;
+    svc.player.setStage(keepStageA || 'direct');
+    const stSpecs = svc.player.rules.STAGE_SPECS;
+    const tapsNonIntegerMs = ['vinyl', 'hall', 'car'].every((k) => stSpecs[k] && Array.isArray(stSpecs[k].taps) && stSpecs[k].taps.every((sec) => Math.abs(sec * 1000 - Math.round(sec * 1000)) > 0.05));
+    const mockAudioCtx = {
+      sampleRate: 48000,
+      createBuffer(channels, length, sampleRate) {
+        const ch = Array.from({ length: channels }, () => new Float32Array(length));
+        return { numberOfChannels: channels, length, sampleRate, getChannelData: (i) => ch[i] };
+      },
+    };
+    const carTex = svc.player.rules.buildStageTexture(mockAudioCtx, 'car');
+    const carTexStats = (() => {
+      if (!carTex) return null;
+      const d = carTex.getChannelData(0);
+      let sumSq = 0, sum = 0, peak = 0;
+      for (let i = 0; i < d.length; i += 1) { const v = d[i]; sumSq += v * v; sum += v; peak = Math.max(peak, Math.abs(v)); }
+      /* 2 kHz 一阶高通后剩下的能量占比：耳朵认出「雨」靠 2–6 kHz 的雨丝，只过滤到 1.9 kHz 的粉红噪声会掉到 −20 dB 以下 */
+      const aHp = (2 * Math.PI * 2000) / (48000 + 2 * Math.PI * 2000);
+      let hp = 0, prev = 0, hpSq = 0;
+      for (let i = 0; i < d.length; i += 1) { hp = (1 - aHp) * (hp + d[i] - prev); prev = d[i]; hpSq += hp * hp; }
+      return { rms: Math.sqrt(sumSq / d.length), mean: sum / d.length, peak, hfRatioDb: 10 * Math.log10(hpSq / sumSq) };
+    })();
+    /* 2026-12-31 回归：雨夜车厢的雨声要落在标定的 dBFS 上（此前 ×0.036 的裸增益 = −49 dBFS，用户听来「没有雨声」）；
+     * 缓冲区归一到 RMS 0.1，喇叭上的电平 = 20·log10(rms × stageTextureGain) 必须贴着 STAGE_TEXTURE_LEVEL_DB.car，且音量 0 / 静音归零 */
+    const texRules = svc.player.rules;
+    const carOutDb = carTexStats ? 20 * Math.log10(carTexStats.rms * texRules.stageTextureGain('car', 1)) : NaN;
+    const vinylOutDb = (() => {
+      const vb = texRules.buildStageTexture(mockAudioCtx, 'vinyl');
+      if (!vb) return NaN;
+      const d = vb.getChannelData(0);
+      let sq = 0;
+      for (let i = 0; i < d.length; i += 1) sq += d[i] * d[i];
+      return 20 * Math.log10(Math.sqrt(sq / d.length) * texRules.stageTextureGain('vinyl', 1));
+    })();
+    const texLevelOk = !!carTexStats && Number.isFinite(carOutDb) && Number.isFinite(vinylOutDb)
+      && Math.abs(carOutDb - texRules.STAGE_TEXTURE_LEVEL_DB.car) <= 1.5
+      && texRules.STAGE_TEXTURE_LEVEL_DB.car >= -32 && texRules.STAGE_TEXTURE_LEVEL_DB.car <= -24
+      && Math.abs(vinylOutDb - texRules.STAGE_TEXTURE_LEVEL_DB.vinyl) <= 1.5
+      && texRules.STAGE_TEXTURE_LEVEL_DB.car >= texRules.STAGE_TEXTURE_LEVEL_DB.vinyl + 12
+      && texRules.stageTextureGain('car', 0) === 0
+      && texRules.stageTextureGain('car', 0.5) < texRules.stageTextureGain('car', 1)
+      && texRules.stageTextureGain('hall', 1) === 0;
+    check('方向 A 旗舰视觉与声学一期：三锚点色板 + 4 档校准声学空间舱 + 能量采样 + 常规透明背景/全屏剧场 HUD/暗房词色 + 曲库速播封套',
+      !!pal && typeof pal.primary === 'string' && typeof pal.secondary === 'string' && typeof pal.deep === 'string' && pal.primary !== pal.secondary
+      && Array.isArray(svc.player.rules.STAGE_MODES) && svc.player.rules.STAGE_MODES.join(',') === 'direct,vinyl,hall,car'
+      && c1 === 'vinyl' && c2 === 'hall'
+      && stSpecs.vinyl.mainLpHz > 0 && stSpecs.car.mainLpHz >= 6000 && stSpecs.car.lowGain <= 4.5 && stSpecs.vinyl.texture === 'vinyl' && stSpecs.car.texture === 'car'
+      && !!carTexStats && carTexStats.peak < 0.96 && carTexStats.rms >= 0.09 && carTexStats.rms <= 0.12 && Math.abs(carTexStats.mean) < 0.01
+      && carTexStats.hfRatioDb >= -12 && texLevelOk
+      && tapsNonIntegerMs
+      && src.includes('.dshm-now:not([data-dshm-cinema="on"]) :is(.dshm-now-tint,.dshm-now-glow){opacity:0!important;}')
+      && src.includes('.dshm-panel:has(.dshm-now[data-dshm-cinema="on"])>:is(.dshm-header,.dshm-tabs,.dshm-playbar,.dshm-fish-dock){display:none!important;}')
+      && src.includes('body .dshm-now[data-dshm-cinema="on"] .dshm-lyric-line-active .dshm-word{color:rgba(247,244,239,.48);}')
+      && e0 && typeof e0.bass === 'number' && typeof e0.mid === 'number' && typeof e0.air === 'number' && typeof e0.rms === 'number'
+      && !!walk(nowDirATree).find((n) => cls(n).includes('dshm-now-mesh'))
+      && !!walk(nowDirATree).find((n) => cls(n).includes('dshm-now-vinyl'))
+      && !!walk(nowDirATree).find((n) => cls(n).includes('dshm-now-spec'))
+      && !!walk(nowDirATree).find((n) => cls(n).includes('dshm-cinema-btn'))
+      && walk(nowDirATree).filter((n) => n && n.props && n.props.role === 'tab' && cls(n).includes('dshm-now-tab')).length === 3
+      && !!walk(libDirATree).find((n) => cls(n).includes('dshm-libhero-sleeves')),
+      JSON.stringify({ pal, c1, c2, e0, tapsNonIntegerMs, carOutDb, vinylOutDb, hfRatioDb: carTexStats && carTexStats.hfRatioDb, texLevelOk }));
   } finally {
     sandbox.document.createElement = keepCE;
     sandbox.document.body = keepBody;
     sandbox.Image = keepImg;
+    histSvc.source.set(keepHist);
+    uiStore.set(keepUi);
+    if (keepPrefs == null) localStorage.removeItem('dsh-music.prefs');
+    else localStorage.setItem('dsh-music.prefs', keepPrefs);
+  }
+}
+
+/* ---------- 12) 2027 新年与丁未羊年春节正交喜庆主题（岁华底纹 / 迎春场景 / 鱼挂灯笼 / 红笺皮肤 / 农历窗口） ---------- */
+{
+  const P = '2027 喜庆主题 · ';
+  const sceneMod = services['music'] ? services['music'].pixelScene : null;
+  const histSvc = (services['music'] || {}).history;
+  const keepUi = { ...uiStore.getSnapshot() };
+  const keepPrefs = localStorage.getItem('dsh-music.prefs');
+  const keepHist = histSvc.source.getSnapshot();
+  const renderLive = () => expand(music({ ...realProps, useHistory: (sel) => sel(histSvc.source.getSnapshot()) }));
+  try {
+    /* 1) CSS 含岁华作用域红金变量、双宫灯、金箔微粒、曲库「丁未 · 2027」横幅与 5 砖满行栅格规则 */
+    check(P + 'CSS 含岁华作用域红金变量、双宫灯、金箔微粒、曲库贺岁横幅与 5 卡/窄屏满行栅格规则',
+      /\.dshm-panel\[data-dshm-bg="spring"\],\.dshm-mini\[data-dshm-bg="spring"\]\{[^}]*--dsw-alias-brand-text:#991512;/.test(src)
+      && /\[data-ds-dark-theme\] \.dshm-panel\[data-dshm-bg="spring"\],\[data-ds-dark-theme\] \.dshm-mini\[data-dshm-bg="spring"\]\{[^}]*--dsw-alias-brand-text:#f4c56a;/.test(src)
+      && /\.dshm-bg\[data-dshm-bg="spring"\]\{background-image:/.test(src)
+      && /\[data-ds-dark-theme\] \.dshm-bg\[data-dshm-bg="spring"\]\{background-image:/.test(src)
+      && /\.dshm-bg\[data-dshm-bg="spring"\]\[data-dshm-bg-kind="tile"\]\{background-image:/.test(src)
+      && /\.dshm-panel\[data-dshm-bg="spring"\] \.dshm-libhero-strip::after\{[^}]*content:"丁未 · 2027";/.test(src)
+      && /\.dshm-settings-returning \.dshm-bg-tiles\{display:grid;grid-template-columns:repeat\(5,minmax\(0,1fr\)\);/.test(src)
+      && /\.dshm-scene-btn:nth-child\(5\):last-child\{grid-column:1 \/ -1;\}/.test(src)
+      && /\.dshm-settings-returning \.dshm-bg-tilebtn:nth-child\(5\):last-child\{grid-column:1 \/ -1;\}/.test(src));
+
+    /* 2) 点选「迎春 · 丁未」场景预设：写入 bg='spring'，并在曲库鱼坞与正在播放游动层点亮 data-dshm-fish-festive="on" */
+    uiStore.set({ view: 'settings', settingsSection: 'appearance', firstRun: false, bg: 'logo', fishStyle: 'classic', nowMotion: 'dock' });
+    const setTree = expand(music(realProps));
+    const springBtn = walk(setTree).find((n) => (n.props || {})['data-dshm-scene'] === 'spring');
+    check(P + '设置页外观渲染「迎春 · 丁未」场景按钮且带新春当季徽章',
+      !!springBtn && textOf(springBtn).includes('sceneSpringName') && textOf(springBtn).includes('sceneSpringDesc'));
+    springBtn.props.onClick();
+    const afterSpring = uiStore.getSnapshot();
+    const prefsSpring = JSON.parse(localStorage.getItem('dsh-music.prefs') || '{}');
+    check(P + '点击「迎春 · 丁未」立即写入 bg=spring 并持久化',
+      afterSpring.bg === 'spring' && afterSpring.fishStyle === 'classic' && prefsSpring.bg === 'spring');
+
+    uiStore.set({ view: 'library' });
+    const libSpring = expand(music(realProps));
+    const libSpringRoot = walk(libSpring).find((n) => cls(n).split(' ').includes('dshm-panel'));
+    const libSpringOrn = walk(libSpring).find((n) => cls(n) === 'dshm-spring-orn');
+    const libFish = walk(libSpring).find((n) => cls(n) === 'dshm-fish-dock');
+    check(P + '曲库开启岁华主题时面板挂 data-dshm-bg="spring"、渲染双宫灯「福/羊」与金箔且鱼坞挂出 data-dshm-fish-festive="on"',
+      !!libSpringRoot && libSpringRoot.props['data-dshm-bg'] === 'spring'
+      && !!libSpringOrn && textOf(libSpringOrn).includes('福') && textOf(libSpringOrn).includes('羊')
+      && !!libFish && libFish.props['data-dshm-fish-festive'] === 'on');
+
+    uiStore.set({ view: 'now', nowMotion: 'swim' });
+    const nowSpring = expand(music(realProps));
+    const nowMotionNode = walk(nowSpring).find((n) => cls(n) === 'dshm-now-motion');
+    check(P + '正在播放游动层同步带上 data-dshm-fish-festive="on"', !!nowMotionNode && nowMotionNode.props['data-dshm-fish-festive'] === 'on');
+
+    /* 3) 双画风灯笼渲染：pixel 与 classic 均可在 festive:true 下正常绘制到画布（零报错且产生红/金像素指令） */
+    const fillColors = [];
+    const mockCtx = {
+      save: noop, restore: noop, clearRect: noop, setTransform: noop, scale: noop, translate: noop, rotate: noop,
+      beginPath: noop, closePath: noop, moveTo: noop, lineTo: noop, quadraticCurveTo: noop, bezierCurveTo: noop,
+      ellipse: noop, arc: noop, rect: noop, clip: noop, stroke: noop,
+      fillRect: () => fillColors.push(mockCtx.fillStyle),
+      fill: () => fillColors.push(mockCtx.fillStyle),
+      fillStyle: '', strokeStyle: '', lineWidth: 1, lineCap: '', lineJoin: '', globalAlpha: 1,
+    };
+    const pxScene = sceneMod.create(56, 44, 1, 'dock');
+    sceneMod.draw(mockCtx, pxScene, { style: 'pixel', dark: false, festive: true });
+    const pxRed = fillColors.includes('#d9382e') && fillColors.includes('#f2be4a');
+    fillColors.length = 0;
+    sceneMod.draw(mockCtx, pxScene, { style: 'classic', dark: true, festive: true, scale: 2 });
+    const clRed = fillColors.includes('#ef5347') && fillColors.includes('#f5c75c');
+    check(P + '像素风与原画风小蓝鱼在 festive:true 下均绘制朱砂红/暖金灯笼像素', pxRed && clRed, JSON.stringify({ pxRed, clRed }));
+
+    /* 4) 零码表农历季节判断（元旦跨年 / 腊月廿三 / 丁未正月初一 / 正月十五 / 闰月剔除） */
+    const fs = sceneMod && typeof sceneMod.festiveSeason === 'function' ? sceneMod.festiveSeason : null;
+    const nyDec = fs && fs(new Date('2026-12-31T12:00:00+08:00'));
+    const nyEnd = fs && fs(new Date('2027-01-05T12:00:00+08:00'));
+    const jan6 = fs && fs(new Date('2027-01-06T12:00:00+08:00'));
+    const xiaonian = fs && fs(new Date('2027-01-30T12:00:00+08:00'));
+    const cnyDay1 = fs && fs(new Date('2027-02-07T12:00:00+08:00'));
+    const lantern = fs && fs(new Date('2027-02-21T12:00:00+08:00'));
+    const feb22 = fs && fs(new Date('2027-02-22T12:00:00+08:00'));
+    const leap6 = fs && fs(new Date('2025-07-25T12:00:00+08:00'));
+    check(P + '农历与跨年窗判定精确覆盖 2027 元旦与丁未羊年腊月廿三–正月十五且排除闰月',
+      !!nyDec && nyDec.active === true && nyDec.kind === 'newyear' && nyDec.targetYear === 2027
+      && !!nyEnd && nyEnd.active === true
+      && !!jan6 && jan6.active === false
+      && !!xiaonian && xiaonian.active === true && xiaonian.kind === 'cny' && xiaonian.targetYear === 2027
+      && !!cnyDay1 && cnyDay1.active === true && cnyDay1.kind === 'cny' && cnyDay1.targetYear === 2027
+      && !!lantern && lantern.active === true && lantern.kind === 'cny'
+      && !!feb22 && feb22.active === false
+      && !!leap6 && leap6.active === false,
+      JSON.stringify({ nyDec, jan6, xiaonian, cnyDay1, lantern, feb22, leap6 }));
+
+    /* 5) 「那年今日 / 耳朵年鉴」纸感书页「红笺」皮肤：深朱砂底 #7d1b18、暖金 #f0bf62、米白 #fdf3df 且合法 XML */
+    const keepReport = histSvc.source.getSnapshot().report;
+    histSvc.source.set({
+      ...keepHist,
+      memories: {
+        today: '2026-12-31',
+        groups: [{ kind: 'year', ago: 1, date: '2025-12-31', plays: 3, songs: 1, items: [{ trackId: 't1', title: '晴天', artist: '周杰伦', completion: 0.96, plays: 2 }] }],
+      },
+      report: {
+        status: 'ready', kind: 'year', range: 'ytd', error: null,
+        data: {
+          meta: { range: 'ytd', kind: 'year', year: 2026, from: '2026-01-01', to: '2026-12-31', since: '2026-02-08', plays: 100, artists: 10, songs: 20, days: 365, activeDays: 80 },
+          thin: false,
+          cards: [{ kind: 'hours', seconds: 36000, hours: 10, daysEquiv: 0.4 }],
+        },
+      },
+    });
+    memCardDefault = { kind: 'year', ago: 1, date: '2025-12-31', plays: 3, songs: 1, items: [{ trackId: 't1', title: '晴天', artist: '周杰伦', completion: 0.96, plays: 2 }] };
+    uiStore.set({ view: 'history' });
+    const histTree = renderLive();
+    const memModal = walk(histTree).find((n) => cls(n).includes('dshm-mem-card-modal'));
+    const memSpringBtn = memModal ? walk(memModal).find((n) => cls(n).includes('dshm-mem-skin-spring')) : null;
+    rptPageDefault = 0; rptSkinDefault = 'spring';
+    uiStore.set({ view: 'report', reportKind: 'year' });
+    const rptSpringTree = renderLive();
+    const rptCardEl = walk(rptSpringTree).find((n) => cls(n).split(' ').includes('dshm-rpt-card'));
+    const rptSpringHtml = rptCardEl && rptCardEl.props && rptCardEl.props.dangerouslySetInnerHTML ? String(rptCardEl.props.dangerouslySetInnerHTML.__html) : '';
+    const rptWellFormed = rptSpringHtml.includes('--bg:#7d1b18') && rptSpringHtml.includes('--a:#f0bf62') && rptSpringHtml.includes('dshm-rptk-spring') && !/[<>&](?!(?:amp|lt|gt|quot|apos);)/.test(rptSpringHtml.replace(/<[^>]+>/g, ''));
+    histSvc.source.set({ ...keepHist, report: keepReport });
+    check(P + '那年今日/耳朵年鉴「红笺」皮肤：深朱砂底 #7d1b18、暖金 #f0bf62 与对称 5 个中英词条',
+      !!memSpringBtn && rptWellFormed
+      && ['bgSpring', 'sceneSpringName', 'sceneSpringDesc', 'sceneSpringBadge', 'rptSkinSpring'].every((k) => (src.match(new RegExp('\\b' + k + ": '[^']+',", 'g')) || []).length === 2),
+      JSON.stringify({ hasBtn: !!memSpringBtn, rptWellFormed, hasBg: rptSpringHtml.includes('--bg:#7d1b18') }));
+  } finally {
     histSvc.source.set(keepHist);
     uiStore.set(keepUi);
     if (keepPrefs == null) localStorage.removeItem('dsh-music.prefs');

@@ -198,6 +198,52 @@ const fakeImages = {
   await rm(tmp, { recursive: true, force: true })
 }
 
+// ---------- E3. 意外之喜位核实失败，用别的轴替补：落位后理由改成「意外之喜」，不再留着原轴的「探索·语言」 ----------
+{
+  const tmp = await mkdtemp(join(tmpdir(), 'reco-wildcard-fill-'))
+  const allSimilar = Array.from({ length: 40 }, (_, i) => ({ category: 'similar', artist: `S${i}`, title: `T${i}`, reason: '相近理由' }))
+  const fakeVerifier = {
+    async verify({ artist, title }) {
+      if (artist.startsWith('wildcard')) return null
+      return { verification: { source: 'musicbrainz', url: 'https://musicbrainz.org/recording/test', verifiedAt: Date.now() }, matched: {} }
+    },
+  }
+  const fakeDiscover = {
+    async findArtist(name) { return { mbid: 'x', name, tags: ['rock'] } },
+    async buildSimilarCandidates() { return allSimilar.map((c) => ({ ...c })) },
+    async buildExploreCandidates({ slots }) {
+      const hintOf = {
+        genre: { genreHint: 'jazz' }, language: { languageHint: '日语' },
+        era: { eraHint: '60s' }, scene: { sceneHint: '深夜' }, wildcard: { sceneHint: '意外之喜' },
+      }
+      const cands = []
+      const seen = new Set()
+      for (const s of slots) {
+        if (seen.has(s.axis)) continue
+        seen.add(s.axis)
+        for (let i = 0; i < 2; i++) {
+          const reason = s.axis === 'wildcard'
+            ? `意外之喜：${s.axis}A${i}《${s.axis}T${i}》，风格不设限，也许正合你意`
+            : `探索·${s.label}：试试原值——${s.axis}A${i}《${s.axis}T${i}》，换换口味`
+          cands.push({
+            category: 'explore', axis: s.axis, artist: `${s.axis}A${i}`, title: `${s.axis}T${i}`,
+            reason, durationMs: 200000, ...hintOf[s.axis],
+          })
+        }
+      }
+      return { candidates: cands, cursors: {} }
+    },
+  }
+  const history = { read: async () => ({ events: [{ artist: 'Beyond', title: 'X', completion: 1, skipped: false }, { artist: 'Beyond', title: 'Y', completion: 0.8, skipped: false }, { artist: 'Nightwish', title: 'Z', completion: 0.9, skipped: false }], total: 3 }) }
+  const library = { snapshot: () => ({ tracks: [], scannedAt: 1 }) }
+  const reco = createReco({ history, library, storage: { dataDir: tmp }, logger: { warn: () => {} }, verifier: fakeVerifier, discover: fakeDiscover, images: fakeImages })
+  const batch = await reco.generate()
+  const wild = batch.items.filter((i) => i.axis === 'wildcard')
+  t('E3a 两只意外之喜位都由别的轴替补填上（原 wildcard 候选核实全失败）', wild.length === 2 && wild.every((i) => !i.artist.startsWith('wildcard')))
+  t('E3b 替补落位后理由改写成「意外之喜」，不再留着原轴的探索文案', wild.every((i) => i.reason.startsWith('意外之喜：') && i.reason.includes(i.artist) && i.reason.includes(i.title) && !i.reason.includes('探索·')))
+  await rm(tmp, { recursive: true, force: true })
+}
+
 // ---------- G. sections 三栏目（假 discover/verifier，离线） ----------
 {
   const { registerRecoRoutes } = await import('./index.js')

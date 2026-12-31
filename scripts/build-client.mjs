@@ -74,8 +74,9 @@ export function assembleClient() {
       if (raw.includes('`') || raw.includes('${')) {
         throw new Error(`client/${part.file} 禁止包含反引号或 "\${" 模板插值，以免破坏内联 CSS 字符串`)
       }
-      const body = raw.endsWith('\n') ? raw : `${raw}\n`
-      emitted = CSS_HEADER + body + CSS_FOOTER
+      /* 源码保留完整注释；分发产物剥离 CSS 块注释与行首尾空白，净省体积而不改任何规则字节 */
+      const stripped = raw.replace(/\/\*[\s\S]*?\*\//g, '').split('\n').map((l) => l.trim()).filter(Boolean).join('\n') + '\n'
+      emitted = CSS_HEADER + stripped + CSS_FOOTER
     } else if (!emitted.endsWith('\n')) {
       emitted += '\n'
     }

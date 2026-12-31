@@ -28,14 +28,61 @@
       { id: 'mist', nameKey: 'bgMist' },
       { id: 'dune', nameKey: 'bgDune' },
       { id: 'vinyl', nameKey: 'bgVinyl' },
+      { id: 'spring', nameKey: 'bgSpring' },
     ];
     const BG_IDS = BG_PRESETS.map((p) => p.id);
 
-    /* 背景层：只负责四套氛围底纹（海蓝 / 晨雾 / 暖沙 / 唱片），浅/暗两套主题各有专属色阶；
-     * 小蓝鱼已拆成独立动态视觉元素，不再绑死在海蓝背景的水印里。 */
+    const SPRING_SPARKS = [[4,11,-2,14],[11,15,-8,-12],[18,13,-5,18],[82,12,-3,-16],[89,16,-10,12],[95,14,-6,-14],[26,18,-9,10],[74,17,-4,-10]];
+    function SpringLanternSvg({ cls, ch }) {
+      return h('svg', { className: 'dshm-spring-lantern ' + cls, viewBox: '0 0 44 78', focusable: 'false' },
+        h('line', { x1: 22, y1: 0, x2: 22, y2: 12, stroke: '#e8b34a', strokeWidth: 1.6 }),
+        h('rect', { x: 16, y: 11, width: 12, height: 4, rx: 1.5, fill: '#e8b34a' }),
+        h('ellipse', { cx: 22, cy: 31, rx: 17, ry: 17, fill: '#c82420', stroke: '#f0bf62', strokeWidth: 1.3 }),
+        h('ellipse', { cx: 22, cy: 31, rx: 10, ry: 16.5, fill: 'none', stroke: 'rgba(244,197,106,.55)', strokeWidth: 1 }),
+        h('ellipse', { cx: 22, cy: 30, rx: 6, ry: 9, fill: 'rgba(255,222,138,.28)' }),
+        h('text', { x: 22, y: 36, textAnchor: 'middle', fill: '#fde29f', fontSize: 13, fontWeight: 700, fontFamily: 'Songti SC,STSong,serif' }, ch),
+        h('rect', { x: 16, y: 47, width: 12, height: 4, rx: 1.5, fill: '#e8b34a' }),
+        h('line', { x1: 22, y1: 51, x2: 22, y2: 72, stroke: '#e8b34a', strokeWidth: 1.8 }),
+        h('line', { x1: 19, y1: 53, x2: 18, y2: 68, stroke: '#d9382e', strokeWidth: 1.2 }),
+        h('line', { x1: 25, y1: 53, x2: 26, y2: 68, stroke: '#d9382e', strokeWidth: 1.2 }));
+    }
+    /* 背景层：五套氛围底纹；选中岁华时在主面板安全留白区挂出双宫灯「福/羊」与边缘金箔微粒。 */
     function BgLayer({ bg, kind }) {
       const id = BG_IDS.includes(bg) ? bg : 'logo';
-      return h('div', { className: 'dshm-bg', 'data-dshm-bg': id, 'data-dshm-bg-kind': kind || 'panel', 'aria-hidden': true });
+      const isSpringPanel = id === 'spring' && (kind || 'panel') === 'panel';
+      return h('div', { className: 'dshm-bg', 'data-dshm-bg': id, 'data-dshm-bg-kind': kind || 'panel', 'aria-hidden': true },
+        isSpringPanel ? h('div', { className: 'dshm-spring-orn' },
+          h(SpringLanternSvg, { cls: 'dshm-spring-lantern-a', ch: '福' }),
+          h(SpringLanternSvg, { cls: 'dshm-spring-lantern-b', ch: '羊' }),
+          h('div', { className: 'dshm-spring-sparks' }, SPRING_SPARKS.map(([x, dur, del, sx], i) => h('i', { key: i, style: { left: x + '%', animationDuration: dur + 's', animationDelay: del + 's', '--sx': sx + 'px' } })))) : null);
+    }
+
+    /* 零码表农历与跨年节庆窗判断（Node/Chromium V8 内置 en-US-u-ca-chinese，覆盖元旦 12/28–01/05 与非闰月腊月廿三–正月十五）。 */
+    const FESTIVE_LUNAR_FMT = typeof Intl !== 'undefined' && Intl.DateTimeFormat
+      ? new Intl.DateTimeFormat('en-US-u-ca-chinese', { year: 'numeric', month: 'numeric', day: 'numeric' })
+      : null;
+    function festiveSeason(now = new Date()) {
+      const m = now.getMonth() + 1;
+      const d = now.getDate();
+      const y = now.getFullYear();
+      if ((m === 12 && d >= 28) || (m === 1 && d <= 5)) {
+        return { active: true, kind: 'newyear', targetYear: m === 12 ? y + 1 : y };
+      }
+      if (FESTIVE_LUNAR_FMT) {
+        try {
+          const map = {};
+          for (const p of FESTIVE_LUNAR_FMT.formatToParts(now)) map[p.type] = p.value;
+          const rawM = String(map.month || '');
+          const isLeap = /bis/i.test(rawM);
+          const lm = Number(rawM.replace(/\D/g, ''));
+          const ld = Number(map.day);
+          const ry = Number(map.relatedYear) || y;
+          if (!isLeap && ((lm === 12 && ld >= 23) || (lm === 1 && ld <= 15))) {
+            return { active: true, kind: 'cny', targetYear: lm === 12 ? ry + 1 : ry };
+          }
+        } catch { /* Intl 不可用时退回公历窗口 */ }
+      }
+      return { active: false, kind: null, targetYear: y };
     }
 
     /* ================================================================
@@ -82,6 +129,7 @@
       { id: 'night', nameKey: 'sceneNightName', descKey: 'sceneNightDesc', bg: 'vinyl', fishStyle: 'classic', nowMotion: 'swim', quietWeather: false, noTint: false },
       { id: 'focus', nameKey: 'sceneFocusName', descKey: 'sceneFocusDesc', bg: 'mist', fishStyle: 'classic', nowMotion: 'dock', quietWeather: true, noTint: false },
       { id: 'pure', nameKey: 'scenePureName', descKey: 'scenePureDesc', bg: 'logo', fishStyle: 'off', nowMotion: 'dock', quietWeather: true, noTint: true },
+      { id: 'spring', nameKey: 'sceneSpringName', descKey: 'sceneSpringDesc', bg: 'spring', fishStyle: 'classic', nowMotion: 'dock', quietWeather: false, noTint: false },
     ];
     function findAmbiencePreset(id) {
       return AMBIENCE_PRESETS.find((p) => p.id === id) || null;
@@ -106,14 +154,17 @@
       light: Object.freeze({
         k: 'rgba(15, 58, 168, 0.72)', b: '#2568ff', s: '#134be0', h: '#92beff', u: '#f2f6ff',
         c: '#cfe0fc', m: '#0c3088', t: '#649aff', w: '#ffffff', n: '#ffffff', p: '#bdd6f2',
+        r: '#d9382e', y: '#f2be4a', g: '#ffe599',
       }),
       darkDock: Object.freeze({
         k: 'rgba(104, 160, 255, 0.74)', b: '#2f74ff', s: '#1a56e8', h: '#96c8ff', u: '#dfecff',
         c: '#b8cff8', m: '#0f2f7c', t: '#74abff', w: '#f5f9ff', n: '#eef6ff', p: '#8db4de',
+        r: '#ef5347', y: '#f5c75c', g: '#fff0ad',
       }),
       darkSwim: Object.freeze({
         k: 'rgba(118, 174, 255, 0.56)', b: '#3c84ff', s: '#2260ea', h: '#a2d2ff', u: '#c4daff',
         c: '#9ac0f8', m: '#1b47a4', t: '#82b6ff', w: '#eaf2ff', n: '#eaf3ff', p: '#8db4de',
+        r: '#e25a4e', y: '#ebb853', g: '#ffe49e',
       }),
     });
     const fishPalette = (dark, mode) => (!dark ? FISH_PALETTES.light : mode === 'swim' ? FISH_PALETTES.darkSwim : FISH_PALETTES.darkDock);
@@ -286,6 +337,14 @@
       'kwwk..',
       '.kk...',
     ];
+    /* 新春红金福帽（11×5，稳稳戴在耳机顶梁正上方，一眼可见） */
+    const PIXEL_FISH_LANTERN = [
+      '....yyy....',
+      '..yyrrryy..',
+      '.yrrrggrry.',
+      'yrrrrrrrrry',
+      'yyyyyyyyyyy',
+    ];
 
     /* 点阵 → 按色槽归组的横条 [x, y, 宽, …]：运行时按浅/暗调色板取色，不写死色值 */
     function pixelRuns(rows) {
@@ -324,6 +383,7 @@
         bubble: [pixelRuns(PIXEL_BUBBLE_S), pixelRuns(PIXEL_BUBBLE_L)],
         pop: pixelRuns(PIXEL_BUBBLE_POP),
         note: pixelRuns(PIXEL_NOTE),
+        lantern: bothWays(PIXEL_FISH_LANTERN),
       };
     })();
     function paintSprite(ctx, spr, x, y, pal) {
@@ -586,6 +646,7 @@
         const snowY = Math.max(0, by + earDy);
         paintSprite(ctx, PIXEL_SPRITES.snow[idx][way], bx + (left ? 8 : 10), snowY, pal);
       }
+      if (o.festive) paintSprite(ctx, PIXEL_SPRITES.lantern[way], bx + (left ? 11 : 14), Math.max(0, by + earDy - 3), pal);
     }
 
     /* ── 原画风矢量渲染器（与像素风共享完全一致的 44×27 / 15×7 逻辑坐标、调色板与动态状态） ── */
@@ -648,7 +709,7 @@
       ctx.restore();
     }
 
-    function drawClassicHero(ctx, scene, pal, snowLevel) {
+    function drawClassicHero(ctx, scene, pal, snowLevel, festive) {
       const { hero } = scene;
       const { yOff, earLift, pokeLift } = heroMotionOffsets(scene);
       const left = hero.dir < 0;
@@ -910,6 +971,38 @@
         ctx.stroke();
       }
       ctx.restore();
+      if (festive) {
+        ctx.save();
+        ctx.translate(0, earY);
+        /* 新春红金福帽：稳稳戴在耳机顶梁正上方，一眼可见 */
+        ctx.beginPath();
+        ctx.moveTo(10.2, 3.6);
+        ctx.bezierCurveTo(11.4, -2.6, 21.6, -2.6, 22.8, 3.6);
+        ctx.closePath();
+        ctx.fillStyle = pal.r;
+        ctx.fill();
+        ctx.strokeStyle = pal.y;
+        ctx.lineWidth = 0.85;
+        ctx.stroke();
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(9.2, 2.5, 14.6, 2.1, 1.0);
+        else ctx.rect(9.2, 2.5, 14.6, 2.1);
+        ctx.fillStyle = pal.y;
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(16.5, -1.3, 1.5, 0, Math.PI * 2);
+        ctx.fillStyle = pal.g;
+        ctx.fill();
+        ctx.strokeStyle = pal.y;
+        ctx.lineWidth = 0.6;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(16.5, 0.2); ctx.lineTo(18.0, 1.4); ctx.lineTo(16.5, 2.5); ctx.lineTo(15.0, 1.4);
+        ctx.closePath();
+        ctx.fillStyle = pal.g;
+        ctx.fill();
+        ctx.restore();
+      }
       ctx.restore();
     }
 
@@ -982,7 +1075,7 @@
       }
 
       /* 主角小蓝鱼 */
-      drawClassicHero(ctx, scene, pal, snowLevel);
+      drawClassicHero(ctx, scene, pal, snowLevel, !!o.festive);
       ctx.restore();
     }
 
@@ -1002,6 +1095,7 @@
       const mode = cfg.mode === 'dock' ? 'dock' : 'swim';
       const style = cfg.style === 'classic' ? 'classic' : 'pixel';
       const snowRef = cfg.snowRef || null;
+      const festiveRef = cfg.festiveRef || null;
       const pokeRef = cfg.pokeRef || null;
       const box = canvas.parentElement;
       const mq = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
@@ -1027,6 +1121,7 @@
           style,
           dark: isDarkTheme(),
           snow: currentSnow(),
+          festive: !!(festiveRef && festiveRef.current),
           scale: style === 'classic' ? fit.scale : 1,
         });
       };
@@ -1105,40 +1200,47 @@
       scenes: AMBIENCE_PRESETS,
       findScene: findAmbiencePreset,
       matchScene: matchAmbiencePreset,
+      festiveSeason,
     });
 
     /* 正在播放页游动层（原画风与像素风共享同一引擎、尺寸与动效，铺在背景底纹之上、内容之下） */
-    function NowMotionLayer({ style, playing, snow }) {
+    function NowMotionLayer({ style, playing, snow, festive }) {
       const canvasRef = useRef(null);
       const playingRef = useRef(playing);
       const snowRef = useRef(snow);
+      const festiveRef = useRef(festive);
       playingRef.current = playing;
       snowRef.current = snow;
-      useEffect(() => startPixelMotion(canvasRef.current, playingRef, { mode: 'swim', style, snowRef }), [style]);
+      festiveRef.current = festive;
+      useEffect(() => startPixelMotion(canvasRef.current, playingRef, { mode: 'swim', style, snowRef, festiveRef }), [style]);
       const snowKey = snow ? ((snow.power || 2) + ':' + (snow.melting ? 1 : 0)) : '0';
       return h('div', {
         className: 'dshm-now-motion',
         'data-dshm-motion': style,
         'data-dshm-fish-snow': snow ? (snow.melting ? 'melting' : String(snow.power || 2)) : undefined,
+        'data-dshm-fish-festive': festive ? 'on' : undefined,
         'data-snow-key': snowKey,
         'aria-hidden': true,
       }, h('canvas', { ref: canvasRef }));
     }
 
-    /* 独立小蓝鱼·角落陪伴层（全页面右下角可常驻；原画风与像素风严格同尺寸 88×54px 鱼身、同动画、同雪帽、同点击互动） */
-    function FishDockLayer({ style, playing, snow, noBar, t }) {
+    /* 独立小蓝鱼·角落陪伴层（全页面右下角可常驻；原画风与像素风严格同尺寸 88×54px 鱼身、同动画、同雪帽、同新春小灯笼、同点击互动） */
+    function FishDockLayer({ style, playing, snow, festive, noBar, t }) {
       const canvasRef = useRef(null);
       const playingRef = useRef(playing);
       const snowRef = useRef(snow);
+      const festiveRef = useRef(festive);
       const pokeRef = useRef(null);
       playingRef.current = playing;
       snowRef.current = snow;
-      useEffect(() => startPixelMotion(canvasRef.current, playingRef, { mode: 'dock', style, snowRef, pokeRef }), [style]);
+      festiveRef.current = festive;
+      useEffect(() => startPixelMotion(canvasRef.current, playingRef, { mode: 'dock', style, snowRef, festiveRef, pokeRef }), [style]);
       return h('div', {
         className: 'dshm-fish-dock',
         'data-dshm-fish-style': style,
         'data-dshm-no-bar': noBar ? 'true' : undefined,
         'data-dshm-fish-snow': snow ? (snow.melting ? 'melting' : String(snow.power || 2)) : undefined,
+        'data-dshm-fish-festive': festive ? 'on' : undefined,
       },
         h('canvas', { ref: canvasRef, 'aria-hidden': true }),
         h('button', {

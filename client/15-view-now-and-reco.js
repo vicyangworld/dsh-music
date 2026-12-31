@@ -1,12 +1,17 @@
     /* ================================================================
      * 10. Now-playing view — hero + transport + queue
      * ================================================================ */
+    const STAGE_LABEL_KEY = { direct: 'stageDirect', vinyl: 'stageVinyl', hall: 'stageHall', car: 'stageCar' };
+    const HARMONIC_WEIGHTS = [0.42, 0.72, 0.96, 1.0, 0.84, 0.68, 0.92, 0.78, 0.62, 0.88, 0.74, 0.56, 0.66, 0.48, 0.36, 0.28];
+
     function NowPlayingView({ t, player, lyrics, amber, weatherNow, usePlayer, useLyrics, useLibrary, download, useDownload, useIngest, openView, openArtistPage, artistImages, useArtistImages, likes, useLikes, fixWish, onFixWishDone, openSource, coverAccent, noTint }) {
       const track = usePlayer((s) => s.track);
       const playing = usePlayer((s) => s.playing);
       const loading = usePlayer((s) => !!s.loading);
       const resumable = usePlayer((s) => s.resumable); /* §3.2：摆回来的那一首，播放键叫「继续播放」 */
       const focusMode = usePlayer((s) => !!s.focusMode);
+      const stageMode = usePlayer((s) => s.stage || 'direct');
+      const loudDb = usePlayer((s) => (s.loudness && Number.isFinite(s.loudness.measuredDb) ? s.loudness.measuredDb : null));
       const position = usePlayer((s) => s.position);
       const duration = usePlayer((s) => s.duration);
       const volume = usePlayer((s) => s.volume);
@@ -21,12 +26,57 @@
       const src = usePlayer((s) => s.source || null); // 队列来自哪张列表：playlist | likes | null（曲库行 / 专辑 / 歌手页…）
       const trackId = track ? track.id : null;
       const lyrSnap = useLyrics((s) => (trackId && s.trackId === trackId ? s : null));
-      /* §3.13：封面取到了主色 → 这一页的染色层和进度 / 音量条跟封面走；取不到或关闭染色回主题品牌色 */
+      /* §3.13 + 方向 A：封面三锚点光学取色（主光色 / 对比辅光色 / 影底色），驱动活体三球光雾与胶片暗角 */
       const rawCoverAccentColor = useCoverAccent(coverAccent, track ? track.coverUrl : null);
       const coverAccentColor = noTint ? null : rawCoverAccentColor;
+      const coverPal = !noTint && track && track.coverUrl && coverAccent && typeof coverAccent.peekPalette === 'function'
+        ? coverAccent.peekPalette(track.coverUrl) : null;
+      const coverTrim = track && track.coverUrl && coverAccent && typeof coverAccent.trim === 'function' ? coverAccent.trim(track.coverUrl) : 1;
       const [rightTab, setRightTab] = useState(null);
       const [fixOpen, setFixOpen] = useState(false);
+      const [cinema, setCinema] = useState(false);
+      const nowRef = useRef(null);
       useEffect(() => { setRightTab(null); setFixOpen(false); }, [trackId]);
+      /* 方向 A：低功耗声学呼吸 rAF 桥（仅在正在播放、页面可见且未开启减动效时运行，直接写 CSS 变量零 React 重绘） */
+      useEffect(() => {
+        const el = nowRef.current;
+        if (!el || !playing || typeof requestAnimationFrame !== 'function' || !player || typeof player.sampleEnergy !== 'function') {
+          if (el) { el.style.setProperty('--dshm-pulse', '0'); el.style.setProperty('--dshm-mid', '0'); el.style.setProperty('--dshm-air', '0'); }
+          return undefined;
+        }
+        const reduced = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+          && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (reduced) return undefined;
+        let raf = 0, last = 0, sBass = 0, sMid = 0, sAir = 0;
+        const step = (ts) => {
+          raf = requestAnimationFrame(step);
+          if (ts - last < 36) return;
+          if (typeof document !== 'undefined' && document.hidden) return;
+          last = ts;
+          const e = player.sampleEnergy();
+          sBass = sBass * 0.72 + e.bass * 0.28;
+          sMid = sMid * 0.74 + e.mid * 0.26;
+          sAir = sAir * 0.76 + e.air * 0.24;
+          el.style.setProperty('--dshm-pulse', sBass.toFixed(3));
+          el.style.setProperty('--dshm-mid', sMid.toFixed(3));
+          el.style.setProperty('--dshm-air', sAir.toFixed(3));
+        };
+        raf = requestAnimationFrame(step);
+        return () => { cancelAnimationFrame(raf); };
+      }, [playing, player, trackId]);
+      /* 剧场模式按 Esc 优雅退出，不穿透到面板返回逻辑 */
+      useEffect(() => {
+        if (!cinema || typeof window === 'undefined' || typeof window.addEventListener !== 'function') return undefined;
+        const onKey = (e) => {
+          if (!e || e.key !== 'Escape') return;
+          if (typeof document !== 'undefined' && document.querySelector && document.querySelector('.dshm-modal-mask')) return;
+          e.preventDefault();
+          e.stopPropagation();
+          setCinema(false);
+        };
+        window.addEventListener('keydown', onKey, true);
+        return () => window.removeEventListener('keydown', onKey, true);
+      }, [cinema]);
       /* 0.8.23：播放栏 / 迷你条 ··· 的「歌词不对」入口把人带到这里——愿望只消费一次，弹窗直接打开 */
       useEffect(() => {
         if (!fixWish || !trackId) return;
@@ -52,20 +102,49 @@
       const activeRightTab = rightTab || (lyricsEmpty ? 'queue' : 'lyrics');
 
       const sourceName = nowSourceLabel(track, t);
+      const fmtBadge = track.format ? String(track.format).toUpperCase() : (track.audioUrl && String(track.audioUrl).includes('/dsh-music/stream') ? 'STREAM' : '');
+      const stageLabel = t(STAGE_LABEL_KEY[stageMode] || 'stageDirect');
+      const meshStyle = coverAccentColor && coverPal
+        ? { '--dshm-ac2': coverPal.secondary, '--dshm-ac3': coverPal.deep }
+        : undefined;
       return h('div', {
-        className: 'dshm-now', 'data-dshm-ac': coverAccentColor ? 'on' : undefined,
+        ref: nowRef,
+        className: 'dshm-now',
+        'data-dshm-playing': playing ? 'on' : undefined,
+        'data-dshm-ac': coverAccentColor ? 'on' : undefined,
+        'data-dshm-cinema': cinema ? 'on' : undefined,
+        'data-dshm-rtab': activeRightTab,
+        'data-dshm-stage': stageMode !== 'direct' ? stageMode : undefined,
         style: coverAccentColor ? { '--dshm-ac': coverAccentColor } : undefined,
       },
         h('div', { className: 'dshm-now-tint', 'aria-hidden': true }),
+        !noTint ? h('div', { className: 'dshm-now-mesh', style: meshStyle, 'aria-hidden': true },
+          h('span', { className: 'dshm-now-orb dshm-now-orb-a' }),
+          h('span', { className: 'dshm-now-orb dshm-now-orb-b' }),
+          h('span', { className: 'dshm-now-orb dshm-now-orb-c' })) : null,
         track.coverUrl && !noTint ? h('div', {
           className: 'dshm-now-glow', 'aria-hidden': true,
           style: { backgroundImage: 'url("' + imgUrl(track.coverUrl) + '")' },
         }) : null,
+        h('div', { className: 'dshm-now-grain', 'aria-hidden': true }),
+        cinema ? h('div', { className: 'dshm-cinema-hud', role: 'toolbar', 'aria-label': t('cinemaMode') },
+          h('div', { className: 'dshm-cinema-seg' },
+            h('button', { type: 'button', className: cx('dshm-cinema-tab', activeRightTab === 'lyrics' && 'dshm-cinema-tab-on'), onClick: () => setRightTab('lyrics') }, h(IconNote, { size: 12 }), t('lyricsTitle')),
+            h('button', { type: 'button', className: cx('dshm-cinema-tab', activeRightTab === 'stage' && 'dshm-cinema-tab-on'), onClick: () => setRightTab('stage') }, h(IconDisc, { size: 12 }), t('tabNowStage'))),
+          player && player.cycleStage
+            ? h('button', { type: 'button', className: cx('dshm-cinema-pill', stageMode !== 'direct' && 'dshm-cinema-pill-on'), onClick: () => player.cycleStage(), title: t('stageCycleHint') }, h(IconStage, { size: 12 }), stageLabel)
+            : null,
+          h('button', { type: 'button', className: 'dshm-cinema-pill dshm-cinema-exit', onClick: () => setCinema(false) }, h(IconClose, { size: 12 }), t('cinemaModeExit'), h('kbd', { className: 'dshm-cinema-kbd' }, 'ESC'))) : null,
         h('div', { className: 'dshm-now-stage' },
-          /* 左栏：封面 + 标题 + 控台。粘滞垂直居中，宽屏下像一台独立的唱机。 */
+          /* 左栏：光学黑胶封套 + 出版物大标题 + 精密声学铭牌 + 控台。 */
           h('div', { className: 'dshm-now-side' },
             h('div', { className: 'dshm-now-hero' },
-              h(Cover, { track, className: 'dshm-now-cover' }),
+              h('div', { className: 'dshm-now-sleeve' },
+                h('div', { className: 'dshm-now-vinyl', 'aria-hidden': true },
+                  h('span', { className: 'dshm-now-vinyl-grooves' }),
+                  h('span', { className: 'dshm-now-vinyl-sheen' }),
+                  h('span', { className: 'dshm-now-vinyl-core' })),
+                h(Cover, { track, className: 'dshm-now-cover', trim: coverTrim })),
               h('div', { className: 'dshm-now-meta' },
                 /* 三十三期④：「正在播的是哪张列表」说在这里（标准位置），点一下回到那张列表；并列显示「已下载 / 下载到本地」状态钮 */
                 h('div', { className: 'dshm-now-chips' },
@@ -101,6 +180,30 @@
                     h(ArtistAvatar, { name: track.artist || '', size: 18, service: artistImages, useArtistImages }),
                     h('span', null, track.artist || t('unknownArtist'))),
                   track.album ? ' · ' + track.album : ''),
+                /* 方向 A 精密等宽声学铭牌（格式 · 响度 · 一键切换零素材声学空间舱 · 剧场态） */
+                h('div', { className: 'dshm-now-spec' },
+                  fmtBadge ? h('span', { className: 'dshm-spec-tag' }, fmtBadge) : null,
+                  loudDb !== null ? h('span', { className: 'dshm-spec-tag' }, loudDb.toFixed(1) + ' LUFS') : null,
+                  player && player.cycleStage
+                    ? h('button', {
+                        type: 'button',
+                        className: cx('dshm-spec-btn', stageMode !== 'direct' && 'dshm-spec-btn-on'),
+                        'aria-pressed': stageMode !== 'direct',
+                        title: t('stageTitle') + ' · ' + stageLabel + '（' + t('stageCycleHint') + '）',
+                        onClick: () => player.cycleStage(),
+                      }, h(IconStage, { size: 11 }), stageLabel)
+                    : null,
+                  h('button', {
+                    type: 'button',
+                    className: cx('dshm-spec-btn dshm-cinema-btn', cinema && 'dshm-spec-btn-on'),
+                    'aria-pressed': cinema,
+                    title: t('cinemaModeHint'),
+                    onClick: () => setCinema((v) => {
+                      const next = !v;
+                      if (next && activeRightTab === 'queue') setRightTab('stage');
+                      return next;
+                    }),
+                  }, h(IconCinema, { size: 11 }), t(cinema ? 'cinemaModeExit' : 'cinemaMode'))),
                 error ? h(PlayError, { t, player, usePlayer, icon: h(IconAlert, { size: 15 }) }) : null,
                 h('div', { className: 'dshm-seekrow' },
                   h('span', { className: 'dshm-time' }, formatTime(position)),
@@ -131,7 +234,7 @@
                     h(muted || volume === 0 ? IconMute : IconVolume, { size: 17 })),
                   h(Slider, { value: muted ? 0 : volume, label: t('volume'), onChange: (f) => player.setVolume(f) }),
                   h('span', { className: 'dshm-volume-pct' }, Math.round((muted ? 0 : volume) * 100) + '%'))))),
-          /* 右栏：轻量切换「歌词 / 接下来播放」，让歌词独占全高呼吸；无歌词时自动切到队列 */
+          /* 右栏：轻量切换「歌词 / 接下来播放 / 光学唱片」；无歌词时仍自动切到队列并保留修正栏 */
           h('div', { className: 'dshm-now-main' },
             h('div', { className: 'dshm-now-tabs', role: 'tablist', 'aria-label': t('tabNow') },
               h('button', {
@@ -143,10 +246,36 @@
                 type: 'button', role: 'tab', className: 'dshm-now-tab',
                 'aria-selected': activeRightTab === 'queue',
                 onClick: () => setRightTab('queue'),
-              }, h(IconQueue, { size: 13 }), t('tabNowQueue'), h('span', { className: 'dshm-count' }, String(queue.length)))),
+              }, h(IconQueue, { size: 13 }), t('tabNowQueue'), h('span', { className: 'dshm-count' }, String(queue.length))),
+              h('button', {
+                type: 'button', role: 'tab', className: 'dshm-now-tab',
+                'aria-selected': activeRightTab === 'stage',
+                onClick: () => setRightTab('stage'),
+              }, h(IconDisc, { size: 13 }), t('tabNowStage'))),
             /* 三十八期：队列的形态键紧挨页签（与曲库同一枚 ListModeToggle） */
             activeRightTab === 'queue' ? h(ListModeToggle, { key: 'lm', t, listMode, onToggle: setListMode, compact: true }) : null,
-            activeRightTab === 'lyrics'
+            activeRightTab === 'stage'
+              ? h('div', { className: 'dshm-vinyl-stage', role: 'region', 'aria-label': t('tabNowStage') },
+                  h('div', { className: 'dshm-turntable' },
+                    h('div', { className: 'dshm-turntable-ring', 'aria-hidden': true }),
+                    h('div', { className: 'dshm-turntable-disc' },
+                      h('div', { className: 'dshm-turntable-grooves', 'aria-hidden': true }),
+                      h('div', { className: 'dshm-turntable-sheen', 'aria-hidden': true }),
+                      h('div', { className: 'dshm-turntable-label' },
+                        h(Cover, { track, size: 112, trim: coverTrim }),
+                        h('span', { className: 'dshm-turntable-spindle', 'aria-hidden': true }))),
+                    h('div', { className: 'dshm-turntable-arm', 'aria-hidden': true },
+                      h('span', { className: 'dshm-turntable-pivot' }),
+                      h('span', { className: 'dshm-turntable-wand' }),
+                      h('span', { className: 'dshm-turntable-head' }))),
+                  h('div', { className: 'dshm-harmonic', 'aria-hidden': true },
+                    HARMONIC_WEIGHTS.map((w, idx) => h('i', { key: idx, style: { '--dshm-hw': String(w), '--dshm-hi': String(idx) } }))),
+                  h('div', { className: 'dshm-vinyl-caption' },
+                    cinema ? h('div', { className: 'dshm-vinyl-song' }, track.title || t('untitled')) : null,
+                    cinema ? h('div', { className: 'dshm-vinyl-artist' }, (track.artist || t('unknownArtist')) + (track.album ? ' · ' + track.album : '')) : null,
+                    h('span', { className: 'dshm-vinyl-note' }, t('stageVinylNote')),
+                    h('span', { className: 'dshm-vinyl-meta' }, [stageLabel, fmtBadge, loudDb !== null ? loudDb.toFixed(1) + ' LUFS' : ''].filter(Boolean).join(' · '))))
+              : activeRightTab === 'lyrics'
               ? h(LyricsPanel, { t, lyrics, player, amber, weatherNow, coverAccent, useLyrics, usePlayer, bare: true })
               : h('div', { className: 'dshm-queue' },
                   /* 0.8.23：无歌词自动切到队列时，修正入口不能跟着藏起来——队列顶上留一条「没找到歌词 · 重新查找 / 手动贴歌词」 */
@@ -508,8 +637,12 @@
         onPlay ? h('button', { type: 'button', className: 'dshm-chipbtn dshm-col-play dshm-ghead-play', title: playLabel, 'aria-label': playLabel + ' · ' + name, onClick: onPlay }, h(IconPlay, { size: 13 })) : null);
     }
 
-    /* 推荐理由解析：挑主打曲（优先意外之喜），以及给探索类推荐挂场景角标。 */
+    /* 推荐理由解析：挑主打曲（优先意外之喜），以及给探索类推荐挂场景角标。
+     * 意外之喜认槽位本身（axis=wildcard / sceneHint=意外之喜），不只认理由里那四个字：
+     * 核实失败后用别的轴替补时，槽位已改成 wildcard，理由却仍写着「探索·语言/场景」。
+     * 只认理由会让今天这批明明有意外之喜位，顶栏「盲盒」和遮面却整页消失。 */
     function whyOf(it) {
+      if (it && (it.axis === 'wildcard' || it.sceneHint === '意外之喜')) return { kind: 'surprise' };
       const reason = String((it && it.reason) || '');
       let m = reason.match(/常听\s*(.+?)，/) || reason.match(/与您常听的\s*(.+?)\s*曲风相近/);
       if (m && m[1]) return { kind: 'seed', seed: m[1].trim() };

@@ -67,7 +67,7 @@ const MUST_HAVE = [
   ['exact', '/dsh-music/api/audio-focus/duck'], ['exact', '/dsh-music/api/audio-focus/status'],
   ['exact', '/dsh-music/api/events'], ['exact', '/dsh-music/api/update-check'], ['exact', '/dsh-music/api/update-check/check'],
   ['exact', '/dsh-music/api/liked-sync/playlists'], ['exact', '/dsh-music/api/liked-sync/playlist-tracks'],
-  ['exact', '/dsh-music/api/data'], ['exact', '/dsh-music/api/data/clear'],
+  ['exact', '/dsh-music/api/data'], ['exact', '/dsh-music/api/data/clear'], ['exact', '/dsh-music/api/agent-snapshot'],
 ]
 
 /* fs.watch 记账：两个监视器（曲库 / Apple 下载目录）都走 node:fs 的 watch()。
@@ -715,6 +715,10 @@ test('§4.5 工具：挂上 tools 服务就注册五个（诊断 / 点歌 / 感�
   const ctxTool = app.tools.get('music_context')
   const ctxRes = await ctxTool.execute({})
   assert.equal(ctxRes.ok, true)
+  const snapGet = await app.call('GET', '/dsh-music/api/agent-snapshot?ref=now')
+  assert.equal(snapGet.status, 200)
+  assert.match(snapGet.body?.serialized || '', /<music_context ref="now">/)
+  assert.equal((await app.call('POST', '/dsh-music/api/agent-snapshot')).status, 405)
   const diag = await app.tools.get('music_diagnostics').execute({ action: 'summary' })
   assert.ok(typeof diag?.text === 'string' && diag.text.length > 0)
   const after = await app.shutdown()

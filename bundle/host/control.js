@@ -10,6 +10,8 @@
  *    工具名和 dsh-music-panel 的 music_control 对齐（模型换插件不用换说法），实现自写。
  */
 
+import { collectPlayablePool, packPlayableTrack } from './playable-pool.js'
+
 export const ACTIONS = Object.freeze(['play', 'pause', 'next', 'previous'])
 export const MAX_QUEUE = 50 // 一次 play 最多排多少首（「放周杰伦的歌」会把匹配到的排成一队）
 export const MAX_WAIT_MS = 25000 // 长轮询最多挂多久
@@ -224,11 +226,16 @@ export function describe(entry, outcome) {
   const who = label(r.track)
   let text = ''
   if (entry.action === 'play') {
+    const seekNote = r.ok && Number.isFinite(entry.seekSec) && entry.seekSec > 0
+      ? `（已跳至 ${Math.floor(entry.seekSec / 60)}:${String(Math.floor(entry.seekSec % 60)).padStart(2, '0')} 切入）`
+      : ''
     if (r.ok) {
-      if (r.resumed) text = `已继续播放：${who}。`
-      else if (r.shuffle) text = `曲库里随机放：${who}。`
-      else {
-        text = `已开始播放：${who}${r.track && r.track.album ? `（专辑：${r.track.album}）` : ''}。`
+      if (r.resumed) text = `已继续播放：${who}${seekNote}。`
+      else if (r.shuffle) text = `曲库里随机放：${who}${seekNote}。`
+      else if (entry.mystery) {
+        text = `已开启盲盒试听${seekNote}（曲名已对界面遮面，可引导用户听前奏/副歌猜歌）。`
+      } else {
+        text = `已开始播放：${who}${r.track && r.track.album ? `（专辑：${r.track.album}）` : ''}${seekNote}。`
         if (entry.count > 1) text += `同一批匹配到的另外 ${entry.count - 1} 首排在它后面，播完自动接着放。`
       }
     } else if (base.reason === 'not-found') {
@@ -258,35 +265,30 @@ export function describe(entry, outcome) {
 }
 
 /** music_control 工具定义。注册见 main.js：tools 服务在才注册。 */
-export function createControlTool({ control, library, diagnostics, scanWaitMs = SCAN_WAIT_MS }) {
+export function createControlTool({ control, library, likes, storage, diagnostics, scanWaitMs = SCAN_WAIT_MS }) {
   const log = (msg, data) => { try { diagnostics?.log?.('info', msg, data) } catch { /* 诊断日志写不进去不影响工具 */ } }
-  const tracksOf = () => (library?.snapshot?.() || {}).tracks || []
-  /** 曲库从没扫过就先扫（最多等 scanWaitMs），拿现在有的曲目。 */
+  /** 曲库从没扫过就先扫（最多等 scanWaitMs），同时合并 likes.json 已核实可播的在线喜欢曲目。 */
   async function tracks() {
-    if (typeof library?.ensureScanned === 'function') {
-      let timer = null
-      await Promise.race([
-        Promise.resolve().then(() => library.ensureScanned()).catch(() => {}),
-        new Promise((resolve) => { timer = setTimeout(resolve, scanWaitMs); timer }),
-      ])
-      clearTimeout(timer)
-    }
-    return tracksOf()
+    const { tracks: pool } = await collectPlayablePool({ library, likes, storage, scanWaitMs })
+    return pool
   }
 
   return {
     name: 'music_control',
     description:
-      '控制 dsh-music 音乐插件的播放（曲库内的歌）。动作：play＝放歌（query 写歌名 / 歌手，空格分开的每个词都要对得上，' +
-      '如「晴天」「周杰伦 晴天」；可选 artist 只在这位歌手的歌里找；不写 query＝接着放 / 随机放）；pause＝暂停；next＝下一首；previous＝上一首。' +
+      '控制 dsh-music 音乐插件的播放（本地曲库 + 已同步在线可播的「我喜欢」歌曲）。动作：play＝放歌（query 写歌名 / 歌手 / 精确 trackId，' +
+      '如「晴天」「周杰伦 晴天」；可选 artist 只在这位歌手的歌里找；可选 seekSec 直接从副歌/歌词金句秒数切入；可选 mystery 盲盒试听；不写 query＝接着放 / 随机放）；' +
+      'pause＝暂停；next＝下一首；previous＝上一首。' +
       '正常两秒内生效，音乐面板不需要是打开的。play 会回「已开始播放 / 曲库里没有，最接近的是 ×× / 需要用户点一下页面才能出声」，' +
       '照着回话。播放失败先用 music_diagnostics 看日志，不要凭现象猜。只读曲库：不下载、不删文件、不改歌单。',
     parameters: {
       type: 'object',
       properties: {
         action: { type: 'string', enum: [...ACTIONS], description: 'play / pause / next / previous' },
-        query: { type: 'string', description: 'play 用：歌名或歌手，如「晴天」「周杰伦」；不写＝接着放 / 随机放' },
+        query: { type: 'string', description: 'play 用：歌名、歌手或精确 trackId；不写＝接着放 / 随机放' },
         artist: { type: 'string', description: 'play 可选：只在这位歌手的歌里找' },
+        seekSec: { type: 'number', minimum: 0, maximum: 7200, description: 'play 可选：起播后立即跳到的秒数（如副歌或金句前 3 秒）' },
+        mystery: { type: 'boolean', description: 'play 可选：盲盒猜歌试听模式（回执与轻提示不直接剧透歌名）' },
       },
       required: ['action'],
       additionalProperties: false,
@@ -311,16 +313,31 @@ export function createControlTool({ control, library, diagnostics, scanWaitMs = 
       } else {
         const query = typeof args.query === 'string' ? args.query.trim().slice(0, QUERY_MAX) : ''
         const artist = typeof args.artist === 'string' ? args.artist.trim().slice(0, 80) : ''
-        if (!query) {
-          entry = { fanout: false, action, query: '' }
+        const seekSec = Number.isFinite(Number(args.seekSec)) && Number(args.seekSec) >= 0 ? Math.round(Number(args.seekSec) * 10) / 10 : undefined
+        const mystery = args.mystery === true ? true : undefined
+        if (!query && !artist) {
+          const list = (likes || storage) ? await tracks() : []
+          const fallbackTracks = list.length ? [packPlayableTrack(list[Math.floor(Math.random() * list.length)])].filter(Boolean) : undefined
+          entry = { fanout: false, action, query: '', ...(seekSec !== undefined ? { seekSec } : {}), ...(mystery ? { mystery } : {}), ...(fallbackTracks?.length ? { fallbackTracks } : {}) }
         } else {
           const list = await tracks()
-          const found = matchTracks(list, { query, artist }).slice(0, MAX_QUEUE).map((x) => x.track)
+          const exactById = query ? list.find((t) => t.id === query) : null
+          const found = exactById ? [exactById] : matchTracks(list, { query, artist }).slice(0, MAX_QUEUE).map((x) => x.track)
           if (!found.length) {
-            entry = { fanout: false, action, query, suggestions: nearTracks(list, `${query} ${artist}`.trim(), 3).map(pack) }
+            entry = { fanout: false, action, query: query || artist, suggestions: nearTracks(list, `${query} ${artist}`.trim(), 3).map(pack) }
             return finish(entry, { result: null, how: 'not-found', taken: false, expect: 0 })
           }
-          entry = { fanout: false, action, query, trackId: found[0].id, queue: found.map((t) => t.id), count: found.length }
+          entry = {
+            fanout: false,
+            action,
+            query: query || artist,
+            trackId: found[0].id,
+            queue: found.map((t) => t.id),
+            tracks: found.map(packPlayableTrack).filter(Boolean),
+            count: found.length,
+            ...(seekSec !== undefined ? { seekSec } : {}),
+            ...(mystery ? { mystery } : {}),
+          }
         }
       }
       return finish(entry, await control.submit(entry))

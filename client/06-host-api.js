@@ -260,6 +260,7 @@
           if (Array.isArray(Q.skip) && Q.skip.length) qs += '&skip=' + encodeURIComponent(Q.skip.join(','));
           return request('/dsh-music/stream-find?' + qs);
         },
+        agentSnapshot: (ref, signal) => request('/dsh-music/api/agent-snapshot?ref=' + encodeURIComponent(ref || 'now'), signal ? { signal } : undefined),
       };
     }
 

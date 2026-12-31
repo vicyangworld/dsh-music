@@ -459,14 +459,19 @@ export function createReco({ history, library, storage, config = {}, logger, ver
       const v = await verifier.verify({ artist: cand.artist, title: cand.title, durationMs: cand.durationMs })
       if (!v) return false
       const coverUrl = cand.coverUrl ?? await images.coverUrl({ artist: cand.artist, title: cand.title, releaseGroupIds: v.releaseGroupIds })
+      const placedAxis = axis ?? null
       finalItems.push({
         artist: cand.artist,
         title: cand.title,
         album: cand.album || v.matched.album || undefined,
         durationMs: cand.durationMs || v.matched.durationMs || undefined,
         category,
-        axis: axis ?? null,
-        reason: cand.reason || '根据你的收听历史挑选',
+        axis: placedAxis,
+        /* 替补可能被塞进还空着的意外之喜位：槽位已是 wildcard，理由仍写着原来的轴。
+         * 按落位改写，盲盒才认得出（界面也认 axis，这里让理由和槽位不再打架）。 */
+        reason: placedAxis === 'wildcard' && cand.axis !== 'wildcard'
+          ? `意外之喜：${cand.artist}《${cand.title}》，风格不设限，也许正合你意`
+          : (cand.reason || '根据你的收听历史挑选'),
         coverUrl: coverUrl || undefined,
         genreHint: cand.genreHint || undefined,
         languageHint: cand.languageHint || undefined,
@@ -492,9 +497,11 @@ export function createReco({ history, library, storage, config = {}, logger, ver
         if (c.category === 'similar' && got.similar < need.similar) await tryFill(c, 'similar', null)
         else if (c.category === 'explore' && got.explore < need.explore
           && exploreCandidateOk(c, { topArtistSet, profileValues })) {
-          // 替补优先补「尚未覆盖的轴」，保持探索轴多样性
-          const slot = plan.slots.find((s) => s.axis === c.axis && !filledAxes.has(s.axis))
-            ?? plan.slots.find((s) => !filledAxes.has(s.axis))
+          /* 替补优先补「尚未覆盖的轴」；两个意外之喜位同轴，第一只补上后 filledAxes 已有 wildcard，
+           * 第二只空位不能因此被跳过——否则今天这批会少一只盲盒。 */
+          const open = plan.slots.filter((s) => !filledAxes.has(s.axis))
+          const slot = open.find((s) => s.axis === c.axis) ?? open[0]
+            ?? plan.slots.find((s) => s.axis === 'wildcard')
           if (!slot) continue
           if (await tryFill(c, 'explore', slot.axis)) filledAxes.add(slot.axis)
         }
